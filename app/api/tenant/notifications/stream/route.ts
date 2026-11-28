@@ -6,6 +6,7 @@
 import { NextRequest } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { requireAuth } from '@/lib/auth/middleware';
+import { requireFeatureFlag } from '@/lib/feature-flags';
 import { db } from '@/drizzle/db';
 import { notifications } from '@/drizzle/schema';
 import { eq, and, isNull, sql } from 'drizzle-orm';
@@ -15,6 +16,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof Response) return ctx;
+    const flagDenied = await requireFeatureFlag('realtime-notifications', {
+      tenantId: ctx.tenantId, userId: ctx.userId,
+    });
+    if (flagDenied) return flagDenied;
 
     const tid = ctx.tenantId;
     const uid = ctx.userId;

@@ -6,6 +6,14 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Feature flags (#4090)
+
+- Removed three flags (`new-pipeline-ui`, `bulk-email-campaigns`, `advanced-forecasting`) that had
+  no enforcement point and falsely advertised a controlled rollout
+- `realtime-notifications` now gates `GET /api/tenant/notifications/stream`, and
+  `ai-lead-scoring` gates all admin lead-scoring routes via `requireFeatureFlag()` (403 when off)
+- Added a screen tying every declared flag to a named enforcement point
+
 ### External document access — SDK, REST, MCP
 
 - **SDK**: `documents.get()`/`create()` now unwrap the `{ data }` envelope; `list()` has accurate

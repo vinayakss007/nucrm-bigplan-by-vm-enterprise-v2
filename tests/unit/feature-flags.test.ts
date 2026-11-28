@@ -43,9 +43,20 @@ describe('Feature Flags', () => {
     expect(await isFeatureEnabled('realtime-notifications')).toBe(true);
   });
 
-  it('isFeatureEnabled returns false for default disabled flags', async () => {
-    const { isFeatureEnabled } = await import('@/lib/feature-flags');
-    expect(await isFeatureEnabled('bulk-email-campaigns')).toBe(false);
+  it('only declares flags that have a named enforcement point', async () => {
+    const { getAllFlags } = await import('@/lib/feature-flags');
+    const flags = await getAllFlags();
+    expect(flags.map(f => f.key).sort()).toEqual(['ai-lead-scoring', 'realtime-notifications']);
+  });
+
+  it('requireFeatureFlag returns null when enabled and 403 when disabled', async () => {
+    const { setFeatureFlag, requireFeatureFlag } = await import('@/lib/feature-flags');
+    await setFeatureFlag({ key: 'gated-flag', enabled: true });
+    expect(await requireFeatureFlag('gated-flag')).toBeNull();
+
+    await setFeatureFlag({ key: 'gated-flag', enabled: false });
+    const denied = await requireFeatureFlag('gated-flag', { tenantId: 't-1', userId: 'u-1' });
+    expect(denied?.status).toBe(403);
   });
 
   it('setFeatureFlag + isFeatureEnabled roundtrip', async () => {
