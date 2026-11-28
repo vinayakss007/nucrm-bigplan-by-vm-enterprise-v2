@@ -37,6 +37,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
 
   let followUpsFailed = false;
   let ticketsFailed = false;
+  let billingFailed = false;
   const [contactResult, activities, deals, tasks, companies, teamMembers, billingData, callLogsList, ticketsList, followUpsList] = await Promise.all([
     db.select({
       contact: contactsTable,
@@ -121,7 +122,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     )),
 
     (async () => {
-      const safe = async <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => fallback);
+      const safe = async <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => { billingFailed = true; return fallback; });
       // #2291: this block queries the tables directly (not via the fixed
       // /api/tenant/{orders,contracts} list routes), so each read needs its
       // own isNull(deletedAt) predicate — soft-deleted rows must not show on
@@ -283,6 +284,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
       callLogs={callLogsList}
       tickets={ticketsList}
       ticketsLoadFailed={ticketsFailed}
+      billingLoadFailed={billingFailed}
       followUps={followUpsList}
       followUpsLoadFailed={followUpsFailed}
       sourceLead={sourceLead}

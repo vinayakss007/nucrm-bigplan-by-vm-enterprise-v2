@@ -167,3 +167,29 @@ describe('#3408: contact support tickets distinguish a failed server read from a
     expect(screen.queryByText(/Support tickets could not be loaded/)).toBeNull();
   });
 });
+
+describe('#3408: contact billing distinguishes a failed server read from zero documents', () => {
+  const renderWith = (failed: boolean) => render(
+    <ContactDetailClient
+      contact={contact} initialActivities={[]} deals={[]} tasks={[]} companies={[]}
+      teamMembers={[]} permissions={{ canEdit: false, canDelete: false, canAssign: false }}
+      userId="U1" callLogs={[callRow]} billingLoadFailed={failed}
+    />,
+  );
+
+  it('warns that zero counts came from a failed read, not an empty history', async () => {
+    stubFetch({});
+    renderWith(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Billing' }));
+    await waitFor(() => expect(screen.getByText(/Billing data could not be loaded/)).toBeTruthy());
+    expect(screen.queryByRole('button', { name: /Billing \(0\)/ })).toBeNull();
+  });
+
+  it('a healthy empty billing read keeps the normal zero-count tab', async () => {
+    stubFetch({});
+    renderWith(false);
+    fireEvent.click(screen.getByRole('button', { name: /Billing \(0\)/ }));
+    await waitFor(() => expect(screen.queryByText(/Billing data could not be loaded/)).toBeNull());
+    expect(screen.getByRole('button', { name: /Billing \(0\)/ })).toBeTruthy();
+  });
+});

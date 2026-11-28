@@ -241,14 +241,14 @@ function QuickAddMeeting({ contactId, onAdded }: {
 export default function ContactDetailClient({
   contact: initialContact, initialActivities, deals: initialDeals,
   tasks: initialTasks, companies, teamMembers, permissions, userId,
-  invoices=[], orders=[], contracts=[], subscriptions=[], quotes=[],
+  invoices=[], orders=[], contracts=[], subscriptions=[], quotes=[], billingLoadFailed=false,
   callLogs: initialCallLogs=[],
   tickets=[], ticketsLoadFailed=false, followUps=[], followUpsLoadFailed=false, sourceLead=null,
 }: {
   contact: ContactDetailData; initialActivities: ActivityRow[]; deals: ContactDeal[]; tasks: ContactTask[];
   companies: Pick<Company, 'id' | 'name'>[]; teamMembers: TeamMemberOption[];
   permissions: { canEdit: boolean; canDelete: boolean; canAssign: boolean }; userId: string;
-  invoices?: BillingDoc[]; orders?: BillingDoc[]; contracts?: BillingDoc[]; subscriptions?: BillingDoc[]; quotes?: BillingDoc[]; callLogs?: CallLogRow[];
+  invoices?: BillingDoc[]; orders?: BillingDoc[]; contracts?: BillingDoc[]; subscriptions?: BillingDoc[]; quotes?: BillingDoc[]; callLogs?: CallLogRow[]; billingLoadFailed?: boolean;
   tickets?: TicketRow[]; ticketsLoadFailed?: boolean; followUps?: FollowUpRow[]; followUpsLoadFailed?: boolean;
   sourceLead?: { id: string; name: string } | null;
 }) {
@@ -600,7 +600,7 @@ export default function ContactDetailClient({
               { id:'deals',    label:`Deals (${deals.length})` },
               { id:'tickets',  label:ticketsLoadFailed?'Tickets':`Tickets (${tickets.filter(t=>t.status!=='closed'&&t.status!=='resolved').length} open)`, icon: Ticket },
               { id:'calls',    label:`Calls (${callLogs.length})`, icon: PhoneCall },
-              { id:'billing',  label:`Billing (${invoices.length + orders.length + contracts.length + subscriptions.length + quotes.length})`, icon: DollarSign },
+              { id:'billing',  label:billingLoadFailed?'Billing':`Billing (${invoices.length + orders.length + contracts.length + subscriptions.length + quotes.length})`, icon: DollarSign },
               { id:'history', label:'History', icon: History },
             ].map(tab => (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
@@ -1081,6 +1081,7 @@ export default function ContactDetailClient({
           {/* ── BILLING TAB ── */}
           {activeTab === 'billing' && (
             <div className="space-y-4">
+              {billingLoadFailed && <div role="alert" className="text-sm text-amber-700 dark:text-amber-300">Billing data could not be loaded — the zero counts below are not evidence of an empty billing history.</div>}
               {/* Summary cards */}
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 <div className="admin-card p-3 text-center">
