@@ -36,6 +36,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   const { id: contactId } = await params;
 
   let followUpsFailed = false;
+  let ticketsFailed = false;
   const [contactResult, activities, deals, tasks, companies, teamMembers, billingData, callLogsList, ticketsList, followUpsList] = await Promise.all([
     db.select({
       contact: contactsTable,
@@ -169,7 +170,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     ))
     .orderBy(desc(supportTickets.createdAt))
     .limit(50)
-    .catch(() => []),
+    .catch(() => { ticketsFailed = true; return []; }),
 
     // #1814: the contact's follow-ups (FK already existed but was never shown
     // on the record). Pending/overdue first so the "what's next" is obvious.
@@ -281,6 +282,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
       quotes={quotesList}
       callLogs={callLogsList}
       tickets={ticketsList}
+      ticketsLoadFailed={ticketsFailed}
       followUps={followUpsList}
       followUpsLoadFailed={followUpsFailed}
       sourceLead={sourceLead}
