@@ -13,6 +13,8 @@ All notable changes to NuCRM are documented here.
   filters (`lib/sdk/resources/documents.ts`)
 - **SDK**: `FileSDK.download()`/`getPresignedUrl()` now call the real `GET /files?id=...` route
   instead of non-existent `/files/{id}/download` and `/presigned` endpoints
+- **SDK**: `FileSDK.uploadPresigned()` now uses `POST /documents` (the real presigned-upload flow)
+  instead of the non-existent `/files/upload/presigned` endpoint; it takes `sizeBytes`
 - **REST**: `GET /api/tenant/documents` and `GET /api/tenant/documents/{id}` are documented in
   `public/api/openapi.yaml` with an `ApiKeyAuth` security scheme and the correct `/api/tenant` base URL
 - **MCP**: new read-only, stateless Streamable HTTP server exposing `crm_documents_list`,

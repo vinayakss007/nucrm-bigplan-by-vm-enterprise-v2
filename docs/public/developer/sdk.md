@@ -86,7 +86,7 @@ wrapper over these tools.
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`WebhookVerifier` / `WebhookRouter`** | Verify inbound webhook signatures and route events. See [Webhooks](./webhooks.md).                                                          |
 | **`RealtimeSDK`**                       | Subscribe to realtime events (backed by the socket.io realtime service).                                                                    |
-| **`FileSDK`**                           | Upload and manage file attachments. `download()`/`getPresignedUrl()` return a 1-hour signed URL from `GET /files?id=...`, not inline bytes. |
+| **`FileSDK`**                           | Upload and manage file attachments. `download()`/`getPresignedUrl()` return a 1-hour signed URL from `GET /files?id=...`; `uploadPresigned()` uses `POST /documents` and takes `sizeBytes`. |
 | **`SearchSDK`**                         | Cross-resource search.                                                                                                                      |
 | **`BulkOperations`**                    | Batch create/update/delete.                                                                                                                 |
 | **`AuthSDK`**                           | Authentication flows.                                                                                                                       |

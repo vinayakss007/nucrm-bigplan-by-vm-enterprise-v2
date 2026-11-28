@@ -34,15 +34,20 @@ describe('sdk/files', () => {
     });
   });
 
-  it('uploadPresigned returns upload URL', async () => {
-    mockRequest.mockResolvedValue({ uploadUrl: 'https://presigned.example.com/upload', fileId: 'f-3', expiresAt: '2026-01-01T00:00:00Z' });
+  it('uploadPresigned returns the signed PUT URL from the real documents route', async () => {
+    mockRequest.mockResolvedValue({ data: {
+      document: { id: 'f-3' },
+      uploadUrl: 'https://presigned.example.com/upload',
+    } });
     const { FileSDK } = await import('@/lib/sdk/files');
     const sdk = new FileSDK(mockRequest as unknown as RequestFn);
-    const result = await sdk.uploadPresigned('video.mp4', 'video/mp4', 'deal', 'deal-2');
-    expect(mockRequest).toHaveBeenCalledWith('POST', '/files/upload/presigned', {
-      name: 'video.mp4', mimeType: 'video/mp4', entityType: 'deal', entityId: 'deal-2',
+    const result = await sdk.uploadPresigned('video.mp4', 'video/mp4', 1024, 'deal', 'deal-2');
+    expect(mockRequest).toHaveBeenCalledWith('POST', '/documents', {
+      name: 'video.mp4', mimeType: 'video/mp4', sizeBytes: 1024, entityType: 'deal', entityId: 'deal-2',
     });
     expect(result.uploadUrl).toContain('presigned');
+    expect(result.fileId).toBe('f-3');
+    expect(Number.isNaN(Date.parse(result.expiresAt))).toBe(false);
   });
 
   it('download uses the real GET /files?id= route and unwraps its envelope', async () => {

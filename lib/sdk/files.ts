@@ -54,6 +54,7 @@ export class FileSDK {
    *
    * @param fileName - Name of the file to upload
    * @param mimeType - MIME type of the file
+   * @param sizeBytes - Declared size; the server validates it against its limits
    * @param entityType - Optional entity type to associate with
    * @param entityId - Optional entity ID to associate with
    * @returns Presigned upload URL and the file ID that will be assigned
@@ -61,17 +62,20 @@ export class FileSDK {
   async uploadPresigned(
     fileName: string,
     mimeType: string,
+    sizeBytes: number,
     entityType?: string,
     entityId?: string
   ): Promise<{ uploadUrl: string; fileId: string; expiresAt: string }> {
-    const body: Record<string, unknown> = { name: fileName, mimeType };
+    const body: Record<string, unknown> = { name: fileName, mimeType, sizeBytes };
     if (entityType) body['entityType'] = entityType;
     if (entityId) body['entityId'] = entityId;
-    return this.request<{ uploadUrl: string; fileId: string; expiresAt: string }>(
-      'POST',
-      '/files/upload/presigned',
-      body
-    );
+    const raw = await this.request<unknown>('POST', '/documents', body);
+    const result = unwrapEnvelope<{ document: { id: string }; uploadUrl: string }>(raw);
+    return {
+      uploadUrl: result.uploadUrl,
+      fileId: result.document.id,
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+    };
   }
 
   /**
