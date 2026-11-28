@@ -13,8 +13,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
+const summaryState = vi.hoisted(() => ({ error: null as Error | null, refetch: vi.fn() }));
+
 vi.mock('@/lib/query/client', () => ({
-  useApiQuery: () => ({ data: { summary: {} }, error: null, isLoading: false, refetch: vi.fn() }),
+  useApiQuery: () => ({
+    data: { summary: {} }, error: summaryState.error, isLoading: false, refetch: summaryState.refetch,
+  }),
 }));
 vi.mock('@/components/ui/confirm-dialog', () => ({
   confirmThen: (_message: string, fn: () => unknown) => fn(),
@@ -48,7 +52,7 @@ async function search() {
   await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(0));
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); summaryState.error = null; });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('#3408: data explorer failures are not empty/zero results', () => {
@@ -64,6 +68,20 @@ describe('#3408: data explorer failures are not empty/zero results', () => {
     await search();
     await waitFor(() => expect(screen.getByText(/0 records found/)).toBeTruthy());
     expect(screen.queryByText('search unavailable')).toBeNull();
+  });
+
+  it('a failed summary read is announced with retry instead of silently hidden', async () => {
+    summaryState.error = new Error('Request failed (503)');
+    mount(async () => resp({}));
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toMatch(/Platform summary could not be loaded/);
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+    expect(summaryState.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('a healthy summary read shows no alert', async () => {
+    mount(async () => resp({}));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
   it('a refused edit keeps the dialog open and shows the error', async () => {
