@@ -4,7 +4,6 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-
 import { useState, useCallback } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import { clientLogError } from '@/lib/client-logger';
@@ -160,7 +159,7 @@ export default function SuperAdminDataExplorer() {
     ['superadmin', 'data-explorer', 'summary'],
     '/api/superadmin/data-explorer?action=summary',
   );
-  const summary: PlatformSummary | null = summaryQuery.data?.summary ?? null;
+  const summary: PlatformSummary | null = summaryQuery.data?.summary ?? null; const summaryError = summaryQuery.error;
 
   const handleSearch = useCallback(async () => {
     setLoading(true);
@@ -327,6 +326,7 @@ export default function SuperAdminDataExplorer() {
       </div>
 
       {/* Platform Summary Cards */}
+      {showSummary && summaryError && <div role="alert" className="mb-3 text-sm text-red-400">Platform summary could not be loaded — hidden cards are not zeros. <button type="button" onClick={() => void summaryQuery.refetch()} className="underline">Try again</button></div>}
       {showSummary && summary && (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
           <SummaryCard icon={<Building2 className="w-5 h-5" />} label="Total Tenants" value={summary.total_tenants} color="blue" />
