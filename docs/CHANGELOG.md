@@ -11,6 +11,8 @@ All notable changes to NuCRM are documented here.
 - **SDK**: `documents.get()`/`create()` now unwrap the `{ data }` envelope; `list()` has accurate
   `StoredDocument`/`DocumentPage` types and supports `entityType`, `entityId` and `folderId`
   filters (`lib/sdk/resources/documents.ts`)
+- **SDK**: `FileSDK.download()`/`getPresignedUrl()` now call the real `GET /files?id=...` route
+  instead of non-existent `/files/{id}/download` and `/presigned` endpoints
 - **REST**: `GET /api/tenant/documents` and `GET /api/tenant/documents/{id}` are documented in
   `public/api/openapi.yaml` with an `ApiKeyAuth` security scheme and the correct `/api/tenant` base URL
 - **MCP**: new read-only, stateless Streamable HTTP server exposing `crm_documents_list`,

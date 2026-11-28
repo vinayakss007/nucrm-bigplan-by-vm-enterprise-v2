@@ -45,21 +45,34 @@ describe('sdk/files', () => {
     expect(result.uploadUrl).toContain('presigned');
   });
 
-  it('download calls request with file ID', async () => {
-    mockRequest.mockResolvedValue({ content: 'base64...', mimeType: 'application/pdf', name: 'doc.pdf' });
+  it('download uses the real GET /files?id= route and unwraps its envelope', async () => {
+    mockRequest.mockResolvedValue({ data: {
+      url: 'https://presigned.example.com/dl/f-1',
+      expires_in: 3600,
+      mime_type: 'application/pdf',
+      file_name: 'doc.pdf',
+    } });
     const { FileSDK } = await import('@/lib/sdk/files');
     const sdk = new FileSDK(mockRequest as unknown as RequestFn);
     const result = await sdk.download('f-1');
-    expect(mockRequest).toHaveBeenCalledWith('GET', '/files/f-1/download');
+    expect(mockRequest).toHaveBeenCalledWith('GET', '/files', undefined, { id: 'f-1' });
+    expect(result.url).toContain('presigned');
     expect(result.name).toBe('doc.pdf');
+    expect(result.mimeType).toBe('application/pdf');
+    expect(Number.isNaN(Date.parse(result.expiresAt))).toBe(false);
   });
 
-  it('getPresignedUrl calls request with expiresIn', async () => {
-    mockRequest.mockResolvedValue({ url: 'https://presigned.example.com/dl/f-1' });
+  it('getPresignedUrl returns the signed URL from GET /files?id=', async () => {
+    mockRequest.mockResolvedValue({ data: {
+      url: 'https://presigned.example.com/dl/f-1',
+      expires_in: 3600,
+      mime_type: 'application/pdf',
+      file_name: 'doc.pdf',
+    } });
     const { FileSDK } = await import('@/lib/sdk/files');
     const sdk = new FileSDK(mockRequest as unknown as RequestFn);
     const result = await sdk.getPresignedUrl('f-1', 3600);
-    expect(mockRequest).toHaveBeenCalledWith('GET', '/files/f-1/presigned', undefined, { expiresIn: '3600' });
+    expect(mockRequest).toHaveBeenCalledWith('GET', '/files', undefined, { id: 'f-1', expiresIn: '3600' });
     expect(result).toContain('presigned');
   });
 

@@ -82,17 +82,17 @@ wrapper over these tools.
 
 ## Additional SDK modules
 
-| Module                                  | Purpose                                                                                 |
-| --------------------------------------- | --------------------------------------------------------------------------------------- |
-| **`WebhookVerifier` / `WebhookRouter`** | Verify inbound webhook signatures and route events. See [Webhooks](./webhooks.md).      |
-| **`RealtimeSDK`**                       | Subscribe to realtime events (backed by the socket.io realtime service).                |
-| **`FileSDK`**                           | Upload and manage file attachments.                                                     |
-| **`SearchSDK`**                         | Cross-resource search.                                                                  |
-| **`BulkOperations`**                    | Batch create/update/delete.                                                             |
-| **`AuthSDK`**                           | Authentication flows.                                                                   |
-| **`BillingSDK`**                        | Billing/subscription operations.                                                        |
-| **`TemplateSDK`**                       | Work with templates.                                                                    |
-| **`defineModule`**                      | Author a NuCRM **module** (a pluggable mini-app) with pages, settings, and permissions. |
+| Module                                  | Purpose                                                                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`WebhookVerifier` / `WebhookRouter`** | Verify inbound webhook signatures and route events. See [Webhooks](./webhooks.md).                                                          |
+| **`RealtimeSDK`**                       | Subscribe to realtime events (backed by the socket.io realtime service).                                                                    |
+| **`FileSDK`**                           | Upload and manage file attachments. `download()`/`getPresignedUrl()` return a 1-hour signed URL from `GET /files?id=...`, not inline bytes. |
+| **`SearchSDK`**                         | Cross-resource search.                                                                                                                      |
+| **`BulkOperations`**                    | Batch create/update/delete.                                                                                                                 |
+| **`AuthSDK`**                           | Authentication flows.                                                                                                                       |
+| **`BillingSDK`**                        | Billing/subscription operations.                                                                                                            |
+| **`TemplateSDK`**                       | Work with templates.                                                                                                                        |
+| **`defineModule`**                      | Author a NuCRM **module** (a pluggable mini-app) with pages, settings, and permissions.                                                     |
 
 ---
 
