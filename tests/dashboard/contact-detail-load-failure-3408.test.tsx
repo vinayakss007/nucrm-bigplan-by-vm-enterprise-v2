@@ -140,3 +140,30 @@ describe('#3408: contact follow-ups distinguish a failed server read from an emp
     expect(screen.queryByText(/Follow-ups could not be loaded/)).toBeNull();
   });
 });
+
+describe('#3408: contact support tickets distinguish a failed server read from an empty list', () => {
+  const renderWith = (failed: boolean) => render(
+    <ContactDetailClient
+      contact={contact} initialActivities={[]} deals={[]} tasks={[]} companies={[]}
+      teamMembers={[]} permissions={{ canEdit: false, canDelete: false, canAssign: false }}
+      userId="U1" callLogs={[callRow]} ticketsLoadFailed={failed}
+    />,
+  );
+
+  it('names the failed read instead of "No support tickets" or a "(0 open)" count', async () => {
+    stubFetch({});
+    renderWith(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Tickets' }));
+    await waitFor(() => expect(screen.getByText(/Support tickets could not be loaded/)).toBeTruthy());
+    expect(screen.queryByText('No support tickets for this contact')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tickets \(0 open\)/ })).toBeNull();
+  });
+
+  it('a genuine empty list still shows the normal empty state', async () => {
+    stubFetch({});
+    renderWith(false);
+    fireEvent.click(screen.getByRole('button', { name: /Tickets \(0 open\)/ }));
+    await waitFor(() => expect(screen.getByText('No support tickets for this contact')).toBeTruthy());
+    expect(screen.queryByText(/Support tickets could not be loaded/)).toBeNull();
+  });
+});

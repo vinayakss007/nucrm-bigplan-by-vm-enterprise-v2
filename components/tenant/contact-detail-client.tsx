@@ -243,13 +243,13 @@ export default function ContactDetailClient({
   tasks: initialTasks, companies, teamMembers, permissions, userId,
   invoices=[], orders=[], contracts=[], subscriptions=[], quotes=[],
   callLogs: initialCallLogs=[],
-  tickets=[], followUps=[], followUpsLoadFailed=false, sourceLead=null,
+  tickets=[], ticketsLoadFailed=false, followUps=[], followUpsLoadFailed=false, sourceLead=null,
 }: {
   contact: ContactDetailData; initialActivities: ActivityRow[]; deals: ContactDeal[]; tasks: ContactTask[];
   companies: Pick<Company, 'id' | 'name'>[]; teamMembers: TeamMemberOption[];
   permissions: { canEdit: boolean; canDelete: boolean; canAssign: boolean }; userId: string;
   invoices?: BillingDoc[]; orders?: BillingDoc[]; contracts?: BillingDoc[]; subscriptions?: BillingDoc[]; quotes?: BillingDoc[]; callLogs?: CallLogRow[];
-  tickets?: TicketRow[]; followUps?: FollowUpRow[]; followUpsLoadFailed?: boolean;
+  tickets?: TicketRow[]; ticketsLoadFailed?: boolean; followUps?: FollowUpRow[]; followUpsLoadFailed?: boolean;
   sourceLead?: { id: string; name: string } | null;
 }) {
   const [contact, setContact]       = useState(initialContact);
@@ -598,7 +598,7 @@ export default function ContactDetailClient({
               { id:'tasks',    label:`Tasks (${tasks.filter(t=>!t.completed).length} open)` },
               { id:'followups',label:followUpsLoadFailed?'Follow-ups':`Follow-ups (${followUps.filter(f=>f.status!=='completed'&&f.status!=='done').length} open)`, icon: ListChecks },
               { id:'deals',    label:`Deals (${deals.length})` },
-              { id:'tickets',  label:`Tickets (${tickets.filter(t=>t.status!=='closed'&&t.status!=='resolved').length} open)`, icon: Ticket },
+              { id:'tickets',  label:ticketsLoadFailed?'Tickets':`Tickets (${tickets.filter(t=>t.status!=='closed'&&t.status!=='resolved').length} open)`, icon: Ticket },
               { id:'calls',    label:`Calls (${callLogs.length})`, icon: PhoneCall },
               { id:'billing',  label:`Billing (${invoices.length + orders.length + contracts.length + subscriptions.length + quotes.length})`, icon: DollarSign },
               { id:'history', label:'History', icon: History },
@@ -865,7 +865,9 @@ export default function ContactDetailClient({
                 <p className="text-sm font-semibold">Support Tickets</p>
                 <span className="text-xs text-muted-foreground">This customer&apos;s support history</span>
               </div>
-              {!tickets.length ? (
+              {ticketsLoadFailed ? (
+                <div role="alert" className="px-5 py-10 text-center text-sm text-amber-700 dark:text-amber-300">Support tickets could not be loaded — an empty list here would be a lie.</div>
+              ) : !tickets.length ? (
                 <div className="px-5 py-10 text-center text-sm text-muted-foreground">No support tickets for this contact</div>
               ) : (
                 <div className="divide-y divide-border">
