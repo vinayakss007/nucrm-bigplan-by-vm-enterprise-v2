@@ -78,6 +78,8 @@ export interface FileUploadResult {
 export interface FileDownloadResult {
   url: string;
   expiresAt: string;
+  name?: string;
+  mimeType?: string;
 }
 
 // ─── Realtime Events ────────────────────────────────────────────────────────

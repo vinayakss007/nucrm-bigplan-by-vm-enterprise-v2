@@ -3,6 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
+import { unwrapEnvelope } from './envelope';
 import type {
   RequestFn,
   FileUploadInput,
@@ -12,6 +13,13 @@ import type {
   PaginatedResponse,
   ListOptions,
 } from './types';
+
+interface SignedFile {
+  url: string;
+  expires_in: number;
+  mime_type: string;
+  file_name: string;
+}
 
 export class FileSDK {
   constructor(private readonly request: RequestFn) {}
@@ -46,6 +54,7 @@ export class FileSDK {
    *
    * @param fileName - Name of the file to upload
    * @param mimeType - MIME type of the file
+   * @param sizeBytes - Declared size; the server validates it against its limits
    * @param entityType - Optional entity type to associate with
    * @param entityId - Optional entity ID to associate with
    * @returns Presigned upload URL and the file ID that will be assigned
@@ -53,28 +62,45 @@ export class FileSDK {
   async uploadPresigned(
     fileName: string,
     mimeType: string,
+    sizeBytes: number,
     entityType?: string,
     entityId?: string
   ): Promise<{ uploadUrl: string; fileId: string; expiresAt: string }> {
-    const body: Record<string, unknown> = { name: fileName, mimeType };
+    const body: Record<string, unknown> = { name: fileName, mimeType, sizeBytes };
     if (entityType) body['entityType'] = entityType;
     if (entityId) body['entityId'] = entityId;
-    return this.request<{ uploadUrl: string; fileId: string; expiresAt: string }>(
-      'POST',
-      '/files/upload/presigned',
-      body
-    );
+    const raw = await this.request<unknown>('POST', '/documents', body);
+    const result = unwrapEnvelope<{ document: { id: string }; uploadUrl: string }>(raw);
+    return {
+      uploadUrl: result.uploadUrl,
+      fileId: result.document.id,
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+    };
+  }
+
+  /**
+   * Get a presigned download URL for a file attachment. The server currently
+   * issues 1-hour URLs; `expiresIn` is forwarded for forward compatibility.
+   */
+  private async signedUrl(fileId: string, expiresIn?: number): Promise<FileDownloadResult> {
+    const params: Record<string, string> = { id: fileId };
+    if (expiresIn !== undefined) params['expiresIn'] = String(expiresIn);
+    const body = await this.request<unknown>('GET', '/files', undefined, params);
+    const signed = unwrapEnvelope<SignedFile>(body);
+    return {
+      url: signed.url,
+      expiresAt: new Date(Date.now() + signed.expires_in * 1000).toISOString(),
+      name: signed.file_name,
+      mimeType: signed.mime_type,
+    };
   }
 
   async download(fileId: string): Promise<FileDownloadResult> {
-    return this.request<FileDownloadResult>('GET', `/files/${fileId}/download`);
+    return this.signedUrl(fileId);
   }
 
   async getPresignedUrl(fileId: string, expiresIn?: number): Promise<string> {
-    const params: Record<string, string> = {};
-    if (expiresIn !== undefined) params['expiresIn'] = String(expiresIn);
-    const result = await this.request<{ url: string }>('GET', `/files/${fileId}/presigned`, undefined, params);
-    return result.url;
+    return (await this.signedUrl(fileId, expiresIn)).url;
   }
 
   async list(options?: { entityType?: string; entityId?: string } & ListOptions): Promise<PaginatedResponse<Document>> {
