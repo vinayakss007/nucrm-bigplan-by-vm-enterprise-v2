@@ -8,7 +8,7 @@ import { type ComponentProps } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import { DollarSign, TrendingUp, Users, Building2, Zap } from 'lucide-react';
 import { cn, formatCurrency, formatRelativeTime } from '@/lib/utils';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/charts/lazy-recharts';
 import InlineErrorState from '@/components/shared/inline-error-state';
 // Derive the Tooltip `formatter` type straight from the installed recharts
 // Tooltip component so it matches whatever version is resolved (recharts' own
