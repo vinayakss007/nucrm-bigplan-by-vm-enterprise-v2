@@ -93,7 +93,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));
-vi.mock('recharts', () => {
+vi.mock('@/components/charts/lazy-recharts', () => {
   const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     BarChart: Stub, Bar: Stub, XAxis: Stub, YAxis: Stub, CartesianGrid: Stub,
