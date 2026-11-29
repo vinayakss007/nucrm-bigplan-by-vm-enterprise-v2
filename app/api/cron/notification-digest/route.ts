@@ -12,6 +12,7 @@ import { and, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { notifications, tenantMembers, users } from '@/drizzle/schema';
 import { verifyCronSecret } from '@/lib/auth/cron';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
 import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
@@ -29,7 +30,7 @@ const LOCK_SECONDS = 24 * 60 * 60;
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: JOB })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   const refusal = await refuseIfCronLockHeld('cron:notification-digest', LOCK_SECONDS);
