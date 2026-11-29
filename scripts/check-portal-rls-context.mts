@@ -81,7 +81,7 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * #3409 added `app/api/cron/reconcile-counters/route.ts`, whose cross-tenant
  * count runs inside `withSecurityContext`; 125 after #4095's portal logout route.
  */
-export const MIN_SCANNED_FILES = 126;
+export const MIN_SCANNED_FILES = 127;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this
