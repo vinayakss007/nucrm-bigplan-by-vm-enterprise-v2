@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Mail, Shield, LogOut, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { fetchJsonSafe } from '@/lib/fetch-json';
 
 interface PortalSession {
   email: string;
@@ -43,7 +44,8 @@ export default function PortalAccountPage() {
     setLoading(false);
   }, [router]);
 
-  const logout = () => {
+  const logout = async () => {
+    await fetchJsonSafe('/api/tenant/portal/logout', { method: 'POST' });
     localStorage.removeItem('portal_session');
     toast.success('Signed out');
     router.replace('/portal/login');

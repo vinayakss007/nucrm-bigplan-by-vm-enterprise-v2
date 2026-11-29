@@ -242,7 +242,7 @@ const PUBLIC_PATHS = [
   '/api/public/sign', '/api/public/csat',
   // Customer-portal login mints the httpOnly session cookie — it must be
   // reachable without an existing session (#1982 portal-auth hardening).
-  '/api/tenant/portal/login',
+  '/api/tenant/portal/login', '/api/tenant/portal/logout',
   '/sw.js', '/manifest.json', '/robots.txt', '/sitemap.xml',
 ];
 
