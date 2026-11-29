@@ -362,7 +362,7 @@ export default function SignupPage() {
                     className="w-5 h-5 rounded-md border-2 border-slate-300 text-violet-600 focus:ring-violet-500 focus:ring-offset-0 cursor-pointer transition-colors"
                   />
                 </div>
-                <label htmlFor="terms" className="text-sm text-slate-600 leading-relaxed cursor-pointer" onClick={() => setAgreedToTerms(!agreedToTerms)}>
+                <label htmlFor="terms" className="text-sm text-slate-600 leading-relaxed cursor-pointer">
                   I agree to the{' '}
                   <Link href="/legal/terms" onClick={(e) => e.stopPropagation()} className="text-violet-600 font-medium hover:underline">Terms of Service</Link>
                   {', '}
