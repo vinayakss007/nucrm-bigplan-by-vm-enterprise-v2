@@ -355,13 +355,14 @@ export default function SignupPage() {
               <div className="flex items-start gap-3 pt-1">
                 <div className="relative flex items-center justify-center min-w-[20px] min-h-[20px] mt-0.5">
                   <input
+                    id="terms"
                     type="checkbox"
                     checked={agreedToTerms}
                     onChange={(e) => setAgreedToTerms(e.target.checked)}
                     className="w-5 h-5 rounded-md border-2 border-slate-300 text-violet-600 focus:ring-violet-500 focus:ring-offset-0 cursor-pointer transition-colors"
                   />
                 </div>
-                <label className="text-sm text-slate-600 leading-relaxed cursor-pointer" onClick={() => setAgreedToTerms(!agreedToTerms)}>
+                <label htmlFor="terms" className="text-sm text-slate-600 leading-relaxed cursor-pointer" onClick={() => setAgreedToTerms(!agreedToTerms)}>
                   I agree to the{' '}
                   <Link href="/legal/terms" onClick={(e) => e.stopPropagation()} className="text-violet-600 font-medium hover:underline">Terms of Service</Link>
                   {', '}
