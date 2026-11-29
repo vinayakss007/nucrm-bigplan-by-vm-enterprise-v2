@@ -123,18 +123,10 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
   // Mounted once; returns a cleanup that removes the listener.
   useEffect(() => setupCmdSSave(), []);
 
-  // Listen for custom events from components
   useEffect(() => {
     const handleOpenShortcuts = () => setOpenShortcutsModal(true);
-    const handleOpenImport = () => window.dispatchEvent(new CustomEvent('open-import-modal'));
-    
     window.addEventListener('open-shortcuts-modal', handleOpenShortcuts);
-    window.addEventListener('open-import-modal', handleOpenImport);
-    
-    return () => {
-      window.removeEventListener('open-shortcuts-modal', handleOpenShortcuts);
-      window.removeEventListener('open-import-modal', handleOpenImport);
-    };
+    return () => window.removeEventListener('open-shortcuts-modal', handleOpenShortcuts);
   }, []);
 
   const toggle = () => {

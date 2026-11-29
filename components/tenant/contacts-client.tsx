@@ -199,6 +199,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
 
   // Open the create form when arriving via ⌘K "New Contact" (?action=create).
   useOpenCreateParam(() => setShowAdd(true));
+  useOpenCreateParam(() => setShowImport(true), 'import');
 
   const searchAbort = useRef<AbortController | null>(null);
   const load = useCallback(async (newOffset=0, q=search, status=statusFilter) => {
