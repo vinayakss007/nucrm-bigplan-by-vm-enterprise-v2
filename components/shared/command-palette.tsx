@@ -240,7 +240,7 @@ const CREATE_ITEMS: CommandItem[] = [
     id: 'import-contacts',
     label: 'Import Contacts',
     icon: FolderOpen,
-    onClick: () => window.dispatchEvent(new CustomEvent('open-import-modal')),
+    href: '/tenant/contacts?action=import',
     category: 'create',
     keywords: ['csv', 'upload', 'bulk'],
   },

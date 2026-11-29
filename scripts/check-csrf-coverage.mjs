@@ -92,7 +92,7 @@ const EXEMPT_EXACT = new Set([
   '/api/auth/login',
   '/api/auth/signup',
   '/api/auth/resend-verification',
-  '/api/auth/verify-email',
+  '/api/auth/verify-email', '/api/tenant/portal/logout',
 ]);
 
 function walk(dir) {

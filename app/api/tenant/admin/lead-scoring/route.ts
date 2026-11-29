@@ -15,6 +15,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/middleware';
+import { requireFeatureFlag } from '@/lib/feature-flags';
 import { db } from '@/drizzle/db';
 import { leadScoringRules } from '@/drizzle/schema/ai';
 import { eq, and, isNull, desc, asc } from 'drizzle-orm';
@@ -31,6 +32,10 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    const flagDenied = await requireFeatureFlag('ai-lead-scoring', {
+      tenantId: ctx.tenantId, userId: ctx.userId,
+    });
+    if (flagDenied) return flagDenied;
 
     const rows = await db
       .select()
@@ -49,6 +54,10 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    const flagDenied = await requireFeatureFlag('ai-lead-scoring', {
+      tenantId: ctx.tenantId, userId: ctx.userId,
+    });
+    if (flagDenied) return flagDenied;
 
     let body;
     try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
@@ -93,6 +102,10 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    const flagDenied = await requireFeatureFlag('ai-lead-scoring', {
+      tenantId: ctx.tenantId, userId: ctx.userId,
+    });
+    if (flagDenied) return flagDenied;
 
     let body;
     try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
@@ -139,6 +152,10 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    const flagDenied = await requireFeatureFlag('ai-lead-scoring', {
+      tenantId: ctx.tenantId, userId: ctx.userId,
+    });
+    if (flagDenied) return flagDenied;
 
     const id = req.nextUrl.searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });

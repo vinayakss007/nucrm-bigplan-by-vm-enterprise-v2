@@ -157,7 +157,7 @@ export function needsCsrfValidation(method: string, path: string, authMethod?: s
     path === '/api/auth/login' ||
     path === '/api/auth/signup' ||
     path === '/api/auth/resend-verification' ||
-    path === '/api/auth/verify-email'
+    path === '/api/auth/verify-email' || path === '/api/tenant/portal/logout'
   ) {
     return false;
   }

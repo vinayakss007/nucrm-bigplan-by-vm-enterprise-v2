@@ -79,7 +79,7 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`,
  * which the walk reaches because `lib/webhooks` is a pinned target; 122 after
  * #3409 added `app/api/cron/reconcile-counters/route.ts`, whose cross-tenant
- * count runs inside `withSecurityContext`.
+ * count runs inside `withSecurityContext`; 125 after #4095's portal logout route.
  */
 export const MIN_SCANNED_FILES = 126;
 /**
