@@ -26,6 +26,7 @@
  */
 
 import { Redis } from 'ioredis';
+import { NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 
 export interface FeatureFlag {
@@ -53,9 +54,6 @@ const CACHE_TTL_MS = 30_000; // 30 seconds
 const DEFAULT_FLAGS: Record<string, FeatureFlag> = {
   'realtime-notifications': { key: 'realtime-notifications', enabled: true, description: 'WebSocket realtime push notifications' },
   'ai-lead-scoring': { key: 'ai-lead-scoring', enabled: true, description: 'AI-powered lead scoring' },
-  'new-pipeline-ui': { key: 'new-pipeline-ui', enabled: false, rolloutPercentage: 0, description: 'Redesigned pipeline management page' },
-  'bulk-email-campaigns': { key: 'bulk-email-campaigns', enabled: false, description: 'Mass email campaign sending' },
-  'advanced-forecasting': { key: 'advanced-forecasting', enabled: false, description: 'ML-based deal forecasting' },
 };
 
 // Module-level Redis client singleton — one connection shared by all flag
@@ -175,6 +173,15 @@ export async function isFeatureEnabled(
   }
 
   return true; // enabled with no restrictions
+}
+
+/** 403 response when the flag is off, null when the request may proceed. */
+export async function requireFeatureFlag(
+  key: string,
+  context?: { tenantId?: string; userId?: string }
+): Promise<NextResponse | null> {
+  if (await isFeatureEnabled(key, context)) return null;
+  return NextResponse.json({ error: `Feature disabled: ${key}` }, { status: 403 });
 }
 
 /**
