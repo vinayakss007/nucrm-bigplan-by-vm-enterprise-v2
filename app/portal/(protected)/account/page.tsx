@@ -43,7 +43,8 @@ export default function PortalAccountPage() {
     setLoading(false);
   }, [router]);
 
-  const logout = () => {
+  const logout = async () => {
+    await fetch('/api/tenant/portal/logout', { method: 'POST' });
     localStorage.removeItem('portal_session');
     toast.success('Signed out');
     router.replace('/portal/login');

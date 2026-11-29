@@ -43,7 +43,8 @@ export default function PortalHeader() {
 
   const isLoginPage = pathname === '/portal/login';
 
-  const logout = () => {
+  const logout = async () => {
+    await fetch('/api/tenant/portal/logout', { method: 'POST' });
     localStorage.removeItem('portal_session');
     setSession(null);
     router.replace('/portal/login');
