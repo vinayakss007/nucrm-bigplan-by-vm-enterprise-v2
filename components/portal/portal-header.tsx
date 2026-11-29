@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { fetchJsonSafe } from '@/lib/fetch-json';
 
 interface PortalSession {
   email: string;
@@ -44,7 +45,7 @@ export default function PortalHeader() {
   const isLoginPage = pathname === '/portal/login';
 
   const logout = async () => {
-    await fetch('/api/tenant/portal/logout', { method: 'POST' });
+    await fetchJsonSafe('/api/tenant/portal/logout', { method: 'POST' });
     localStorage.removeItem('portal_session');
     setSession(null);
     router.replace('/portal/login');

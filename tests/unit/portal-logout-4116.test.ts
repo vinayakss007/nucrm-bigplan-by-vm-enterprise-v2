@@ -22,7 +22,7 @@ describe('#4116: portal sign-out expires the server session', () => {
     const header = read('components/portal/portal-header.tsx');
     const account = read('app/portal/(protected)/account/page.tsx');
     for (const src of [header, account]) {
-      expect(src).toMatch(/await fetch\('\/api\/tenant\/portal\/logout', \{ method: 'POST' \}\)/);
+      expect(src).toMatch(/await fetchJsonSafe\('\/api\/tenant\/portal\/logout', \{ method: 'POST' \}\)/);
       expect(src.indexOf('/api/tenant/portal/logout')).toBeLessThan(src.indexOf("localStorage.removeItem('portal_session')"));
     }
   });
