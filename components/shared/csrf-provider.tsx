@@ -33,38 +33,45 @@ function refreshCsrfToken(originalFetch: typeof globalThis.fetch): Promise<void>
   return refreshPromise;
 }
 
+/** Distinguishable from an authorization 403: the security token itself could not be refreshed. */
+export class CsrfRefreshError extends Error {
+  constructor(message = 'Security token could not be refreshed. Please retry the request.') {
+    super(message);
+    this.name = 'CsrfRefreshError';
+  }
+}
+
+export function createCsrfFetch(originalFetch: typeof globalThis.fetch): typeof globalThis.fetch {
+  return function csrfFetch(
+    input: RequestInfo | URL,
+    init?: RequestInit
+  ): Promise<Response> {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const method = init?.method ?? (typeof input === 'object' && 'method' in input ? (input as Request).method : 'GET');
+
+    if (shouldAttachCsrf(url, method ?? 'GET')) {
+      const token = getCsrfToken();
+      if (token) {
+        return performFetchWithToken(originalFetch, input, init, token);
+      }
+      return refreshCsrfToken(originalFetch).then(() => {
+        const freshToken = getCsrfToken();
+        if (freshToken) return performFetchWithToken(originalFetch, input, init, freshToken);
+        throw new CsrfRefreshError();
+      }).catch((err: unknown) => {
+        if (err instanceof CsrfRefreshError) throw err;
+        clientLogError('csrf:recovery-fetch', err);
+        throw new CsrfRefreshError();
+      });
+    }
+    return originalFetch(input, init);
+  };
+}
+
 export default function CsrfProvider() {
   useEffect(() => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = function csrfFetch(
-      input: RequestInfo | URL,
-      init?: RequestInit
-    ): Promise<Response> {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const method = init?.method ?? (typeof input === 'object' && 'method' in input ? (input as Request).method : 'GET');
-
-      if (shouldAttachCsrf(url, method ?? 'GET')) {
-        const token = getCsrfToken();
-        if (token) {
-          return performFetchWithToken(originalFetch, input, init, token);
-        }
-        // Token is missing - fetch a fresh one, then retry
-        return refreshCsrfToken(originalFetch).then(() => {
-          const freshToken = getCsrfToken();
-          if (freshToken) {
-            return performFetchWithToken(originalFetch, input, init, freshToken);
-          }
-          // Still no token - proceed without it
-          return originalFetch(input, init);
-        }).catch((err) => {
-          // Recovery fetch failed - proceed without CSRF header and let the
-          // request fail naturally at the proxy level if needed
-          clientLogError('csrf:recovery-fetch', err);
-          return originalFetch(input, init);
-        });
-      }
-      return originalFetch(input, init);
-    };
+    globalThis.fetch = createCsrfFetch(originalFetch);
     return () => {
       globalThis.fetch = originalFetch;
     };

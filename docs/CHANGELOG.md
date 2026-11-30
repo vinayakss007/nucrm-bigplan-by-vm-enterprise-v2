@@ -6,6 +6,12 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### CSRF recovery (#4127)
+
+- When the CSRF token cannot be refreshed, the client fetch wrapper now raises `CsrfRefreshError`
+  instead of sending a write that is guaranteed to be refused with 403
+- Extracted `createCsrfFetch()` so the behaviour is unit-testable
+
 ### Feature flags (#4090)
 
 - Removed three flags (`new-pipeline-ui`, `bulk-email-campaigns`, `advanced-forecasting`) that had
