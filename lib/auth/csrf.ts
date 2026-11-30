@@ -157,7 +157,10 @@ export function needsCsrfValidation(method: string, path: string, authMethod?: s
     path === '/api/auth/login' ||
     path === '/api/auth/signup' ||
     path === '/api/auth/resend-verification' ||
-    path === '/api/auth/verify-email' || path === '/api/tenant/portal/logout'
+    path === '/api/auth/verify-email' || path === '/api/tenant/portal/logout' ||
+    // #4128: portal KB feedback authenticates with the x-portal-token header,
+    // which a cross-site form cannot set; it has no session CSRF cookie.
+    path === '/api/public/kb/articles/[id]'
   ) {
     return false;
   }
