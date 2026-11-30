@@ -275,7 +275,7 @@ describe('the real public tree', () => {
   it('is fully covered, so CI has something to hold the line on', async () => {
     const result = await run('.');
     expect(result.files).toBe(15);
-    expect(result.handlers).toBe(18);
+    expect(result.handlers).toBe(19);
     expect(result.problems).toEqual([]);
     expect(result.stale).toEqual([]);
     expect(result.unused).toEqual([]);
