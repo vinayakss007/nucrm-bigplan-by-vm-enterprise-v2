@@ -188,7 +188,7 @@ export default function TenantTasksClient({ initialTasks, contacts, _deals, team
       {/* Filter tabs */}
       <div className="flex gap-1 flex-wrap bg-muted/30 rounded-xl p-1 w-fit">
         {TABS.map(t => (
-          <button key={t.id} onClick={() => setFilter(t.id as 'all'|'open'|'overdue'|'today'|'done')}
+          <button key={t.id} onClick={() => { setFilter(t.id as 'all'|'open'|'overdue'|'today'|'done'); setSelected(new Set()); }}
             className={cn('px-3 py-1.5 rounded-lg text-xs font-medium transition-all',
               filter===t.id ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground',
               t.urgent && filter!==t.id && 'text-red-500')}>
@@ -244,10 +244,10 @@ export default function TenantTasksClient({ initialTasks, contacts, _deals, team
       {filtered.length > 0 && (
         <label className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer transition-colors w-fit">
           <input type="checkbox"
-            checked={selected.size === filtered.length}
+            checked={filtered.length > 0 && filtered.every(t => selected.has(t.id))}
             onChange={e => setSelected(e.target.checked ? new Set(filtered.map(t => t.id)) : new Set())}
             className="accent-violet-600 w-3.5 h-3.5 rounded cursor-pointer" />
-          {selected.size === filtered.length ? `${selected.size} selected` : `Select all ${filtered.length} task${filtered.length !== 1 ? 's' : ''}`}
+          {filtered.every(t => selected.has(t.id)) && filtered.length > 0 ? `${filtered.length} selected` : `Select all ${filtered.length} task${filtered.length !== 1 ? 's' : ''}`}
         </label>
       )}
 

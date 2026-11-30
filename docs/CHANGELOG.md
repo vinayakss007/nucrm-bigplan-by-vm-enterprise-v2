@@ -11,6 +11,13 @@ All notable changes to NuCRM are documented here.
 - When the CSRF token cannot be refreshed, the client fetch wrapper now raises `CsrfRefreshError`
   instead of sending a write that is guaranteed to be refused with 403
 - Extracted `createCsrfFetch()` so the behaviour is unit-testable
+### Bundle size (#4069, partial)
+
+- All 10 chart pages now import recharts through `components/charts/lazy-recharts.tsx`, which
+  `next/dynamic`-loads each chart primitive with `ssr: false` instead of shipping recharts in the
+  initial client bundle
+- Added a screen asserting the wrapper is the only runtime recharts importer
+- The 4,355-line `components/tenant/docs-client.tsx` split remains a separate piece of work
 
 ### Feature flags (#4090)
 

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import { BarChart3, RefreshCw, Search, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/charts/lazy-recharts';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
 interface TenantUsage {

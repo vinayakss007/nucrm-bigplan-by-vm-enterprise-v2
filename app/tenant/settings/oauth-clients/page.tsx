@@ -10,6 +10,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { Globe, Plus, Trash2, Copy, Check, CheckCircle, RefreshCw } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn, formatDate, apiFetch } from '@/lib/utils';
+import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
@@ -63,50 +64,69 @@ export default function OAuthClientsPage() {
     e.preventDefault();
     setCreating(true);
     const redirectUris = form.redirectUris.split('\n').map((u) => u.trim()).filter(Boolean);
-    const res = await apiFetch('/api/tenant/oauth-clients', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: form.name, redirect_uris: redirectUris }),
-    });
-    const body = await res.json();
-    if (!res.ok) { toast.error(validationMessage(body) || 'Could not register the client'); setCreating(false); return; }
-    setFresh({ client_id: body.client_id, client_secret: body.client_secret, name: body.name, warning: body.warning });
-    setShowForm(false);
-    setForm({ name: '', redirectUris: '' });
-    reload(); setCreating(false);
+    try {
+      // Kept on apiFetch: the refusal carries field-level `details` that the
+      // canonical helper's flat message would discard (#3328).
+      const res = await apiFetch('/api/tenant/oauth-clients', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: form.name, redirect_uris: redirectUris }),
+      });
+      const body = await res.json();
+      if (!res.ok) { toast.error(validationMessage(body) || 'Could not register the client'); return; }
+      setFresh({ client_id: body.client_id, client_secret: body.client_secret, name: body.name, warning: body.warning });
+      setShowForm(false);
+      setForm({ name: '', redirectUris: '' });
+      reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not register the client');
+    } finally {
+      setCreating(false);
+    }
   };
 
   const rotate = (client: OAuthClient) => confirmThen(
     `Rotate the secret of “${client.name}”? The old secret stops working immediately and every application using it has to be updated.`,
     async () => {
       setWorking(client.id);
-      const res = await apiFetch(`/api/tenant/oauth-clients/${client.id}/rotate`, { method: 'POST' });
-      const body = await res.json();
-      setWorking(null);
-      if (!res.ok) { toast.error(body.error || 'Could not rotate the secret'); return; }
-      setFresh({ client_id: body.client_id, client_secret: body.client_secret, name: client.name, warning: body.warning });
-      toast.success('Secret rotated');
+      try {
+        const body = await fetchJsonOrThrow<{ client_id: string; client_secret: string; warning?: string }>(
+          `/api/tenant/oauth-clients/${client.id}/rotate`, { method: 'POST' });
+        setFresh({ client_id: body.client_id, client_secret: body.client_secret, name: client.name, warning: body.warning ?? '' });
+        toast.success('Secret rotated');
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not rotate the secret');
+      } finally {
+        setWorking(null);
+      }
     },
   );
 
   const toggleActive = async (client: OAuthClient) => {
     setWorking(client.id);
-    const res = await apiFetch(`/api/tenant/oauth-clients/${client.id}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ is_active: client.is_active === false }),
-    });
-    setWorking(null);
-    if (!res.ok) { toast.error((await res.json()).error || 'Could not update the client'); return; }
-    toast.success(client.is_active === false ? 'Client reactivated' : 'Client deactivated');
-    reload();
+    try {
+      await fetchJsonOrThrow(`/api/tenant/oauth-clients/${client.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: client.is_active === false }),
+      });
+      toast.success(client.is_active === false ? 'Client reactivated' : 'Client deactivated');
+      reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not update the client');
+    } finally {
+      setWorking(null);
+    }
   };
 
   const del = (client: OAuthClient) => confirmThen(
     `Delete “${client.name}”? Its authorization codes and every token it holds are revoked with it. Deactivating keeps the record.`,
     async () => {
-      const res = await apiFetch(`/api/tenant/oauth-clients/${client.id}`, { method: 'DELETE' });
-      if (!res.ok) { toast.error((await res.json()).error || 'Could not delete the client'); return; }
-      toast.success('OAuth client deleted');
-      reload();
+      try {
+        await fetchJsonOrThrow(`/api/tenant/oauth-clients/${client.id}`, { method: 'DELETE' });
+        toast.success('OAuth client deleted');
+        reload();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not delete the client');
+      }
     },
   );
 

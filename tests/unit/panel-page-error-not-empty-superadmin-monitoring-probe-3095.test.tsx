@@ -48,7 +48,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import type { ReactNode } from 'react';
 
-vi.mock('recharts', () => {
+vi.mock('@/components/charts/lazy-recharts', () => {
   const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     AreaChart: Stub, Area: Stub, BarChart: Stub, Bar: Stub, XAxis: Stub, YAxis: Stub,

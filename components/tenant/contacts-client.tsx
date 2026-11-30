@@ -80,14 +80,16 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
   const handle = async (e: React.FormEvent) => {
     e.preventDefault(); setSaving(true); setDupWarning(null);
     const tagsArray = form.tags ? form.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
-    const res = await fetch('/api/tenant/contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...form, tags: tagsArray })});
-    const data = await res.json();
-    if (!res.ok) {
-      if (data.is_duplicate) { setDupWarning({id:data.duplicate_id}); setSaving(false); return; }
-      toast.error(data.error||'Failed'); setSaving(false); return;
-    }
-    toast.success('Contact added'); onSuccess(); onClose();
-    setSaving(false);
+    try {
+      const res = await fetch('/api/tenant/contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...form, tags: tagsArray })});
+      const data = await res.json().catch(() => ({}) as Record<string, unknown>);
+      if (!res.ok) {
+        if (data.is_duplicate) { setDupWarning({id:data.duplicate_id as string}); return; }
+        toast.error(typeof data.error === 'string' ? data.error : 'Failed'); return;
+      }
+      toast.success('Contact added'); onSuccess(); onClose();
+    } catch { toast.error('Could not add the contact — the request did not complete'); }
+    finally { setSaving(false); }
   };
 
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50 transition-shadow";
@@ -763,7 +765,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                   placeholder={'placeholder' in bulkPrompt ? bulkPrompt.placeholder : ''}
                   value={bulkInput}
                   onChange={e => setBulkInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void submitBulkPrompt(); } }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (bulkBusy) return; void submitBulkPrompt(); } }}
                 />
               )}
               <p className="text-xs text-muted-foreground/80">
