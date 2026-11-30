@@ -23,8 +23,9 @@ async function fetchPrefs(): Promise<Record<string, unknown>> {
         // left no trace at all, so a broken /api/user/preferences looked
         // identical to "user has configured nothing".
         logError({ error: err, context: 'client-prefs:fetchPrefs' });
-        cachedPrefs = {};
-        return cachedPrefs;
+        // Do not cache the outage as "no preferences" for the rest of the session.
+        prefsPromise = null;
+        return {};
       });
   }
   const result = await prefsPromise;
@@ -41,6 +42,13 @@ export async function getConfirmDestructivePref(): Promise<string> {
 export function clearPrefsCache(): void {
   cachedPrefs = null;
   prefsPromise = null;
+}
+
+if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+  const channel = new BroadcastChannel('nucrm_auth');
+  channel.addEventListener('message', (e) => {
+    if (e.data === 'logout') clearPrefsCache();
+  });
 }
 
 export async function getPref(key: string): Promise<unknown> {
