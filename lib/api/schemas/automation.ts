@@ -123,6 +123,15 @@ export const createFormSchema = z.object({
   is_active: z.boolean().optional().default(true),
   redirect_url: urlField,
   success_message: z.string().trim().max(500).nullable().optional(),
+  // The builder posts the whole settings object; Zod strips unknown keys by
+  // default, which silently dropped the submit label and theme colour (#4120).
+  settings: z.object({
+    success_message: z.string().trim().max(500).optional(),
+    submit_button_text: z.string().trim().max(100).optional(),
+    theme_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    redirect_url: urlField.optional(),
+    notify_email: z.string().trim().max(200).optional(),
+  }).optional(),
 });
 
 export const updateFormSchema = createFormSchema.partial();

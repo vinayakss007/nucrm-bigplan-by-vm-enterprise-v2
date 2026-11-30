@@ -162,14 +162,15 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
     const rollback = (prev: StageSnapshot) =>
       setDeals((cur) => cur.map((d) => d.id === dealId ? { ...d, stageId: prev.stageId, stage_name: prev.stage_name } : d))
 
-    // Optimistic move first so the card jumps immediately; capture the
-    // previous stage (from the functional update) for a possible rollback.
-    let prevStage: StageSnapshot | undefined
-    setDeals((prev) => prev.map((d) => {
-      if (d.id !== dealId) return d
-      prevStage = { stageId: d.stageId, stage_name: d.stage_name }
-      return { ...d, stageId: newStage.id, stage_name: newStage.name }
-    }))
+    // Snapshot the previous stage BEFORE the optimistic update: a functional
+    // setState updater may be deferred or invoked twice, so it is not a place
+    // to capture the value a rollback needs (#4119).
+    const current = deals.find(d => d.id === dealId)
+    if (!current) return
+    const prevStage: StageSnapshot = { stageId: current.stageId, stage_name: current.stage_name }
+    setDeals((prev) => prev.map((d) => d.id === dealId
+      ? { ...d, stageId: newStage.id, stage_name: newStage.name }
+      : d))
     try {
       // Send the resolved stage_id directly instead of round-tripping by name,
       // which was fragile when two stages share a name or span pipelines. (#1457)
@@ -180,10 +181,10 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
       })
       toast.success(`Deal moved to ${newStage.name}`)
     } catch (err) {
-      if (prevStage) rollback(prevStage)
+      rollback(prevStage)
       toast.error(err instanceof Error ? err.message : 'Failed to update deal stage')
     }
-  }, [stages])
+  }, [stages, deals])
 
   const deleteDeal = useCallback(async (dealId: string, title: string) => {
     await confirmThen(`Delete "${title}"?`, async () => {

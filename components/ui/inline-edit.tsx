@@ -17,7 +17,8 @@ interface Props {
 export function InlineEdit({ value, onSave, type = 'text', options, className = '' }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
-  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectRef = useRef<HTMLSelectElement>(null);
 
@@ -27,13 +28,17 @@ export function InlineEdit({ value, onSave, type = 'text', options, className = 
   }, [editing, type]);
 
   const save = async () => {
-    if (draft === value || saving) return;
-    setSaving(true);
+    if (draft === value || savingRef.current) return;
+    savingRef.current = true;
+    setError(null);
     try {
       await onSave(draft);
-    } catch { setDraft(value); }
-    setSaving(false);
-    setEditing(false);
+      setEditing(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save this change');
+    } finally {
+      savingRef.current = false;
+    }
   };
 
   const cancel = () => {
@@ -52,23 +57,29 @@ export function InlineEdit({ value, onSave, type = 'text', options, className = 
 
   if (type === 'select' && options) {
     return (
-      <select ref={selectRef} value={draft}
-        onChange={e => setDraft(e.target.value)}
-        onBlur={save}
-        onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); }}
-        className="w-full px-1.5 py-0.5 rounded border border-violet-500 bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-        autoFocus>
-        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+      <>
+        <select ref={selectRef} value={draft}
+          onChange={e => setDraft(e.target.value)}
+          onBlur={save}
+          onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); }}
+          className="w-full px-1.5 py-0.5 rounded border border-violet-500 bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+          autoFocus>
+          {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        {error && <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
+      </>
     );
   }
 
   return (
-    <input ref={inputRef} value={draft}
-      onChange={e => setDraft(e.target.value)}
-      onBlur={save}
-      onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); }}
-      className="w-full px-1.5 py-0.5 rounded border border-violet-500 bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-    />
+    <>
+      <input ref={inputRef} value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onBlur={save}
+        onKeyDown={e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') cancel(); }}
+        className="w-full px-1.5 py-0.5 rounded border border-violet-500 bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+      />
+      {error && <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
+    </>
   );
 }

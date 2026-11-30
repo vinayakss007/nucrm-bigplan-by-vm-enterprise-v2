@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import useSWR from 'swr';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/charts/lazy-recharts';
 import type { FetchError } from '@/lib/swr-config';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
