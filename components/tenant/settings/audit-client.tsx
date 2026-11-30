@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useDebounce } from '@/lib/react/optimizations';
 import { Shield, Search, User, X, ChevronDown, Download, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { cn, formatDateTimeShort, formatRelativeTime } from '@/lib/utils';
 import { fetchJsonSafe } from '@/lib/fetch-json';
@@ -101,6 +102,7 @@ export default function AuditLogClient() {
   const [loadError, setLoadError] = useState(false);
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
   const [actionF, setActionF] = useState('');
   const [resourceF, setResourceF] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -114,7 +116,7 @@ export default function AuditLogClient() {
     params.set('offset', String(page * PAGE_SIZE));
     if (actionF) params.set('action', actionF);
     if (resourceF) params.set('entity_type', resourceF);
-    if (search) params.set('search', search);
+    if (debouncedSearch) params.set('search', debouncedSearch);
     if (dateFrom) params.set('from', dateFrom);
     if (dateTo) params.set('to', dateTo + 'T23:59:59Z');
 
@@ -132,7 +134,7 @@ export default function AuditLogClient() {
       toast.error(result.message || 'Failed to load audit events');
     }
     setLoading(false);
-  }, [page, actionF, resourceF, search, dateFrom, dateTo]);
+  }, [page, actionF, resourceF, debouncedSearch, dateFrom, dateTo]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -156,7 +158,7 @@ export default function AuditLogClient() {
     params.set('offset', '0');
     if (actionF) params.set('action', actionF);
     if (resourceF) params.set('entity_type', resourceF);
-    if (search) params.set('search', search);
+    if (debouncedSearch) params.set('search', debouncedSearch);
     if (dateFrom) params.set('from', dateFrom);
     if (dateTo) params.set('to', dateTo + 'T23:59:59Z');
     const result = await fetchJsonSafe<AuditLogResponse>(`/api/tenant/audit?${params}`);
@@ -166,7 +168,7 @@ export default function AuditLogClient() {
     } else if (result.status === 'error') {
       toast.error(result.message);
     }
-  }, [logs, total, actionF, resourceF, search, dateFrom, dateTo]);
+  }, [logs, total, actionF, resourceF, debouncedSearch, dateFrom, dateTo]);
 
   const clearFilters = () => {
     setSearch('');

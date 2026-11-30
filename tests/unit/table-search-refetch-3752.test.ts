@@ -32,8 +32,12 @@ describe('#3752 task/project search and page-size', () => {
       const src = read(file);
       expect(src, file).toContain('async (page = 0, filterOverride?: string, pageSizeOverride?: number)');
       expect(src, file).toContain("if (q) params.set('q', q)");
-      expect(src, file).toContain('loadData(0, filter)');
       expect(src, file).toContain('loadData(0, undefined, size)');
     }
+    // Tasks still issues on change; projects debounces (#4109) and guards stale responses.
+    expect(read('components/tenant/tasks-data-table.tsx')).toContain('loadData(0, filter)');
+    const projects = read('components/tenant/projects-data-table.tsx');
+    expect(projects).toContain('useDebounce(globalFilter, 250)');
+    expect(projects).toContain('requestId !== requestIdRef.current');
   });
 });

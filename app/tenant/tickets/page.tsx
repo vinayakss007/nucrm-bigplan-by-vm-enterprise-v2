@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useDebounce } from '@/lib/react/optimizations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -45,6 +46,7 @@ export default function TicketsPage() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
   const [showCreate, setShowCreate] = useState(false);
   const [offset, setOffset] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -55,8 +57,8 @@ export default function TicketsPage() {
   // filter/search/offset are part of the key so each view caches independently.
   const ticketsParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (filter !== 'all') ticketsParams.set('status', filter);
-  if (search) ticketsParams.set('q', search);
-  const TICKETS_QUERY = ['tenant', 'tickets', { filter, search, offset }] as const;
+  if (debouncedSearch) ticketsParams.set('q', debouncedSearch);
+  const TICKETS_QUERY = ['tenant', 'tickets', { filter, search: debouncedSearch, offset }] as const;
   const { data: ticketsResp, isLoading: loading, error: ticketsError, refetch: refetchTickets } = useApiQuery<{ data?: Ticket[]; total?: number }>(
     TICKETS_QUERY,
     `/api/tenant/tickets?${ticketsParams}`,

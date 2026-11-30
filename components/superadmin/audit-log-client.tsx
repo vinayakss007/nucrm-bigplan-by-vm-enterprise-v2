@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useDebounce } from '@/lib/react/optimizations';
 import { Shield, ShieldCheck, Search, User, X, ChevronDown, Download, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn, formatDateTimeShort, formatRelativeTime } from '@/lib/utils';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -120,6 +121,7 @@ export default function AuditLogClient() {
   const [loadError, setLoadError] = useState(false);
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
   const [actionF, setActionF] = useState('');
   const [targetF, setTargetF] = useState('');
   const [tenantSearch, setTenantSearch] = useState('');
@@ -137,7 +139,7 @@ export default function AuditLogClient() {
     params.set('offset', String(page * PAGE_SIZE));
     if (actionF) params.set('action', actionF);
     if (targetF) params.set('target_type', targetF);
-    if (search) params.set('search', search);
+    if (debouncedSearch) params.set('search', debouncedSearch);
     if (tenantSearch) params.set('tenant_id', tenantSearch);
     if (dateFrom) params.set('start_date', dateFrom);
     if (dateTo) params.set('end_date', dateTo + 'T23:59:59Z');
@@ -155,7 +157,7 @@ export default function AuditLogClient() {
       toast.error(result.message || 'Failed to load audit events');
     }
     setLoading(false);
-  }, [page, actionF, targetF, search, tenantSearch, dateFrom, dateTo]);
+  }, [page, actionF, targetF, debouncedSearch, tenantSearch, dateFrom, dateTo]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -181,7 +183,7 @@ export default function AuditLogClient() {
       params.set('offset', String(offset));
       if (actionF) params.set('action', actionF);
       if (targetF) params.set('target_type', targetF);
-      if (search) params.set('search', search);
+      if (debouncedSearch) params.set('search', debouncedSearch);
       if (tenantSearch) params.set('tenant_id', tenantSearch);
       if (dateFrom) params.set('start_date', dateFrom);
       if (dateTo) params.set('end_date', dateTo + 'T23:59:59Z');
@@ -194,7 +196,7 @@ export default function AuditLogClient() {
     }
     downloadCSV(rows);
     if (total > EXPORT_MAX) toast(`Exported the first ${EXPORT_MAX} of ${total} entries.`);
-  }, [logs, total, actionF, targetF, search, tenantSearch, dateFrom, dateTo]);
+  }, [logs, total, actionF, targetF, debouncedSearch, tenantSearch, dateFrom, dateTo]);
 
   const clearFilters = () => {
     setSearch('');
