@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Search, Book, FileText, Code, Shield, Rocket, Users, Settings, Zap, HelpCircle, ChevronRight, Menu, X, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -3772,14 +3772,60 @@ export default function DocsClient({ initialDoc: initialDocProp }: { initialDoc?
   const [selectedCategory, setSelectedCategory] = useState<string | null>(initialDoc ? categoryOfSlug(initialDoc) : null);
   const [selectedDoc, setSelectedDoc] = useState<string | null>(initialDoc);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isMobileView, setIsMobileView] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useState<'home' | 'index' | 'category' | 'document'>(initialDoc ? 'document' : 'home');
 
   // #2330: on phones the sidebar is an overlay drawer — start it closed.
   // (SSR renders it open; the effect collapses it on mount, matching the
   // lg: CSS breakpoint the drawer classes use.)
   useEffect(() => {
+    const update = () => setIsMobileView(window.innerWidth < 1024);
+    update();
     if (window.innerWidth < 1024) setSidebarOpen(false);
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
   }, []);
+
+  // #4132: the mobile drawer behaves as a dialog — Escape closes it, Tab is
+  // trapped inside, and focus returns to the toggle when it closes.
+  useEffect(() => {
+    if (!sidebarOpen || !isMobileView) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const focusables = () => Array.from(
+      drawerRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      ) ?? []
+    );
+    focusables()[0]?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSidebarOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [sidebarOpen, isMobileView]);
 
   // Flatten all docs for search
   const allDocs = useMemo(() => {
@@ -3918,8 +3964,12 @@ export default function DocsClient({ initialDoc: initialDocProp }: { initialDoc?
         <div className="flex items-center justify-between py-2">
           <div className="flex items-center gap-2">
             <Button
+              ref={toggleRef}
               variant="ghost"
               size="sm"
+              aria-label={sidebarOpen ? 'Close documentation menu' : 'Open documentation menu'}
+              aria-expanded={sidebarOpen}
+              aria-controls="docs-sidebar"
               onClick={() => setSidebarOpen(!sidebarOpen)}
             >
               {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -3967,7 +4017,13 @@ export default function DocsClient({ initialDoc: initialDocProp }: { initialDoc?
               onClick={() => setSidebarOpen(false)}
               aria-hidden="true"
             />
-            <div className={cn(
+            <div
+              id="docs-sidebar"
+              ref={drawerRef}
+              role={isMobileView ? 'dialog' : undefined}
+              aria-modal={isMobileView ? true : undefined}
+              aria-label={isMobileView ? 'Documentation navigation' : undefined}
+              className={cn(
               'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto bg-background border-r border-border p-4 shadow-xl',
               'lg:sticky lg:top-16 lg:z-30 lg:w-72 lg:h-[calc(100vh-4rem)] lg:bg-transparent lg:border-r-0 lg:p-0 lg:shadow-none'
             )}>
