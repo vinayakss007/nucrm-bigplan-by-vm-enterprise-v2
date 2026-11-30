@@ -311,9 +311,9 @@ export default function SignupPage() {
                   />
                   <button
                     type="button"
-                    tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all min-w-[44px] min-h-[44px] flex items-center justify-center"
+                    className="absolute right-3 p-1.5 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition-all min-w-[44px] min-h-[44px] flex items-center justify-center"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -355,13 +355,14 @@ export default function SignupPage() {
               <div className="flex items-start gap-3 pt-1">
                 <div className="relative flex items-center justify-center min-w-[20px] min-h-[20px] mt-0.5">
                   <input
+                    id="terms"
                     type="checkbox"
                     checked={agreedToTerms}
                     onChange={(e) => setAgreedToTerms(e.target.checked)}
                     className="w-5 h-5 rounded-md border-2 border-slate-300 text-violet-600 focus:ring-violet-500 focus:ring-offset-0 cursor-pointer transition-colors"
                   />
                 </div>
-                <label className="text-sm text-slate-600 leading-relaxed cursor-pointer" onClick={() => setAgreedToTerms(!agreedToTerms)}>
+                <label htmlFor="terms" className="text-sm text-slate-600 leading-relaxed cursor-pointer">
                   I agree to the{' '}
                   <Link href="/legal/terms" onClick={(e) => e.stopPropagation()} className="text-violet-600 font-medium hover:underline">Terms of Service</Link>
                   {', '}
@@ -403,7 +404,7 @@ export default function SignupPage() {
           </div>
 
           {/* Trust indicators */}
-          <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-400">
+          <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-600">
             <div className="flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" />
               <span>256-bit encryption</span>
