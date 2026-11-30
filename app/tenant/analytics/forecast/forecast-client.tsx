@@ -9,7 +9,7 @@ import useSWR from 'swr';
 import { TrendingUp, DollarSign, BarChart3, Target } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/charts/lazy-recharts';
 // Derive the Tooltip `formatter` type from the installed recharts Tooltip so it
 // matches the resolved version (recharts' type aliases aren't reliably exported
 // from root); coerce in-body to preserve exact output.

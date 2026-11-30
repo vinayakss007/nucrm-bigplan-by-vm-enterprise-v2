@@ -13,7 +13,7 @@ import {
 import Link from 'next/link';
 import { cn, formatCurrency, formatDate, formatRelativeTime } from '@/lib/utils';
 import { logError } from '@/lib/errors-client';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/charts/lazy-recharts';
 import { useDashboardPanels } from './use-dashboard-panels';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';

@@ -9,7 +9,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { Key, Plus, Trash2, Copy, CheckCircle } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
-import { cn, formatDate, formatRelativeTime, apiFetch } from '@/lib/utils';
+import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
+import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
@@ -59,19 +60,29 @@ export default function APIKeysPage() {
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault(); setCreating(true);
-    const res = await apiFetch('/api/tenant/api-keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form)});
-    const data = await res.json();
-    if (!res.ok){toast.error(data.error);setCreating(false);return;}
-    setNewKey(data.key);
-    setShowForm(false);
-    setForm({name:'',scopes:[],expires_days:''});
-    reload(); setCreating(false);
+    try {
+      const data = await fetchJsonOrThrow<{ key: string }>('/api/tenant/api-keys', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
+      });
+      setNewKey(data.key);
+      setShowForm(false);
+      setForm({ name: '', scopes: [], expires_days: '' });
+      reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not create the key');
+    } finally {
+      setCreating(false);
+    }
   };
 
-  const del = async (id:string) => {
+  const del = async (id: string) => {
     await confirmThen('Revoke this API key? Applications using this key will lose access.', async () => {
-      await apiFetch(`/api/tenant/api-keys/${id}`,{method:'DELETE'});
-      toast.success('Key revoked'); reload();
+      try {
+        await fetchJsonOrThrow(`/api/tenant/api-keys/${id}`, { method: 'DELETE' });
+        toast.success('Key revoked'); reload();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Could not revoke the key');
+      }
     });
   };
 

@@ -11,6 +11,13 @@ All notable changes to NuCRM are documented here.
 - "Last hour" and "Last 24h" stat cards are now non-interactive divs instead of buttons that
   never filtered anything while always appearing selected; real level cards keep toggle behaviour
   with `aria-pressed`
+### Bundle size (#4069, partial)
+
+- All 10 chart pages now import recharts through `components/charts/lazy-recharts.tsx`, which
+  `next/dynamic`-loads each chart primitive with `ssr: false` instead of shipping recharts in the
+  initial client bundle
+- Added a screen asserting the wrapper is the only runtime recharts importer
+- The 4,355-line `components/tenant/docs-client.tsx` split remains a separate piece of work
 
 ### Feature flags (#4090)
 

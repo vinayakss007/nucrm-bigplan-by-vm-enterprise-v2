@@ -6,6 +6,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { resolveGatewayTenant, validateCORS } from '@/lib/api/gateway';
+import { requireApiKeyScope } from '@/lib/auth/api-key';
+
+const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** Map a v1 catch-all path to the same `<resource>:<read|write>` vocabulary the dedicated v1 routes use. */
+export function scopeForGatewayPath(pathSegments: string[], method: string): string {
+  const resource = (pathSegments[0] ?? '').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'unknown';
+  return `${resource}:${WRITE_METHODS.has(method.toUpperCase()) ? 'write' : 'read'}`;
+}
 
 /**
  * Catch-all handler for /api/v1/*
@@ -47,6 +56,18 @@ async function handleRequest(request: NextRequest, params: { path: string[] }): 
       { status: 403 }
     );
     return setCORSHeaders(errorResponse, null);
+  }
+
+  // #2215 follow-up: the catch-all previously forwarded every ak_* key into
+  // unrestricted tenant routes without consulting its scopes. Apply the same
+  // <resource>:<read|write> check the dedicated v1 routes use; JWT sessions
+  // stay role-based and are untouched (#4062 hardening).
+  if (resolution.authContext) {
+    const scopeDenied = requireApiKeyScope(
+      resolution.authContext,
+      scopeForGatewayPath(params.path, request.method),
+    );
+    if (scopeDenied) return setCORSHeaders(scopeDenied, origin);
   }
 
   // Build the internal tenant API path
