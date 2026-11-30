@@ -91,11 +91,11 @@ describe('cron dedup lock refusal (#2539)', () => {
   });
 
   it('enumerates every cron route, so the suite cannot silently shrink', () => {
-    // 23 after #3409's reconcile-counters job (22 was the measured count at
+    // 25 after #4088's notification-digest job (23 after #3409's reconcile-counters job) (22 was the measured count at
     // main = 2d037d6a, #2539). If a route is added and this moves, the new
     // route is picked up by the it.each below — which is the point of reading
     // the directory instead of pasting a list.
-    expect(cronDirs).toHaveLength(24);
+    expect(cronDirs).toHaveLength(25);
     expect(cronDirs).toContain('recurring-invoice-generator');
   });
 
