@@ -82,7 +82,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
 
     const slug = name.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'').slice(0,40) + '-' + Date.now().toString(36);
     
-    const formSettings = { redirect_url: redirect_url || null, success_message: success_message || null };
+    const formSettings = v.settings ?? { redirect_url: redirect_url || null, success_message: success_message || null };
 
     const [newForm] = await db.insert(forms)
       .values({
