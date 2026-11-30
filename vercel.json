@@ -61,6 +61,10 @@
       "schedule": "0 9 * * 1"
     },
     {
+      "path": "/api/cron/notification-digest",
+      "schedule": "0 8 * * *"
+    },
+    {
       "path": "/api/cron/contract-renewal-check",
       "schedule": "0 7 * * *"
     },

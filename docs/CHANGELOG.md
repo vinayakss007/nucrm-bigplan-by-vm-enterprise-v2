@@ -12,6 +12,13 @@ All notable changes to NuCRM are documented here.
   the manual Refresh button is unchanged
 
 
+### Notification digest (#4088)
+
+- New daily `notification-digest` cron (manifest-driven) groups unread notifications per member
+  and sends one email per member with a link to `/tenant/notifications`
+- Email channel preferences are honoured via the shared `channelEnabled()` resolver; members with
+  the channel off, and members with nothing unread, receive nothing
+- Provider refusals are counted and surfaced with HTTP 502 instead of being reported as sent
 ### Bundle size (#4069, partial)
 
 - All 10 chart pages now import recharts through `components/charts/lazy-recharts.tsx`, which
