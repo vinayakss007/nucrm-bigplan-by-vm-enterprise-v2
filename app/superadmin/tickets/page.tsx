@@ -24,7 +24,7 @@ export default function TicketsPage() {
   const [status, setStatus]   = useState('open');
   const [search, setSearch]   = useState('');
   const [expanded, setExpanded] = useState<string|null>(null);
-  const [reply, setReply]     = useState('');
+  const [drafts, setDrafts]   = useState<Record<string,string>>({});
 
   // #1328: TanStack Query replaces fetch + useEffect + useState.
   // #1089: surface load errors instead of silently swallowing them.
@@ -65,17 +65,22 @@ export default function TicketsPage() {
   const update = (id: string, updates: Record<string, unknown>) => updateMutation.mutate({ id, updates });
 
   const replyMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await fetchJsonOrThrow('/api/superadmin/tickets',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id,status:'in_progress',admin_reply:reply}) });
+    mutationFn: async ({ id, text }: { id: string; text: string }) => {
+      await fetchJsonOrThrow('/api/superadmin/tickets',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id,status:'in_progress',admin_reply:text}) });
     },
-    onSuccess: () => { toast.success('Reply sent'); setReply(''); queryClient.invalidateQueries({ queryKey }); },
+    onSuccess: (_data, variables) => {
+      toast.success('Reply sent');
+      setDrafts((prev) => { const next = { ...prev }; delete next[variables.id]; return next; });
+      queryClient.invalidateQueries({ queryKey });
+    },
     onError: (e: Error) => toast.error(e.message || 'Failed to send reply'),
   });
-  const replying = replyMutation.isPending ? (replyMutation.variables ?? null) : null;
+  const replying = replyMutation.isPending ? (replyMutation.variables?.id ?? null) : null;
 
   const sendReply = (id: string) => {
-    if (!reply.trim()) return;
-    replyMutation.mutate(id);
+    const text = (drafts[id] ?? '').trim();
+    if (!text) return;
+    replyMutation.mutate({ id, text });
   };
 
   const c = data?.counts ?? {};
@@ -162,10 +167,10 @@ export default function TicketsPage() {
                     </div>
                   )}
                   <div className="flex gap-2">
-                    <textarea value={reply} onChange={e=>setReply(e.target.value)}
+                    <textarea value={drafts[t.id] ?? ''} onChange={e=>setDrafts((prev)=>({ ...prev, [t.id]: e.target.value }))}
                       placeholder="Reply to this ticket..." rows={2}
                       className="flex-1 px-3 py-2 rounded-lg border border-white/10 bg-white/5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-violet-500 resize-none"/>
-                    <button onClick={()=>sendReply(t.id)} disabled={!reply.trim()||replying===t.id}
+                    <button onClick={()=>sendReply(t.id)} disabled={!(drafts[t.id] ?? '').trim()||replying===t.id}
                       className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50 transition-colors self-end">
                       {replying===t.id?'Sending...':'Reply'}
                     </button>

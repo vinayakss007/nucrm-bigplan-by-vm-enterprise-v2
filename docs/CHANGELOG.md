@@ -6,6 +6,11 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Superadmin tickets (#4123)
+
+- Reply drafts are keyed by ticket id and cleared on send, so text typed on one ticket no longer
+  appears on (or gets sent to) another
+
 ### Feature flags (#4090)
 
 - Removed three flags (`new-pipeline-ui`, `bulk-email-campaigns`, `advanced-forecasting`) that had
