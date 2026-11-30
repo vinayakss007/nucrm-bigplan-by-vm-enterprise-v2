@@ -21,6 +21,8 @@ import { useState } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import DevReadNotice, { type DevReadState } from './dev-read-notice';
 
+const DEV_REFRESH_INTERVAL_MS = 30_000;
+
 interface DashboardData {
   timestamp: string;
   uptime: number;
@@ -74,10 +76,10 @@ export default function DevelopmentDashboard() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'requests' | 'queries' | 'errors'>('overview');
 
-  const dashboardQuery = useApiQuery<DashboardData>(['dev-dashboard'], '/api/dev/dashboard', { refetchInterval: autoRefresh ? 5000 : false, retry: false });
-  const logsQuery = useApiQuery<{ requests: RequestLog[] }>(['dev-logs'], '/api/dev/logs?limit=50', { refetchInterval: autoRefresh ? 5000 : false, retry: false });
-  const queriesQuery = useApiQuery<{ queries: QueryLog[] }>(['dev-queries'], '/api/dev/queries?limit=50&slow=true', { refetchInterval: autoRefresh ? 5000 : false, retry: false });
-  const errorsQuery = useApiQuery<{ errors: ErrorLog[] }>(['dev-errors'], '/api/dev/errors?limit=20', { refetchInterval: autoRefresh ? 5000 : false, retry: false });
+  const dashboardQuery = useApiQuery<DashboardData>(['dev-dashboard'], '/api/dev/dashboard', { refetchInterval: autoRefresh ? DEV_REFRESH_INTERVAL_MS : false, retry: false });
+  const logsQuery = useApiQuery<{ requests: RequestLog[] }>(['dev-logs'], '/api/dev/logs?limit=50', { refetchInterval: autoRefresh ? DEV_REFRESH_INTERVAL_MS : false, retry: false });
+  const queriesQuery = useApiQuery<{ queries: QueryLog[] }>(['dev-queries'], '/api/dev/queries?limit=50&slow=true', { refetchInterval: autoRefresh ? DEV_REFRESH_INTERVAL_MS : false, retry: false });
+  const errorsQuery = useApiQuery<{ errors: ErrorLog[] }>(['dev-errors'], '/api/dev/errors?limit=20', { refetchInterval: autoRefresh ? DEV_REFRESH_INTERVAL_MS : false, retry: false });
 
   const data = dashboardQuery.data ?? null;
   const requests = logsQuery.data?.requests ?? [];
