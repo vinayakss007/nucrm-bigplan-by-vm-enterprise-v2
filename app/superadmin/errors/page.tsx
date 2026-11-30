@@ -139,14 +139,25 @@ export default function ErrorsPage() {
           { label:'Warn', desc:LEVEL_CFG['warning']?.desc ?? '', value:failed?'—':s.warn_unresolved??0, color:'text-amber-400', bg:'bg-amber-500/10', filter:'warning' },
           { label:'Last hour', desc:'Errors in the last 60 minutes', value:failed?'—':s.last_hour??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
           { label:'Last 24h', desc:'Errors in the last 24 hours', value:failed?'—':s.last_day??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
-        ].map(m => (
-          <button key={m.label} onClick={()=>m.filter&&setLevel(level===m.filter?'':m.filter)}
-            className={cn('rounded-xl border border-border p-3 text-left transition-all',m.bg,level===m.filter&&'border-primary/30')}
-            title={m.desc}>
-            <p className="text-xs text-muted-foreground">{m.label}</p>
-            <p className={cn('text-xl font-bold mt-0.5',m.color)}>{m.value}</p>
-          </button>
-        ))}
+        ].map(m => {
+          const body = (
+            <>
+              <p className="text-xs text-muted-foreground">{m.label}</p>
+              <p className={cn('text-xl font-bold mt-0.5',m.color)}>{m.value}</p>
+            </>
+          );
+          return m.filter ? (
+            <button key={m.label} onClick={()=>setLevel(level===m.filter?'':m.filter)}
+              className={cn('rounded-xl border border-border p-3 text-left transition-all hover:border-primary/20',m.bg,level===m.filter&&'border-primary/30')}
+              title={m.desc} aria-pressed={level===m.filter}>
+              {body}
+            </button>
+          ) : (
+            <div key={m.label} className={cn('rounded-xl border border-border p-3 text-left',m.bg)} title={m.desc}>
+              {body}
+            </div>
+          );
+        })}
       </div>
 
       {/* Filters */}

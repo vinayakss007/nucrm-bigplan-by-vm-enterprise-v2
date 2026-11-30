@@ -6,6 +6,12 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Error log UI (#4124)
+
+- "Last hour" and "Last 24h" stat cards are now non-interactive divs instead of buttons that
+  never filtered anything while always appearing selected; real level cards keep toggle behaviour
+  with `aria-pressed`
+
 ### Feature flags (#4090)
 
 - Removed three flags (`new-pipeline-ui`, `bulk-email-campaigns`, `advanced-forecasting`) that had
