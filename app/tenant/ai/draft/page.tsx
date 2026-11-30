@@ -121,6 +121,7 @@ export default function AIDraftPage() {
   const { data: searchData, error: searchError, refetch: refetchSearch } = useApiQuery<SearchResp>(
     ['tenant', 'ai', 'draft-search', entityType, debouncedSearch],
     searchCfg.api + encodeURIComponent(debouncedSearch),
+    { enabled: Boolean(debouncedSearch.trim()) },
   );
   const entityHits: EntityHit[] = useMemo(() => {
     const list = searchData?.contacts ?? searchData?.deals ?? searchData?.companies ?? searchData?.data ?? [];
