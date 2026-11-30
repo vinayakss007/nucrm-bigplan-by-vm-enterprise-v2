@@ -231,7 +231,7 @@
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
-    "ioredis": "5.11.1",
+    "ioredis": "6.1.0",
     "isomorphic-dompurify": "^4.9.0",
     "jose": "6.2.18",
     "lucide-react": "1.81.0",
