@@ -10,6 +10,7 @@ import { Book, ArrowLeft, ThumbsUp, ThumbsDown, Clock, Eye } from 'lucide-react'
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn, formatDate } from '@/lib/utils';
 import { useApiQuery } from '@/lib/query/client';
+import { fetchJsonOrThrow } from '@/lib/fetch-json';
 
 interface KBArticle {
   id: string;
@@ -26,6 +27,8 @@ export default function PortalKBArticlePage() {
   const router = useRouter();
   const [sessionReady, setSessionReady] = useState(false);
   const [helpful, setHelpful] = useState<boolean | null>(null);
+  const [voteError, setVoteError] = useState<string | null>(null);
+  const [voting, setVoting] = useState(false);
 
   useEffect(() => {
     const raw = localStorage.getItem('portal_session');
@@ -44,6 +47,24 @@ export default function PortalKBArticlePage() {
   );
   const article = data?.data ?? null;
   const loading = !sessionReady || isLoading;
+
+  const vote = async (action: 'helpful' | 'not_helpful') => {
+    if (helpful !== null || voting) return;
+    setVoting(true);
+    setVoteError(null);
+    try {
+      await fetchJsonOrThrow(`/api/public/kb/articles/${params.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      setHelpful(action === 'helpful');
+    } catch (err) {
+      setVoteError(err instanceof Error ? err.message : 'Could not record your feedback');
+    } finally {
+      setVoting(false);
+    }
+  };
 
   // Three channels for the article read (#2872). Before, `!article` collapsed every non-success into
   // "Article not found": a dead pool or a 500 sent a visitor looking for a known article to a not-found
@@ -112,17 +133,18 @@ export default function PortalKBArticlePage() {
         <div className="mt-8 pt-6 border-t border-border">
           <p className="text-sm text-muted-foreground mb-3">Was this article helpful?</p>
           <div className="flex gap-2">
-            <button onClick={() => setHelpful(true)}
+            <button disabled={helpful !== null || voting} onClick={() => void vote('helpful')}
               className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
-                helpful === true ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 text-emerald-700' : 'border-border hover:bg-accent')}>
+                helpful === true ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 text-emerald-700' : 'border-border hover:bg-accent disabled:opacity-50')}>
               <ThumbsUp className="w-3.5 h-3.5" /> Yes
             </button>
-            <button onClick={() => setHelpful(false)}
-              className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors',
+            <button disabled={helpful !== null || voting} onClick={() => void vote('not_helpful')}
+              className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors disabled:opacity-50',
                 helpful === false ? 'bg-red-50 dark:bg-red-950/20 border-red-200 text-red-700' : 'border-border hover:bg-accent')}>
               <ThumbsDown className="w-3.5 h-3.5" /> No
             </button>
           </div>
+          {voteError && <p className="mt-2 text-xs text-red-500" role="alert">{voteError}</p>}
         </div>
       </div>
     </div>

@@ -6,6 +6,14 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Portal KB feedback (#4128)
+
+- Added an authenticated, rate-limited `POST /api/public/kb/articles/[id]` feedback endpoint that
+  increments `helpful` / `notHelpful` only for published, live articles in the portal identity's tenant
+- The portal article page now posts the vote, disables further voting, and shows an accessible error
+  instead of only changing local styling
+
+
 ### Feature flags (#4090)
 
 - Removed three flags (`new-pipeline-ui`, `bulk-email-campaigns`, `advanced-forecasting`) that had

@@ -10,6 +10,7 @@ import { resolvePortalIdentity } from '@/lib/portal-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * Public KB article detail — DECISION (#2284, follow-up to #2221 / PR #2283):
@@ -100,5 +101,56 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       requestMethod: 'GET',
     });
     return NextResponse.json({ error: 'Failed to load article' }, { status: 500 });
+  }
+}
+
+/** Portal KB helpfulness feedback (#4128). Tenant is resolved from the portal identity. */
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const limited = await checkRateLimit(request, { action: 'public-kb-feedback', max: 10, windowMinutes: 10 });
+    if (limited) return limited;
+
+    const identity = await resolvePortalIdentity(request);
+    if (!identity) return NextResponse.json(apiFail('UNAUTHORIZED', 'Authentication required'), { status: 401 });
+
+    const body = await request.json().catch(() => null) as { action?: unknown } | null;
+    const action = body?.action;
+    if (action !== 'helpful' && action !== 'not_helpful') {
+      return NextResponse.json(apiFail('INVALID_ACTION', 'Invalid action'), { status: 400 });
+    }
+
+    const { id } = await params;
+    const counted = await withTenantContext(identity.tenantId, NO_USER_SENTINEL, async (tx) => {
+      const [row] = await tx.select({ id: kbArticles.id }).from(kbArticles).where(and(
+        eq(kbArticles.id, id),
+        eq(kbArticles.tenantId, identity.tenantId),
+        eq(kbArticles.status, 'published'),
+        isNull(kbArticles.deletedAt),
+      )).limit(1);
+      if (!row) return false;
+      await tx.update(kbArticles)
+        .set(action === 'helpful'
+          ? { helpful: sql`${kbArticles.helpful} + 1` }
+          : { notHelpful: sql`${kbArticles.notHelpful} + 1` })
+        .where(and(
+          eq(kbArticles.id, id),
+          eq(kbArticles.tenantId, identity.tenantId),
+          eq(kbArticles.status, 'published'),
+          isNull(kbArticles.deletedAt),
+        ));
+      return true;
+    });
+
+    if (!counted) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+    return NextResponse.json({ data: { ok: true } });
+  } catch (err) {
+    void logError({
+      error: err,
+      context: 'public/kb/articles/[id] POST',
+      level: 'warning',
+      requestUrl: request.url,
+      requestMethod: 'POST',
+    });
+    return NextResponse.json(apiFail('FEEDBACK_FAILED', 'Could not record feedback'), { status: 500 });
   }
 }
