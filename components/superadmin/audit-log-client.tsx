@@ -110,6 +110,9 @@ function parseJsonSafe(raw: string | null): unknown {
   try { return JSON.parse(raw); } catch { return raw; }
 }
 
+const EXPORT_PAGE = 500;
+const EXPORT_MAX = 10_000;
+
 export default function AuditLogClient() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [total, setTotal] = useState(0);
@@ -171,17 +174,26 @@ export default function AuditLogClient() {
       downloadCSV(logs);
       return;
     }
-    const params = new URLSearchParams();
-    params.set('limit', '10000');
-    params.set('offset', '0');
-    if (actionF) params.set('action', actionF);
-    if (targetF) params.set('target_type', targetF);
-    if (search) params.set('search', search);
-    if (tenantSearch) params.set('tenant_id', tenantSearch);
-    if (dateFrom) params.set('start_date', dateFrom);
-    if (dateTo) params.set('end_date', dateTo + 'T23:59:59Z');
-    const result = await fetchJsonSafe<AuditLogResponse>(`/api/super-admin/audit-logs?${params}`);
-    if (result.status === 'ok') downloadCSV(result.data.data);
+    const rows: AuditLogEntry[] = [];
+    for (let offset = 0; offset < EXPORT_MAX; offset += EXPORT_PAGE) {
+      const params = new URLSearchParams();
+      params.set('limit', String(Math.min(EXPORT_PAGE, EXPORT_MAX - offset)));
+      params.set('offset', String(offset));
+      if (actionF) params.set('action', actionF);
+      if (targetF) params.set('target_type', targetF);
+      if (search) params.set('search', search);
+      if (tenantSearch) params.set('tenant_id', tenantSearch);
+      if (dateFrom) params.set('start_date', dateFrom);
+      if (dateTo) params.set('end_date', dateTo + 'T23:59:59Z');
+      const result = await fetchJsonSafe<AuditLogResponse>(`/api/super-admin/audit-logs?${params}`);
+      if (result.status === 'aborted') return;
+      if (result.status !== 'ok') { toast.error(result.message); return; }
+      const batch = result.data.data ?? [];
+      rows.push(...batch);
+      if (batch.length === 0 || rows.length >= result.data.total) break;
+    }
+    downloadCSV(rows);
+    if (total > EXPORT_MAX) toast(`Exported the first ${EXPORT_MAX} of ${total} entries.`);
   }, [logs, total, actionF, targetF, search, tenantSearch, dateFrom, dateTo]);
 
   const clearFilters = () => {
