@@ -289,10 +289,11 @@ function canSeeItem(permission: string | undefined, isSuperAdmin: boolean): bool
 interface CommandPaletteProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  isSuperAdmin: boolean
+  isSuperAdmin: boolean; tenantId?: string
 }
 
-export function CommandPalette({ open, onOpenChange, isSuperAdmin }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: CommandPaletteProps) {
+  const recentKey = tenantId ? `nucrm_recent_items:${tenantId}` : 'nucrm_recent_items'
   const [search, setSearch] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [recentItems, setRecentItems] = useState<RecentItem[]>([])
@@ -307,16 +308,15 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin }: CommandPale
     }
     onOpenChange(false)
   }, [router, onOpenChange])
-
   // Load recent items from localStorage
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('nucrm_recent_items')
+      const saved = localStorage.getItem(recentKey)
       if (saved) {
         setRecentItems(JSON.parse(saved))
       }
     } catch { /* Fallback to default on corrupted storage data */ }
-  }, [])
+  }, [recentKey])
 
   // Save recent item
   const saveRecent = useCallback((item: CommandItem) => {
@@ -330,9 +330,9 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin }: CommandPale
     const updated = [newRecent, ...recentItems.filter(r => r.id !== item.id)].slice(0, 5)
     setRecentItems(updated)
     try {
-      localStorage.setItem('nucrm_recent_items', JSON.stringify(updated))
+      localStorage.setItem(recentKey, JSON.stringify(updated))
     } catch { /* Fallback to default on corrupted storage data */ }
-  }, [recentItems])
+  }, [recentItems, recentKey])
 
   // Filter and search items
   const filteredItems = useMemo(() => {

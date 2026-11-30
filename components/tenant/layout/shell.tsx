@@ -197,7 +197,7 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
       </div>
 
       {/* Command Palette (⌘K) */}
-      <CommandPalette open={openCommandPalette} onOpenChange={setOpenCommandPalette} isSuperAdmin={isSuperAdmin} />
+      <CommandPalette open={openCommandPalette} onOpenChange={setOpenCommandPalette} isSuperAdmin={isSuperAdmin} tenantId={String(tenant.id ?? '')} />
       
       {/* Keyboard Shortcuts Modal (?) */}
       <ShortcutsModal open={openShortcutsModal} onOpenChange={setOpenShortcutsModal} />
