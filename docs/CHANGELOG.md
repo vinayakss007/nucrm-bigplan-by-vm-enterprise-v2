@@ -6,6 +6,13 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Portal navigation (#4121)
+
+- Added a small-screen navigation toggle that opens a drawer with the same Home/Tickets/Invoices/
+  Quotes/Help links, a backdrop, Escape handling, focus into the drawer and focus restore on close
+- The drawer closes automatically on route change
+
+
 ### Audit exports (#4135)
 
 - Tenant CSV export now requests the documented 100-row cap and states that limit in the UI and

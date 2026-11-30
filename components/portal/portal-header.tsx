@@ -4,10 +4,10 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, ChevronDown } from 'lucide-react';
+import { LogOut, ChevronDown, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 
@@ -37,10 +37,27 @@ export default function PortalHeader() {
   const router = useRouter();
   const [session, setSession] = useState<PortalSession | null>(null);
   const [showMenu, setShowMenu] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
+  const firstLinkRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     setSession(getStoredSession());
+    setMobileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        mobileToggleRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    firstLinkRef.current?.focus();
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   const isLoginPage = pathname === '/portal/login';
 
@@ -81,6 +98,43 @@ export default function PortalHeader() {
           </Link>
         ))}
       </nav>
+
+      <button
+        ref={mobileToggleRef}
+        type="button"
+        className="sm:hidden ml-3 p-2 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+        aria-label="Open navigation"
+        aria-expanded={mobileOpen}
+        aria-controls="portal-mobile-nav"
+        onClick={() => setMobileOpen((open) => !open)}>
+        <Menu className="w-4 h-4" />
+      </button>
+
+      {mobileOpen && (
+        <>
+          <button
+            type="button"
+            className="fixed inset-0 top-14 z-30 bg-black/40 sm:hidden"
+            aria-label="Close navigation"
+            onClick={() => { setMobileOpen(false); mobileToggleRef.current?.focus(); }} />
+          <nav id="portal-mobile-nav" aria-label="Portal navigation"
+            className="fixed top-14 bottom-0 left-0 w-64 z-40 bg-card border-r border-border p-4 flex flex-col gap-1 sm:hidden">
+            {navLinks.map((link, index) => (
+              <Link key={link.href} href={link.href}
+                ref={index === 0 ? firstLinkRef : undefined}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  'px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                  pathname === link.href
+                    ? 'bg-violet-50 dark:bg-violet-950/30 text-violet-600'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent'
+                )}>
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </>
+      )}
 
       <div className="flex-1" />
 
