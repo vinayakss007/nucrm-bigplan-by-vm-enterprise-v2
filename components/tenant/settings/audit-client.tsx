@@ -92,6 +92,8 @@ function downloadCSV(logs: AuditLogEntry[]) {
   URL.revokeObjectURL(url);
 }
 
+const EXPORT_LIMIT = 100;
+
 export default function AuditLogClient() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [total, setTotal] = useState(0);
@@ -150,7 +152,7 @@ export default function AuditLogClient() {
       return;
     }
     const params = new URLSearchParams();
-    params.set('limit', '10000');
+    params.set('limit', String(EXPORT_LIMIT));
     params.set('offset', '0');
     if (actionF) params.set('action', actionF);
     if (resourceF) params.set('entity_type', resourceF);
@@ -160,6 +162,7 @@ export default function AuditLogClient() {
     const result = await fetchJsonSafe<AuditLogResponse>(`/api/tenant/audit?${params}`);
     if (result.status === 'ok') {
       downloadCSV(result.data.logs);
+      toast(`Exported ${result.data.logs.length} of ${total} entries (CSV export is capped at ${EXPORT_LIMIT}).`);
     } else if (result.status === 'error') {
       toast.error(result.message);
     }
@@ -182,7 +185,7 @@ export default function AuditLogClient() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-bold flex items-center gap-2"><Shield className="w-5 h-5" />Audit Log</h1>
-          <p className="text-sm text-muted-foreground">{total} total events</p>
+          <p className="text-sm text-muted-foreground">{total} total events · CSV export limited to {EXPORT_LIMIT}</p>
         </div>
         <button onClick={handleExport}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:bg-accent transition-colors">

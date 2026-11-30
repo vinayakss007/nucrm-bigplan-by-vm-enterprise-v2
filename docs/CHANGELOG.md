@@ -12,6 +12,12 @@ All notable changes to NuCRM are documented here.
   queued reconnect cannot reopen a stream on a dead page
 - `RealtimeSDK` stores its reconnect timer, clears it in `disconnect()`, and re-checks
   `shouldReconnect` inside the callback
+### Audit exports (#4135)
+
+- Tenant CSV export now requests the documented 100-row cap and states that limit in the UI and
+  post-export toast, instead of asking for 10,000 rows and silently receiving 100
+- Superadmin export now fetches in 500-row pages up to 10,000 and reports truncation, instead of
+  building one large in-memory payload
 
 
 ### Notification digest (#4088)
@@ -34,6 +40,10 @@ All notable changes to NuCRM are documented here.
   increments `helpful` / `notHelpful` only for published, live articles in the portal identity's tenant
 - The portal article page now posts the vote, disables further voting, and shows an accessible error
   instead of only changing local styling
+### AI typeahead (#4134)
+
+- The four AI entity-search pages now disable their search query until the debounced input has
+  non-whitespace text, so mounting a page no longer fires an empty API request
 
 ### Feature flags (#4090)
 
