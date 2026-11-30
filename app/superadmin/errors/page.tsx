@@ -140,8 +140,8 @@ export default function ErrorsPage() {
           { label:'Last hour', desc:'Errors in the last 60 minutes', value:failed?'—':s.last_hour??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
           { label:'Last 24h', desc:'Errors in the last 24 hours', value:failed?'—':s.last_day??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
         ].map(m => (
-          <button key={m.label} onClick={()=>m.filter&&setLevel(level===m.filter?'':m.filter)}
-            className={cn('rounded-xl border border-border p-3 text-left transition-all',m.bg,level===m.filter&&'border-primary/30')}
+          <button key={m.label} disabled={!m.filter} onClick={()=>m.filter&&setLevel(level===m.filter?'':m.filter)}
+            className={cn('rounded-xl border border-border p-3 text-left transition-all',m.bg,m.filter&&level===m.filter&&'border-primary/30',!m.filter&&'cursor-default')}
             title={m.desc}>
             <p className="text-xs text-muted-foreground">{m.label}</p>
             <p className={cn('text-xl font-bold mt-0.5',m.color)}>{m.value}</p>
