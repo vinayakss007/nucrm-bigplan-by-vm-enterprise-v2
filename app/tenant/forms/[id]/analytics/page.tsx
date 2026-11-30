@@ -11,7 +11,7 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Eye, Send, TrendingUp, Loader2, BarChart3, Hash, List, Type, CheckSquare, Star } from 'lucide-react';
 import Link from 'next/link';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/charts/lazy-recharts';
 
 interface TimeSeriesPoint {
   date: string;

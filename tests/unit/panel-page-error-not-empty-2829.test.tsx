@@ -52,7 +52,7 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
   confirmThen: (_message: string, fn: () => unknown) => fn(),
 }));
 // jsdom has no ResizeObserver, which recharts' ResponsiveContainer needs.
-vi.mock('recharts', () => {
+vi.mock('@/components/charts/lazy-recharts', () => {
   const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     BarChart: Stub, Bar: Stub, XAxis: Stub, YAxis: Stub,
