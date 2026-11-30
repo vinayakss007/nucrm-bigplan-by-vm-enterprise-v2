@@ -289,7 +289,16 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
         </button>
 
         {/* Dark mode toggle */}
-        <button onClick={()=>setTheme(theme==='dark'?'light':'dark')}
+        <button onClick={async()=>{
+          const next = theme==='dark'?'light':'dark';
+          setTheme(next);
+          try {
+            await fetchJsonOrThrow('/api/user/preferences', {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ theme: next }),
+            });
+          } catch (e) { clientLogError('header:theme-save', e); }
+        }}
           type="button"
           // Names the destination state, not the current one: "Switch to light
           // theme" tells the user what pressing it will do.
