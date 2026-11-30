@@ -6,6 +6,14 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Audit exports (#4135)
+
+- Tenant CSV export now requests the documented 100-row cap and states that limit in the UI and
+  post-export toast, instead of asking for 10,000 rows and silently receiving 100
+- Superadmin export now fetches in 500-row pages up to 10,000 and reports truncation, instead of
+  building one large in-memory payload
+
+
 ### Notification digest (#4088)
 
 - New daily `notification-digest` cron (manifest-driven) groups unread notifications per member
