@@ -4,9 +4,10 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import SuperAdminSidebar from './sidebar';
 import SuperAdminHeader from './header';
+import { useEscapeKey, useFocusTrap } from '@/lib/a11y';
 
 interface ShellUser { full_name?: string | null; email?: string | null }
 interface ShellStats { open_errors?: number; active_tenants?: number; total_tenants?: number }
@@ -14,6 +15,9 @@ interface ShellStats { open_errors?: number; active_tenants?: number; total_tena
 export default function SuperAdminShell({ user, stats, children }: { user: ShellUser | null; stats: ShellStats | null; children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  useEscapeKey(() => setMobileOpen(false), mobileOpen);
+  useFocusTrap(drawerRef, mobileOpen);
   
   useEffect(() => {
     const saved = localStorage.getItem('superadmin_sidebar_collapsed');
@@ -36,9 +40,13 @@ export default function SuperAdminShell({ user, stats, children }: { user: Shell
     <div className="dark flex h-screen overflow-hidden bg-background">
       {/* Mobile overlay */}
       {mobileOpen && (
-        <div 
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden" 
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label="Close navigation"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
           onClick={() => setMobileOpen(false)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMobileOpen(false); } }}
         />
       )}
 
@@ -48,11 +56,17 @@ export default function SuperAdminShell({ user, stats, children }: { user: Shell
       </div>
 
       {/* Sidebar - Mobile Drawer */}
-      <div className={`fixed inset-y-0 left-0 z-50 transition-transform duration-300 md:hidden ${
-        mobileOpen ? 'translate-x-0' : '-translate-x-full'
-      }`}>
-        <SuperAdminSidebar profile={user} collapsed={false} onToggle={() => setMobileOpen(false)} />
-      </div>
+      {mobileOpen && (
+        <div
+          ref={drawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin navigation"
+          className="fixed inset-y-0 left-0 z-50 transition-transform duration-300 md:hidden translate-x-0"
+        >
+          <SuperAdminSidebar profile={user} collapsed={false} onToggle={() => setMobileOpen(false)} />
+        </div>
+      )}
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <SuperAdminHeader profile={user} stats={stats} onToggleSidebar={toggle} />
