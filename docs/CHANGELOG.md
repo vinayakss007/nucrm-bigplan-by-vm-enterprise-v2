@@ -6,6 +6,11 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### AI typeahead (#4134)
+
+- The four AI entity-search pages now disable their search query until the debounced input has
+  non-whitespace text, so mounting a page no longer fires an empty API request
+
 ### Feature flags (#4090)
 
 - Removed three flags (`new-pipeline-ui`, `bulk-email-campaigns`, `advanced-forecasting`) that had
