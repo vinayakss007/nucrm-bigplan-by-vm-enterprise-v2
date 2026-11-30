@@ -28,16 +28,12 @@ Do **not** treat "55" as "55 issues left." Open counts drift as agents file work
 
 ---
 
-## ❌ NOT BUILT — advertised / documented but not functional (keep OPEN)
+## ❌ NOT BUILT — none verified at 28 Nov 2026
 
-These came out of the **promise-vs-delivery audit** (merged PR #1628, `fix: close
-promise-vs-delivery gaps from the feature audit`). PR #1628 fixed the truly broken pieces and
-**softened marketing copy** for the rest; the following capabilities are still genuinely missing and
-remain tracked as open feature issues. Each is verified against the file named in its issue body.
+The promise-vs-delivery audit (PR #1628) listed eight missing capabilities. Each has since been
+implemented and re-verified against the tree; the evidence is in the SHIPPED table below. Keep this
+section as the place to record a newly identified gap — with the file that proves it missing.
 
-| #     | Feature                | What's missing (verified 28 Nov 2026)                                                                                                                                                                    |
-| ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| #1119 | **Keyboard shortcuts** | Modal documents `G D`, `N C`, `Cmd+S`, `Cmd+E`, `Cmd+/` but no handlers exist for them; only `?` and `Cmd+K` work. No shortcut tests in CI.                                                               |
 
 ### Previously listed here, now SHIPPED (re-verified 28 Nov 2026)
 
@@ -52,6 +48,7 @@ Do not re-report these as missing. Each row names the evidence that replaced the
 | #1632 | Multi-step approval chains                   | `lib/rbac/approval-workflows.ts:220-224` advances `currentStep` across approvers.                                                                                                   |
 | #1633 | Segment dynamic membership + sequence sync   | `lib/segments/evaluate.ts:266` and `app/api/tenant/segments/[id]/members/route.ts:104`; sequence enrolment at `app/api/tenant/segments/[id]/enroll/route.ts:182`.                        |
 | #1083 | Lead filters                                 | `components/tenant/leads-client-new.tsx:358-392` — source, assigned_to, lifecycle, tags and score-min/max filters all wired to query params.                                         |
+| #1119 | Keyboard shortcuts                           | `components/shared/use-hotkeys.ts:1-120` implements `?`, `/`, `g *`, `n *` and `⌘K`; mounted once in `components/tenant/layout/shell.tsx:116-126`; `⌘S` via `components/shared/save-shortcut.tsx`. |
 
 **Rule going forward:** if a capability in this table is not shipped end-to-end, the marketing/landing
 copy and in-app text must not claim it. Either build it (close the issue) or keep the softened copy.

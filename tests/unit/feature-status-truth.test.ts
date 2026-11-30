@@ -19,8 +19,9 @@ describe('feature delivery status is current', () => {
     expect(doc).toContain('components/tenant/leads-client-new.tsx:358-392');
   });
 
-  it('keeps the genuinely missing shortcuts item', () => {
-    expect(doc).toContain('#1119');
-    expect(doc).toContain('Keyboard shortcuts');
+  it('records keyboard shortcuts as shipped, not missing', () => {
+    expect(doc).toContain('components/shared/use-hotkeys.ts:1-120');
+    expect(doc).toContain('#1119 | Keyboard shortcuts');
+    expect(doc).not.toContain('no handlers exist for them');
   });
 });
