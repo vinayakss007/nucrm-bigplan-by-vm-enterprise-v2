@@ -22,6 +22,8 @@ function shouldAttachCsrf(url: string, method: string): boolean {
   }
 }
 
+export const CSRF_REFRESH_FAILED = 'Security token could not be refreshed — the request was not sent.';
+
 // Module-level deduplication: coalesce concurrent CSRF refresh calls
 let refreshPromise: Promise<void> | null = null;
 
@@ -54,13 +56,13 @@ export default function CsrfProvider() {
           if (freshToken) {
             return performFetchWithToken(originalFetch, input, init, freshToken);
           }
-          // Still no token - proceed without it
-          return originalFetch(input, init);
+          throw new Error(CSRF_REFRESH_FAILED);
         }).catch((err) => {
-          // Recovery fetch failed - proceed without CSRF header and let the
-          // request fail naturally at the proxy level if needed
           clientLogError('csrf:recovery-fetch', err);
-          return originalFetch(input, init);
+          if (err instanceof Error && err.message.includes(CSRF_REFRESH_FAILED)) throw err;
+          // A failed refresh means the write would be refused at the proxy;
+          // surfacing that here keeps it distinct from an authorization 403.
+          throw new Error(CSRF_REFRESH_FAILED);
         });
       }
       return originalFetch(input, init);
