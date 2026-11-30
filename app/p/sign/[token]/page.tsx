@@ -61,7 +61,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
       await fetchJsonOrThrow(`/api/public/sign/${token}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, signature: action === 'sign' ? typedName.trim() : undefined }),
       });
       setSubmitted(action === 'sign' ? 'signed' : 'declined');
     } catch (e) {

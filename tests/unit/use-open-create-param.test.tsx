@@ -48,6 +48,14 @@ describe('useOpenCreateParam', () => {
     expect(window.location.search).not.toContain('action=create');
   });
 
+  it('opens the import dialog for ?action=import (⌘K Import Contacts)', () => {
+    setUrl('/tenant/contacts?action=import');
+    const open = vi.fn();
+    renderHook(() => useOpenCreateParam(open, 'import'));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(window.location.search).toBe('');
+  });
+
   it('ignores a non-matching action value', () => {
     setUrl('/tenant/contacts?action=export');
     const open = vi.fn();

@@ -14,6 +14,14 @@ All notable changes to NuCRM are documented here.
 - Added a screen asserting the wrapper is the only runtime recharts importer
 - The 4,355-line `components/tenant/docs-client.tsx` split remains a separate piece of work
 
+### Feature flags (#4090)
+
+- Removed three flags (`new-pipeline-ui`, `bulk-email-campaigns`, `advanced-forecasting`) that had
+  no enforcement point and falsely advertised a controlled rollout
+- `realtime-notifications` now gates `GET /api/tenant/notifications/stream`, and
+  `ai-lead-scoring` gates all admin lead-scoring routes via `requireFeatureFlag()` (403 when off)
+- Added a screen tying every declared flag to a named enforcement point
+
 ### External document access — SDK, REST, MCP
 
 - **SDK**: `documents.get()`/`create()` now unwrap the `{ data }` envelope; `list()` has accurate
