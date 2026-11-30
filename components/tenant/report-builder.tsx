@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { clientLogError } from '@/lib/client-logger';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart as RePieChart, Pie, Cell, LineChart, Line, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart as RePieChart, Pie, Cell, LineChart, Line, Legend } from '@/components/charts/lazy-recharts';
 // Derive the Tooltip `formatter` type from the installed recharts Tooltip — its type
 // aliases aren't reliably exported from root — and coerce in-body to keep the output.
 type TooltipFormatter = NonNullable<ComponentProps<typeof Tooltip>['formatter']>;

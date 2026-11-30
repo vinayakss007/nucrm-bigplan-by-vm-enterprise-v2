@@ -15,6 +15,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { tenants } from '@/drizzle/schema';
@@ -110,17 +111,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     if (!SIGNER_TOKEN_RE.test(token)) {
       return NextResponse.json({ error: 'Signing request not found' }, { status: 404 });
     }
-    const body = await readJsonBody(req) as { action?: string };
+    const body = await readJsonBody(req) as { action?: string; signature?: string };
     const action = body?.action;
+    const signature = typeof body?.signature === 'string' ? body.signature.trim() : undefined;
 
     if (action !== 'sign' && action !== 'decline') {
       return NextResponse.json({ error: "action must be 'sign' or 'decline'" }, { status: 400 });
+    }
+    if (signature !== undefined && signature.length < 2) {
+      return NextResponse.json(apiFail('INVALID_SIGNATURE', 'Type your full name to sign'), { status: 400 });
     }
 
     const result = await recordInternalSignerEvent(
       token,
       action === 'sign' ? 'signed' : 'declined',
-      { ip: clientIp(req), userAgent: req.headers.get('user-agent') || undefined },
+      {
+        ip: clientIp(req),
+        userAgent: req.headers.get('user-agent') || undefined,
+        signature: action === 'sign' ? signature : undefined,
+      },
     );
 
     if (!result.ok) {

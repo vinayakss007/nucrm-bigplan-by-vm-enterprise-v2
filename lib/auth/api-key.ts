@@ -121,6 +121,7 @@ export async function tryApiKeyAuth(request: NextRequest): Promise<AuthContext |
     userId: row.apiKey.userId!,
     tenantId: row.apiKey.tenantId,
     roleSlug: 'api',
+    authMethod: 'api_key' as const,
     permissions,
     isAdmin: scopes.includes('all') || scopes.includes('*') || scopes.some((s: string) => s.endsWith(':all')),
     // #1918: API keys NEVER inherit the owner's isSuperAdmin. A key is

@@ -218,6 +218,7 @@ export default function SubscriptionPage() {
   if (!workspace) return null;
 
   const currentPlan = plans.find(p => p.id === subscription?.planId);
+  const planUnresolved = plansFailed || subscriptionFailed || (Boolean(subscription?.planId) && !currentPlan);
   const currentPrice = currentPlan?.priceMonthly || 0;
   const isEnterprise = workspace.plan_id === 'enterprise';
   const hasStripe = !!workspace.stripe_customer_id;
@@ -228,8 +229,8 @@ export default function SubscriptionPage() {
   const amountDue = subscriptionFailed || plansFailed
     ? '—'
     : currentPrice === 0 ? 'Free forever' : `${formatCurrency(currentPrice)} due`;
-  const featureCount = plansFailed ? '—' : `${currentPlan?.features?.length ?? 0} included`;
-  const planLimits = plansFailed ? '—' : `${currentPlan?.maxUsers ?? 0} users, ${currentPlan?.maxContacts ?? 0} contacts`;
+  const featureCount = planUnresolved ? '—' : `${currentPlan?.features?.length ?? 0} included`;
+  const planLimits = planUnresolved ? '—' : `${currentPlan?.maxUsers ?? 0} users, ${currentPlan?.maxContacts ?? 0} contacts`;
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -341,8 +342,8 @@ export default function SubscriptionPage() {
 
         {/* Usage Bars */}
         <div className="space-y-2.5">
-          <UsageBar label="Contacts" used={workspace.current_contacts || 0} max={plansFailed ? null : (currentPlan?.maxContacts || 500)} icon={Database}/>
-          <UsageBar label="Team Members" used={workspace.current_users || 0} max={plansFailed ? null : (currentPlan?.maxUsers || 1)} icon={Users}/>
+          <UsageBar label="Contacts" used={workspace.current_contacts || 0} max={planUnresolved ? null : (currentPlan?.maxContacts || 500)} icon={Database}/>
+          <UsageBar label="Team Members" used={workspace.current_users || 0} max={planUnresolved ? null : (currentPlan?.maxUsers || 1)} icon={Users}/>
           {(currentPlan?.maxAutomations || 0) > 0 && (
             <UsageBar label="Automations" used={0} max={currentPlan?.maxAutomations ?? 0} icon={Zap}/>
           )}

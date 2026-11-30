@@ -21,8 +21,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ id:
     description: forms.description,
     fields: forms.fields,
     isActive: forms.isActive,
-    successMessage: forms.successMessage,
-    redirectUrl: forms.redirectUrl,
+    settings: forms.settings,
     // Tenant branding
     tenant_name: tenants.name,
     primary_color: tenants.primaryColor,
@@ -58,7 +57,11 @@ export default async function PublicFormPage({ params }: { params: Promise<{ id:
           </div>
           
           <div className="p-8">
-            <PublicFormClient form={form} />
+            <PublicFormClient form={form as unknown as {
+              id: string;
+              fields: unknown;
+              settings?: { success_message?: string; submit_button_text?: string; theme_color?: string };
+            }} />
           </div>
         </div>
         

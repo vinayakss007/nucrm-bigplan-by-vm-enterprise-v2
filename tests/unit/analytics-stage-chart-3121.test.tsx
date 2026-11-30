@@ -48,7 +48,7 @@ vi.mock('react-hot-toast', () => ({
 }));
 // Captured at the chart boundary: `data` is what the page decided to draw, which is
 // exactly the thing #3121 got wrong. recharts itself is not under test.
-vi.mock('recharts', () => {
+vi.mock('@/components/charts/lazy-recharts', () => {
   const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     BarChart: ({ data, layout, children }: { data?: Record<string, unknown>[]; layout?: string; children?: ReactNode }) => {

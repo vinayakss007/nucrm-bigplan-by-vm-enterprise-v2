@@ -9,7 +9,7 @@ import useSWR from 'swr';
 import { BarChart3, TrendingUp, CheckSquare, DollarSign, Target } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend,
-} from 'recharts';
+} from '@/components/charts/lazy-recharts';
 import { formatCurrency } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { isWonStageName, isLostStageName } from '@/lib/deals/won-stage';

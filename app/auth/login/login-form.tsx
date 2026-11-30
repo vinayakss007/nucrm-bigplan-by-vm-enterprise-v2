@@ -218,9 +218,9 @@ export default function LoginForm() {
                   />
                   <button
                     type="button"
-                    tabIndex={-1}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all flex items-center justify-center"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition-all flex items-center justify-center"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -269,7 +269,7 @@ export default function LoginForm() {
               </p>
             </div>
           </div>
-          <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-400">
+          <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-600">
             <div className="flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" />
               <span>256-bit encryption</span>

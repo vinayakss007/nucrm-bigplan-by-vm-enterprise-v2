@@ -137,7 +137,7 @@ export async function writeInternalSignerEvent(
   tx: RlsTransaction,
   view: InternalSignerView,
   event: SigningEventType,
-  meta?: { ip?: string; userAgent?: string },
+  meta?: { ip?: string; userAgent?: string; signature?: string },
 ): Promise<{ ok: boolean; status?: SigningStatus; reason?: string }> {
   const { request, signer } = view;
 
@@ -173,7 +173,7 @@ export async function writeInternalSignerEvent(
     tenantId: request.tenantId,
     signerEmail: signer.email,
     event,
-    metadata: { ip: meta?.ip, userAgent: meta?.userAgent },
+    metadata: { ip: meta?.ip, userAgent: meta?.userAgent, ...(meta?.signature ? { signature: meta.signature } : {}) },
   });
 
   return { ok: true, status: newStatus };
@@ -194,7 +194,7 @@ export async function writeInternalSignerEvent(
 export async function recordInternalSignerEvent(
   token: string,
   event: SigningEventType,
-  meta?: { ip?: string; userAgent?: string },
+  meta?: { ip?: string; userAgent?: string; signature?: string },
 ): Promise<{ ok: boolean; status?: SigningStatus; reason?: string }> {
   const view = await getInternalSigningByToken(token);
   if (!view) return { ok: false, reason: 'not_found' };

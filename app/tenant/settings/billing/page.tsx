@@ -150,6 +150,9 @@ export default function BillingPage() {
   if (!workspace) return null;
 
   const currentPlan = plans.find(p => p.id === workspace.plan_id);
+  // The catalogue answering without the workspace plan is not the same as a
+  // tenant on a plan with zero limits (#4122): do not fabricate 500/1 caps.
+  const planUnresolved = plansFailed || (Boolean(workspace.plan_id) && !currentPlan);
   const upgradablePlans = plans.filter(p => p.id !== workspace.plan_id && p.id !== 'free' && p.price_monthly > (currentPlan?.price_monthly ?? 0));
   const isEnterprise = workspace.plan_id === 'enterprise';
   const hasStripe = !!workspace.stripe_customer_id;
@@ -214,8 +217,8 @@ export default function BillingPage() {
 
         {/* Usage bars */}
         <div className="space-y-2.5">
-          <UsageBar label="Contacts" used={workspace.current_contacts??0} max={plansFailed ? null : (currentPlan?.max_contacts??500)} icon={Database}/>
-          <UsageBar label="Team Members" used={workspace.current_users??0} max={plansFailed ? null : (currentPlan?.max_users??1)} icon={Users}/>
+          <UsageBar label="Contacts" used={workspace.current_contacts??0} max={planUnresolved ? null : (currentPlan?.max_contacts??500)} icon={Database}/>
+          <UsageBar label="Team Members" used={workspace.current_users??0} max={planUnresolved ? null : (currentPlan?.max_users??1)} icon={Users}/>
           {(currentPlan?.max_automations??0)>0 && <UsageBar label="Automations" used={0} max={currentPlan?.max_automations ?? 0} icon={Zap}/>}
         </div>
       </div>
