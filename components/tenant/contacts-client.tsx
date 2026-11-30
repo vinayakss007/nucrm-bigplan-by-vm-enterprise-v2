@@ -765,7 +765,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                   placeholder={'placeholder' in bulkPrompt ? bulkPrompt.placeholder : ''}
                   value={bulkInput}
                   onChange={e => setBulkInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void submitBulkPrompt(); } }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (bulkBusy) return; void submitBulkPrompt(); } }}
                 />
               )}
               <p className="text-xs text-muted-foreground/80">

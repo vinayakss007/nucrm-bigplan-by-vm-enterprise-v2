@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { cn, formatCurrency, formatRelativeTime } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from '@/components/charts/lazy-recharts';
 
 // #3071: exactly what GET /api/health answers (app/api/health/route.ts:88-98) — the old
 // db_latency_ms/uptime_s/node/missing_tables were Prometheus metric keys, never JSON fields

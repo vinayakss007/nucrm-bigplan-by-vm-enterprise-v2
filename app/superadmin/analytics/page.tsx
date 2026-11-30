@@ -6,7 +6,7 @@
 'use client';
 import { useApiQuery } from '@/lib/query/client';
 import { BarChart3 } from 'lucide-react';
-import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from '@/components/charts/lazy-recharts';
 import { formatCurrency } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 

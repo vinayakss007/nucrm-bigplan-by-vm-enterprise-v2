@@ -19,7 +19,7 @@ vi.mock('swr', () => ({
 }));
 
 // jsdom has no ResizeObserver, which recharts' ResponsiveContainer needs.
-vi.mock('recharts', () => {
+vi.mock('@/components/charts/lazy-recharts', () => {
   const Stub = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     BarChart: Stub,

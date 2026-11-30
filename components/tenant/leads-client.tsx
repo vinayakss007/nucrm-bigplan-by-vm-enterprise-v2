@@ -169,6 +169,9 @@ export default function LeadsClient({
     return () => abort.abort();
   }, [activeStatus, search, load]);
 
+  // #665: a selection belongs to the view it was made in.
+  useEffect(() => { setSelectedLeads(new Set()); }, [activeStatus, search]);
+
   // Pipeline statistics
   const stats = Object.entries(PIPELINE_CONFIG).map(([id, config]) => {
     const count = leads.filter(l => l.lead_status === id).length;
@@ -668,7 +671,7 @@ export default function LeadsClient({
                       setSelectedLeads(new Set());
                     }
                   }}
-                  checked={selectedLeads.size === leads.length && leads.length > 0}
+                  checked={leads.length > 0 && leads.every(l => selectedLeads.has(l.id))}
                   className="rounded border-border"
                 />
               </th>

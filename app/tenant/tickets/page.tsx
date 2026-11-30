@@ -81,7 +81,7 @@ export default function TicketsPage() {
     [queryClient],
   );
 
-  useEffect(() => { setSelectedIds(new Set()); }, [filter, search]);
+  useEffect(() => { setSelectedIds(new Set()); }, [filter, search, offset]);
 
   const toggleOne = useCallback((id: string) => {
     setSelectedIds(prev => {
