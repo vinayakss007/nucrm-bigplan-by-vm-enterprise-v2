@@ -19,12 +19,12 @@
 
 | Metric                        | Count                                                                                                         |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Open issues (excluding PRs)   | **51**                                                                                                        |
-| Closed issues (excluding PRs) | **607**                                                                                                       |
+| Open issues (excluding PRs)   | **69** (measured 28 Nov 2026 — re-run the command at the bottom; this number moves daily)                       |
+| Closed issues (excluding PRs) | **607+**                                                                                                      |
 | The recurring "55"            | **Not an issue count** — it is the stale `functions` coverage % from issue #641; real coverage is 70/70/80/70 |
 
-Do **not** treat "55" as "55 issues left." The real open count is **51**, and several of those are
-already-done items pending closure (see the bottom section).
+Do **not** treat "55" as "55 issues left." Open counts drift as agents file work; always re-run the
+`gh api` command at the bottom. Several open items are already done and pending closure.
 
 ---
 
@@ -35,16 +35,23 @@ promise-vs-delivery gaps from the feature audit`). PR #1628 fixed the truly brok
 **softened marketing copy** for the rest; the following capabilities are still genuinely missing and
 remain tracked as open feature issues. Each is verified against the file named in its issue body.
 
-| #     | Feature                                                            | What's missing (verified)                                                                                                                                                                                                                                                 |
-| ----- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #1613 | **Built-in e-signature** (`InternalAdapter`)                       | `lib/esignature.ts` `InternalAdapter` is a stub: `createRequest()` returns a fake externalId, `getStatus()` always returns `'pending'`, `validateWebhook()` always returns `true`, and there is no signer page. Only external DocuSign/HelloSign adapters call real APIs. |
-| #1614 | **Scheduled report delivery as PDF / real attachment**             | `app/api/cron/scheduled-report-delivery/route.ts` inlines CSV into the email body only. No PDF rendering, no real attachment (the generic `sendEmail` payload has no attachment facility). Cron itself is real.                                                           |
-| #1630 | **Server-side PDF for quotes & invoices**                          | `.../quotes/[id]/pdf` and `.../invoices/[id]/pdf` return `text/html` (browser print-to-PDF), not `application/pdf`. No PDF library in the project. Copy softened to "print-ready" in #1628.                                                                               |
-| #1631 | **Recurring-invoice generator**                                    | `drizzle/schema/billing.ts` has `isRecurring` / `recurringFrequency` fields, but **no cron generates the next invoice**. Marketing claim removed in #1628. (Subscriptions + renewal reminders are real.)                                                                  |
-| #1632 | **Multi-step approval chains**                                     | Approvals only support single-stage approve/reject (`approvedBy`/`rejectedBy`). No steps / approvers[] / currentStep. Copy corrected to "approval requests" in #1628.                                                                                                     |
-| #1633 | **Segment dynamic membership + sequence sync**                     | Segments CRUD was delivered in #1628, but nothing evaluates `segments.config` filters into a live member list, and no code enrols segment members into drip sequences.                                                                                                    |
-| #1119 | **Keyboard shortcuts**                                             | Documented in `components/shared/shortcuts-modal.tsx` (`G D`, `N C`, `Cmd+S`, `Cmd+E`, `Cmd+/`) but not implemented. Only `?` and `Cmd+K` work.                                                                                                                           |
-| #1083 | **Lead filters (source / assigned_to / lifecycle / tags / score)** | Data is tracked but no UI filter controls exist in `components/tenant/leads-client-new.tsx`.                                                                                                                                                                              |
+| #     | Feature                | What's missing (verified 28 Nov 2026)                                                                                                                                                                    |
+| ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| #1119 | **Keyboard shortcuts** | Modal documents `G D`, `N C`, `Cmd+S`, `Cmd+E`, `Cmd+/` but no handlers exist for them; only `?` and `Cmd+K` work. No shortcut tests in CI.                                                               |
+
+### Previously listed here, now SHIPPED (re-verified 28 Nov 2026)
+
+Do not re-report these as missing. Each row names the evidence that replaced the stale claim:
+
+| #     | Feature                                      | Evidence now                                                                                                                                                                       |
+| ----- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #1613 | Built-in e-signature (`InternalAdapter`)     | `lib/esignature.ts:238-259` — opaque externalId, status read from `signingRequests`, webhook rejected for internal provider; authenticated signer route exists.                       |
+| #1614 | Scheduled report PDF / real attachment       | `app/api/cron/scheduled-report-delivery/route.ts:252-283` — `renderReportPdf`, `attachments: [attachment]`, `application/pdf`.                                                        |
+| #1630 | Server-side PDF for quotes & invoices        | `app/api/tenant/quotes/[id]/pdf/route.ts:112` and `app/api/tenant/invoices/[id]/pdf/route.ts:218` return `application/pdf` by default.                                               |
+| #1631 | Recurring-invoice generator                  | Cron registered in `vercel.json:80` and `deploy/cron/crontab:38`; route allocation scan verified in `tests/unit/invoice-number-allocation-4066.test.ts`.                              |
+| #1632 | Multi-step approval chains                   | `lib/rbac/approval-workflows.ts:220-224` advances `currentStep` across approvers.                                                                                                   |
+| #1633 | Segment dynamic membership + sequence sync   | `lib/segments/evaluate.ts:266` and `app/api/tenant/segments/[id]/members/route.ts:104`; sequence enrolment at `app/api/tenant/segments/[id]/enroll/route.ts:182`.                        |
+| #1083 | Lead filters                                 | `components/tenant/leads-client-new.tsx:358-392` — source, assigned_to, lifecycle, tags and score-min/max filters all wired to query params.                                         |
 
 **Rule going forward:** if a capability in this table is not shipped end-to-end, the marketing/landing
 copy and in-app text must not claim it. Either build it (close the issue) or keep the softened copy.
