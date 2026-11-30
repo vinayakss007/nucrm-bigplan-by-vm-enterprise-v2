@@ -70,14 +70,16 @@ interface ErrorLog {
   stack?: string;
 }
 
+const AUTO_REFRESH_MS = 30_000;
+
 export default function DevelopmentDashboard() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [activeTab, setActiveTab] = useState<'overview' | 'requests' | 'queries' | 'errors'>('overview');
 
-  const dashboardQuery = useApiQuery<DashboardData>(['dev-dashboard'], '/api/dev/dashboard', { refetchInterval: autoRefresh ? 5000 : false, retry: false });
-  const logsQuery = useApiQuery<{ requests: RequestLog[] }>(['dev-logs'], '/api/dev/logs?limit=50', { refetchInterval: autoRefresh ? 5000 : false, retry: false });
-  const queriesQuery = useApiQuery<{ queries: QueryLog[] }>(['dev-queries'], '/api/dev/queries?limit=50&slow=true', { refetchInterval: autoRefresh ? 5000 : false, retry: false });
-  const errorsQuery = useApiQuery<{ errors: ErrorLog[] }>(['dev-errors'], '/api/dev/errors?limit=20', { refetchInterval: autoRefresh ? 5000 : false, retry: false });
+  const dashboardQuery = useApiQuery<DashboardData>(['dev-dashboard'], '/api/dev/dashboard', { refetchInterval: autoRefresh ? AUTO_REFRESH_MS : false, retry: false });
+  const logsQuery = useApiQuery<{ requests: RequestLog[] }>(['dev-logs'], '/api/dev/logs?limit=50', { refetchInterval: autoRefresh ? AUTO_REFRESH_MS : false, retry: false });
+  const queriesQuery = useApiQuery<{ queries: QueryLog[] }>(['dev-queries'], '/api/dev/queries?limit=50&slow=true', { refetchInterval: autoRefresh ? AUTO_REFRESH_MS : false, retry: false });
+  const errorsQuery = useApiQuery<{ errors: ErrorLog[] }>(['dev-errors'], '/api/dev/errors?limit=20', { refetchInterval: autoRefresh ? AUTO_REFRESH_MS : false, retry: false });
 
   const data = dashboardQuery.data ?? null;
   const requests = logsQuery.data?.requests ?? [];

@@ -6,6 +6,12 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Dev dashboard (#4133)
+
+- The four auto-refreshing dev reads now poll every 30s instead of 5s (~8 req/min instead of ~48);
+  the manual Refresh button is unchanged
+
+
 ### Bundle size (#4069, partial)
 
 - All 10 chart pages now import recharts through `components/charts/lazy-recharts.tsx`, which
