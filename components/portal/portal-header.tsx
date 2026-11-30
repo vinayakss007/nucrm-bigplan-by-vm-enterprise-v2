@@ -7,7 +7,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LogOut, ChevronDown } from 'lucide-react';
+import { LogOut, ChevronDown, Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 
@@ -37,9 +37,11 @@ export default function PortalHeader() {
   const router = useRouter();
   const [session, setSession] = useState<PortalSession | null>(null);
   const [showMenu, setShowMenu] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
     setSession(getStoredSession());
+    setMobileNavOpen(false);
   }, [pathname]);
 
   const isLoginPage = pathname === '/portal/login';
@@ -67,6 +69,16 @@ export default function PortalHeader() {
         <div className="w-7 h-7 rounded-lg bg-violet-600 flex items-center justify-center text-white text-xs font-bold">N</div>
         <span className="font-bold text-sm">Customer Portal</span>
       </Link>
+
+      <button
+        type="button"
+        onClick={() => setMobileNavOpen(true)}
+        aria-label="Open navigation"
+        aria-expanded={mobileNavOpen}
+        className="sm:hidden ml-3 p-2 min-h-11 min-w-11 rounded-lg hover:bg-accent transition-colors"
+      >
+        <Menu className="w-5 h-5" />
+      </button>
 
       <nav className="hidden sm:flex items-center gap-1 ml-8">
         {navLinks.map(link => (
@@ -117,6 +129,29 @@ export default function PortalHeader() {
             </>
           )}
         </div>
+      )}
+
+      {mobileNavOpen && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/50 sm:hidden" onClick={() => setMobileNavOpen(false)} />
+          <div role="dialog" aria-modal="true" aria-label="Portal navigation" className="fixed inset-y-0 left-0 z-50 w-64 bg-card border-r border-border p-4 sm:hidden">
+            <button type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation"
+              className="mb-4 p-2 min-h-11 min-w-11 rounded-lg hover:bg-accent">
+              <X className="w-5 h-5" />
+            </button>
+            <nav className="flex flex-col gap-1">
+              {navLinks.map(link => (
+                <Link key={link.href} href={link.href} onClick={() => setMobileNavOpen(false)}
+                  className={cn('px-3 py-2.5 min-h-11 rounded-lg text-sm font-medium transition-colors',
+                    pathname === link.href
+                      ? 'bg-violet-50 dark:bg-violet-950/30 text-violet-600'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-accent')}>
+                  {link.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </>
       )}
     </header>
   );
