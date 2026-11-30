@@ -6,6 +6,13 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Dialog accessibility (#4131)
+
+- Typed-confirmation inputs in `ConfirmWithInput` and `BulkDeleteConfirmDialog` now have real labels
+  (`htmlFor` + `id`) and an `aria-describedby` explanation
+- `PromptDialog`'s placeholder-only input now has an `aria-label` from the dialog title
+
+
 ### Notification digest (#4088)
 
 - New daily `notification-digest` cron (manifest-driven) groups unread notifications per member

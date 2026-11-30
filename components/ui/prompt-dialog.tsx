@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from './dialog';
 import { Button } from './button';
 
@@ -36,6 +36,8 @@ export function PromptDialog({
   invalidMessage,
   onConfirm,
 }: PromptDialogProps) {
+  const inputId = useId();
+  const descId = useId();
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -64,10 +66,13 @@ export function PromptDialog({
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {message && <p className="text-sm text-muted-foreground">{message}</p>}
+          {message && <p id={descId} className="text-sm text-muted-foreground">{message}</p>}
         </DialogHeader>
         <div className="space-y-2">
           <input
+            id={inputId}
+            aria-label={title}
+            aria-describedby={message ? descId : undefined}
             type="text"
             value={value}
             onChange={(e) => { setValue(e.target.value); setError(''); }}

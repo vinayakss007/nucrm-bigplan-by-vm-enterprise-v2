@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from './dialog';
 import { Button } from './button';
 import { AlertTriangle } from 'lucide-react';
@@ -97,6 +97,8 @@ interface ConfirmWithInputProps {
 }
 
 export function ConfirmWithInput({ open, onOpenChange, title, message, confirmLabel = 'Delete', confirmText, onConfirm }: ConfirmWithInputProps) {
+  const inputId = useId();
+  const descId = useId();
   const [loading, setLoading] = useState(false);
   const [input, setInput] = useState('');
   const disabled = input !== confirmText;
@@ -115,13 +117,15 @@ export function ConfirmWithInput({ open, onOpenChange, title, message, confirmLa
             </div>
             <div>
               <DialogTitle>{title}</DialogTitle>
-              <p className="text-sm text-muted-foreground mt-1">{message}</p>
+              <p id={descId} className="text-sm text-muted-foreground mt-1">{message}</p>
             </div>
           </div>
         </DialogHeader>
         <div className="space-y-2">
-          <label className="text-sm font-medium">Type <span className="font-mono text-red-600">{confirmText}</span> to confirm</label>
+          <label htmlFor={inputId} className="text-sm font-medium">Type <span className="font-mono text-red-600">{confirmText}</span> to confirm</label>
           <input
+            id={inputId}
+            aria-describedby={descId}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
