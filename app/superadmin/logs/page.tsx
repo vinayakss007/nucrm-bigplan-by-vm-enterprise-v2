@@ -43,6 +43,7 @@ export default function LiveLogsPage() {
   useEffect(() => {
     let es: EventSource | null = null;
     let mounted = true;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
     function connect() {
       es = new EventSource('/api/logs/stream');
@@ -55,14 +56,20 @@ export default function LiveLogsPage() {
         } catch (e) { clientLogError('logs:parse', e); }
       };
       es.onerror = () => {
-        if (mounted) setConnected(false);
+        if (!mounted) return;
+        setConnected(false);
         es?.close();
-        setTimeout(connect, 3000);
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(connect, 3000);
       };
     }
 
     connect();
-    return () => { mounted = false; es?.close(); };
+    return () => {
+      mounted = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      es?.close();
+    };
   }, [paused]);
 
   useEffect(() => {

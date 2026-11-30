@@ -20,6 +20,7 @@ export class RealtimeSDK {
   private handlers: Map<string, Set<RealtimeEventHandler>> = new Map();
   private channels: Set<string> = new Set();
   private shouldReconnect = false;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(config: RealtimeConfig) {
     this.baseUrl = config.baseUrl.replace(/\/$/, '');
@@ -77,14 +78,21 @@ export class RealtimeSDK {
     this.eventSource.onerror = () => {
       this.eventSource?.close();
       this.eventSource = null;
-      if (this.shouldReconnect) {
-        setTimeout(() => { void this.connect(); }, this.reconnectInterval);
-      }
+      if (!this.shouldReconnect) return;
+      if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = null;
+        if (this.shouldReconnect) void this.connect();
+      }, this.reconnectInterval);
     };
   }
 
   disconnect(): void {
     this.shouldReconnect = false;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.eventSource) {
       this.eventSource.close();
       this.eventSource = null;

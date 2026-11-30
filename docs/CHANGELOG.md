@@ -6,6 +6,14 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### SSE reconnect cleanup (#4125)
+
+- The superadmin logs page now stores its reconnect timer and clears it on unmount/pause, so a
+  queued reconnect cannot reopen a stream on a dead page
+- `RealtimeSDK` stores its reconnect timer, clears it in `disconnect()`, and re-checks
+  `shouldReconnect` inside the callback
+
+
 ### Notification digest (#4088)
 
 - New daily `notification-digest` cron (manifest-driven) groups unread notifications per member

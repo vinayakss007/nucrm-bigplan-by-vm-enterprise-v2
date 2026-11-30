@@ -287,4 +287,23 @@ describe('sdk/realtime', () => {
     expect(esInstance).toBe(firstES);
     vi.useRealTimers();
   });
+  it('disconnect cancels a pending reconnect timer (#4125)', async () => {
+    vi.useFakeTimers();
+    const { RealtimeSDK } = await import('@/lib/sdk/realtime');
+    const sdk = new RealtimeSDK({ baseUrl: 'https://example.com', apiKey: 'k', reconnectInterval: 1000 });
+    await sdk.connect();
+    const firstES = esInstance;
+
+    firstES!.onerror!();
+    expect((view(sdk) as unknown as { reconnectTimer: unknown }).reconnectTimer).not.toBeNull();
+
+    sdk.disconnect();
+    expect((view(sdk) as unknown as { reconnectTimer: unknown }).reconnectTimer).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(esInstance).toBe(firstES);
+    expect(view(sdk).eventSource).toBeNull();
+    vi.useRealTimers();
+  });
+
 });
