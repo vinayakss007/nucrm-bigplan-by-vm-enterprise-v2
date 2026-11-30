@@ -8,6 +8,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useEscapeKey, useFocusTrap, useId } from '@/lib/a11y';
 
 interface BottomSheetProps {
   open: boolean;
@@ -25,6 +26,7 @@ export function BottomSheet({ open, onOpenChange, title, children, className, ma
   const isDragging = useRef(false);
   const [translateY, setTranslateY] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
+  const titleId = useId('bottom-sheet');
 
   useEffect(() => {
     if (!open) {
@@ -51,6 +53,9 @@ export function BottomSheet({ open, onOpenChange, title, children, className, ma
       setTranslateY(0);
     }, 300);
   }, [onOpenChange]);
+
+  useEscapeKey(close, open);
+  useFocusTrap(sheetRef, open);
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     const target = e.target as HTMLElement;
@@ -94,6 +99,8 @@ export function BottomSheet({ open, onOpenChange, title, children, className, ma
       onClick={handleBackdropClick}
       role="dialog"
       aria-modal="true"
+      aria-labelledby={title ? titleId : undefined}
+      aria-label={title ? undefined : 'Bottom sheet'}
     >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50 animate-in fade-in duration-200" />
@@ -126,7 +133,7 @@ export function BottomSheet({ open, onOpenChange, title, children, className, ma
         {/* Header */}
         {title && (
           <div className="flex items-center justify-between px-4 pb-3 border-b border-border">
-            <h2 className="text-base font-bold">{title}</h2>
+            <h2 id={titleId} className="text-base font-bold">{title}</h2>
             <button
               onClick={close}
               className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-accent transition-colors"

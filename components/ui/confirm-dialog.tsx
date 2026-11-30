@@ -191,6 +191,9 @@ export async function confirmThen(
   return new Promise<boolean>((resolve) => {
     const overlay = document.createElement('div');
     overlay.id = 'confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Confirm Action');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:1rem';
     activeOverlay = overlay;
 
@@ -233,7 +236,16 @@ export async function confirmThen(
     document.body.appendChild(overlay);
 
     let handled = false;
-    const cleanup = () => { handled = true; removeOverlay(); };
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const focusables = Array.from(card.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled])'));
+    const firstFocusable = focusables[0];
+    const lastFocusable = focusables[focusables.length - 1];
+    const cleanup = () => {
+      handled = true;
+      document.removeEventListener('keydown', onKey);
+      removeOverlay();
+      previousFocus?.focus();
+    };
     const doCancel = () => { if (!handled) { cleanup(); resolve(false); } };
     const doConfirm = async () => {
       if (handled) return;
@@ -246,8 +258,14 @@ export async function confirmThen(
     card.querySelector('[data-action="cancel"]')?.addEventListener('click', doCancel);
     card.querySelector('[data-action="confirm"]')?.addEventListener('click', doConfirm);
 
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { doCancel(); document.removeEventListener('keydown', onKey); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { doCancel(); return; }
+      if (e.key !== 'Tab' || !firstFocusable || !lastFocusable) return;
+      if (e.shiftKey && document.activeElement === firstFocusable) { e.preventDefault(); lastFocusable.focus(); }
+      else if (!e.shiftKey && document.activeElement === lastFocusable) { e.preventDefault(); firstFocusable.focus(); }
+    };
     document.addEventListener('keydown', onKey);
+    firstFocusable?.focus();
   });
 }
 
