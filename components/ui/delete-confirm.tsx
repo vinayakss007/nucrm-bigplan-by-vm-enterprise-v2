@@ -5,7 +5,7 @@
  */
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useId } from "react"
 import { AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -136,6 +136,7 @@ export function BulkDeleteConfirmDialog({
   maxCount = 100,
   confirmPlaceholder = "DELETE",
 }: BulkDeleteConfirmProps) {
+  const inputId = useId()
   const [typedConfirm, setTypedConfirm] = useState("")
 
   const isValid = typedConfirm.toUpperCase() === confirmPlaceholder.toUpperCase()
@@ -165,10 +166,11 @@ export function BulkDeleteConfirmDialog({
         )}
 
         <div className="space-y-2">
-          <label className="text-sm font-medium">
+          <label htmlFor={inputId} className="text-sm font-medium">
             Type <code className="rounded bg-muted px-1">{confirmPlaceholder}</code> to confirm
           </label>
           <input
+            id={inputId}
             type="text"
             value={typedConfirm}
             onChange={(e) => setTypedConfirm(e.target.value)}
