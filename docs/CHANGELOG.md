@@ -26,6 +26,10 @@ All notable changes to NuCRM are documented here.
   increments `helpful` / `notHelpful` only for published, live articles in the portal identity's tenant
 - The portal article page now posts the vote, disables further voting, and shows an accessible error
   instead of only changing local styling
+### AI typeahead (#4134)
+
+- The four AI entity-search pages now disable their search query until the debounced input has
+  non-whitespace text, so mounting a page no longer fires an empty API request
 
 ### Feature flags (#4090)
 
