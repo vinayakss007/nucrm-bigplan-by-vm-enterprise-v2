@@ -55,6 +55,7 @@ export default function AIInsightsPage() {
   const searchQuery = useApiQuery<SearchResp>(
     ['tenant', 'ai', 'insights-search', entityType, debounced],
     SEARCH_URL[entityType] + encodeURIComponent(debounced),
+    { enabled: Boolean(debounced.trim()) },
   );
 
   const hits = useMemo((): Hit[] => {

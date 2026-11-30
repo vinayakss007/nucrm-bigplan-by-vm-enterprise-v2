@@ -20,6 +20,10 @@ All notable changes to NuCRM are documented here.
   initial client bundle
 - Added a screen asserting the wrapper is the only runtime recharts importer
 - The 4,355-line `components/tenant/docs-client.tsx` split remains a separate piece of work
+### AI typeahead (#4134)
+
+- The four AI entity-search pages now disable their search query until the debounced input has
+  non-whitespace text, so mounting a page no longer fires an empty API request
 
 ### Feature flags (#4090)
 

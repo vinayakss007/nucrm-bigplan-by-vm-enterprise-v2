@@ -57,6 +57,7 @@ export default function AIEmailDraftsPage() {
   const searchQuery = useApiQuery<SearchResp>(
     ['tenant', 'ai', 'email-draft-search', entityType, debounced],
     SEARCH_URL[entityType] + encodeURIComponent(debounced),
+    { enabled: Boolean(debounced.trim()) },
   );
 
   const hits = useMemo((): Hit[] => {
