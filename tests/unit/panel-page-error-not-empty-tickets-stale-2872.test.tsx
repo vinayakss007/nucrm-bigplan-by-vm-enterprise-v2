@@ -203,11 +203,12 @@ describe('tickets list: a refused refresh keeps the rows it just changed (#2872)
     expect(screen.queryByText('Scanner pairs then drops')).toBeNull();
   });
 
-  it('a search that answered with nothing stays an honest miss, never an outage', () => {
+  it('a search that answered with nothing stays an honest miss, never an outage', async () => {
     registry.byUrl = { [LIST]: ok(page([ROW, RESOLVED])), [LIST_SEARCH]: ok(page([])) };
     wrapped(<TicketsPage />);
     fireEvent.change(screen.getByPlaceholderText(/search tickets/i), { target: { value: 'zzz-no-match' } });
-    expect(screen.getByText('No tickets found')).toBeTruthy();
+    // #4109: search is debounced by 250 ms before it reaches the query key.
+    expect(await screen.findByText('No tickets found', {}, { timeout: 2000 })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(alerts()).not.toMatch(OUTAGE);
     // The server answered this view with zero rows, so zero is what the cards say.

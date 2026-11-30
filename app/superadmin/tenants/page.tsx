@@ -279,10 +279,7 @@ export default function SuperAdminTenantsPage() {
     const qs = q.toString();
     return '/api/superadmin/tenants' + (qs ? '?' + qs : '');
   })();
-  const tenantsQuery = useApiQuery<{ data?: TenantInfo[] }>(
-    ['superadmin', 'tenants', debouncedSearch, filterStatus],
-    tenantsUrl,
-  );
+  const tenantsQuery = useApiQuery<{ data?: TenantInfo[] }>(['superadmin', 'tenants', debouncedSearch, filterStatus], tenantsUrl);
   const meQuery = useApiQuery<{ data?: MeInfo } & Partial<MeInfo>>(
     ['superadmin', 'me'],
     '/api/superadmin/me',
