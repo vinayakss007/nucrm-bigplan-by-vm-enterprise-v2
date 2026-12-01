@@ -314,7 +314,7 @@ export default function TenantGeneralSettings() {
             {form.subdomain && (
               <div className="flex items-center justify-between mt-2 p-2 bg-muted/30 rounded-lg">
                 <code className="text-xs text-violet-600 font-mono">https://{form.subdomain}.nucrm.io</code>
-                <button type="button" onClick={copySubdomainLink} className="p-1 hover:bg-accent rounded transition-colors">
+                <button type="button" onClick={copySubdomainLink} aria-label="Copy subdomain link" className="p-1 hover:bg-accent rounded transition-colors">
                   <Copy className="w-3.5 h-3.5 text-muted-foreground"/>
                 </button>
               </div>

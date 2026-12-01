@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -15,6 +15,7 @@ import { Settings as SettingsIcon, Save, Loader2, RotateCcw, ShieldX, AlertCircl
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
+import { labelFieldControl } from '@/components/ui/label-field-controls';
 import toast from 'react-hot-toast';
 
 const ACCENT_COLORS = [
@@ -341,18 +342,19 @@ function Section({ icon: Icon, title, children }: { icon: LucideIcon; title: str
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
-      {children}
+      <label htmlFor={id} className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
+      {labelFieldControl(id, label, children)}
       {hint && <p className="text-[11px] text-muted-foreground/70 mt-1">{hint}</p>}
     </div>
   );
 }
 
-function SelectOrUnset({ value, onChange, options }: { value: unknown; onChange: (v: string | undefined) => void; options: { value: string; label: string }[] }) {
+function SelectOrUnset({ value, onChange, options, id, 'aria-label': ariaLabel }: { value: unknown; onChange: (v: string | undefined) => void; options: { value: string; label: string }[]; id?: string; 'aria-label'?: string }) {
   return (
-    <select className={inp} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || undefined)}>
+    <select className={inp} id={id} aria-label={ariaLabel} value={typeof value === 'string' ? value : ''} onChange={e => onChange(e.target.value || undefined)}>
       <option value="">— Unset (use platform default) —</option>
       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>

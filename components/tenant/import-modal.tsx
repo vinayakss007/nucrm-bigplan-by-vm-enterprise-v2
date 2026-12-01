@@ -116,7 +116,7 @@ export default function ImportModal({ onDone, onClose }: Props) {
               {step === 'result' && 'Import complete'}
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+          <button onClick={onClose} aria-label="Close import dialog" className="p-1.5 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
             <X className="w-5 h-5" />
           </button>
         </div>

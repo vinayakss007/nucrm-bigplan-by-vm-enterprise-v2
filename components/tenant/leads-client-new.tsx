@@ -802,7 +802,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                     <td className="px-4 py-3">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <button className="p-1.5 rounded-lg hover:bg-accent transition-colors max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100"><MoreHorizontal className="w-4 h-4 text-muted-foreground"/></button>
+                          <button aria-label="More lead actions" className="p-1.5 rounded-lg hover:bg-accent transition-colors max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100"><MoreHorizontal className="w-4 h-4 text-muted-foreground"/></button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={()=>router.push(`/tenant/leads/${lead.id}`)}><Eye className="w-4 h-4 mr-2"/>View Details</DropdownMenuItem>
