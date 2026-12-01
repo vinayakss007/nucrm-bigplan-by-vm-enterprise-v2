@@ -37,6 +37,10 @@ vi.mock('@/lib/query/client', () => ({
   }),
 }));
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('@/components/ui/confirm-dialog', () => ({
+  confirmThen: (_message: string, fn: () => unknown) => Promise.resolve(fn()),
+  ConfirmDialog: () => null,
+}));
 
 import LeadWarmingPage from '@/app/tenant/ai/lead-warming/page';
 

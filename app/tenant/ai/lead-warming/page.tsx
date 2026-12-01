@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { confirmThen } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { CampaignBuilder } from '@/components/lead-warming/campaign-builder';
 
@@ -148,7 +149,7 @@ export default function LeadWarmingPage() {
     onSuccess: () => loadData(),
     onError: (e: Error) => toast.error(e.message),
   });
-  const archiveCampaign = (id: string) => archiveMutation.mutate(id);
+  const archiveCampaign = (id: string) => confirmThen('Archive this campaign? It will stop sending its follow-ups.', () => archiveMutation.mutate(id));
 
   const filtered = filter === 'all' ? replies : replies.filter(r => r.intent === filter);
   const intentCounts = replies.reduce((acc, r) => { acc[r.intent] = (acc[r.intent] || 0) + 1; return acc; }, {} as Record<string, number>);
