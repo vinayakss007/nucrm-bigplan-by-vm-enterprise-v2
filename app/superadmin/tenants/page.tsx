@@ -6,6 +6,7 @@
 'use client';
 import { useHydratedNow } from '@/hooks/use-hydrated-now';
 import { useState, useEffect, useCallback } from 'react';
+import { useDebounce } from '@/lib/react/optimizations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import Link from 'next/link';
@@ -253,6 +254,7 @@ export default function SuperAdminTenantsPage() {
   const now = useHydratedNow();
   const queryClient = useQueryClient();
   const [search, setSearch]       = useState('');
+  const debouncedSearch = useDebounce(search, 250);
   const [filterStatus, setFilterStatus] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [page, setPage]           = useState(0);
@@ -272,15 +274,12 @@ export default function SuperAdminTenantsPage() {
   // tenants list URL depends on search + filterStatus, so both are in the key.
   const tenantsUrl = (() => {
     const q = new URLSearchParams();
-    if (search) q.set('q', search);
+    if (debouncedSearch) q.set('q', debouncedSearch);
     if (filterStatus) q.set('status', filterStatus);
     const qs = q.toString();
     return '/api/superadmin/tenants' + (qs ? '?' + qs : '');
   })();
-  const tenantsQuery = useApiQuery<{ data?: TenantInfo[] }>(
-    ['superadmin', 'tenants', search, filterStatus],
-    tenantsUrl,
-  );
+  const tenantsQuery = useApiQuery<{ data?: TenantInfo[] }>(['superadmin', 'tenants', debouncedSearch, filterStatus], tenantsUrl);
   const meQuery = useApiQuery<{ data?: MeInfo } & Partial<MeInfo>>(
     ['superadmin', 'me'],
     '/api/superadmin/me',

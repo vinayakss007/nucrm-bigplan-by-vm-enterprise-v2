@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { useDebounce } from '@/lib/react/optimizations';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Users, Search, Crown, Plus, ArrowRight, AlertTriangle, Loader2, Edit, UserX, X, Save } from 'lucide-react';
@@ -116,6 +117,7 @@ function EditUserDialog({ user, onSave, onClose }: { user: UserData; onSave: () 
 export default function SuperAdminUsersPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
   const [showCreate, setShowCreate] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
   const [transferTarget, setTransferTarget] = useState('');
@@ -126,8 +128,8 @@ export default function SuperAdminUsersPage() {
 
   // #1328: reads via TanStack Query (were parallel raw fetch + useEffect).
   // The users URL depends on search, so it's part of the query key.
-  const usersUrl = '/api/superadmin/users' + (search ? `?q=${encodeURIComponent(search)}` : '');
-  const usersQuery = useApiQuery<{ data?: UserData[] }>(['superadmin', 'users', search], usersUrl);
+  const usersUrl = '/api/superadmin/users' + (debouncedSearch ? `?q=${encodeURIComponent(debouncedSearch)}` : '');
+  const usersQuery = useApiQuery<{ data?: UserData[] }>(['superadmin', 'users', debouncedSearch], usersUrl);
   const meQuery = useApiQuery<{ data?: MeData } & Partial<MeData>>(['superadmin', 'me'], '/api/superadmin/me');
   // #1093 — read the standardized `data` envelope (falls back to the flat body).
   const users: UserData[] = usersQuery.data?.data ?? [];

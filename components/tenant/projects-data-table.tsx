@@ -5,7 +5,8 @@
  */
 "use client"
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
+import { useDebounce } from '@/lib/react/optimizations'
 import { Plus, MoreHorizontal, Edit, Trash2, FolderKanban } from 'lucide-react'
 import { cn, formatDate } from '@/lib/utils'
 import { DataTable, ColumnDef } from '@/components/ui/data-table'
@@ -88,12 +89,15 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
   const [globalFilter, setGlobalFilter] = useState('')
+  const debouncedFilter = useDebounce(globalFilter, 250)
+  const requestIdRef = useRef(0)
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 })
 
   const loadData = useCallback(async (page = 0, filterOverride?: string, pageSizeOverride?: number) => {
+    const requestId = ++requestIdRef.current
     setLoading(true)
     const size = pageSizeOverride ?? pagination.pageSize
-    const q = filterOverride !== undefined ? filterOverride : globalFilter
+    const q = filterOverride !== undefined ? filterOverride : debouncedFilter
     const params = new URLSearchParams({
       limit: String(size),
       offset: String(page * size),
@@ -101,6 +105,7 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
     if (q) params.set('q', q)
     // #3408: a failed refresh must not render "No projects yet" over an outage.
     const result = await fetchJsonSafe<{ data?: ApiProjectRow[]; total?: number }>(`/api/tenant/projects?${params}`)
+    if (requestId !== requestIdRef.current) return
     if (result.status === 'ok') {
       setLoadError(null)
       setProjects(result.data.data?.map((p: ApiProjectRow) => ({
@@ -119,7 +124,7 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
       setTotal(result.data.total ?? 0)
     } else if (result.status === 'error') setLoadError(result.message)
     setLoading(false)
-  }, [pagination.pageSize, globalFilter])
+  }, [pagination.pageSize, debouncedFilter])
 
   const { deleteEntity } = useDeleteWithUndo('project', loadData)
 
@@ -133,10 +138,15 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
     loadData(0, undefined, size)
   }, [loadData])
 
+  const firstFilterRun = useRef(true)
+  useEffect(() => {
+    if (firstFilterRun.current) { firstFilterRun.current = false; return }
+    loadData(0, debouncedFilter)
+  }, [debouncedFilter, loadData])
+
   const handleGlobalFilterChange = useCallback((filter: string) => {
     setGlobalFilter(filter)
-    loadData(0, filter)
-  }, [loadData])
+  }, [])
 
   const openCreate = () => {
     setForm(emptyForm)
