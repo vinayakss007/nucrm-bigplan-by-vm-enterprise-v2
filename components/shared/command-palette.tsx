@@ -7,12 +7,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  Dialog,
-  DialogContent,
-  DialogOverlay,
-  DialogPortal,
-} from '@radix-ui/react-dialog'
+import { Dialog, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@radix-ui/react-dialog'
 import {
   LayoutDashboard,
   Users,
@@ -472,7 +467,9 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
         <DialogOverlay className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50" />
-        <DialogContent className="fixed top-[20%] left-1/2 -translate-x-1/2 w-full max-w-lg z-50">
+        <DialogContent aria-modal="true" className="fixed top-[20%] left-1/2 -translate-x-1/2 w-full max-w-lg z-50">
+          <DialogTitle className="sr-only">Command palette</DialogTitle>
+          <DialogDescription className="sr-only">Search commands and navigate the app</DialogDescription>
           <div className="bg-card border border-border rounded-xl shadow-2xl overflow-hidden">
             {/* Search Input */}
             <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
@@ -486,6 +483,7 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
               />
               {search && (
                 <button
+                  aria-label="Clear search"
                   onClick={() => setSearch('')}
                   className="text-muted-foreground hover:text-foreground"
                 >

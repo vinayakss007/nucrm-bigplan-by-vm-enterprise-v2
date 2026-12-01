@@ -8,8 +8,10 @@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogOverlay,
   DialogPortal,
+  DialogTitle,
 } from '@radix-ui/react-dialog'
 import { X, Keyboard, Command, Search, Plus } from 'lucide-react'
 
@@ -64,7 +66,7 @@ export function ShortcutsModal({ open, onOpenChange }: ShortcutsModalProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
         <DialogOverlay className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50" />
-        <DialogContent className="fixed top-[20%] left-1/2 -translate-x-1/2 w-full max-w-lg z-50">
+        <DialogContent aria-modal="true" className="fixed top-[20%] left-1/2 -translate-x-1/2 w-full max-w-lg z-50">
           <div className="bg-card border border-border rounded-xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col">
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-border">
@@ -73,13 +75,14 @@ export function ShortcutsModal({ open, onOpenChange }: ShortcutsModalProps) {
                   <Keyboard className="w-5 h-5 text-violet-600 dark:text-violet-400" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold">Keyboard Shortcuts</h2>
-                  <p className="text-xs text-muted-foreground">Boost your productivity</p>
+                  <DialogTitle className="text-base font-bold">Keyboard Shortcuts</DialogTitle>
+                  <DialogDescription className="text-xs text-muted-foreground">Boost your productivity</DialogDescription>
                 </div>
               </div>
               <button
+                aria-label="Close keyboard shortcuts"
                 onClick={() => onOpenChange(false)}
-                className="p-1.5 rounded-lg hover:bg-accent transition-colors text-muted-foreground"
+                className="p-3 rounded-lg hover:bg-accent transition-colors text-muted-foreground"
               >
                 <X className="w-5 h-5" />
               </button>
