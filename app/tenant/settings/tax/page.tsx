@@ -4,13 +4,14 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Plus, Receipt, X, Loader2, Trash2, Pencil, Star } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
+import { useEscapeKey, useFocusRestore, useFocusTrap, useId } from '@/lib/a11y';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 
@@ -254,56 +255,101 @@ export default function TaxSettingsPage() {
 
       {/* Create/Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">{editing ? 'Edit Tax Rate' : 'New Tax Rate'}</h3>
-              <button onClick={() => setShowModal(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
-            <form onSubmit={submit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-                <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Standard VAT" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Rate *</label>
-                  <input type="number" step="0.01" min={0} max={form.type === 'percentage' ? 100 : undefined} value={form.rate} onChange={e => setForm(f => ({ ...f, rate: Number(e.target.value) }))} required className={inp} />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
-                  <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value as 'percentage' | 'fixed' }))} className={inp}>
-                    <option value="percentage">Percentage</option>
-                    <option value="fixed">Fixed</option>
-                  </select>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Country</label>
-                  <input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} className={inp} placeholder="e.g. US" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">State</label>
-                  <input value={form.state} onChange={e => setForm(f => ({ ...f, state: e.target.value }))} className={inp} placeholder="e.g. CA" />
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <input type="checkbox" id="isDefault" checked={form.isDefault} onChange={e => setForm(f => ({ ...f, isDefault: e.target.checked }))} className="rounded" />
-                <label htmlFor="isDefault" className="text-sm text-muted-foreground">Set as default tax rate</label>
-              </div>
-              <div className="flex gap-2 justify-end pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
-                <button type="submit" disabled={saving || !form.name}
-                  className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
-                  {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {editing ? 'Update' : 'Create'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <TaxRateDialog
+          editing={Boolean(editing)}
+          form={form}
+          setForm={setForm}
+          saving={saving}
+          inp={inp}
+          onSubmit={submit}
+          onClose={() => setShowModal(false)}
+        />
       )}
+    </div>
+  );
+}
+
+interface TaxRateForm {
+  name: string;
+  rate: number;
+  type: 'percentage' | 'fixed';
+  country: string;
+  state: string;
+  isDefault: boolean;
+}
+
+function TaxRateDialog({
+  editing,
+  form,
+  setForm,
+  saving,
+  inp,
+  onSubmit,
+  onClose,
+}: {
+  editing: boolean;
+  form: TaxRateForm;
+  setForm: React.Dispatch<React.SetStateAction<TaxRateForm>>;
+  saving: boolean;
+  inp: string;
+  onSubmit: (e: React.FormEvent) => void;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const titleId = useId('tax-rate-dialog-title');
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
+        <div className="flex items-center justify-between mb-4">
+          <h3 id={titleId} className="font-semibold text-lg">{editing ? 'Edit Tax Rate' : 'New Tax Rate'}</h3>
+          <button onClick={close} aria-label="Close tax rate dialog"><X className="w-4 h-4 text-muted-foreground" /></button>
+        </div>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Standard VAT" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Rate *</label>
+              <input type="number" step="0.01" min={0} max={form.type === 'percentage' ? 100 : undefined} value={form.rate} onChange={e => setForm(f => ({ ...f, rate: Number(e.target.value) }))} required className={inp} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
+              <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value as 'percentage' | 'fixed' }))} className={inp}>
+                <option value="percentage">Percentage</option>
+                <option value="fixed">Fixed</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Country</label>
+              <input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} className={inp} placeholder="e.g. US" />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">State</label>
+              <input value={form.state} onChange={e => setForm(f => ({ ...f, state: e.target.value }))} className={inp} placeholder="e.g. CA" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <input type="checkbox" id="isDefault" checked={form.isDefault} onChange={e => setForm(f => ({ ...f, isDefault: e.target.checked }))} className="rounded" />
+            <label htmlFor="isDefault" className="text-sm text-muted-foreground">Set as default tax rate</label>
+          </div>
+          <div className="flex gap-2 justify-end pt-2">
+            <button type="button" onClick={close} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
+            <button type="submit" disabled={saving || !form.name}
+              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {editing ? 'Update' : 'Create'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
