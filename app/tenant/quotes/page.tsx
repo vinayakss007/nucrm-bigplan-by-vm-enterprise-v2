@@ -285,7 +285,7 @@ function QuotesPageInner() {
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(quote.totalAmount || '0').toFixed(2)}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{quote.expiresAt ? new Date(quote.expiresAt).toLocaleDateString() : '-'}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[quote.status] || 'bg-slate-100'}`}>{quote.status}</span>
+                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[quote.status] || 'bg-muted text-muted-foreground'}`}>{quote.status}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">

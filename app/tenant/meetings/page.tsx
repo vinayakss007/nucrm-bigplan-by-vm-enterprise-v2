@@ -98,7 +98,7 @@ export default function MeetingsPage() {
       completed: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
       cancelled: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
     };
-    return <span className={`px-2 py-0.5 rounded text-xs font-medium ${colors[s] || 'bg-gray-100 text-gray-700'}`}>{s}</span>;
+    return <span className={`px-2 py-0.5 rounded text-xs font-medium ${colors[s] || 'bg-muted text-muted-foreground'}`}>{s}</span>;
   };
 
   if (isLoading) return <div className="p-6"><ListSkeleton /></div>;

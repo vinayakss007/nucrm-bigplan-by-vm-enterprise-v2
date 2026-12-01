@@ -102,7 +102,7 @@ export default function FormAnalyticsPage() {
     <div className="p-6 max-w-5xl mx-auto space-y-4">
       <Link
         href="/tenant/forms"
-        className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> Back to forms
       </Link>
@@ -118,7 +118,7 @@ export default function FormAnalyticsPage() {
     <div className="p-6 max-w-5xl mx-auto space-y-4">
       <Link
         href="/tenant/forms"
-        className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" /> Back to forms
       </Link>
@@ -142,7 +142,7 @@ export default function FormAnalyticsPage() {
     <div className="p-6 max-w-5xl mx-auto">
       <Link
         href="/tenant/forms"
-        className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-800 mb-4"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4"
       >
         <ArrowLeft className="h-4 w-4" /> Back to forms
       </Link>
@@ -173,9 +173,9 @@ export default function FormAnalyticsPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <StatCard icon={<Eye className="h-5 w-5 text-blue-600" />} label="Total views" value={data.views.toLocaleString()} bg="bg-blue-50" />
-        <StatCard icon={<Send className="h-5 w-5 text-green-600" />} label="Submissions" value={data.submissions.toLocaleString()} bg="bg-green-50" />
-        <StatCard icon={<TrendingUp className="h-5 w-5 text-purple-600" />} label="Conversion rate" value={`${conversionRate}%`} bg="bg-purple-50" />
+        <StatCard icon={<Eye className="h-5 w-5 text-primary" />} label="Total views" value={data.views.toLocaleString()} bg="bg-primary/10" />
+        <StatCard icon={<Send className="h-5 w-5 text-primary" />} label="Submissions" value={data.submissions.toLocaleString()} bg="bg-primary/10" />
+        <StatCard icon={<TrendingUp className="h-5 w-5 text-primary" />} label="Conversion rate" value={`${conversionRate}%`} bg="bg-primary/10" />
       </div>
 
       <div className="bg-card border border-border rounded-xl p-6 mb-8">
@@ -193,7 +193,7 @@ export default function FormAnalyticsPage() {
                 <span className="text-[10px] text-muted-foreground mt-1 truncate w-full text-center">
                   {pt.date.slice(5)}
                 </span>
-                <div className="absolute -top-8 bg-gray-900 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
+                <div className="absolute -top-8 bg-popover text-popover-foreground border border-border text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
                   {pt.count} submission{pt.count !== 1 ? 's' : ''} on {pt.date}
                 </div>
               </div>
