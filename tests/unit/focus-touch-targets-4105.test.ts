@@ -21,8 +21,9 @@ describe('focus visibility and touch targets (#4105)', () => {
     expect(read('components/ui/language-switcher.tsx')).toContain('min-h-[44px] min-w-[44px]');
   });
 
-  it('keeps aria-sort on the sortable header while it is rendered in a columnheader cell', () => {
-    const src = read('components/ui/data-table-sortable-header.tsx');
-    expect(src).toContain('aria-sort={');
+  it('puts aria-sort on the <th>/columnheader, not the inner sort button', () => {
+    // aria-sort is only valid on columnheader/rowheader/gridcell, not <button> (#4105).
+    expect(read('components/ui/data-table.tsx')).toContain('aria-sort={');
+    expect(read('components/ui/data-table-sortable-header.tsx')).not.toContain('aria-sort');
   });
 });

@@ -31,13 +31,6 @@ export function createSortableHeader(label: string, accessorKey: string) {
         <Button
           variant="ghost"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          aria-sort={
-            sortState === "asc"
-              ? "ascending"
-              : sortState === "desc"
-                ? "descending"
-                : "none"
-          }
           className="min-h-[44px] min-w-[44px] p-0 hover:bg-transparent"
         >
           {label}
