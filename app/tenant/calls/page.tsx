@@ -4,7 +4,8 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useCallback, useId } from 'react';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -274,6 +275,12 @@ function EditCallModal({ call, onSaved, onClose }: { call: CallLog; onSaved: (c:
   });
   const [saving, setSaving] = useState(false);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -299,11 +306,11 @@ function EditCallModal({ call, onSaved, onClose }: { call: CallLog; onSaved: (c:
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
+      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={close} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-semibold">Edit Call</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
+          <h2 id={titleId} className="font-semibold">Edit Call</h2>
+          <button onClick={close} aria-label="Close edit call" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <div>
@@ -332,7 +339,7 @@ function EditCallModal({ call, onSaved, onClose }: { call: CallLog; onSaved: (c:
             <textarea value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={inp} rows={3} placeholder="Call summary..." />
           </div>
           <div className="flex gap-3">
-            <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
+            <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
             <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">
               {saving ? 'Saving...' : 'Save Changes'}
             </button>
@@ -353,6 +360,12 @@ function LogCallModal({ contacts, contactsFailed, contactsStale, contactsReason,
   });
   const [saving, setSaving] = useState(false);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -372,11 +385,11 @@ function LogCallModal({ contacts, contactsFailed, contactsStale, contactsReason,
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
+      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={close} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-semibold">Log Call</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
+          <h2 id={titleId} className="font-semibold">Log Call</h2>
+          <button onClick={close} aria-label="Close log call" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <div>
@@ -431,7 +444,7 @@ function LogCallModal({ contacts, contactsFailed, contactsStale, contactsReason,
             <textarea value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={inp} rows={3} placeholder="Call summary..." />
           </div>
           <div className="flex gap-3">
-            <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
+            <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
             <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">
               {saving ? 'Saving...' : 'Log Call'}
             </button>
