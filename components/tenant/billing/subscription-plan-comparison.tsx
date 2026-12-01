@@ -19,6 +19,7 @@
  * `plansFailed` only ever gates what this modal *says*; the Upgrade/Downgrade buttons stay
  * clickable, because picking a plan is the action the operator came for.
  */
+import { Dialog, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@radix-ui/react-dialog';
 import { ArrowUpRight, Check, ChevronDown, Loader2, X } from 'lucide-react';
 import { formatCurrency, cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -56,21 +57,24 @@ export default function SubscriptionPlanComparison({
   const sortedPlans = [...plans].sort((a, b) => (a.priceMonthly || 0) - (b.priceMonthly || 0));
 
   return (
-    <div role="dialog" aria-label="Compare plans" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-card rounded-2xl border border-border shadow-lg w-full max-w-4xl max-h-[80vh] overflow-hidden">
+    <Dialog open onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
+      <DialogPortal>
+        <DialogOverlay className="fixed inset-0 z-50 bg-black/50" />
+        <DialogContent aria-modal="true" className="bg-card rounded-2xl border border-border shadow-lg w-full max-w-4xl max-h-[80vh] overflow-hidden">
         <div className="p-6 border-b border-border">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold">Compare Plans</h2>
+            <DialogTitle className="text-lg font-bold">Compare Plans</DialogTitle>
             <button
+              aria-label="Close plan comparison"
               onClick={onClose}
-              className="p-2 rounded-lg hover:bg-muted transition-colors"
+              className="h-11 w-11 shrink-0 flex items-center justify-center rounded-lg hover:bg-muted transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
-          <p className="text-sm text-muted-foreground mt-1">
+          <DialogDescription className="text-sm text-muted-foreground mt-1">
             Choose the plan that best fits your team&apos;s needs
-          </p>
+          </DialogDescription>
         </div>
 
         {plansFailed && (
@@ -180,7 +184,8 @@ export default function SubscriptionPlanComparison({
             })}
           </div>
         </div>
-      </div>
-    </div>
+        </DialogContent>
+      </DialogPortal>
+    </Dialog>
   );
 }
