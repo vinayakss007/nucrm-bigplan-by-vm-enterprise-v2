@@ -75,7 +75,7 @@ function EditUserDialog({ user, onSave, onClose }: { user: UserData; onSave: () 
       <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
           <p className="text-sm font-bold text-foreground">Edit User</p>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close edit user dialog" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
         </div>
         <form onSubmit={save} className="p-6 space-y-4">
           <div>

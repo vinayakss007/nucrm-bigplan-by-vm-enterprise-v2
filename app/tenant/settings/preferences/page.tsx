@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useId, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -16,6 +16,7 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import { useTheme } from 'next-themes';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
+import { labelFieldControl } from '@/components/ui/label-field-controls';
 import SidebarCustomizeSection from '@/components/tenant/settings/sidebar-customize-section';
 
 const LOCALES = [
@@ -452,20 +453,21 @@ function Section({ icon: Icon, title, hidden, children }: { icon: LucideIcon; ti
 }
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
-      {children}
+      <label htmlFor={id} className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
+      {labelFieldControl(id, label, children)}
       {hint && <p className="text-[11px] text-muted-foreground/70 mt-1">{hint}</p>}
     </div>
   );
 }
 
-function RadioGroup<T extends string>({ value, options, onChange }: {
-  value: T; options: { value: T; label: string; className?: string }[]; onChange: (v: T) => void;
+function RadioGroup<T extends string>({ value, options, onChange, 'aria-label': ariaLabel, role }: {
+  value: T; options: { value: T; label: string; className?: string }[]; onChange: (v: T) => void; 'aria-label'?: string; role?: string;
 }) {
   return (
-    <div className="inline-flex flex-wrap p-0.5 rounded-lg border border-border bg-muted/30 gap-0.5 max-w-full">
+    <div role={role ?? 'group'} aria-label={ariaLabel} className="inline-flex flex-wrap p-0.5 rounded-lg border border-border bg-muted/30 gap-0.5 max-w-full">
       {options.map(opt => (
         <button
           key={opt.value} type="button" onClick={() => onChange(opt.value)}

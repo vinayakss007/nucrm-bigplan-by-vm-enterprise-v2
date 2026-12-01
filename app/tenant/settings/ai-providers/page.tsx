@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -13,6 +13,7 @@ import {
   User, Building2, Globe, RefreshCw, ChevronDown, Plus, Trash2, Info,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { labelFieldControl } from '@/components/ui/label-field-controls';
 import toast from 'react-hot-toast';
 import { AI_PROVIDER_PRESETS, getProviderLabel } from '@/components/tenant/ai/ai-config';
 
@@ -286,6 +287,7 @@ export default function AIProvidersPage() {
                         <div className="relative flex-1">
                           <input
                             className={cn(inp, 'pr-8')}
+                            aria-label="Model"
                             value={cfg.default_model ?? ''}
                             onChange={e => setField(p, 'default_model', e.target.value)}
                             placeholder={preset?.defaultModel ?? 'e.g. gpt-4o, llama3.1:8b, my-fine-tuned-v2'}
@@ -363,6 +365,7 @@ export default function AIProvidersPage() {
                   <input
                     type={showKey[p] ? 'text' : 'password'}
                     className={cn(inp, 'pr-9 font-mono')}
+                    aria-label="API key"
                     value={cfg.api_key ?? ''}
                     onChange={e => setField(p, 'api_key', e.target.value)}
                     placeholder={cfg.api_key_set ? '•••••••• already saved' : 'sk-…'}
@@ -449,10 +452,11 @@ export default function AIProvidersPage() {
 const inp = 'w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500';
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground mb-1">{label}</label>
-      {children}
+      <label htmlFor={id} className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground mb-1">{label}</label>
+      {labelFieldControl(id, label, children)}
       {hint && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{hint}</p>}
     </div>
   );
