@@ -4,7 +4,8 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useCallback, useId } from 'react';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { useDebounce } from '@/lib/react/optimizations';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -70,12 +71,18 @@ function EditUserDialog({ user, onSave, onClose }: { user: UserData; onSave: () 
     saveMutation.mutate();
   };
 
+    const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <p className="text-sm font-bold text-foreground">Edit User</p>
-          <button onClick={onClose} aria-label="Close edit user dialog" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
+          <p id={titleId} className="text-sm font-bold text-foreground">Edit User</p>
+          <button onClick={close} aria-label="Close edit user dialog" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
         </div>
         <form onSubmit={save} className="p-6 space-y-4">
           <div>
@@ -102,7 +109,7 @@ function EditUserDialog({ user, onSave, onClose }: { user: UserData; onSave: () 
             </select>
           </div>
           <div className="flex gap-2 justify-end pt-2 border-t border-border">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground transition-colors">Cancel</button>
+            <button type="button" onClick={close} className="px-4 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground transition-colors">Cancel</button>
             <button type="submit" disabled={saving} className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold disabled:opacity-50 transition-colors">
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <Save className="w-3.5 h-3.5" />Save
