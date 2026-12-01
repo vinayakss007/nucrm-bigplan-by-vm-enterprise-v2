@@ -14,28 +14,31 @@ import { render, screen, waitFor } from '@testing-library/react';
 vi.mock('next/navigation', () => ({ usePathname: () => '/tenant/settings/general' }));
 vi.mock('@/lib/client-logger', () => ({ clientLogError: vi.fn() }));
 
+const identity = vi.hoisted(() => ({ isAdmin: false, failed: false }));
+vi.mock('@/components/tenant/settings/settings-identity', () => ({
+  useSettingsIdentity: () => identity,
+  SettingsIdentityProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 import SettingsNav from '@/components/tenant/settings/settings-nav';
 
-const resp = (body: unknown, ok = true, status = 200) => ({ ok, status, json: async () => body }) as Response;
-
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); identity.isAdmin = false; identity.failed = false; });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('#3408: settings nav distinguishes a failed admin read from a non-admin', () => {
   it('a failed read warns that admin-only settings may be hidden', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resp({ error: 'offline' }, false, 500)));
+    identity.failed = true;
     render(<SettingsNav />);
     await waitFor(() => expect(screen.getByText(/Admin status could not be read/)).toBeTruthy());
   });
 
   it('a successful non-admin read does not show the warning', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resp({ is_admin: false })));
     render(<SettingsNav />);
     await waitFor(() => expect(screen.queryByText(/Admin status could not be read/)).toBeNull());
   });
 
   it('a successful admin read does not show the warning', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resp({ is_admin: true })));
+    identity.isAdmin = true;
     render(<SettingsNav />);
     await waitFor(() => expect(screen.queryByText(/Admin status could not be read/)).toBeNull());
   });

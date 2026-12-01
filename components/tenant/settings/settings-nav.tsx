@@ -9,9 +9,8 @@ import { usePathname } from 'next/navigation';
 import { useState, useEffect, useMemo } from 'react';
 import { ExternalLink, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { clientLogError } from '@/lib/client-logger';
-import { fetchJsonSafe } from '@/lib/fetch-json';
 import { SCOPES, visibleForRole } from './settings-config';
+import { useSettingsIdentity } from './settings-identity';
 
 /**
  * Desktop side-rail. Hidden below `lg` — mobile uses <SettingsMobilePicker />.
@@ -19,24 +18,14 @@ import { SCOPES, visibleForRole } from './settings-config';
  */
 export default function SettingsNav() {
   const pathname = usePathname();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminCheckFailed, setAdminCheckFailed] = useState(false);
+  const { isAdmin, failed: adminCheckFailed } = useSettingsIdentity();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
-    const abort = new AbortController();
-    fetchJsonSafe<{ is_admin?: boolean }>('/api/tenant/me', { signal: abort.signal })
-      .then(result => {
-        if (result.status === 'aborted') return;
-        if (result.status === 'ok') { setIsAdmin(result.data.is_admin ?? false); setAdminCheckFailed(false); }
-        else { setAdminCheckFailed(true); clientLogError('settings-nav:fetch-me', new Error(result.message)); }
-      });
-
     try {
       const q = sessionStorage.getItem('nucrm.settings.query');
       if (q) setQuery(q);
     } catch (e) { console.error('[settings-nav] sessionStorage read failed:', e); }
-    return () => abort.abort();
   }, []);
 
   useEffect(() => {

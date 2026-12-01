@@ -10,7 +10,7 @@ import { usePathname } from 'next/navigation';
 import { Search, X, ChevronRight, Menu, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SCOPES, findCurrent, visibleForRole } from './settings-config';
-import { fetchJsonSafe } from '@/lib/fetch-json';
+import { useSettingsIdentity } from './settings-identity';
 
 /**
  * Mobile-only settings picker.
@@ -21,21 +21,9 @@ import { fetchJsonSafe } from '@/lib/fetch-json';
  */
 export default function SettingsMobilePicker() {
   const pathname = usePathname();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminCheckFailed, setAdminCheckFailed] = useState(false);
+  const { isAdmin, failed: adminCheckFailed } = useSettingsIdentity();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchJsonSafe<{ is_admin?: boolean }>('/api/tenant/me', { signal: controller.signal })
-      .then(result => {
-        if (result.status === 'aborted') return;
-        if (result.status === 'ok') { setIsAdmin(result.data.is_admin ?? false); setAdminCheckFailed(false); }
-        else { setAdminCheckFailed(true); console.error('[mobile-picker] admin check failed:', result.message); }
-      });
-    return () => controller.abort();
-  }, []);
 
   // Close sheet on route change
   useEffect(() => { setOpen(false); }, [pathname]);
