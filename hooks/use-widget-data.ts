@@ -6,6 +6,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { DashboardDataState } from '@/types/dashboard';
+import { fetchWidgetData, onTabVisible } from '@/hooks/widget-fetch-coordinator';
 
 interface UseWidgetDataOptions {
   ttl?: number
@@ -30,25 +31,19 @@ interface UseWidgetDataOptions {
  *      waits a per-instance stagger before checking, spreading the remaining
  *      work over a short window instead of a single thundering herd.
  */
-const inflight = new Map<string, Promise<unknown>>()
-
+/**
+ * #4108: the coordinator owns deduping *and* batching. Previously this hook
+ * kept a second, private `inflight` map and fired a bare `fetch`, so
+ * `/api/tenant/dashboard/batch` was never called and a dashboard mount issued
+ * one request per widget. The coordinator keeps the same "one round-trip per
+ * path" contract in its own map and collapses whitelisted widget paths into a
+ * single batched request; non-dashboard endpoints fall back to a direct fetch.
+ */
 export function dedupedWidgetFetch(endpoint: string): Promise<unknown> {
-  const existing = inflight.get(endpoint)
-  if (existing) return existing
-  const p = fetch(endpoint, { credentials: 'include' })
-    .then(async (res) => {
-      if (!res.ok) {
-        const body = await res.text()
-        throw new Error(`HTTP ${res.status}: ${body}`)
-      }
-      const json = await res.json()
-      return json.data ?? json
-    })
-    .finally(() => {
-      if (inflight.get(endpoint) === p) inflight.delete(endpoint)
-    })
-  inflight.set(endpoint, p)
-  return p
+  return fetchWidgetData(endpoint).then(({ json }) => {
+    const body = json as { data?: unknown }
+    return body?.data ?? json
+  })
 }
 
 export function useWidgetData<T = unknown>(
@@ -165,11 +160,12 @@ export function useWidgetData<T = unknown>(
       }, stagger)
       timers.add(t)
     }
-    document.addEventListener('visibilitychange', onVisibility)
+    // #4108: one document listener shared by every widget instead of 13+.
+    const unsubscribeVisibility = onTabVisible(onVisibility)
 
     return () => {
       clearInterval(interval)
-      document.removeEventListener('visibilitychange', onVisibility)
+      unsubscribeVisibility()
       for (const t of timers) clearTimeout(t)
       abortRef.current?.abort()
     }

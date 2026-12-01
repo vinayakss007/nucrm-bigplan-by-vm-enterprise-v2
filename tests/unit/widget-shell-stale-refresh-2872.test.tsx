@@ -67,6 +67,10 @@ function callsTo(endpoint: string) {
 
 /** Flush the promise chain React's state updates ride on, without moving the clock. */
 async function flush() {
+  // #4108: widget fetching now batches through widget-fetch-coordinator, which
+  // defers with a 50ms window; advance past it so the request (and its
+  // individual-fetch fallback) actually fires.
+  await act(async () => { await vi.advanceTimersByTimeAsync(50); });
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 }
 

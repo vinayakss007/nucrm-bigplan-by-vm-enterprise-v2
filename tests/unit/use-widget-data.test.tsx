@@ -9,6 +9,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { dedupedWidgetFetch, useWidgetData } from '@/hooks/use-widget-data';
 
 function jsonResponse(body: unknown, ok = true, status = 200) {
@@ -64,6 +66,36 @@ describe('dedupedWidgetFetch (#1993)', () => {
     await expect(p2).rejects.toThrow('HTTP 500');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('#4108 coalesces widget endpoints into one /dashboard/batch request', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => jsonResponse({
+      data: { results: {
+        '/api/tenant/dashboard/widgets/leads': { status: 200, body: { data: { leads: 2 } } },
+        '/api/tenant/dashboard/widgets/tasks': { status: 200, body: { data: { tasks: 3 } } },
+      } },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const [leads, tasks] = await Promise.all([
+      dedupedWidgetFetch('/api/tenant/dashboard/widgets/leads'),
+      dedupedWidgetFetch('/api/tenant/dashboard/widgets/tasks'),
+    ]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/tenant/dashboard/batch?paths=');
+    expect(leads).toEqual({ leads: 2 });
+    expect(tasks).toEqual({ tasks: 3 });
+  });
+});
+
+describe('#4108: the hook uses the shared coordinator', () => {
+  it('delegates fetching and visibility to the coordinator', () => {
+    const src = readFileSync(join(process.cwd(), 'hooks/use-widget-data.ts'), 'utf8');
+    expect(src).toContain("from '@/hooks/widget-fetch-coordinator'");
+    expect(src).toContain('return fetchWidgetData(endpoint)');
+    expect(src).toContain('onTabVisible(onVisibility)');
+    expect(src).not.toContain("document.addEventListener('visibilitychange'");
+  });
 });
 
 describe('useWidgetData refetch storm guard (#1993)', () => {
@@ -82,7 +114,7 @@ describe('useWidgetData refetch storm guard (#1993)', () => {
 
   it('initial mount fetches and settles the payload', async () => {
     const { result, unmount } = renderHook(() => useWidgetData<{ v: string }>('/api/w1'));
-    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
     expect(result.current.loading).toBe(false);
     expect(result.current.data).toEqual({ v: 'ok' });
     unmount();
@@ -90,7 +122,7 @@ describe('useWidgetData refetch storm guard (#1993)', () => {
 
   it('skips the visibility refetch while the cache is still fresh', async () => {
     const { unmount } = renderHook(() => useWidgetData('/api/w2', { ttl: 600_000 }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     unmount();
@@ -98,7 +130,7 @@ describe('useWidgetData refetch storm guard (#1993)', () => {
     // widget must NOT refetch even after the stagger window elapses.
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     const { unmount: unmount2 } = renderHook(() => useWidgetData('/api/w2', { ttl: 600_000 }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
     const before = fetchMock.mock.calls.length;
 
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
@@ -110,7 +142,7 @@ describe('useWidgetData refetch storm guard (#1993)', () => {
 
   it('runs the visibility refetch (once) when the cache is stale', async () => {
     const { result, unmount } = renderHook(() => useWidgetData<{ v: string }>('/api/w3', { ttl: 600_000 }));
-    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
     const before = fetchMock.mock.calls.length;
     expect(before).toBe(1);
 

@@ -7,7 +7,10 @@ export function useHydratedNow(): number | null {
 
   useEffect(() => {
     setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    // #4108: relative-time labels only need minute granularity. A 1 Hz tick
+    // re-rendered every widget (and 9 other pages) once a second for a label
+    // that did not change; 30 s keeps the caveat current without the churn.
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
