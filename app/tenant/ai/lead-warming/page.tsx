@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe } from '@/lib/fetch-json';
+import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 import {
   Heart, Loader2, Mail, MessageSquare, Phone, ArrowRight,
@@ -148,7 +149,9 @@ export default function LeadWarmingPage() {
     onSuccess: () => loadData(),
     onError: (e: Error) => toast.error(e.message),
   });
-  const archiveCampaign = (id: string) => archiveMutation.mutate(id);
+  const archiveCampaign = (id: string, name: string) => {
+    void confirmThen(`Archive campaign "${name}"?`, async () => { archiveMutation.mutate(id); });
+  };
 
   const filtered = filter === 'all' ? replies : replies.filter(r => r.intent === filter);
   const intentCounts = replies.reduce((acc, r) => { acc[r.intent] = (acc[r.intent] || 0) + 1; return acc; }, {} as Record<string, number>);
@@ -268,7 +271,7 @@ export default function LeadWarmingPage() {
                             {campaign.status === 'active' ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                           </button>
                           <button
-                            onClick={() => archiveCampaign(campaign.id)}
+                            onClick={() => archiveCampaign(campaign.id, campaign.name || 'this campaign')}
                             className="p-1.5 rounded-lg hover:bg-accent transition-colors text-muted-foreground hover:text-red-600"
                             title="Archive"
                           >

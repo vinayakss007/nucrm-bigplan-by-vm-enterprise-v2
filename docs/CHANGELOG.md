@@ -6,6 +6,12 @@ All notable changes to NuCRM are documented here.
 
 ## [Unreleased]
 
+### Destructive confirmations (#4113)
+
+- Lead deletion, project-related unlinking, and lead-warming campaign archiving now go through
+  `confirmThen(...)` instead of deleting on a single icon click
+
+
 ### Portal navigation (#4121)
 
 - Added a small-screen navigation toggle that opens a drawer with the same Home/Tickets/Invoices/

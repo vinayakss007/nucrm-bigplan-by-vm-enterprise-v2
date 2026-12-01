@@ -17,6 +17,7 @@ import {
 import { cn, formatDate, getInitials } from '@/lib/utils';
 
 import { Button } from '@/components/ui/button';
+import { confirmThen } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -254,12 +255,14 @@ export default function LeadsClient({
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to update status'); }
   };
 
-  const deleteLead = async (leadId: string, _name: string) => {
-    try {
-      await fetchJsonOrThrow(`/api/tenant/contacts/${leadId}`, { method: 'DELETE' });
-      toast.success('Lead deleted');
-      load();
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to delete lead'); }
+  const deleteLead = async (leadId: string, name: string) => {
+    await confirmThen(`Delete ${name}? This cannot be undone.`, async () => {
+      try {
+        await fetchJsonOrThrow(`/api/tenant/contacts/${leadId}`, { method: 'DELETE' });
+        toast.success('Lead deleted');
+        load();
+      } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to delete lead'); }
+    });
   };
 
   const toggleSelect = (id: string) => {

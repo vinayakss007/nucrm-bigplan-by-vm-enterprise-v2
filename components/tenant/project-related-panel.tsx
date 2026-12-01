@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { Link2, Plus, X, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
+import { confirmThen } from '@/components/ui/confirm-dialog';
 
 interface RelatedRecord {
   linkId: string;
@@ -91,13 +92,15 @@ export default function ProjectRelatedPanel({ projectId }: { projectId: string }
     }
   }
 
-  async function removeLink(linkId: string) {
-    try {
-      await fetchJsonOrThrow(`/api/tenant/projects/${projectId}/related?linkId=${encodeURIComponent(linkId)}`, { method: 'DELETE' });
-      setRecords((prev) => prev.filter((r) => r.linkId !== linkId));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to unlink');
-    }
+  async function removeLink(linkId: string, label: string) {
+    await confirmThen(`Unlink ${label}?`, async () => {
+      try {
+        await fetchJsonOrThrow(`/api/tenant/projects/${projectId}/related?linkId=${encodeURIComponent(linkId)}`, { method: 'DELETE' });
+        setRecords((prev) => prev.filter((r) => r.linkId !== linkId));
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Failed to unlink');
+      }
+    });
   }
 
   const grouped = LINKABLE.map((l) => ({
@@ -157,7 +160,7 @@ export default function ProjectRelatedPanel({ projectId }: { projectId: string }
                       ) : (
                         <span className="truncate">{r.label}</span>
                       )}
-                      <button onClick={() => removeLink(r.linkId)} aria-label={`Unlink ${r.label}`} className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0">
+                      <button onClick={() => void removeLink(r.linkId, r.label)} aria-label={`Unlink ${r.label}`} className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0">
                         <X className="w-4 h-4" />
                       </button>
                     </li>
