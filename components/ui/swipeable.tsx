@@ -39,6 +39,8 @@ export function Swipeable({ children, leftActions = [], rightActions = [], onSwi
   const [isAnimating, setIsAnimating] = useState(false);
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const animationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
 
   const _allActions = [...leftActions.map((a: SwipeAction, i: number) => ({ ...a, side: 'left' as const, index: i })), ...rightActions.map((a: SwipeAction, i: number) => ({ ...a, side: 'right' as const, index: i }))];
 
@@ -46,8 +48,13 @@ export function Swipeable({ children, leftActions = [], rightActions = [], onSwi
     setIsAnimating(animate);
     setOffset(0);
     setActiveAction(null);
+    if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
     if (animate) {
-      setTimeout(() => setIsAnimating(false), 300);
+      animationTimerRef.current = setTimeout(() => {
+        animationTimerRef.current = null;
+        if (!mountedRef.current) return;
+        setIsAnimating(false);
+      }, 300);
     }
   }, []);
 
@@ -162,6 +169,14 @@ export function Swipeable({ children, leftActions = [], rightActions = [], onSwi
       handleEnd();
     }
   }, [handleEnd]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (animationTimerRef.current) clearTimeout(animationTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

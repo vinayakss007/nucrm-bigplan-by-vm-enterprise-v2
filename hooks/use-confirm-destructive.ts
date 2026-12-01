@@ -4,19 +4,30 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { getConfirmDestructivePref } from '@/lib/client-prefs';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 
 export function useConfirmDestructive() {
   const [preference, setPreference] = useState<string>('always');
   const [loaded, setLoaded] = useState(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    getConfirmDestructivePref().then(pref => {
-      setPreference(pref);
-      setLoaded(true);
-    });
+    mountedRef.current = true;
+    getConfirmDestructivePref()
+      .then(pref => {
+        if (!mountedRef.current) return;
+        setPreference(pref);
+        setLoaded(true);
+      })
+      .catch(() => {
+        // A failed prefs read must not leave confirmations disabled forever.
+        if (!mountedRef.current) return;
+        setPreference('always');
+        setLoaded(true);
+      });
+    return () => { mountedRef.current = false; };
   }, []);
 
   const confirm = useCallback(async (
