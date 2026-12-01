@@ -21,6 +21,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 export default function AILayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminCheckFailed, setAdminCheckFailed] = useState(false);
   const { hasFeature, loaded: featuresLoaded } = usePlanFeatures();
 
   useEffect(() => {
@@ -29,12 +30,12 @@ export default function AILayout({ children }: { children: React.ReactNode }) {
     // aborts on unmount. A refused read cannot be mistaken for "not admin".
     fetchJsonOrThrow<{ is_admin?: boolean }>('/api/tenant/me', { signal: controller.signal })
       .then(d => setIsAdmin(d.is_admin ?? false))
-      .catch((err) => clientLogError('ai:fetch-me', err));
+      .catch((err) => { setAdminCheckFailed(true); clientLogError('ai:fetch-me', err); });
     return () => controller.abort();
   }, []);
 
   const items = AI_CAPABILITIES.filter(c => {
-    if (c.adminOnly && !isAdmin) return false;
+    if (c.adminOnly && !isAdmin && !adminCheckFailed) return false;
     // Hide items whose feature is not in the plan (unless it's the Hub overview or Providers)
     if (c.featureKey && featuresLoaded && !hasFeature(c.featureKey)) return false;
     return true;
