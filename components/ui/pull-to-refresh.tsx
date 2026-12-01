@@ -22,6 +22,8 @@ export function PullToRefresh({ onRefresh, children, className, disabled = false
   const currentY = useRef(0);
   const isDragging = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
   const [pullDistance, setPullDistance] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
@@ -55,13 +57,17 @@ export function PullToRefresh({ onRefresh, children, className, disabled = false
       setPullDistance(threshold);
       try {
         await onRefresh();
+        if (!mountedRef.current) return;
         setIsComplete(true);
-        setTimeout(() => {
+        resetTimerRef.current = setTimeout(() => {
+          resetTimerRef.current = null;
+          if (!mountedRef.current) return;
           setIsRefreshing(false);
           setIsComplete(false);
           setPullDistance(0);
         }, 600);
       } catch {
+        if (!mountedRef.current) return;
         setIsRefreshing(false);
         setPullDistance(0);
       }
@@ -81,6 +87,14 @@ export function PullToRefresh({ onRefresh, children, className, disabled = false
   const onTouchEnd = useCallback(() => {
     handleEnd();
   }, [handleEnd]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
