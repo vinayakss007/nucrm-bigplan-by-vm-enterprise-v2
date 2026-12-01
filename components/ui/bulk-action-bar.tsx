@@ -37,7 +37,7 @@ export function BulkActionBar({ selectedCount, onClear, actions }: BulkActionBar
             key={action.label}
             onClick={action.onClick}
             className={cn(
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors',
+              'flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-lg text-xs font-semibold transition-colors',
               action.variant === 'danger'
                 ? 'hover:bg-red-500/20 text-red-300 hover:text-red-200'
                 : 'hover:bg-background/10'
@@ -48,7 +48,7 @@ export function BulkActionBar({ selectedCount, onClear, actions }: BulkActionBar
           </button>
         ))}
         <div className="w-px h-6 bg-background/20" />
-        <button onClick={onClear} aria-label="Clear selection" className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs hover:bg-background/10 transition-colors">
+        <button onClick={onClear} aria-label="Clear selection" className="flex items-center justify-center gap-1 px-2 py-1.5 min-h-[44px] min-w-[44px] rounded-lg text-xs hover:bg-background/10 transition-colors">
           <X className="w-3.5 h-3.5" />
         </button>
       </div>

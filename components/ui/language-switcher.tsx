@@ -14,7 +14,7 @@ export function LanguageSwitcher() {
   return (
     <div className="relative group">
       <button
-        className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground rounded-lg hover:bg-accent transition-colors"
+        className="flex items-center gap-1.5 px-2 py-1.5 min-h-[44px] min-w-[44px] text-xs text-muted-foreground hover:text-foreground rounded-lg hover:bg-accent transition-colors"
         aria-label="Change language"
       >
         <Globe className="w-3.5 h-3.5" />
