@@ -66,6 +66,8 @@ describe('#3408: lead-warming mutations surface failures', () => {
     mount(resp({ error: 'archive refused' }, false, 500));
     await waitFor(() => expect(document.querySelector('[title="Archive"]')).toBeTruthy());
     (document.querySelector('[title="Archive"]') as HTMLButtonElement).click();
+    await waitFor(() => expect(document.querySelector('[data-action="confirm"]')).toBeTruthy());
+    (document.querySelector('[data-action="confirm"]') as HTMLButtonElement).click();
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('archive refused'));
   });
 
