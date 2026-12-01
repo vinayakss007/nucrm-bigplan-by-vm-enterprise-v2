@@ -186,5 +186,8 @@
   "app/tenant/settings/user-defaults/page.tsx": [
     "is_admin",
     "user_defaults"
+  ],
+  "components/tenant/settings/settings-identity.tsx": [
+    "is_admin"
   ]
 }
