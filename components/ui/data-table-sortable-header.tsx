@@ -38,7 +38,7 @@ export function createSortableHeader(label: string, accessorKey: string) {
                 ? "descending"
                 : "none"
           }
-          className="h-8 p-0 hover:bg-transparent"
+          className="min-h-[44px] min-w-[44px] p-0 hover:bg-transparent"
         >
           {label}
           {sortState === "asc" ? (

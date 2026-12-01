@@ -468,7 +468,7 @@ const handleBulkAction = async (action: BulkAction) => {
                             setActiveBulkAction(null)
                             setBulkActionInput(prev => { const next = { ...prev }; delete next[action.id]; return next; })
                           }}
-                          className="h-8 w-8 p-0"
+                          className="h-11 w-11 p-0"
                         >
                           <X className="h-4 w-4" />
                         </Button>
@@ -698,7 +698,7 @@ const handleBulkAction = async (action: BulkAction) => {
             <div className="flex items-center gap-1 w-full sm:w-auto justify-between sm:justify-start">
               <Button
                 variant="outline"
-                className="h-8 w-8 p-0"
+                className="h-11 w-11 p-0"
                 onClick={() => {
                   if (onPaginationChange) {
                     onPaginationChange(0)
@@ -713,7 +713,7 @@ const handleBulkAction = async (action: BulkAction) => {
               </Button>
               <Button
                 variant="outline"
-                className="h-8 w-8 p-0"
+                className="h-11 w-11 p-0"
                 onClick={() => {
                   if (onPaginationChange) {
                     onPaginationChange(pageIndex - 1)
@@ -731,7 +731,7 @@ const handleBulkAction = async (action: BulkAction) => {
               </div>
               <Button
                 variant="outline"
-                className="h-8 w-8 p-0"
+                className="h-11 w-11 p-0"
                 onClick={() => {
                   if (onPaginationChange) {
                     onPaginationChange(pageIndex + 1)
@@ -746,7 +746,7 @@ const handleBulkAction = async (action: BulkAction) => {
               </Button>
               <Button
                 variant="outline"
-                className="h-8 w-8 p-0"
+                className="h-11 w-11 p-0"
                 onClick={() => {
                   if (onPaginationChange) {
                     onPaginationChange(table.getPageCount() - 1)
