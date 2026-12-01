@@ -127,11 +127,11 @@ describe("#2208 DataTable on the v9 legacy shim", () => {
     const button = within(nameHeader).getByRole("button", { name: "Name" });
 
     await userEvent.click(button);
-    expect(button).toHaveAttribute("aria-sort", "ascending");
+    expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
     expect(rowTexts()).toEqual(["Alice", "Bob", "Charlie", "Dana", "Eli"]);
 
     await userEvent.click(button);
-    expect(button).toHaveAttribute("aria-sort", "descending");
+    expect(nameHeader).toHaveAttribute("aria-sort", "descending");
     expect(rowTexts()[0]).toBe("Eli");
   });
 
