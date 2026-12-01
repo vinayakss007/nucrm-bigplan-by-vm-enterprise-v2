@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useMemo, type ComponentType } from 'react';
+import { useState, useMemo, useEffect, type ComponentType } from 'react';
 import { useMutation, useQueryClient, useQueries } from '@tanstack/react-query';
 import { apiFetcher } from '@/lib/query/client';
 import Link from 'next/link';
@@ -33,9 +33,7 @@ interface CalEvent {
   entity?: Record<string, unknown>;
 }
 
-// #1075: month/week/day calendar with date math and a meeting form modal.
-// Isolate in an error boundary so a render fault shows an inline fallback with
-// retry instead of blanking the page.
+// #1075: month/week/day calendar with date math and a meeting form modal; isolated in an error boundary so a render fault shows a retry fallback.
 export default function CalendarPage() {
   return (
     <ErrorBoundary>
@@ -53,6 +51,8 @@ function CalendarInner() {
   const [selectedDay, setSelectedDay] = useState(new Date());
   const [showMeetingForm, setShowMeetingForm] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Record<string, unknown> | null>(null);
+  const [mounted, setMounted] = useState(false); // #4115: defer clock-derived rendering to post-mount
+  useEffect(() => { setMounted(true); }, []);
   // Open the meeting form when arriving via ⌘K "New Meeting" (?action=create).
   useOpenCreateParam(() => setShowMeetingForm(true));
   // #1328: on-mount reads via TanStack Query. Meetings are keyed on the visible
@@ -105,8 +105,8 @@ function CalendarInner() {
   const selectedEvents = events.filter(e => isSameDay(new Date(e.date), selectedDay));
 
   // Upcoming events (next 7 days)
-  const todayLocal = new Date().toLocaleDateString('en-CA');
-  const nextWeekLocal = new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA');
+  const todayLocal = mounted ? new Date().toLocaleDateString('en-CA') : '';
+  const nextWeekLocal = mounted ? new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA') : '';
   const upcoming = events.filter(e => e.date && e.date >= todayLocal && e.date <= nextWeekLocal).slice(0, 10);
 
   // Stats
@@ -175,9 +175,9 @@ function CalendarInner() {
           <div className="bg-card border border-border rounded-xl overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 sm:p-4 border-b border-border gap-2">
               <h2 className="font-semibold text-sm sm:text-base">
-                {viewMode === 'day' ? format(currentMonth, 'EEEE, MMMM d, yyyy')
+                {mounted ? (viewMode === 'day' ? format(currentMonth, 'EEEE, MMMM d, yyyy')
                   : viewMode === 'week' ? `${format(startOfWeek(currentMonth, { weekStartsOn: 0 }), 'MMM d')} - ${format(endOfWeek(currentMonth, { weekStartsOn: 0 }), 'MMM d, yyyy')}`
-                  : format(currentMonth, 'MMMM yyyy')}
+                  : format(currentMonth, 'MMMM yyyy')) : '\u00A0'}
               </h2>
               <div className="flex gap-1">
                 <button onClick={() => {
@@ -215,7 +215,7 @@ function CalendarInner() {
                   return (
                     <div key={i} onClick={() => setSelectedDay(day)}
                       className={cn('min-h-[120px] sm:min-h-[200px] border-r border-border p-1 sm:p-1.5 cursor-pointer transition-colors hover:bg-accent/50', sel && 'bg-violet-50 dark:bg-violet-950/20')}>
-                      <div className={cn('w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-medium mb-1', isToday(day) ? 'bg-violet-600 text-white' : sel ? 'text-violet-600 font-bold' : '')}>{format(day, 'd')}</div>
+                      <div className={cn('w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-medium mb-1', mounted && isToday(day) ? 'bg-violet-600 text-white' : sel ? 'text-violet-600 font-bold' : '')}>{format(day, 'd')}</div>
                       <div className="space-y-0.5">{de.slice(0, 4).map(e => (
                         <div key={e.id} onClick={(ev) => { ev.stopPropagation(); setEditingEvent(e.entity ?? null); setShowMeetingForm(true); }}
                           className={cn('text-[8px] sm:text-[9px] font-medium px-1 py-0.5 rounded text-white truncate flex items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity', e.color)}>
@@ -271,7 +271,7 @@ function CalendarInner() {
                   return (
                     <div key={day.toISOString()} onClick={() => setSelectedDay(day)}
                       className={cn('min-h-[60px] sm:min-h-[80px] border-b border-r border-border p-1 sm:p-1.5 cursor-pointer transition-colors hover:bg-accent/50', sel && 'bg-violet-50 dark:bg-violet-950/20')}>
-                      <div className={cn('w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-medium mb-1', isToday(day) ? 'bg-violet-600 text-white' : sel ? 'text-violet-600 font-bold' : '')}>{format(day, 'd')}</div>
+                      <div className={cn('w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-medium mb-1', mounted && isToday(day) ? 'bg-violet-600 text-white' : sel ? 'text-violet-600 font-bold' : '')}>{format(day, 'd')}</div>
                       <div className="space-y-0.5">{de.slice(0, 2).map(e => (
                         <div key={e.id} onClick={(ev) => { ev.stopPropagation(); setEditingEvent(e.entity ?? null); setShowMeetingForm(true); }}
                           className={cn('text-[8px] sm:text-[9px] font-medium px-1 py-0.5 rounded text-white truncate flex items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity', e.color)}>

@@ -130,7 +130,7 @@ export default function EmailsPage() {
                   <td className="px-4 py-3 text-sm">{e.to}</td>
                   <td className="px-4 py-3 text-sm">{e.subject}</td>
                   <td className="px-4 py-3 text-sm">
-                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${e.opened_at ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
+                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${e.opened_at ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
                       {e.opened_at ? 'Opened' : e.status || 'Sent'}
                     </span>
                   </td>

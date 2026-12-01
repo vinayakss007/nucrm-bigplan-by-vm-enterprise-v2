@@ -291,7 +291,7 @@ function OrdersPageInner() {
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{new Date(order.orderDate).toLocaleDateString()}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(order.totalAmount).toFixed(2)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[order.status] || 'bg-slate-100'}`}>
+                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[order.status] || 'bg-muted text-muted-foreground'}`}>
                         {order.status}
                       </span>
                     </td>

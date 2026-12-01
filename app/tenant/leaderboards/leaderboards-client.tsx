@@ -180,9 +180,9 @@ export default function LeaderboardsPage() {
             >
               {/* Rank */}
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                entry.rank === 1 ? 'bg-yellow-100 text-yellow-800' :
-                entry.rank === 2 ? 'bg-gray-100 text-gray-800' :
-                entry.rank === 3 ? 'bg-orange-100 text-orange-800' :
+                entry.rank === 1 ? 'bg-primary/10 text-primary' :
+                entry.rank === 2 ? 'bg-muted text-foreground' :
+                entry.rank === 3 ? 'bg-muted text-foreground' :
                 'bg-muted text-muted-foreground'
               }`}>
                 {entry.rank}
