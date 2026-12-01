@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { Link2, Plus, X, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
+import { confirmThen } from '@/components/ui/confirm-dialog';
 
 interface RelatedRecord {
   linkId: string;
@@ -92,12 +93,14 @@ export default function ProjectRelatedPanel({ projectId }: { projectId: string }
   }
 
   async function removeLink(linkId: string) {
-    try {
-      await fetchJsonOrThrow(`/api/tenant/projects/${projectId}/related?linkId=${encodeURIComponent(linkId)}`, { method: 'DELETE' });
-      setRecords((prev) => prev.filter((r) => r.linkId !== linkId));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to unlink');
-    }
+    await confirmThen('Unlink this record from the project?', async () => {
+      try {
+        await fetchJsonOrThrow(`/api/tenant/projects/${projectId}/related?linkId=${encodeURIComponent(linkId)}`, { method: 'DELETE' });
+        setRecords((prev) => prev.filter((r) => r.linkId !== linkId));
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Failed to unlink');
+      }
+    });
   }
 
   const grouped = LINKABLE.map((l) => ({

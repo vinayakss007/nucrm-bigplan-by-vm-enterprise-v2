@@ -29,6 +29,7 @@ import {
 import ImportModal from '@/components/tenant/import-modal';
 import toast from 'react-hot-toast';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
+import { confirmThen } from '@/components/ui/confirm-dialog';
 
 // ── Pipeline Configuration ──────────────────────────────────────
 const PIPELINE_CONFIG = {
@@ -254,12 +255,14 @@ export default function LeadsClient({
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to update status'); }
   };
 
-  const deleteLead = async (leadId: string, _name: string) => {
-    try {
-      await fetchJsonOrThrow(`/api/tenant/contacts/${leadId}`, { method: 'DELETE' });
-      toast.success('Lead deleted');
-      load();
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to delete lead'); }
+  const deleteLead = async (leadId: string, name: string) => {
+    await confirmThen(`Delete lead ${name}? This cannot be undone.`, async () => {
+      try {
+        await fetchJsonOrThrow(`/api/tenant/contacts/${leadId}`, { method: 'DELETE' });
+        toast.success('Lead deleted');
+        load();
+      } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to delete lead'); }
+    });
   };
 
   const toggleSelect = (id: string) => {
