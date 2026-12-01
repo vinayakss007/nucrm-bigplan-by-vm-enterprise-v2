@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useCallback, useId } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -13,6 +13,7 @@ import { PERMISSIONS, PERMISSION_CATEGORIES } from '@/lib/permissions/definition
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import toast from 'react-hot-toast';
 
 const DANGER_COLORS = { safe:'text-emerald-500', moderate:'text-amber-500', danger:'text-red-500' };
@@ -35,6 +36,12 @@ function RoleEditor({ role, onSave, onClose }: {
   const [permissions, setPermissions] = useState<Record<string,boolean>>(role?.permissions||{});
   const [saving, setSaving] = useState(false);
   const [openCat, setOpenCat] = useState<string|null>(PERMISSION_CATEGORIES[0] ?? null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
   const toggle = (id: string) => setPermissions(p => ({...p, [id]: !p[id]}));
   const setCatAll = (cat: string, val: boolean) => { const ps = PERMISSIONS.filter(p => p.category===cat); setPermissions(prev => { const n={...prev}; ps.forEach(p => { n[p.id]=val; }); return n; }); };
   const granted = Object.values(permissions).filter(Boolean).length;
@@ -56,11 +63,11 @@ function RoleEditor({ role, onSave, onClose }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col animate-scale-in">
+      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={close} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
-          <div><h2 className="font-semibold">{role?.id ? `Edit: ${role.name}` : 'New Role'}</h2><p className="text-xs text-muted-foreground">{granted}/{PERMISSIONS.length} permissions</p></div>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <div><h2 id={titleId} className="font-semibold">{role?.id ? `Edit: ${role.name}` : 'New Role'}</h2><p className="text-xs text-muted-foreground">{granted}/{PERMISSIONS.length} permissions</p></div>
+          <button onClick={close} aria-label="Close role editor" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto scrollbar-thin p-5 space-y-4">
           <div className="grid grid-cols-2 gap-3">
@@ -100,7 +107,7 @@ function RoleEditor({ role, onSave, onClose }: {
           })}
         </div>
         <div className="flex gap-3 p-5 border-t border-border shrink-0">
-          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
+          <button onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
           <button onClick={save} disabled={saving||role?.slug==='admin'} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 flex items-center justify-center gap-2">
             <Save className="w-3.5 h-3.5" />{saving?'Saving...':'Save Role'}
           </button>
