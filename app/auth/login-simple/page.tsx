@@ -79,7 +79,9 @@ export default function SimpleLogin() {
                 border: '1px solid #e5e7eb', 
                 borderRadius: '10px',
                 fontSize: '14px',
-                outline: 'none'
+                outline: 'none',
+                backgroundColor: 'white',
+                color: '#0f172a'
               }}
             />
           </div>
@@ -98,7 +100,9 @@ export default function SimpleLogin() {
                 border: '1px solid #e5e7eb', 
                 borderRadius: '10px',
                 fontSize: '14px',
-                outline: 'none'
+                outline: 'none',
+                backgroundColor: 'white',
+                color: '#0f172a'
               }}
             />
           </div>
