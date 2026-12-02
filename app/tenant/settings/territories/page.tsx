@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -12,6 +12,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { Plus, Map, X, Loader2, Trash2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
+import { useEscapeKey, useFocusRestore, useFocusTrap, useId } from '@/lib/a11y';
 import toast from 'react-hot-toast';
 
 const TERRITORY_TYPES = ['geographic', 'vertical', 'custom'] as const;
@@ -229,13 +230,73 @@ export default function TerritoriesPage() {
 
       {/* Create/Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">{editing ? 'Edit Territory' : 'New Territory'}</h3>
-              <button onClick={() => setShowModal(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
-            <form onSubmit={submit} className="space-y-4">
+        <TerritoryDialog
+          editing={editing}
+          form={form}
+          setForm={setForm}
+          saving={saving}
+          inp={inp}
+          onSubmit={submit}
+          onClose={() => setShowModal(false)}
+          failed={failed}
+          reason={reason}
+          stale={stale}
+          refetch={refetch}
+          allTerritories={allTerritories}
+        />
+      )}
+    </div>
+  );
+}
+
+interface TerritoryForm {
+  name: string;
+  type: string;
+  parentId: string;
+  geoConfig: string;
+}
+
+function TerritoryDialog({
+  editing,
+  form,
+  setForm,
+  saving,
+  inp,
+  onSubmit,
+  onClose,
+  failed,
+  reason,
+  stale,
+  refetch,
+  allTerritories,
+}: {
+  editing: Territory | null;
+  form: TerritoryForm;
+  setForm: React.Dispatch<React.SetStateAction<TerritoryForm>>;
+  saving: boolean;
+  inp: string;
+  onSubmit: (e: React.FormEvent) => void;
+  onClose: () => void;
+  failed: boolean;
+  reason: string;
+  stale: boolean;
+  refetch: () => unknown;
+  allTerritories: Array<Territory & { depth: number }>;
+}) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const titleId = useId('territory-dialog-title');
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
+        <div className="flex items-center justify-between mb-4">
+          <h3 id={titleId} className="font-semibold text-lg">{editing ? 'Edit Territory' : 'New Territory'}</h3>
+          <button onClick={close} aria-label="Close territory dialog"><X className="w-4 h-4 text-muted-foreground" /></button>
+        </div>
+        <form onSubmit={onSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
                 <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. North America" />
@@ -282,7 +343,7 @@ export default function TerritoriesPage() {
                 <textarea rows={5} value={form.geoConfig} onChange={e => setForm(f => ({ ...f, geoConfig: e.target.value }))} className={cn(inp, 'font-mono text-xs')} placeholder="{}" />
               </div>
               <div className="flex gap-2 justify-end pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
+                <button type="button" onClick={close} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
                 <button type="submit" disabled={saving || !form.name}
                   className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -290,9 +351,7 @@ export default function TerritoriesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }
