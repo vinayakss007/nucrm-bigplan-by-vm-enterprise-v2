@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { Zap, Building2, Loader2, LogOut } from 'lucide-react';
-import { confirmThen } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 
@@ -40,11 +40,17 @@ export default function NoWorkspacePage() {
     createMutation.mutate();
   };
 
-  const logout = async () => {
-    await confirmThen('Are you sure you want to log out?', async () => {
+  // #4206: logout is not destructive — confirm with a non-destructive
+  // 'Log out' (not 'Delete') action; ConfirmDialog provides a busy state.
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  const logout = () => setConfirmLogout(true);
+  const doLogout = async () => {
+    try {
       await fetchJsonOrThrow('/api/auth/logout', { method: 'POST' });
       router.push('/auth/login');
-    });
+    } catch (e) {
+      toast.error((e as Error).message || 'Failed to log out');
+    }
   };
 
   return (
@@ -72,9 +78,18 @@ export default function NoWorkspacePage() {
             Have an invite? Check your email for the invitation link.
           </p>
         </div>
-        <button onClick={logout} className="w-full mt-4 flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <button type="button" onClick={logout} className="w-full mt-4 flex items-center justify-center gap-2 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
           <LogOut className="w-4 h-4" /> Sign out
         </button>
+        <ConfirmDialog
+          open={confirmLogout}
+          onOpenChange={setConfirmLogout}
+          title="Log out"
+          message="Are you sure you want to log out?"
+          confirmLabel="Log out"
+          variant="default"
+          onConfirm={doLogout}
+        />
       </div>
     </div>
   );
