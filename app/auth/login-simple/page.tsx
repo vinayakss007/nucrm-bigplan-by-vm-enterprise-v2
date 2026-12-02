@@ -38,7 +38,7 @@ export default function SimpleLogin() {
   const message = loginMutation.isError
     ? loginMutation.error.message
     : loginMutation.isSuccess
-      ? 'Success! Token: ' + loginMutation.data?.token?.substring(0, 20) + '...'
+      ? 'Success! Signing you in…'
       : '';
 
   const handleSubmit = (e: React.FormEvent) => {
