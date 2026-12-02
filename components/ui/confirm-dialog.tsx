@@ -65,8 +65,9 @@ export function ConfirmDialog({ open, onOpenChange, title, message, confirmLabel
           </div>
         </DialogHeader>
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button
+            type="button"
             variant={variant === 'danger' ? 'destructive' : 'default'}
             disabled={loading}
             onClick={async () => {
