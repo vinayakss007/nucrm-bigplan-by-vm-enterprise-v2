@@ -5,7 +5,7 @@
  */
 'use client';
 import { useEffect, useState } from 'react';
-import { WifiOff } from 'lucide-react';
+import { Wifi, WifiOff } from 'lucide-react';
 
 export default function OfflineDetector() {
   const [offline, setOffline] = useState(false);
@@ -34,8 +34,12 @@ export default function OfflineDetector() {
           : 'bg-emerald-600 text-white translate-y-0 opacity-100'
       }`}
       style={{ pointerEvents: 'none' }}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
     >
-      <WifiOff className="w-4 h-4" />
+      {/* correct icon: offline -> WifiOff; restored -> Wifi (#4214) */}
+      {offline ? <WifiOff className="w-4 h-4" /> : <Wifi className="w-4 h-4" />}
       <span className="text-sm font-medium">
         {offline ? 'No connection — changes will not save' : 'Connection restored'}
       </span>
