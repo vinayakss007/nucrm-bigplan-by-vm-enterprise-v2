@@ -340,7 +340,7 @@ function InvoicesPageInner() {
           <div className="bg-card border border-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-scale-in">
             <div className="flex items-center justify-between p-4 border-b border-border">
               <h2 className="text-base sm:text-lg font-semibold">Create Invoice</h2>
-              <button onClick={() => setShowModal(false)} className="p-1 hover:bg-accent rounded"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setShowModal(false)} aria-label="Close create invoice dialog" className="p-1 hover:bg-accent rounded"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
