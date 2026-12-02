@@ -4,7 +4,7 @@
     "Each entry says: this parent is knowingly given a version outside the range it",
     "declared, because an override in package.json forces it. Match key is",
     "\"<parent> -> <name>\" (version-independent, so bumping the override target does",
-    "not silently change what was approved — re-read the reason when the version moves).",
+    "not silently change what was approved \u2014 re-read the reason when the version moves).",
     "Add an entry only with a reason. Prefer a version-scoped override over a new entry:"
   ],
   "_schema": {
@@ -26,8 +26,8 @@
       "parent": "@typescript-eslint/typescript-estree",
       "name": "minimatch",
       "range": "^10.2.2",
-      "forced_by": "\"@typescript-eslint/typescript-estree\": { \"minimatch\": \"11.0.1\" }",
-      "reason": "Deliberate nested override pinning the patched minimatch 11.0.1 line to clear #4018. Scope is limited to this parent, and the glob API typescript-estree uses is unchanged across the major."
+      "forced_by": "\"@typescript-eslint/typescript-estree\": { \"minimatch\": \"^11.0.8\" }",
+      "reason": "Deliberate nested override pinning the patched minimatch >=11.0.8 line to clear #4018. Scope is limited to this parent, and the glob API typescript-estree uses is unchanged across the major."
     },
     {
       "parent": "exceljs",
@@ -40,8 +40,15 @@
       "parent": "webpack-bundle-analyzer",
       "name": "ws",
       "range": "^7.3.1",
-      "forced_by": "\"ws\": \"^8.21.0\"",
-      "reason": "Blanket ws floor set to clear the ws advisory. The only consumer it now forces: dev-time ANALYZE build path, default connect/send surface only. (lighthouse declared ws ^7.0.0 until 13.6.0 dropped the dependency, and the guard proved the approval stale.)"
+      "forced_by": "\"ws\": \"^8.23.1\"",
+      "reason": "Blanket ws floor set to clear the ws advisory (now ^8.23.1, GHSA-37G9-W4HG-H9QR). The only consumer it now forces: dev-time ANALYZE build path, default connect/send surface only. (lighthouse declared ws ^7.0.0 until 13.6.0 dropped the dependency, and the guard proved the approval stale.)"
+    },
+    {
+      "parent": "engine.io-client",
+      "name": "ws",
+      "range": "~8.21.0",
+      "forced_by": "\"ws\": \"^8.23.1\"",
+      "reason": "Force ws to the patched line (>=8.22.3, now ^8.23.1) to clear GHSA-37G9-W4HG-H9QR (ws memory-exhaustion DoS; vulnerable 8.0.0-8.22.2). Parent declares ~8.21.0, which has no patched ws 8.21.x release; engine.io-client only uses ws's stable connect/send surface, unchanged across 8.x."
     }
   ]
 }
