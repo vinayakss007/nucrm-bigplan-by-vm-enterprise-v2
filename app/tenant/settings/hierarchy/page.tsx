@@ -4,7 +4,8 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
+import { useEscapeKey, useFocusTrap, useFocusRestore, useId } from '@/lib/a11y';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -207,11 +208,58 @@ export default function HierarchyPage() {
 
       {/* Add Relationship Modal */}
       {showModal && (
+        <AddRelationshipModal
+          form={form}
+          setForm={setForm}
+          submit={submit}
+          saving={saving}
+          togglePermission={togglePermission}
+          inp={inp}
+          onClose={() => setShowModal(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+
+interface AddRelationshipForm { childTenantId: string; relationship: string; permissions: string[] }
+interface AddRelationshipModalProps {
+  form: AddRelationshipForm;
+  setForm: React.Dispatch<React.SetStateAction<AddRelationshipForm>>;
+  submit: (e: React.FormEvent) => void;
+  saving: boolean;
+  togglePermission: (perm: string) => void;
+  inp: string;
+  onClose: () => void;
+}
+
+// Add Relationship dialog. Extracted so useFocusRestore captures the trigger
+// on mount and restores it on close (#4201). dialog semantics + keyboard (#4103).
+function AddRelationshipModal({
+  form, setForm, submit, saving, togglePermission, inp, onClose,
+}: AddRelationshipModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId('add-relationship-dialog');
+  const restoreFocus = useFocusRestore(dialogRef);
+
+  // one close handler for Escape, X and Cancel
+  const close = useCallback(() => {
+    onClose();
+    restoreFocus();
+  }, [onClose, restoreFocus]);
+
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+  // restore focus on any close path, including submit-success unmount
+  useEffect(() => () => restoreFocus(), [restoreFocus]);
+
+  return (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">Add Child Relationship</h3>
-              <button onClick={() => setShowModal(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
+              <h3 id={titleId} className="font-semibold text-lg">Add Child Relationship</h3>
+              <button onClick={close} aria-label="Close dialog"><X className="w-4 h-4 text-muted-foreground" /></button>
             </div>
             <form onSubmit={submit} className="space-y-4">
               <div>
@@ -237,7 +285,7 @@ export default function HierarchyPage() {
                 </div>
               </div>
               <div className="flex gap-2 justify-end pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
+                <button type="button" onClick={close} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
                 <button type="submit" disabled={saving || !form.childTenantId}
                   className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -247,7 +295,5 @@ export default function HierarchyPage() {
             </form>
           </div>
         </div>
-      )}
-    </div>
   );
 }
