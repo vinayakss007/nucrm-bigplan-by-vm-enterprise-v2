@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -12,6 +12,7 @@ import { Plus, Building2, X, Loader2, Trash2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
+import { useEscapeKey, useFocusRestore, useFocusTrap, useId } from '@/lib/a11y';
 import toast from 'react-hot-toast';
 
 const RELATIONSHIP_TYPES = ['parent', 'subsidiary', 'franchise'] as const;
@@ -207,13 +208,57 @@ export default function HierarchyPage() {
 
       {/* Add Relationship Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">Add Child Relationship</h3>
-              <button onClick={() => setShowModal(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
-            <form onSubmit={submit} className="space-y-4">
+        <AddRelationshipDialog
+          form={form}
+          setForm={setForm}
+          saving={saving}
+          inp={inp}
+          onSubmit={submit}
+          onClose={() => setShowModal(false)}
+          togglePermission={togglePermission}
+        />
+      )}
+    </div>
+  );
+}
+
+interface RelationshipForm {
+  childTenantId: string;
+  relationship: string;
+  permissions: string[];
+}
+
+function AddRelationshipDialog({
+  form,
+  setForm,
+  saving,
+  inp,
+  onSubmit,
+  onClose,
+  togglePermission,
+}: {
+  form: RelationshipForm;
+  setForm: React.Dispatch<React.SetStateAction<RelationshipForm>>;
+  saving: boolean;
+  inp: string;
+  onSubmit: (e: React.FormEvent) => void;
+  onClose: () => void;
+  togglePermission: (perm: string) => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const titleId = useId('add-relationship-dialog-title');
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
+        <div className="flex items-center justify-between mb-4">
+          <h3 id={titleId} className="font-semibold text-lg">Add Child Relationship</h3>
+          <button onClick={close} aria-label="Close add relationship dialog"><X className="w-4 h-4 text-muted-foreground" /></button>
+        </div>
+<form onSubmit={onSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">Child Tenant ID *</label>
                 <input value={form.childTenantId} onChange={e => setForm(f => ({ ...f, childTenantId: e.target.value }))} required className={inp} placeholder="e.g. tenant_abc123" />
@@ -237,7 +282,7 @@ export default function HierarchyPage() {
                 </div>
               </div>
               <div className="flex gap-2 justify-end pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
+                <button type="button" onClick={close} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
                 <button type="submit" disabled={saving || !form.childTenantId}
                   className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -245,9 +290,7 @@ export default function HierarchyPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }
