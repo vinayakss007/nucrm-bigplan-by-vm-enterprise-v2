@@ -121,7 +121,9 @@ export function collectQueryVars(src) {
 
 export function apiUrls(src) {
   const urls = new Set();
-  const re = /useApiQuery\s*(?:<[^>]*>)?\s*\([^,]+,\s*['"`]([^'"`]+)['"`]/g;
+  // First arg may be a bracketed array containing commas (`['tenant', 'me']`),
+  // so match a whole `[...]` OR non-comma chars before the URL second arg.
+  const re = /useApiQuery\s*(?:<[^>]*>)?\s*\(\s*(?:\[[^\]]*\]|[^,])+,\s*['"`]([^'"`]+)['"`]/g;
   let m;
   while ((m = re.exec(src)) !== null) urls.add(m[1]);
   return urls;

@@ -37,6 +37,14 @@ describe('contract-shape detection (#3773)', () => {
     expect([...apiUrls(src)].sort()).toEqual(['/api/tenant/contacts', '/api/tenant/tickets']);
   });
 
+  it('finds the URL when the first arg is an array key containing a comma (#4191)', () => {
+    const src = `
+      const { data } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me', { retry: false });
+      const other = useApiQuery(['a', 'b', 'c'], '/api/tenant/tickets');
+    `;
+    expect([...apiUrls(src)].sort()).toEqual(['/api/tenant/me', '/api/tenant/tickets']);
+  });
+
   it('reads only property accesses on the query result variables', () => {
     expect([...readKeys('contactsData?.contacts; contactsData.total; other.blah', new Set(['contactsData']))])
       .toEqual(['contacts', 'total']);
