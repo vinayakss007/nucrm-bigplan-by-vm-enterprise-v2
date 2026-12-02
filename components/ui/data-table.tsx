@@ -565,7 +565,22 @@ const handleBulkAction = async (action: BulkAction) => {
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id} className="h-11">
+                  <TableHead
+                    key={header.id}
+                    className="h-11"
+                    aria-sort={
+                      // aria-sort is only valid on a columnheader/rowheader; put it
+                      // on the <th>, not the inner sort button (#4105). Only
+                      // meaningful for sortable columns.
+                      header.column.getCanSort()
+                        ? header.column.getIsSorted() === "asc"
+                          ? "ascending"
+                          : header.column.getIsSorted() === "desc"
+                            ? "descending"
+                            : "none"
+                        : undefined
+                    }
+                  >
                     {header.isPlaceholder
                       ? null
                       : flexRender(header.column.columnDef.header, header.getContext())}
