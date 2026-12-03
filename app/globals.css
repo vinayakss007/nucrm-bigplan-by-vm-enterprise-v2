@@ -185,6 +185,9 @@ h1,h2,h3,h4,h5,h6 { letter-spacing: -0.02em; }
 
 /* ── Better focus rings ───────────────────────────────────────── */
 :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+/* `-webkit-text-fill-color` inherits; gradient-text classes (`.text-gradient`, marketing `.mk-grad`)
+   set it transparent and would hide text typed into any field inside them. Reset fields to currentColor. (#4225) */
+input, textarea, select, [contenteditable] { -webkit-text-fill-color: currentColor; }
 input:focus:not(:focus-visible), textarea:focus:not(:focus-visible), select:focus:not(:focus-visible) { outline: none; }
 
 /* ── Reduced motion ──────────────────────────────────────────── */
