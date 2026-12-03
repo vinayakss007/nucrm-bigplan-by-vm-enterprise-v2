@@ -122,6 +122,14 @@ function buildCsp(nonce: string): string {
   const scriptSrc = isProd
     ? `script-src 'self' 'nonce-${nonce}'`
     : `script-src 'self' 'nonce-${nonce}' 'unsafe-eval'`;
+  // React/Turbopack dev injects <style> elements without a nonce. Per CSP3,
+  // 'unsafe-inline' is ignored when a nonce is also present, so dev drops the
+  // nonce for style elements entirely. Production stays nonce-only and blocks
+  // un-nonced style injection. Tests (NODE_ENV=test) keep the prod-shape policy.
+  const isDev = process.env['NODE_ENV'] === 'development';
+  const styleSrc = isDev
+    ? `'self' 'unsafe-inline'`
+    : `'self' 'nonce-${nonce}'`;
   // #2331: the client Sentry bundle posts envelopes to the DSN's ingest host.
   // Without it in connect-src every report is silently blocked — we pay for
   // Sentry and receive nothing. Derive the exact origin from the DSN so no
@@ -135,8 +143,8 @@ function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
     scriptSrc,
-    `style-src 'self' 'nonce-${nonce}'`,
-    `style-src-elem 'self' 'nonce-${nonce}'`,
+    `style-src ${styleSrc}`,
+    `style-src-elem ${styleSrc}`,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",

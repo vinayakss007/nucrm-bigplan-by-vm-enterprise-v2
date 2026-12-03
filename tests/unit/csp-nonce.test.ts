@@ -212,6 +212,9 @@ describe('nonce-based CSP (#1070)', () => {
     const csp = res.headers.get('content-security-policy');
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).toContain("script-src 'self' 'nonce-");
+    // Dev drops the style nonce so Turbopack/React's un-nonced <style> tags work.
+    expect(csp).toContain("style-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("style-src-elem 'self' 'unsafe-inline'");
   });
 });
 
@@ -230,15 +233,18 @@ describe('CSP single-source-of-truth file assertions (#1070)', () => {
     expect(content).not.toContain('add_header Content-Security-Policy');
   });
 
-  it('proxy.ts emits nonce-based script-src AND style-src, with unsafe-inline scoped to style-src-attr only', async () => {
+  it('proxy.ts emits nonce-based script-src and style-src, with element-level unsafe-inline only in development', async () => {
     const fs = await import('fs');
     const content = fs.readFileSync('proxy.ts', 'utf-8');
     expect(content).toContain("script-src 'self' 'nonce-");
-    expect(content).toContain("style-src 'self' 'nonce-");
+    // Style elements are nonce-based in production/test; development drops the
+    // nonce so Turbopack/React's un-nonced <style> injections are not blocked.
+    expect(content).toContain("const styleSrc = isDev");
+    expect(content).toContain("`'self' 'nonce-${nonce}'`");
+    expect(content).toContain("`style-src ${styleSrc}`");
     expect(content).toContain("style-src-attr 'unsafe-inline'");
-    // No blanket element-level unsafe-inline for scripts or styles.
+    // No blanket element-level unsafe-inline for scripts.
     expect(content).not.toContain("script-src 'self' 'unsafe-inline'");
-    expect(content).not.toContain("style-src 'self' 'unsafe-inline'");
   });
 
   it('root layout forces dynamic rendering so the per-request nonce always matches (#1968)', async () => {
