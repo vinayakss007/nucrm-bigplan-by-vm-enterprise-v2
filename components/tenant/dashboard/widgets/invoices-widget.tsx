@@ -22,7 +22,7 @@ export default function InvoicesWidget({ data }: WidgetProps) {
     <div>
       <div className="flex items-center justify-between mb-3">
         <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Invoices</p>
-        <Link href="/tenant/billing" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
+        <Link href="/tenant/settings/billing" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
       </div>
       <div className="flex items-center gap-3 mb-3">
         <span className="text-2xl font-black tabular-nums">

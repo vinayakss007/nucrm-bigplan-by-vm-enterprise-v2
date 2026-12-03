@@ -23,6 +23,28 @@ const ENDPOINT = '/api/track/event';
 /** Per-tab session id, stitched into every event for funnel analysis. */
 let sessionId: string | null = null;
 
+/**
+ * crypto.randomUUID() is only available in secure contexts (HTTPS/localhost).
+ * Local dev is often served over plain HTTP on a LAN IP, so fall back to a
+ * getRandomValues-based UUID (and finally Math.random) to keep analytics from
+ * throwing during hydration and breaking interactive pages.
+ */
+function randomId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 function getSessionId(): string {
   if (sessionId) return sessionId;
   try {
@@ -32,13 +54,13 @@ function getSessionId(): string {
       sessionId = existing;
       return existing;
     }
-    const fresh = crypto.randomUUID();
+    const fresh = randomId();
     sessionStorage.setItem(KEY, fresh);
     sessionId = fresh;
     return fresh;
   } catch {
     // sessionStorage unavailable (private mode / SSR) — ephemeral id.
-    sessionId = sessionId ?? crypto.randomUUID();
+    sessionId = sessionId ?? randomId();
     return sessionId;
   }
 }
