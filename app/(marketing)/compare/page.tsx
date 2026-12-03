@@ -75,7 +75,7 @@ export default function ComparePage() {
                   strengths. You have already used these products, so that approach just costs us your trust.
                 </p>
               </div>
-              <ol className="space-y-3.5">
+              <ol className="list-none space-y-3.5">
                 <StepRow n={1}>We open by saying what the other product is genuinely good at</StepRow>
                 <StepRow n={2}>We only claim NuCRM capabilities that ship today</StepRow>
                 <StepRow n={3}>We compare capability and packaging, never marketing budgets</StepRow>

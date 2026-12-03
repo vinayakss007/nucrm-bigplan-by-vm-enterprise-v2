@@ -66,7 +66,7 @@ export default function SolutionsPage() {
                   free to rename, reorder or delete.
                 </p>
               </div>
-              <ol className="space-y-3.5">
+              <ol className="list-none space-y-3.5">
                 <StepRow n={1}>Creates the pipelines and stages that sector uses, ready for deals</StepRow>
                 <StepRow n={2}>Adds the custom fields on contacts, companies and deals that the work needs</StepRow>
                 <StepRow n={3}>Switches on the automations that stop the usual things being forgotten</StepRow>
