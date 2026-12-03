@@ -125,7 +125,7 @@ export default function CannedResponsesPage() {
         <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold">{editing ? 'Edit' : 'New'} Canned Response</h3>
-            <button onClick={() => { setShowForm(false); setEditing(null); }}><X className="w-4 h-4 text-muted-foreground" /></button>
+            <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} aria-label="Close canned response form"><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={submit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
