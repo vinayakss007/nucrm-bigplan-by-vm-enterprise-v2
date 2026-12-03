@@ -139,7 +139,7 @@
 >   zero rows, every time. And nothing ever built the URL: `git log --all -S 'type=click&tid='`
 >   returns **one** commit, `e052172c`, which is #2267's hardening of this route plus its test.
 >   What *was* live: a 302 to any public `?url=` an `ak_` key or a session holder chose
->   (`API_KEY_ALLOWED_PREFIXES`, `proxy.ts:266`) — screened correctly by `safeRedirectTarget` [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :263->:266]
+>   (`API_KEY_ALLOWED_PREFIXES`, `proxy.ts:274`) — screened correctly by `safeRedirectTarget` [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :263->:266; re-pinned 2026-12-03, +8 for the dev style-src CSP fix: :266->:274]
 >   (#2267, so not SSRF) but still the phishing-cover shape #2218 closed on `/api/track/click` by
 >   refusing to read `?url=` at all. The route is deleted, its 12-test #2267 suite with it
 >   (`redirect-target.test.ts` keeps the guard's own coverage, and `/api/track/click` still calls
@@ -5216,7 +5216,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   protocol-relative or smuggled schemes) and only the approved string was persisted and
   handed to the browser, so this is **not** an SSRF or an unvalidated-redirect report. What
   remained is the *trust* abuse: any caller holding a session — or an `ak_` API key, since
-  `API_KEY_ALLOWED_PREFIXES` covers `/api/tenant/` (`proxy.ts:266`) — could get a 302 off the [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :263->:266]
+  `API_KEY_ALLOWED_PREFIXES` covers `/api/tenant/` (`proxy.ts:274`) — could get a 302 off the [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :263->:266; re-pinned 2026-12-03, +8 for the dev style-src CSP fix: :266->:274]
   CRM's own domain to any public host they named, which is a phishing cover in exactly the
   shape #1981/#2218 closed on `/api/track/click` by refusing to read `?url=` at all (#2218
   made the destination come only from the registered row). #2267 screened this sibling
