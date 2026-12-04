@@ -3,6 +3,7 @@ import { logAudit, verifyAuditChain } from '../../lib/audit';
 
 const mockInsertValues = vi.fn();
 const mockWhereResult = vi.fn();
+const mockExecute = vi.hoisted(() => vi.fn());
 
 vi.mock('@/drizzle/db', () => {
   const mockDb: Record<string, unknown> = {};
@@ -21,7 +22,7 @@ vi.mock('@/drizzle/db', () => {
   // logAudit's standalone path wraps the write in withTenantContext, which
   // opens a transaction: run the callback against this same mock. execute
   // covers the set_config call inside the context setup.
-  mockDb['execute'] = vi.fn().mockResolvedValue({ rows: [] });
+  mockDb['execute'] = mockExecute.mockResolvedValue({ rows: [] });
   mockDb['transaction'] = vi.fn(async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> => fn(mockDb));
   return { db: mockDb };
 });
@@ -42,6 +43,22 @@ describe('audit', () => {
   });
 
   describe('logAudit', () => {
+    it('serializes per-tenant chain writes with an advisory lock (#4239)', async () => {
+      mockWhereResult.mockResolvedValue([]);
+      mockInsertValues.mockResolvedValue(undefined);
+
+      await logAudit({
+        tenantId: 'tenant-1',
+        userId: 'user-1',
+        action: 'update',
+        entityType: 'deal',
+      });
+
+      const statements = mockExecute.mock.calls.map((c) => JSON.stringify(c[0]));
+      expect(statements.some((s) => s.includes('pg_advisory_xact_lock'))).toBe(true);
+      expect(statements.some((s) => s.includes('tenant-1'))).toBe(true);
+    });
+
     it('returns early when tenantId is missing', async () => {
       await logAudit({
         action: 'test',
