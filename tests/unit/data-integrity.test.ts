@@ -11,10 +11,15 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ query: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  query: vi.fn(),
+  connect: vi.fn(),
+  clientQuery: vi.fn(),
+  release: vi.fn(),
+}));
 
 vi.mock('@/lib/db/pool', () => ({
-  getPool: () => ({ query: mocks.query }),
+  getPool: () => ({ query: mocks.query, connect: mocks.connect }),
 }));
 
 import {
@@ -294,6 +299,34 @@ describe('verifyAuditChainIntegrity', () => {
       .mockResolvedValueOnce({ rows: [{ total }] })
       .mockResolvedValueOnce({ rows });
   }
+
+  it('walks the chain under an explicit tenant GUC (#4247)', async () => {
+    mocks.connect.mockResolvedValue({ query: mocks.clientQuery, release: mocks.release });
+    mocks.clientQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ total: 1 }] })
+      .mockResolvedValueOnce({ rows: [entry('1', null, 'h1')] });
+
+    const result = await verifyAuditChainIntegrity({ tenantId: 'tenant-a' });
+
+    expect(result.clean).toBe(true);
+    expect(mocks.clientQuery.mock.calls[0]![0]).toContain('app.current_tenant');
+    expect(mocks.clientQuery.mock.calls[0]![1]).toEqual(['tenant-a']);
+    expect(mocks.release).toHaveBeenCalledTimes(1);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it('arms the superadmin GUC for the superadmin audit table (#4247)', async () => {
+    mocks.connect.mockResolvedValue({ query: mocks.clientQuery, release: mocks.release });
+    mocks.clientQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ total: 1 }] })
+      .mockResolvedValueOnce({ rows: [entry('1', null, 'h1')] });
+
+    await verifyAuditChainIntegrity({ tableName: 'super_admin_audit_logs', superAdmin: true });
+
+    expect(mocks.clientQuery.mock.calls[0]![0]).toContain('app.is_super_admin');
+  });
 
   it('accepts an intact chain', async () => {
     chain([

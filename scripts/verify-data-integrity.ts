@@ -20,7 +20,9 @@ import {
   verifyReferentialIntegrity,
   verifyTenantBoundaries,
   verifyAuditChainIntegrity,
+  type AuditChainResult,
 } from '../lib/data-integrity';
+import { getPool } from '../lib/db/pool';
 
 function argValue(name: string, fallback?: string): string | undefined {
   const idx = process.argv.indexOf(`--${name}`);
@@ -69,22 +71,61 @@ async function main(): Promise<void> {
   if (!tb.clean) failed = true;
 
   heading(`Audit chain (${auditTable})`);
-  const ac = await verifyAuditChainIntegrity({ tableName: auditTable, limit: 100_000 });
-  console.log(`records total         : ${ac.totalRecords}`);
-  console.log(`records walked        : ${ac.checkedRecords}`);
-  console.log(`tampering detected    : ${ac.tamperingDetected}`);
-  for (const g of ac.gaps.slice(0, 10)) {
-    console.log(`  ! break at record ${g.id} (previous_hash=${g.previousHash ?? 'NULL'})`);
+  // #4247: audit_logs is FORCE-RLS and chained *per tenant* (see
+  // app/api/system/audit-verify/route.ts). A single unscoped walk sees zero rows
+  // as the app role and reports a vacuously clean chain, while a single global
+  // ordering would compare different tenants' hashes and cry tampering.
+  const perTenant = auditTable === 'audit_logs';
+  let tenantIds: string[] = [];
+  if (perTenant) {
+    const tenants = await getPool().query<{ id: string }>(`SELECT id::text AS id FROM tenants ORDER BY id`);
+    tenantIds = tenants.rows.map((r) => r.id);
+    if (tenantIds.length === 0) {
+      console.log('  ? could not check: no tenants — an empty chain is not a valid chain');
+      failed = true;
+    }
   }
-  if (ac.gaps.length > 10) console.log(`  ... and ${ac.gaps.length - 10} more`);
-  for (const e of ac.errors) console.log(`  ? could not check: ${e}`);
-  if (ac.totalRecords > ac.checkedRecords) {
+
+  const chains: Array<{ id: string; result: AuditChainResult }> = [];
+  if (perTenant) {
+    for (const id of tenantIds) {
+      chains.push({
+        id,
+        result: await verifyAuditChainIntegrity({ tableName: auditTable, limit: 100_000, tenantId: id }),
+      });
+    }
+  } else {
+    chains.push({
+      id: '(superadmin)',
+      result: await verifyAuditChainIntegrity({ tableName: auditTable, limit: 100_000, superAdmin: true }),
+    });
+  }
+
+  const totalRecords = chains.reduce((n, c) => n + c.result.totalRecords, 0);
+  const checkedRecords = chains.reduce((n, c) => n + c.result.checkedRecords, 0);
+  const tamperingDetected = chains.some((c) => c.result.tamperingDetected);
+  console.log(`tenants verified      : ${perTenant ? tenantIds.length : 'n/a'}`);
+  console.log(`records total         : ${totalRecords}`);
+  console.log(`records walked        : ${checkedRecords}`);
+  console.log(`tampering detected    : ${tamperingDetected}`);
+  for (const { id, result } of chains) {
+    for (const g of result.gaps.slice(0, 10)) {
+      console.log(`  ! [${id}] break at record ${g.id} (previous_hash=${g.previousHash ?? 'NULL'})`);
+    }
+    if (result.gaps.length > 10) console.log(`  ... and ${result.gaps.length - 10} more for ${id}`);
+    for (const e of result.errors) console.log(`  ? [${id}] could not check: ${e}`);
+  }
+  if (totalRecords === 0) {
+    console.log('  ? could not check: zero audit records visible — refusing to call this clean');
+    failed = true;
+  }
+  if (totalRecords > checkedRecords) {
     console.log(
-      `  note: only the first ${ac.checkedRecords} records were walked; ` +
+      `  note: only the first ${checkedRecords} records were walked; ` +
         'raise --limit to cover the whole chain'
     );
   }
-  if (!ac.clean) failed = true;
+  if (chains.some((c) => !c.result.clean)) failed = true;
 
   console.log('');
   if (failed) {
