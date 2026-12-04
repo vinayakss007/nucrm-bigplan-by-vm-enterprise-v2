@@ -158,8 +158,9 @@ describe('verifyReferentialIntegrity / verifyTenantBoundaries argument trust (#2
     expect(result.checked).toBe(2);
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]).toMatch(/bare Postgres identifier/);
-    expect(String(mocks.query.mock.calls[0][0])).toContain('FROM "deals" s');
-    expect(String(mocks.query.mock.calls[0][0])).toContain(
+    // #4248: call 0 is the primary-key lookup; the boundary statement is call 1.
+    expect(String(mocks.query.mock.calls[1][0])).toContain('FROM "deals" s');
+    expect(String(mocks.query.mock.calls[1][0])).toContain(
       'INNER JOIN "stage_history" t ON s."stage_id" = t."id"',
     );
   });
@@ -176,7 +177,7 @@ describe('verifyReferentialIntegrity / verifyTenantBoundaries argument trust (#2
         foreignTargetColumn: 'history_id',
       },
     ]);
-    expect(String(mocks.query.mock.calls[0][0])).toContain('= t."history_id"');
+    expect(String(mocks.query.mock.calls[1][0])).toContain('= t."history_id"');
 
     const bad = await verifyTenantBoundaries([
       {
