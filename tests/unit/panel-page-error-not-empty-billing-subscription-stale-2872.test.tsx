@@ -35,7 +35,7 @@
  *     screen the operator uses to pick a plan.
  *
  * Every action here is a live billing write (upgrade, downgrade, cancel, resume), and each
- * ends in `window.location.reload()`. A refused refresh therefore has to keep the buttons
+ * ends in `router.refresh()`. A refused refresh therefore has to keep the buttons
  * clickable and say plainly which read the visitor is looking at — folding `stale` into
  * `failed` would strand an operator mid-downgrade.
  */
@@ -62,6 +62,9 @@ vi.mock('@/lib/query/client', () => ({
 }));
 vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 
 import SubscriptionPage from '@/app/tenant/settings/billing/subscription/page';

@@ -5,6 +5,7 @@
  */
 'use client';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import Link from 'next/link';
 import { useCaptureError } from '@/lib/capture-error';
 
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -22,9 +23,9 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           <button onClick={reset} className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors">
             <RefreshCw className="w-4 h-4" />Try again
           </button>
-          <a href="/tenant/dashboard" className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border hover:bg-accent text-sm font-medium transition-colors">
+          <Link href="/tenant/dashboard" className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border hover:bg-accent text-sm font-medium transition-colors">
             <Home className="w-4 h-4" />Dashboard
-          </a>
+          </Link>
         </div>
       </div>
     </div>
