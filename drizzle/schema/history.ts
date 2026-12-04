@@ -60,6 +60,8 @@ export const fieldSnapshots = pgTable('field_snapshots', {
     tenantIdx: index('idx_snapshots_tenant').on(table.tenantId),
     entityIdx: index('idx_snapshots_entity').on(table.entityType, table.entityId),
     expiresIdx: index('idx_snapshots_expires').on(table.expiresAt),
+    // createdBy FK (users.id, ON DELETE SET NULL) needs a child index for joins + delete-set-null (#4266).
+    createdByIdx: index('field_snapshots_created_by_fk_idx').on(table.createdBy),
   };
 });
 
