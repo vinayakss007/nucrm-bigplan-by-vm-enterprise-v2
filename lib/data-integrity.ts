@@ -14,7 +14,7 @@
 
 import { getPool } from '@/lib/db/pool';
 import { validateIdentifier } from '@/lib/sql-allowlist';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 // -------------------------------------------------------------------
 // Types
@@ -295,10 +295,10 @@ export async function verifyTenantBoundaries(
  * Assumes the audit table has: id, previous_hash, hash, created_at
  */
 export async function verifyAuditChainIntegrity(
-  options: { tableName?: string; limit?: number } = {}
+  options: { tableName?: string; limit?: number; tenantId?: string; superAdmin?: boolean } = {}
 ): Promise<AuditChainResult> {
   const pool: Pool = getPool();
-  const { tableName: rawTableName = 'audit_logs', limit = 1000 } = options;
+  const { tableName: rawTableName = 'audit_logs', limit = 1000, tenantId, superAdmin } = options;
   // #2528: quoted into two raw `FROM "${tableName}"` statements below, and the catch
   // at the bottom of this function would otherwise fold the injected text into a
   // reported message — so this runs before the try, and fails loud.
@@ -309,14 +309,32 @@ export async function verifyAuditChainIntegrity(
   let checkedRecords = 0;
   let tamperingDetected = false;
 
+  // #4247: as the app role, FORCE RLS hides every audit row when no tenant GUC is
+  // armed, so both queries below return zero and the "chain is intact" verdict is
+  // vacuous. A scoped check uses a dedicated client with the GUC set for the
+  // duration of this call; the caller verifies each tenant separately.
+  let dedicated: PoolClient | undefined;
   try {
+    if (tenantId || superAdmin) {
+      dedicated = await pool.connect();
+      if (tenantId) {
+        // Session-level: a pooled client has no open transaction here, so a
+        // local (is_local=true) setting would be discarded after this statement.
+        await dedicated.query(`SELECT set_config('app.current_tenant', $1, false)`, [tenantId]);
+      }
+      if (superAdmin) {
+        await dedicated.query(`SELECT set_config('app.is_super_admin', 'true', false)`);
+      }
+    }
+    const runner = dedicated ?? pool;
+
     // Get total count
-    const countResult = await pool.query(`SELECT COUNT(*)::int AS total FROM "${tableName}"`); // raw-sql-guard: allow — tableName validated by validateIdentifier above (#2528)
+    const countResult = await runner.query(`SELECT COUNT(*)::int AS total FROM "${tableName}"`); // raw-sql-guard: allow — tableName validated by validateIdentifier above (#2528)
     totalRecords = countResult.rows[0]?.total ?? 0;
 
     // Fetch the chain ordered by creation
     // raw-sql-guard: begin allow — same validated tableName; a `//` cannot sit inside this template (#2528)
-    const rows = await pool.query(
+    const rows = await runner.query(
       `SELECT id::text, previous_hash, hash, created_at
        FROM "${tableName}"
        ORDER BY created_at ASC, id ASC
@@ -371,6 +389,12 @@ export async function verifyAuditChainIntegrity(
       clean: false,
       checkedAt: new Date().toISOString(),
     };
+  } finally {
+    if (dedicated) {
+      await dedicated.query(`RESET app.current_tenant`);
+      await dedicated.query(`RESET app.is_super_admin`);
+      dedicated.release();
+    }
   }
 
   return {
