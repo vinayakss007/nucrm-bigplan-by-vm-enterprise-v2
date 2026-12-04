@@ -69,7 +69,11 @@ const TaskCard = memo(function TaskCard({ task, isDragging }: { task: Task; isDr
   };
 
   const dueDate = task.dueDate || task.due_date;
-  const isOverdue = dueDate ? new Date(dueDate) < new Date() : false;
+  // #4227 hydration: `new Date()` in render differs server vs client. Render
+  // overdue=false on first paint, compute after mount so SSR HTML === hydration.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => { setNow(Date.now()); }, []);
+  const isOverdue = dueDate && now !== null ? new Date(dueDate).getTime() < now : false;
   const contactName = [task.firstName || task.first_name, task.lastName || task.last_name].filter(Boolean).join(' ') || null;
   const assigneeName = task.assignee_name || null;
 
@@ -98,7 +102,7 @@ const TaskCard = memo(function TaskCard({ task, isDragging }: { task: Task; isDr
       <div className="space-y-1 text-xs text-muted-foreground">
         {dueDate && (
           <p className={cn('flex items-center gap-1', isOverdue && task.status !== 'completed' && 'text-red-500 font-medium')}>
-            <Calendar className="w-3 h-3" /> {formatRelativeTime(dueDate)}
+            <Calendar className="w-3 h-3" /> {now !== null ? formatRelativeTime(dueDate) : '—'}
           </p>
         )}
         {assigneeName && (
