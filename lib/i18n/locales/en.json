@@ -37,6 +37,7 @@
   },
   "navigation": {
     "dashboard": "Dashboard",
+    "leads": "Leads",
     "contacts": "Contacts",
     "companies": "Companies",
     "deals": "Deals",

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   t,
   getTranslations,
@@ -166,6 +167,20 @@ describe('i18n core module', () => {
     it('formats number with Western numbering for English', () => {
       expect(formatNumber(100000, 'en')).toBe('100,000');
       expect(formatNumber(10000000, 'en')).toBe('10,000,000');
+    });
+  });
+
+  describe('tenant sidebar navigation labels (#4235)', () => {
+    it('resolves every navigation key referenced by the sidebar in en.json', () => {
+      const src = readFileSync('components/tenant/layout/sidebar.tsx', 'utf-8');
+      const en = JSON.parse(readFileSync('lib/i18n/locales/en.json', 'utf-8'));
+      const keys = [...src.matchAll(/'(navigation\.[a-z]+)'/g)].map((m) => m[1] ?? '');
+      expect(keys.length).toBeGreaterThan(0);
+      for (const key of keys) {
+        const value = key.split('.').reduce<unknown>((obj, part) =>
+          obj && typeof obj === 'object' ? (obj as Record<string, unknown>)[part] : undefined, en);
+        expect(typeof value, `${key} must have an English translation`).toBe('string');
+      }
     });
   });
 

@@ -37,6 +37,7 @@
   },
   "navigation": {
     "dashboard": "Panel",
+    "leads": "Prospectos",
     "contacts": "Contactos",
     "companies": "Empresas",
     "deals": "Negocios",
