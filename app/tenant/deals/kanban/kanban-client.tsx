@@ -164,6 +164,9 @@ const StageColumn = memo(function StageColumn({ stage, deals, _onDealMove }: { s
 });
 
 export default function DealsKanbanPage() {
+  // #4227 hydration: defer clock-derived `new Date()` to post-mount in list view.
+  const [listNow, setListNow] = useState<number | null>(null);
+  useEffect(() => { setListNow(Date.now()); }, []);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const { data: res, isLoading, mutate, error: dealsErr } = useSWR('/api/tenant/deals');
@@ -406,7 +409,7 @@ export default function DealsKanbanPage() {
                       </div>
                       <div className="text-right shrink-0">
                         {deal.amount && <p className="text-sm font-semibold text-violet-600">{formatCurrency(parseFloat(deal.amount))}</p>}
-                        {deal.closeDate && <p className={cn('text-xs', new Date(deal.closeDate) < new Date() ? 'text-red-500' : 'text-muted-foreground')}>{formatRelativeTime(deal.closeDate)}</p>}
+                        {deal.closeDate && <p className={cn('text-xs', listNow !== null && new Date(deal.closeDate).getTime() < listNow ? 'text-red-500' : 'text-muted-foreground')}>{listNow !== null ? formatRelativeTime(deal.closeDate) : '—'}</p>}
                       </div>
                     </div>
                   ))}
