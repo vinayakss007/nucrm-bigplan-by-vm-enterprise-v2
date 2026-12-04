@@ -242,9 +242,32 @@ export async function verifyTenantBoundaries(
       const tgtTable = validateIdentifier(check.foreignTable, 'table');
       const tgtColumn = validateIdentifier(check.foreignColumn, 'column');
       const targetColName = validateIdentifier(targetCol, 'column');
-      // raw-sql-guard: begin allow — the four consts immediately above (#2528)
+      // #4248: tenant-scoped junction tables (e.g. entity_tags) are keyed by a
+      // composite/natural key and have no `id` column. Discover the real primary
+      // key so the boundary check can name a row; fall back to ctid for the
+      // rare table with no single-column PK.
+      const bareTable = srcTable.includes('.') ? (srcTable.split('.').pop() ?? srcTable) : srcTable;
+      const pk = await pool.query<{ column_name: string }>(
+        `SELECT kcu.column_name
+           FROM information_schema.table_constraints tc
+           JOIN information_schema.key_column_usage kcu
+             ON kcu.constraint_name = tc.constraint_name
+            AND kcu.constraint_schema = tc.constraint_schema
+            AND kcu.table_name = tc.table_name
+          WHERE tc.constraint_type = 'PRIMARY KEY'
+            AND tc.table_schema = 'public'
+            AND tc.table_name = $1
+          ORDER BY kcu.ordinal_position
+          LIMIT 1`,
+        [bareTable],
+      );
+      const pkColumn = pk.rows[0]?.column_name;
+      const recordIdExpr = pkColumn
+        ? `s."${validateIdentifier(pkColumn, 'column')}"::text`
+        : 's.ctid::text';
+      // raw-sql-guard: begin allow — the validated identifiers above (#2528, #4248)
       const query = `
-        SELECT DISTINCT s.id::text AS record_id, s.tenant_id::text AS source_tenant
+        SELECT DISTINCT ${recordIdExpr} AS record_id, s.tenant_id::text AS source_tenant
         FROM "${srcTable}" s
         INNER JOIN "${tgtTable}" t ON s."${tgtColumn}" = t."${targetColName}"
         WHERE s.tenant_id IS NOT NULL
