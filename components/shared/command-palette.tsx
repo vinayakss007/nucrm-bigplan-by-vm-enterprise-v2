@@ -478,6 +478,7 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Type a command or search..."
+                aria-label="Type a command or search..."
                 className="flex-1 bg-transparent text-sm focus:outline-none placeholder:text-muted-foreground"
                 autoFocus
               />

@@ -64,8 +64,8 @@ export default function ForgotPasswordPage() {
               <p className="text-sm text-muted-foreground mb-6">Enter your email and we'll send you a reset link.</p>
               <form method="post" onSubmit={submit} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1.5">Email address</label>
-                  <input type="email" value={email} onChange={e => setEmail(e.target.value)} required
+                  <label htmlFor="forgot-password-email" className="block text-sm font-medium mb-1.5">Email address</label>
+                  <input id="forgot-password-email" type="email" value={email} onChange={e => setEmail(e.target.value)} required
                     placeholder="you@company.com"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500 placeholder:text-muted-foreground" />
                 </div>

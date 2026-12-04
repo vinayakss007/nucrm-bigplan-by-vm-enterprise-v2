@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { leadCaptureFormSchema, validateForm } from '@/lib/validation/forms';
@@ -33,6 +33,7 @@ export default function LeadCaptureForm({
   onSuccess,
   onError,
 }: LeadFormProps) {
+  const fieldId = useId();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
@@ -130,10 +131,11 @@ export default function LeadCaptureForm({
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
+            <label htmlFor={`${fieldId}-first-name`} className="block text-xs font-medium text-muted-foreground mb-1">
               First Name *
             </label>
             <input
+              id={`${fieldId}-first-name`}
               type="text"
               required
               value={formData.first_name}
@@ -143,10 +145,11 @@ export default function LeadCaptureForm({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
+            <label htmlFor={`${fieldId}-last-name`} className="block text-xs font-medium text-muted-foreground mb-1">
               Last Name *
             </label>
             <input
+              id={`${fieldId}-last-name`}
               type="text"
               required
               value={formData.last_name}
@@ -158,10 +161,11 @@ export default function LeadCaptureForm({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">
+          <label htmlFor={`${fieldId}-email`} className="block text-xs font-medium text-muted-foreground mb-1">
             Email *
           </label>
           <input
+            id={`${fieldId}-email`}
             type="email"
             required
             value={formData.email}
@@ -173,10 +177,11 @@ export default function LeadCaptureForm({
 
         {showPhone && (
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
+            <label htmlFor={`${fieldId}-phone`} className="block text-xs font-medium text-muted-foreground mb-1">
               Phone
             </label>
             <input
+              id={`${fieldId}-phone`}
               type="tel"
               value={formData.phone}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -188,10 +193,11 @@ export default function LeadCaptureForm({
 
         {showCompany && (
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
+            <label htmlFor={`${fieldId}-company`} className="block text-xs font-medium text-muted-foreground mb-1">
               Company
             </label>
             <input
+              id={`${fieldId}-company`}
               type="text"
               value={formData.company}
               onChange={(e) => setFormData({ ...formData, company: e.target.value })}
