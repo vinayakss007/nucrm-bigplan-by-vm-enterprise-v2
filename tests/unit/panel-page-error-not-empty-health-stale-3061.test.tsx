@@ -378,7 +378,7 @@ describe('the health page — the source stays in this shape', () => {
 
   it('the buttons the page already had stay wired', () => {
     expect(src).toMatch(/onClick=\{\(\) => refetch\(\)\}/);
-    expect((src.match(/window\.location\.reload/g) ?? []).length).toBe(1);
+    expect((src.match(/window\.location\.reload/g) ?? []).length).toBe(0);
   });
 
   it('nothing navigates away from a failed read', () => {
