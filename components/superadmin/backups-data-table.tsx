@@ -63,11 +63,11 @@ export default function BackupsDataTable({ initialBackups }: Props) {
   const [statusFilter, setStatusFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
 
-  const loadData = useCallback(async (page = 0, filter = globalFilter) => {
+  const loadData = useCallback(async (page = 0, filter = globalFilter, pageSize = pagination.pageSize) => {
     setLoading(true)
     const params = new URLSearchParams({
-      limit: String(pagination.pageSize),
-      offset: String(page * pagination.pageSize),
+      limit: String(pageSize),
+      offset: String(page * pageSize),
     })
     if (filter) params.set('q', filter)
     if (statusFilter) params.set('status', statusFilter)
@@ -93,7 +93,10 @@ export default function BackupsDataTable({ initialBackups }: Props) {
 
   const handlePageSizeChange = useCallback((size: number) => {
     setPagination(prev => ({ ...prev, pageSize: size, pageIndex: 0 }))
-  }, [])
+    // pageSize changes alter the request; reload page 0 with the new size
+    // (setPagination is async and `loadData` would otherwise read the old size).
+    loadData(0, globalFilter, size)
+  }, [loadData, globalFilter])
 
   const handleGlobalFilterChange = useCallback((filter: string) => {
     setGlobalFilter(filter)

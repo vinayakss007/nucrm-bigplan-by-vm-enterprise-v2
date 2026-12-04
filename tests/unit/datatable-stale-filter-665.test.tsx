@@ -77,4 +77,16 @@ describe('#665 data-table search: single fetch with the new filter', () => {
     expect(fetchMock.mock.calls.filter((c) => String(c[0]).includes('/api/superadmin/errors')).length).toBe(1)
     expect(lastQ()).toBe('boom')
   })
+
+  it('backups: page-size change reloads page 0 with the new limit (not stale, not none)', async () => {
+    render(<BackupsDataTable initialBackups={[]} />)
+    const onPageSizeChange = captured!.onPageSizeChange as (s: number) => void
+    fetchMock.mockClear()
+    await act(async () => { onPageSizeChange(50) })
+    const calls = fetchMock.mock.calls.filter((c) => String(c[0]).startsWith('/api/superadmin/backups'))
+    expect(calls.length).toBe(1)
+    const u = new URL(String(calls[0][0]), 'http://x')
+    expect(u.searchParams.get('limit')).toBe('50')
+    expect(u.searchParams.get('offset')).toBe('0')
+  })
 })
