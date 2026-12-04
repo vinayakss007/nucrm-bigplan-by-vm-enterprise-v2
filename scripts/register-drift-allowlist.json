@@ -1,5 +1,5 @@
 {
-  "_comment": "Register pointers whose cited LINE CONTENT differs from the revision that wrote them, each with a written `reason` saying which PR re-pins it or why nothing does. The screen FAILS on any drift not listed here and reports entries that no longer drift as STALE (non-failing, prune them). `regLines` are the register sentences the cite silences — the screen matches on cite, so one entry can cover several. Regenerate preserving reasons: node scripts/check-register-drift.mjs --update",
+  "_comment": "Register pointers whose cited LINE CONTENT differs from the revision that wrote them, each with a written `reason` saying which PR re-pins it or why nothing does. The screen FAILS on any drift not listed here and reports entries that no longer drift as STALE (non-failing, prune them). `regLines` are the register sentences the cite silences \u2014 the screen matches on cite, so one entry can cover several. Regenerate preserving reasons: node scripts/check-register-drift.mjs --update",
   "entries": [
     {
       "cite": "analytics/forecast/route.ts:93",
@@ -7,14 +7,19 @@
       "reason": "Pre-existing drift from #3408's forecast hardening: the cited deletedAt predicate moved inside a new and(...) block. This PR does not touch that route; a forecast follow-up owns the re-pin."
     },
     {
+      "cite": "app/api/cron/auto-backup/route.ts:55",
+      "regLines": [2914],
+      "reason": "Read-log, not a pointer: PP-055 lists the auto-backup line set (55, 147, 243, 256-257, 297) as ranges somebody read, and #2441 declined to re-pin it for exactly that reason \u2014 re-pinning would invent an intent the entry never stated. Listed here so the decision is on the record instead of silent drift."
+    },
+    {
+      "cite": "app/api/cron/subscription-renewal-check/route.ts:172",
+      "regLines": [2573],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
       "cite": "app/api/tenant/analytics/forecast/route.ts:93",
       "regLines": [5026],
       "reason": "Same #3408 forecast shift as the shorthand pointer above, cited by full path in a second register sentence."
-    },
-    {
-      "cite": "billing/dunning/route.ts:111",
-      "regLines": [2182],
-      "reason": "Pre-existing drift from #3851's dunning changes: the tenantId line moved when the branch was restructured. No code in this PR touches dunning."
     },
     {
       "cite": "app/api/tenant/compliance/gdpr/route.ts:112",
@@ -27,34 +32,24 @@
       "reason": "Same #3917 compliance write-path shift, cited for the SOC2 twin."
     },
     {
-      "cite": "gdpr/route.ts:109",
-      "regLines": [5435],
-      "reason": "Pre-existing drift from #3917's GDPR insert: the insert declaration moved above the complianceType assignment."
+      "cite": "app/api/tenant/plugins/webhook/[id]/route.ts:100",
+      "regLines": [4065],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
     },
     {
-      "cite": "soc2/route.ts:77",
-      "regLines": [5435],
-      "reason": "Same #3917 SOC2 insert shift, cited by shorthand path."
+      "cite": "app/api/tenant/plugins/webhook/[id]/route.ts:104",
+      "regLines": [419],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
     },
     {
-      "cite": "gdpr/route.ts:155",
-      "regLines": [5443],
-      "reason": "Pre-existing drift from #3917's GDPR status-claim change: recordUpdateFailed moved within the update payload."
+      "cite": "app/api/tenant/plugins/webhook/[id]/route.ts:53",
+      "regLines": [4074],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
     },
     {
-      "cite": "soc2/route.ts:118",
-      "regLines": [5444],
-      "reason": "Same #3917 SOC2 status-claim change."
-    },
-    {
-      "cite": "app/tenant/settings/compliance/page.tsx:340",
-      "regLines": [5480],
-      "reason": "Pre-existing drift from #3917's compliance UI change: the status cell moved a line. This PR does not touch that page."
-    },
-    {
-      "cite": "deploy/docker-compose.production.yml:691",
-      "regLines": [4472],
-      "reason": "Pre-existing drift on main after #3854's docker-compose hardening: the cited postgres_exporter DATA_SOURCE_NAME line moved above a new volumes block. This PR does not touch compose files; the re-pin belongs to that follow-up, and this entry goes stale once it lands."
+      "cite": "app/api/tenant/plugins/webhook/[id]/route.ts:75",
+      "regLines": [419, 4081],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
     },
     {
       "cite": "app/api/webhooks/resend/route.ts:85",
@@ -62,14 +57,154 @@
       "reason": "Pre-existing drift on main after #3246's resend webhook tenant-context fix: the cited return statement moved below an explanatory comment. This PR does not touch that route; the re-pin belongs to a resend-webhook follow-up, and this entry goes stale once it lands."
     },
     {
-      "cite": "app/api/cron/auto-backup/route.ts:55",
-      "regLines": [2912],
-      "reason": "Read-log, not a pointer: PP-055 lists the auto-backup line set (55, 147, 243, 256-257, 297) as ranges somebody read, and #2441 declined to re-pin it for exactly that reason — re-pinning would invent an intent the entry never stated. Listed here so the decision is on the record instead of silent drift."
+      "cite": "app/lead-capture/page.tsx:32",
+      "regLines": [155, 423, 4488],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "app/superadmin/settings/page.tsx:314",
+      "regLines": [2042],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "app/tenant/settings/compliance/page.tsx:340",
+      "regLines": [5480],
+      "reason": "Pre-existing drift from #3917's compliance UI change: the status cell moved a line. This PR does not touch that page."
+    },
+    {
+      "cite": "billing/dunning/route.ts:111",
+      "regLines": [2182],
+      "reason": "Pre-existing drift from #3851's dunning changes: the tenantId line moved when the branch was restructured. No code in this PR touches dunning."
+    },
+    {
+      "cite": "components/shared/simple-lead-form.tsx:13",
+      "regLines": [4495],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "components/shared/simple-lead-form.tsx:47",
+      "regLines": [4491],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "deploy/docker-compose.production.yml:691",
+      "regLines": [4472],
+      "reason": "Pre-existing drift on main after #3854's docker-compose hardening: the cited postgres_exporter DATA_SOURCE_NAME line moved above a new volumes block. This PR does not touch compose files; the re-pin belongs to that follow-up, and this entry goes stale once it lands."
     },
     {
       "cite": "docs/README.md:75",
-      "regLines": [60, 76, 105, 123, 150, 168, 201, 217, 5271],
+      "regLines": [60, 76, 105, 123, 150, 168, 201, 217, 5273],
       "reason": "Chronic, not accidental: the register's header bullets and entry sections quote this README sentence, and that sentence is the README's own re-pin of a pointer INTO the register - so any entry that adds register header text moves the line the pointer names, and this cite reads as drift by construction. PP-072 (#2558) minted it with the rule at :4651, PP-073 (#2567) moved it to :4774, PP-065 (#2507) to :4810, PP-074 (#2526, shipped as #2568) to :4940, PP-070 (#2534, since merged) to :5013, the #2566 addendum to :5079 (the fourteenth, and the first that mints no entry of its own), PP-075 (#2560, shipped as #2569) to :5172, PP-076 (#2561, shipped as #2581) re-pinned it to :5194, PP-078 (#2587) to :5312, and this merge of #2578 adds PP-077's header bullet, summary row and section above the rule too, so the sentence now reads :5425. The number is per-tree: #2569 measures its own lines because both edit the same header, so whichever merges last re-derives this entry. Prune it the day the README points at the rule by heading text instead of a line number."
+    },
+    {
+      "cite": "gdpr/route.ts:109",
+      "regLines": [5435],
+      "reason": "Pre-existing drift from #3917's GDPR insert: the insert declaration moved above the complianceType assignment."
+    },
+    {
+      "cite": "gdpr/route.ts:155",
+      "regLines": [5443],
+      "reason": "Pre-existing drift from #3917's GDPR status-claim change: recordUpdateFailed moved within the update payload."
+    },
+    {
+      "cite": "lib/ai/sentiment.ts:165",
+      "regLines": [2600],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "lib/auth/api-key.ts:197",
+      "regLines": [2184],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "lib/automation/engine.ts:103",
+      "regLines": [304, 424, 4542],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "lib/automation/engine.ts:107",
+      "regLines": [1547],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "lib/db/migration-safety.ts:214",
+      "regLines": [2521],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:202",
+      "regLines": [5188],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:207",
+      "regLines": [4491],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:229",
+      "regLines": [419],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:233",
+      "regLines": [2376],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:285",
+      "regLines": [5311],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:310",
+      "regLines": [92, 5310],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:321",
+      "regLines": [5324],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:400",
+      "regLines": [4071],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:421",
+      "regLines": [4070],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:487",
+      "regLines": [88, 433, 5303],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:548",
+      "regLines": [433, 5292],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "proxy.ts:558",
+      "regLines": [4134],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "soc2/route.ts:118",
+      "regLines": [5444],
+      "reason": "Same #3917 SOC2 status-claim change."
+    },
+    {
+      "cite": "soc2/route.ts:77",
+      "regLines": [5435],
+      "reason": "Same #3917 SOC2 insert shift, cited by shorthand path."
+    },
+    {
+      "cite": "tests/unit/portal-auth.test.ts:75",
+      "regLines": [4191],
+      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
     }
   ]
 }
