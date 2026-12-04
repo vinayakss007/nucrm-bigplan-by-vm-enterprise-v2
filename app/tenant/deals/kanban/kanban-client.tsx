@@ -67,6 +67,11 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
     transform: CSS.Transform.toString(transform),
     transition,
   };
+  // #4227 hydration: `new Date()` in render differs server vs client. Compute
+  // overdue after mount so SSR HTML === hydration; not-overdue on first paint.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => { setNow(Date.now()); }, []);
+  const isClosedOverdue = !!deal.closeDate && now !== null && new Date(deal.closeDate).getTime() < now;
 
   return (
     <div
@@ -98,7 +103,7 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
         )}
         {deal.closeDate && (
           <span className={cn('text-muted-foreground flex items-center gap-1', 
-            new Date(deal.closeDate) < new Date() && 'text-red-500 font-medium'
+            isClosedOverdue && 'text-red-500 font-medium'
           )}>
             <Clock className="w-3 h-3" />
             {formatRelativeTime(deal.closeDate)}
