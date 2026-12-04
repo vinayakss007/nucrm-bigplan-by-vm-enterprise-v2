@@ -47,15 +47,15 @@ export function Aurora({
   return (
     <div className={`pointer-events-none absolute inset-0 -z-10 overflow-hidden ${className}`} aria-hidden>
       <div
-        className="mk-aurora absolute -top-40 left-[6%] h-[520px] w-[520px] rounded-full blur-[130px]"
+        className="mk-aurora absolute -top-40 left-[6%] h-[520px] w-[520px] max-w-full rounded-full blur-[130px]"
         style={{ background: `rgba(201,125,75,${0.3 * intensity})` }}
       />
       <div
-        className="mk-aurora absolute -top-24 right-[4%] h-[460px] w-[460px] rounded-full blur-[130px]"
+        className="mk-aurora absolute -top-24 right-[4%] h-[460px] w-[460px] max-w-full rounded-full blur-[130px]"
         style={{ background: `rgba(226,174,105,${0.24 * intensity})`, animationDelay: '-9s' }}
       />
       <div
-        className="mk-aurora absolute top-[38%] left-[38%] h-[420px] w-[420px] rounded-full blur-[140px]"
+        className="mk-aurora absolute top-[38%] left-[38%] h-[420px] w-[420px] max-w-full rounded-full blur-[140px]"
         style={{ background: `rgba(255,237,207,${0.15 * intensity})`, animationDelay: '-17s' }}
       />
       <div className="mk-grid-bg mk-fade-y absolute inset-0" />
