@@ -82,7 +82,7 @@ function ResetPasswordContent() {
               <label className="block text-sm font-medium mb-1.5">New Password</label>
               <div className="relative">
                 <input type={show ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required minLength={12} placeholder="12+ chars, uppercase, number, special" className={inp + ' pr-10'} />
-                <button type="button" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
+                <button type="button" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
               </div>
             </div>
             <div>
