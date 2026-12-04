@@ -102,7 +102,7 @@ const TaskCard = memo(function TaskCard({ task, isDragging }: { task: Task; isDr
       <div className="space-y-1 text-xs text-muted-foreground">
         {dueDate && (
           <p className={cn('flex items-center gap-1', isOverdue && task.status !== 'completed' && 'text-red-500 font-medium')}>
-            <Calendar className="w-3 h-3" /> {formatRelativeTime(dueDate)}
+            <Calendar className="w-3 h-3" /> {now !== null ? formatRelativeTime(dueDate) : '—'}
           </p>
         )}
         {assigneeName && (

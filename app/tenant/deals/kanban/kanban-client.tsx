@@ -106,7 +106,7 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
             isClosedOverdue && 'text-red-500 font-medium'
           )}>
             <Clock className="w-3 h-3" />
-            {formatRelativeTime(deal.closeDate)}
+            {now !== null ? formatRelativeTime(deal.closeDate) : '—'}
           </span>
         )}
       </div>
