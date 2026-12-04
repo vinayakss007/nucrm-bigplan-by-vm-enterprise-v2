@@ -69,14 +69,14 @@ export default function ErrorsDataTable({ initialErrors, summary }: Props) {
   const [levelFilter, setLevelFilter] = useState('')
   const [resolvedFilter, setResolvedFilter] = useState('false')
 
-  const loadData = useCallback(async (page = 0) => {
+  const loadData = useCallback(async (page = 0, filter = globalFilter) => {
     setLoading(true)
     const params = new URLSearchParams({
       limit: String(pagination.pageSize),
       offset: String(page * pagination.pageSize),
       resolved: resolvedFilter,
     })
-    if (globalFilter) params.set('q', globalFilter)
+    if (filter) params.set('q', filter)
     if (levelFilter) params.set('level', levelFilter)
     // #3408: an error body used to become errors=[], total=0 and the table's
     // empty state declared "All systems operational" over a failed request.
@@ -103,7 +103,7 @@ export default function ErrorsDataTable({ initialErrors, summary }: Props) {
 
   const handleGlobalFilterChange = useCallback((filter: string) => {
     setGlobalFilter(filter)
-    loadData(0)
+    loadData(0, filter)
   }, [loadData])
 
   const resolveError = useCallback(async (id: string) => {

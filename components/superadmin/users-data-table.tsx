@@ -42,13 +42,13 @@ export default function UsersDataTable({ initialUsers }: Props) {
   const [form, setForm] = useState({ email: '', full_name: '', password: '' })
   const [saving, setSaving] = useState(false)
 
-  const loadData = useCallback(async (page = 0) => {
+  const loadData = useCallback(async (page = 0, filter = globalFilter) => {
     setLoading(true)
     const params = new URLSearchParams({
       limit: String(pagination.pageSize),
       offset: String(page * pagination.pageSize),
     })
-    if (globalFilter) params.set('q', globalFilter)
+    if (filter) params.set('q', filter)
     // #3408: a failed refresh used to set users=[], total=0 and render
     // "No users found" — an outage indistinguishable from an empty directory.
     const result = await fetchJsonSafe<{ data?: typeof users; total?: number }>(
@@ -74,7 +74,7 @@ export default function UsersDataTable({ initialUsers }: Props) {
 
   const handleGlobalFilterChange = useCallback((filter: string) => {
     setGlobalFilter(filter)
-    loadData(0)
+    loadData(0, filter)
   }, [loadData])
 
   const createUser = async (e: React.FormEvent) => {

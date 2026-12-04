@@ -63,13 +63,13 @@ export default function BackupsDataTable({ initialBackups }: Props) {
   const [statusFilter, setStatusFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
 
-  const loadData = useCallback(async (page = 0) => {
+  const loadData = useCallback(async (page = 0, filter = globalFilter) => {
     setLoading(true)
     const params = new URLSearchParams({
       limit: String(pagination.pageSize),
       offset: String(page * pagination.pageSize),
     })
-    if (globalFilter) params.set('q', globalFilter)
+    if (filter) params.set('q', filter)
     if (statusFilter) params.set('status', statusFilter)
     if (typeFilter) params.set('type', typeFilter)
     // #3408: a failed refresh used to set backups=[], total=0 and render
@@ -97,7 +97,7 @@ export default function BackupsDataTable({ initialBackups }: Props) {
 
   const handleGlobalFilterChange = useCallback((filter: string) => {
     setGlobalFilter(filter)
-    loadData(0)
+    loadData(0, filter)
   }, [loadData])
 
   const runBackup = async () => {
