@@ -14,7 +14,7 @@ describe('contacts/[id] subroute id guards (#4270)', () => {
       const source = readFileSync(`app/api/tenant/contacts/[id]/${name}/route.ts`, 'utf-8');
       expect(source).toContain("from '@/lib/id'");
       expect(source).toMatch(/if \(!isEntityId\((id|contactId)\)\)/);
-      expect(source).toContain("{ error: 'Not found' }, { status: 404 }");
+      expect(source).toContain("apiFail('NOT_FOUND', 'Not found'), { status: 404 }");
     });
   }
 });

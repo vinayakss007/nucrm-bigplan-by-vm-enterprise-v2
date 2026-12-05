@@ -23,6 +23,7 @@ import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { isEntityId } from '@/lib/id';
+import { apiFail } from '@/lib/api/api-envelope';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { enforceFieldRead } from '@/lib/rbac/enforce';
 
@@ -34,7 +35,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     if (ctx instanceof NextResponse) return ctx;
 
     const { id } = await params;
-    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     const rows = await db
       .select({
