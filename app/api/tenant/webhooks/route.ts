@@ -53,8 +53,12 @@ export const GET = withApiRoute(async (req: NextRequest) => {
         url: sql<string>`${integrations.config}->>'url'`,
  
         events: sql<string[]>`${integrations.config}->'events'`,
-        delivered_count: sql<number>`(SELECT count(*)::int FROM ${webhookQueue} WHERE webhook_id = ${integrations.id} AND status = 'delivered')`,
-        failed_count: sql<number>`(SELECT count(*)::int FROM ${webhookQueue} WHERE webhook_id = ${integrations.id} AND status = 'failed')`
+        // Correlated subqueries reference `integrations.id` with a literal
+        // qualified name: drizzle renders `${integrations.id}` unqualified
+        // inside a `db.select`, where it would bind to `webhook_queue.id`,
+        // comparing random UUIDs against random UUIDs (counts always 0).
+        delivered_count: sql<number>`(SELECT count(*)::int FROM ${webhookQueue} WHERE webhook_id = integrations.id AND status = 'delivered')`,
+        failed_count: sql<number>`(SELECT count(*)::int FROM ${webhookQueue} WHERE webhook_id = integrations.id AND status = 'failed')`
       })
       .from(integrations)
       .where(and(...filters))
