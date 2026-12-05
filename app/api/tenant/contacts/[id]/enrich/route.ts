@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { isEntityId } from '@/lib/id';
 import { apiError } from '@/lib/api-error';
 import { requireAuth, requirePerm, can } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
@@ -35,6 +36,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
     if (deny) return deny;
 
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     // Fetch contact
     const [contact] = await db

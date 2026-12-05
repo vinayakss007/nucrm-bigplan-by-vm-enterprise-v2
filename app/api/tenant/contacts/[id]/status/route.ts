@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { isEntityId } from '@/lib/id';
 import { apiError } from '@/lib/api-error';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { updateContactSchema } from '@/lib/api/schemas';
@@ -29,6 +30,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     if (deny) return deny;
     
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const rawBody = await readJsonBody(request);
     const validated = validateBody(updateContactSchema, rawBody);
     if (validated instanceof NextResponse) return validated;

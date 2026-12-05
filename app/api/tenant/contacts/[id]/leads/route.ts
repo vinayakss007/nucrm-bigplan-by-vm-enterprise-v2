@@ -15,6 +15,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { isEntityId } from '@/lib/id';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { leads, leadOffers, users } from '@/drizzle/schema';
@@ -33,6 +34,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     if (ctx instanceof NextResponse) return ctx;
 
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const rows = await db
       .select({

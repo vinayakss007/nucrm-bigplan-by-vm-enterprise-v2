@@ -7,6 +7,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { NextRequest, NextResponse } from 'next/server';
+import { isEntityId } from '@/lib/id';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { updateContactSchema } from '@/lib/api/schemas';
 import { requireAuth, can } from '@/lib/auth/middleware';
@@ -32,6 +33,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     }
 
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const rawBody = await readJsonBody(request);
     const validated = validateBody(updateContactSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
@@ -155,6 +157,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     }
 
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     // The history of a record is read with the record's own rule (#3406). A
     // tombstoned contact is gone everywhere else in the app; its lifecycle
