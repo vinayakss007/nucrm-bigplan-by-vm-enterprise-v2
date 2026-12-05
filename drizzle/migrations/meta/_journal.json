@@ -1072,6 +1072,13 @@
       "when": 1793500500000,
       "tag": "0150_approval_pending_data",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1793500501000,
+      "tag": "0151_add_unindexed_fk_indexes",
+      "breakpoints": true
     }
   ]
 }

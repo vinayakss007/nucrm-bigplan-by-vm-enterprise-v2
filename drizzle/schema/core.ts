@@ -311,6 +311,8 @@ export const approvalRules = pgTable('approval_rules', {
   return {
     tenantIdx: utils.tenantIdx(table),
     entityIdx: index('idx_approval_rules_entity').on(table.tenantId, table.entityType),
+    // createdBy FK (users.id, ON DELETE SET NULL) needs a child index for joins + delete-set-null (#4266).
+    createdByIdx: index('approval_rules_created_by_fk_idx').on(table.createdBy),
     // A trashed rule must not keep its name reserved (0144 doctrine).
     uniqueName: uniqueIndex('idx_approval_rules_unique_live')
       .on(table.tenantId, table.name)

@@ -306,9 +306,10 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // made it 151; #2774's 0149 (replaces the churn placeholder function —
     // no tables or indexes, so only the migration count moves) made it 152;
     // #2597 A3's 0150 (pending_data on approval_requests, no new table/index)
-    // makes it 153.
+    // makes it 153; #4266's 0151 (FK-support indexes, no table/index parity change to partial-unique)
+    // makes it 154.
     expect(report.totals).toEqual({
-      migrations: 153,
+      migrations: 154,
       softTables: 205,
       uniqueOnSoft: 60,
       partial: 35,
