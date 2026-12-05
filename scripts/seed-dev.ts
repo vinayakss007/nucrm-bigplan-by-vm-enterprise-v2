@@ -1393,43 +1393,43 @@ async function main() {
       {
         id: IDS.invoices[0], tenantId: IDS.tenant, contactId: IDS.contacts[0], companyId: IDS.companies[0], dealId: IDS.deals[0],
         invoiceNumber: 'INV-2026-001', title: 'Onboarding Consulting — January', status: 'sent',
-        issueDate: pastDate(10), dueDate: futureDate(20), subtotal: '2500.00', taxAmount: '200.00', taxRate: '8.00',
+        issueDate: pastDate(10).toISOString().slice(0,10), dueDate: futureDate(20).toISOString().slice(0,10), subtotal: '2500.00', taxAmount: '200.00', taxRate: '8.00',
         totalAmount: '2700.00', balanceDue: '2700.00', amountPaid: '0.00', currency: 'USD',
         terms: 'Net 30', notes: 'Demo invoice.', createdBy: IDS.users.admin,
       },
       {
         id: IDS.invoices[1], tenantId: IDS.tenant, contactId: IDS.contacts[1], companyId: IDS.companies[1],
         invoiceNumber: 'INV-2026-002', title: 'Premium Support — Q4', status: 'paid',
-        issueDate: pastDate(40), dueDate: pastDate(10), paidAt: pastDate(5), sentAt: pastDate(40),
+        issueDate: pastDate(40).toISOString().slice(0,10), dueDate: pastDate(10).toISOString().slice(0,10), paidAt: pastDate(5), sentAt: pastDate(40),
         subtotal: '1200.00', totalAmount: '1200.00', amountPaid: '1200.00', balanceDue: '0.00', currency: 'USD',
         paymentMethod: 'bank_transfer', paymentReference: 'TXN-DEMO-4321', createdBy: IDS.users.admin,
       },
       {
         id: IDS.invoices[2], tenantId: IDS.tenant, contactId: IDS.contacts[2], companyId: IDS.companies[2],
         invoiceNumber: 'INV-2026-003', title: 'Custom Integration milestone', status: 'draft',
-        issueDate: pastDate(5), dueDate: futureDate(25), subtotal: '750.00', totalAmount: '750.00', balanceDue: '750.00', currency: 'USD',
+        issueDate: pastDate(5).toISOString().slice(0,10), dueDate: futureDate(25).toISOString().slice(0,10), subtotal: '750.00', totalAmount: '750.00', balanceDue: '750.00', currency: 'USD',
         createdBy: IDS.users.manager,
       },
     ]);
     logDone('invoices', 3);
 
     await db.insert(schema.invoiceLineItems).values([
-      { tenantId: IDS.tenant, invoiceId: IDS.invoices[0], serviceId: IDS.services[0], description: 'Onboarding consulting — 12 hours', itemType: 'service', quantity: '12', unitPrice: '180.00', total: '2160.00', sortOrder: 0 },
-      { tenantId: IDS.tenant, invoiceId: IDS.invoices[0], description: 'Workspace setup fee', itemType: 'fee', quantity: '1', unitPrice: '340.00', total: '340.00', sortOrder: 1 },
-      { tenantId: IDS.tenant, invoiceId: IDS.invoices[1], serviceId: IDS.services[1], description: 'Premium Support Plan', itemType: 'service', quantity: '1', unitPrice: '1200.00', total: '1200.00', sortOrder: 0 },
-      { tenantId: IDS.tenant, invoiceId: IDS.invoices[2], serviceId: IDS.services[2], description: 'Custom Integration milestone 1', itemType: 'service', quantity: '1', unitPrice: '750.00', total: '750.00', sortOrder: 0 },
+      { tenantId: IDS.tenant, invoiceId: IDS.invoices[0]!, serviceId: IDS.services[0], description: 'Onboarding consulting — 12 hours', itemType: 'service', quantity: '12', unitPrice: '180.00', total: '2160.00', sortOrder: 0 },
+      { tenantId: IDS.tenant, invoiceId: IDS.invoices[0]!, description: 'Workspace setup fee', itemType: 'fee', quantity: '1', unitPrice: '340.00', total: '340.00', sortOrder: 1 },
+      { tenantId: IDS.tenant, invoiceId: IDS.invoices[1]!, serviceId: IDS.services[1], description: 'Premium Support Plan', itemType: 'service', quantity: '1', unitPrice: '1200.00', total: '1200.00', sortOrder: 0 },
+      { tenantId: IDS.tenant, invoiceId: IDS.invoices[2]!, serviceId: IDS.services[2], description: 'Custom Integration milestone 1', itemType: 'service', quantity: '1', unitPrice: '750.00', total: '750.00', sortOrder: 0 },
     ]);
     logDone('invoice_line_items', 4);
 
     await db.insert(schema.contracts).values([
-      { id: IDS.contracts[0], tenantId: IDS.tenant, contactId: IDS.contacts[0], companyId: IDS.companies[0], title: 'Master Service Agreement', contractNumber: 'CTR-2026-001', contractType: 'master_service', status: 'active', startDate: pastDate(30), endDate: futureDate(335), signedAt: pastDate(30), totalValue: '24000.00', billingFrequency: 'annual', terms: 'Standard MSA terms apply.', createdBy: IDS.users.admin },
-      { id: IDS.contracts[1], tenantId: IDS.tenant, contactId: IDS.contacts[1], companyId: IDS.companies[1], title: 'Mutual Non-Disclosure Agreement', contractNumber: 'CTR-2026-002', contractType: 'nda', status: 'active', startDate: pastDate(10), endDate: futureDate(355), signedAt: pastDate(10), totalValue: '0.00', terms: 'Mutual confidentiality.', createdBy: IDS.users.admin },
+      { id: IDS.contracts[0], tenantId: IDS.tenant, contactId: IDS.contacts[0], companyId: IDS.companies[0], title: 'Master Service Agreement', contractNumber: 'CTR-2026-001', contractType: 'master_service', status: 'active', startDate: pastDate(30).toISOString().slice(0,10), endDate: futureDate(335).toISOString().slice(0,10), signedAt: pastDate(30), totalValue: '24000.00', billingFrequency: 'annual', terms: 'Standard MSA terms apply.', createdBy: IDS.users.admin },
+      { id: IDS.contracts[1], tenantId: IDS.tenant, contactId: IDS.contacts[1], companyId: IDS.companies[1], title: 'Mutual Non-Disclosure Agreement', contractNumber: 'CTR-2026-002', contractType: 'nda', status: 'active', startDate: pastDate(10).toISOString().slice(0,10), endDate: futureDate(355).toISOString().slice(0,10), signedAt: pastDate(10), totalValue: '0.00', terms: 'Mutual confidentiality.', createdBy: IDS.users.admin },
     ]);
     logDone('contracts', 2);
 
     await db.insert(schema.projects).values([
-      { id: IDS.projects[0], tenantId: IDS.tenant, name: 'Customer Onboarding Q1', description: 'Bring new accounts to value.', status: 'active', startDate: pastDate(15), endDate: futureDate(45), ownerId: IDS.users.admin, createdBy: IDS.users.admin },
-      { id: IDS.projects[1], tenantId: IDS.tenant, name: 'CRM Data Cleanup', description: 'Dedupe contacts and standardize fields.', status: 'completed', startDate: pastDate(60), endDate: pastDate(10), ownerId: IDS.users.manager, createdBy: IDS.users.manager },
+      { id: IDS.projects[0], tenantId: IDS.tenant, name: 'Customer Onboarding Q1', description: 'Bring new accounts to value.', status: 'active', startDate: pastDate(15).toISOString().slice(0,10), endDate: futureDate(45).toISOString().slice(0,10), ownerId: IDS.users.admin, createdBy: IDS.users.admin },
+      { id: IDS.projects[1], tenantId: IDS.tenant, name: 'CRM Data Cleanup', description: 'Dedupe contacts and standardize fields.', status: 'completed', startDate: pastDate(60).toISOString().slice(0,10), endDate: pastDate(10).toISOString().slice(0,10), ownerId: IDS.users.manager, createdBy: IDS.users.manager },
     ]);
     logDone('projects', 2);
 
