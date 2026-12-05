@@ -22,6 +22,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { isEntityId } from '@/lib/id';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { enforceFieldRead } from '@/lib/rbac/enforce';
 
@@ -33,6 +34,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     if (ctx instanceof NextResponse) return ctx;
 
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     const rows = await db
       .select({

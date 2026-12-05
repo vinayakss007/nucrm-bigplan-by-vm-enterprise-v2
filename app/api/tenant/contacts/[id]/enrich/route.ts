@@ -11,6 +11,7 @@ import { contacts } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { isEntityId } from '@/lib/id';
 
 /**
  * POST /api/tenant/contacts/:id/enrich
@@ -35,6 +36,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
     if (deny) return deny;
 
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     // Fetch contact
     const [contact] = await db
