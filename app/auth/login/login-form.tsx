@@ -34,6 +34,10 @@ export default function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
+  // #4205: the login API can answer 200 with requires_2fa and NO session cookie.
+  // Hold the challenge until a code has been verified; never navigate early.
+  const [twoFactorEmail, setTwoFactorEmail] = useState<string | null>(null);
+  const [totp, setTotp] = useState('');
   const searchParams = useSearchParams();
   const { errors, touched, validate, touch, validateAll } = useFormValidation(validationRules);
 
@@ -65,7 +69,7 @@ export default function LoginForm() {
 
     // #3408: the canonical client distinguishes a refused login (server's
     // message) from a network failure, so neither is reported as a success.
-    const result = await fetchJsonSafe<{ error?: string }>('/api/auth/login', {
+    const result = await fetchJsonSafe<{ requires_2fa?: boolean; email?: string; error?: string }>('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -73,6 +77,16 @@ export default function LoginForm() {
     });
 
     if (result.status === 'ok') {
+      // A successful *credential* check is not a session. The API returns
+      // `{ requires_2fa: true, email }` with no Set-Cookie until the code
+      // is verified, so keep the user on this page.
+      if (result.data?.requires_2fa) {
+        setTwoFactorEmail(result.data.email ?? email);
+        setTotp('');
+        setError('');
+        setLoading(false);
+        return;
+      }
       if (rememberMe) {
         localStorage.setItem('nucrm_remember', JSON.stringify({ email }));
       } else {
@@ -94,6 +108,40 @@ export default function LoginForm() {
       );
       setLoading(false);
     }
+  }
+
+  async function handleTwoFactor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = totp.trim();
+    if (!/^\d{6}$/.test(code)) {
+      setError('Enter the 6-digit code from your authenticator app.');
+      return;
+    }
+    setLoading(true);
+    setError('');
+    // #4205: the same endpoint verifies a TOTP or backup code and only then
+    // establishes the session. A 401 here keeps the challenge visible.
+    const result = await fetchJsonSafe<{ requires_2fa?: boolean; error?: string }>('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        email: twoFactorEmail,
+        password,
+        totp_token: code,
+        remember_me: rememberMe,
+      }),
+    });
+    if (result.status === 'ok' && !result.data?.requires_2fa) {
+      track('login', { method: 'totp' });
+      toast.success('Welcome back!');
+      setTimeout(() => { window.location.href = '/tenant/dashboard'; }, 800);
+      return;
+    }
+    setError(result.status === 'aborted' ? 'Connection error. Please try again.'
+      : result.message || result.data?.error || 'Invalid verification code');
+    setTotp('');
+    setLoading(false);
   }
 
   return (
@@ -165,6 +213,41 @@ export default function LoginForm() {
                 <p className="text-sm font-medium text-red-700">{error}</p>
               </div>
             )}
+            <form noValidate onSubmit={handleLogin} className="space-y-5">
+            {twoFactorEmail ? (
+              <form noValidate onSubmit={handleTwoFactor} className="space-y-5">
+                <p className="text-sm text-slate-600">
+                  Enter the 6-digit code for <span className="font-semibold text-slate-900">{twoFactorEmail}</span>.
+                  You can also use a backup code.
+                </p>
+                <input
+                  name="totp_token"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]*"
+                  maxLength={6}
+                  placeholder="000000"
+                  aria-label="Two-factor verification code"
+                  value={totp}
+                  onChange={(e) => setTotp(e.target.value)}
+                  className="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-sm font-medium tracking-widest focus:outline-none focus:ring-2 focus:ring-violet-500/20 min-h-[44px]"
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 disabled:opacity-50 transition-all flex items-center justify-center gap-2.5 min-h-[44px]"
+                >
+                  {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Verifying...</> : 'Verify and sign in'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setTwoFactorEmail(null); setTotp(''); setError(''); }}
+                  className="w-full py-2 text-sm font-medium text-violet-600 hover:text-violet-700"
+                >
+                  Back to sign in
+                </button>
+              </form>
+            ) : (
             <form noValidate onSubmit={handleLogin} className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">Email address</label>
@@ -261,6 +344,7 @@ export default function LoginForm() {
                 )}
               </button>
             </form>
+            )}
             <div className="mt-8 pt-6 border-t border-slate-100">
               <p className="text-center text-sm text-slate-500">
                 Don&apos;t have an account?{' '}
