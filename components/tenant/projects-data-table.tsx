@@ -429,6 +429,7 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
         globalFilter={globalFilter}
         onGlobalFilterChange={handleGlobalFilterChange}
         manualPagination
+        virtualize
         pageIndex={pagination.pageIndex}
         onPaginationChange={handlePaginationChange}
         searchPlaceholder="Search projects..."

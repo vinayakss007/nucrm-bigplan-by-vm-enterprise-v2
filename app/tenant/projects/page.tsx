@@ -39,7 +39,8 @@ export default async function ProjectsPage() {
       eq(projects.tenantId, ctx.tenantId),
       isNull(projects.deletedAt),
     ))
-    .orderBy(desc(projects.createdAt)),
+    .orderBy(desc(projects.createdAt))
+    .limit(20),
 
     db
       .select({
