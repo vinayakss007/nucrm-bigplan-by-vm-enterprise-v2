@@ -338,6 +338,11 @@ async function main() {
       'quote_line_items', 'quotes', 'products',
       'automation_runs', 'automations',
       'sequence_steps', 'sequence_enrollments', 'sequences',
+      // #4302: webhooks live in `integrations` (type='webhook') and their
+      // deliveries in `webhook_queue`; the legacy `webhooks` /
+      // `webhook_deliveries` pair is still cleaned so a re-run removes the
+      // rows the old seed wrote.
+      'webhook_queue', 'integrations',
       'webhook_deliveries', 'webhooks',
       'api_key_usage', 'api_keys',
       'ticket_replies', 'support_tickets',
@@ -1168,41 +1173,68 @@ async function main() {
     // database never accepted.
     seededApiKey = apiKeyRaw;
 
-    await db.insert(schema.webhooks).values([
+    // #4302: webhooks are `integrations` rows with type='webhook' — the table
+    // every webhook API route and lib/webhooks.ts reads. The old seed wrote the
+    // standalone `webhooks` table, which no CRUD path uses, so the settings page
+    // showed "no webhooks" on a freshly seeded workspace while the database held
+    // two. Deliveries likewise go to `webhook_queue`, the queue the delivery log
+    // and retry endpoint read.
+    await db.insert(schema.integrations).values([
       {
         id: IDS.webhooks.wh1,
         tenantId: IDS.tenant,
+        userId: IDS.users.admin,
+        type: 'webhook',
         name: 'Deal Events Webhook',
-        url: 'https://example.com/webhooks/deals',
-        events: ['deal.created', 'deal.updated', 'deal.won', 'deal.lost'],
-        secret: process.env.WEBHOOK_SECRET_1 || `whsec_dev_${crypto.randomUUID()}`,
+        config: {
+          url: 'https://example.com/webhooks/deals',
+          events: ['deal.created', 'deal.updated', 'deal.won', 'deal.lost'],
+          secret: process.env.WEBHOOK_SECRET_1 || `whsec_dev_${crypto.randomUUID()}`,
+        },
         isActive: true,
       },
       {
         id: IDS.webhooks.wh2,
         tenantId: IDS.tenant,
+        userId: IDS.users.admin,
+        type: 'webhook',
         name: 'Contact Events Webhook',
-        url: 'https://example.com/webhooks/contacts',
-        events: ['contact.created', 'contact.updated'],
-        secret: process.env.WEBHOOK_SECRET_2 || `whsec_dev_${crypto.randomUUID()}`,
+        config: {
+          url: 'https://example.com/webhooks/contacts',
+          events: ['contact.created', 'contact.updated'],
+          secret: process.env.WEBHOOK_SECRET_2 || `whsec_dev_${crypto.randomUUID()}`,
+        },
         isActive: true,
       },
     ]);
-    logDone('webhooks', 2);
+    logDone('integrations (webhooks)', 2);
 
-    const deliveriesValues = Array.from({ length: 6 }, (_, i) => ({
-      tenantId: IDS.tenant,
-      webhookId: i < 4 ? IDS.webhooks.wh1 : IDS.webhooks.wh2,
-      eventType: i < 4 ? 'deal.updated' : 'contact.created',
-      payload: { event: i < 4 ? 'deal.updated' : 'contact.created', data: { id: `entity-${i}` } },
-      responseStatus: i === 3 ? 500 : 200,
-      responseBody: i === 3 ? 'Internal Server Error' : '{"ok":true}',
-      durationMs: 100 + i * 30,
-      status: i === 3 ? 'failed' : 'success',
-    }));
+    const deliveriesValues = Array.from({ length: 6 }, (_, i) => {
+      const failed = i === 3 || i === 5;
+      const event = i < 4 ? 'deal.updated' : 'contact.created';
+      const url = i < 4
+        ? 'https://example.com/webhooks/deals'
+        : 'https://example.com/webhooks/contacts';
+      return {
+        tenantId: IDS.tenant,
+        webhookId: i < 4 ? IDS.webhooks.wh1 : IDS.webhooks.wh2,
+        url,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        payload: { event, data: { id: `entity-${i}` } },
+        status: failed ? 'failed' : 'delivered',
+        attempt: failed ? 2 : 0,
+        maxRetries: 3,
+        responseStatus: failed ? 500 : 200,
+        responseBody: failed ? 'Internal Server Error' : '{"ok":true}',
+        errorMessage: failed ? 'Target returned HTTP 500' : null,
+        deliveredAt: failed ? null : pastDate(i + 1),
+        failedAt: failed ? pastDate(i) : null,
+      };
+    });
 
-    await db.insert(schema.webhookDeliveries).values(deliveriesValues);
-    logDone('webhook_deliveries', 6);
+    await db.insert(schema.webhookQueue).values(deliveriesValues);
+    logDone('webhook_queue', 6);
 
     // ========================================================================
     // NOTIFICATIONS (12)

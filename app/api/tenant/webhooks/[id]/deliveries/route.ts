@@ -8,8 +8,8 @@ import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { webhookQueue } from '@/drizzle/schema/support';
-import { webhooks } from '@/drizzle/schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { integrations } from '@/drizzle/schema';
+import { eq, and, desc, sql, isNull } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
  
@@ -32,8 +32,18 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
         created_at: webhookQueue.createdAt
       })
       .from(webhookQueue)
-      .innerJoin(webhooks, eq(webhooks.id, webhookQueue.webhookId))
-      .where(and(eq(webhookQueue.webhookId, id), eq(webhooks.tenantId, ctx.tenantId)))
+      // #4302: webhook_queue.webhook_id references integrations(id) (the rows
+      // WHERE type='webhook'), not the legacy `webhooks` table. Joining
+      // `webhooks` here meant the inner join matched nothing, so a webhook with
+      // deliveries always showed an empty log.
+      .innerJoin(integrations, eq(integrations.id, webhookQueue.webhookId))
+      .where(and(
+        eq(webhookQueue.webhookId, id),
+        eq(webhookQueue.tenantId, ctx.tenantId),
+        eq(integrations.type, 'webhook'),
+        eq(integrations.tenantId, ctx.tenantId),
+        isNull(integrations.deletedAt),
+      ))
       .orderBy(desc(webhookQueue.createdAt))
       .limit(50);
 
