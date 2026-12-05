@@ -20,13 +20,17 @@ export function Faq({ items }: { items: readonly { q: string; a: string }[] }) {
     <div className="mx-auto max-w-3xl divide-y divide-white/[0.07] overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.02]">
       {items.map((item, i) => {
         const isOpen = open === i;
+        const triggerId = `faq-trigger-${i}`;
+        const panelId = `faq-panel-${i}`;
         return (
           <div key={item.q}>
             <h3>
               <button
                 type="button"
+                id={triggerId}
                 onClick={() => setOpen(isOpen ? null : i)}
                 aria-expanded={isOpen}
+                aria-controls={panelId}
                 className="flex w-full items-center justify-between gap-5 px-5 py-5 text-left transition-colors hover:bg-white/[0.025] sm:px-7"
               >
                 <span className="mk-h4 text-white">{item.q}</span>
@@ -40,6 +44,11 @@ export function Faq({ items }: { items: readonly { q: string; a: string }[] }) {
               </button>
             </h3>
             <div
+              id={panelId}
+              role="region"
+              aria-labelledby={triggerId}
+              aria-hidden={!isOpen}
+              inert={!isOpen}
               className="grid transition-all duration-400 ease-out"
               style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}
             >

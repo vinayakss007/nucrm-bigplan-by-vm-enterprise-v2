@@ -29,6 +29,7 @@ export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileGroup, setMobileGroup] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathname = usePathname();
 
@@ -50,7 +51,14 @@ export function SiteHeader() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(null);
-        setMobile(false);
+        setMobile((wasOpen) => {
+          if (wasOpen) {
+            setMobileGroup(null);
+            // Return focus to the trigger after Escape closes the mobile menu.
+            mobileTriggerRef.current?.focus();
+          }
+          return false;
+        });
       }
     };
     const onClick = (e: MouseEvent) => {
@@ -143,8 +151,10 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => setMobile((v) => !v)}
+            ref={mobileTriggerRef}
             aria-label={mobile ? 'Close menu' : 'Open menu'}
             aria-expanded={mobile}
+            aria-controls="mobile-nav"
             className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.1] text-slate-300 lg:hidden"
           >
             <Icon name={mobile ? 'X' : 'Menu'} className="h-4 w-4" />
@@ -164,6 +174,7 @@ export function SiteHeader() {
             }`}
             onMouseEnter={() => hoverOpen(group.label)}
             aria-hidden={!on}
+            inert={!on}
           >
             <div className="mk-glass mt-2 w-full max-w-[1100px] overflow-hidden rounded-2xl border border-white/[0.1] shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]">
               <div className={`grid gap-0 ${group.feature ? 'lg:grid-cols-[1fr_1fr_1fr_0.9fr]' : 'lg:grid-cols-3'}`}>
@@ -219,6 +230,9 @@ export function SiteHeader() {
 
       {/* mobile drawer */}
       <div
+        id="mobile-nav"
+        aria-hidden={!mobile}
+        inert={!mobile}
         className={`overflow-hidden border-t border-white/[0.07] transition-[max-height] duration-400 lg:hidden ${
           mobile ? 'max-h-[calc(100vh-64px)]' : 'max-h-0'
         }`}
@@ -244,12 +258,13 @@ export function SiteHeader() {
                   type="button"
                   onClick={() => setMobileGroup(on ? null : group.label)}
                   aria-expanded={on}
+                  aria-controls={`mobile-group-${group.label}`}
                   className="flex min-h-[48px] w-full items-center justify-between text-[15px] font-semibold text-slate-200"
                 >
                   {group.label}
                   <Icon name="ChevronDown" className={`h-4 w-4 text-slate-500 transition-transform ${on ? 'rotate-180' : ''}`} />
                 </button>
-                <div className="grid transition-[grid-template-rows] duration-300" style={{ gridTemplateRows: on ? '1fr' : '0fr' }}>
+                <div id={`mobile-group-${group.label}`} aria-hidden={!on} inert={!on} className="grid transition-[grid-template-rows] duration-300" style={{ gridTemplateRows: on ? '1fr' : '0fr' }}>
                   <div className="overflow-hidden">
                     <div className="pb-3">
                       {group.columns?.map((col) => (
