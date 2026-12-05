@@ -46,6 +46,24 @@ export function apiError(err: unknown, message = 'Internal server error', status
   // wrapper, so the two paths cannot disagree. Computed before the log line so
   // that reports the status actually returned, not the caller's hardcoded 500.
   const dbClientError = clientErrorFromDbCode(err, currentHttpMethod() ?? 'POST');
+  // ——— NEW: determine the effective response status BEFORE the log line ———
+  // The three client-error classes (InvalidJsonBodyError, ConcurrencyError,
+  // InvalidExpectedUpdatedAtError) return 400/409 but were previously logged at
+  // 500 because the log used the caller's hardcoded default `status`. Compute
+  // the real status now so the log line matches the HTTP response.
+  let effectiveStatus: number;
+  if (err instanceof InvalidJsonBodyError) {
+    effectiveStatus = 400;
+  } else if (err instanceof ConcurrencyError) {
+    effectiveStatus = 409;
+  } else if (err instanceof InvalidExpectedUpdatedAtError) {
+    effectiveStatus = 400;
+  } else if (dbClientError) {
+    effectiveStatus = dbClientError.status;
+  } else {
+    effectiveStatus = status;
+  }
+  // ————————————————————————————————————————————————————————————————
 
   // A query the database refused (drizzle `Failed query: …` or a raw pg error
   // with a SQLSTATE). Its diagnostics — SQLSTATE + constraint — belong in the
@@ -64,13 +82,7 @@ export function apiError(err: unknown, message = 'Internal server error', status
     : undefined;
   // #4270 / #4287: log the status the caller will actually receive, not the
   // hardcoded `status` argument. The client-error branches below return 400/409
-  // but used to be recorded as error-level status:500, making ordinary caller
-  // mistakes look like paged server faults.
-  const clientStatus = err instanceof InvalidJsonBodyError ? 400
-    : err instanceof ConcurrencyError ? err.statusCode
-      : err instanceof InvalidExpectedUpdatedAtError ? err.statusCode
-        : dbClientError?.status;
-  const effectiveStatus = clientStatus ?? status;
+
   const logApiError = effectiveStatus < 500 ? logger.warn : logger.error;
   logApiError('[api]', {
     status: effectiveStatus,
