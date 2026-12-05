@@ -67,13 +67,13 @@ export default function TenantsDataTable({ initialTenants }: Props) {
   const [globalFilter, setGlobalFilter] = useState('')
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 })
 
-  const loadData = useCallback(async (page = 0) => {
+  const loadData = useCallback(async (page = 0, filter = globalFilter, pageSize = pagination.pageSize) => {
     setLoading(true)
     const params = new URLSearchParams({
-      limit: String(pagination.pageSize),
-      offset: String(page * pagination.pageSize),
+      limit: String(pageSize),
+      offset: String(page * pageSize),
     })
-    if (globalFilter) params.set('q', globalFilter)
+    if (filter) params.set('q', filter)
     // #3408: a failed refresh used to set tenants=[], total=0 and render
     // "No tenants found" — an outage indistinguishable from an empty platform.
     const result = await fetchJsonSafe<{ data?: typeof tenants; total?: number }>('/api/superadmin/tenants?' + params)
@@ -89,11 +89,14 @@ export default function TenantsDataTable({ initialTenants }: Props) {
 
   const handlePageSizeChange = useCallback((size: number) => {
     setPagination(prev => ({ ...prev, pageSize: size, pageIndex: 0 }))
-  }, [])
+    // pageSize changes alter the request; reload page 0 with the new size
+    // (setPagination is async and `loadData` would otherwise read the old size).
+    loadData(0, globalFilter, size)
+  }, [loadData, globalFilter])
 
   const handleGlobalFilterChange = useCallback((filter: string) => {
     setGlobalFilter(filter)
-    loadData(0)
+    loadData(0, filter)
   }, [loadData])
 
   const impersonate = async (tenantId: string, tenantName: string) => {

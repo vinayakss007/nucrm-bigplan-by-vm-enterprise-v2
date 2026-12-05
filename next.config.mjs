@@ -30,6 +30,12 @@ let nextConfig = {
   devIndicators: { buildActivity: false },
   cacheMaxMemorySize: 50 * 1024 * 1024,
   experimental: {
+    // Client Router Cache: keep prefetched segments for 30s on dynamic routes
+    // (Next 16 default staleTimes.dynamic=0 makes every hover re-prefetch and
+    // every navigation a fresh server render). Marketing pages prefetch far
+    // less since site-header/site-footer set prefetch={false}, but anything
+    // that does prefetch shouldn't immediately expire.
+    staleTimes: { dynamic: 30, static: 300 },
     optimizePackageImports: ['lucide-react', '@radix-ui/react-*', '@dnd-kit/core', '@dnd-kit/sortable', 'recharts', 'date-fns', '@tanstack/react-table', '@tanstack/react-query'],
     // SLIM_BUILD=1 (scripts/start-slim.sh --build): cap build workers to one so
     // `next build` stays under ~1.5GB on 2-CPU / low-RAM boxes. Slower, but it

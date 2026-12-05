@@ -101,7 +101,7 @@ const factsSql = `
   select n.nspname as schema,
          c.relname as table,
          coalesce(s.n_live_tup, 0)::int as "liveTuples",
-         count(p.polname)::int as policies,
+         count(p.policyname)::int as policies,
          bool_or(coalesce(p.qual, '') || coalesce(p.with_check, '') like '%is_super_admin%') as "hasSuperadminClause",
          bool_or(c.relforcerowsecurity) as "enforcedForOwner"
     from pg_class c

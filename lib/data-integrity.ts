@@ -72,24 +72,10 @@ export interface TenantBoundaryResult {
   checkedAt: string;
 }
 
-export interface AuditChainEntry {
-  id: string;
-  previousHash: string | null;
-  currentHash: string;
-  gapDetected: boolean;
-  tamperingSuspected: boolean;
-}
+// Audit-chain verification lives in its own module to stay under the file-size guard.
+export { verifyAuditChainIntegrity } from './data-integrity-audit-chain';
+export type { AuditChainEntry, AuditChainResult } from './data-integrity-audit-chain';
 
-export interface AuditChainResult {
-  totalRecords: number;
-  checkedRecords: number;
-  gaps: AuditChainEntry[];
-  tamperingDetected: boolean;
-  /** Why the chain could not be walked, if it could not be. */
-  errors: string[];
-  clean: boolean;
-  checkedAt: string;
-}
 
 // -------------------------------------------------------------------
 // Referential Integrity
@@ -242,9 +228,32 @@ export async function verifyTenantBoundaries(
       const tgtTable = validateIdentifier(check.foreignTable, 'table');
       const tgtColumn = validateIdentifier(check.foreignColumn, 'column');
       const targetColName = validateIdentifier(targetCol, 'column');
-      // raw-sql-guard: begin allow — the four consts immediately above (#2528)
+      // #4248: tenant-scoped junction tables (e.g. entity_tags) are keyed by a
+      // composite/natural key and have no `id` column. Discover the real primary
+      // key so the boundary check can name a row; fall back to ctid for the
+      // rare table with no single-column PK.
+      const bareTable = srcTable.includes('.') ? (srcTable.split('.').pop() ?? srcTable) : srcTable;
+      const pk = await pool.query<{ column_name: string }>(
+        `SELECT kcu.column_name
+           FROM information_schema.table_constraints tc
+           JOIN information_schema.key_column_usage kcu
+             ON kcu.constraint_name = tc.constraint_name
+            AND kcu.constraint_schema = tc.constraint_schema
+            AND kcu.table_name = tc.table_name
+          WHERE tc.constraint_type = 'PRIMARY KEY'
+            AND tc.table_schema = 'public'
+            AND tc.table_name = $1
+          ORDER BY kcu.ordinal_position
+          LIMIT 1`,
+        [bareTable],
+      );
+      const pkColumn = pk.rows[0]?.column_name;
+      const recordIdExpr = pkColumn
+        ? `s."${validateIdentifier(pkColumn, 'column')}"::text`
+        : 's.ctid::text';
+      // raw-sql-guard: begin allow — the validated identifiers above (#2528, #4248)
       const query = `
-        SELECT DISTINCT s.id::text AS record_id, s.tenant_id::text AS source_tenant
+        SELECT DISTINCT ${recordIdExpr} AS record_id, s.tenant_id::text AS source_tenant
         FROM "${srcTable}" s
         INNER JOIN "${tgtTable}" t ON s."${tgtColumn}" = t."${targetColName}"
         WHERE s.tenant_id IS NOT NULL
@@ -284,105 +293,6 @@ export async function verifyTenantBoundaries(
   };
 }
 
-// -------------------------------------------------------------------
-// Audit Chain Integrity
-// -------------------------------------------------------------------
-
-/**
- * Walk the audit log table and verify the hash chain is contiguous.
- * Looks for gaps (missing sequence) and tampered records (hash mismatch).
- *
- * Assumes the audit table has: id, previous_hash, hash, created_at
- */
-export async function verifyAuditChainIntegrity(
-  options: { tableName?: string; limit?: number } = {}
-): Promise<AuditChainResult> {
-  const pool: Pool = getPool();
-  const { tableName: rawTableName = 'audit_logs', limit = 1000 } = options;
-  // #2528: quoted into two raw `FROM "${tableName}"` statements below, and the catch
-  // at the bottom of this function would otherwise fold the injected text into a
-  // reported message — so this runs before the try, and fails loud.
-  const tableName = validateIdentifier(rawTableName, 'table');
-
-  const gaps: AuditChainEntry[] = [];
-  let totalRecords = 0;
-  let checkedRecords = 0;
-  let tamperingDetected = false;
-
-  try {
-    // Get total count
-    const countResult = await pool.query(`SELECT COUNT(*)::int AS total FROM "${tableName}"`); // raw-sql-guard: allow — tableName validated by validateIdentifier above (#2528)
-    totalRecords = countResult.rows[0]?.total ?? 0;
-
-    // Fetch the chain ordered by creation
-    // raw-sql-guard: begin allow — same validated tableName; a `//` cannot sit inside this template (#2528)
-    const rows = await pool.query(
-      `SELECT id::text, previous_hash, hash, created_at
-       FROM "${tableName}"
-       ORDER BY created_at ASC, id ASC
-       LIMIT $1`,
-      [limit]
-    );
-    // raw-sql-guard: end allow
-
-    let previousHash: string | null = null;
-    let isFirstRecord = true;
-
-    for (const row of rows.rows as Array<{ id: string; previous_hash: string | null; hash: string | null }>) {
-      checkedRecords++;
-      const backPointer: string | null = row.previous_hash ?? null;
-      const entry: AuditChainEntry = {
-        id: String(row.id),
-        previousHash: backPointer,
-        currentHash: row.hash ?? '',
-        gapDetected: false,
-        tamperingSuspected: false,
-      };
-
-      // Only the first record may have a null back-pointer. For every record
-      // after it, previous_hash must equal the preceding record's hash —
-      // INCLUDING when it is null. Skipping the null case (`if (backPointer &&
-      // ...)`) would miss the most likely tampering signature there is:
-      // deleting an entry and re-linking, or splicing in a forged head, both
-      // leave a null back-pointer on a record that is not the first.
-      if (!isFirstRecord && backPointer !== previousHash) {
-        entry.gapDetected = true;
-        entry.tamperingSuspected = true;
-        tamperingDetected = true;
-        gaps.push(entry);
-      }
-
-      previousHash = row.hash ?? null;
-      isFirstRecord = false;
-    }
-  } catch (err) {
-    // The chain could not be walked. Previously this returned clean: true,
-    // which reported an unverifiable audit log as a healthy one - a connection
-    // failure and an intact chain were indistinguishable.
-    return {
-      totalRecords: 0,
-      checkedRecords: 0,
-      gaps: [],
-      tamperingDetected: false,
-      errors: [
-        `Could not walk the audit chain in "${tableName}": ` +
-          (err instanceof Error ? err.message : String(err)),
-      ],
-      clean: false,
-      checkedAt: new Date().toISOString(),
-    };
-  }
-
-  return {
-    totalRecords,
-    checkedRecords,
-    gaps,
-    tamperingDetected,
-    errors: [],
-    clean: gaps.length === 0,
-    checkedAt: new Date().toISOString(),
-  };
-}
 
 // -------------------------------------------------------------------
 // Discovery helpers

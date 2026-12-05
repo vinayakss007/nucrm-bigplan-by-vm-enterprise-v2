@@ -357,6 +357,7 @@ export default function SignupPage() {
                   <input
                     id="terms"
                     type="checkbox"
+                    required
                     checked={agreedToTerms}
                     onChange={(e) => setAgreedToTerms(e.target.checked)}
                     className="w-5 h-5 rounded-md border-2 border-slate-300 text-violet-600 focus:ring-violet-500 focus:ring-offset-0 cursor-pointer transition-colors"

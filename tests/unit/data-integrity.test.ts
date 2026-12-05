@@ -11,10 +11,15 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ query: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  query: vi.fn(),
+  connect: vi.fn(),
+  clientQuery: vi.fn(),
+  release: vi.fn(),
+}));
 
 vi.mock('@/lib/db/pool', () => ({
-  getPool: () => ({ query: mocks.query }),
+  getPool: () => ({ query: mocks.query, connect: mocks.connect }),
 }));
 
 import {
@@ -185,9 +190,18 @@ describe('verifyTenantBoundaries', () => {
     foreignTable: 'contacts',
   };
 
-  it('reports clean when no row references another tenant', async () => {
-    mocks.query.mockResolvedValue({ rows: [] });
+  // #4248: each check now issues a primary-key lookup before the boundary
+  // query. Give the mock a default that answers both shapes sensibly.
+  beforeEach(() => {
+    mocks.query.mockImplementation(async (sql: unknown) => {
+      if (typeof sql === 'string' && sql.includes('information_schema.table_constraints')) {
+        return { rows: [{ column_name: 'id' }] };
+      }
+      return { rows: [] };
+    });
+  });
 
+  it('reports clean when no row references another tenant', async () => {
     const result = await verifyTenantBoundaries([check]);
 
     expect(result.clean).toBe(true);
@@ -195,9 +209,7 @@ describe('verifyTenantBoundaries', () => {
   });
 
   it('flags cross-tenant references as a violation', async () => {
-    mocks.query.mockResolvedValue({
-      rows: [{ record_id: 't-1', source_tenant: 'tenant-a' }],
-    });
+    mocks.query.mockResolvedValue({ rows: [{ record_id: 't-1', source_tenant: 'tenant-a' }] });
 
     const result = await verifyTenantBoundaries([check]);
 
@@ -212,40 +224,66 @@ describe('verifyTenantBoundaries', () => {
   });
 
   it('compares tenant_id on both sides of the join', async () => {
-    mocks.query.mockResolvedValue({ rows: [] });
-
     await verifyTenantBoundaries([check]);
 
-    const sqlText = mocks.query.mock.calls[0]![0] as string;
+    const sqlText = mocks.query.mock.calls[1]![0] as string;
     expect(sqlText).toContain('s.tenant_id != t.tenant_id');
-    // A NULL on either side is not evidence of a leak, so both are excluded.
     expect(sqlText).toContain('s.tenant_id IS NOT NULL');
     expect(sqlText).toContain('t.tenant_id IS NOT NULL');
   });
 
-  it('defaults the foreign target column to id and honours an override', async () => {
-    mocks.query.mockResolvedValue({ rows: [] });
+  it('uses the discovered primary key, not a hardcoded id (#4248)', async () => {
+    mocks.query.mockImplementation(async (sql: unknown) => {
+      if (typeof sql === 'string' && sql.includes('information_schema.table_constraints')) {
+        return { rows: [{ column_name: 'tag_id' }] };
+      }
+      return { rows: [] };
+    });
 
+    await verifyTenantBoundaries([{ table: 'entity_tags', foreignColumn: 'tag_id', foreignTable: 'tags' }]);
+
+    const sqlText = mocks.query.mock.calls[1]![0] as string;
+    expect(sqlText).toContain('s."tag_id"::text AS record_id');
+    expect(sqlText).not.toContain('s.id::text');
+  });
+
+  it('falls back to ctid when the source table has no single-column primary key (#4248)', async () => {
+    mocks.query.mockImplementation(async (sql: unknown) => {
+      if (typeof sql === 'string' && sql.includes('information_schema.table_constraints')) {
+        return { rows: [] };
+      }
+      return { rows: [] };
+    });
+
+    const result = await verifyTenantBoundaries([{ table: 'entity_tags', foreignColumn: 'tag_id', foreignTable: 'tags' }]);
+
+    expect(result.clean).toBe(true);
+    expect(mocks.query.mock.calls[1]![0]).toContain('s.ctid::text AS record_id');
+  });
+
+  it('defaults the foreign target column to id and honours an override', async () => {
     await verifyTenantBoundaries([check]);
-    expect(mocks.query.mock.calls[0]![0]).toContain('t."id"');
+    expect(mocks.query.mock.calls[1]![0]).toContain('t."id"');
 
     mocks.query.mockClear();
     await verifyTenantBoundaries([{ ...check, foreignTargetColumn: 'contact_uuid' }]);
-    expect(mocks.query.mock.calls[0]![0]).toContain('t."contact_uuid"');
+    expect(mocks.query.mock.calls[1]![0]).toContain('t."contact_uuid"');
   });
 
   it('passes the sample size as a bound parameter', async () => {
-    mocks.query.mockResolvedValue({ rows: [] });
-
     await verifyTenantBoundaries([check], { sampleSize: 5 });
 
-    expect(mocks.query.mock.calls[0]![1]).toEqual([5]);
+    expect(mocks.query.mock.calls[1]![1]).toEqual([5]);
   });
 
   it('skips an unqueryable table and keeps checking the rest', async () => {
-    mocks.query
-      .mockRejectedValueOnce(new Error('relation does not exist'))
-      .mockResolvedValueOnce({ rows: [{ record_id: 'x' }] });
+    mocks.query.mockImplementation(async (sql: unknown, params: unknown) => {
+      if (Array.isArray(params) && params[0] === 'ghost') throw new Error('relation does not exist');
+      if (typeof sql === 'string' && sql.includes('information_schema.table_constraints')) {
+        return { rows: [{ column_name: 'id' }] };
+      }
+      return { rows: [{ record_id: 'x' }] };
+    });
 
     const result = await verifyTenantBoundaries([
       { table: 'ghost', foreignColumn: 'a', foreignTable: 'b' },
@@ -294,6 +332,34 @@ describe('verifyAuditChainIntegrity', () => {
       .mockResolvedValueOnce({ rows: [{ total }] })
       .mockResolvedValueOnce({ rows });
   }
+
+  it('walks the chain under an explicit tenant GUC (#4247)', async () => {
+    mocks.connect.mockResolvedValue({ query: mocks.clientQuery, release: mocks.release });
+    mocks.clientQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ total: 1 }] })
+      .mockResolvedValueOnce({ rows: [entry('1', null, 'h1')] });
+
+    const result = await verifyAuditChainIntegrity({ tenantId: 'tenant-a' });
+
+    expect(result.clean).toBe(true);
+    expect(mocks.clientQuery.mock.calls[0]![0]).toContain('app.current_tenant');
+    expect(mocks.clientQuery.mock.calls[0]![1]).toEqual(['tenant-a']);
+    expect(mocks.release).toHaveBeenCalledTimes(1);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it('arms the superadmin GUC for the superadmin audit table (#4247)', async () => {
+    mocks.connect.mockResolvedValue({ query: mocks.clientQuery, release: mocks.release });
+    mocks.clientQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ total: 1 }] })
+      .mockResolvedValueOnce({ rows: [entry('1', null, 'h1')] });
+
+    await verifyAuditChainIntegrity({ tableName: 'super_admin_audit_logs', superAdmin: true });
+
+    expect(mocks.clientQuery.mock.calls[0]![0]).toContain('app.is_super_admin');
+  });
 
   it('accepts an intact chain', async () => {
     chain([

@@ -26,7 +26,7 @@ export function SiteFooter() {
     <footer className="relative overflow-hidden border-t border-white/[0.08] bg-[#1a1712]">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent" aria-hidden />
       <div
-        className="pointer-events-none absolute -bottom-40 left-1/2 h-80 w-[900px] -translate-x-1/2 rounded-full bg-blue-600/12 blur-[130px]"
+        className="pointer-events-none absolute -bottom-40 left-1/2 h-80 w-[900px] max-w-full -translate-x-1/2 rounded-full bg-blue-600/12 blur-[130px]"
         aria-hidden
       />
 
@@ -45,10 +45,10 @@ export function SiteFooter() {
               ))}
             </div>
             <div className="mt-6 flex flex-wrap gap-2">
-              <Link href="/auth/signup" className="mk-btn mk-btn-primary !min-h-[40px] !px-4 !text-[13.5px]">
+              <Link prefetch={false} href="/auth/signup" className="mk-btn mk-btn-primary !min-h-[40px] !px-4 !text-[13.5px]">
                 Start free
               </Link>
-              <Link href="/contact" className="mk-btn mk-btn-ghost !min-h-[40px] !px-4 !text-[13.5px]">
+              <Link prefetch={false} href="/contact" className="mk-btn mk-btn-ghost !min-h-[40px] !px-4 !text-[13.5px]">
                 Talk to sales
               </Link>
             </div>
@@ -59,7 +59,7 @@ export function SiteFooter() {
             <div className="mk-eyebrow mb-4 text-slate-500">Also built by abetworks</div>
             <div className="grid gap-2 sm:grid-cols-2">
               {STUDIO_PRODUCTS.map((p) => (
-                <Link
+                <Link prefetch={false}
                   key={p.slug}
                   href={`/abetworks/${p.slug}`}
                   className="group flex items-start gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-2.5 transition-colors hover:border-sky-400/25 hover:bg-white/[0.045]"
@@ -87,7 +87,7 @@ export function SiteFooter() {
               <ul className="space-y-2">
                 {col.links.map((l) => (
                   <li key={l.href + l.label}>
-                    <Link href={l.href} className="text-[13px] text-slate-400 transition-colors hover:text-sky-300">
+                    <Link prefetch={false} href={l.href} className="text-[13px] text-slate-400 transition-colors hover:text-sky-300">
                       {l.label}
                     </Link>
                   </li>
@@ -125,13 +125,13 @@ export function SiteFooter() {
             <a href={`mailto:${BRAND.email}`} className="mk-tiny transition-colors hover:text-sky-300">
               {BRAND.email}
             </a>
-            <Link href="/legal/privacy" className="mk-tiny transition-colors hover:text-sky-300">
+            <Link prefetch={false} href="/legal/privacy" className="mk-tiny transition-colors hover:text-sky-300">
               Privacy
             </Link>
-            <Link href="/legal/terms" className="mk-tiny transition-colors hover:text-sky-300">
+            <Link prefetch={false} href="/legal/terms" className="mk-tiny transition-colors hover:text-sky-300">
               Terms
             </Link>
-            <Link href="/security" className="mk-tiny transition-colors hover:text-sky-300">
+            <Link prefetch={false} href="/security" className="mk-tiny transition-colors hover:text-sky-300">
               Security
             </Link>
           </div>

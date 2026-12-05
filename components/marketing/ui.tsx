@@ -47,15 +47,15 @@ export function Aurora({
   return (
     <div className={`pointer-events-none absolute inset-0 -z-10 overflow-hidden ${className}`} aria-hidden>
       <div
-        className="mk-aurora absolute -top-40 left-[6%] h-[520px] w-[520px] rounded-full blur-[130px]"
+        className="mk-aurora absolute -top-40 left-[6%] h-[520px] w-[520px] max-w-full rounded-full blur-[130px]"
         style={{ background: `rgba(201,125,75,${0.3 * intensity})` }}
       />
       <div
-        className="mk-aurora absolute -top-24 right-[4%] h-[460px] w-[460px] rounded-full blur-[130px]"
+        className="mk-aurora absolute -top-24 right-[4%] h-[460px] w-[460px] max-w-full rounded-full blur-[130px]"
         style={{ background: `rgba(226,174,105,${0.24 * intensity})`, animationDelay: '-9s' }}
       />
       <div
-        className="mk-aurora absolute top-[38%] left-[38%] h-[420px] w-[420px] rounded-full blur-[140px]"
+        className="mk-aurora absolute top-[38%] left-[38%] h-[420px] w-[420px] max-w-full rounded-full blur-[140px]"
         style={{ background: `rgba(255,237,207,${0.15 * intensity})`, animationDelay: '-17s' }}
       />
       <div className="mk-grid-bg mk-fade-y absolute inset-0" />
@@ -210,7 +210,7 @@ export function PageHero({
   title: ReactNode;
   sub: ReactNode;
   children?: ReactNode;
-  breadcrumb?: { label: string; href: string }[];
+  breadcrumb?: { label: string; href?: string; current?: boolean }[];
 }) {
   return (
     <header className="relative overflow-hidden pt-32 pb-14 sm:pt-40 sm:pb-20">
@@ -219,11 +219,15 @@ export function PageHero({
         {breadcrumb && breadcrumb.length > 0 && (
           <nav className="mk-tiny mb-6 flex flex-wrap items-center gap-1.5" aria-label="Breadcrumb">
             {breadcrumb.map((b, i) => (
-              <span key={b.href} className="flex items-center gap-1.5">
+              <span key={`${b.href ?? b.label}-${i}`} className="flex items-center gap-1.5">
                 {i > 0 && <Icon name="ChevronRight" className="h-3 w-3 text-slate-600" />}
-                <Link href={b.href} className="transition-colors hover:text-sky-300">
-                  {b.label}
-                </Link>
+                {b.href && !b.current ? (
+                  <Link href={b.href} className="transition-colors hover:text-sky-300">
+                    {b.label}
+                  </Link>
+                ) : (
+                  <span aria-current="page" className="text-slate-300">{b.label}</span>
+                )}
               </span>
             ))}
           </nav>

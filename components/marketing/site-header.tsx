@@ -86,7 +86,7 @@ export function SiteHeader() {
   return (
     <header
       ref={headerRef}
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+      className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color] duration-300 ${
         scrolled || open || mobile ? 'mk-glass border-b border-white/[0.08]' : 'border-b border-transparent'
       }`}
       onMouseLeave={hoverClose}
@@ -116,7 +116,7 @@ export function SiteHeader() {
                     <Icon name="ChevronDown" className={`h-3.5 w-3.5 transition-transform ${on ? 'rotate-180' : ''}`} />
                   </button>
                 ) : (
-                  <Link
+                  <Link prefetch={false}
                     href={group.href ?? '/'}
                     className={`rounded-lg px-3 py-2 text-[14px] font-medium transition-colors ${
                       isActive(group.href) ? 'text-white' : 'text-slate-400 hover:text-white'
@@ -131,13 +131,13 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <Link
+          <Link prefetch={false}
             href="/auth/login"
             className="hidden rounded-lg px-3 py-2 text-[14px] font-medium text-slate-400 transition-colors hover:text-white sm:block"
           >
             Sign in
           </Link>
-          <Link href="/auth/signup" className="mk-btn mk-btn-primary !min-h-[38px] !px-4 !py-2 !text-[13.5px]">
+          <Link prefetch={false} href="/auth/signup" className="mk-btn mk-btn-primary !min-h-[38px] !px-4 !py-2 !text-[13.5px]">
             Start free
           </Link>
           <button
@@ -159,7 +159,7 @@ export function SiteHeader() {
         return (
           <div
             key={`panel-${group.label}`}
-            className={`absolute inset-x-0 top-full hidden justify-center px-5 transition-all duration-200 lg:flex ${
+            className={`absolute inset-x-0 top-full hidden justify-center px-5 transition-[opacity,transform] duration-200 lg:flex ${
               on ? 'pointer-events-auto translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
             }`}
             onMouseEnter={() => hoverOpen(group.label)}
@@ -173,7 +173,7 @@ export function SiteHeader() {
                     <ul className="space-y-0.5">
                       {col.links.map((l) => (
                         <li key={l.href + l.label}>
-                          <Link
+                          <Link prefetch={false}
                             href={l.href}
                             className="group flex gap-3 rounded-xl p-2 transition-colors hover:bg-white/[0.05]"
                           >
@@ -201,7 +201,7 @@ export function SiteHeader() {
                     <div className="relative">
                       <div className="mk-h4 text-white">{group.feature.heading}</div>
                       <p className="mk-small mt-2 text-slate-400">{group.feature.body}</p>
-                      <Link
+                      <Link prefetch={false}
                         href={group.feature.href}
                         className="mk-link mt-4 inline-flex items-center gap-1.5 text-[13px]"
                       >
@@ -229,7 +229,7 @@ export function SiteHeader() {
             const on = mobileGroup === group.label;
             if (!hasMenu) {
               return (
-                <Link
+                <Link prefetch={false}
                   key={group.label}
                   href={group.href ?? '/'}
                   className="flex min-h-[48px] items-center border-b border-white/[0.06] text-[15px] font-semibold text-slate-200"
@@ -249,14 +249,14 @@ export function SiteHeader() {
                   {group.label}
                   <Icon name="ChevronDown" className={`h-4 w-4 text-slate-500 transition-transform ${on ? 'rotate-180' : ''}`} />
                 </button>
-                <div className="grid transition-all duration-300" style={{ gridTemplateRows: on ? '1fr' : '0fr' }}>
+                <div className="grid transition-[grid-template-rows] duration-300" style={{ gridTemplateRows: on ? '1fr' : '0fr' }}>
                   <div className="overflow-hidden">
                     <div className="pb-3">
                       {group.columns?.map((col) => (
                         <div key={col.heading} className="mb-2">
                           <div className="mk-eyebrow mb-1.5 mt-2 text-slate-600">{col.heading}</div>
                           {col.links.map((l) => (
-                            <Link
+                            <Link prefetch={false}
                               key={l.href + l.label}
                               href={l.href}
                               className="flex min-h-[42px] items-center gap-2.5 rounded-lg px-1 text-[14px] text-slate-400"
@@ -275,10 +275,10 @@ export function SiteHeader() {
           })}
 
           <div className="mt-6 flex flex-col gap-2.5">
-            <Link href="/auth/signup" className="mk-btn mk-btn-primary w-full">
+            <Link prefetch={false} href="/auth/signup" className="mk-btn mk-btn-primary w-full">
               Start free
             </Link>
-            <Link href="/auth/login" className="mk-btn mk-btn-ghost w-full">
+            <Link prefetch={false} href="/auth/login" className="mk-btn mk-btn-ghost w-full">
               Sign in
             </Link>
           </div>

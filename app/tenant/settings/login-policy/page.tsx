@@ -480,7 +480,7 @@ function DomainList({ label, hint, domains, newValue, setNewValue, onAdd, onRemo
               danger ? 'bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400' : 'bg-muted text-foreground'
             )}>
               {d}
-              <button onClick={() => onRemove(d)} className="hover:text-foreground/80"><X className="w-3 h-3" /></button>
+              <button type="button" onClick={() => onRemove(d)} aria-label={`Remove ${d}`} className="hover:text-foreground/80"><X className="w-3 h-3" /></button>
             </span>
           ))}
         </div>

@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { 
   Crown, ArrowUpRight, Users, Database, Zap, Loader2, 
   CreditCard, Check, X, 
@@ -115,6 +116,7 @@ export default function SubscriptionPage() {
 
   // Actions — a single mutation whose variables double as the busy token,
   // so `actionLoading` can be derived from `isPending ? variables.token : null`.
+  const router = useRouter();
   const actionMutation = useMutation({
     mutationFn: async (vars: { token: string; run: () => Promise<void> }) => {
       await vars.run();
@@ -135,7 +137,7 @@ export default function SubscriptionPage() {
             body: JSON.stringify({ planId, interval: 'month' }),
           });
           toast.success(data.data.message);
-          window.location.reload();
+          router.refresh();
         } catch (err) {
           toast.error(err instanceof Error ? err.message : 'Failed to upgrade');
         }
@@ -156,7 +158,7 @@ export default function SubscriptionPage() {
           });
           toast.success(data.data.message);
           setShowPlanComparison(false);
-          window.location.reload();
+          router.refresh();
         } catch (err) {
           toast.error(err instanceof Error ? err.message : 'Failed to schedule downgrade');
         }
@@ -181,7 +183,7 @@ export default function SubscriptionPage() {
           });
           toast.success(data.data.message);
           setShowCancelModal(false);
-          window.location.reload();
+          router.refresh();
         } catch (err) {
           toast.error(err instanceof Error ? err.message : 'Failed to cancel');
         }
@@ -422,7 +424,7 @@ export default function SubscriptionPage() {
                     // #3408: a refused resume must not reload as if it worked.
                     await fetchJsonOrThrow('/api/tenant/billing/subscription/resume', { method: 'POST' });
                     toast.success('Subscription resumed');
-                    window.location.reload();
+                    router.refresh();
                   } catch (err) {
                     toast.error(err instanceof Error ? err.message : 'Failed to resume');
                   }

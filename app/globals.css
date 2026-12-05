@@ -312,3 +312,51 @@ html[data-high-contrast="true"] *:focus-visible {
 .animate-gradient-x { animation: gradient-x 3s ease infinite; background-size: 200% 200%; }
 .animate-pulse-ring { animation: pulse-ring 2s ease-out infinite; }
 .animate-typing-cursor { animation: typing-cursor 1s step-end infinite; }
+
+/* ────────────────────────────────────────────────────────────────
+   Mobile / horizontal-overflow safety (#4228)
+
+   No page-level horizontal scroll on small screens. Wide content
+   (tables, embeds, kanban, decorative fixed-width art) scrolls or clips
+   inside its own box instead of pushing the whole document wider.
+
+   - `overflow-x: clip` (not `hidden`) on <html>: blocks page-level
+     horizontal scroll WITHOUT breaking position:sticky / vertical scroll.
+   - Replaced/embedded media can never exceed its container.
+   - Long unbroken strings (URLs, tokens) wrap instead of overflowing.
+   - `100dvh` viewport unit so mobile browser chrome doesn't crop
+     full-height layouts; safe-area insets for notched devices.
+   ──────────────────────────────────────────────────────────────── */
+@layer base {
+  html {
+    overflow-x: clip;
+    /* Don't let mobile browsers inflate text on orientation change. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body { min-width: 0; }
+
+  /* Replaced & embedded content can never force horizontal overflow. */
+  img, svg, video, canvas, iframe, object, embed, picture { max-width: 100%; }
+  img, video { height: auto; }
+
+  /* Wrap long unbroken content instead of overflowing. */
+  a, p, li, td, th, dd, dt, label, span, h1, h2, h3, h4, h5, h6 { overflow-wrap: break-word; }
+  code, kbd, samp { overflow-wrap: anywhere; }
+
+  /* Wide tables scroll inside their own container, never the page. */
+  table { max-width: 100%; }
+
+  /* `pre` scrolls horizontally inside itself; never wrap its content. */
+  pre { max-width: 100%; overflow-x: auto; }
+}
+
+/* Full-height layouts that should use dynamic viewport height on mobile. */
+.min-h-dvh { min-height: 100vh; min-height: 100dvh; }
+.h-dvh { height: 100vh; height: 100dvh; }
+
+/* Safe-area insets (notched devices); combine with existing padding. */
+.safe-area-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.safe-area-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.safe-area-top { padding-top: env(safe-area-inset-top); }

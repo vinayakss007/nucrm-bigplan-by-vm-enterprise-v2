@@ -67,6 +67,11 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
     transform: CSS.Transform.toString(transform),
     transition,
   };
+  // #4227 hydration: `new Date()` in render differs server vs client. Compute
+  // overdue after mount so SSR HTML === hydration; not-overdue on first paint.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => { setNow(Date.now()); }, []);
+  const isClosedOverdue = !!deal.closeDate && now !== null && new Date(deal.closeDate).getTime() < now;
 
   return (
     <div
@@ -98,10 +103,10 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
         )}
         {deal.closeDate && (
           <span className={cn('text-muted-foreground flex items-center gap-1', 
-            new Date(deal.closeDate) < new Date() && 'text-red-500 font-medium'
+            isClosedOverdue && 'text-red-500 font-medium'
           )}>
             <Clock className="w-3 h-3" />
-            {formatRelativeTime(deal.closeDate)}
+            {now !== null ? formatRelativeTime(deal.closeDate) : '—'}
           </span>
         )}
       </div>
@@ -159,6 +164,9 @@ const StageColumn = memo(function StageColumn({ stage, deals, _onDealMove }: { s
 });
 
 export default function DealsKanbanPage() {
+  // #4227 hydration: defer clock-derived `new Date()` to post-mount in list view.
+  const [listNow, setListNow] = useState<number | null>(null);
+  useEffect(() => { setListNow(Date.now()); }, []);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const { data: res, isLoading, mutate, error: dealsErr } = useSWR('/api/tenant/deals');
@@ -401,7 +409,7 @@ export default function DealsKanbanPage() {
                       </div>
                       <div className="text-right shrink-0">
                         {deal.amount && <p className="text-sm font-semibold text-violet-600">{formatCurrency(parseFloat(deal.amount))}</p>}
-                        {deal.closeDate && <p className={cn('text-xs', new Date(deal.closeDate) < new Date() ? 'text-red-500' : 'text-muted-foreground')}>{formatRelativeTime(deal.closeDate)}</p>}
+                        {deal.closeDate && <p className={cn('text-xs', listNow !== null && new Date(deal.closeDate).getTime() < listNow ? 'text-red-500' : 'text-muted-foreground')}>{listNow !== null ? formatRelativeTime(deal.closeDate) : '—'}</p>}
                       </div>
                     </div>
                   ))}

@@ -4,10 +4,10 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { db, type DbClient } from '@/drizzle/db';
-import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
+import { withTenantContext, NO_USER_SENTINEL, isMockClient } from '@/lib/db/rls';
 import { auditLogs } from '@/drizzle/schema';
 import { logger } from '@/lib/logger';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, sql } from 'drizzle-orm';
 import { createHash } from 'crypto';
 
 /**
@@ -131,6 +131,16 @@ type AuditEntryOpts = {
 };
 
 async function writeAuditEntry(client: DbClient, opts: AuditEntryOpts): Promise<void> {
+  // #4239 / #663: serialize per-tenant chain writes. getPreviousHash() reads the
+  // current head and the insert below writes a new one; two concurrent calls
+  // used to read the same head and insert forked entries with identical hashes.
+  // The advisory lock is transaction-scoped and every production caller supplies
+  // a transaction (withTenantContext opens one; the explicit dbOrTx callers do
+  // too), so it is released when the caller commits or rolls back.
+  if (!isMockClient(client)) {
+    await client.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${opts.tenantId as string}))`);
+  }
+
   const previousHash = await getPreviousHash(opts.tenantId as string, client);
 
   const entry = {
@@ -149,9 +159,16 @@ async function writeAuditEntry(client: DbClient, opts: AuditEntryOpts): Promise<
 
   const hash = computeEntryHash(entry);
 
+  // #4239: assign the timestamp *after* the advisory lock. The column default
+  // is now(), i.e. transaction start time — under concurrency that can order a
+  // later-inserted row ahead of an earlier one and re-fork the chain even with
+  // the write lock held.
+  const createdAt = new Date();
+
   await client.insert(auditLogs).values({
     ...entry,
     hash,
+    createdAt,
   });
 }
 
