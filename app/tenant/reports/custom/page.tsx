@@ -6,7 +6,7 @@
 'use client';
 import { useState } from 'react';
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 50; // pagination: 50 per page instead of 500-row DOM pass
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
