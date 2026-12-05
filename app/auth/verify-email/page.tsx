@@ -26,13 +26,9 @@ function VerifyEmailContent() {
         { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:t}) },
       );
     },
-    onSuccess: (d) => {
-      // #1267: intentional full reload — email verification changes auth
-      // state; reload so middleware/server components re-run authenticated.
-      if (d.ok) setTimeout(() => { window.location.href = '/tenant/dashboard'; }, 2500);
-    },
   });
   const firedRef = useRef(false);
+  const statusRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (token && !firedRef.current) {
       firedRef.current = true;
@@ -48,7 +44,18 @@ function VerifyEmailContent() {
     ? 'No verification token provided.'
     : verifyMutation.isError
       ? 'Verification failed. Please try again.'
-      : verifyMutation.data?.email ?? verifyMutation.data?.error ?? 'Verification failed. Please try again.';
+      : ok
+        ? verifyMutation.data?.email ?? 'Your email address'
+        : verifyMutation.data?.error ?? 'Verification failed. Please try again.';
+
+  // #4214: announce significant state changes and move focus to a logical
+  // heading. No timer/navigation fires without user control, and nothing needs
+  // cancellation on unmount because no timers are scheduled.
+  useEffect(() => {
+    if (status !== 'loading') {
+      statusRef.current?.focus();
+    }
+  }, [status]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
@@ -59,19 +66,25 @@ function VerifyEmailContent() {
           </div>
           <span className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-indigo-600 bg-clip-text text-transparent">NuCRM</span>
         </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-8">
+        <div
+          className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-8"
+          role={status === 'error' ? 'alert' : 'status'}
+          aria-live={status === 'error' ? 'assertive' : 'polite'}
+          aria-atomic="true"
+        >
           {status === 'loading' && <>
-            <Loader2 className="w-12 h-12 text-violet-600 mx-auto mb-4 animate-spin" />
+            <Loader2 className="w-12 h-12 text-violet-600 mx-auto mb-4 animate-spin" aria-hidden="true" />
             <p className="font-semibold">Verifying your email...</p>
           </>}
           {status === 'success' && <>
-            <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-4" />
-            <h2 className="text-xl font-bold mb-2">Email verified!</h2>
-            <p className="text-sm text-muted-foreground">{msg} is now verified. Redirecting to dashboard...</p>
+            <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-4" aria-hidden="true" />
+            <h2 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Email verified!</h2>
+            <p className="text-sm text-muted-foreground mb-4">{msg} is now verified.</p>
+            <a href="/tenant/dashboard" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Continue to dashboard</a>
           </>}
           {status === 'error' && <>
-            <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-            <h2 className="text-xl font-bold mb-2">Verification failed</h2>
+            <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" aria-hidden="true" />
+            <h2 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Verification failed</h2>
             <p className="text-sm text-muted-foreground mb-4">{msg}</p>
             <a href="/auth/login" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Back to Login</a>
           </>}
