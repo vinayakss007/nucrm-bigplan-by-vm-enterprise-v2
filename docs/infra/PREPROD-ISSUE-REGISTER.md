@@ -1795,7 +1795,7 @@ inferred.
   0020-era code replaced — evidence favours dropping them in a numbered migration over declaring them,
   but that is a destructive decision and not mine to take. The control was `scripts/drift-check.ts`
   exiting 1 — and nothing ran it. **#2508**/**PP-068** closed the wiring half, and both tables are since
-  declared (`drizzle/schema/ai.ts:324`, `:347`), which is what the screen's `226/226 expected present`
+  declared (`drizzle/schema/ai.ts:328` (re-pinned 2026-12-05 from `:324`: four lines added above `aiProviders` in `drizzle/schema/ai.ts`), `:347`), which is what the screen's `226/226 expected present`
   and exit 0 against pre-prod are now reading.
 - **Files:** `scripts/drift-check.ts`, `README.md`
 - **Task:** #88 (this), #75 (statement cost), #84 (deploy — unrelated, this is an ops script).
