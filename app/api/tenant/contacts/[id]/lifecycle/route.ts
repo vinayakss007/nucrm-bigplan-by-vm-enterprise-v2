@@ -15,6 +15,8 @@ import { contacts, contactLifecycleHistory, users } from '@/drizzle/schema';
 import { eq, and, desc, isNull } from 'drizzle-orm';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { isEntityId } from '@/lib/id';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * POST /api/tenant/contacts/[id]/lifecycle
@@ -32,6 +34,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     }
 
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     const rawBody = await readJsonBody(request);
     const validated = validateBody(updateContactSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
@@ -155,6 +158,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     }
 
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // The history of a record is read with the record's own rule (#3406). A
     // tombstoned contact is gone everywhere else in the app; its lifecycle

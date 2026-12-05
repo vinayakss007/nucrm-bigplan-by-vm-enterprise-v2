@@ -147,11 +147,14 @@ describe('apiError treats a check-constraint refusal as a client fault', () => {
     const { apiError } = await import('@/lib/api-error');
     const { runWithHttpMethod } = await import('@/lib/api/db-client-error');
     runWithHttpMethod('POST', () => apiError(checkViolation('chk_support_tickets_priority')));
-    const logged = vi.mocked(logger.error).mock.calls.find(([msg]) => msg === '[api]');
+    // #4270: a caller-caused 400 is a warn-level structured line, not an
+    // error-level one that looks like an operator-actionable fault.
+    const logged = vi.mocked(logger.warn).mock.calls.find(([msg]) => msg === '[api]');
     expect(logged?.[1]).toMatchObject({
       status: 400,
       constraint: 'chk_support_tickets_priority',
     });
+    expect(vi.mocked(logger.error).mock.calls.some(([msg]) => msg === '[api]')).toBe(false);
   });
 
   it('reads 23514 through the wrapper drizzle actually throws', async () => {
@@ -160,6 +163,14 @@ describe('apiError treats a check-constraint refusal as a client fault', () => {
     wrapper.cause = checkViolation('chk_quotes_status');
     const res = apiError(wrapper);
     expect(res.status).toBe(400);
+  });
+
+  it('keeps error-level logging for genuine server faults (#4270)', async () => {
+    const { logger } = await import('@/lib/logger');
+    const { apiError } = await import('@/lib/api-error');
+    const res = apiError(new Error('connection terminated unexpectedly'));
+    expect(res.status).toBe(500);
+    expect(vi.mocked(logger.error).mock.calls.some(([msg]) => msg === '[api]')).toBe(true);
   });
 
   it('does not report to Sentry or page for a rejected enum value', async () => {

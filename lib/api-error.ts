@@ -62,7 +62,12 @@ export function apiError(err: unknown, message = 'Internal server error', status
   const stackTopLine = err instanceof Error && typeof err.stack === 'string'
     ? err.stack.split('\n')[1]?.trim()
     : undefined;
-  logger.error('[api]', {
+  // #4270: a malformed caller id is answered 400/404 by dbClientErrorFromDbCode
+  // and needs no operator action. Keep it in the structured log (and keep the
+  // response generic) but don't emit an error-level line for it — those are
+  // reserved for genuine 5xx faults that should page someone.
+  const logApiError = dbClientError && dbClientError.status < 500 ? logger.warn : logger.error;
+  logApiError('[api]', {
     status: dbClientError?.status ?? status,
     // The bound values of a failed query are tenant data; lib/logger redacts
     // them here (#62) so this line, nucrm.log and Loki never carry them.

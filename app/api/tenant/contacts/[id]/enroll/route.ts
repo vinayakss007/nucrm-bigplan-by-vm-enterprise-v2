@@ -14,6 +14,8 @@ import { eq, and, sql, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { cancelOpenEnrollments, firstStepDueAt } from '@/lib/cron/sequence-steps';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { isEntityId } from '@/lib/id';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const POST = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -29,6 +31,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     if (!sequence_id) return NextResponse.json({ error: 'sequence_id required' }, { status: 400 });
 
     const contactId = (await params).id;
+    if (!isEntityId(contactId)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // Verify contact belongs to this tenant
     const contact = await db.query.contacts.findFirst({
@@ -139,6 +142,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     if (!sequence_id) return NextResponse.json({ error: 'sequence_id required' }, { status: 400 });
 
     const contactId = (await params).id;
+    if (!isEntityId(contactId)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // #2392: cancel the open enrollment and the step logs waiting on it, scoped
     // to status 'active' so finished history is never rewritten to 'cancelled'.

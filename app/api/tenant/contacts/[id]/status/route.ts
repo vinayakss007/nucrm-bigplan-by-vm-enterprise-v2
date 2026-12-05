@@ -14,6 +14,8 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { isEntityId } from '@/lib/id';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const STATUSES = ['new', 'contacted', 'qualified', 'unqualified', 'converted', 'lost'];
 
@@ -29,6 +31,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     if (deny) return deny;
     
     const { id } = await params;
+    if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     const rawBody = await readJsonBody(request);
     const validated = validateBody(updateContactSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
@@ -55,7 +58,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     });
 
     if (!prev) {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     }
 
     // #2698 — this route writes contacts.lead_status, the same column
@@ -64,7 +67,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     // (definitions.ts:133) and not contacts.view_all.
     if (!can(ctx, 'contacts.view_all')) {
       if (prev.assignedTo !== ctx.userId && prev.createdBy !== ctx.userId) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 

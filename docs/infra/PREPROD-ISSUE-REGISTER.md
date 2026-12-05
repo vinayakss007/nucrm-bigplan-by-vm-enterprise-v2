@@ -3685,7 +3685,7 @@ database`, and exactly two FAILs:
   shared helper `cancelOpenEnrollments` (`lib/cron/sequence-steps.ts:100`, writing at `:114`, `:377`, `:386` — re-pinned
   2026-10-17 from 74/88/340/349, which **#2796**'s `stepDelayMs` helper pushed down by 26; those were the 2026-10-09 re-pin of 64/78/330/339, moved by **#2473**'s `SequenceStepRow` block)
   is the only place that literal is issued: the un-enroll route calls it
-  (`app/api/tenant/contacts/[id]/enroll/route.ts:145`, re-pinned 2026-10-24 from `:123`: **#3193** grew that route's derive-and-count path above the call, moving it down 22; again 2026-10-17 from `:127`: **#2796** folded that route's two-line first-step delay sum into one `stepDelayMs` call; again 2026-10-18 from `:126`: **#2740** added its partial-index note 6 lines above and **#2813** replaced the 12-line steps pre-read with 3) and no longer contains the value itself. Which is why
+  (`app/api/tenant/contacts/[id]/enroll/route.ts:149` (re-pinned 2026-12-05 from `:145`: #4270's explicit isEntityId guard and canonical apiFail import added four lines above the call), re-pinned 2026-10-24 from `:123`: **#3193** grew that route's derive-and-count path above the call, moving it down 22; again 2026-10-17 from `:127`: **#2796** folded that route's two-line first-step delay sum into one `stepDelayMs` call; again 2026-10-18 from `:126`: **#2740** added its partial-index note 6 lines above and **#2813** replaced the 12-line steps pre-read with 3) and no longer contains the value itself. Which is why
   the registry's writer list changed under this entry's feet between `32d252b9` and `38ae90e2` — it tracks
   the literal, not the call graph, so an indirect writer is visible only through the file that holds it.
 - **How old the disagreement is.** The `'cancelled'` write is not recent: `app/api/unsubscribe/route.ts`
@@ -3814,7 +3814,7 @@ CONSTRAINT` + `ADD CONSTRAINT` widenings, so they are not exposed to PP-058's RL
   literal counts + `pg_get_constraintdef`, `drizzle.__drizzle_migrations` row count, `INVOICE_STATUSES`
   (`lib/api/schemas/billing.ts:42-52`), `app/api/tenant/invoices/[id]/route.ts:141,166` (the first re-pinned 2026-10-22 from `:139`, same #2973 shift),
   `app/api/unsubscribe/route.ts:42-67,132-134` (the first range re-pinned 2026-10-25 from `:42-56` and the second from `:121-123`, both for **#3237**'s claim transaction), `lib/email/resend-event-handlers.ts:91,272` (re-pinned 2026-10-31 from the route's old `:261,435` after **#3246** split the handlers into the lib),
-  `lib/cron/sequence-steps.ts:100,114,377,386`, `app/api/tenant/contacts/[id]/enroll/route.ts:145` (re-pinned 2026-10-24 from `:123` for **#3193**'s 22-line grow above the call; `:123` from `:126` 2026-10-18 for **#2740**/**#2813**),
+  `lib/cron/sequence-steps.ts:100,114,377,386`, `app/api/tenant/contacts/[id]/enroll/route.ts:149` (re-pinned 2026-12-05 from `:145`: #4270's explicit isEntityId guard and canonical apiFail import added four lines above the call) (re-pinned 2026-10-24 from `:123` for **#3193**'s 22-line grow above the call; `:123` from `:126` 2026-10-18 for **#2740**/**#2813**),
   `lib/api/db-client-error.ts:83,105-111,145`,
   `docker exec nucrm-app printenv DATABASE_URL`, `nucrm-pgbouncer` `[databases]` stanza,
   `git cat-file -e ecbba74e:app/api/unsubscribe/route.ts`, `git log -S` provenance, `package.json` script
