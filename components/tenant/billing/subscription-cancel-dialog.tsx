@@ -15,6 +15,13 @@
  * reason the moment the operator pressed "Keep Subscription".
  */
 import { AlertTriangle, Loader2, X } from 'lucide-react';
+import { useId } from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 export default function SubscriptionCancelDialog({
   reason, feedback, onReasonChange, onFeedbackChange, submitting, onClose, onCancel,
@@ -27,17 +34,24 @@ export default function SubscriptionCancelDialog({
   onClose: () => void;
   onCancel: () => void;
 }) {
+  const feedbackId = useId();
+  const reasonId = useId();
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-card rounded-2xl border border-border shadow-lg w-full max-w-md">
-        <div className="p-6">
+    <Dialog
+      open
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+    >
+      <DialogContent className="bg-card rounded-2xl border-border shadow-lg max-w-md p-6">
           <div className="flex items-center gap-3 mb-4">
             <div className="p-2 rounded-lg bg-red-100 dark:bg-red-900/20">
-              <AlertTriangle className="w-5 h-5 text-red-600" />
+              <AlertTriangle className="w-5 h-5 text-red-600" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-lg font-bold">Cancel Subscription</h2>
-              <p className="text-sm text-muted-foreground">This action cannot be undone</p>
+              <DialogTitle className="text-lg font-bold">Cancel Subscription</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground">This action cannot be undone</DialogDescription>
             </div>
           </div>
 
@@ -52,8 +66,9 @@ export default function SubscriptionCancelDialog({
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Reason for cancellation</label>
+              <label htmlFor={feedbackId} className="text-sm font-medium mb-1.5 block">Reason for cancellation</label>
               <select
+                id={feedbackId}
                 value={feedback}
                 onChange={(e) => onFeedbackChange(e.target.value)}
                 className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
@@ -68,8 +83,9 @@ export default function SubscriptionCancelDialog({
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Additional feedback (optional)</label>
+              <label htmlFor={reasonId} className="text-sm font-medium mb-1.5 block">Additional feedback (optional)</label>
               <textarea
+                id={reasonId}
                 value={reason}
                 onChange={(e) => onReasonChange(e.target.value)}
                 placeholder="Help us improve..."
@@ -80,26 +96,27 @@ export default function SubscriptionCancelDialog({
 
           <div className="flex gap-3">
             <button
+              type="button"
               onClick={onClose}
               className="flex-1 py-2 rounded-xl border border-border hover:bg-muted text-sm font-medium transition-colors"
             >
               Keep Subscription
             </button>
             <button
+              type="button"
               onClick={onCancel}
               disabled={submitting}
               className="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
             >
               {submitting ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
               ) : (
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               )}
               Cancel Subscription
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
