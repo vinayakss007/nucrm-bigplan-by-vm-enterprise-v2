@@ -147,7 +147,8 @@ describe('apiError treats a check-constraint refusal as a client fault', () => {
     const { apiError } = await import('@/lib/api-error');
     const { runWithHttpMethod } = await import('@/lib/api/db-client-error');
     runWithHttpMethod('POST', () => apiError(checkViolation('chk_support_tickets_priority')));
-    const logged = vi.mocked(logger.error).mock.calls.find(([msg]) => msg === '[api]');
+    // #4270: caller-mapped 4xx logs at logger.warn, not logger.error.
+    const logged = vi.mocked(logger.warn).mock.calls.find(([msg]) => msg === '[api]');
     expect(logged?.[1]).toMatchObject({
       status: 400,
       constraint: 'chk_support_tickets_priority',

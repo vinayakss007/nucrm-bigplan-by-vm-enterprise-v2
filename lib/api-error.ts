@@ -62,7 +62,13 @@ export function apiError(err: unknown, message = 'Internal server error', status
   const stackTopLine = err instanceof Error && typeof err.stack === 'string'
     ? err.stack.split('\n')[1]?.trim()
     : undefined;
-  logger.error('[api]', {
+  // Caller-mistyped input is not a server fault: when `clientErrorFromDbCode`
+  // maps the error to a 4xx (`dbClientError`, e.g. 22P02 uuid / 23505 /
+  // 23503 / 23514 -> 400/404/409, #2131) it is NOT paged (see below) and
+  // must not pollute error-level logs / Loki; `logger.warn` for those,
+  // `logger.error` only for real 5xx. #4270.
+  const logApi = dbClientError ? logger.warn.bind(logger) : logger.error.bind(logger);
+  logApi('[api]', {
     status: dbClientError?.status ?? status,
     // The bound values of a failed query are tenant data; lib/logger redacts
     // them here (#62) so this line, nucrm.log and Loki never carry them.
