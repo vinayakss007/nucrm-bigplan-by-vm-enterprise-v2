@@ -5,8 +5,11 @@
  */
 import { Metadata } from 'next';
 import { Suspense } from 'react';
-import DocsClient from '@/components/tenant/docs-client';
+import dynamic from 'next/dynamic';
 import { Skeleton } from '@/components/ui/skeleton';
+const DocsClient = dynamic(() => import('@/components/tenant/docs-client'), {
+  loading: () => <Skeleton className="h-96 w-full" />,
+});
 
 export const metadata: Metadata = {
   title: 'Documentation - NuCRM SaaS',
