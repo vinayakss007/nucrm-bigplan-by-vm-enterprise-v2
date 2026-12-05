@@ -74,35 +74,28 @@ barrel imports are included in the zero).
 | File                       | lines | Status                                                                                                                                                                                                                            |
 | -------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `delete-confirm.tsx`       | 195   | Dead. A second implementation of what `confirmThen` already does.                                                                                                                                                                 |
-| `data-table-optimized.tsx` | 226   | Dead, and **harmful** — see collision.                                                                                                                                                                                            |
 | `card.tsx`                 | 140   | Dead. It _is_ exported from the barrel, so `import { Card } from '@/components/ui'` works, but nobody does it. The `<Card>` you see in `app/tenant/settings/ai-templates/page.tsx:242` is a **local** `function Card`, unrelated. |
 | `pull-to-refresh.tsx`      | 147   | Dead.                                                                                                                                                                                                                             |
 | `mobile-card.tsx`          | 141   | Dead. `Card`-shaped mobile variant.                                                                                                                                                                                               |
 | `language-switcher.tsx`    | 39    | Dead.                                                                                                                                                                                                                             |
 
-**Not deleted here.** 888 lines, and deleting shared UI is the other agent's call — say the word and
-it goes in one commit with the barrel cleaned up at the same time.
+**Duplicate removed in #4136.** `data-table-optimized.tsx` (226 lines) had no consumers and has been
+deleted; `data-table.tsx` is now the single `DataTable`. The other files in the table above remain —
+they are dead but harmless, and removing them is still an owner decision.
 
-## Known defects in this layer
+## Resolved in #4136
 
-1. **`DataTable` is defined twice.** `data-table.tsx:119` (`export function DataTable<TData, TValue>`)
-   and `data-table-optimized.tsx:225` (`export const DataTable = memo(DataTableInner)`). They are
-   different components with the same name. Import is resolved purely by file path, so a refactor
-   that changes the path silently swaps which one you get.
-2. **The barrel is not the public surface.** `components/ui/index.ts` has **7** `export` statements
-   covering 10 components; **14 components are not in it**, including `DataTable`, `Table`,
-   `confirmThen`, `ErrorBoundary`, `BottomSheet`, `InlineEdit`, `Swipeable`, `BulkActionBar`,
-   `OptimizedImage` and `SkipLink`. So the codebase mostly imports by path, and the barrel is a
-   partial lie about what exists.
-3. **`npm run storybook` cannot run.** `.storybook/main.ts` + `preview.ts` and both `scripts` entries
-   exist — but Storybook is **not installed**: no `node_modules/storybook`, no `@storybook/*`, and no
-   entry in `package.json`. There is exactly **1** `*.stories.tsx` file (`button.stories.tsx`) in
-   `app/` + `components/`. The Development scripts table in `README.md` used to advertise the script
-   as a working "Storybook
-   component library"; it now says the command cannot run. **This file is the catalog until Storybook
-   is installed for real** — installing it means adding `storybook` + `@storybook/react-next` +
-   `@storybook/addon-*` to `devDependencies` and writing stories for the 24 components, which is a
-   task of its own.
+1. **`DataTable` was defined twice.** `data-table.tsx` is now the only definition; the unused
+   `data-table-optimized.tsx` copy is gone.
+2. **The barrel was not the public surface.** `components/ui/index.ts` now re-exports every named
+   component and type from `components/ui/*.tsx`, including `DataTable`, `Table`, `confirmThen`,
+   `ErrorBoundary`, `BottomSheet`, `InlineEdit`, `Swipeable`, `BulkActionBar`, `OptimizedImage` and
+   `SkipLink`.
+3. **`npm run storybook` could not run.** Storybook was never installed (one story file and two inert
+   config files). The `storybook` / `build-storybook` scripts, `.storybook/` config and the lone
+   `button.stories.tsx` have been removed. **This file is the component catalog until Storybook is
+   installed for real** — that would mean adding `storybook` + `@storybook/*` to `devDependencies`
+   and writing stories for the components, which is a task of its own.
 
 ## How this was measured
 

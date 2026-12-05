@@ -741,9 +741,9 @@ route/DB exercise → full suite: 5610 passed / 0 failed) is documented in
 
 ## Scripts (96 npm scripts)
 
-> Every command named in this README was checked against `package.json`. The one exception is
-> `npm run storybook`, which is configured (`.storybook/`, two scripts) but has **no dependency
-> installed** — see [docs/COMPONENTS.md](docs/COMPONENTS.md).
+> Every command named in this README was checked against `package.json`. The non-runnable
+> Storybook scripts and inert `.storybook/` config were removed in #4136 —
+> see [docs/COMPONENTS.md](docs/COMPONENTS.md).
 
 ### Database
 
@@ -778,7 +778,6 @@ route/DB exercise → full suite: 5610 passed / 0 failed) is documented in
 | `npm run dev:all`    | Start app + worker concurrently                                                |
 | `npm run worker`     | Start background worker                                                        |
 | `npm run worker:dev` | Start worker in watch mode                                                     |
-| `npm run storybook`  | **Cannot run** — Storybook is not installed (see docs/COMPONENTS.md, defect 3) |
 
 ### Quality
 
