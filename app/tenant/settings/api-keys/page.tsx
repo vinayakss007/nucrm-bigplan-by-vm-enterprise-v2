@@ -61,8 +61,16 @@ export default function APIKeysPage() {
   const create = async (e: React.FormEvent) => {
     e.preventDefault(); setCreating(true);
     try {
+      // #4299: the API contract takes `expires_in_days` as a number; the form
+      // keeps a string because that is what <input type="number"> gives us, and
+      // sending `expires_days` under the old name made the server ignore it.
+      const payload = {
+        name: form.name,
+        scopes: form.scopes,
+        ...(form.expires_days ? { expires_in_days: Number(form.expires_days) } : {}),
+      };
       const data = await fetchJsonOrThrow<{ key: string }>('/api/tenant/api-keys', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       });
       setNewKey(data.key);
       setShowForm(false);

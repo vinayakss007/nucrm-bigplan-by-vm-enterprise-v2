@@ -289,10 +289,17 @@ export const createProductSchema = z.object({
 export const updateProductSchema = createProductSchema.partial();
 
 // ── API Key schemas (original) ──
+//
+// #4299: expiry used to be three different field names that never met — the UI
+// sent `expires_days` (a string), the route read raw `expires_in_days`, and this
+// schema accepted `expires_at` which the route then ignored. Both accepted forms
+// now live in the validated contract: an absolute ISO timestamp or a positive
+// number of days. The route prefers `expires_at` when both are supplied.
 export const createApiKeySchema = z.object({
   name: requiredString.max(100),
   scopes: z.array(z.string()).min(1, 'At least one scope required'),
   expires_at: z.string().datetime().optional().nullable(),
+  expires_in_days: z.number().int().positive().max(3650).optional().nullable(),
 });
 
 export const updateApiKeySchema = createApiKeySchema.partial();

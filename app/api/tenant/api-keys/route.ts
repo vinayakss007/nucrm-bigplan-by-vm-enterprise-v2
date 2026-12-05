@@ -89,13 +89,17 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const validated = validateBody(createApiKeySchema, body);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
-    const expires_in_days = body.expires_in_days;
 
-    // Calculate expiry date
-    let expiresAt = null;
-    if (expires_in_days && typeof expires_in_days === 'number') {
-      expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + expires_in_days);
+    // #4299: use the validated expiry contract, never the raw body. The UI used
+    // to send `expires_days` (a string) while this route read `expires_in_days`,
+    // so every key created from the settings page silently never expired. An
+    // absolute `expires_at` wins when both forms are supplied; day-based expiry
+    // is computed in milliseconds so it cannot drift across a DST boundary.
+    let expiresAt: Date | null = null;
+    if (v.expires_at) {
+      expiresAt = new Date(v.expires_at);
+    } else if (typeof v.expires_in_days === 'number') {
+      expiresAt = new Date(Date.now() + v.expires_in_days * 24 * 60 * 60 * 1000);
     }
 
     // Generate key (expiry passed directly to INSERT, no separate UPDATE needed)
