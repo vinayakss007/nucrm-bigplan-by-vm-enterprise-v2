@@ -19,13 +19,18 @@ const h = vi.hoisted(() => ({
   rows: [{ totalContacts: 55, totalLeads: 25, totalDeals: 35 }] as Record<string, number>[],
 }));
 
-vi.mock('@/drizzle/db', () => ({
-  db: {
-    execute: async (query: unknown) => {
-      h.executed.push(query);
-      return { rows: h.rows };
-    },
-  },
+vi.mock('@/lib/db', () => ({
+  withTenantDb: async (
+    _tenantId: string,
+    _userId: string,
+    fn: (db: { execute: (q: unknown) => Promise<{ rows: Record<string, number>[] }> }) => Promise<unknown>,
+  ) =>
+    fn({
+      execute: async (query: unknown) => {
+        h.executed.push(query);
+        return { rows: h.rows };
+      },
+    }),
 }));
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <T,>(fn: T) => fn }));
 vi.mock('@/lib/api/read-rate-limit', () => ({ rateLimitRead: async () => null }));

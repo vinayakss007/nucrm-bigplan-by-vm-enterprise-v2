@@ -5,7 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
-import { db } from '@/drizzle/db';
+import { withTenantDb } from '@/lib/db';
 import { contacts, deals, leads } from '@/drizzle/schema';
 import { sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -36,23 +36,30 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'reports.view');
     if (deny) return deny;
 
-    const result = await db.execute<{
-      totalContacts: number;
-      totalLeads: number;
-      totalDeals: number;
-    }>(sql`
-      SELECT
-        (SELECT count(*)::int FROM ${contacts}
-          WHERE ${contacts.tenantId} = ${ctx.tenantId}
-            AND ${contacts.deletedAt} IS NULL) AS "totalContacts",
-        (SELECT count(*)::int FROM ${leads}
-          WHERE ${leads.tenantId} = ${ctx.tenantId}
-            AND ${leads.deletedAt} IS NULL) AS "totalLeads",
-        (SELECT count(*)::int FROM ${deals}
-          WHERE ${deals.tenantId} = ${ctx.tenantId}
-            AND ${deals.deletedAt} IS NULL) AS "totalDeals"
-    `);
-    const counts = result.rows[0];
+    // #3405: bind tenant context explicitly at the DB choke point rather than
+    // relying solely on ambient state on a pooled connection. withTenantDb
+    // opens a transaction and SET LOCALs app.current_tenant/app.current_user
+    // before this read; RLS then denies any cross-tenant row, and the explicit
+    // tenantId predicate is defense in depth.
+    const counts = await withTenantDb(ctx.tenantId, ctx.userId, async (db) => {
+      const result = await db.execute<{
+        totalContacts: number;
+        totalLeads: number;
+        totalDeals: number;
+      }>(sql`
+        SELECT
+          (SELECT count(*)::int FROM ${contacts}
+            WHERE ${contacts.tenantId} = ${ctx.tenantId}
+              AND ${contacts.deletedAt} IS NULL) AS "totalContacts",
+          (SELECT count(*)::int FROM ${leads}
+            WHERE ${leads.tenantId} = ${ctx.tenantId}
+              AND ${leads.deletedAt} IS NULL) AS "totalLeads",
+          (SELECT count(*)::int FROM ${deals}
+            WHERE ${deals.tenantId} = ${ctx.tenantId}
+              AND ${deals.deletedAt} IS NULL) AS "totalDeals"
+      `);
+      return result.rows[0];
+    });
 
     return NextResponse.json({
       data: {
