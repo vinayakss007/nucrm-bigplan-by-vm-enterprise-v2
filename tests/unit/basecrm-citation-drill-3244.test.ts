@@ -195,7 +195,7 @@ const PINNED: Array<{
     cite: 'schemas.ts:224',
     src: 'lib/api/schemas.ts',
     line: 224,
-    has: 'amount: z.coerce.number().min(0).optional().default(0)',
+    has: 'amount: z.coerce.number().min(0).optional(),',
     why: 'the numeric default #2627 is about — a field pointer, so it must stay on the field',
   },
   {

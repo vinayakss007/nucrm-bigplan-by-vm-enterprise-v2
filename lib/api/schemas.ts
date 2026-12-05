@@ -222,7 +222,7 @@ export const contactQuerySchema = z.object({
 // ── Deal schemas ──
 export const createDealSchema = z.object({
   title: requiredString.max(200, 'Title too long'),
-  amount: z.coerce.number().min(0).optional().default(0),
+  amount: z.coerce.number().min(0).optional(),
   value: z.coerce.number().min(0).optional(),
   stage_id: uuid,
   stage: z.string().max(50).optional(),
