@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { validateBody, validateQuery, readJsonBody } from '@/lib/api/validate';
+import { validateBody, validateQuery, readJsonBody, InvalidJsonBodyError } from '@/lib/api/validate';
 import { createInvoiceSchema, invoiceQuerySchema } from '@/lib/api/schemas';
 import { sumLineItems, lineTotal, money, round2 } from '@/lib/money';
 import { db } from '@/drizzle/db';
@@ -14,6 +14,7 @@ import { requireAuth, requireCsrf, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { clientDbErrorResponse } from '@/lib/api/db-client-error';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
@@ -232,6 +233,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   } catch (error) {
     // A CHECK the caller's value violates is their fault, not ours — this route
     // ends its own catch with a literal 500, so withApiRoute never sees it.
+    if (error instanceof InvalidJsonBodyError) return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 });
     const clientErr = clientDbErrorResponse(error, 'POST');
     if (clientErr) return clientErr;
     await logError({ error, context: 'tenant/invoices POST', requestMethod: 'POST' });
