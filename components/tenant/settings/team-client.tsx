@@ -10,6 +10,7 @@ import { cn, formatDate, formatRelativeTime, getInitials } from '@/lib/utils';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
 import { useFormValidation } from '@/lib/hooks/use-form-validation';
 
@@ -104,15 +105,15 @@ function RemoveMemberModal({ member, members, onConfirm, onClose }: {
   const hasData = (member.contact_count||0)+(member.deal_count||0)+(member.task_count||0) > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.6)'}}>
-      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+    <Dialog open onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
+      <DialogContent className="bg-card border-border rounded-2xl shadow-2xl max-w-md p-6 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950/30 flex items-center justify-center">
-            <UserMinus className="w-5 h-5 text-red-600" />
+            <UserMinus className="w-5 h-5 text-red-600" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="font-bold">Remove {member.full_name||member.email}?</h3>
-            <p className="text-xs text-muted-foreground">Their account stays — only workspace access is removed</p>
+            <DialogTitle className="font-bold">Remove {member.full_name||member.email}?</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">Their account stays — only workspace access is removed</DialogDescription>
           </div>
         </div>
 
@@ -150,14 +151,14 @@ function RemoveMemberModal({ member, members, onConfirm, onClose }: {
         </div>
 
         <div className="flex gap-2 pt-1">
-          <button onClick={onClose} className="flex-1 py-2 rounded-xl border border-border text-sm hover:bg-accent transition-colors">Cancel</button>
-          <button onClick={() => onConfirm(reassignTo, reason)}
+          <button type="button" onClick={onClose} className="flex-1 py-2 rounded-xl border border-border text-sm hover:bg-accent transition-colors">Cancel</button>
+          <button type="button" onClick={() => onConfirm(reassignTo, reason)}
             className="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition-colors">
             Remove & Reassign Data
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
