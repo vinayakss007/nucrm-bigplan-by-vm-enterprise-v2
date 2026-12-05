@@ -295,10 +295,15 @@ async function main() {
 
   try {
     await client.query('BEGIN');
+    // #4306: the cleanup below DELETEs audit_logs, which
+    // audit_log_prevent_mutation() blocks unless app.allow_audit_purge='on'.
+    // The seed already runs as super admin inside one transaction; the
+    // trigger's own flag still applies to application code.
     await client.query(
       `SELECT set_config('app.is_super_admin', 'true', true),
               set_config('app.current_tenant', $1, true),
-              set_config('app.current_user', $2, true)`,
+              set_config('app.current_user', $2, true),
+              set_config('app.allow_audit_purge', 'on', true)`,
       [IDS.tenant, IDS.users.admin],
     );
 
