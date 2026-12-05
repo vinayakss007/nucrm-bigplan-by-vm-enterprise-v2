@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { CheckCircle, AlertCircle, Loader2, Building2, Mail, Phone, User } from 'lucide-react';
 import { simpleLeadFormSchema, validateForm } from '@/lib/validation/forms';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -17,6 +17,7 @@ export default function LeadCaptureForm({
   tenantId: string;
   formId?: string;
 }) {
+  const idPrefix = useId();
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
@@ -110,14 +111,16 @@ export default function LeadCaptureForm({
         {/* Name Fields */}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label htmlFor={`${idPrefix}-first-name`} className="block text-xs font-medium text-muted-foreground mb-1.5">
               First Name *
             </label>
             <div className="relative">
               <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input
+                id={`${idPrefix}-first-name`}
                 type="text"
                 name="first_name"
+                autoComplete="given-name"
                 value={formData.first_name}
                 onChange={handleChange}
                 required
@@ -127,14 +130,16 @@ export default function LeadCaptureForm({
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label htmlFor={`${idPrefix}-last-name`} className="block text-xs font-medium text-muted-foreground mb-1.5">
               Last Name *
             </label>
             <div className="relative">
               <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input
+                id={`${idPrefix}-last-name`}
                 type="text"
                 name="last_name"
+                autoComplete="family-name"
                 value={formData.last_name}
                 onChange={handleChange}
                 required
@@ -147,14 +152,16 @@ export default function LeadCaptureForm({
 
         {/* Email */}
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+          <label htmlFor={`${idPrefix}-email`} className="block text-xs font-medium text-muted-foreground mb-1.5">
             Email Address *
           </label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
+              id={`${idPrefix}-email`}
               type="email"
               name="email"
+              autoComplete="email"
               value={formData.email}
               onChange={handleChange}
               required
@@ -166,14 +173,16 @@ export default function LeadCaptureForm({
 
         {/* Phone */}
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+          <label htmlFor={`${idPrefix}-phone`} className="block text-xs font-medium text-muted-foreground mb-1.5">
             Phone Number
           </label>
           <div className="relative">
             <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
+              id={`${idPrefix}-phone`}
               type="tel"
               name="phone"
+              autoComplete="tel"
               value={formData.phone}
               onChange={handleChange}
               className="w-full pl-10 pr-3 py-2.5 rounded-lg border border-border bg-muted/20 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all"
@@ -184,14 +193,16 @@ export default function LeadCaptureForm({
 
         {/* Company */}
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+          <label htmlFor={`${idPrefix}-company`} className="block text-xs font-medium text-muted-foreground mb-1.5">
             Company
           </label>
           <div className="relative">
             <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
+              id={`${idPrefix}-company`}
               type="text"
               name="company"
+              autoComplete="organization"
               value={formData.company}
               onChange={handleChange}
               className="w-full pl-10 pr-3 py-2.5 rounded-lg border border-border bg-muted/20 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all"
@@ -202,10 +213,11 @@ export default function LeadCaptureForm({
 
         {/* Message */}
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+          <label htmlFor={`${idPrefix}-message`} className="block text-xs font-medium text-muted-foreground mb-1.5">
             Message
           </label>
           <textarea
+            id={`${idPrefix}-message`}
             name="message"
             value={formData.message}
             onChange={handleChange}

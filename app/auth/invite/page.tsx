@@ -130,8 +130,8 @@ function AcceptInviteContent() {
           <form method="post" onSubmit={accept} className="space-y-4">
             {!isLoggedIn && (
               <>
-                <div><label className="block text-sm font-medium mb-1.5">Your Full Name</label><input required value={name} onChange={e=>setName(e.target.value)} placeholder="Jane Smith" className={inp}/></div>
-                <div><label className="block text-sm font-medium mb-1.5">Create Password</label><input type="password" required value={password} onChange={e=>setPassword(e.target.value)} minLength={12} placeholder="12+ chars, uppercase, number, special" className={inp}/></div>
+                <div><label htmlFor="invite-full-name" className="block text-sm font-medium mb-1.5">Your Full Name</label><input id="invite-full-name" name="full_name" autoComplete="name" required value={name} onChange={e=>setName(e.target.value)} placeholder="Jane Smith" className={inp}/></div>
+                <div><label htmlFor="invite-password" className="block text-sm font-medium mb-1.5">Create Password</label><input id="invite-password" name="password" autoComplete="new-password" type="password" required value={password} onChange={e=>setPassword(e.target.value)} minLength={12} placeholder="12+ chars, uppercase, number, special" className={inp}/></div>
               </>
             )}
             {isLoggedIn && (

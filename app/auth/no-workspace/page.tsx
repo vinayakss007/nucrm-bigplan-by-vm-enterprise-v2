@@ -64,8 +64,8 @@ export default function NoWorkspacePage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-8">
           <form method="post" onSubmit={create} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1.5">Workspace Name *</label>
-              <input required value={name} onChange={e => setName(e.target.value)} placeholder="Acme Corp, My Agency..."
+              <label htmlFor="no-workspace-name" className="block text-sm font-medium mb-1.5">Workspace Name *</label>
+              <input id="no-workspace-name" name="workspace_name" autoComplete="organization" required value={name} onChange={e => setName(e.target.value)} placeholder="Acme Corp, My Agency..."
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
             </div>
             <button type="submit" disabled={creating || !name}
