@@ -117,6 +117,8 @@ vi.mock('@/lib/api/validate', () => ({
   readJsonBody: vi.fn(async (req: { json(): Promise<unknown> }) => req.json()),
   validateBody: vi.fn((_schema: unknown, raw: unknown) => ({ data: raw })),
   validateQuery: vi.fn((_schema: unknown, raw: unknown) => ({ data: raw })),
+  // #4285: the route's catch now branches on this class; the mock must expose it.
+  InvalidJsonBodyError: class InvalidJsonBodyError extends Error {},
 }));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn(async () => undefined) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: vi.fn(async () => undefined) }));
