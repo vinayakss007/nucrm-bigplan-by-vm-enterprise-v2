@@ -138,8 +138,11 @@ export default function LoginForm() {
       setTimeout(() => { window.location.href = '/tenant/dashboard'; }, 800);
       return;
     }
-    setError(result.status === 'aborted' ? 'Connection error. Please try again.'
-      : result.message || result.data?.error || 'Invalid verification code');
+    setError(
+      result.status === 'aborted' ? 'Connection error. Please try again.'
+        : result.status === 'error' ? (result.message || 'Invalid verification code')
+          : (result.data?.error || 'Invalid verification code'),
+    );
     setTotp('');
     setLoading(false);
   }
