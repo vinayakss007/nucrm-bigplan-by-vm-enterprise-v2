@@ -77,11 +77,6 @@
       "reason": "Pre-existing drift from #3851's dunning changes: the tenantId line moved when the branch was restructured. No code in this PR touches dunning."
     },
     {
-      "cite": "components/shared/simple-lead-form.tsx:13",
-      "regLines": [4495],
-      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
-    },
-    {
       "cite": "components/shared/simple-lead-form.tsx:47",
       "regLines": [4491],
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
@@ -112,6 +107,11 @@
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
     },
     {
+      "cite": "lib/api-error.ts:106",
+      "regLines": [2107],
+      "reason": "Pre-existing drift on current origin/main (not introduced by this change): cited line content moved; not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers is a #2416 docs follow-up."
+    },
+    {
       "cite": "lib/auth/api-key.ts:197",
       "regLines": [2184],
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
@@ -125,6 +125,21 @@
       "cite": "lib/automation/engine.ts:107",
       "regLines": [1547],
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
+    },
+    {
+      "cite": "lib/data-integrity.ts:141",
+      "regLines": [5115],
+      "reason": "Pre-existing drift on current origin/main (not introduced by this change): cited line content moved; not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers is a #2416 docs follow-up."
+    },
+    {
+      "cite": "lib/data-integrity.ts:305",
+      "regLines": [185, 431],
+      "reason": "Pre-existing drift on current origin/main (not introduced by this change): cited line content moved; not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers is a #2416 docs follow-up."
+    },
+    {
+      "cite": "lib/data-integrity.ts:314",
+      "regLines": [2292, 3048, 5089],
+      "reason": "Pre-existing drift on current origin/main (not introduced by this change): cited line content moved; not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers is a #2416 docs follow-up."
     },
     {
       "cite": "lib/db/migration-safety.ts:214",
