@@ -4,7 +4,9 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { validateBody, validateQuery, readJsonBody } from '@/lib/api/validate';
+import { validateBody, validateQuery, readJsonBody, InvalidJsonBodyError } from '@/lib/api/validate';
+import { apiFail } from '@/lib/api/api-envelope';
+import { clientDbErrorResponse } from '@/lib/api/db-client-error';
 import { createLeadSchema, leadQuerySchema } from '@/lib/api/schemas';
 import { requireAuth, requirePerm, can } from '@/lib/auth/middleware';
 import { checkLimit, limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
@@ -490,6 +492,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
  
  
   } catch (error) {
+    if (error instanceof InvalidJsonBodyError) return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 });
+    const clientErr = clientDbErrorResponse(error, 'POST');
+    if (clientErr) return clientErr;
     await logError({ error, context: 'tenant/leads POST', requestMethod: 'POST' });
     return NextResponse.json({ error: 'Failed to create lead' }, { status: 500 });
   }

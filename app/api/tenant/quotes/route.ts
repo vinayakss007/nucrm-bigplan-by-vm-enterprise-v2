@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { validateBody, readJsonBody } from '@/lib/api/validate';
+import { validateBody, readJsonBody, InvalidJsonBodyError } from '@/lib/api/validate';
 import { createQuoteSchema } from '@/lib/api/schemas';
 import { parsePageLimit } from '@/lib/api/query-params';
 import { sumLineItems, documentTotal, lineTotal } from '@/lib/money';
@@ -15,6 +15,7 @@ import { requireAuth, requireModule, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { clientDbErrorResponse } from '@/lib/api/db-client-error';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
@@ -175,6 +176,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   } catch (error) {
     // Postgres rejecting the caller's status is a bad request, not a server
     // fault; this literal 500 hid it from withApiRoute's classifier.
+    if (error instanceof InvalidJsonBodyError) return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 });
     const clientErr = clientDbErrorResponse(error, 'POST');
     if (clientErr) return clientErr;
     await logError({ error, context: 'tenant/quotes POST', requestMethod: 'POST' });
