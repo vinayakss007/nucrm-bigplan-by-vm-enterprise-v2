@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Loader2, Eye, EyeOff, Mail, Lock, Shield, BarChart3,
@@ -52,7 +52,10 @@ export default function LoginForm() {
     }
   }, []);
 
-  async function handleLogin() {
+  async function handleLogin(event?: FormEvent<HTMLFormElement>) {
+    // #4204: native form submission (Enter from any field, mouse, keyboard
+    // activation) is the single path; the button is type=submit.
+    event?.preventDefault();
     const values = { email, password };
     if (!validateAll(values)) {
       return;
@@ -162,7 +165,7 @@ export default function LoginForm() {
                 <p className="text-sm font-medium text-red-700">{error}</p>
               </div>
             )}
-            <form noValidate onSubmit={(e) => e.preventDefault()} className="space-y-5">
+            <form noValidate onSubmit={handleLogin} className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">Email address</label>
                 <div className="relative">
@@ -207,7 +210,6 @@ export default function LoginForm() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     onBlur={() => touch('password') && validate('password', password)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
                     aria-invalid={!!errors.password}
                     aria-describedby={errors.password ? 'password-error' : undefined}
                     className={`w-full pl-11 pr-14 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
@@ -242,8 +244,7 @@ export default function LoginForm() {
                 </label>
               </div>
               <button
-                type="button"
-                onClick={handleLogin}
+                type="submit"
                 disabled={loading}
                 className="w-full py-3.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 disabled:opacity-50 disabled:hover:bg-slate-900 transition-all duration-200 flex items-center justify-center gap-2.5 min-h-[44px]"
               >
