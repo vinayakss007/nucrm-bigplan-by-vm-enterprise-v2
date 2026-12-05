@@ -47,7 +47,7 @@ describe('api/schemas', () => {
       assigned_to: '00000000-0000-0000-0000-000000000000',
     });
     expect(result.title).toBe('Big Deal');
-    expect(result.amount).toBe(0);
+    expect(result.amount).toBeUndefined();
   });
 
   it('createDealSchema accepts stage_name from frontend', async () => {

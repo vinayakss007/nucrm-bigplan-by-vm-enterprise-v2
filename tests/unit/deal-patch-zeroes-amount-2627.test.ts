@@ -40,13 +40,17 @@ describe('updateDealSchema — PATCH with no amount must not zero the deal (#262
     expect('metadata' in parsed).toBe(false);
   });
 
-  it('createDealSchema still defaults amount=0 and metadata={} on POST (unchanged)', () => {
+  it('createDealSchema leaves amount out when omitted so the route can honour `value` (#4295)', () => {
     const parsed = createDealSchema.parse({
       title: 'new deal',
       stage_id: '50000000-0000-0000-0000-000000000001',
       pipeline_id: '40000000-0000-0000-0000-000000000001',
     });
-    expect(parsed.amount).toBe(0);
+    expect('amount' in parsed).toBe(false);
     expect(parsed.metadata).toEqual({});
+    expect(createDealSchema.parse({
+      title: 'by value', stage_id: '50000000-0000-0000-0000-000000000001',
+      pipeline_id: '40000000-0000-0000-0000-000000000001', value: 999,
+    }).value).toBe(999);
   });
 });
