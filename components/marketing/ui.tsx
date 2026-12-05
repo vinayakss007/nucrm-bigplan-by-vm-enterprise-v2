@@ -210,7 +210,7 @@ export function PageHero({
   title: ReactNode;
   sub: ReactNode;
   children?: ReactNode;
-  breadcrumb?: { label: string; href: string }[];
+  breadcrumb?: { label: string; href?: string; current?: boolean }[];
 }) {
   return (
     <header className="relative overflow-hidden pt-32 pb-14 sm:pt-40 sm:pb-20">
@@ -219,11 +219,15 @@ export function PageHero({
         {breadcrumb && breadcrumb.length > 0 && (
           <nav className="mk-tiny mb-6 flex flex-wrap items-center gap-1.5" aria-label="Breadcrumb">
             {breadcrumb.map((b, i) => (
-              <span key={b.href} className="flex items-center gap-1.5">
+              <span key={`${b.href ?? b.label}-${i}`} className="flex items-center gap-1.5">
                 {i > 0 && <Icon name="ChevronRight" className="h-3 w-3 text-slate-600" />}
-                <Link href={b.href} className="transition-colors hover:text-sky-300">
-                  {b.label}
-                </Link>
+                {b.href && !b.current ? (
+                  <Link href={b.href} className="transition-colors hover:text-sky-300">
+                    {b.label}
+                  </Link>
+                ) : (
+                  <span aria-current="page" className="text-slate-300">{b.label}</span>
+                )}
               </span>
             ))}
           </nav>

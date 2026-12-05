@@ -45,7 +45,7 @@ export function LegalShell({
         breadcrumb={[
           { label: 'Home', href: '/' },
           { label: 'Legal', href: '/legal/privacy' },
-          { label: eyebrow, href: '#' },
+          { label: eyebrow, current: true },
         ]}
       >
         <div className="mk-tiny mt-6 flex flex-wrap items-center gap-4">
