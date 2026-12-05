@@ -79,15 +79,15 @@ function ResetPasswordContent() {
           <p className="text-sm text-muted-foreground mb-6">Choose a strong password with at least 12 characters, uppercase, number, and special character.</p>
           <form method="post" onSubmit={submit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium mb-1.5">New Password</label>
+              <label htmlFor="reset-password" className="block text-sm font-medium mb-1.5">New Password</label>
               <div className="relative">
-                <input type={show ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required minLength={12} placeholder="12+ chars, uppercase, number, special" className={inp + ' pr-10'} />
+                <input id="reset-password" name="password" autoComplete="new-password" type={show ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} required minLength={12} placeholder="12+ chars, uppercase, number, special" className={inp + ' pr-10'} />
                 <button type="button" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1.5">Confirm Password</label>
-              <input type={show ? 'text' : 'password'} value={confirm} onChange={e => setConfirm(e.target.value)} required placeholder="Repeat password" className={inp} />
+              <label htmlFor="reset-password-confirm" className="block text-sm font-medium mb-1.5">Confirm Password</label>
+              <input id="reset-password-confirm" name="confirm_password" autoComplete="new-password" type={show ? 'text' : 'password'} value={confirm} onChange={e => setConfirm(e.target.value)} required placeholder="Repeat password" className={inp} />
             </div>
             {/* Password strength indicator */}
             <div className="space-y-1">
