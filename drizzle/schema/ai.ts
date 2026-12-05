@@ -259,7 +259,11 @@ export const tenantAiCredits = pgTable('tenant_ai_credits', {
   /** Notes from super admin allocation */
   allocationNotes: text('allocation_notes'),
   setBy: uuid('set_by').references(() => users.id, { onDelete: 'set null' }),
-  ...utils.lifecycle(),
+  createdAt: utils.createdAt(),
+  // live `tenant_ai_credits.updated_at` is NOT NULL with a now() default (#4267);
+  // declare it so generated types match the DB. utils.updatedAt() is nullable.
+  updatedAt: utils.updatedAt().notNull(),
+  deletedAt: utils.deletedAt(),
   allocatedBy: uuid('allocated_by').references(() => users.id, { onDelete: 'set null' }),
 }, (table) => ({
   tenantIdx: utils.tenantIdx(table),
