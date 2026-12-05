@@ -216,7 +216,6 @@ export default function LoginForm() {
                 <p className="text-sm font-medium text-red-700">{error}</p>
               </div>
             )}
-            <form noValidate onSubmit={handleLogin} className="space-y-5">
             {twoFactorEmail ? (
               <form noValidate onSubmit={handleTwoFactor} className="space-y-5">
                 <p className="text-sm text-slate-600">
