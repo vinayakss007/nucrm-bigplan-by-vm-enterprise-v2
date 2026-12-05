@@ -490,7 +490,6 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const [created] = newLead ? await enforceFieldRead(ctx, 'leads', [newLead]) : [newLead];
     return attachStrippedFields(NextResponse.json({ data: created }, { status: 201 }), stripped);
  
- 
   } catch (error) {
     if (error instanceof InvalidJsonBodyError) return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 });
     const clientErr = clientDbErrorResponse(error, 'POST');
