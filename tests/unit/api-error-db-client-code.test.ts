@@ -165,6 +165,27 @@ describe('apiError treats a check-constraint refusal as a client fault', () => {
     expect(res.status).toBe(400);
   });
 
+  it('logs client-error branches with their actual status at warn level (#4287)', async () => {
+    const { logger } = await import('@/lib/logger');
+    const { apiError } = await import('@/lib/api-error');
+    const { InvalidJsonBodyError } = await import('@/lib/api/validate');
+    const { ConcurrencyError, InvalidExpectedUpdatedAtError } = await import('@/lib/concurrency');
+
+    const cases: Array<[Error, number]> = [
+      [new InvalidJsonBodyError(new Error('bad JSON')), 400],
+      [new ConcurrencyError('contact'), 409],
+      [new InvalidExpectedUpdatedAtError(), 400],
+    ];
+    for (const [error, status] of cases) {
+      vi.mocked(logger.warn).mockClear();
+      vi.mocked(logger.error).mockClear();
+      const res = apiError(error);
+      expect(res.status).toBe(status);
+      expect(vi.mocked(logger.warn).mock.calls.find(([m]) => m === '[api]')?.[1]).toMatchObject({ status });
+      expect(vi.mocked(logger.error).mock.calls.some(([m]) => m === '[api]')).toBe(false);
+    }
+  });
+
   it('keeps error-level logging for genuine server faults (#4270)', async () => {
     const { logger } = await import('@/lib/logger');
     const { apiError } = await import('@/lib/api-error');
