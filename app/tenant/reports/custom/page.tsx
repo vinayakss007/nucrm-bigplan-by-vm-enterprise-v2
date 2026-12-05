@@ -5,6 +5,8 @@
  */
 'use client';
 import { useState } from 'react';
+
+const PAGE_SIZE = 50;
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -76,6 +78,7 @@ export default function CustomReportBuilder() {
   const [selectedColumns, setSelectedColumns] = useState<string[]>(() => columnsFor('contacts').slice(0, 5));
   const [filters, setFilters] = useState<ReportFilter[]>([]);
   const [results, setResults] = useState<ReportRow[]>([]);
+  const [page, setPage] = useState(0);
   const [reportName, setReportName] = useState('');
   const [showSaved, setShowSaved] = useState(false);
 
@@ -215,6 +218,10 @@ export default function CustomReportBuilder() {
     a.click(); URL.revokeObjectURL(url);
     toast.success(`Exported ${results.length} rows`);
   };
+
+  const pageCount = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = results.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -377,7 +384,7 @@ export default function CustomReportBuilder() {
                     </tr>
                   </thead>
                   <tbody>
-                    {results.map((row, i) => (
+                    {pageRows.map((row, i) => (
                       <tr key={i} className="border-t border-border hover:bg-accent/30 transition-colors">
                         {selectedColumns.map(col => (
                           <td key={col} className="px-4 py-2 text-xs text-muted-foreground max-w-[200px] truncate">
@@ -391,6 +398,16 @@ export default function CustomReportBuilder() {
                     ))}
                   </tbody>
                 </table>
+                {pageCount > 1 && (
+                  <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-border text-xs text-muted-foreground">
+                    <span>{safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, results.length)} of {results.length}</span>
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => setPage(p => Math.max(0, p - 1))} disabled={safePage === 0} className="px-2 py-1 rounded border border-border hover:bg-accent disabled:opacity-50">Prev</button>
+                      <span>Page {safePage + 1} / {pageCount}</span>
+                      <button type="button" onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))} disabled={safePage >= pageCount - 1} className="px-2 py-1 rounded border border-border hover:bg-accent disabled:opacity-50">Next</button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
