@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { isEntityId } from '@/lib/id';
 import { apiError } from '@/lib/api-error';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { updateContactSchema } from '@/lib/api/schemas';
@@ -29,6 +30,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     if (!sequence_id) return NextResponse.json({ error: 'sequence_id required' }, { status: 400 });
 
     const contactId = (await params).id;
+    if (!isEntityId(contactId)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     // Verify contact belongs to this tenant
     const contact = await db.query.contacts.findFirst({
@@ -139,6 +141,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     if (!sequence_id) return NextResponse.json({ error: 'sequence_id required' }, { status: 400 });
 
     const contactId = (await params).id;
+    if (!isEntityId(contactId)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
     // #2392: cancel the open enrollment and the step logs waiting on it, scoped
     // to status 'active' so finished history is never rewritten to 'cancelled'.
