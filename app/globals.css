@@ -360,3 +360,34 @@ html[data-high-contrast="true"] *:focus-visible {
 .safe-area-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom); }
 .safe-area-top { padding-top: env(safe-area-inset-top); }
+
+/* ────────────────────────────────────────────────────────────────
+   Invisible input text safety (#4224)
+
+   `-webkit-text-fill-color` INHERITS. `.text-gradient` / `.mk-grad*`
+   set `-webkit-text-fill-color: transparent` + `background-clip:text`;
+   applied to any ancestor it makes typed input text invisible, and
+   `color`/`text-*` does NOT override `-webkit-text-fill-color`.
+   In `.dark`, `--foreground` is white → white text on `bg-white`/
+   `bg-transparent` fields = invisible typing. Guarantee a readable
+   fill + color on every editable field regardless of ancestor/theme.
+   ──────────────────────────────────────────────────────────────── */
+@layer base {
+  input, textarea, select, [contenteditable] {
+    /* Undo inherited transparent fill (e.g. from .text-gradient ancestor). */
+    -webkit-text-fill-color: currentColor;
+  }
+  input, textarea, select {
+    color: hsl(var(--foreground));
+  }
+  /* Fields on a hardcoded light background always get dark text. */
+  input.bg-white, textarea.bg-white, select.bg-white {
+    color: #0f172a;
+    -webkit-text-fill-color: #0f172a;
+  }
+  /* Keep focus rings (#4105); never silently strip them. */
+  input:focus-visible, textarea:focus-visible, select:focus-visible, [contenteditable]:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
