@@ -16,6 +16,8 @@ import { logSuperAdminAction } from '@/lib/audit/super-admin';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { getS3Config } from '@/lib/storage/s3-config';
+import { invalidateGitHubIssueConfigCache } from '@/lib/errors/github-config';
+import { DEFAULT_GITHUB_REPO } from '@/lib/errors/github-issue';
 
 const ALLOWED = [
   'platform_name', 'support_email', 'app_url', 'allow_signups', 'require_email_verify',
@@ -24,6 +26,7 @@ const ALLOWED = [
   'resend_api_key', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from',
   'default_timezone', 'contact_score_enabled', 'session_duration_days', 'max_sessions_per_user',
   'backup_retention_days', 'backup_bucket', 'ai_features_enabled', 'anthropic_api_key',
+  'github_issues_repo', 'github_issues_min_level', 'github_issues_auto_report', 'github_issues_token',
 ];
 
 /** Keys whose values must come from environment variables, never stored in DB */
@@ -33,6 +36,7 @@ const ENV_SECRET_MAP: Record<string, string> = {
   resend_api_key: 'RESEND_API_KEY',
   smtp_pass: 'SMTP_PASS',
   anthropic_api_key: 'ANTHROPIC_API_KEY',
+  github_issues_token: 'GITHUB_ISSUES_TOKEN',
 };
 
 /** Pattern that identifies setting keys containing secrets */
@@ -87,6 +91,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       backup_bucket: getS3Config().backupBucket ?? '',
       ai_features_enabled: 'false',
       anthropic_api_key: '',
+      github_issues_repo: process.env.GITHUB_ISSUES_REPO ?? DEFAULT_GITHUB_REPO,
+      github_issues_min_level: process.env.GITHUB_ISSUES_MIN_LEVEL ?? 'error',
+      github_issues_auto_report: 'true',
+      github_issues_token: '',
     };
 
     for (const row of rows) {
@@ -171,6 +179,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       action: 'settings.changed',
       metadata: { keys: updatedKeys },
     });
+    invalidateGitHubIssueConfigCache();
 
     // Audit trail: log when secret updates are rejected (must use env vars)
     const rejectedSecretKeys = Object.keys(v).filter((k) => k in ENV_SECRET_MAP);

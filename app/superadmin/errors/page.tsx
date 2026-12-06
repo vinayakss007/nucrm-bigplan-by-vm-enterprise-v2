@@ -12,6 +12,7 @@ import { AlertTriangle, CheckCheck, RefreshCw, X, ChevronDown, ChevronRight, Sea
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { GitHubReportingBar, ErrorGitHubButton, type GitHubErrorStatus } from '@/components/superadmin/error-github-panel';
 import toast from 'react-hot-toast';
 
 interface ErrorData {
@@ -24,6 +25,8 @@ interface ErrorData {
   stack?: string;
   context?: Record<string, unknown>;
   tenant_name?: string;
+  fingerprint?: string;
+  github_issue_url?: string | null;
 }
 
 interface ErrorsApiData {
@@ -35,6 +38,7 @@ interface ErrorsApiData {
     last_day?: number;
   };
   errors: ErrorData[];
+  github?: GitHubErrorStatus;
 }
 
 const LEVEL_CFG: Record<string,{badge:string;dot:string;label:string;desc:string}> = {
@@ -112,6 +116,7 @@ export default function ErrorsPage() {
   const errors = (data?.errors ?? []).filter((e) =>
     !search || e.message?.toLowerCase()?.includes(search.toLowerCase()) || e.code?.toLowerCase()?.includes(search.toLowerCase())
   );
+  const hasUnreported = errors.some((e) => !e.resolved && !e.github_issue_url);
 
   return (
     <div className="space-y-5 max-w-6xl">
@@ -168,6 +173,15 @@ export default function ErrorsPage() {
         </a>
       </div>
 
+      {/* GitHub Issue Reporting */}
+      <GitHubReportingBar
+        github={data?.github}
+        failed={failed}
+        hasUnreported={hasUnreported}
+        levelFilter={level}
+        onRefresh={() => { queryClient.invalidateQueries({ queryKey }); }}
+      />
+
       {/* Errors list */}
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         {stale && (
@@ -206,6 +220,11 @@ export default function ErrorsPage() {
                       <p className="text-xs text-muted-foreground/50 mt-0.5">{formatRelativeTime(e.created_at)}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      <ErrorGitHubButton
+                        errorId={e.id}
+                        githubIssueUrl={e.github_issue_url ?? (typeof e.context?.['githubIssueUrl'] === 'string' ? e.context['githubIssueUrl'] : null)}
+                        onReported={() => { queryClient.invalidateQueries({ queryKey }); }}
+                      />
                       {!e.resolved && (
                         <button onClick={ev=>{ev.stopPropagation();resolve(e.id);}} disabled={resolving===e.id}
                           className="px-2.5 py-1 rounded-lg border border-emerald-500/20 text-[10px] text-emerald-400 hover:bg-emerald-500/10 transition-colors disabled:opacity-40">
