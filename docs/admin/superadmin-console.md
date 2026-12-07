@@ -26,45 +26,45 @@ Grouped by what you'll do with them. (Pages under `app/superadmin/*`; APIs under
 
 ### Tenant & user management
 
-| Area | What you can do |
-| --- | --- |
-| **Dashboard** | Platform-wide KPIs at a glance. |
-| **Tenants** | List/inspect workspaces; manage plan, status, modules, and settings per tenant. |
-| **Users** | Inspect/manage users across tenants. |
+| Area              | What you can do                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| **Dashboard**     | Platform-wide KPIs at a glance.                                                                           |
+| **Tenants**       | List/inspect workspaces; manage plan, status, modules, and settings per tenant.                           |
+| **Users**         | Inspect/manage users across tenants.                                                                      |
 | **Impersonation** | Enter a tenant to reproduce/support issues — **fully audited**. Related: `join-tenant`, `transfer-admin`. |
-| **Announcements** | Broadcast messages to tenants. |
+| **Announcements** | Broadcast messages to tenants.                                                                            |
 
 ### Commercial
 
-| Area | What you can do |
-| --- | --- |
-| **Billing** | Platform billing overview. |
-| **Revenue** | Revenue/MRR analytics. |
-| **Usage** | Per-tenant usage against limits. |
-| **Adoption** | Feature-adoption analytics. |
-| **Analytics** | Cross-tenant analytics. |
-| **Plans / Modules** | Manage plans and enable/gate modules platform-wide. |
+| Area                           | What you can do                                                   |
+| ------------------------------ | ----------------------------------------------------------------- |
+| **Billing**                    | Platform billing overview.                                        |
+| **Revenue**                    | Revenue/MRR analytics.                                            |
+| **Usage**                      | Per-tenant usage against limits.                                  |
+| **Adoption**                   | Feature-adoption analytics.                                       |
+| **Analytics**                  | Cross-tenant analytics.                                           |
+| **Plans / Modules**            | Manage plans and enable/gate modules platform-wide.               |
 | **Token control / AI credits** | Manage AI token budgets and limits; AI provider keys (`ai-keys`). |
 
 ### Operations & reliability
 
-| Area | What you can do |
-| --- | --- |
-| **Health** | System health status. |
-| **Monitoring** | Live system/process monitoring (incl. worker heartbeat). |
-| **Errors** | Browse captured error logs. |
-| **Logs** | Explore application logs. |
-| **Rate limits** | Inspect/adjust rate-limiting. |
-| **Backups** | Trigger/inspect backups. See [Backups & DR](./backups-dr.md). |
-| **Selective restore** | Restore specific data for a single tenant. |
-| **Templates** | Manage industry/starter templates. |
-| **Tickets** | Platform-level support tickets. |
-| **Settings** | Platform settings. |
+| Area                  | What you can do                                               |
+| --------------------- | ------------------------------------------------------------- |
+| **Health**            | System health status.                                         |
+| **Monitoring**        | Live system/process monitoring (incl. worker heartbeat).      |
+| **Errors**            | Browse captured error logs.                                   |
+| **Logs**              | Explore application logs.                                     |
+| **Rate limits**       | Inspect/adjust rate-limiting.                                 |
+| **Backups**           | Trigger/inspect backups. See [Backups & DR](./backups-dr.md). |
+| **Selective restore** | Restore specific data for a single tenant.                    |
+| **Templates**         | Manage industry/starter templates.                            |
+| **Tickets**           | Platform-level support tickets.                               |
+| **Settings**          | Platform settings.                                            |
 
 ### Data access
 
-| Area | What you can do |
-| --- | --- |
+| Area              | What you can do                                                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Data explorer** | Run read queries against platform data. Queries are constrained by a **SQL allowlist** (`lib/sql-allowlist.ts`) to prevent unsafe operations. |
 
 ---
@@ -92,6 +92,21 @@ provider keys under `ai-keys`. See also the tenant-facing [AI Features](../publi
 
 Start from **Health / Monitoring / Errors**, then follow the
 [Operations Runbooks](./runbooks.md) and [Monitoring](./monitoring.md).
+
+### Report errors to GitHub Issues
+
+From **Errors** (`/superadmin/errors`) and **Settings** (`/superadmin/settings`), platform operators
+can inspect captured server/client errors and escalate them to a GitHub repository:
+
+- **Configure repository & token:** Set `GITHUB_ISSUES_TOKEN` (fine-grained PAT with `Issues: write`),
+  `GITHUB_ISSUES_REPO` (`owner/repo`), and optional `GITHUB_ISSUES_MIN_LEVEL` (`warning` | `error` |
+  `fatal`), or save overrides via the GitHub panel (`POST /api/superadmin/errors/github` with
+  `action: 'configure'`).
+- **Report single or batched errors:** Trigger manual reporting (`action: 'report'` or
+  `'report_batch'`) directly from `/superadmin/errors`; `lib/errors/github-issue.ts` deduplicates
+  matching fingerprints against open issues.
+- **Auto-filing:** When enabled, `lib/errors-server.ts` files/updates GitHub issues automatically for
+  errors meeting the configured severity threshold.
 
 ---
 

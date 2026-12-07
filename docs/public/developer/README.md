@@ -16,6 +16,7 @@ Integrate with NuCRM programmatically: read and write CRM data, receive events, 
 | **Build an AI service that reads documents**          | [AI service quickstart](./ai-service-quickstart.md)                   |
 | **Webhooks** (outbound events)                        | [Webhooks](./webhooks.md)                                             |
 | **Embeddable forms & lead capture**                   | [Embeds & Forms](./embeds-and-forms.md)                               |
+| **Built-in MCP Server** (CRM tools for AI clients)    | [Built-in MCP Server](./mcp-server.md)                                |
 | **Read-only MCP server for documents**                | [`examples/mcp-documents`](../../../examples/mcp-documents/README.md) |
 
 ---
@@ -80,4 +81,5 @@ const contacts = await nucrm.contacts.list({ limit: 50 });
 ## Related
 
 - [Workspace Admin → Integrations](../admin-guide/integrations.md) — generate API keys, connect tools
+- [Built-in MCP Server](./mcp-server.md) — connect Claude, Cursor, or custom AI agents over `/api/v1/mcp`
 - [Webhooks](./webhooks.md) — get pushed events instead of polling
