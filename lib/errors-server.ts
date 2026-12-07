@@ -138,6 +138,7 @@ async function forwardToGitHubIssue(opts: {
   requestUrl?: string;
   requestMethod?: string;
   stack?: string;
+  fullContext?: Record<string, unknown>;
 }): Promise<void> {
   try {
     const mod = await import('@/lib/errors/github-issue').catch(() => null);
@@ -152,6 +153,7 @@ async function forwardToGitHubIssue(opts: {
       requestUrl: opts.requestUrl,
       requestMethod: opts.requestMethod,
       stack: opts.stack,
+      fullContext: opts.fullContext,
     });
     if (result.outcome === 'failed') {
       console.warn(`[errors-server] GitHub issue filing failed (${result.error ?? 'unknown'})`);
@@ -246,6 +248,17 @@ export async function logError(opts: {
   // Correlate the DB row, the Sentry event, and the request. The proxy/auth
   // middleware put the id in AsyncLocalStorage; callers may still override.
   const requestId = opts.requestId ?? getCurrentRequestId();
+  // Keep the Super Admin `context` payload and the automated issue tracker on
+  // the same complete record. `metadata` remains last, matching `error_logs`.
+  const errorContext: Record<string, unknown> = {
+    context: opts.context,
+    source: opts.sourceFile || (source ? `${source.file}:${source.line} (${source.function})` : null),
+    requestId,
+    requestUrl: opts.requestUrl,
+    requestMethod: opts.requestMethod,
+    ...(causes.length > 0 ? { errorCauses: causes } : {}),
+    ...opts.metadata,
+  };
 
   try {
     const { db } = await import('@/drizzle/db');
@@ -270,21 +283,13 @@ export async function logError(opts: {
       // the real `sql`/`relations` — into the graph of every file that logs.
       const { errorLogs } = await import('@/drizzle/schema/support');
       await db.insert(errorLogs).values({
-      tenantId: opts.tenantId ?? null,
-      userId: opts.userId ?? null,
-      level,
-      message,
-      stack: stack ?? null,
-      context: {
-        context: opts.context,
-        source: opts.sourceFile || (source ? `${source.file}:${source.line} (${source.function})` : null),
-        requestId,
-        requestUrl: opts.requestUrl,
-        requestMethod: opts.requestMethod,
-        ...(causes.length > 0 ? { errorCauses: causes } : {}),
-        ...opts.metadata,
-      },
-    });
+        tenantId: opts.tenantId ?? null,
+        userId: opts.userId ?? null,
+        level,
+        message,
+        stack: stack ?? null,
+        context: errorContext,
+      });
     }
  
  
@@ -353,6 +358,7 @@ export async function logError(opts: {
       requestUrl: opts.requestUrl,
       requestMethod: opts.requestMethod,
       stack,
+      fullContext: errorContext,
     });
   }
 

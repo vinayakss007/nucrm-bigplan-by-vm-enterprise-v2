@@ -3,6 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
+import { redactQueryParams } from '@/lib/error-redaction';
 
 /**
  * #3269 — route runtime errors become GitHub issues.
@@ -69,6 +70,8 @@ export interface RouteErrorIssueInput {
   stack?: string;
   tenantId?: string;
   userId?: string;
+  /** The complete `error_logs.context` payload, matching Super Admin. */
+  fullContext?: Record<string, unknown>;
 }
 
 export interface FileIssueResult {
@@ -156,6 +159,71 @@ function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
+const SENSITIVE_KEY_RE = /password|passwd|secret|token|api[-_]?key|authorization|cookie|session[-_]?id|ssn|credit[-_]?card|cvv|private[-_]?key|email|recipients?|subject/i;
+const IDENTITY_KEY_RE = /^(?:ip|ip[-_]?address|client[-_]?ip|remote[-_]?addr)$/i;
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+
+function scrubString(value: string): string {
+  return redactQueryParams(value).replace(EMAIL_RE, '[redacted-email]');
+}
+
+function sanitizeContext(value: unknown, key = '', seen = new WeakSet<object>()): unknown {
+  if (SENSITIVE_KEY_RE.test(key) || IDENTITY_KEY_RE.test(key)) return '[redacted]';
+  if (value == null || typeof value === 'boolean' || typeof value === 'number') return value;
+  if (typeof value === 'string') return scrubString(value);
+  if (typeof value === 'bigint') return value.toString();
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'function') return '[function]';
+  if (typeof value === 'symbol') return '[symbol]';
+  if (value === undefined) return null;
+  if (value instanceof Error) {
+    return sanitizeContext({
+      name: value.name,
+      message: value.message,
+      stack: value.stack,
+      cause: (value as Error & { cause?: unknown }).cause,
+    }, '', seen);
+  }
+  if (typeof value !== 'object') return String(value);
+  if (seen.has(value)) return '[circular]';
+  seen.add(value);
+  if (Array.isArray(value)) {
+    const output = value.map((item) => sanitizeContext(item, '', seen));
+    seen.delete(value);
+    return output;
+  }
+  const output = Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([childKey, childValue]) => [
+      childKey,
+      sanitizeContext(childValue, childKey, seen),
+    ]),
+  );
+  seen.delete(value);
+  return output;
+}
+
+function fencedBlock(content: string, language = ''): string[] {
+  let fence = '```';
+  while (content.includes(fence)) fence += '`';
+  return [`${fence}${language}`, content, fence];
+}
+
+function renderFullContext(value: unknown): string[] {
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(sanitizeContext(value), null, 2) ?? 'null';
+  } catch {
+    serialized = JSON.stringify({ contextRenderError: 'Unable to serialize complete context safely.' }, null, 2);
+  }
+  return [
+    '## Full context',
+    '',
+    'Sensitive keys and email addresses are redacted.',
+    '',
+    ...fencedBlock(scrubString(serialized), 'json'),
+  ];
+}
+
 /**
  * Issue title: the context, then the message. Context first because the
  * issue list is read top-down and "which route broke" is the routing decision.
@@ -181,6 +249,7 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
     `| Route | \`${input.requestMethod ?? '?'} ${input.requestUrl ?? '(unknown)'}\` |`,
     `| Request id | \`${input.requestId ?? '(none)'}\` |`,
     `| Tenant | \`${input.tenantId ?? '(none)'}\` |`,
+    `| User | \`${input.userId ?? '(none)'}\` |`,
     '',
     '## Message',
     '',
@@ -191,6 +260,17 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
   if (input.stack) {
     lines.push('', '## Stack', '', '```', truncate(input.stack, 8_000), '```');
   }
+  lines.push(
+    '',
+    ...renderFullContext(input.fullContext ?? {
+      context: input.context,
+      requestId: input.requestId,
+      requestUrl: input.requestUrl,
+      requestMethod: input.requestMethod,
+      tenantId: input.tenantId,
+      userId: input.userId,
+    }),
+  );
   lines.push(
     '',
     '_The fingerprint above identifies this error. Identical errors are not filed again while this',

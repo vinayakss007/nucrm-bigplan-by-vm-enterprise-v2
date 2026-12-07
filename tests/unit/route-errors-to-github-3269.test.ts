@@ -272,6 +272,37 @@ describe('#3269 — GitHub issue filing for runtime errors', () => {
       expect(body).toContain('## Stack');
       expect(body).toContain('y.ts:1:1');
     });
+
+    it('renders the complete Super Admin context without publishing sensitive values', () => {
+      const body = issueBody({
+        ...BASE_INPUT,
+        tenantId: 'tenant-1',
+        userId: 'user-1',
+        fullContext: {
+          context: 'GET /api/tenant/deals',
+          source: 'app/api/tenant/deals/route.ts:42 (GET)',
+          requestId: 'req-1',
+          requestUrl: '/api/tenant/deals',
+          requestMethod: 'GET',
+          errorCauses: [{ code: '42501', message: 'row-level security refused', constraint: 'tenant_isolation' }],
+          jobId: 'job-123',
+          nested: { stage: 'won', attempts: 3 },
+          password: 'must-not-be-published',
+          email: 'person@example.com',
+        },
+      }, 'abc123');
+
+      expect(body).toContain('## Full context');
+      expect(body).toContain('app/api/tenant/deals/route.ts:42 (GET)');
+      expect(body).toContain('row-level security refused');
+      expect(body).toContain('tenant_isolation');
+      expect(body).toContain('job-123');
+      expect(body).toContain('"stage": "won"');
+      expect(body).toContain('"attempts": 3');
+      expect(body).toContain('| User | `user-1` |');
+      expect(body).not.toContain('must-not-be-published');
+      expect(body).not.toContain('person@example.com');
+    });
   });
 
   describe('wiring — logError calls it', () => {
