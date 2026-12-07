@@ -10,7 +10,7 @@ import {
   Settings, Save, Mail, Globe, Shield, Loader2,
   CreditCard, AlertTriangle,
   ToggleLeft, ToggleRight, Info,
-  Database, Zap, Eye, EyeOff,
+  Database, Zap, Eye, EyeOff, GitBranch,
   type LucideIcon,
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
@@ -28,7 +28,7 @@ const TIMEZONES = ['UTC','America/New_York','America/Chicago','America/Los_Angel
 // redacted+real, and (b) exposing them via the show/hide toggle. These inputs
 // are write-only: blank by default, and only sent if the admin types a new value.
 const SECRET_KEYS = [
-  'stripe_secret_key', 'stripe_webhook_secret', 'resend_api_key', 'smtp_pass', 'anthropic_api_key',
+  'stripe_secret_key', 'stripe_webhook_secret', 'resend_api_key', 'smtp_pass', 'anthropic_api_key', 'github_issues_token',
 ] as const;
 const isSecretKey = (k: string): boolean => (SECRET_KEYS as readonly string[]).includes(k);
 
@@ -42,6 +42,7 @@ export default function SuperAdminSettingsPage() {
     session_duration_days:'30', max_sessions_per_user:'10',
     backup_retention_days:'30', backup_bucket:'',
     ai_features_enabled:'false',
+    github_issues_repo:'', github_issues_min_level:'error', github_issues_auto_report:'true',
   });
   // Write-only secret inputs, kept OUT of `s`. Empty means "leave unchanged".
   const [secrets, setSecrets] = useState<Record<string,string>>({});
@@ -297,6 +298,29 @@ export default function SuperAdminSettingsPage() {
           <div className="grid grid-cols-2 gap-3">
             <div><label className={lbl}>Retention (days)</label><input type="number" value={s['backup_retention_days']||'30'} onChange={set('backup_retention_days')} min="1" max="365" className={inp}/></div>
             <div><label className={lbl}>S3/R2 Bucket Name</label><input value={s['backup_bucket']||''} onChange={set('backup_bucket')} className={inp} placeholder="my-crm-backups"/></div>
+          </div>
+        </Sec>
+
+        {/* GitHub Error Reporting */}
+        <Sec icon={GitBranch} title="GitHub Error Reporting" desc="Automatically or manually file runtime errors as GitHub Issues">
+          <Tog k="github_issues_auto_report" label="Auto-File Runtime Errors to GitHub" desc="Automatically open deduplicated GitHub issues when server errors occur"/>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={lbl}>Target Repository (owner/repo)</label>
+              <input value={s['github_issues_repo']||''} onChange={set('github_issues_repo')} className={inp} placeholder="owner/repo"/>
+            </div>
+            <div>
+              <label className={lbl}>Minimum Severity for Auto-Filing</label>
+              <select value={s['github_issues_min_level']||'error'} onChange={set('github_issues_min_level')} className={inp}>
+                <option value="warning" className="bg-slate-900">Warning &amp; above</option>
+                <option value="error" className="bg-slate-900">Error &amp; Fatal (recommended)</option>
+                <option value="fatal" className="bg-slate-900">Fatal only</option>
+              </select>
+            </div>
+            <div className="col-span-2">
+              <label className={lbl}>GitHub Token <span className="text-white/20">(GITHUB_ISSUES_TOKEN env var)</span></label>
+              <PwdInp k="github_issues_token" placeholder="ghp_..."/>
+            </div>
           </div>
         </Sec>
 

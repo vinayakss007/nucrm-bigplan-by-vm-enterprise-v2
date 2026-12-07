@@ -65,7 +65,9 @@ export type SuperAdminAction =
   | 'api_key.created'
   | 'api_key.revoked'
   | 'login.success'
-  | 'login.failed';
+  | 'login.failed'
+  | 'error.reported_to_github'
+  | 'errors.batch_reported_to_github';
 
 export interface AuditLogEntry {
   adminId: string;
@@ -78,12 +80,8 @@ export interface AuditLogEntry {
   tenantName?: string;
   ipAddress?: string;
   userAgent?: string;
- 
- 
   oldData?: Record<string, unknown>;
   newData?: Record<string, unknown>;
- 
- 
   metadata?: Record<string, unknown>;
 }
 

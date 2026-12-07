@@ -6,7 +6,7 @@
 "use client"
 
 import { useState, useCallback, useMemo } from 'react'
-import { MoreHorizontal, AlertTriangle, CheckCircle, XCircle, Eye } from 'lucide-react'
+import { MoreHorizontal, AlertTriangle, CheckCircle, XCircle, Eye, GitBranch } from 'lucide-react'
 import { cn, formatRelativeTime } from '@/lib/utils'
 import { DataTable, ColumnDef, createSortableHeader } from '@/components/ui/data-table'
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json'
@@ -42,6 +42,7 @@ interface ErrorLog {
   resolved_at: string | null
   resolved_by: string | null
   created_at: string
+  github_issue_url?: string | null
 }
 
 interface ErrorSummary {
@@ -120,6 +121,25 @@ export default function ErrorsDataTable({ initialErrors, summary }: Props) {
       loadData(pagination.pageIndex)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to resolve')
+    }
+  }, [loadData, pagination.pageIndex])
+
+  const reportToGitHub = useCallback(async (id: string) => {
+    try {
+      const res = await fetchJsonOrThrow<{ outcome?: string; fallbackUrl?: string | null }>('/api/superadmin/errors/github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'report', id }),
+      })
+      if (res.outcome === 'manual-fallback' && res.fallbackUrl) {
+        window.open(res.fallbackUrl, '_blank', 'noopener,noreferrer')
+        toast.success('Opened pre-filled GitHub issue form')
+        return
+      }
+      toast.success(res.outcome === 'deduped-existing' ? 'Linked existing GitHub issue' : 'Reported to GitHub')
+      loadData(pagination.pageIndex)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to report to GitHub')
     }
   }, [loadData, pagination.pageIndex])
 
@@ -231,6 +251,17 @@ export default function ErrorsDataTable({ initialErrors, summary }: Props) {
                 <Eye className="mr-2 h-4 w-4" />
                 View Details
               </DropdownMenuItem>
+              {error.github_issue_url ? (
+                <DropdownMenuItem onClick={() => window.open(error.github_issue_url!, '_blank', 'noopener,noreferrer')}>
+                  <GitBranch className="mr-2 h-4 w-4" />
+                  View GitHub Issue
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => reportToGitHub(error.id)}>
+                  <GitBranch className="mr-2 h-4 w-4" />
+                  Report to GitHub
+                </DropdownMenuItem>
+              )}
               {!error.resolved && (
                 <DropdownMenuItem onClick={() => resolveError(error.id)}>
                   <CheckCircle className="mr-2 h-4 w-4" />
@@ -247,7 +278,7 @@ export default function ErrorsDataTable({ initialErrors, summary }: Props) {
         )
       },
     },
-  ], [resolveError])
+  ], [resolveError, reportToGitHub])
 
   return (
     <div className="space-y-4 animate-fade-in">

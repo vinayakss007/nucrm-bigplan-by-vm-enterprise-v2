@@ -14,6 +14,8 @@ import { eq, and, sql, desc } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { errorFingerprint, getCachedIssueUrl } from '@/lib/errors/github-issue';
+import { getEffectiveGitHubIssueConfig, rowToRouteErrorInput } from '@/lib/errors/github-config';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -80,7 +82,47 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     // #1093: standard { data, meta, ... } envelope; legacy errors/summary kept
     // for backwards compatibility with existing error-log consumers.
-    return NextResponse.json({ data: errors, meta: summary, errors, summary });
+    const githubCfg = await getEffectiveGitHubIssueConfig().catch(() => null);
+    const enrichedErrors = errors.map((row) => {
+      const input = rowToRouteErrorInput(row);
+      const fingerprint = errorFingerprint({ message: input.message, context: input.context });
+      const ctxObj =
+        row.context && typeof row.context === 'object' && !Array.isArray(row.context)
+          ? (row.context as Record<string, unknown>)
+          : null;
+      const storedUrl = typeof ctxObj?.['githubIssueUrl'] === 'string' ? ctxObj['githubIssueUrl'] : null;
+      return {
+        ...row,
+        fingerprint,
+        github_issue_url: storedUrl || getCachedIssueUrl(fingerprint) || null,
+      };
+    });
+
+    const github = githubCfg
+      ? {
+          configured: githubCfg.configured,
+          tokenConfigured: githubCfg.tokenConfigured,
+          repo: githubCfg.repo,
+          repoValid: githubCfg.repoValid,
+          minLevel: githubCfg.minLevel,
+          autoReport: githubCfg.autoReport,
+        }
+      : {
+          configured: false,
+          tokenConfigured: false,
+          repo: '',
+          repoValid: false,
+          minLevel: 'error' as const,
+          autoReport: true,
+        };
+
+    return NextResponse.json({
+      data: enrichedErrors,
+      meta: summary,
+      errors: enrichedErrors,
+      summary,
+      github,
+    });
  
  
   } catch (err) {

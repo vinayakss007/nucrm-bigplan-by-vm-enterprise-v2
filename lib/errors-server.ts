@@ -140,19 +140,32 @@ async function forwardToGitHubIssue(opts: {
   stack?: string;
 }): Promise<void> {
   try {
-    const mod = await import('@/lib/errors/github-issue').catch(() => null);
+    const [mod, cfgMod] = await Promise.all([
+      import('@/lib/errors/github-issue').catch(() => null),
+      import('@/lib/errors/github-config').catch(() => null),
+    ]);
     if (!mod?.fileErrorIssue) return;
-    const result = await mod.fileErrorIssue({
-      message: opts.message,
-      level: opts.level,
-      context: opts.context,
-      tenantId: opts.tenantId,
-      userId: opts.userId,
-      requestId: opts.requestId,
-      requestUrl: opts.requestUrl,
-      requestMethod: opts.requestMethod,
-      stack: opts.stack,
-    });
+    const cfg = cfgMod?.getEffectiveGitHubIssueConfig
+      ? await cfgMod.getEffectiveGitHubIssueConfig()
+      : null;
+    if (cfg && (!cfg.configured || !cfg.autoReport)) return;
+
+    const result = await mod.fileErrorIssue(
+      {
+        message: opts.message,
+        level: opts.level,
+        context: opts.context,
+        tenantId: opts.tenantId,
+        userId: opts.userId,
+        requestId: opts.requestId,
+        requestUrl: opts.requestUrl,
+        requestMethod: opts.requestMethod,
+        stack: opts.stack,
+      },
+      cfg?.token && cfg.repoValid
+        ? { config: { token: cfg.token, repo: cfg.repo, minLevel: cfg.minLevel } }
+        : undefined,
+    );
     if (result.outcome === 'failed') {
       console.warn(`[errors-server] GitHub issue filing failed (${result.error ?? 'unknown'})`);
     }

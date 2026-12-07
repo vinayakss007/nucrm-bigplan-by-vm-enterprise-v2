@@ -44,6 +44,9 @@ export const FINGERPRINT_MARKER_SUFFIX = ' -->';
 /** Issues filed by this module carry this label so they are triageable as a set. */
 export const AUTOMATED_ISSUE_LABEL = 'automated-error';
 
+/** Fallback repository slug when no env or platform setting overrides it. */
+export const DEFAULT_GITHUB_REPO = 'vinayakss007/nucrm-bigplan-by-vm-enterprise-v2';
+
 /** Hard cap on the HTTP round trip. Filing must never sit in a request's path. */
 export const GITHUB_ISSUE_TIMEOUT_MS = 8_000;
 
@@ -112,14 +115,25 @@ export function errorFingerprint(input: { message: string; context?: string }): 
   return `${fnv1a(0x811c9dc5)}${fnv1a(0x01000193)}`;
 }
 
+export interface IssueFilingConfig {
+  token: string;
+  repo: string;
+  minLevel: IssueLevel;
+}
+
+/** True when `repo` matches `owner/repo`. */
+export function isValidGitHubRepo(repo: string): boolean {
+  return /^[^/\s]+\/[^/\s]+$/.test(repo.trim());
+}
+
 /** The GitHub config, or null when filing is not configured. Never returns the token in a loggable shape by accident. */
-export function readIssueFilingConfig(env: EnvLike = process.env): { token: string; repo: string; minLevel: IssueLevel } | null {
+export function readIssueFilingConfig(env: EnvLike = process.env): IssueFilingConfig | null {
   const token = env['GITHUB_ISSUES_TOKEN']?.trim();
   const repo = env['GITHUB_ISSUES_REPO']?.trim();
   if (!token || !repo) return null;
   // `owner/repo` — a repo name with the owner missing would 404 on every error,
   // which is worse than not filing, so refuse it up front.
-  if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) return null;
+  if (!isValidGitHubRepo(repo)) return null;
   const raw = (env['GITHUB_ISSUES_MIN_LEVEL'] ?? 'error').trim().toLowerCase();
   const minLevel: IssueLevel = raw === 'warning' || raw === 'fatal' ? raw : 'error';
   return { token, repo, minLevel };
@@ -135,9 +149,18 @@ export function meetsLevelFloor(level: IssueLevel, minLevel: IssueLevel): boolea
 /** In-process cooldown, keyed by fingerprint. Exported for tests. */
 const lastFiledAt = new Map<string, number>();
 
+/** In-process cache of GitHub issue URLs keyed by error fingerprint. */
+const filedUrlsByFingerprint = new Map<string, string>();
+
+/** Look up a GitHub issue URL filed or discovered in this process for a fingerprint. */
+export function getCachedIssueUrl(fingerprint: string): string | undefined {
+  return filedUrlsByFingerprint.get(fingerprint);
+}
+
 /** Test hook: forget every cooldown so a single test process can re-file. */
 export function resetIssueCooldown(): void {
   lastFiledAt.clear();
+  filedUrlsByFingerprint.clear();
 }
 
 /**
@@ -163,7 +186,7 @@ function truncate(text: string, max: number): string {
  */
 export function issueTitle(input: RouteErrorIssueInput): string {
   const where = input.context?.trim() || input.requestUrl?.trim() || 'unattributed';
-  const level = input.level === 'fatal' ? 'fatal' : 'error';
+  const level = input.level === 'fatal' ? 'fatal' : input.level === 'warning' ? 'warning' : 'error';
   return truncate(`[${level}] ${where}: ${input.message}`, 240);
 }
 
@@ -198,6 +221,23 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
     'same marker before opening a new one._',
   );
   return lines.join('\n');
+}
+
+/**
+ * Build a pre-filled GitHub New Issue URL for manual reporting when a server
+ * token (`GITHUB_ISSUES_TOKEN`) is not configured or an admin opens it in-browser.
+ */
+export function buildGitHubNewIssueUrl(input: RouteErrorIssueInput, repo: string): string {
+  const safeRepo = isValidGitHubRepo(repo) ? repo.trim() : DEFAULT_GITHUB_REPO;
+  const fingerprint = errorFingerprint({ message: input.message, context: input.context });
+  const title = issueTitle(input);
+  const body = truncate(issueBody(input, fingerprint), 5_500);
+  const params = new URLSearchParams({
+    title,
+    body,
+    labels: AUTOMATED_ISSUE_LABEL,
+  });
+  return `https://github.com/${safeRepo}/issues/new?${params.toString()}`;
 }
 
 /** Find an open issue already carrying this fingerprint, so restarts do not duplicate. */
@@ -240,6 +280,9 @@ export async function fileErrorIssue(
   input: RouteErrorIssueInput,
   options: {
     env?: EnvLike;
+    config?: Partial<IssueFilingConfig>;
+    skipCooldown?: boolean;
+    skipLevelFilter?: boolean;
     fetchImpl?: typeof fetch;
     now?: number;
     cooldownMs?: number;
@@ -247,21 +290,40 @@ export async function fileErrorIssue(
 ): Promise<FileIssueResult> {
   const env = options.env ?? process.env;
   // #2128: a vitest run must never file production issues. The tests that
-  // exercise this module pass an explicit env, so they are unaffected.
+  // exercise this module pass an explicit env or config, so they are unaffected.
   if (env['VITEST'] === 'true' || env['NODE_ENV'] === 'test') {
-    if (!options.env) return { outcome: 'disabled' };
+    if (!options.env && !options.config) return { outcome: 'disabled' };
   }
 
-  const config = readIssueFilingConfig(env);
+  let config: IssueFilingConfig | null = null;
+  if (options.config) {
+    const token = options.config.token?.trim();
+    const repo = options.config.repo?.trim();
+    if (token && repo && isValidGitHubRepo(repo)) {
+      config = {
+        token,
+        repo,
+        minLevel: options.config.minLevel ?? 'error',
+      };
+    }
+  } else {
+    config = readIssueFilingConfig(env);
+  }
   if (!config) return { outcome: 'disabled' };
-  if (!meetsLevelFloor(input.level, config.minLevel)) return { outcome: 'level-filtered' };
+  if (!options.skipLevelFilter && !meetsLevelFloor(input.level, config.minLevel)) {
+    return { outcome: 'level-filtered' };
+  }
 
   const fingerprint = errorFingerprint({ message: input.message, context: input.context });
   const now = options.now ?? Date.now();
   const cooldownMs = options.cooldownMs ?? DEFAULT_COOLDOWN_MS;
 
-  if (isCoolingDown(fingerprint, now, cooldownMs)) {
-    return { outcome: 'deduped-in-flight', fingerprint };
+  if (!options.skipCooldown && isCoolingDown(fingerprint, now, cooldownMs)) {
+    return {
+      outcome: 'deduped-in-flight',
+      fingerprint,
+      url: filedUrlsByFingerprint.get(fingerprint),
+    };
   }
 
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -271,6 +333,7 @@ export async function fileErrorIssue(
       // Remember the suppression so the next N occurrences do not each pay for
       // a search round trip.
       lastFiledAt.set(fingerprint, now);
+      if (existing.url) filedUrlsByFingerprint.set(fingerprint, existing.url);
       return { outcome: 'deduped-existing', url: existing.url, fingerprint };
     }
 
@@ -297,6 +360,7 @@ export async function fileErrorIssue(
     }
     const data = (await res.json().catch(() => null)) as { html_url?: string } | null;
     lastFiledAt.set(fingerprint, now);
+    if (data?.html_url) filedUrlsByFingerprint.set(fingerprint, data.html_url);
     return { outcome: 'created', url: data?.html_url, fingerprint };
   } catch (err) {
     return {
