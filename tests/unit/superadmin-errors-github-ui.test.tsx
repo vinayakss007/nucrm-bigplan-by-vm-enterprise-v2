@@ -45,20 +45,25 @@ describe('Super Admin Errors page — GitHub reporting UI', () => {
   });
 
   it('shows GitHub status bar and Report to GitHub button for unreported errors, and GitHub link for reported errors', () => {
+    queryState.byUrl['/api/superadmin/errors/github'] = {
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+      data: {
+        configured: true,
+        tokenConfigured: true,
+        repo: 'acme/crm',
+        repoValid: true,
+        minLevel: 'error',
+        autoReport: true,
+      },
+    };
     queryState.byUrl['/api/superadmin/errors?resolved=false'] = {
       isLoading: false,
       error: null,
       refetch: vi.fn(),
       data: {
         summary: { fatal_unresolved: 1, error_unresolved: 1, warn_unresolved: 0, last_hour: 2, last_day: 2 },
-        github: {
-          configured: true,
-          tokenConfigured: true,
-          repo: 'acme/crm',
-          repoValid: true,
-          minLevel: 'error',
-          autoReport: true,
-        },
         errors: [
           {
             id: '11111111-1111-1111-1111-111111111111',
@@ -104,20 +109,25 @@ describe('Super Admin Errors page — GitHub reporting UI', () => {
       })),
     );
 
+    queryState.byUrl['/api/superadmin/errors/github'] = {
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+      data: {
+        configured: false,
+        tokenConfigured: false,
+        repo: 'acme/crm',
+        repoValid: true,
+        minLevel: 'error',
+        autoReport: true,
+      },
+    };
     queryState.byUrl['/api/superadmin/errors?resolved=false'] = {
       isLoading: false,
       error: null,
       refetch: vi.fn(),
       data: {
         summary: { error_unresolved: 1 },
-        github: {
-          configured: false,
-          tokenConfigured: false,
-          repo: 'acme/crm',
-          repoValid: true,
-          minLevel: 'error',
-          autoReport: true,
-        },
         errors: [
           {
             id: '11111111-1111-1111-1111-111111111111',

@@ -67,13 +67,15 @@ async function readDbGitHubSettings(): Promise<Record<string, string>> {
     return cachedDbSettings.values;
   }
   try {
-    const { db } = await import('@/drizzle/db');
+    const { withSecurityContext } = await import('@/lib/db/rls');
     const { platformSettings } = await import('@/drizzle/schema/platform');
     const { and, inArray, isNull } = await import('drizzle-orm');
-    const rows = await db
-      .select({ key: platformSettings.key, value: platformSettings.value })
-      .from(platformSettings)
-      .where(and(isNull(platformSettings.tenantId), inArray(platformSettings.key, [...GITHUB_SETTINGS_KEYS])));
+    const rows = await withSecurityContext(async (tx) =>
+      tx
+        .select({ key: platformSettings.key, value: platformSettings.value })
+        .from(platformSettings)
+        .where(and(isNull(platformSettings.tenantId), inArray(platformSettings.key, [...GITHUB_SETTINGS_KEYS]))),
+    );
 
     const values: Record<string, string> = {};
     for (const row of rows) {
@@ -162,7 +164,7 @@ export async function recordGitHubIssueOnErrorLog(
     existingContext?: unknown;
   },
 ): Promise<void> {
-  const { db } = await import('@/drizzle/db');
+  const { withSecurityContext } = await import('@/lib/db/rls');
   const { errorLogs } = await import('@/drizzle/schema/support');
   const { eq } = await import('drizzle-orm');
 
@@ -179,5 +181,7 @@ export async function recordGitHubIssueOnErrorLog(
     ...(meta.reportedBy ? { githubReportedBy: meta.reportedBy } : {}),
   };
 
-  await db.update(errorLogs).set({ context: merged }).where(eq(errorLogs.id, id));
+  await withSecurityContext(async (tx) => {
+    await tx.update(errorLogs).set({ context: merged }).where(eq(errorLogs.id, id));
+  });
 }

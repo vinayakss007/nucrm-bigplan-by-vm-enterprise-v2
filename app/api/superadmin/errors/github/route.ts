@@ -4,10 +4,11 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { eq, and, desc, inArray, sql } from 'drizzle-orm';
-import { db } from '@/drizzle/db';
+import { withSecurityContext } from '@/lib/db/rls';
 import { errorLogs, platformSettings } from '@/drizzle/schema';
 import { requireAuth } from '@/lib/auth/middleware';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -58,7 +59,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const cfg = await getEffectiveGitHubIssueConfig();
     return NextResponse.json({
@@ -79,7 +80,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const body = await readJsonBody(request);
     const validated = validateBody(postSchema, body);
@@ -92,14 +93,16 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         { key: 'github_issues_min_level', value: payload.minLevel, tenantId: null },
         { key: 'github_issues_auto_report', value: String(payload.autoReport), tenantId: null },
       ];
-      await db
-        .insert(platformSettings)
-        .values(entries)
-        .onConflictDoUpdate({
-          target: [platformSettings.key],
-          targetWhere: sql`${platformSettings.tenantId} is null`,
-          set: { value: sql`EXCLUDED.value`, updatedAt: new Date() },
-        });
+      await withSecurityContext(async (tx) => {
+        await tx
+          .insert(platformSettings)
+          .values(entries)
+          .onConflictDoUpdate({
+            target: [platformSettings.key],
+            targetWhere: sql`${platformSettings.tenantId} is null`,
+            set: { value: sql`EXCLUDED.value`, updatedAt: new Date() },
+          });
+      });
       invalidateGitHubIssueConfigCache();
       await logSuperAdminAction({
         adminId: ctx.userId,
@@ -122,14 +125,16 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const cfg = await getEffectiveGitHubIssueConfig();
 
     if (payload.action === 'report') {
-      const [row] = await db
-        .select()
-        .from(errorLogs)
-        .where(eq(errorLogs.id, payload.id))
-        .limit(1);
+      const [row] = await withSecurityContext(async (tx) =>
+        tx
+          .select()
+          .from(errorLogs)
+          .where(eq(errorLogs.id, payload.id))
+          .limit(1),
+      );
 
       if (!row) {
-        return NextResponse.json({ error: 'Error log not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Error log not found'), { status: 404 });
       }
 
       const input = rowToRouteErrorInput(row);
@@ -155,7 +160,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
       if (result.outcome === 'failed') {
         return NextResponse.json(
-          { error: result.error || 'Failed to file GitHub issue', fallbackUrl, fingerprint },
+          apiFail('GITHUB_API_ERROR', result.error || 'Failed to file GitHub issue', {
+            fallbackUrl,
+            fingerprint,
+          }),
           { status: 502 },
         );
       }
@@ -205,12 +213,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       filters.push(eq(errorLogs.level, payload.level));
     }
 
-    const rows = await db
-      .select()
-      .from(errorLogs)
-      .where(and(...filters))
-      .orderBy(desc(errorLogs.createdAt))
-      .limit(Math.min(payload.limit, MAX_BATCH_ERRORS));
+    const rows = await withSecurityContext(async (tx) =>
+      tx
+        .select()
+        .from(errorLogs)
+        .where(and(...filters))
+        .orderBy(desc(errorLogs.createdAt))
+        .limit(Math.min(payload.limit, MAX_BATCH_ERRORS)),
+    );
 
     let created = 0;
     let existing = 0;

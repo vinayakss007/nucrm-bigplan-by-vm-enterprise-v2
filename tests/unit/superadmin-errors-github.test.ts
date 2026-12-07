@@ -26,8 +26,8 @@ vi.mock('@/lib/audit/super-admin', () => ({
 vi.mock('@/lib/errors-server', () => ({
   logError: (...args: unknown[]) => mockLogError(...args),
 }));
-vi.mock('@/drizzle/db', () => ({
-  db: mockDb,
+vi.mock('@/lib/db/rls', () => ({
+  withSecurityContext: (fn: (tx: typeof mockDb) => Promise<unknown>) => fn(mockDb),
 }));
 
 import {

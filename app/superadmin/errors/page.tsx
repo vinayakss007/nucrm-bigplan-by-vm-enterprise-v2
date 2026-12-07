@@ -12,7 +12,7 @@ import { AlertTriangle, CheckCheck, RefreshCw, X, ChevronDown, ChevronRight, Sea
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { GitHubReportingBar, ErrorGitHubButton, type GitHubErrorStatus } from '@/components/superadmin/error-github-panel';
+import { GitHubReportingBar, ErrorGitHubButton } from '@/components/superadmin/error-github-panel';
 import toast from 'react-hot-toast';
 
 interface ErrorData {
@@ -38,7 +38,6 @@ interface ErrorsApiData {
     last_day?: number;
   };
   errors: ErrorData[];
-  github?: GitHubErrorStatus;
 }
 
 const LEVEL_CFG: Record<string,{badge:string;dot:string;label:string;desc:string}> = {
@@ -175,7 +174,6 @@ export default function ErrorsPage() {
 
       {/* GitHub Issue Reporting */}
       <GitHubReportingBar
-        github={data?.github}
         failed={failed}
         hasUnreported={hasUnreported}
         levelFilter={level}

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -464,7 +465,7 @@ def scan_logs() -> tuple[dict[str, Any], list[Anomaly]]:
             normalized = re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<uuid>", msg, flags=re.I)
             normalized = re.sub(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?", "<ts>", normalized)
             sig_src = f"{lf.name}:{level}:{status}:{','.join(matched_tags)}:{normalized[:140]}"
-            sig = hashlib.sha1(sig_src.encode("utf-8")).hexdigest()[:12]
+            sig = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:12]
 
             entry = clusters.setdefault(
                 sig,
@@ -590,6 +591,31 @@ def render_markdown(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _http_request(
+    url: str,
+    method: str = "GET",
+    body: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: int = 10,
+) -> tuple[int, str]:
+    """Perform an explicit http/https request via http.client."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise ValueError(f"Unsupported URL scheme or host: {url}")
+    path = parts.path or "/"
+    if parts.query:
+        path = f"{path}?{parts.query}"
+    conn_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    conn = conn_cls(parts.netloc, timeout=timeout)
+    try:
+        conn.request(method, path, body=body, headers=headers or {})
+        resp = conn.getresponse()
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, raw
+    finally:
+        conn.close()
+
+
 def send_webhook_alert(webhook_url: str, report: dict[str, Any]) -> None:
     """Send a concise summary of critical/high anomalies to CRITICAL_ERROR_WEBHOOK_URL."""
     high_items = [a for a in report["anomalies"] if a["severity"] in ("critical", "high")]
@@ -602,15 +628,14 @@ def send_webhook_alert(webhook_url: str, report: dict[str, Any]) -> None:
         "critical_or_high_count": len(high_items),
         "titles": [a["title"] for a in high_items[:10]],
     }
-    req = urllib.request.Request(
-        webhook_url,
-        data=json.dumps(payload).encode("utf-8"),
-        method="POST",
-        headers={"Content-Type": "application/json"},
-    )
     try:
-        with urllib.request.urlopen(req, timeout=5):
-            pass
+        _http_request(
+            webhook_url,
+            method="POST",
+            body=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            timeout=5,
+        )
     except Exception:
         pass
 
@@ -639,17 +664,19 @@ def fetch_open_fault_signatures(repo: str, token: str) -> set[str]:
     """Read existing open GitHub issues to avoid creating duplicate anomaly issues."""
     sigs: set[str] = set()
     url = f"https://api.github.com/repos/{repo}/issues?state=open&per_page=100"
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
-            "User-Agent": "nucrm-dev-fault-catcher",
-        },
-    )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            items = json.loads(resp.read().decode("utf-8", errors="replace"))
+        status, raw = _http_request(
+            url,
+            method="GET",
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {token}",
+                "User-Agent": "nucrm-dev-fault-catcher",
+            },
+            timeout=10,
+        )
+        if 200 <= status < 300:
+            items = json.loads(raw)
             for item in items:
                 body = item.get("body") or ""
                 for m in re.finditer(r"<!-- nucrm-fault-sig:([^ ]+) -->", body):
@@ -688,7 +715,7 @@ def push_github_issues(report: dict[str, Any], min_severity: str, dry_run: bool)
     created = 0
     skipped = 0
     for a in candidates:
-        sig_hash = hashlib.sha1(a["signature"].encode("utf-8")).hexdigest()[:16]
+        sig_hash = hashlib.sha256(a["signature"].encode("utf-8")).hexdigest()[:16]
         if sig_hash in existing_sigs:
             skipped += 1
             continue
@@ -712,25 +739,25 @@ def push_github_issues(report: dict[str, Any], min_severity: str, dry_run: bool)
             "body": "\n".join(body_lines),
             "labels": ["automated-error", a["category"]],
         }
-        req = urllib.request.Request(
-            f"https://api.github.com/repos/{repo}/issues",
-            data=json.dumps(payload).encode("utf-8"),
-            method="POST",
-            headers={
-                "Accept": "application/vnd.github+json",
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-                "User-Agent": "nucrm-dev-fault-catcher",
-            },
-        )
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            status, raw = _http_request(
+                f"https://api.github.com/repos/{repo}/issues",
+                method="POST",
+                body=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "nucrm-dev-fault-catcher",
+                },
+                timeout=10,
+            )
+            if 200 <= status < 300:
+                data = json.loads(raw)
                 print(f"[github-issues] created #{data.get('number')}: {data.get('html_url')}")
                 created += 1
-        except urllib.error.HTTPError as e:
-            err_body = e.read().decode("utf-8", errors="replace")[:300]
-            print(f"[github-issues] failed ({e.code}) for {a['title']}: {err_body}", file=sys.stderr)
+            else:
+                print(f"[github-issues] failed ({status}) for {a['title']}: {raw[:300]}", file=sys.stderr)
         except Exception as e:
             print(f"[github-issues] failed for {a['title']}: {e}", file=sys.stderr)
 

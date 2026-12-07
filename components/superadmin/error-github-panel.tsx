@@ -6,8 +6,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { GitBranch, ExternalLink, Loader2, Send, Settings2, Check } from 'lucide-react';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { useApiQuery } from '@/lib/query/client';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
@@ -37,18 +39,23 @@ interface BatchResponse {
 }
 
 export function GitHubReportingBar({
-  github,
   failed,
   hasUnreported,
   levelFilter,
   onRefresh,
 }: {
-  github?: GitHubErrorStatus;
   failed: boolean;
   hasUnreported: boolean;
   levelFilter?: string;
   onRefresh: () => void;
 }) {
+  const queryClient = useQueryClient();
+  const githubQueryKey = ['superadmin', 'errors', 'github'] as const;
+  const { data: github } = useApiQuery<GitHubErrorStatus>(
+    githubQueryKey,
+    '/api/superadmin/errors/github',
+    { retry: false },
+  );
   const [configOpen, setConfigOpen] = useState(false);
   const [repo, setRepo] = useState(github?.repo ?? '');
   const [minLevel, setMinLevel] = useState<'warning' | 'error' | 'fatal'>(github?.minLevel ?? 'error');
@@ -74,6 +81,7 @@ export function GitHubReportingBar({
       });
       toast.success('GitHub reporting settings updated');
       setConfigOpen(false);
+      queryClient.invalidateQueries({ queryKey: githubQueryKey });
       onRefresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to save GitHub settings');
