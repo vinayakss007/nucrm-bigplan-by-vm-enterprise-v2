@@ -3,29 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { apiError } from '@/lib/api-error';
-/**
- * Super Admin Health API
- * GET /api/super-admin/health - Get platform health status
- */
-
-import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/middleware';
-import { withApiRoute } from '@/lib/api/with-api-route';
-import { logError } from '@/lib/errors-server';
-
-export const GET = withApiRoute(async (request: NextRequest) => {
-  try {
-    const ctx = await requireAuth(request);
-    if (ctx instanceof NextResponse) return ctx;
-
-    if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Unauthorized - Super Admin access required' }, { status: 403 });
-    }
-
-    return NextResponse.json({ data: [], total: 0 });
-  } catch (err) {
-    void logError({ error: err, context: 'super-admin/health GET' });
-    return apiError(err);
-  }
-});
+// #4301: `app/api/super-admin/*` legacy alias for the real handler in
+// `app/api/superadmin/<name>/route.ts`; returning `{ data: [], total: 0 }` was
+// indistinguishable from an empty platform. Re-export `GET`.
+export { GET } from '@/app/api/superadmin/health/route';
