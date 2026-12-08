@@ -272,6 +272,46 @@ describe('#3269 — GitHub issue filing for runtime errors', () => {
       expect(body).toContain('## Stack');
       expect(body).toContain('y.ts:1:1');
     });
+
+    it('renders FULL context when present: user, source, code, cause chain, metadata, id, timestamp', () => {
+      const body = issueBody({
+        ...BASE_INPUT,
+        userId: 'user-123',
+        source: 'app/api/tenant/contacts/route.ts:42 (GET)',
+        code: '22P02',
+        id: 'err-1',
+        createdAt: '2026-12-08T00:00:00.000Z',
+        errorCauses: [{ code: '22P02', message: 'invalid input syntax for type uuid', constraint: undefined }],
+        metadata: { route: 'contacts', attempt: 3 },
+      }, 'abc123');
+      expect(body).toContain('user-123');                                  // User
+      expect(body).toContain('app/api/tenant/contacts/route.ts:42 (GET)'); // Source
+      expect(body).toContain('22P02');                                     // Code + cause chain
+      expect(body).toContain('invalid input syntax for type uuid');        // cause chain
+      expect(body).toContain('err-1');                                     // Error id
+      expect(body).toContain('2026-12-08T00:00:00.000Z');                  // Recorded at
+      expect(body).toContain('## Cause chain');
+      expect(body).toContain('## Metadata');
+      expect(body).toContain('contacts');                                  // metadata
+      expect(body).toContain('attempt');
+    });
+
+    it('scrubs PII/secrets from rendered metadata before publishing (repo is public)', () => {
+      const body = issueBody({
+        ...BASE_INPUT,
+        metadata: {
+          apiKey: 'super-secret-value',
+          password: 'hunter2',
+          email: 'person@example.com',
+          route: 'contacts',
+        },
+      }, 'abc123');
+      expect(body).toContain('## Metadata');
+      expect(body).toContain('contacts');
+      expect(body).not.toContain('super-secret-value');
+      expect(body).not.toContain('hunter2');
+      expect(body).not.toContain('person@example.com');
+    });
   });
 
   describe('wiring — logError calls it', () => {

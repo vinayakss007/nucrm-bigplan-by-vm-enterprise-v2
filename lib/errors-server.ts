@@ -138,6 +138,12 @@ async function forwardToGitHubIssue(opts: {
   requestUrl?: string;
   requestMethod?: string;
   stack?: string;
+  source?: string;
+  code?: string;
+  errorCauses?: { code?: string | null; message?: string; constraint?: string }[];
+  metadata?: Record<string, unknown>;
+  id?: string;
+  createdAt?: string;
 }): Promise<void> {
   try {
     const [mod, cfgMod] = await Promise.all([
@@ -161,6 +167,12 @@ async function forwardToGitHubIssue(opts: {
         requestUrl: opts.requestUrl,
         requestMethod: opts.requestMethod,
         stack: opts.stack,
+        source: opts.source,
+        code: opts.code,
+        errorCauses: opts.errorCauses,
+        metadata: opts.metadata,
+        id: opts.id,
+        createdAt: opts.createdAt,
       },
       cfg?.token && cfg.repoValid
         ? { config: { token: cfg.token, repo: cfg.repo, minLevel: cfg.minLevel } }
@@ -288,6 +300,7 @@ export async function logError(opts: {
       level,
       message,
       stack: stack ?? null,
+      code: root?.code ?? null,
       context: {
         context: opts.context,
         source: opts.sourceFile || (source ? `${source.file}:${source.line} (${source.function})` : null),
@@ -366,6 +379,11 @@ export async function logError(opts: {
       requestUrl: opts.requestUrl,
       requestMethod: opts.requestMethod,
       stack,
+      source: opts.sourceFile || (source ? `${source.file}:${source.line} (${source.function})` : undefined),
+      code: root?.code ?? undefined,
+      errorCauses: causes.length > 0 ? causes : undefined,
+      metadata: opts.metadata,
+      createdAt: new Date().toISOString(),
     });
   }
 
