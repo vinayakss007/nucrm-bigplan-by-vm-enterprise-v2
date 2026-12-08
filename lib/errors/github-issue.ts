@@ -204,6 +204,21 @@ export function issueTitle(input: RouteErrorIssueInput): string {
   return truncate(`[${level}] ${where}: ${input.message}`, 240);
 }
 
+/**
+ * Strip query/fragment + redact PII in a URL before rendering it. `message`
+ * `redactQueryParams`, `metadata` `scrubPii`, but `requestUrl` is rendered raw;
+ * repo issues are a published artifact. Reuses `scrubPii`'s `URL_KEY`
+ * `stripUrlParams` + `EMAIL_RE`. Returns the input unchanged if scrubbing
+ * fails or no scrubbed value comes back.
+ */
+function scrubUrlForRender(url: string | undefined): string | undefined {
+  if (!url) return url;
+  try {
+    const ev = scrubPii({ extra: { requestUrl: url } }) as { extra?: { requestUrl?: unknown } };
+    return typeof ev.extra?.requestUrl === 'string' ? ev.extra.requestUrl : url;
+  } catch { return url; }
+}
+
 export function issueBody(input: RouteErrorIssueInput, fingerprint: string): string {
   const lines = [
     `${FINGERPRINT_MARKER_PREFIX}${fingerprint}${FINGERPRINT_MARKER_SUFFIX}`,
@@ -215,7 +230,7 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
     `| --- | --- |`,
     `| Level | \`${input.level}\` |`,
     `| Context | \`${input.context ?? '(none)'}\` |`,
-    `| Route | \`${input.requestMethod ?? '?'} ${input.requestUrl ?? '(unknown)'}\` |`,
+    `| Route | \`${input.requestMethod ?? '?'} ${scrubUrlForRender(input.requestUrl) ?? '(unknown)'}\` |`,
     `| Request id | \`${input.requestId ?? '(none)'}\` |`,
     `| Tenant | \`${input.tenantId ?? '(none)'}\` |`,
     `| User | \`${input.userId ?? '(none)'}\` |`,

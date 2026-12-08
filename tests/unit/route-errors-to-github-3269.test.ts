@@ -312,6 +312,15 @@ describe('#3269 — GitHub issue filing for runtime errors', () => {
       expect(body).not.toContain('hunter2');
       expect(body).not.toContain('person@example.com');
     });
+
+    it('scrubs query + PII from rendered requestUrl before publishing (repo is public)', () => {
+      const body = issueBody({
+        ...BASE_INPUT,
+        requestUrl: 'http://localhost:3001/api/tenant/contacts?email=person@example.com&x=1',
+      }, 'abc123');
+      expect(body).not.toContain('person@example.com');
+      expect(body).toContain('/api/tenant/contacts');
+    });
   });
 
   describe('wiring — logError calls it', () => {
