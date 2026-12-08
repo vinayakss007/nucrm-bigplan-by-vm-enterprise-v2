@@ -49,6 +49,13 @@
       "range": "~8.21.0",
       "forced_by": "\"ws\": \"^8.23.1\"",
       "reason": "Force ws to the patched line (>=8.22.3, now ^8.23.1) to clear GHSA-37G9-W4HG-H9QR (ws memory-exhaustion DoS; vulnerable 8.0.0-8.22.2). Parent declares ~8.21.0, which has no patched ws 8.21.x release; engine.io-client only uses ws's stable connect/send surface, unchanged across 8.x."
+    },
+    {
+      "parent": "exceljs",
+      "name": "unzipper",
+      "range": "^0.10.11",
+      "forced_by": "\"unzipper\": \"^0.12.4\"",
+      "reason": "GHSA-2756-j7rr-9464 (Zip Slip arbitrary file write, CWE-22): exceljs pins unzipper ^0.10.11 which is vulnerable (<=0.12.3); force patched unzipper ^0.12.4 (installed 0.12.5). Only exceljs consumes unzipper in this tree; app uses exceljs XLSX in-browser. High advisory was otherwise blocking `npm audit baseline guard (#2301)`. Intentional cross-minor bump."
     }
   ]
 }
