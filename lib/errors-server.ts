@@ -146,6 +146,17 @@ async function forwardToGitHubIssue(opts: {
   createdAt?: string;
 }): Promise<void> {
   try {
+    // #4340 / #2128: a vitest run must NEVER file production GitHub issues.
+    // `logError`'s testMode only diverts the DB row; external sinks are
+    // separate. `fileErrorIssue`'s `#2128` test-mode return is bypassed when
+    // `forwardToGitHubIssue` passes an explicit `config` (which it does when
+    // `GITHUB_ISSUES_TOKEN` + repo are set in the test env), so guard HERE.
+    // Opt-in tests for `fileErrorIssue` itself still work (they don't go
+    // through `logError`). `captureToSentry:false` is the per-call opt-out;
+    // this is the test-runtime guard.
+    const testMode = process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
+    if (testMode) return;
+
     const [mod, cfgMod] = await Promise.all([
       import('@/lib/errors/github-issue').catch(() => null),
       import('@/lib/errors/github-config').catch(() => null),
