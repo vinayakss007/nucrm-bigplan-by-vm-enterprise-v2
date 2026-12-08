@@ -238,6 +238,7 @@ else
     test_result "A07" "POST /auth/signup (duplicate email)" "200/409" "$LC"
 fi
 
+flush_rate_limits
 R=$(post "$BASE_URL/api/auth/signup" '{}')
 test_result "A08" "POST /auth/signup (empty body)" "400" "$(http_code "$R")"
 
@@ -258,7 +259,7 @@ echo "[INFO] Logged-in user ID: $USER_ID"
 # Create API key via session cookie + CSRF for all subsequent resource tests
 # Use longer timeout (60s) since first request may trigger compilation
 CSRF_TOK=$(grep -oP 'nucrm_csrf_token\s+\K\S+' "$COOKIE_FILE" 2>/dev/null || echo "")
-CREATED_KEY_BODY=$(curl -s --max-time 60 -b "$COOKIE_FILE" -H "Content-Type: application/json" -H "x-csrf-token: $CSRF_TOK" -X POST -d '{"name":"test-suite-key","scopes":["contacts:read","contacts:write","leads:read","leads:write","deals:read","deals:write","companies:read","companies:write","tasks:read","tasks:write","documents:read","documents:write","notes:read","notes:write","activities:read","pipelines:read","stages:read","roles:read","users:read","tenants:read","settings:read","super-admin:read","super-admin:write","auth:read","analytics:read","imports:read","imports:write","exports:read","integrations:read","tags:read","tags:write","email-templates:read","reports:read","dashboard:read","audit-log:read","webhooks:read","webhooks:write","search:read","files:read","files:write","modules:read","sequences:read","sequences:write","automation:read","automation:write","goals:read","goals:write","calls:read","calls:write"],"expires_in_days":30}' "$BASE_URL/api/tenant/api-keys" 2>/dev/null)
+CREATED_KEY_BODY=$(curl -s --max-time 60 -b "$COOKIE_FILE" -H "Content-Type: application/json" -H "x-csrf-token: $CSRF_TOK" -X POST -d '{"name":"test-suite-key","scopes":["*"],"expires_in_days":30}' "$BASE_URL/api/tenant/api-keys" 2>/dev/null)
 CREATED_KEY=$(echo "$CREATED_KEY_BODY" | grep -oP '"key"\s*:\s*"\K[^"]+' 2>/dev/null || echo "")
 if [ -n "$CREATED_KEY" ]; then
     echo "$CREATED_KEY" > "$API_KEY_FILE"
@@ -275,6 +276,7 @@ test_result "A10" "GET /auth/csrf-token" "200" "$(http_code "$R")"
 R=$(post "$BASE_URL/api/auth/forgot-password" "{\"email\":\"$TEST_EMAIL\"}")
 test_result "A11" "POST /auth/forgot-password (valid email)" "200" "$(http_code "$R")"
 
+flush_rate_limits
 R=$(post "$BASE_URL/api/auth/forgot-password" '{"email":"nonexistent@test.com"}')
 # Should still return 200 to prevent user enumeration
 test_result "A12" "POST /auth/forgot-password (nonexistent, no enum)" "200" "$(http_code "$R")"
@@ -431,7 +433,7 @@ R=$(get "$BASE_URL/api/tenant/contacts/00000000-0000-0000-0000-000000000000" "$A
 test_result "C20" "GET /tenant/contacts/:id (not found)" "404" "$(http_code "$R")"
 
 R=$(get "$BASE_URL/api/tenant/contacts/invalid-id-format" "$API_KEY" "$API_KEY")
-test_result "C21" "GET /tenant/contacts/:id (bad UUID)" "500" "$(http_code "$R")" "(should be 400 - server bug)"
+test_result "C21" "GET /tenant/contacts/:id (bad UUID)" "404" "$(http_code "$R")" "(malformed id -> not found, not 500)"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 4. LEADS (CRUD + Sub-resources)
@@ -698,78 +700,78 @@ test_result "AN04" "GET /tenant/analytics/advanced" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "11. SUPER ADMIN"
 
-R=$(get "$BASE_URL/api/super-admin/tenants?limit=10" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/tenants?limit=10")
 test_result "SA01" "GET /super-admin/tenants" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/audit-logs?limit=10" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/audit-logs?limit=10")
 test_result "SA02" "GET /super-admin/audit-logs" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/stats" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/stats")
 test_result "SA03" "GET /super-admin/stats" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/users" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/users")
 test_result "SA04" "GET /super-admin/users" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/health" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/health")
 test_result "SA05" "GET /super-admin/health" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/modules" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/modules")
 test_result "SA06" "GET /super-admin/modules" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/plans" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/plans")
 test_result "SA07" "GET /super-admin/plans" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/backups" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/backups")
 test_result "SA08" "GET /super-admin/backups" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/errors" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/errors")
 test_result "SA09" "GET /super-admin/errors" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/monitoring" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/monitoring")
 test_result "SA10" "GET /super-admin/monitoring" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/revenue" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/revenue")
 test_result "SA11" "GET /super-admin/revenue" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/usage" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/usage")
 test_result "SA12" "GET /super-admin/usage" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/tickets" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/tickets")
 test_result "SA13" "GET /super-admin/tickets" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/settings" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/settings")
 test_result "SA14" "GET /super-admin/settings" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/templates" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/templates")
 test_result "SA15" "GET /super-admin/templates" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/announcements" "$API_KEY")
+R=$(get "$BASE_URL/api/super-admin/announcements")
 test_result "SA16" "GET /super-admin/announcements" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/rate-limits" "$SA_KEY" "$API_KEY")
-test_result "SA17" "GET /super-admin/rate-limits" "404" "$(http_code "$R")"
+R=$(get "$BASE_URL/api/superadmin/rate-limits")
+test_result "SA17" "GET /superadmin/rate-limits" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/recent-activity" "$SA_KEY" "$API_KEY")
-test_result "SA18" "GET /super-admin/recent-activity" "404" "$(http_code "$R")"
+R=$(get "$BASE_URL/api/superadmin/recent-activity")
+test_result "SA18" "GET /superadmin/recent-activity" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/ai-credits" "$SA_KEY" "$API_KEY")
-test_result "SA19" "GET /super-admin/ai-credits" "404" "$(http_code "$R")"
+R=$(get "$BASE_URL/api/superadmin/ai-credits")
+test_result "SA19" "GET /superadmin/ai-credits" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/ai-keys" "$SA_KEY" "$API_KEY")
-test_result "SA20" "GET /super-admin/ai-keys" "404" "$(http_code "$R")"
+R=$(get "$BASE_URL/api/superadmin/ai-keys")
+test_result "SA20" "GET /superadmin/ai-keys" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/token-control" "$SA_KEY" "$API_KEY")
-test_result "SA21" "GET /super-admin/token-control" "404" "$(http_code "$R")"
+R=$(get "$BASE_URL/api/superadmin/token-control")
+test_result "SA21" "GET /superadmin/token-control" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/adoption" "$SA_KEY" "$API_KEY")
-test_result "SA22" "GET /super-admin/adoption" "404" "$(http_code "$R")"
+R=$(get "$BASE_URL/api/superadmin/adoption")
+test_result "SA22" "GET /superadmin/adoption" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/super-admin/me" "$SA_KEY" "$API_KEY")
-test_result "SA23" "GET /super-admin/me" "404" "$(http_code "$R")"
+R=$(get "$BASE_URL/api/superadmin/me")
+test_result "SA23" "GET /superadmin/me" "200" "$(http_code "$R")"
 
 # Non-super-admin access to super-admin endpoints
-R=$(get "$BASE_URL/api/super-admin/tenants" "$API_KEY" "$API_KEY")
-test_result "SA24" "GET /super-admin/tenants (non-SA key)" "200" "$(http_code "$R")" "(SECURITY: non-SA key can access)"
+R=$(get "$BASE_URL/api/super-admin/tenants" "$API_KEY")
+test_result "SA24" "GET /super-admin/tenants (non-SA key rejected)" "403" "$(http_code "$R")" "(SECURITY: non-SA key can access)"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 12. API KEYS
@@ -913,7 +915,7 @@ R=$(get "$BASE_URL/api/tenant/invoices" "$API_KEY" "$API_KEY")
 test_result "INV01" "GET /tenant/invoices" "200" "$(http_code "$R")"
 
 R=$(get "$BASE_URL/api/public/invoices")
-test_result "INV02" "GET /public/invoices" "200" "$(http_code "$R")"
+test_result "INV02" "GET /public/invoices (no share token -> 401)" "401" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 21. CONTRACTS
