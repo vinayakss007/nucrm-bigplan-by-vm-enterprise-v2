@@ -229,6 +229,15 @@ export const BUILTIN_MODULES: ModuleManifest[] = [
     features: ['Outstanding invoices','Overdue invoices','Invoice totals'],
     permissions: [],
   },
+  {
+    id: 'mcp-server', name: 'MCP Server', version: '1.0.0',
+    description: 'Model Context Protocol endpoint — connect Claude, Cursor, and AI agents directly to your CRM',
+    author: 'NuCRM', category: 'integration', icon: '🔌', minCrmVersion: '1.0.0',
+    pricing: { free:{enabled:true},starter:{enabled:true},pro:{enabled:true},enterprise:{enabled:true} },
+    features: ['Streamable HTTP (/api/v1/mcp)','Contacts, Leads, Deals & Tasks tools','API key & RBAC scoped','Interactive MCP playground'],
+    permissions: ['contacts.view','leads.view','deals.view','tasks.view'],
+    pages: ['/tenant/mcp'],
+  },
 ];
 
 export class ModuleRegistry {

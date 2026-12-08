@@ -9,7 +9,7 @@ import {
   UserCheck, Trash2, Zap, Book,
   LifeBuoy, FileText, ShoppingCart, FileSignature, RefreshCw, Library,
   Database, Upload, Workflow, Mail, MessageSquare,
-  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart,
+  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -118,6 +118,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'developer', label: 'Developer',
     items: [
       { href:'/tenant/modules',              label:'Modules',         icon:Boxes, keywords:'features toggles' },
+      { href:'/tenant/mcp',                  label:'MCP Server',      icon:Plug,  keywords:'mcp model context protocol ai agent claude cursor', module:'mcp-server' },
       { href:'/tenant/plugins',              label:'Plugins',         icon:Sparkles, keywords:'extensions' },
       { href:'/tenant/settings/webhooks',    label:'Webhooks',        icon:Zap,   keywords:'events callbacks', adminOnly:true },
       { href:'/tenant/settings/webhooks/logs', label:'Webhook Logs',  icon:Zap,   keywords:'delivery attempts', adminOnly:true },

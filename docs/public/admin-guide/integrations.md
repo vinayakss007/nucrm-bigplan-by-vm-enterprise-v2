@@ -68,13 +68,13 @@ Connect a **Telegram bot** to receive notifications and interact with your works
 The **plugin engine** lets you integrate services that don't have a built-in connector, using just
 a **base URL** and **credentials**.
 
-| Capability | Detail |
-| --- | --- |
-| **Auth types** | Bearer token, basic auth, API key (header or query), OAuth2 client credentials, or none. |
-| **Variable interpolation** | Insert record data into requests with `{{variable}}` placeholders. |
-| **Built-in providers** | Common services (e.g. SendGrid, Slack, Mailgun, OpenAI) are recognized. |
-| **Execution logs** | Every plugin call is logged for troubleshooting. |
-| **Safety** | Outbound requests are protected against SSRF and time out if unresponsive. |
+| Capability                 | Detail                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| **Auth types**             | Bearer token, basic auth, API key (header or query), OAuth2 client credentials, or none. |
+| **Variable interpolation** | Insert record data into requests with `{{variable}}` placeholders.                       |
+| **Built-in providers**     | Common services (e.g. SendGrid, Slack, Mailgun, OpenAI) are recognized.                  |
+| **Execution logs**         | Every plugin call is logged for troubleshooting.                                         |
+| **Safety**                 | Outbound requests are protected against SSRF and time out if unresponsive.               |
 
 Build and manage plugins under **Settings → Plugins**.
 
@@ -88,10 +88,14 @@ Build and manage plugins under **Settings → Plugins**.
 
 ---
 
-## API keys
+## API keys & MCP
 
 Generate **API keys** under **Settings → API keys** for programmatic access. Keys are scoped to
 your workspace. See [Developer → Authentication](../developer/authentication.md).
+
+To connect AI assistants (Claude Desktop, Cursor, Antigravity) directly to workspace CRM records,
+enable the **`mcp-server`** module under **Developer → MCP Server** (`/tenant/mcp`) and copy the
+generated `mcp.json` snippet. See [Developer → Built-in MCP Server](../developer/mcp-server.md).
 
 ---
 
