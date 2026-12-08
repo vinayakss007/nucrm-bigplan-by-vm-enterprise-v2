@@ -4,6 +4,8 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 
+import { scrubPii } from '@/sentry-pii-scrub';
+
 /**
  * #3269 — route runtime errors become GitHub issues.
  *
@@ -72,6 +74,18 @@ export interface RouteErrorIssueInput {
   stack?: string;
   tenantId?: string;
   userId?: string;
+  /** `file:line (function)` or explicit source file, when known. */
+  source?: string;
+  /** SQLSTATE / driver `code`, when known. */
+  code?: string;
+  /** Structured `cause` chain captured by `logError` (redacted), deepest-last. */
+  errorCauses?: { code?: string | null; message?: string; constraint?: string }[];
+  /** Caller `logError` metadata merged into `error_logs.context`, when any. */
+  metadata?: Record<string, unknown>;
+  /** `error_logs.id`, when rendering from a stored row. */
+  id?: string;
+  /** ISO timestamp when the error was recorded, when known. */
+  createdAt?: string;
 }
 
 export interface FileIssueResult {
@@ -190,6 +204,21 @@ export function issueTitle(input: RouteErrorIssueInput): string {
   return truncate(`[${level}] ${where}: ${input.message}`, 240);
 }
 
+/**
+ * Strip query/fragment + redact PII in a URL before rendering it. `message`
+ * `redactQueryParams`, `metadata` `scrubPii`, but `requestUrl` is rendered raw;
+ * repo issues are a published artifact. Reuses `scrubPii`'s `URL_KEY`
+ * `stripUrlParams` + `EMAIL_RE`. Returns the input unchanged if scrubbing
+ * fails or no scrubbed value comes back.
+ */
+function scrubUrlForRender(url: string | undefined): string | undefined {
+  if (!url) return url;
+  try {
+    const ev = scrubPii({ extra: { requestUrl: url } }) as { extra?: { requestUrl?: unknown } };
+    return typeof ev.extra?.requestUrl === 'string' ? ev.extra.requestUrl : url;
+  } catch { return url; }
+}
+
 export function issueBody(input: RouteErrorIssueInput, fingerprint: string): string {
   const lines = [
     `${FINGERPRINT_MARKER_PREFIX}${fingerprint}${FINGERPRINT_MARKER_SUFFIX}`,
@@ -201,9 +230,14 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
     `| --- | --- |`,
     `| Level | \`${input.level}\` |`,
     `| Context | \`${input.context ?? '(none)'}\` |`,
-    `| Route | \`${input.requestMethod ?? '?'} ${input.requestUrl ?? '(unknown)'}\` |`,
+    `| Route | \`${input.requestMethod ?? '?'} ${scrubUrlForRender(input.requestUrl) ?? '(unknown)'}\` |`,
     `| Request id | \`${input.requestId ?? '(none)'}\` |`,
     `| Tenant | \`${input.tenantId ?? '(none)'}\` |`,
+    `| User | \`${input.userId ?? '(none)'}\` |`,
+    `| Source | \`${input.source ?? '(unknown)'}\` |`,
+    `| Code | \`${input.code ?? '(none)'}\` |`,
+    `| Error id | \`${input.id ?? '(none)'}\` |`,
+    `| Recorded at | \`${input.createdAt ?? '(unknown)'}\` |`,
     '',
     '## Message',
     '',
@@ -211,6 +245,28 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
     truncate(input.message, 4_000),
     '```',
   ];
+  if (input.errorCauses && input.errorCauses.length > 0) {
+    lines.push(
+      '',
+      '## Cause chain',
+      '',
+      '```json',
+      truncate(JSON.stringify(input.errorCauses, null, 1), 4_000),
+      '```',
+    );
+  }
+  if (input.metadata && Object.keys(input.metadata).length > 0) {
+    let metaJson = '';
+    try {
+      // Published-artifact safety: scrub PII / secrets (keys + values, emails,
+      // URL query, identity fields) before rendering caller `metadata`. The
+      // `message`/`stack` are already `logError`-redacted; `metadata` is raw.
+      const cloned: unknown = JSON.parse(JSON.stringify(input.metadata));
+      const scrubbedEvent = scrubPii({ extra: cloned }) as { extra?: unknown };
+      metaJson = JSON.stringify(scrubbedEvent.extra ?? cloned, null, 1);
+    } catch { metaJson = '(metadata not serialisable / scrubbed)'; }
+    lines.push('', '## Metadata', '', '```json', truncate(metaJson, 4_000), '```');
+  }
   if (input.stack) {
     lines.push('', '## Stack', '', '```', truncate(input.stack, 8_000), '```');
   }
