@@ -114,6 +114,7 @@ export function SiteHeader() {
                     type="button"
                     aria-expanded={on}
                     aria-haspopup="true"
+                    aria-controls={`mega-panel-${group.label}`}
                     onClick={() => setOpen(on ? null : group.label)}
                     onFocus={() => hoverOpen(group.label)}
                     className={`flex items-center gap-1 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors ${
@@ -169,6 +170,7 @@ export function SiteHeader() {
         return (
           <div
             key={`panel-${group.label}`}
+            id={`mega-panel-${group.label}`}
             className={`absolute inset-x-0 top-full hidden justify-center px-5 transition-[opacity,transform] duration-200 lg:flex ${
               on ? 'pointer-events-auto translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
             }`}
