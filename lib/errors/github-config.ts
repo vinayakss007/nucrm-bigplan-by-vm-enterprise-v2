@@ -38,6 +38,8 @@ export interface ErrorLogRowLike {
   tenant_id?: string | null;
   userId?: string | null;
   user_id?: string | null;
+  createdAt?: Date | string | null;
+  created_at?: Date | string | null;
 }
 
 const CONFIG_TTL_MS = 30_000;
@@ -151,6 +153,12 @@ export function rowToRouteErrorInput(row: ErrorLogRowLike): RouteErrorIssueInput
     stack: row.stack ?? undefined,
     tenantId: (row.tenantId ?? row.tenant_id) ?? undefined,
     userId: (row.userId ?? row.user_id) ?? undefined,
+    id: row.id ?? undefined,
+    createdAt: row.createdAt
+      ? new Date(row.createdAt).toISOString()
+      : row.created_at
+        ? new Date(row.created_at).toISOString()
+        : undefined,
   };
 }
 

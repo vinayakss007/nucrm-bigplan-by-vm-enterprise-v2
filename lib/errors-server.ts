@@ -242,6 +242,8 @@ export async function logError(opts: {
   /** Set false to skip the external forwards (Sentry + Loki + the issue tracker) for a noisy expected error. Default true. The DB row is still written. */
   captureToSentry?: boolean;
 }): Promise<void> {
+  let insertedId: string | undefined;
+  let insertedCreatedAt: Date | undefined;
   // A malformed JSON body is the caller's error and every renderer already
   // answers it with a 400. Skipping the error_logs row, the Sentry capture and
   // the critical-alert keeps clients from paging anyone.
@@ -294,7 +296,11 @@ export async function logError(opts: {
       // module, and `drizzle/schema/support` pulls in core/crm/comm/sla — which call
       // the real `sql`/`relations` — into the graph of every file that logs.
       const { errorLogs } = await import('@/drizzle/schema/support');
+      insertedId = crypto.randomUUID();
+      insertedCreatedAt = new Date();
       await db.insert(errorLogs).values({
+      id: insertedId,
+      createdAt: insertedCreatedAt,
       tenantId: opts.tenantId ?? null,
       userId: opts.userId ?? null,
       level,
@@ -312,7 +318,6 @@ export async function logError(opts: {
       },
     });
     }
- 
  
   } catch (err) {
     // #2129: during pool saturation the DB write fails on exactly the worst
@@ -383,7 +388,8 @@ export async function logError(opts: {
       code: root?.code ?? undefined,
       errorCauses: causes.length > 0 ? causes : undefined,
       metadata: opts.metadata,
-      createdAt: new Date().toISOString(),
+      id: insertedId,
+      createdAt: insertedCreatedAt ? insertedCreatedAt.toISOString() : new Date().toISOString(),
     });
   }
 
