@@ -901,7 +901,7 @@ R=$(get "$BASE_URL/api/tenant/forms" "$API_KEY" "$API_KEY")
 test_result "F01" "GET /tenant/forms" "200" "$(http_code "$R")"
 
 R=$(curl -s -w "\n%{http_code}" --max-time 10 "$BASE_URL/api/forms" 2>/dev/null)
-test_result "F02" "GET /forms (public)" "401" "$(http_code "$R")" "(needs auth)"
+test_result "F02" "GET /api/forms (auth required)" "401" "$(http_code "$R")" "(needs auth)"
 
 R=$(post "$BASE_URL/api/forms/submit" '{}')
 test_result "F03" "POST /forms/submit (empty)" "400" "$(http_code "$R")"
@@ -1088,7 +1088,7 @@ R=$(get "$BASE_URL/api/tenant/tax" "$API_KEY" "$API_KEY")
 test_result "TX01" "GET /tenant/tax" "200" "$(http_code "$R")"
 
 R=$(post "$BASE_URL/api/tenant/tax/calculate" '{"amount":100,"taxRateIds":["default"]}' "$API_KEY")
-test_result "TX02" "POST /tenant/tax/calculate (needs taxRateIds)" "400" "$(http_code "$R")" "(rejects invalid UUIDs)"
+test_result "TX02" "POST /tenant/tax/calculate (rejects invalid UUIDs)" "400" "$(http_code "$R")" "(rejects invalid UUIDs)"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 37. SLA
@@ -1568,7 +1568,7 @@ R=$(get "$BASE_URL/api/flags")
 test_result "PUB02" "GET /api/flags (public)" "200" "$(http_code "$R")"
 
 R=$(curl -s -w "\n%{http_code}" --max-time 10 "$BASE_URL/api/forms" 2>/dev/null)
-test_result "PUB03" "GET /api/forms (public)" "401" "$(http_code "$R")" "(needs auth)"
+test_result "PUB03" "GET /api/forms (auth required)" "401" "$(http_code "$R")" "(needs auth)"
 
 R=$(get "$BASE_URL/api/public/invoices")
 test_result "PUB04" "GET /api/public/invoices" "200" "$(http_code "$R")"
