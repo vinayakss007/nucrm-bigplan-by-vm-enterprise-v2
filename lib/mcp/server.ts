@@ -119,7 +119,7 @@ function authorizeTool(ctx: AuthContext, perm: string | null, scope: string | nu
 
 /** Construct a request-scoped MCP server bound to one verified AuthContext. */
 export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
-  const server = new McpServer({ name: 'nucrm-crm', version: '0.9.3' });
+  const server = new McpServer({ name: 'nucrm-crm', version: '0.9.4' });
 
   server.registerTool(
     'crm_workspace_info',
