@@ -40,7 +40,7 @@ ARG SENTRY_PROJECT=""
 #     Node's ~2GB default heap on this codebase and dies with
 #     "Ineffective mark-compacts near heap limit". Raise max-old-space-size here.
 ARG NEXT_PUBLIC_APP_URL="http://localhost:3000"
-ARG NODE_OPTIONS=""
+ARG NODE_OPTIONS="--max-old-space-size=8192"
 # Sensitive values passed via BuildKit secret mounts (not in image history)
 # --mount=type=secret requires: DOCKER_BUILDKIT=1 or docker buildx build
 #
