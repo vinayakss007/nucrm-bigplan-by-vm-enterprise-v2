@@ -771,7 +771,7 @@ test_result "SA23" "GET /superadmin/me" "200" "$(http_code "$R")"
 
 # Non-super-admin access to super-admin endpoints
 R=$(get "$BASE_URL/api/super-admin/tenants" "$API_KEY")
-test_result "SA24" "GET /super-admin/tenants (non-SA key rejected)" "403" "$(http_code "$R")" "(SECURITY: non-SA key can access)"
+test_result "SA24" "GET /super-admin/tenants (non-SA key rejected)" "403" "$(http_code "$R")" "(SECURITY: non-SA key rejected)"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 12. API KEYS
