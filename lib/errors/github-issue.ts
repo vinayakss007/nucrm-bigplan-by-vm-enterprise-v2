@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 
+import { redactQueryParams } from '@/lib/error-redaction';
 import { scrubPii } from '@/sentry-pii-scrub';
 
 /**
@@ -193,30 +194,86 @@ function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
+const SENSITIVE_KEY_RE = /password|passwd|secret|token|api[-_]?key|authorization|cookie|session[-_]?id|ssn|credit[-_]?card|cvv|private[-_]?key|email|recipients?|subject/i;
+const IDENTITY_KEY_RE = /^(?:ip|ip[-_]?address|client[-_]?ip|remote[-_]?addr)$/i;
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const SENSITIVE_ASSIGNMENT_RE = new RegExp(
+  `(\\b(?:${SENSITIVE_KEY_RE.source})\\b\\s*[=:]\\s*)(?:Bearer\\s+\\S+|[^\\s,;&]+)`,
+  'gi',
+);
+const BEARER_TOKEN_RE = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
+
+function scrubString(value: string): string {
+  return redactQueryParams(value)
+    .replace(SENSITIVE_ASSIGNMENT_RE, '$1[redacted]')
+    .replace(BEARER_TOKEN_RE, 'Bearer [redacted]')
+    .replace(EMAIL_RE, '[redacted-email]');
+}
+
+const SENSITIVE_QUERY_KEY_RE = /^(?:auth|code|credential|jwt|key|session|signature|sig)$/i;
+
+function scrubQuery(query: string): string {
+  return query.split('&').map((part) => {
+    const equalsAt = part.indexOf('=');
+    if (equalsAt === -1) return part;
+
+    const rawName = part.slice(0, equalsAt);
+    const rawValue = part.slice(equalsAt + 1);
+    let decodedName = rawName;
+    let decodedValue = rawValue;
+    try { decodedName = decodeURIComponent(rawName.replace(/\+/g, ' ')); } catch { /* keep raw */ }
+    try { decodedValue = decodeURIComponent(rawValue.replace(/\+/g, ' ')); } catch { /* keep raw */ }
+
+    if (SENSITIVE_KEY_RE.test(decodedName) || IDENTITY_KEY_RE.test(decodedName) || SENSITIVE_QUERY_KEY_RE.test(decodedName)) {
+      return `${rawName}=[redacted]`;
+    }
+
+    const scrubbedRawValue = scrubString(rawValue);
+    const scrubbedDecodedValue = scrubString(decodedValue);
+    if (scrubbedRawValue === rawValue && scrubbedDecodedValue === decodedValue) return part;
+    return `${rawName}=${scrubbedRawValue !== rawValue ? scrubbedRawValue : '[redacted]'}`;
+  }).join('&');
+}
+
+function scrubFragment(fragment: string): string {
+  if (!fragment) return '';
+  const queryStart = fragment.indexOf('?');
+  if (queryStart !== -1) {
+    return scrubString(`${fragment.slice(0, queryStart + 1)}${scrubQuery(fragment.slice(queryStart + 1))}`);
+  }
+  if (fragment.includes('=')) return scrubString(scrubQuery(fragment));
+  return scrubString(fragment);
+}
+
+/** Redact sensitive query/fragment parameters without dropping harmless diagnostics. */
+function scrubUrl(value: string): string {
+  const fragmentAt = value.indexOf('#');
+  const beforeFragment = fragmentAt === -1 ? value : value.slice(0, fragmentAt);
+  const fragment = fragmentAt === -1 ? '' : value.slice(fragmentAt + 1);
+  const queryStart = beforeFragment.indexOf('?');
+  let scrubbedBeforeFragment = beforeFragment;
+  if (queryStart !== -1) {
+    scrubbedBeforeFragment = `${beforeFragment.slice(0, queryStart + 1)}${scrubQuery(beforeFragment.slice(queryStart + 1))}`;
+  }
+  const scrubbed = fragmentAt === -1 ? scrubbedBeforeFragment : `${scrubbedBeforeFragment}#${scrubFragment(fragment)}`;
+  return scrubString(scrubbed);
+}
+
 /**
  * Issue title: the context, then the message. Context first because the
  * issue list is read top-down and "which route broke" is the routing decision.
  * Bounded so a pathological message cannot produce an unreadable title.
  */
 export function issueTitle(input: RouteErrorIssueInput): string {
-  const where = input.context?.trim() || input.requestUrl?.trim() || 'unattributed';
+  const where = scrubUrl(input.context?.trim() || input.requestUrl?.trim() || 'unattributed');
   const level = input.level === 'fatal' ? 'fatal' : input.level === 'warning' ? 'warning' : 'error';
-  return truncate(`[${level}] ${where}: ${input.message}`, 240);
+  return truncate(`[${level}] ${where}: ${scrubUrl(input.message)}`, 240);
 }
 
-/**
- * Strip query/fragment + redact PII in a URL before rendering it. `message`
- * `redactQueryParams`, `metadata` `scrubPii`, but `requestUrl` is rendered raw;
- * repo issues are a published artifact. Reuses `scrubPii`'s `URL_KEY`
- * `stripUrlParams` + `EMAIL_RE`. Returns the input unchanged if scrubbing
- * fails or no scrubbed value comes back.
- */
+/** Redact sensitive URL components before rendering; preserve harmless diagnostics. */
 function scrubUrlForRender(url: string | undefined): string | undefined {
   if (!url) return url;
-  try {
-    const ev = scrubPii({ extra: { requestUrl: url } }) as { extra?: { requestUrl?: unknown } };
-    return typeof ev.extra?.requestUrl === 'string' ? ev.extra.requestUrl : url;
-  } catch { return url; }
+  try { return scrubUrl(url); } catch { return '[redacted-url]'; }
 }
 
 export function issueBody(input: RouteErrorIssueInput, fingerprint: string): string {
@@ -229,20 +286,20 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
     `| | |`,
     `| --- | --- |`,
     `| Level | \`${input.level}\` |`,
-    `| Context | \`${input.context ?? '(none)'}\` |`,
-    `| Route | \`${input.requestMethod ?? '?'} ${scrubUrlForRender(input.requestUrl) ?? '(unknown)'}\` |`,
-    `| Request id | \`${input.requestId ?? '(none)'}\` |`,
-    `| Tenant | \`${input.tenantId ?? '(none)'}\` |`,
-    `| User | \`${input.userId ?? '(none)'}\` |`,
-    `| Source | \`${input.source ?? '(unknown)'}\` |`,
-    `| Code | \`${input.code ?? '(none)'}\` |`,
-    `| Error id | \`${input.id ?? '(none)'}\` |`,
-    `| Recorded at | \`${input.createdAt ?? '(unknown)'}\` |`,
+    `| Context | \`${scrubUrl(input.context ?? '(none)')}\` |`,
+    `| Route | \`${scrubString(input.requestMethod ?? '?')} ${scrubUrlForRender(input.requestUrl) ?? '(unknown)'}\` |`,
+    `| Request id | \`${scrubString(input.requestId ?? '(none)')}\` |`,
+    `| Tenant | \`${scrubString(input.tenantId ?? '(none)')}\` |`,
+    `| User | \`${scrubString(input.userId ?? '(none)')}\` |`,
+    `| Source | \`${scrubString(input.source ?? '(unknown)')}\` |`,
+    `| Code | \`${scrubString(input.code ?? '(none)')}\` |`,
+    `| Error id | \`${scrubString(input.id ?? '(none)')}\` |`,
+    `| Recorded at | \`${scrubString(input.createdAt ?? '(unknown)')}\` |`,
     '',
     '## Message',
     '',
     '```',
-    truncate(input.message, 4_000),
+    truncate(scrubUrl(input.message), 4_000),
     '```',
   ];
   if (input.errorCauses && input.errorCauses.length > 0) {
@@ -251,7 +308,7 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
       '## Cause chain',
       '',
       '```json',
-      truncate(JSON.stringify(input.errorCauses, null, 1), 4_000),
+      truncate(scrubUrl(JSON.stringify(input.errorCauses, null, 1)), 4_000),
       '```',
     );
   }
@@ -265,10 +322,10 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
       const scrubbedEvent = scrubPii({ extra: cloned }) as { extra?: unknown };
       metaJson = JSON.stringify(scrubbedEvent.extra ?? cloned, null, 1);
     } catch { metaJson = '(metadata not serialisable / scrubbed)'; }
-    lines.push('', '## Metadata', '', '```json', truncate(metaJson, 4_000), '```');
+    lines.push('', '## Metadata', '', '```json', truncate(scrubUrl(metaJson), 4_000), '```');
   }
   if (input.stack) {
-    lines.push('', '## Stack', '', '```', truncate(input.stack, 8_000), '```');
+    lines.push('', '## Stack', '', '```', truncate(scrubUrl(input.stack), 8_000), '```');
   }
   lines.push(
     '',
