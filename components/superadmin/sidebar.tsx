@@ -163,7 +163,7 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
         {allItems.map(item => {
           const active = isActive(item.href);
           return (
-            <Link key={item.href} href={item.href} title={item.label}
+            <Link prefetch={false} key={item.href} href={item.href} title={item.label}
               className={cn('w-9 h-9 flex items-center justify-center rounded-lg transition-all duration-200 hover:bg-accent',
                 active ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 shadow-sm shadow-amber-500/20' : 'text-foreground/80 hover:scale-110 hover:text-foreground')}>
               <item.icon className="w-4 h-4" />
@@ -171,7 +171,7 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
           );
         })}
 
-        <Link href="/tenant/dashboard" title="My CRM"
+        <Link prefetch={false} href="/tenant/dashboard" title="My CRM"
           className="w-9 h-9 flex items-center justify-center rounded-lg mt-auto mb-1 text-violet-400 hover:bg-violet-500/10 hover:scale-110 transition-all duration-200">
           <Building2 className="w-4 h-4" />
         </Link>
@@ -206,7 +206,7 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
       </div>
 
       {/* My CRM — super admin's own workspace */}
-      <Link href="/tenant/dashboard"
+      <Link prefetch={false} href="/tenant/dashboard"
         className="flex items-center gap-2 mx-3 mt-3 px-3 py-2 rounded-lg text-sm font-bold transition-colors bg-violet-500/10 text-violet-400 hover:bg-violet-500/20 shrink-0">
         <Building2 className="w-3.5 h-3.5" />My CRM
       </Link>
@@ -268,7 +268,7 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
                   {section.items.map(item => {
                     const active = isActive(item.href);
                     return (
-                      <Link key={item.href} href={item.href}
+                      <Link prefetch={false} key={item.href} href={item.href}
                         aria-current={active ? 'page' : undefined}
                         className={cn('flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-bold transition-all duration-200',
                           active ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 shadow-sm shadow-amber-500/20' : 'text-foreground hover:scale-[1.02] hover:bg-accent hover:shadow-sm hover:shadow-amber-500/10')}>

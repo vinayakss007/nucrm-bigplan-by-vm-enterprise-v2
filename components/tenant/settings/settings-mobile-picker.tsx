@@ -151,7 +151,7 @@ export default function SettingsMobilePicker() {
                             const Icon = item.icon;
                             const active = pathname === item.href || pathname.startsWith(item.href + '/');
                             return (
-                              <Link key={item.href} href={item.href}
+                              <Link key={item.href} href={item.href} prefetch={false}
                                 className={cn(
                                   'flex items-center gap-3 px-3 py-3 hover:bg-accent/40 active:bg-accent transition-colors',
                                   active && 'bg-violet-50/60 dark:bg-violet-950/20'
