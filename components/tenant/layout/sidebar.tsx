@@ -227,7 +227,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
         {flatTop.map(({href, icon:Icon, label, exact}) => {
           const active = isActive(href, exact);
           return (
-            <Link key={href} href={href} title={t(LABEL_KEYS[label] ?? label)}
+            <Link prefetch={false} key={href} href={href} title={t(LABEL_KEYS[label] ?? label)}
           className={cn('w-9 h-9 flex items-center justify-center rounded-lg transition-all duration-200',
                  active ? 'bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-400 shadow-sm shadow-violet-500/20' : 'text-foreground/80 hover:scale-110 hover:bg-accent hover:text-foreground')}>
               <Icon className="w-5 h-5" />
@@ -236,7 +236,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
         })}
         <div className="flex-1" />
         {isSuperAdmin && (
-          <Link href="/superadmin/dashboard" title="Super Admin" className="w-9 h-9 flex items-center justify-center rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20 transition-colors">
+          <Link prefetch={false} href="/superadmin/dashboard" title="Super Admin" className="w-9 h-9 flex items-center justify-center rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/20 transition-colors">
             <Crown className="w-5 h-5" />
           </Link>
         )}
@@ -250,7 +250,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
     const isPinned = pinned.includes(href);
     return (
       <div key={href} className="group relative flex items-stretch">
-        <Link href={href} onClick={onMobileClose}
+        <Link prefetch={false} href={href} onClick={onMobileClose}
           aria-current={active ? 'page' : undefined}
           className={cn('flex-1 flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[15px] font-extrabold transition-all duration-200',
             active
@@ -385,7 +385,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
                   {SETTINGS_QUICK.filter(i => !i.adminOnly || isAdmin).map(item => {
                     const active = pathname === item.href;
                     return (
-                      <Link key={item.href} href={item.href} onClick={onMobileClose}
+                      <Link prefetch={false} key={item.href} href={item.href} onClick={onMobileClose}
                         className={cn('block px-2.5 py-1.5 rounded-md text-sm font-bold transition-all duration-200',
                           active
                             ? 'text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/30'
@@ -394,7 +394,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
                       </Link>
                     );
                   })}
-                  <Link href="/tenant/settings" onClick={onMobileClose}
+                  <Link prefetch={false} href="/tenant/settings" onClick={onMobileClose}
                     className="block px-2.5 py-1.5 rounded-md text-sm font-bold text-violet-600 hover:underline">
                     All settings →
                   </Link>
@@ -408,7 +408,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
       {/* Footer */}
       <div className="p-2 border-t border-border space-y-0.5 shrink-0">
         {isSuperAdmin && (
-          <Link href="/superadmin/dashboard"
+          <Link prefetch={false} href="/superadmin/dashboard"
             className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm font-bold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/20 transition-colors">
             <Crown className="w-4 h-4" />Super Admin
           </Link>
