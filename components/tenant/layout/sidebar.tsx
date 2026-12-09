@@ -252,7 +252,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
       <div key={href} className="group relative flex items-stretch">
         <Link prefetch={false} href={href} onClick={onMobileClose}
           aria-current={active ? 'page' : undefined}
-          className={cn('flex-1 flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[15px] font-extrabold transition-all duration-200',
+          className={cn('flex-1 flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[15px] font-extrabold transition-[color,background-color,box-shadow,transform] duration-200',
             active
               ? 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 shadow-sm shadow-violet-500/20'
               : 'text-foreground hover:scale-[1.02] hover:bg-accent hover:shadow-sm hover:shadow-violet-500/10')}>
