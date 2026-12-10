@@ -476,22 +476,20 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: `Table '${table}' is not allowed for editing` }, { status: 400 });
     }
 
-    // Validate column name against per-table allowlist (Issue #683)
-    const safeField = field.replace(/[^a-zA-Z0-9_]/g, '');
-    if (!safeField) {
-      return NextResponse.json({ error: 'Invalid field name' }, { status: 400 });
-    }
+    // Validate the ORIGINAL name against a per-table allowlist. Stripping
+    // punctuation before checking would silently turn a hostile name into a
+    // valid identifier. `sql.identifier()` quotes only after this check passes.
     const tableColumns = ALLOWED_COLUMNS[table];
-    if (!tableColumns || !tableColumns.includes(safeField)) {
+    if (!tableColumns || !tableColumns.includes(field)) {
       return NextResponse.json(
-        { error: `Column '${safeField}' is not allowed for editing on table '${table}'` },
+        { error: `Column '${field}' is not allowed for editing on table '${table}'` },
         { status: 400 },
       );
     }
 
     const result = await db.execute(sql`
-      UPDATE ${sql.identifier(table)} SET ${sql.identifier(safeField)} = ${value}, updated_at = now() 
-      WHERE id = ${id} RETURNING id, ${sql.identifier(safeField)}
+      UPDATE ${sql.identifier(table)} SET ${sql.identifier(field)} = ${value}, updated_at = now()
+      WHERE id = ${id} RETURNING id, ${sql.identifier(field)}
     `);
 
     if (result.rows.length === 0) {
@@ -504,7 +502,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       action: 'data.updated',
       targetType: table,
       targetId: id,
-      metadata: { field: safeField, value },
+      metadata: { field, value },
     });
 
     return NextResponse.json({

@@ -5,7 +5,7 @@
  */
 import { db } from '@/drizzle/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { isValidTableName } from '@/lib/sql-allowlist';
+import { isValidTableName, validateIdentifier } from '@/lib/sql-allowlist';
 import { logger } from '@/lib/logger';
 import {
   tenantRestoreLockId,
@@ -175,15 +175,16 @@ export class TenantDataImporter {
       const columns = Object.keys(row);
       const values = Object.values(row);
       if (columns.length === 0) continue;
+      for (const column of columns) validateIdentifier(column, 'column');
 
-      // Determine conflict column — usually 'id'
-      const conflictColumn = columns.includes('id') ? 'id' : (columns[0] ?? 'id');
-
-      // Build parameterized INSERT using Drizzle's sql template for safety
+      // Build parameterized INSERT using Drizzle's sql template for safety.
+      // No conflict target needs caller-supplied identifier input: suppressing
+      // any conflict is equivalent to `DO NOTHING`, and `ON CONFLICT DO NOTHING`
+      // works whether the backup conflicts on id or another unique key.
       const colList = sql.join(columns.map(c => sql.identifier(c)), sql`, `);
       const placeholders = sql.join(values.map(v => sql`${v}`), sql`, `);
 
-      const query = sql`INSERT INTO ${sql.identifier(tableName)} (${colList}) VALUES (${placeholders}) ON CONFLICT (${sql.identifier(conflictColumn)}) DO NOTHING`;
+      const query = sql`INSERT INTO ${sql.identifier(tableName)} (${colList}) VALUES (${placeholders}) ON CONFLICT DO NOTHING`;
 
       const runInsert = async (): Promise<void> => {
         const result = await tx.execute(query) as unknown as { rowCount?: number | null };
@@ -286,6 +287,7 @@ function _parseAndBuildInsert(sqlString: string): SQL | null {
   const values = parseSQLValues(valuesStr);
 
   if (columns.length !== values.length || columns.length === 0) return null;
+  for (const column of columns) validateIdentifier(column, 'column');
 
   const colIdents = columns.map(c => sql.identifier(c));
   const valParams = values.map(v => {
