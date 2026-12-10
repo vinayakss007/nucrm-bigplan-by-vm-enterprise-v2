@@ -29,6 +29,7 @@
  *
  *   node scripts/check-register-drift.mjs              # exit 1 on un-allowlisted drift
  *   node scripts/check-register-drift.mjs --update     # rewrite the allowlist from live drift
+ *   node scripts/check-register-drift.mjs --prune-stale # remove only no-longer-drifting entries
  *
  * Where it runs, and why not in PR CI: it needs the whole history of every cited file, so
  * the checkout must be `fetch-depth: 0` (ci.yml's own checkout is depth 1). Worse than the
@@ -77,6 +78,7 @@ export function parseDriftArgs(argv) {
     allow: DEFAULT_DRIFT_ALLOWLIST_PATH,
     rev: 'HEAD',
     update: false,
+    pruneStale: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -84,6 +86,7 @@ export function parseDriftArgs(argv) {
     else if (a === '--allow') args.allow = argv[++i];
     else if (a === '--rev') args.rev = argv[++i];
     else if (a === '--update') args.update = true;
+    else if (a === '--prune-stale') args.pruneStale = true;
     else if (a === '--help' || a === '-h') args.help = true;
     else throw new Error(`unknown argument: ${a}`);
   }
@@ -291,7 +294,7 @@ export function main(argv = process.argv.slice(2)) {
   }
   if (args.help) {
     console.log(
-      'usage: node scripts/check-register-drift.mjs [--register <file>] [--allow <file>] [--rev <ref>] [--update]',
+      'usage: node scripts/check-register-drift.mjs [--register <file>] [--allow <file>] [--rev <ref>] [--update] [--prune-stale]',
     );
     return;
   }
@@ -438,10 +441,18 @@ export function main(argv = process.argv.slice(2)) {
     console.log(`  file gone: reg:${g.regLine} ${g.cite} — ${g.path} was tracked at ${g.rev.slice(0, 8)}, is not now`);
   }
   if (stale.length > 0) {
-    console.log(
-      `[check-register-drift] NOTE (non-failing): ${stale.length} allowlisted pointer(s) no longer drift — prune ${args.allow}:\n` +
-        stale.map((f) => `    - ${f}`).join('\n'),
-    );
+    if (args.pruneStale) {
+      const drop = new Set(stale);
+      const keep = (allow.entries || []).filter((e) => !drop.has(canonicalCite(e)));
+      const removed = (allow.entries || []).length - keep.length;
+      if (removed) writeFileSync(args.allow, JSON.stringify({ ...allow, entries: keep }, null, 2) + '\n');
+      console.log(`[check-register-drift] pruned ${removed} stale allowlisted pointer(s) from ${args.allow}`);
+    } else {
+      console.log(
+        `[check-register-drift] NOTE (non-failing): ${stale.length} allowlisted pointer(s) no longer drift — prune ${args.allow}:\n` +
+          stale.map((f) => `    - ${f}`).join('\n'),
+      );
+    }
   }
 
   if (fatal.length > 0) {

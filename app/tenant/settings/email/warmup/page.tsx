@@ -339,7 +339,7 @@ export default function WarmupDashboardPage() {
                   <input value={form.from_name} onChange={e => setForm(f => ({ ...f, from_name: e.target.value }))} className={inp} placeholder="Your Name" />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">Start Limit</label>
                   <input type="number" min={1} value={form.daily_limit_start} onChange={e => setForm(f => ({ ...f, daily_limit_start: Number(e.target.value) }))} className={inp} />

@@ -3,6 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
+import { cache } from 'react';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
@@ -176,8 +177,14 @@ export interface CurrentUser {
  * a token, so no tenant GUC can be trusted to be set yet — the only user that
  * may be named is the one the verified token already carries, which is why the
  * read stays scoped to that principal's own rows.
+ *
+ * React `cache` deduplicates repeated checks for the same token within one
+ * server render/request. Layout + page tenant resolution commonly both verify
+ * the session; sharing the result removes a redundant session/user round-trip
+ * without sharing anything across requests. Revocation still takes effect on
+ * the next request (and this function always re-queries for a new token).
  */
-export async function getCurrentUserForToken(token: string): Promise<CurrentUser | null> {
+export const getCurrentUserForToken = cache(async (token: string): Promise<CurrentUser | null> => {
   const payload = await verifyToken(token);
   if (!payload) return null;
 
@@ -206,7 +213,7 @@ export async function getCurrentUserForToken(token: string): Promise<CurrentUser
   );
 
   return results[0] ?? null;
-}
+});
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const token = await getSessionToken();

@@ -22,7 +22,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
  
  
       const inst = installed.find((i) => i.module_id === m.id);
-      return { ...m, status: inst?.status ?? 'available', settings: inst?.settings ?? {}, installed_at: inst?.installed_at ?? null };
+      return { ...m, status: inst?.status ?? 'available', enabledFeatures: inst?.enabledFeatures ?? [], settings: inst?.settings ?? {}, installed_at: inst?.installed_at ?? null };
     });
     return NextResponse.json({ data: merged });
  

@@ -199,7 +199,7 @@ export default function LeadImportModal({ onDone, onClose }: Props) {
 
               {/* Preview table */}
               <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="w-full text-xs">
+                <table className="w-full text-xs min-w-[640px]">
                   <thead className="bg-muted/40">
                     <tr>
                       {headers.map(h => (
@@ -234,7 +234,7 @@ export default function LeadImportModal({ onDone, onClose }: Props) {
                   <CheckCircle className="w-8 h-8 text-emerald-600" />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {[
                   { label: 'Imported', value: result.imported, color: 'text-emerald-600' },
                   { label: 'Updated',  value: result.updated,  color: 'text-blue-600' },
