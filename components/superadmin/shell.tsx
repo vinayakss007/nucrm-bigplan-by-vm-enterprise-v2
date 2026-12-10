@@ -42,7 +42,7 @@ export default function SuperAdminShell({ user, stats, children }: { user: Shell
   };
 
   return (
-    <div className="dark flex h-screen overflow-hidden bg-background">
+    <div className="dark flex h-dvh overflow-hidden bg-background">
       {/* Mobile overlay */}
       {mobileOpen && (
         <div

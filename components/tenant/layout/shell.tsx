@@ -149,7 +149,7 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
     <>
       <UserPreferencesApplier />
       <ImpersonationBanner />
-      <div className="flex h-screen bg-background overflow-hidden">
+      <div className="flex h-dvh bg-background overflow-hidden">
         {/* Mobile overlay */}
         {/* Mobile overlay with fade animation */}
         {mobileOpen && (

@@ -3,6 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
+import { readFileSync } from 'node:fs';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import TenantSidebar from '@/components/tenant/layout/sidebar';
@@ -29,5 +30,16 @@ describe('TenantSidebar first paint', () => {
     expect(html).toContain('href="/tenant/contacts"');
     expect(html).toContain('href="/tenant/dashboard"');
     expect(html).toContain('navigation.contacts');
+  });
+
+  it('hydrates pinned/sections from local storage before the preferences fetch', () => {
+    const src = readFileSync('components/tenant/layout/sidebar.tsx', 'utf8');
+    const localFirst = src.indexOf('const p = localStorage.getItem(PIN_KEY);');
+    const fetchAt = src.indexOf("fetchJsonSafe<{");
+    expect(localFirst).toBeGreaterThan(-1);
+    expect(fetchAt).toBeGreaterThan(-1);
+    // Local cache must be applied before awaiting the network, otherwise
+    // pinned shortcuts and saved sections pop in after the round-trip.
+    expect(localFirst).toBeLessThan(fetchAt);
   });
 });

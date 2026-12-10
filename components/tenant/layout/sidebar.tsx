@@ -69,8 +69,28 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
   })();
   const [hiddenItems, setHiddenItems] = useState<string[]>(initialHidden);
 
-  // ── Hydrate state from server (with localStorage fallback) ──
+  // ── Hydrate state: local cache first (instant), then server reconciles ──
   useEffect(() => {
+    // Apply locally saved pinned/sections/filter/hidden items immediately.
+    // Previously these waited for the /preferences round-trip, so pinned
+    // shortcuts and saved section states popped in (and the sidebar looked
+    // like it was still loading) long after first paint. The server values
+    // fetched below still win when present; local values are only a first
+    // paint, never the final word.
+    try {
+      const p = localStorage.getItem(PIN_KEY);
+      if (p) setPinned(JSON.parse(p));
+      const s = localStorage.getItem(SECTION_KEY);
+      if (s) setOpenSections({ ...DEFAULT_OPEN_SECTIONS, ...JSON.parse(s) });
+      const q0 = sessionStorage.getItem(FILTER_KEY);
+      if (q0) setQuery(q0);
+      const cached0 = sessionStorage.getItem('nucrm.prefs.cache');
+      if (cached0) {
+        const prefs0 = JSON.parse(cached0);
+        if (Array.isArray(prefs0?.hidden_nav_items)) setHiddenItems(prefs0.hidden_nav_items);
+      }
+    } catch (e) { clientLogError('sidebar', e); }
+
     const abort = new AbortController();
     (async () => {
       // Record what the server actually returned so the local fallback below
