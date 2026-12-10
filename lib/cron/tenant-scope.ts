@@ -35,11 +35,22 @@ import { logError } from '@/lib/errors-server';
  * ------------------
  * setTenantContext() writes a SESSION-scoped GUC, which is only visible to
  * later queries if they run on the same connection. The shared pool hands each
- * bare query its own checkout (and pre-prod sits behind PgBouncer), so the
- * sweep owns one pinned connection for its whole duration and every tenant's
- * context is set on that connection — including for helpers called by the body
- * (createNotification, sendEmail's preference lookup, etc.), which use `db`
- * themselves and cannot be passed a transaction.
+ * bare query its own checkout (and pre-prod sits behind PgBouncer), so each
+ * sweep worker owns one pinned connection for its whole duration and every
+ * tenant's context is set on that connection — including for helpers called by
+ * the body (createNotification, sendEmail's preference lookup, etc.), which
+ * use `db` themselves and cannot be passed a transaction.
+ *
+ * PARALLELISM (#4056)
+ * -------------------
+ * Tenants are partitioned across `SWEEP_CONCURRENCY` workers, each with its
+ * OWN pinned connection (AsyncLocalStorage keeps the pin per async branch),
+ * processing its tenants sequentially. The old serial sweep held one
+ * connection for the whole run — measured ~75 s of held-idle time in
+ * pre-prod (PP-050) at ~200 ms per round trip. Per-tenant setup stays
+ * set-context → resolve acting member → body → clear (the clear is kept
+ * per tenant so detached work fails closed instead of inheriting the next
+ * tenant's GUCs); the win is overlapping tenants, not fewer statements.
  */
 
 export type CronTenantSkipped = { tenantId: string; reason: string };
@@ -136,16 +147,18 @@ async function resolveActingUser(tenantId: string, preferredUserId: string): Pro
  * the skipped/failed lists back and should surface them: a green cron response
  * that quietly covered nobody is the bug this module exists to fix.
  */
-export async function sweepTenants(
+/** Max tenants processed concurrently, each on its own pinned connection. */
+export const SWEEP_CONCURRENCY = 4;
+
+type SweepTenant = { tenantId: string; userId: string };
+
+async function sweepWorkerTenants(
   context: string,
+  tenants: SweepTenant[],
   body: (tenantId: string) => Promise<void>,
-): Promise<CronTenantSweep> {
-  const sweep: CronTenantSweep = { visited: 0, skipped: [], failed: [] };
-
+  sweep: CronTenantSweep,
+): Promise<void> {
   await withPinnedConnection(async () => {
-    const { tenants, skipped } = await listSweepableTenants();
-    sweep.skipped.push(...skipped);
-
     for (const tenant of tenants) {
       try {
         await setTenantContext(tenant.tenantId, tenant.userId);
@@ -169,13 +182,40 @@ export async function sweepTenants(
           error: err instanceof Error ? err.message : String(err),
         });
       } finally {
-        // Never leave one tenant's GUCs on the connection the next tenant runs on.
+        // Clear per tenant (not just per worker): detached fire-and-forget
+        // work spawned by a body must fail closed under an empty context,
+        // never run on under the next tenant's GUCs on this connection.
         await clearTenantContext().catch((err: unknown) => {
           void logError({ error: err, context: `${context} clear-tenant-context` });
         });
       }
     }
   });
+}
+
+export async function sweepTenants(
+  context: string,
+  body: (tenantId: string) => Promise<void>,
+): Promise<CronTenantSweep> {
+  const sweep: CronTenantSweep = { visited: 0, skipped: [], failed: [] };
+
+  const { tenants, skipped } = await listSweepableTenants();
+  sweep.skipped.push(...skipped);
+  if (tenants.length === 0) return sweep;
+
+  // Stride partitioning balances workers when tenant costs are uniform and
+  // keeps every worker's tenants in enumeration order.
+  const workerCount = Math.min(SWEEP_CONCURRENCY, tenants.length);
+  const partitions: SweepTenant[][] = Array.from({ length: workerCount }, () => []);
+  tenants.forEach((tenant, index) => {
+    partitions[index % workerCount]!.push(tenant);
+  });
+
+  await Promise.all(
+    partitions
+      .filter((partition) => partition.length > 0)
+      .map((partition) => sweepWorkerTenants(context, partition, body, sweep)),
+  );
 
   return sweep;
 }
