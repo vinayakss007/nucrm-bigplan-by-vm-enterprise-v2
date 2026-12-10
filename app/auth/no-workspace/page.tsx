@@ -61,7 +61,7 @@ export default function NoWorkspacePage() {
           <h1 className="text-2xl font-bold">Set Up Your Workspace</h1>
           <p className="text-muted-foreground mt-2">Create a workspace to get started with NuCRM</p>
         </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-8">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-8">
           <form method="post" onSubmit={create} className="space-y-4">
             <div>
               <label htmlFor="no-workspace-name" className="block text-sm font-medium mb-1.5">Workspace Name *</label>
