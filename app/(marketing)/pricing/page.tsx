@@ -158,7 +158,7 @@ export default function PricingPage() {
           />
 
           <Reveal delay={80} className="mk-card mt-12 overflow-hidden !p-0">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" role="region" aria-label="Plan comparison table" tabIndex={0}>
               <table className="mk-table min-w-[760px]">
                 <thead>
                   <tr>
