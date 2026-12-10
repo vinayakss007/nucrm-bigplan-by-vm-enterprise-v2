@@ -131,6 +131,23 @@ describe('TenantDataImporter', () => {
       expect(result.errors).toEqual([]);
     });
 
+    it('rejects untrusted column identifiers before rendering SQL', async () => {
+      const { TenantDataImporter } = await import('@/lib/tenant-data-import');
+      const importer = new TenantDataImporter('tenant-1');
+
+      const result = await importer.importAll({
+        contacts: {
+          columns: [],
+          rows: [{ 'email; DROP TABLE contacts; --': 'attacker@example.com' }],
+        },
+      });
+
+      expect(result.errors[0]?.table).toBe('contacts');
+      expect(result.errors[0]?.error).toMatch(/not a bare Postgres identifier/i);
+      expect(mockSqlIdentifier).not.toHaveBeenCalledWith('email; DROP TABLE contacts; --');
+      expect(mockTxExecute).not.toHaveBeenCalled();
+    });
+
     it('handles empty tables object', async () => {
       const { TenantDataImporter } = await import('@/lib/tenant-data-import');
       const importer = new TenantDataImporter('tenant-1');
