@@ -154,9 +154,9 @@
   /* The 0.95 alpha does the readability work (see comment above); the blur is
      pure decoration. This surface is the full-width fixed header, so the blur
      kernel is recomputed across the viewport as content scrolls beneath it.
-     A 10px radius keeps the glass look at roughly half the per-frame blur cost
-     of 20px. */
-  backdrop-filter: blur(10px) saturate(160%);
+     An 8px radius at 150% saturation keeps the glass look while cutting the
+     per-frame blur cost measured for #4386. */
+  backdrop-filter: blur(8px) saturate(150%);
 }
 
 /* Hairline gradient edge used on hero panels and feature cards. */
