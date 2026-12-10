@@ -107,16 +107,41 @@ describe('cron tenant sweep', () => {
 
     const { sweepTenants } = await import('@/lib/cron/tenant-scope');
     const sweep = await sweepTenants('cron/example', async (tenantId) => {
-      // The context must already be set for THIS tenant when the body runs.
-      expect(mockSetTenantContext).toHaveBeenLastCalledWith(tenantId, `u-${tenantId.slice(2)}`);
       seen.push(tenantId);
     });
 
-    expect(seen).toEqual(['t-1', 't-2']);
+    // Workers run concurrently, so completion order is not enumeration order;
+    // every tenant still ran exactly once, under a context set for it.
+    expect([...seen].sort()).toEqual(['t-1', 't-2']);
     expect(sweep).toEqual({ visited: 2, skipped: [], failed: [] });
-    // One connection for the whole sweep, so session-scoped GUCs stay visible
-    // to the helper calls the bodies make.
-    expect(pinnedScopes).toBe(1);
+    expect(mockSetTenantContext.mock.calls).toContainEqual(['t-1', 'u-1']);
+    expect(mockSetTenantContext.mock.calls).toContainEqual(['t-2', 'u-2']);
+    // One pinned connection per worker (#4056), so session-scoped GUCs stay
+    // visible to the helper calls the bodies make without sharing a
+    // connection across tenants being processed at the same time.
+    expect(pinnedScopes).toBe(2);
+  });
+
+  it('bounds concurrency across pinned connections (#4056)', async () => {
+    mockTxExecute.mockResolvedValue({
+      rows: Array.from({ length: 8 }, (_, i) => ({ tenant_id: `t-${i + 1}`, user_id: `u-${i + 1}` })),
+    });
+    let active = 0;
+    let peak = 0;
+
+    const { sweepTenants, SWEEP_CONCURRENCY } = await import('@/lib/cron/tenant-scope');
+    const sweep = await sweepTenants('cron/example', async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      active--;
+    });
+
+    expect(sweep.visited).toBe(8);
+    expect(sweep.failed).toEqual([]);
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(SWEEP_CONCURRENCY);
+    expect(pinnedScopes).toBe(SWEEP_CONCURRENCY);
   });
 
   it('clears the tenant context between tenants so it cannot leak', async () => {
@@ -151,7 +176,7 @@ describe('cron tenant sweep', () => {
       if (tenantId === 't-2') throw new Error('boom');
     });
 
-    expect(seen).toEqual(['t-1', 't-2', 't-3']);
+    expect([...seen].sort()).toEqual(['t-1', 't-2', 't-3']);
     expect(sweep.visited).toBe(2);
     expect(sweep.failed).toEqual([{ tenantId: 't-2', error: 'boom' }]);
     expect(mockLogError).toHaveBeenCalledWith(
