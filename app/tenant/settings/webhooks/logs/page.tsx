@@ -166,67 +166,99 @@ export default function WebhookLogsPage() {
         </div>
       ) : (
         <div className="admin-card overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left">
-                <th className="px-4 py-3 font-medium text-muted-foreground">Event Type</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">URL</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Attempts</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">HTTP Code</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Error</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Timestamp</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground text-right">Retry</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map(log => {
-                const sc = getStatusConfig(log.status);
-                const StatusIcon = sc.icon;
-                return (
-                  <tr key={log.id} className="border-b border-border last:border-0 hover:bg-accent/50">
-                    <td className="px-4 py-3">
-                      <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded">{log.eventType}</span>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground text-xs font-mono" title={log.url}>
-                      {truncateUrl(log.url)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={cn('inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full', sc.color)}>
-                        <StatusIcon className="w-3 h-3" />
-                        {log.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground text-center">{log.attempt}</td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {log.responseStatus ?? '-'}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-red-500 max-w-[200px] truncate" title={log.errorMessage || ''}>
-                      {log.errorMessage || '-'}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                      {new Date(log.deliveredAt || log.createdAt).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {(log.status === 'failed' || log.status === 'dead_letter') && (
-                        <button
-                          onClick={() => retry.mutate(log.id)}
-                          disabled={retry.isPending}
-                          title="Send this delivery again"
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-border text-xs font-medium hover:bg-accent disabled:opacity-50"
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[640px]">
+              <thead>
+                <tr className="border-b border-border text-left">
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Event Type
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">URL</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Attempts
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    HTTP Code
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Error</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Timestamp
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground text-right">
+                    Retry
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map((log) => {
+                  const sc = getStatusConfig(log.status);
+                  const StatusIcon = sc.icon;
+                  return (
+                    <tr
+                      key={log.id}
+                      className="border-b border-border last:border-0 hover:bg-accent/50"
+                    >
+                      <td className="px-4 py-3">
+                        <span className="text-xs font-mono bg-muted px-1.5 py-0.5 rounded">
+                          {log.eventType}
+                        </span>
+                      </td>
+                      <td
+                        className="px-4 py-3 text-muted-foreground text-xs font-mono"
+                        title={log.url}
+                      >
+                        {truncateUrl(log.url)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full",
+                            sc.color,
+                          )}
                         >
-                          {retry.isPending && retry.variables === log.id
-                            ? <Loader2 className="w-3 h-3 animate-spin" />
-                            : <RotateCcw className="w-3 h-3" />}
-                          Retry
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                          <StatusIcon className="w-3 h-3" />
+                          {log.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground text-center">
+                        {log.attempt}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {log.responseStatus ?? "-"}
+                      </td>
+                      <td
+                        className="px-4 py-3 text-xs text-red-500 max-w-[200px] truncate"
+                        title={log.errorMessage || ""}
+                      >
+                        {log.errorMessage || "-"}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                        {new Date(log.deliveredAt || log.createdAt).toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {(log.status === "failed" || log.status === "dead_letter") && (
+                          <button
+                            onClick={() => retry.mutate(log.id)}
+                            disabled={retry.isPending}
+                            title="Send this delivery again"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-border text-xs font-medium hover:bg-accent disabled:opacity-50"
+                          >
+                            {retry.isPending && retry.variables === log.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <RotateCcw className="w-3 h-3" />
+                            )}
+                            Retry
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

@@ -474,7 +474,7 @@ export default function SelectiveRestorePage() {
             )
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[640px]">
                 <thead>
                   <tr className="border-b border-gray-800">
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tenant</th>
@@ -845,8 +845,8 @@ export default function SelectiveRestorePage() {
 
             {/* Per Table Breakdown */}
             <h3 className="text-sm font-medium text-gray-400 mb-3">Per-Table Breakdown</h3>
-            <div className="bg-gray-800 rounded-lg overflow-hidden">
-              <table className="w-full">
+            <div className="bg-gray-800 rounded-lg overflow-x-auto">
+              <table className="w-full min-w-[640px]">
                 <thead>
                   <tr className="border-b border-gray-700">
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Table</th>

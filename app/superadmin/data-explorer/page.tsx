@@ -777,7 +777,7 @@ function DataTable<T>({ title, icon, count, isExpanded, onToggle, columns, data,
 
       {isExpanded && (
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-t border-gray-800">
                 {columns.map(col => (

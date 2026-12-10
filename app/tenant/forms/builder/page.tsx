@@ -128,21 +128,21 @@ function FormBuilderInner() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] -m-6 overflow-hidden">
+    <div className="flex flex-col h-[calc(100dvh-4rem)] -m-4 sm:-m-5 overflow-hidden">
       {/* Top Bar */}
-      <div className="h-14 border-b border-border bg-card px-4 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-4">
-          <Link href="/tenant/forms" className="p-2 hover:bg-accent rounded-lg">
+      <div className="min-h-14 border-b border-border bg-card px-3 sm:px-4 py-2 flex flex-col sm:flex-row sm:items-center justify-between shrink-0 gap-2">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0 w-full sm:w-auto">
+          <Link href="/tenant/forms" className="p-2 hover:bg-accent rounded-lg shrink-0">
             <ChevronLeft className="w-5 h-5" />
           </Link>
           <input 
             value={name} 
             onChange={(e) => setName(e.target.value)}
-            className="bg-transparent font-bold text-lg focus:outline-none focus:border-b border-violet-500 w-64"
+            className="bg-transparent font-bold text-lg focus:outline-none focus:border-b border-violet-500 w-full sm:w-64 min-w-0"
           />
         </div>
         
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex bg-muted rounded-lg p-1 mr-4">
             <button 
               onClick={() => setActiveTab('fields')}
@@ -196,7 +196,7 @@ function FormBuilderInner() {
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 bg-muted/30 overflow-y-auto p-8">
+        <div className="flex-1 min-h-0 bg-muted/30 overflow-y-auto p-4 sm:p-8">
           {activeTab === 'fields' && (
             <div className="max-w-2xl mx-auto space-y-4">
               {fields.map((field, _index) => (

@@ -252,30 +252,46 @@ export default function ComplianceSettingsPage() {
 
           {policies.length > 0 && (
             <div className="overflow-hidden rounded-lg border border-border">
-              <table className="min-w-full divide-y divide-border">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Entity</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Retention</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Action</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {policies.map(p => (
-                    <tr key={p.id}>
-                      <td className="px-4 py-3 text-sm text-foreground">{p.entityType}</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{p.retentionDays} days</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground capitalize">{p.action}</td>
-                      <td className="px-4 py-3 text-sm">
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${p.isActive ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'}`}>
-                          {p.isActive ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="min-w-[640px] divide-y divide-border">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Entity
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Retention
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Action
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Status
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {policies.map((p) => (
+                      <tr key={p.id}>
+                        <td className="px-4 py-3 text-sm text-foreground">{p.entityType}</td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">
+                          {p.retentionDays} days
+                        </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground capitalize">
+                          {p.action}
+                        </td>
+                        <td className="px-4 py-3 text-sm">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${p.isActive ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"}`}
+                          >
+                            {p.isActive ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
@@ -317,33 +333,52 @@ export default function ComplianceSettingsPage() {
             <div className="space-y-4">
               <h3 className="text-sm font-medium text-foreground">Past Requests</h3>
               <div className="overflow-hidden rounded-lg border border-border">
-                <table className="min-w-full divide-y divide-border">
-                  <thead className="bg-muted">
-                    <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Requested</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Completed</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {[...gdprRequests.exports, ...gdprRequests.deletions].map(r => (
-                      <tr key={r.id}>
-                        <td className="px-4 py-3 text-sm text-foreground">{r.type}</td>
-                        <td className="px-4 py-3 text-sm">
-                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                            r.status === 'completed' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                            r.status === 'failed' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
-                          }`}>
-                            {r.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-muted-foreground">{new Date(r.createdAt).toLocaleString()}</td>
-                        <td className="px-4 py-3 text-sm text-muted-foreground">{r.completedAt ? new Date(r.completedAt).toLocaleString() : '-'}</td>
+                <div className="overflow-x-auto">
+                  <table className="min-w-[640px] divide-y divide-border">
+                    <thead className="bg-muted">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                          Type
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                          Status
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                          Requested
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                          Completed
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {[...gdprRequests.exports, ...gdprRequests.deletions].map((r) => (
+                        <tr key={r.id}>
+                          <td className="px-4 py-3 text-sm text-foreground">{r.type}</td>
+                          <td className="px-4 py-3 text-sm">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                                r.status === "completed"
+                                  ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                                  : r.status === "failed"
+                                    ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                                    : "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
+                              }`}
+                            >
+                              {r.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-muted-foreground">
+                            {new Date(r.createdAt).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-muted-foreground">
+                            {r.completedAt ? new Date(r.completedAt).toLocaleString() : "-"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -377,31 +412,48 @@ export default function ComplianceSettingsPage() {
             <div className="space-y-4">
               <h3 className="text-sm font-medium text-foreground">Generated Reports</h3>
               <div className="overflow-hidden rounded-lg border border-border">
-                <table className="min-w-full divide-y divide-border">
-                  <thead className="bg-muted">
-                    <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Report</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Generated</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {soc2Reports.map(r => (
-                      <tr key={r.id}>
-                        <td className="px-4 py-3 text-sm text-foreground">SOC 2 Compliance Report</td>
-                        <td className="px-4 py-3 text-sm">
-                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                            r.status === 'completed' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                            r.status === 'failed' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
-                          }`}>
-                            {r.status}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-muted-foreground">{new Date(r.createdAt).toLocaleString()}</td>
+                <div className="overflow-x-auto">
+                  <table className="min-w-[640px] divide-y divide-border">
+                    <thead className="bg-muted">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                          Report
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                          Status
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                          Generated
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {soc2Reports.map((r) => (
+                        <tr key={r.id}>
+                          <td className="px-4 py-3 text-sm text-foreground">
+                            SOC 2 Compliance Report
+                          </td>
+                          <td className="px-4 py-3 text-sm">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                                r.status === "completed"
+                                  ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                                  : r.status === "failed"
+                                    ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                                    : "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400"
+                              }`}
+                            >
+                              {r.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-muted-foreground">
+                            {new Date(r.createdAt).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}

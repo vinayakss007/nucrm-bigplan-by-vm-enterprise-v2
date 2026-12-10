@@ -93,7 +93,7 @@ export default function TicketsPage() {
       </div>
 
       {/* Counts */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {[{label:'Open',v:failed?'—':c.open??0,color:'text-amber-400'},{label:'In Progress',v:failed?'—':c.in_progress??0,color:'text-blue-400'},{label:'Resolved',v:failed?'—':c.resolved??0,color:'text-emerald-400'},{label:'Critical',v:failed?'—':c.critical??0,color:'text-red-400'}].map(m=>(
           <div key={m.label} className="rounded-xl border border-white/10 bg-white/5 p-3">
             <p className="text-xs text-white/40">{m.label}</p>

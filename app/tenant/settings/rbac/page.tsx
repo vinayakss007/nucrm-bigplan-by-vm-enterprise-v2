@@ -157,33 +157,52 @@ export default function RBACSettingsPage() {
             />
           ) : fieldPermissions.length > 0 ? (
             <div className="overflow-hidden rounded-lg border border-border">
-              <table className="min-w-full divide-y divide-border">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Role</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Entity</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Field</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Access</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {fieldPermissions.map(fp => (
-                    <tr key={fp.id}>
-                      <td className="px-4 py-3 text-sm text-foreground">{fp.roleName}</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{fp.entityType}</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{fp.fieldName}</td>
-                      <td className="px-4 py-3 text-sm">
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                          fp.access === 'write' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
-                          fp.access === 'read' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
-                        }`}>
-                          {fp.access}
-                        </span>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="min-w-[640px] divide-y divide-border">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Role
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Entity
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Field
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Access
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {fieldPermissions.map((fp) => (
+                      <tr key={fp.id}>
+                        <td className="px-4 py-3 text-sm text-foreground">{fp.roleName}</td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">
+                          {fp.entityType}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">
+                          {fp.fieldName}
+                        </td>
+                        <td className="px-4 py-3 text-sm">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                              fp.access === "write"
+                                ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                                : fp.access === "read"
+                                  ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                                  : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
+                            }`}
+                          >
+                            {fp.access}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center dark:border-gray-600">
@@ -219,24 +238,36 @@ export default function RBACSettingsPage() {
             />
           ) : recordPermissions.length > 0 ? (
             <div className="overflow-hidden rounded-lg border border-border">
-              <table className="min-w-full divide-y divide-border">
-                <thead className="bg-muted">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Role</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Entity</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Access Level</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {recordPermissions.map(rp => (
-                    <tr key={rp.id}>
-                      <td className="px-4 py-3 text-sm text-foreground">{rp.roleName}</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{rp.entityType}</td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground capitalize">{rp.accessLevel}</td>
+              <div className="overflow-x-auto">
+                <table className="min-w-[640px] divide-y divide-border">
+                  <thead className="bg-muted">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Role
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Entity
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+                        Access Level
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {recordPermissions.map((rp) => (
+                      <tr key={rp.id}>
+                        <td className="px-4 py-3 text-sm text-foreground">{rp.roleName}</td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground">
+                          {rp.entityType}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-muted-foreground capitalize">
+                          {rp.accessLevel}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center dark:border-gray-600">

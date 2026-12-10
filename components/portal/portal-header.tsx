@@ -118,7 +118,7 @@ export default function PortalHeader() {
             aria-label="Close navigation"
             onClick={() => { setMobileOpen(false); mobileToggleRef.current?.focus(); }} />
           <nav id="portal-mobile-nav" aria-label="Portal navigation"
-            className="fixed top-14 bottom-0 left-0 w-64 z-40 bg-card border-r border-border p-4 flex flex-col gap-1 sm:hidden">
+            className="fixed top-14 bottom-0 left-0 w-64 max-w-[calc(100vw-2rem)] z-40 bg-card border-r border-border p-4 flex flex-col gap-1 sm:hidden">
             {navLinks.map((link, index) => (
               <Link key={link.href} href={link.href}
                 ref={index === 0 ? firstLinkRef : undefined}

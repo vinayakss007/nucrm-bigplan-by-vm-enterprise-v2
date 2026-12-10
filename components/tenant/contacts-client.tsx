@@ -448,7 +448,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
       {view==='list'&&(
         <div className="admin-card overflow-hidden">
           <div className="table-responsive">
-            <table className="w-full">
+            <table className="w-full min-w-[640px]">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
                 <th className="w-10 px-4 py-3">
