@@ -116,7 +116,7 @@
     "db:bootstrap-test": "DATABASE_SSL=false npx tsx scripts/bootstrap-test-db.ts",
     "db:rollback": "npx tsx scripts/rollback-migration.ts",
     "db:rollback:coverage": "npx tsx scripts/rollback-migration.ts --coverage",
-    "db:status": "npx tsx scripts/migration-status.ts",
+    "db:status": "npx tsx --import ./scripts/load-env.mjs scripts/migration-status.ts",
     "db:simulate-backlog": "npx tsx scripts/simulate-migration-backlog.mts",
     "db:apply-backlog": "npx tsx scripts/apply-migration-backlog.mts",
     "db:auto": "npx tsx scripts/migrate.ts",

@@ -1,0 +1,135 @@
+METRIC DATA RETENTION — AS-IS (BASELINE STANDARD, FIRST)
+=========================================================
+Saved: 2026-12-05
+Basis: static read of this repo snapshot. NOTHING RUN; NO LIVE DB; production
+retention config / `data_retention_policies` rows / backup env NOT inspected.
+"Put that's standard first" => this captures CURRENT behavior as baseline;
+changes to retention should be explicit + versioned + tested, not silent.
+
+Scope: all metric + data retention currently implemented in NuCRM.
+
+----------------------------------------------------------------------
+A. WHAT "METRIC DATA" EXISTS (tables; retention)
+----------------------------------------------------------------------
+Product usage / metering
+  app/api/track/event|click|open + `nucrm_anon_id`; app/api/tenant/visitors/*
+  `app.api.superadmin.usage`, `app.api.tenant.usage-status`,
+  `app.tenant.settings.usage`, `app.api.superadmin.adoption`, `app.api.tenant.analytics*`,
+  `app.api.tenant.email.analytics`, `app.tenant.analytics*`, `app.superadmin.analytics`
+  Tables: `analytics_events`, `page_views`, `visitors`, `usage_snapshots`,
+  `user_usage`, `api_key_usage`, `api_key_usage_infra`, `ai_usage_logs`,
+  `ai_usage_aggregated`, `ai_activity`, `email_tracking`, `email_log`,
+  `email_warmup_logs`, `call_logs`, `conversation_metrics`, `pipeline_health_metrics`,
+  `assignment_logs`, `sequence_step_logs`, `lead_warming_events`, `signing_events`,
+  `plugin_execution_logs`, `webhook_events`, `webhook_deliveries`,
+  `webhook_inbound_logs`, `failed_webhooks`, `error_logs`, `security_events`,
+  `billing_events`, `login_attempts`, `login_blocks`, `sso_sessions`,
+  `impersonation_sessions`, `audit_logs`, `super_admin_audit_logs`, `sessions`,
+  `cron_runs`, `ai_credits_ledger`, `usage_alerts`, `usage_violations`, `data_retention_policies`.
+
+Prometheus / Grafana
+  app/api/metrics -> `lib/metrics.exportPrometheusMetrics`; `monitoring/prometheus/prometheus.yml`;
+  `monitoring/grafana/{dashboards,provisioning}`. **Retention NOT in app** (Prometheus's own);
+  KNOWN #98 Prometheus metrics, **#653 metrics collection + sync file logging + Grafana labels**.
+  `app/api/superadmin/monitoring`, `app.api.superadmin.errors`, `app.api.superadmin.logs`,
+  `app.api.superadmin.stats`, `app.api.superadmin.revenue`. 
+
+----------------------------------------------------------------------
+B. CURRENT RETENTION MECHANICS (exact, as found)
+----------------------------------------------------------------------
+CRM soft-delete trash + permanent purge
+  - Soft delete `deletedAt`; recoverable trash `app.tenant.trash`, `app.api.tenant.trash`,
+    `lib.undo`, `lib.use-delete-with-undo` (10s undo); `app.api.cron.cleanup` (weekly
+    `0 4 * * 0`) permanently purges rows `deleted_at IS NOT NULL AND deleted_at <
+    NOW()-interval '30 days'` via `purge_trash` + RLS per tenant. **30 days.**
+  - `app.api.tenant.contacts.bulk` trash-restore over-limit 403. Known `#684`, `#664`.
+
+Operational row expiry (app.api.cron.cleanup)
+  - `sessions` expired; `passwordResets` expired; `invitations` expired; `cron_runs`
+    `started_at < NOW()-interval '30 days'`; `reconcileStaleImpersonations`.
+  - `app.api.cron.cleanup` is the only retention cron found. 
+
+Compliance data retention policies (per-tenant, product feature)
+  - `data_retention_policies` (`drizzle/schema/compliance.ts`); `app.api.tenant.compliance.retention`;
+    `app.tenant.settings.compliance`; module `compliance`.
+  - entityType `contacts|deals|activities|emails|audit_logs`; `retentionDays` int **1..3650**;
+    action `archive|delete|anonymize`; `isActive`. Concurrency + `expectedUpdatedAt`.
+  - GDPR `app.api.tenant.compliance.gdpr`, `app.api.cron.cleanup`, `lib.compliance.gdpr`;
+    `app.api.cron...retention`; `lib.compliance.stale-requests`, `request-lifecycle`.
+  - Marketing says GDPR retention schedule + `app.api.tenant.compliance.retention`; **exact
+    application scheduling not fully verified.**
+
+Audit log retention
+  - `audit_logs` **append-only**; no app delete; **hash-chain** `previousHash/currentHash`,
+    `computeHash` canonical, `lib.data-integrity-audit-chain`, `gapDetected/tamperingSuspected`;
+    `app.api...audit-chain`. `lib.db.audit-archival`: archive older than `retentionDays`
+    (batch 10k) compressed JSONL -> S3/offsite/local; then **delete archived rows from hot
+    table**; "append-only" hot + archive; **compliance keep 7 years; recent queryable**;
+    `app.api.tenant.compliance.retention` `audit_logs` `archive|delete|anonymize`.
+  - Marketing says **"immutable audit log"**; reality append-only + tamper-evident + archive;
+    **KNOWN #684 `super_admin_audit_logs` deletedAt, #661 audit filters, #682**. `EXPERT-AUDIT`.
+  - `app.superadmin.audit`, `app.api.superadmin.audit-exports`, `app.api.superadmin.audit`. 
+
+Backup retention (separate from metrics; same retention engine)
+  - `lib.backups.offsite`, `lib.backups.retention-policy`, `lib.storage.s3.purgeWithTieredRetention`.
+  - `MIN_RETENTION_DAYS = 730` (**2 years** floor); `DEFAULT_RETENTION_DAYS=MIN_RETENTION_DAYS`;
+    env `BACKUP_RETENTION_DAYS` / `BACKUP_KEEP_DAYS`; clamped UP to floor; typo->floor;
+    `applyRetentionPolicy`; mass-delete guard; `app.api.cron.auto-backup`,
+    `app.api.cron.backup-verify`, `app.api.superadmin.backups`; `#663 S3 backup env mismatch`.
+  - `lib.backups.encrypt`, `lib.backups.integrity`, `lib.backups.offsite`; backups encrypted.
+  - `app/api/cron/cleanup` trash purge separate. **Backups actually run + restored NOT verified.**
+
+AI metric retention
+  - `ai_usage_logs`, `ai_usage_aggregated`, `ai_activity`, `ai_credits_ledger`, `usage_alerts`,
+    `token_budgets`, `tenant_ai_credits`; `app.api.tenant.ai-activity`, `app.api.superadmin...ai`,
+    `app.superadmin.token-control`, `app.tenant.settings.ai-activity`; `lib.ai.activity-log`.
+  - `app.api.tenant.compliance.retention` not incl AI tables. **Retention for AI logs not
+    found; not verified.** `lib.ai.common.recordUsage`. 
+
+Webhook / integration metric retention
+  - `webhook_queue`, `webhook_events`, `webhook_deliveries`, `webhook_inbound_logs`,
+    `failed_webhooks`, `webhook_field_mappings`; retry backoff; **DLQ + replay**; `app.api.tenant.webhooks.dlq`;
+    `lib.webhooks.dlq`; `app.api.cron...`; `app.tenant.settings.webhooks.{dlq,logs}`.
+  - `cron_runs` 30d (above). `plugin_execution_logs`. **Specific webhook-log retention not found.** 
+
+Log / error / security metric retention
+  - `error_logs`, `security_events`, `login_attempts`, `login_blocks`, `assignment_logs`,
+    `email_tracking`, `email_log`, `email_warmup_logs`, `call_logs`, `conversation_metrics`,
+    `pipeline_health_metrics`, `lead_warming_events`, `signing_events`, `billing_events`.
+  - `app.api.superadmin.logs/errors`, `app.api.superadmin.monitoring`, Sentry `scrubPii`.
+  - **Per-table retention for these metric logs NOT found in code; not verified.** 
+  - Known **#653**, **#663 audit-hash race**, **#661**. `EXPERT-AUDIT` "Error and access
+    monitoring with retention" marketing; code `app.api.superadmin...`. 
+
+GDPR / legal retention window
+  - `app.(marketing).legal` `security.ts` `refunds` `privacy` `dpa`; `app.api.tenant.compliance.*`;
+    `lib.compliance`. Post-cancel **retention window then delete**; **not deleted during
+    suspension**; export during window; reactivate within window. **Exact production
+    windows in agreements/env not verified.** Known `#684`. 
+
+----------------------------------------------------------------------
+C. CURRENT "AS-IS" BASELINE (what to keep standard first)
+----------------------------------------------------------------------
+- CRM trash purge: **30 days** soft-delete. 
+- `cron_runs`: **30 days**. expired sessions/resets/invitations: purge. 
+- Per-tenant retention policy: `contacts/deals/activities/emails/audit_logs`,
+  `retentionDays` **1..3650**, `archive|delete|anonymize`, `compliance`. 
+- Audit: **append-only + hash-chain; archive 7yr + hot purge; retention via policy;
+  `audit_logs` retention; `#684`**. 
+- Backups: **`MIN_RETENTION_DAYS=730`** floor; `BACKUP_RETENTION_DAYS/KEEP_DAYS`;
+  clamped; mass-delete guard; encrypted + offsite + verify; `#663`. 
+- Metrics tables (`analytics`,`page_views`,`usage`,`ai_usage`,`email_tracking`,`webhook`,
+  `security_events`,`error_logs`,`login`,`call`,`conversation`,`pipeline_health`,`plugin`,
+  `sequence`,`lead_warming`,`signing`,`billing`,`cron`): **retention NOT all explicit;
+  NOT verified.** 
+- **Prometheus/Grafana: retention NOT in app.** 
+- **No change to any of this is happening in 0.9.3 draft unless explicitly requested;
+  capture current as baseline + tests + issue.**
+
+----------------------------------------------------------------------
+D. NOT VERIFIED
+----------------------------------------------------------------------
+No DB; prod `data_retention_policies`; backup env; S3; archive execution; `USAGE_LIMITS`;
+`app/api/cron` schedule prod; GDPR retention exact; `app.superadmin`; legal; `#653/#663/#684/#661/#682/#664`.
+See `LAUNCH BEFORE DOING PLAN.txt`, `docs/reports/FRONTEND_MARKETING_REVIEW_2026-12-05.md`,
+`EXPERT-AUDIT-REPORT.md`, `AGENTS.md`.

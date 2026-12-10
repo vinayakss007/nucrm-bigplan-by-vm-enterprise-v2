@@ -1,0 +1,124 @@
+ROBUSTNESS ISSUES 0.9.3
+=======================
+Saved: 2026-12-05
+Goal: make everything robust before release 0.9.3 / launch.
+NOTE: Many already exist as GitHub issues in `AGENTS.md`/`EXPERT-AUDIT-REPORT.md`.
+DO NOT blindly `gh issue create` duplicates — run `gh issue list` first; add only
+NEW ones; reference existing `#N`. My verified marketing gaps are in
+`docs/reports/FRONTEND_MARKETING_REVIEW_2026-12-05.md`.
+
+STATUS THIS RUN: `npm run typecheck` PASS (0 errors); `npm run lint` PASS;
+`npm run test:unit` RUNNING in background (not yet known); NOT run:
+`npm run build`, `npm run test:integration`, `npm run test:e2e`,
+`postman/full-test-suite.sh`, `test:coverage`, no live app/DB; production not inspected.
+
+----------------------------------------------------------------------
+EXISTING (repo already tracks; must close/fix before 0.9.3/launch)
+----------------------------------------------------------------------
+Security / isolation / correctness
+- #664 contacts CROSS-TENANT LEAK (vs isolation) OPEN.
+- #680 optimistic concurrency all entity updates OPEN.
+- #685 wrap remaining 36 multi-table writes in db.transaction OPEN.
+- #683 table/column allowlist dynamic SQL OPEN.
+- #657 CSP unsafe-eval/inline + missing X-Powered-By + sanitisation OPEN.
+- #652 rate limiting on PATCH/DELETE/GET OPEN.
+- #661 audit filters + session invalidation + notification delivery OPEN.
+- #684 deletedAt soft-delete on super_admin_audit_logs + email OPEN (vs immutable audit).
+- #682 migration journal duplicate idx + gaps OPEN.
+- #663 S3 backup env mismatch + email rate limits + audit-hash race OPEN.
+- #666 API route tests + E2E auth + tenant isolation tests OPEN.
+- #667 75 expect(true).toBe(true) + E2E cleanup OPEN.
+- #653 metrics collection + sync file logging + Grafana labels OPEN.
+- #658 deal creation stage_name vs stage + tax rate + custom fields OPEN.
+- #656 Docker root + legacy-peer-deps + .dockerignore + standalone OPEN.
+- #652, #653, #654, #655, #657, #658, #661, #663, #664, #665, #666, #667, #680, #682, #683, #684, #685.
+- #654 loading.tsx (126) + error.tsx (94 pages) OPEN. #655 API response format + accessibility OPEN.
+- `.agents FEAT-001`: crons process suspended/trial_expired/cancelled (`process-at-risk`, `ai-auto-followup`) OPEN.
+- `EXPERT-AUDIT-REPORT.md`: RLS may be inert in production; NO CENTRAL MIDDLEWARE; orphaned queues;
+  unbounded exports; partial Zod; no SQLi; indeterminate multi-tenant isolation. 
+Feature / stale
+- #431 quote->invoice + PDF, #440 quote/invoice email+PDF, #433 contract renewal — **listed OPEN but
+  code ships**; `AGENTS.md` stale. #435 portal; #436 widget+analytics; #465 bulk; #482 select-all;
+  #158 notifications; #152/#154 Follow-Up + AI auto-followup opt-in; #460 i18n; #461 PWA; #422
+  500-line; #98 Prometheus; #93 requestId; #173 alerting; #401 queues; #462 perf.
+
+----------------------------------------------------------------------
+NEW ROBUSTNESS ISSUES I PROPOSE (add via `gh issue create` AFTER `gh issue list`; verify none exist)
+----------------------------------------------------------------------
+MARKETING / TRUTH
+N1. `email-sync` claimed + priced + `enabled`, not built -> build or remove + unprice + `enabled=false`
+    (ADR-0006 Proposed; no mailbox OAuth/IMAP/sync worker). 
+N2. Reconcile pricing truth: marketing `/pricing`+`/modules` vs `lib/marketing/modules.ts` vs
+    `lib/modules/registry.ts` vs `scripts/seed-dev.ts` `PLAN_ROWS` vs PROD `plans` vs `tenant_modules`
+    vs `forceEnabled` vs `manifest.pricing` vs Stripe `STRIPE_PRICE_*`; `Unlimited` vs `max*`;
+    `Pro` vs `Professional`; `Enterprise Custom` vs `199`; `included` vs `addOn`; `price` not billed;
+    `checkPlanGate enabled`; optional `module_addon`; no-contact-bands vs `maxContacts`. 
+N3. `USAGE_LIMITS=on` in prod OR restate advisory; `maxAutomations/maxForms` hard; separate
+    "no extra charge" vs "no cap". 
+N4. Trial wording: `trial_expired` + no-Free-downgrade + `/api` exemption + cron filtering + legal;
+    not "drops to Free read-only"; 14d; reconcile `LAUNCH`. 
+N5. SOC2 wording: `aligned` + no attestation vs `SOC 2 reporting` + `lib.compliance.soc2` self-report;
+    no ISO/HIPAA/PCI; not claim certified. 
+N6. Tracking/cookie: `no tracking` vs Sentry + `app.api.track` + `nucrm_anon_id/vid` + email +
+    visitor tracking; no advertising true; `scrubPii`. 
+N7. Security wording narrower: field-encryption scope; at-rest/TLS infra; immutable->append-only+
+    hash-chain + #684; RLS runtime + no-central-middleware + #664; anti-forgery + #657; rate-limit +
+    #652; sanitization + #657/#683; no-training provider. 
+N8. `email-sync`,`PDF or CSV` vs `CSV`,`CSV` vs `PDF`,`/features/revenue`->`quote-to-cash`,
+    `automation-pro.pages`->`/tenant/workflows`,`service-helpdesk Beta`,`Pro/Professional`,
+    `13/14`,`no contact bands`,`unlimited`,`Custom/199`,`White label`,`Webhook Free Limited`. 
+N9. `AGENTS.md` stale (#431/#440/#433 etc); `MODULE_ACTIVATION_PLAN`; `modules.ts` mirror-but-diverge;
+    `pricing.ts` "only file" vs DB/Stripe. 
+N10. Offline `queued actions` not implemented; PWA not native; reword or implement sync. 
+N11. Multi-workspace `under one account` no shared billing/parent account; reword or implement. 
+N12. `email-sync`... + no automated marketing-truth check + single source. 
+
+METRIC DATA RETENTION (see `METRIC DATA RETENTION AS-IS.txt`; put current as standard first)
+N13. Lock baseline tests for current retention: CRM trash 30d purge; cron_runs 30d; expired
+    sessions/resets/invitations; `data_retention_policies` contacts/deals/activities/emails/audit_logs
+    1..3650 archive/delete/anonymize; audit append-only+hash-chain+archive 7yr+policy; backups
+    MIN_RETENTION_DAYS=730 clamp + mass-delete + encrypted + offsite + verify. 
+N14. **Metric tables lack explicit retention**: `analytics_events`,`page_views`,`usage_snapshots`,
+    `ai_usage_logs`,`ai_usage_aggregated`,`ai_activity`,`email_tracking`,`email_log`,`email_warmup_logs`,
+    `webhook_*`,`failed_webhooks`,`error_logs`,`security_events`,`login_attempts`,`login_blocks`,
+    `call_logs`,`conversation_metrics`,`pipeline_health_metrics`,`assignment_logs`,`sequence_step_logs`,
+    `lead_warming_events`,`signing_events`,`plugin_execution_logs`,`billing_events`,`super_admin_audit_logs`.
+    Define + test per-table retention + archive + purge + PII + tenant scope. 
+N15. **Audit immutable vs archival + #684 + #661 + #682 + #663**: reconcile append-only + hash-chain +
+    archive-delete + `super_admin_audit_logs` + retention `audit_logs` + `# audit hash race`. 
+N16. `app.api.tenant.compliance.retention` entity list excludes metric tables; extend + schedule + test.
+N17. Prometheus `app.api.metrics` + `lib.metrics` + `monitoring/*` retention + `#98/#653` + `requestId`;
+    test `scrubPii` + no PII in metrics; `app.api.superadmin.monitoring`. 
+N18. `lib.db.audit-archival` test: batch, JSONL, S3/offsite/local, delete-after-archive, 7yr, `#663`.
+N19. `app.api.cron.cleanup` test: weekly, RLS contexts, `purge_trash`, 30d, expired, `cron_runs` 30d,
+    `reconcileStaleImpersonations`, `app.api.cron.cron-lock`, `app.api.auth.cron`. 
+N20. Backup `MIN_RETENTION_DAYS=730` + `BACKUP_*` + clamp + mass-delete + `app.api.cron.auto-backup` +
+    `backup-verify` + offsite + encrypt + restored + `#663`. 
+N21. GDPR retention + post-cancel window + no-deletion-during-suspension + reactivate + export +
+    `app.api.tenant.compliance.gdpr/retention/soc2` + `app.api.cron.cleanup`. 
+
+DEPLOY / RIGOROUS TESTING (do BEFORE release 0.9.3)
+N22. `npm run typecheck` (PASS here) + `npm run lint` (PASS here) + **`npm test`/`test:unit`** +
+    `test:integration` + `test:e2e` + **`postman/full-test-suite.sh` 100%** + `test:coverage` +
+    `npm run build` clean `rm -rf .next` + NOT two concurrent builds. Close #667/#654/#655/#666. 
+N23. `npm run db:migrate` + `db:state` + `db:status` + journal #682 + `SEED_PASSWORD` + #3281 +
+    `NUCRM_ALLOW_*` + #3282 + no `drizzle-kit push`. 
+N24. Prod RLS verify (role/FORCE/policies #3280/#664) + no-central-middleware audit + CSRF + CSP +
+    sanitization + rate-limit + `scrubPii`. 
+N25. Gated deploy: Docker this-host vs pm2 prod VM `/srv/nucrm` `3099`; `.github/workflows/deploy.yml`;
+    `DEPLOY_*`; `git checkout main&&pull`; `rm -rf .next`; health `127.0.0.1:3099/api/health`;
+    rollback; return `main`; **deploy history 200+ runs 0 success before 2026-08-01 re-prove**;
+    `USAGE_LIMITS`,`STRIPE_*`,`ENCRYPTION_KEY`,`CRON_SECRET`,`NEXT_PUBLIC_*`. 
+N26. Billing live Stripe test->live + cancellation + annual + trial + module add-on + AI credits +
+    no-overage + `app.superadmin.billing`. 
+N27. Backups prod run + verify + restored + offsite + `#663`. Monitoring `#653/#98/#93/#173`.
+N28. `app.api.track` + analytics retention + `app.api.metrics` + no PII. 
+
+----------------------------------------------------------------------
+RELEASE 0.9.3 (see `RELEASE 0.9.3 DRAFT.txt`)
+----------------------------------------------------------------------
+Current `package.json` version **0.9.2**; tags `v0.9.1`,`v0.9.2`. Target **0.9.3**.
+BUT repo `AGENTS.md`: NEVER push `main`; feature branch + PR->`main`; `Closes #N`;
+`postman/full-test-suite.sh` 100% before push; review; guard census. 
+My `LAUNCH BEFORE DOING PLAN.txt` + review say **not launch-ready**. 
+DO NOT auto-publish `gh release create`, tag `main`, push, or deploy without green + confirmation.

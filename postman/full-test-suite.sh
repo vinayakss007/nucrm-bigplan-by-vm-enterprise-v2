@@ -340,7 +340,7 @@ test_result "C04" "GET /tenant/contacts?lead_status=new (filter)" "200" "$(http_
 API_KEY=""
 if [ -f "$API_KEY_FILE" ]; then
     API_KEY=$(cat "$API_KEY_FILE")
-    echo "[DEBUG] API_KEY from file: [$API_KEY]"
+    echo "[DEBUG] API key loaded from file"
 fi
 
 CONTACT_ID=""

@@ -162,15 +162,72 @@ function truncate(text: string, max: number): string {
 const SENSITIVE_KEY_RE = /password|passwd|secret|token|api[-_]?key|authorization|cookie|session[-_]?id|ssn|credit[-_]?card|cvv|private[-_]?key|email|recipients?|subject/i;
 const IDENTITY_KEY_RE = /^(?:ip|ip[-_]?address|client[-_]?ip|remote[-_]?addr)$/i;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const SENSITIVE_ASSIGNMENT_RE = new RegExp(
+  `(\\b(?:${SENSITIVE_KEY_RE.source})\\b\\s*[=:]\\s*)(?:Bearer\\s+\\S+|[^\\s,;&]+)`,
+  'gi',
+);
+const BEARER_TOKEN_RE = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
 
 function scrubString(value: string): string {
-  return redactQueryParams(value).replace(EMAIL_RE, '[redacted-email]');
+  return redactQueryParams(value)
+    .replace(SENSITIVE_ASSIGNMENT_RE, '$1[redacted]')
+    .replace(BEARER_TOKEN_RE, 'Bearer [redacted]')
+    .replace(EMAIL_RE, '[redacted-email]');
+}
+
+const SENSITIVE_QUERY_KEY_RE = /^(?:auth|code|credential|jwt|key|session|signature|sig)$/i;
+
+function scrubQuery(query: string): string {
+  return query.split('&').map((part) => {
+    const equalsAt = part.indexOf('=');
+    if (equalsAt === -1) return part;
+
+    const rawName = part.slice(0, equalsAt);
+    const rawValue = part.slice(equalsAt + 1);
+    let decodedName = rawName;
+    let decodedValue = rawValue;
+    try { decodedName = decodeURIComponent(rawName.replace(/\+/g, ' ')); } catch { /* keep raw */ }
+    try { decodedValue = decodeURIComponent(rawValue.replace(/\+/g, ' ')); } catch { /* keep raw */ }
+
+    if (SENSITIVE_KEY_RE.test(decodedName) || IDENTITY_KEY_RE.test(decodedName) || SENSITIVE_QUERY_KEY_RE.test(decodedName)) {
+      return `${rawName}=[redacted]`;
+    }
+
+    const scrubbedRawValue = scrubString(rawValue);
+    const scrubbedDecodedValue = scrubString(decodedValue);
+    if (scrubbedRawValue === rawValue && scrubbedDecodedValue === decodedValue) return part;
+    return `${rawName}=${scrubbedRawValue !== rawValue ? scrubbedRawValue : '[redacted]'}`;
+  }).join('&');
+}
+
+function scrubFragment(fragment: string): string {
+  if (!fragment) return '';
+  const queryStart = fragment.indexOf('?');
+  if (queryStart !== -1) {
+    return scrubString(`${fragment.slice(0, queryStart + 1)}${scrubQuery(fragment.slice(queryStart + 1))}`);
+  }
+  if (fragment.includes('=')) return scrubString(scrubQuery(fragment));
+  return scrubString(fragment);
+}
+
+/** Redact sensitive URL query parameters without dropping harmless route diagnostics. */
+function scrubUrl(value: string): string {
+  const fragmentAt = value.indexOf('#');
+  const beforeFragment = fragmentAt === -1 ? value : value.slice(0, fragmentAt);
+  const fragment = fragmentAt === -1 ? '' : value.slice(fragmentAt + 1);
+  const queryStart = beforeFragment.indexOf('?');
+  let scrubbedBeforeFragment = beforeFragment;
+  if (queryStart !== -1) {
+    scrubbedBeforeFragment = `${beforeFragment.slice(0, queryStart + 1)}${scrubQuery(beforeFragment.slice(queryStart + 1))}`;
+  }
+  const scrubbed = fragmentAt === -1 ? scrubbedBeforeFragment : `${scrubbedBeforeFragment}#${scrubFragment(fragment)}`;
+  return scrubString(scrubbed);
 }
 
 function sanitizeContext(value: unknown, key = '', seen = new WeakSet<object>()): unknown {
   if (SENSITIVE_KEY_RE.test(key) || IDENTITY_KEY_RE.test(key)) return '[redacted]';
   if (value == null || typeof value === 'boolean' || typeof value === 'number') return value;
-  if (typeof value === 'string') return scrubString(value);
+  if (typeof value === 'string') return scrubUrl(value);
   if (typeof value === 'bigint') return value.toString();
   if (value instanceof Date) return value.toISOString();
   if (typeof value === 'function') return '[function]';
@@ -230,9 +287,9 @@ function renderFullContext(value: unknown): string[] {
  * Bounded so a pathological message cannot produce an unreadable title.
  */
 export function issueTitle(input: RouteErrorIssueInput): string {
-  const where = input.context?.trim() || input.requestUrl?.trim() || 'unattributed';
+  const where = scrubUrl((input.context?.trim() || input.requestUrl?.trim() || 'unattributed'));
   const level = input.level === 'fatal' ? 'fatal' : 'error';
-  return truncate(`[${level}] ${where}: ${input.message}`, 240);
+  return truncate(`[${level}] ${where}: ${scrubUrl(input.message)}`, 240);
 }
 
 export function issueBody(input: RouteErrorIssueInput, fingerprint: string): string {
@@ -245,20 +302,20 @@ export function issueBody(input: RouteErrorIssueInput, fingerprint: string): str
     `| | |`,
     `| --- | --- |`,
     `| Level | \`${input.level}\` |`,
-    `| Context | \`${input.context ?? '(none)'}\` |`,
-    `| Route | \`${input.requestMethod ?? '?'} ${input.requestUrl ?? '(unknown)'}\` |`,
-    `| Request id | \`${input.requestId ?? '(none)'}\` |`,
-    `| Tenant | \`${input.tenantId ?? '(none)'}\` |`,
-    `| User | \`${input.userId ?? '(none)'}\` |`,
+    `| Context | \`${scrubUrl(input.context ?? '(none)')}\` |`,
+    `| Route | \`${scrubString(input.requestMethod ?? '?')} ${scrubUrl(input.requestUrl ?? '(unknown)')}\` |`,
+    `| Request id | \`${scrubString(input.requestId ?? '(none)')}\` |`,
+    `| Tenant | \`${scrubString(input.tenantId ?? '(none)')}\` |`,
+    `| User | \`${scrubString(input.userId ?? '(none)')}\` |`,
     '',
     '## Message',
     '',
     '```',
-    truncate(input.message, 4_000),
+    truncate(scrubUrl(input.message), 4_000),
     '```',
   ];
   if (input.stack) {
-    lines.push('', '## Stack', '', '```', truncate(input.stack, 8_000), '```');
+    lines.push('', '## Stack', '', '```', truncate(scrubUrl(input.stack), 8_000), '```');
   }
   lines.push(
     '',

@@ -87,25 +87,25 @@ Handles anything marked CRITICAL, security-related, or infrastructure stability:
 
 Handles high/medium priority feature work, frontend, and UX issues:
 
-| #    | Issue                                                        | Effort | Status |
-| ---- | ------------------------------------------------------------ | ------ | ------ |
-| #665 | Fix data tables double-fetch on search, stale selectedIds    | Medium | Open   |
-| #664 | Fix contacts page wasted DB query, cross-tenant leak, layout | Medium | Open   |
-| #655 | Fix API response format inconsistency, accessibility gaps    | Medium | Open   |
-| #654 | Add loading.tsx (126 pages) and error.tsx (94 pages)         | Large  | Open   |
-| #440 | Quote/invoice email-send + PDF download                      | Medium | Open   |
-| #431 | Quote-to-invoice conversion + PDF generation                 | Medium | Open   |
-| #433 | Contract renewal reminders + expiry automation               | Medium | Open   |
-| #435 | Customer self-service portal (tickets + invoices)            | Large  | Open   |
-| #436 | Embeddable form JS widget + form analytics                   | Large  | Open   |
-| #450 | Superadmin dashboard enhancements                            | Medium | Open   |
-| #451 | Data explorer: visual query builder + CSV export             | Large  | Open   |
-| #465 | Bulk actions on list pages                                   | Medium | Open   |
-| #482 | Bulk select-all matching                                     | Small  | Open   |
-| #158 | Notification system + hydration + dashboard fixes            | Medium | Open   |
-| #152 | Follow-Up Intelligence system                                | Large  | Open   |
-| #154 | AI Auto-Follow-Up opt-in + autonomous cron                   | Large  | Open   |
-| #684 | Add deletedAt soft-delete to super_admin_audit_logs + email  | Small  | Open   |
+| #    | Issue                                                        | Effort | Status                       |
+| ---- | ------------------------------------------------------------ | ------ | ---------------------------- |
+| #665 | Fix data tables double-fetch on search, stale selectedIds    | Medium | Open                         |
+| #664 | Fix contacts page wasted DB query, cross-tenant leak, layout | Medium | Open                         |
+| #655 | Fix API response format inconsistency, accessibility gaps    | Medium | Open                         |
+| #654 | Add loading.tsx (126 pages) and error.tsx (94 pages)         | Large  | Open                         |
+| #440 | Quote/invoice email-send + PDF download                      | Medium | Closed (verified 2026-12-07) |
+| #431 | Quote-to-invoice conversion + PDF generation                 | Medium | Closed (verified 2026-12-07) |
+| #433 | Contract renewal reminders + expiry automation               | Medium | Closed (verified 2026-12-07) |
+| #435 | Customer self-service portal (tickets + invoices)            | Large  | Open                         |
+| #436 | Embeddable form JS widget + form analytics                   | Large  | Open                         |
+| #450 | Superadmin dashboard enhancements                            | Medium | Open                         |
+| #451 | Data explorer: visual query builder + CSV export             | Large  | Open                         |
+| #465 | Bulk actions on list pages                                   | Medium | Open                         |
+| #482 | Bulk select-all matching                                     | Small  | Open                         |
+| #158 | Notification system + hydration + dashboard fixes            | Medium | Open                         |
+| #152 | Follow-Up Intelligence system                                | Large  | Open                         |
+| #154 | AI Auto-Follow-Up opt-in + autonomous cron                   | Large  | Open                         |
+| #684 | Add deletedAt soft-delete to super_admin_audit_logs + email  | Small  | Open                         |
 
 ### Low Priority / Backlog
 

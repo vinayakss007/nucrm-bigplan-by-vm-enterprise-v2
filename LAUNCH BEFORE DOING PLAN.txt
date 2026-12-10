@@ -1,0 +1,296 @@
+LAUNCH BEFORE DOING PLAN
+========================
+
+Saved: 2026-12-05 (Saturday)
+Source: my "how far are we from launching" assessment + verified marketing review.
+Companion doc: docs/reports/FRONTEND_MARKETING_REVIEW_2026-12-05.md
+Repo: NuCRM (multi-tenant enterprise SaaS CRM by abetworks), Next.js 16 / React 19 / TS / PostgreSQL + Drizzle.
+
+----------------------------------------------------------------------
+SHORT ANSWER: HOW FAR FROM LAUNCHING?
+----------------------------------------------------------------------
+It's feature-complete and polished, but NOT launch-ready yet.
+I cannot give an honest "N days" number. I did NOT run the app, a live DB,
+the test suite, typecheck/lint, or inspect production — so "how far" really
+means "how much verification + a short, specific fix list remains."
+
+- NOT on `main`. Currently `fix/analytics-stats-real-counts`; tree clean
+  except my review doc. `AGENTS.md` says `npm run build` succeeds (~5 min) —
+  not re-verified. No PR. No production check.
+
+----------------------------------------------------------------------
+READINESS SCORECARD
+----------------------------------------------------------------------
+Product completeness        Close. 20 modules, quote-to-cash, support, AI,
+                            automation, governance, portal, APIs, ~233 screens,
+                            ~524 routes, ~215 tables, PWA. NOT 100%
+                            (`email-sync`, known bugs).
+Code quality / structure    Good. hardened, ratchets, structured errors,
+                            `logError`/`safeApiError`, ~462 test files, CI
+                            guards, 500-line limits. own audit caveats + issues.
+Marketing accuracy          Honest-by-design; verified conflicts. Needs
+                            reconcile (not pure blocker, but truth-in-ads).
+Pricing / billing truth     Needs production verification + reconcile.
+                            `plans` DB + modules + registry + marketing +
+                            Stripe; `USAGE_LIMITS` OFF by default.
+Security / tenant isolation Strong design, NOT proven at runtime; known open
+                            security issues. RLS + tenant_id + CSRF + sanitize
+                            + rate-limit + AES + SSO/SCIM + audit + DLP +
+                            IP-list + backups.
+Reliability/ops/backups     backups + verify + selective restore + cron locks +
+                            Sentry + health; PROD EXECUTION NOT VERIFIED.
+Deploy / ops                Docker (this host) vs pm2 prod VM; migrations;
+                            gates; AGENTS facts; history "200+ runs, 0
+                            successes before 2026-08-01"; NOT re-verified.
+Testing / CI                large suite + `postman/full-test-suite.sh` +
+                            typecheck + lint; NOT RUN HERE; shallow tests.
+Legal / compliance          DPA/privacy/terms/refunds/cookies; SOC2 NOT
+                            attested; no HIPAA/ISO; NOT legal-reviewed.
+Release process             no-main, feature branch + PR + `Closes #N` +
+                            100% tests + review + guard census. IN PLACE.
+
+----------------------------------------------------------------------
+THE CONCRETE GAP TO CLOSE (from verified review)
+----------------------------------------------------------------------
+1) `email-sync` (Gmail + Outlook TWO-WAY SYNC) is PROMISED + PRICED + `enabled`,
+   but NOT BUILT.
+   - Priced $15 add-on; `/pricing` "Gmail and Outlook two-way sync";
+     `/modules` `email-sync`; `lib/modules/registry.ts` `email-sync`;
+     `docs/adr/0006` Status: Proposed.
+   - NO mailbox OAuth (no `gmail.googleapis`, no MS Graph mailbox), NO IMAP,
+     NO sync worker, NO `app/api/tenant/email-sync`, NO `app/tenant`
+     Gmail/Outlook, NO `app/api/auth` Gmail/Outlook.
+   - Only: outbound providers + CALENDAR sync (Google/Outlook) + generic
+     inbound webhook + Resend inbound + email open/click tracking.
+   - BUILD it OR remove/unprice the claim + `enabled=false`. Flip ADR-0006
+     to Accepted.
+
+2) PACKAGING / PRICING TRUTH is second-biggest blocker.
+   `/pricing` (PLAN_MATRIX) vs `/modules` (`includedIn`/`addOn`) vs
+   `lib/modules/registry.ts` `pricing` vs `scripts/seed-dev.ts` PLAN_ROWS vs
+   PRODUCTION `plans` vs Stripe disagree:
+   - Unlimited users vs `maxUsers` (Free2/Starter5/Pro25/Ent100 seed)
+   - Unlimited automations vs `maxAutomations`; forms vs `maxForms`
+   - `Pro` vs DB name `Professional` (id `pro`)
+   - `Enterprise Custom annual` vs seeded `priceMonthly 199 / priceYearly 1990`
+   - `included` vs `addOn`; `price` NOT necessarily billed:
+     `checkPlanGate` checks `enabled` NOT `price`;
+     `POST /api/tenant/modules` installs WITHOUT charging;
+     separate optional `POST /api/tenant/billing/modules` Stripe
+     `priceInCents = price*100` `module_addon`; `price0` Ent;
+     super-admin DB `manifest.pricing` overrides; `forceEnabled`
+   - `STRIPE_PRICE_*` + `STRIPE_SECRET_KEY` (else 503 "Stripe not configured")
+   - `modules.ts` says "mirror registry" but diverges; `pricing.ts` says
+     "only file" but DB/Stripe win; `docs/planning/MODULE_ACTIVATION_PLAN`
+   Full `docs/reports/FRONTEND_MARKETING_REVIEW_2026-12-05.md`.
+
+----------------------------------------------------------------------
+WHAT'S STILL BETWEEN YOU AND LAUNCH
+----------------------------------------------------------------------
+
+1) PRODUCT / FEATURE BLOCKERS
+   - `email-sync` claimed + priced; not built -> build or reword + unprice.
+   - Known open bugs (`AGENTS.md`):
+     #664 cross-tenant leak; #658 deal creation stage_name/stage + tax +
+     custom fields; #661 audit filters + session invalidation + notification
+     delivery; #665 data-tables double-fetch/stale; #664 contacts;
+     #655 API response format inconsistency + accessibility; #654
+     loading.tsx/error.tsx (126/94 pages); #667 75 expect(true).toBe(true) +
+     E2E cleanup; #684 deletedAt on super_admin_audit_logs + email;
+     #680 optimistic concurrency all updates; #685 wrap remaining 36
+     multi-table writes in db.transaction; #683 table/column allowlist dynamic
+     SQL; #682 migration journal duplicate idx + gaps; #663 S3 backup env
+     mismatch + email rate limits + audit-hash race; #652 rate limiting
+     PATCH/DELETE/GET; #657 CSP unsafe-eval/inline + missing X-Powered-By +
+     sanitisation; #653 metrics collection + sync file logging + Grafana;
+     #656 Docker root + legacy-peer-deps + .dockerignore + standalone;
+     #435 customer portal; #436 embeddable widget + analytics; #465 bulk
+     actions; #482 bulk select-all; #460 i18n; #461 mobile/PWA; #158
+     notifications; #152/#154 Follow-Up + AI auto-followup opt-in; etc.
+   - `.agents` FEAT-001: crons (`process-at-risk`, `ai-auto-followup`, …)
+     process suspended / trial_expired / cancelled tenants.
+   - `AGENTS.md` stale re #431/#440/#433 (quote->invoice + PDF +
+     invoice send + contract-renewal-check actually ship).
+
+2) SECURITY / PRODUCTION HARDENING (must confirm; not proven here)
+   - RLS ACTUALLY enforced in production: DB ROLE, FORCE RLS, policies.
+     Own `EXPERT-AUDIT-REPORT.md`: "RLS may be inert in production…
+     indeterminate runtime enforcement" + #3280 (unprivileged count=0 under
+     FORCE RLS) + #664.
+   - NO CENTRAL MIDDLEWARE: every route self-enforces auth/CSRF; verify
+     #657, #652, #683, #661, #684, #682, #663, #666.
+   - `ENCRYPTION_KEY` set; AES-256-GCM secrets; encryption-at-rest + TLS
+     infra; field-level encryption scope; key rotation.
+   - Security review + pentest + CSP + honest `SOC 2`; no-training provider
+     agreements; field-level encryption NOT general CRM-field encryption;
+     `scrubPii` + Sentry `DATA_COLLECTION` ceiling.
+   - `EXPERT-AUDIT-REPORT.md` self-reported: RLS inert risk; no central
+     middleware; orphaned queues; unbounded exports; partial Zod; no SQLi;
+     indeterminate isolation.
+
+3) BILLING / PRICING PRODUCTION PROOF
+   - `USAGE_LIMITS=on` (or honest "advisory" wording). Off by default.
+   - Reconcile marketing <-> `plans` <-> modules/registry <-> `seed-dev` <-
+     -> PROD `plans` <-> `tenant_modules` <-> `forceEnabled` <-> `manifest.
+     pricing` <-> Stripe `STRIPE_PRICE_*` + `STRIPE_SECRET_KEY` <-> legal.
+   - Verify module add-on `price` actually charges; trial -> ? (NOT Free +
+     read-only per code; `trial_expired`); cancellation at period end;
+     annual `priceYearly` + annual discount; `maxAutomations/maxForms`;
+     `maxContacts/maxDeals/maxUsers/maxStorageGb/maxApiCallsDay`; no
+     per-record + no overage + no-contact-bands wording; AI credits
+     (`tenantAiCredits`, `aiCreditsLedger`, reserve/release, token budgets
+     `tokenBudgets/tenantTokenLimits/userTokenLimits`, `usageAlerts`,
+     `costAnomalies`, `aiUsageLogs`, `requireAiFeature`, BYO key bypass);
+     `app/superadmin/plans`, `app/superadmin/billing`.
+   - Production `plans` rows + migration seed `plans`; `app/superadmin`.
+   - `app.superadmin.billing`, `app.tenant.settings.billing`,
+     `app.tenant.settings.billing.subscription`, `app.api.tenant.billing.*`,
+     `app.api.webhooks.stripe`, `lib.stripe`, `lib.billing`.
+
+4) OPS / DEPLOY (prove a gated production launch)
+   - `npm run typecheck` + `npm run lint` clean; full `npm test`;
+     `npm run test:unit`; `npm run test:integration`;
+     `postman/full-test-suite.sh` 100%; `npm run build` clean;
+     `rm -rf .next`; NOT two concurrent builds.
+   - Migrations `npm run db:migrate` (not `drizzle-kit push`); journal
+     (#682); `npm run db:state`; destructive gating `db:drop/reset`
+     `db:seed:from-empty` `--yes/--confirm/NUCRM_ALLOW_*` (#3282);
+     `SEED_PASSWORD` (#3281); `NUCRM_ALLOW_PROD_SEED`/`NUCRM_ALLOW_DROP`.
+   - Env present: `DATABASE_URL`, `ENCRYPTION_KEY`, `STRIPE_SECRET_KEY`,
+     `STRIPE_PRICE_*`, `RESEND_API_KEY`, `SENDGRID_API_KEY`, `BREVO_*`,
+     `MAILGUN`, `NEXT_PUBLIC_*`, `NEXT_PUBLIC_SENTRY_DSN`, `CRON_SECRET`,
+     `DEFAULT_TRIAL_DAYS`, `USAGE_LIMITS`, `NEXT_PUBLIC_MARKETING_TENANT_ID`,
+     `NUCRM_ALLOW_*`, `PGBOUNCER_ENABLED`, `REDIS`, `DEPLOY_HOST/USER/KEY`,
+     `SEED_PASSWORD`, `NUCRM_ALLOW_DROP`, `NUCRM_ALLOW_PROD_SEED`, etc.
+   - Deploy topology confirmed: Docker `nucrm-app` + `nucrm-nginx` +
+     `nucrm-pgbouncer` THIS HOST vs PRODUCTION VM `pm2 nucrm-prod`
+     `next start -p 3099` `/srv/nucrm`; `.github/workflows/deploy.yml`;
+     `git checkout --force <sha>`; return to `main`; `npm ci` + `npm run
+     build`; health gate `127.0.0.1:3099/api/health`; rollback; `DEPLOY_*`
+     secrets; `DEPLOY_HOST` EPHEMERAL; NO `pm2` on this host; repo `/srv/
+     nucrm`; `nucrm-app`/`nucrm-nginx`/`nucrm-pgbouncer`; `PGBOUNCER_*`.
+   - Deploy history: "200+ runs, 0 successes before 2026-08-01" — re-prove
+     a clean gated run; fix `git checkout main && git pull` detached HEAD.
+   - Backups actually scheduled + run + `backup-verify` + restored +
+     offsite + encrypted; `#663`; retention; `app/api/cron/auto-backup`.
+   - Monitoring `#653`, health, Sentry, rate-limit visibility; no orphaned
+     queues; bounded exports; `requestId` (#93); `app/health`.
+   - PR POLICY: never `main`; `fix/<desc>`/`feat/<desc>`; PR->`main`;
+     `Closes #N` in body; 100% tests; review; DO NOT merge; guard census
+     (`docs/README`, `tests/unit/guard-census-*`, `seed-credential-*`,
+     `prod-seed-refusal-*`, `app-role-count-blindness-*`); `guard:coords`
+     `guard:citation-bounds`; file-size ratchet `#1843/#422`; `AGENTS.md`.
+   - My review doc untracked; add via PR; don't push `main`.
+
+5) LEGAL / COMPLIANCE / HONESTY
+   - `SOC 2` NOT attested (`aligned controls`, no artifact; `SOC 2
+     reporting` module self-generated `lib/compliance/soc2.ts`); `GDPR`
+     product features + DPA + sub-processor + retention; no HIPAA/ISO/PCI/
+     CCPA/FedRAMP; regional/private Not verifiable; no numeric SLA/uptime;
+     legal `14d`+`30d` + no-charge-if-cancelled + non-Ent no-uptime + Ent
+     SLA + cancellation + suspension + no-deletion + retention + no-training;
+     `app/(marketing)/legal/*`; `SECURITY.md`.
+   - Reconcile marketing vs legal vs actual. Cookie claim `no tracking` vs
+     Sentry + first-party analytics `app/api/track/event|click|open` +
+     `nucrm_anon_id` + `nucrm_vid` + email tracking + visitor tracking
+     `public/visitor-tracker.js`. No advertising true.
+   - Marketing hygiene + automated truth check; single source; fix
+     `email-sync`,`pricing`,`SOC2`,`trial`,`security`,`offline`,
+     `multi-workspace`,`PDF/CSV`,`/features/revenue`,`automation-pro`,
+     `Beta`,`Pro/Professional`,`Custom/199`,`13/14`,`unlimited`,
+     `no contact bands`,`no tracking`,`AGENTS`. Mocks not metrics. No
+     "no asterisks" if conflicts exist. Legal review + current attestation.
+   - `app/(marketing)/legal/dpa` "Encryption in transit, at rest, field-
+     level for sensitive attributes" asserted; infra not in repo.
+
+6) TESTING / VERIFICATION DEBT (I didn't run any)
+   Run `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:unit`,
+   `npm run test:integration`, `postman/full-test-suite.sh`, `npm run build`.
+   Address #667 shallow tests, #654, #655, #666 isolation/API/auth, #682,
+   #663. Re-verify my static findings at runtime + prod.
+
+----------------------------------------------------------------------
+GO / NO-GO CHECKLIST (MINIMUM TO LAUNCH)
+----------------------------------------------------------------------
+[ ] `email-sync`: built OR claim removed + unpriced + `enabled=false`.
+[ ] Pricing truth: marketing <-> `plans` <-> modules/registry <-> seed <->
+    PROD `plans` <-> Stripe <-> legal; `USAGE_LIMITS=on`; unlimited reality;
+    no-overage; add-on `price` bills; `forceEnabled`; `Pro/Professional`;
+    `Enterprise`; no contact bands vs `maxContacts`.
+[ ] Trial: wording matches `trial_expired` + no-Free-downgrade + `/api`
+    policy + cron filtering + legal; 14d. NOT "drops to Free read-only".
+[ ] Security: RLS proven in prod + no-central-middleware review + address/
+    accept #664/#657/#652/#661/#684/#683/#682/#666/#667/#680/#685/#663/
+    #658/#653/#656 + `ENCRYPTION_KEY` + at-rest/TLS + `scrubPii` +
+    sanitization + honest `SOC2`.
+[ ] Backups run + verified + restored + offsite + `#663`.
+[ ] Deploy: `typecheck`+`lint`+tests 100% + `npm run build` clean +
+    `npm run db:migrate` + `db:state` + env + `CRON_SECRET` +
+    `STRIPE_SECRET_KEY` + health + GATED PROD SMOKE + ROLLBACK + NOT `main`
+    + PR + `Closes #N` + review + guard census.
+[ ] Billing: real Stripe test->live + cancellation + annual + trial +
+    module add-on + AI credits + no-overage + `app.superadmin.billing`.
+[ ] Ops: monitoring + alerts + rate-limit + logging + `requestId` +
+    `app/health` + backup health; no orphaned queues; bounded exports.
+[ ] Legal/compliance: DPA + privacy + terms + refunds + cookies + retention
+    + sub-processors + no-training + regional + `SOC2` not-attested +
+    `SECURITY.md`.
+[ ] Marketing: my review applied; no `email-sync`; pricing reconciled;
+    security/offline/trial/SOC2/tracking reworded; links/slugs; `AGENTS`
+    fixed; truth test.
+[ ] My caveats: not runtime-verified; not legal; prod not inspected.
+
+----------------------------------------------------------------------
+HONEST CONFIDENCE
+----------------------------------------------------------------------
+- Code-wise, app is FAR ALONG; core CRM works; marketing largely accurate;
+  NOT a prototype.
+- Launch-wise, work left is mainly NOT "write more features" but:
+  (a) remove/complete `email-sync`;
+  (b) make pricing/billing match reality;
+  (c) prove security + RLS + no-middleware + known issues at runtime;
+  (d) verify production billing / deploy / backups / ops;
+  (e) fix marketing conflicts + legal;
+  (f) run full CI + gated deploy + review.
+- Cannot honestly quote days. Repo itself says: "Verify before claiming
+  done"; "no stubs in production"; "deterministic-first"; "tenant isolation
+  is sacred"; "RLS sacred"; NEVER push `main`; feature branch + PR targeting
+  `main`; `Closes #N`; `postman/full-test-suite.sh` 100% before pushing;
+  DO NOT merge; review. Plus large open backlog + own audit admissions.
+- Realistic path: finish "GO/NO-GO CHECKLIST", then launch on a feature
+  branch -> PR -> gated production smoke (`npm run db:migrate`, health,
+  rollback, `STRIPE` test->live, `USAGE_LIMITS`, prod RLS verified).
+
+----------------------------------------------------------------------
+CAVEATS
+----------------------------------------------------------------------
+Static analysis of this snapshot; nothing executed; no live DB; no full
+build/typecheck/test; production `plans`, `tenant_modules`, Stripe, env,
+infra TLS/at-rest/regional, backups execution, RLS runtime role,
+`USAGE_LIMITS`, `ENCRYPTION_KEY`, `STRIPE_*`, `DEFAULT_TRIAL_DAYS`,
+`CRON_SECRET`, `NEXT_PUBLIC_*`, `forceEnabled`, prod runtime NOT verified;
+not a legal audit; no-training provider-side not verified; competitor facts
+not re-verified; "Not found" = not in repo snapshot; not on `main`; no PR.
+
+----------------------------------------------------------------------
+FULL DETAIL
+----------------------------------------------------------------------
+- This file: LAUNCH BEFORE DOING PLAN.txt (repo root)
+- Full marketing review: docs/reports/FRONTEND_MARKETING_REVIEW_2026-12-05.md
+- Repo policy: AGENTS.md (+ docs/agent-plans/README.md, AGENT_GUARDRAILS.md)
+- Repo own audit: EXPERT-AUDIT-REPORT.md
+- Pricing: lib/marketing/pricing.ts; lib/marketing/modules.ts;
+  lib/modules/registry.ts; drizzle/schema/billing.ts; scripts/seed-dev.ts;
+  app/api/tenant/billing/*; app/api/tenant/modules; app.api.tenant.billing.
+  modules; app.superadmin.plans; app.api.superadmin.plans; lib/usage/*
+- Security: lib/db/rls*; lib/auth/*; lib/rbac; lib/audit*; lib/dlp;
+  lib/ip-whitelist; lib/field-encryption; lib/crypto; lib/security;
+  lib/sanitize-dompurify; lib/backups; lib/compliance; app/(marketing)/
+  legal; SECURITY.md
+- Ops/deploy: AGENTS.md deploy; .github/workflows/deploy.yml; deploy/;
+  docker-compose*; Dockerfile; npm run db:migrate; db:state; npm run build;
+  postman/full-test-suite.sh; npm test; npm run typecheck; npm run lint
+
+Optional next steps I can take: generate go/no-go checklist file; start
+fixing marketing conflicts; run typecheck/lint/tests; produce security/RLS
+production verification checklist.

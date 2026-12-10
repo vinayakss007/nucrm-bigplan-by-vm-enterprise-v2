@@ -303,6 +303,95 @@ describe('#3269 — GitHub issue filing for runtime errors', () => {
       expect(body).not.toContain('must-not-be-published');
       expect(body).not.toContain('person@example.com');
     });
+
+    it('scrubs sensitive values from every published section, not only Full context', () => {
+      const input = {
+        ...BASE_INPUT,
+        message: 'Could not find person@example.com',
+        requestUrl: '/api/users?email=person%40example.com&token=url-secret&tab=profile',
+        stack: 'Error: Could not find person@example.com\n  at lookup (user.ts:1:1)',
+      };
+      const body = issueBody(input, 'abc123');
+      const title = issueTitle(input);
+
+      for (const rendered of [body, title]) {
+        expect(rendered).not.toContain('person@example.com');
+        expect(rendered).not.toContain('person%40example.com');
+        expect(rendered).not.toContain('url-secret');
+        expect(rendered).toContain('[redacted-email]');
+      }
+      expect(body).toContain('tab=profile');
+      expect(body).toContain('user.ts:1:1');
+    });
+
+    it('scrubs inline sensitive assignments and bearer credentials', () => {
+      const rendered = issueBody({
+        ...BASE_INPUT,
+        message: 'Request failed Authorization: Bearer secret-token password=hunter2 api_key=sk-test',
+      }, 'abc123');
+
+      expect(rendered).not.toContain('secret-token');
+      expect(rendered).not.toContain('hunter2');
+      expect(rendered).not.toContain('sk-test');
+      expect(rendered).toContain('[redacted]');
+    });
+
+    it('scrubs sensitive query parameters in message, stack, and title', () => {
+      const input = {
+        ...BASE_INPUT,
+        message: 'Could not fetch /api/users?token=message-secret&tab=profile',
+        stack: 'Error: failed /api/users?token=stack-secret&tab=profile\n  at lookup (user.ts:1:1)',
+      };
+      const body = issueBody(input, 'abc123');
+      const title = issueTitle(input);
+
+      for (const rendered of [body, title]) {
+        expect(rendered).not.toContain('message-secret');
+        expect(rendered).not.toContain('stack-secret');
+        expect(rendered).toContain('tab=profile');
+      }
+      expect(body).toContain('user.ts:1:1');
+    });
+
+    it('scrubs sensitive query parameters in non-URL context fields', () => {
+      const rendered = issueBody({
+        ...BASE_INPUT,
+        fullContext: {
+          context: 'GET /api/users?token=full-context-secret&tab=profile',
+          source: 'app/api/users/route.ts:42 (GET)',
+          requestId: 'req-1',
+          requestUrl: '/api/users',
+          requestMethod: 'GET',
+        },
+      }, 'abc123');
+
+      expect(rendered).not.toContain('full-context-secret');
+      expect(rendered).toContain('tab=profile');
+    });
+
+    it('scrubs sensitive URL fragments without dropping harmless fragment diagnostics', () => {
+      const rendered = issueBody({
+        ...BASE_INPUT,
+        requestUrl: '/oauth/callback?tab=profile#access_token=fragment-secret&tab=profile',
+      }, 'abc123');
+      const fragmentOnly = issueTitle({
+        ...BASE_INPUT,
+        context: undefined,
+        requestUrl: '/oauth/callback#token=fragment-only-secret&stage=callback',
+      });
+      const nestedQuery = issueTitle({
+        ...BASE_INPUT,
+        context: undefined,
+        requestUrl: '/oauth/callback#next?token=nested-secret&tab=profile',
+      });
+
+      expect(rendered).not.toContain('fragment-secret');
+      expect(rendered).toContain('tab=profile');
+      expect(fragmentOnly).not.toContain('fragment-only-secret');
+      expect(fragmentOnly).toContain('stage=callback');
+      expect(nestedQuery).not.toContain('nested-secret');
+      expect(nestedQuery).toContain('tab=profile');
+    });
   });
 
   describe('wiring — logError calls it', () => {
