@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockTxUpdate = vi.hoisted(() => vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn() })) })));
+const mockAddJob = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock('@/drizzle/db', () => ({
   db: {
@@ -75,6 +76,8 @@ vi.mock('@/drizzle/schema/support', () => ({
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
+
+vi.mock('@/lib/queue', () => ({ addJob: mockAddJob }));
 
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((...args: unknown[]) => args),
@@ -151,7 +154,7 @@ describe('webhooks', () => {
       expect(db.select).toHaveBeenCalled();
     });
 
-    it('sends webhook POST to configured URL', async () => {
+    it('enqueues webhook delivery for a configured URL without sending in request scope', async () => {
       const whereFn = vi.fn().mockResolvedValue([
         { id: 'hook-1', name: 'Test Hook', config: { url: 'https://example.com/webhook', events: [] }, isActive: true, type: 'webhook', tenantId: 'tenant-1', lastUsedAt: null },
       ]);
@@ -161,24 +164,18 @@ describe('webhooks', () => {
         })),
       });
 
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: vi.fn().mockResolvedValue(''),
-      });
+      const mockFetch = vi.fn();
       vi.stubGlobal('fetch', mockFetch);
 
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'contact.created', { id: '123' });
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://example.com/webhook',
-        expect.objectContaining({ method: 'POST' }),
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockAddJob).toHaveBeenCalledWith(
+        'webhooks',
+        expect.objectContaining({ webhookQueueId: 'delivery-1', tenantId: 'tenant-1' }),
+        { attempts: 1 },
       );
-      const fetchArgs = mockFetch.mock.calls[0][1];
-      expect(fetchArgs.headers['Content-Type']).toBe('application/json');
-      expect(fetchArgs.headers['X-NuCRM-Event']).toBe('contact.created');
-      expect(fetchArgs.headers['X-NuCRM-Delivery']).toBeDefined();
 
       vi.unstubAllGlobals();
     });
@@ -193,18 +190,11 @@ describe('webhooks', () => {
         })),
       });
 
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: vi.fn().mockResolvedValue(''),
-      });
-      vi.stubGlobal('fetch', mockFetch);
-
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'deal.won', { id: '456' });
 
-      const fetchArgs = mockFetch.mock.calls[0][1];
-      expect(fetchArgs.headers['X-NuCRM-Signature']).toMatch(/^sha256=/);
+      expect(mockAddJob).toHaveBeenCalledOnce();
+      expect(mockAddJob.mock.calls[0]![1].serializedPayload).toBeTypeOf('string');
 
       vi.unstubAllGlobals();
     });
@@ -230,95 +220,38 @@ describe('webhooks', () => {
       vi.unstubAllGlobals();
     });
 
-    it('updates delivery to delivered on 2xx response', async () => {
+    it('does not perform result transactions in request scope', async () => {
       const whereFn = vi.fn().mockResolvedValue([
         { id: 'hook-1', name: 'OK Hook', config: { url: 'https://example.com/ok', events: [] }, isActive: true, type: 'webhook', tenantId: 'tenant-1', lastUsedAt: null },
       ]);
       vi.mocked(db.select).mockReturnValue({
-        from: vi.fn(() => ({
-          where: whereFn,
-        })),
+        from: vi.fn(() => ({ where: whereFn })),
       });
-
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: vi.fn().mockResolvedValue(''),
-      });
-      vi.stubGlobal('fetch', mockFetch);
-
-      mockTxUpdate.mockClear();
-      const txSetFn = vi.fn(() => ({ where: vi.fn() }));
-      mockTxUpdate.mockReturnValue({ set: txSetFn });
 
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'contact.created', {});
 
-      expect(txSetFn).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'delivered', responseStatus: 200 }),
-      );
-
-      vi.unstubAllGlobals();
+      expect(mockTxUpdate).not.toHaveBeenCalled();
+      expect(db.transaction).not.toHaveBeenCalled();
+      expect(mockAddJob).toHaveBeenCalledOnce();
     });
 
-    it('updates delivery to failed on error response', async () => {
-      const whereFn = vi.fn().mockResolvedValue([
-        { id: 'hook-1', name: 'Fail Hook', config: { url: 'https://example.com/fail', events: [] }, isActive: true, type: 'webhook', tenantId: 'tenant-1', lastUsedAt: null },
-      ]);
-      vi.mocked(db.select).mockReturnValue({
-        from: vi.fn(() => ({
-          where: whereFn,
-        })),
-      });
-
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: false,
-        status: 500,
-        text: vi.fn().mockResolvedValue('Server Error'),
-      });
-      vi.stubGlobal('fetch', mockFetch);
-
-      mockTxUpdate.mockClear();
-      const txSetFn = vi.fn(() => ({ where: vi.fn() }));
-      mockTxUpdate.mockReturnValue({ set: txSetFn });
-
-      const { fireWebhooks } = await import('@/lib/webhooks');
-      await fireWebhooks('tenant-1', 'contact.created', {});
-
-      expect(txSetFn).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'failed', responseStatus: 500 }),
-      );
-
-      vi.unstubAllGlobals();
-    });
-
-    it('logs warning when individual hook delivery throws', async () => {
+    it('logs an error when BullMQ rejects an individual enqueue', async () => {
       const whereFn = vi.fn().mockResolvedValue([
         { id: 'hook-1', name: 'Broken Hook', config: { url: 'https://example.com/broken', events: [] }, isActive: true, type: 'webhook', tenantId: 'tenant-1', lastUsedAt: null },
       ]);
       vi.mocked(db.select).mockReturnValue({
-        from: vi.fn(() => ({
-          where: whereFn,
-        })),
+        from: vi.fn(() => ({ where: whereFn })),
       });
-
-      const mockFetch = vi.fn().mockRejectedValue(new Error('Network failure'));
-      vi.stubGlobal('fetch', mockFetch);
-
-      vi.mocked(db.insert).mockReturnValue({
-        values: vi.fn(() => ({
-          returning: vi.fn(() => [{ id: 'delivery-1' }]),
-        })),
-      });
+      mockAddJob.mockRejectedValueOnce(new Error('Redis unavailable'));
 
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'contact.created', {});
 
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('Broken Hook delivery error'),
+      expect(logger.error).toHaveBeenCalledWith(
+        '[webhooks] failed to enqueue delivery jobs',
+        expect.objectContaining({ error: 'Redis unavailable' }),
       );
-
-      vi.unstubAllGlobals();
     });
 
     it('skips hooks with missing URL in config', async () => {

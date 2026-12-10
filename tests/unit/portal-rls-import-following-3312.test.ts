@@ -115,7 +115,7 @@ describe('#3312 the real derived walk', () => {
     }
   });
 
-  it('walks the re-pinned floor and holds 200 newly visible reads in the counted deferral', async () => {
+  it('walks the re-pinned floor and holds 197 newly visible reads in the counted deferral', async () => {
     const derived = await deriveTargets(ROOT);
     const res = await run(derived, ROOT, {
       tables: repoTables,
@@ -126,7 +126,7 @@ describe('#3312 the real derived walk', () => {
     expect(res.violations).toEqual([]);
     const lib = res.deferred.find((d) => d.dir === LIB_IMPORT_DEFERRAL.dir);
     expect(lib).toMatchObject({ deferredTo: '#3312', maxFindings: LIB_IMPORT_DEFERRAL.maxFindings });
-    expect(lib!.count).toBeGreaterThanOrEqual(199);
+    expect(lib!.count).toBeGreaterThanOrEqual(197);
     expect(lib!.count).toBeLessThanOrEqual(LIB_IMPORT_DEFERRAL.maxFindings);
   }, 60_000);
 
@@ -134,7 +134,7 @@ describe('#3312 the real derived walk', () => {
     expect(verifyDeferral(LIB_IMPORT_DEFERRAL)).toBeNull();
     expect(LIB_IMPORT_DEFERRAL.deferredTo).toBe('#3312');
     expect(LIB_IMPORT_DEFERRAL.why).toContain('#3312');
-    expect(LIB_IMPORT_DEFERRAL.maxFindings).toBe(200);
+    expect(LIB_IMPORT_DEFERRAL.maxFindings).toBe(197);
   });
 
   it('fails closed when a new unbound read joins the deferred surface', async () => {
