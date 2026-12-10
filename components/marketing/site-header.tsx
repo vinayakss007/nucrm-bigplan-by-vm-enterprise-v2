@@ -50,7 +50,9 @@ export function SiteHeader() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        const openTrigger = document.querySelector<HTMLElement>('[aria-expanded="true"][aria-controls^="mega-panel-"]');
         setOpen(null);
+        openTrigger?.focus();
         setMobile((wasOpen) => {
           if (wasOpen) {
             setMobileGroup(null);
@@ -112,11 +114,17 @@ export function SiteHeader() {
                 {hasMenu ? (
                   <button
                     type="button"
+                    id={`mega-trigger-${group.label}`}
                     aria-expanded={on}
                     aria-haspopup="true"
                     aria-controls={`mega-panel-${group.label}`}
                     onClick={() => setOpen(on ? null : group.label)}
                     onFocus={() => hoverOpen(group.label)}
+                    onBlur={(e) => {
+                      const panel = document.getElementById(`mega-panel-${group.label}`);
+                      if (panel?.contains(e.relatedTarget as Node | null)) return;
+                      hoverClose();
+                    }}
                     className={`flex items-center gap-1 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors ${
                       on || isActive(group.href) ? 'text-white' : 'text-slate-400 hover:text-white'
                     }`}
@@ -175,6 +183,11 @@ export function SiteHeader() {
               on ? 'pointer-events-auto translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
             }`}
             onMouseEnter={() => hoverOpen(group.label)}
+            onBlur={(e) => {
+              if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+              if (e.relatedTarget === document.getElementById(`mega-trigger-${group.label}`)) return;
+              hoverClose();
+            }}
             aria-hidden={!on}
             inert={!on}
           >

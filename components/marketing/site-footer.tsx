@@ -56,7 +56,7 @@ export function SiteFooter() {
 
           {/* the abetworks family, surfaced rather than buried */}
           <div>
-            <div className="mk-eyebrow mb-4 text-slate-500">Also built by abetworks</div>
+            <div className="mk-eyebrow mb-4 text-slate-400">Also built by abetworks</div>
             <div className="grid gap-2 sm:grid-cols-2">
               {STUDIO_PRODUCTS.map((p) => (
                 <Link prefetch={false}
@@ -83,7 +83,7 @@ export function SiteFooter() {
         <nav className="grid gap-8 py-12 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6" aria-label="Footer">
           {FOOTER.map((col) => (
             <div key={col.heading}>
-              <div className="mk-eyebrow mb-3.5 text-slate-500">{col.heading}</div>
+              <div className="mk-eyebrow mb-3.5 text-slate-400">{col.heading}</div>
               <ul className="space-y-2">
                 {col.links.map((l) => (
                   <li key={l.href + l.label}>
@@ -122,16 +122,16 @@ export function SiteFooter() {
                 ))}
               </div>
             )}
-            <a href={`mailto:${BRAND.email}`} className="mk-tiny transition-colors hover:text-sky-300">
+            <a href={`mailto:${BRAND.email}`} className="mk-tiny text-slate-400 transition-colors hover:text-sky-300">
               {BRAND.email}
             </a>
-            <Link prefetch={false} href="/legal/privacy" className="mk-tiny transition-colors hover:text-sky-300">
+            <Link prefetch={false} href="/legal/privacy" className="mk-tiny text-slate-400 transition-colors hover:text-sky-300">
               Privacy
             </Link>
-            <Link prefetch={false} href="/legal/terms" className="mk-tiny transition-colors hover:text-sky-300">
+            <Link prefetch={false} href="/legal/terms" className="mk-tiny text-slate-400 transition-colors hover:text-sky-300">
               Terms
             </Link>
-            <Link prefetch={false} href="/security" className="mk-tiny transition-colors hover:text-sky-300">
+            <Link prefetch={false} href="/security" className="mk-tiny text-slate-400 transition-colors hover:text-sky-300">
               Security
             </Link>
           </div>

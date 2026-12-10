@@ -559,9 +559,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mk-reveal {
+  .mk-reveal,
+  .mk-reveal-armed:not(.is-in),
+  .mk-reveal-armed.mk-reveal-down:not(.is-in),
+  .mk-reveal-armed.mk-reveal-left:not(.is-in),
+  .mk-reveal-armed.mk-reveal-right:not(.is-in),
+  .mk-reveal-armed.mk-reveal-scale:not(.is-in),
+  .mk-reveal-armed.mk-reveal-blur:not(.is-in) {
     opacity: 1;
     transform: none;
+    filter: none;
     transition: none;
   }
   .mk-aurora,
