@@ -163,9 +163,9 @@ function ChatInner() {
       </div>
 
       {/* Main Layout */}
-      <div className="flex gap-4 h-[calc(100vh-14rem)]">
+      <div className="flex flex-col md:flex-row gap-4 h-auto md:h-[calc(100vh-14rem)] min-w-0">
         {/* Sessions Sidebar */}
-        <div className="w-80 shrink-0 overflow-y-auto space-y-2">
+        <div className="w-full md:w-80 max-w-full shrink-0 overflow-y-auto space-y-2 max-h-[40vh] md:max-h-none">
           {stale && (
             <InlineErrorState
               message={`Could not refresh the ${scope}, so what is below is the last read: ${reason}. A session that opened or closed since then is not reflected here.`}
@@ -213,7 +213,7 @@ function ChatInner() {
         </div>
 
         {/* Messages Area */}
-        <div className="flex-1 admin-card flex flex-col overflow-hidden">
+        <div className="flex-1 min-w-0 min-h-[24rem] md:min-h-0 admin-card flex flex-col overflow-hidden">
           {!selectedSession ? (
             <div className="flex-1 flex items-center justify-center text-muted-foreground">
               <div className="text-center">

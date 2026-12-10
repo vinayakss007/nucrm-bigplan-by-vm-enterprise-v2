@@ -180,7 +180,7 @@ export default function SuperAdminDashboardClient({
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">Here&apos;s your platform at a glance</p>
         </div>
-        <div ref={searchRef} className="relative">
+        <div ref={searchRef} className="relative w-full max-w-full sm:w-auto">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
@@ -188,12 +188,12 @@ export default function SuperAdminDashboardClient({
               onChange={e => { setSearchQuery(e.target.value); setShowSearch(true); }}
               onFocus={() => setShowSearch(true)}
               placeholder="Search tenants, users..."
-              className="w-64 pl-10 pr-4 py-2 rounded-xl border border-border bg-card text-sm focus:outline-none focus:border-violet-500 transition-colors"
+              className="w-full sm:w-64 max-w-full pl-10 pr-4 py-2 rounded-xl border border-border bg-card text-sm focus:outline-none focus:border-violet-500 transition-colors"
             />
             {searching && <RefreshCw className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground animate-spin" />}
           </div>
           {showSearch && searchError && (
-            <div className="absolute top-full mt-2 w-80 bg-card border border-border rounded-xl shadow-lg z-50 p-3">
+            <div className="absolute top-full mt-2 w-[calc(100vw-2rem)] max-w-80 bg-card border border-border rounded-xl shadow-lg z-50 p-3">
               <InlineErrorState message={`Search failed: ${searchError}`} onRetry={() => void handleSearch(searchQuery)} />
             </div>
           )}

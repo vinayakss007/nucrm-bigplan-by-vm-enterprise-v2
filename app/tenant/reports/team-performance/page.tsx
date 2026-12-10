@@ -65,7 +65,7 @@ function Table({ rows, label, icon }: { rows: Row[]; label: string; icon: React.
         <p className="p-6 text-sm text-muted-foreground">No leads yet.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-[640px]">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground border-b border-border">
                 <th className="px-4 py-2 font-medium">{label}</th>

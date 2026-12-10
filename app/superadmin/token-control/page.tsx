@@ -116,7 +116,7 @@ export default function SuperAdminTokenControl() {
   const totalBudget = budgets.reduce((sum, b) => sum + (b.monthly_budget_cents || 0), 0);
 
   return (
-    <div className="p-6 max-w-[1400px] mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-[1400px] mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -269,12 +269,12 @@ export default function SuperAdminTokenControl() {
 
       {/* ── Top Spenders Tab ────────────────────────────────────────────── */}
       {!loading && activeTab === 'tenants' && (
-        <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+        <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
           {spendersUnread && (
             <ReadFailure what="top spenders" error={spendersQuery.error} data={spendersQuery.data}
               emptyMeans="no tenant has spending recorded" onRetry={() => void spendersQuery.refetch()} />
           )}
-          <table className="w-full">
+          <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-gray-800">
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">#</th>
@@ -329,8 +329,8 @@ export default function SuperAdminTokenControl() {
             </button>
           </div>
 
-          <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-            <table className="w-full">
+          <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
+            <table className="w-full min-w-[640px]">
               <thead>
                 <tr className="border-b border-gray-800">
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Service</th>

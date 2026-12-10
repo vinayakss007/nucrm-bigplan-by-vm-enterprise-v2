@@ -6,7 +6,7 @@
 export default function Loading() {
   return (
     <div className="animate-pulse w-full flex gap-4 h-[calc(100vh-12rem)]">
-      <div className="w-80 space-y-3">
+      <div className="w-80 max-w-full space-y-3">
         <div className="h-7 w-32 bg-muted rounded" />
         {[...Array(6)].map((_, i) => (
           <div key={i} className="admin-card p-4 space-y-2">

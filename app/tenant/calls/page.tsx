@@ -172,92 +172,134 @@ export default function CallsPage() {
       )}
 
       <div className="admin-card overflow-hidden rounded-xl border border-border">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/30">
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Direction</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Contact</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Duration</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Notes</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Date</th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} className="border-b border-border">
-                  <td className="px-4 py-3"><div className="w-6 h-6 rounded bg-muted animate-pulse" /></td>
-                  <td className="px-4 py-3"><div className="w-24 h-4 rounded bg-muted animate-pulse" /></td>
-                  <td className="px-4 py-3"><div className="w-12 h-4 rounded bg-muted animate-pulse" /></td>
-                  <td className="px-4 py-3"><div className="w-32 h-4 rounded bg-muted animate-pulse" /></td>
-                  <td className="px-4 py-3"><div className="w-20 h-4 rounded bg-muted animate-pulse" /></td>
-                  <td className="px-4 py-3"><div className="w-16 h-4 rounded bg-muted animate-pulse" /></td>
-                </tr>
-              ))
-            ) : callsFailed ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
-                  <InlineErrorState message={`Failed to load calls: ${callsReason}`} onRetry={refetchCalls} />
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/30">
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Direction
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Contact
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Duration
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Notes
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                  Date
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
+                  Actions
+                </th>
               </tr>
-            ) : filteredCalls.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
-                  <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{calls.length === 0 ? 'No calls logged yet' : 'No calls match your search'}</p>
-                </td>
-              </tr>
-            ) : (
-              filteredCalls.map(call => (
-                <tr key={call.id} className="border-b border-border hover:bg-accent/50 transition-colors cursor-pointer group">
-                  <td className="px-4 py-3">
-                    {call.direction === 'inbound' ? (
-                      <PhoneIncoming className="w-4 h-4 text-emerald-500" />
-                    ) : (
-                      <PhoneOutgoing className="w-4 h-4 text-blue-500" />
-                    )}
-                  </td>
-                  <td className="px-4 py-3 font-medium">
-                    {call.firstName || call.lastName
-                      ? `${call.firstName || ''} ${call.lastName || ''}`.trim()
-                      : 'Unknown'}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="flex items-center gap-1 text-muted-foreground">
-                      <Clock className="w-3 h-3" />
-                      {formatDuration(call.duration || 0)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 max-w-[200px] truncate text-muted-foreground">
-                    {call.notes || '-'}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">
-                    {formatDate(call.createdAt)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button
-                        onClick={() => setEditingCall(call)}
-                        className="p-1.5 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/20 text-violet-600 transition-colors"
-                        title="Edit"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(call.id)}
-                        className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-red-600 transition-colors"
-                        title="Delete"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+            </thead>
+            <tbody>
+              {loading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i} className="border-b border-border">
+                    <td className="px-4 py-3">
+                      <div className="w-6 h-6 rounded bg-muted animate-pulse" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="w-24 h-4 rounded bg-muted animate-pulse" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="w-12 h-4 rounded bg-muted animate-pulse" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="w-32 h-4 rounded bg-muted animate-pulse" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="w-20 h-4 rounded bg-muted animate-pulse" />
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="w-16 h-4 rounded bg-muted animate-pulse" />
+                    </td>
+                  </tr>
+                ))
+              ) : callsFailed ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-4 py-12 text-center text-muted-foreground"
+                  >
+                    <InlineErrorState
+                      message={`Failed to load calls: ${callsReason}`}
+                      onRetry={refetchCalls}
+                    />
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : filteredCalls.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-4 py-12 text-center text-muted-foreground"
+                  >
+                    <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    <p className="text-sm">
+                      {calls.length === 0
+                        ? "No calls logged yet"
+                        : "No calls match your search"}
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                filteredCalls.map((call) => (
+                  <tr
+                    key={call.id}
+                    className="border-b border-border hover:bg-accent/50 transition-colors cursor-pointer group"
+                  >
+                    <td className="px-4 py-3">
+                      {call.direction === "inbound" ? (
+                        <PhoneIncoming className="w-4 h-4 text-emerald-500" />
+                      ) : (
+                        <PhoneOutgoing className="w-4 h-4 text-blue-500" />
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-medium">
+                      {call.firstName || call.lastName
+                        ? `${call.firstName || ""} ${call.lastName || ""}`.trim()
+                        : "Unknown"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="flex items-center gap-1 text-muted-foreground">
+                        <Clock className="w-3 h-3" />
+                        {formatDuration(call.duration || 0)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 max-w-[200px] truncate text-muted-foreground">
+                      {call.notes || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">
+                      {formatDate(call.createdAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => setEditingCall(call)}
+                          className="p-1.5 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/20 text-violet-600 transition-colors"
+                          title="Edit"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(call.id)}
+                          className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-red-600 transition-colors"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {showForm && <LogCallModal contacts={contacts} contactsFailed={contactsFailed} contactsStale={contactsStale} contactsReason={contactsReason} onRetryContacts={() => void refetchContacts()} onSaved={onCallLogged} onClose={() => setShowForm(false)} />}

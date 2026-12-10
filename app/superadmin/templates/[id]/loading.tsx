@@ -23,7 +23,7 @@ export default function Loading() {
       </div>
       <div className="rounded-xl border border-white/10 bg-white/5 p-5 space-y-3">
         <div className="h-4 w-20 bg-white/10 rounded" />
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[...Array(6)].map((_, i) => (
             <div key={i} className="h-8 bg-white/5 rounded-lg" />
           ))}

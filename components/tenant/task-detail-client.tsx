@@ -292,7 +292,7 @@ export default function TaskDetailClient({ task, permissions, _tenantId, _userId
               <label className={lbl}>Description</label>
               <textarea className={inp} rows={3} value={editForm.description} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} />
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className={lbl}>Priority</label>
                 <select className={inp} value={editForm.priority} onChange={e => setEditForm(f => ({ ...f, priority: e.target.value }))}>

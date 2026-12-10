@@ -248,7 +248,7 @@ export default function MonitoringPage() {
               )}
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="text-center p-3 rounded-lg bg-white/5">
               <p className="text-xl font-bold text-white">{monitoringFailed ? '—' : data?.backupStatus?.total ?? 0}</p>
               <p className="text-[10px] text-white/40">Total</p>
@@ -275,7 +275,7 @@ export default function MonitoringPage() {
               <RefreshCw className="w-4 h-4 text-violet-400"/>Restore Operations
             </p>
           </div>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
             <div className="text-center p-2 rounded-lg bg-white/5">
               <p className="text-lg font-bold text-white">{monitoringFailed ? '—' : data?.restoreStatus?.total ?? 0}</p>
               <p className="text-[10px] text-white/40">Total</p>

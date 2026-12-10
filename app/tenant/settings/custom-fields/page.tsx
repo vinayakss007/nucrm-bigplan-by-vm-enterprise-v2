@@ -255,8 +255,8 @@ export default function TenantCustomFields() {
           <p className="text-gray-500 text-sm mt-1">Click "Add Field" to create your first custom field</p>
         </div>
       ) : (
-        <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
-          <table className="w-full">
+        <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
+          <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-gray-800">
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Order</th>

@@ -339,7 +339,8 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
         <div className="lg:col-span-2 space-y-4">
           <div className="rounded-xl border border-border bg-card p-4">
             <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-3">Line items</h2>
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
               <thead className="text-xs uppercase tracking-wider text-muted-foreground border-b border-border/50">
                 <tr>
                   <th className="pb-2 text-left font-semibold">Description</th>
@@ -368,6 +369,7 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
                 <tr><td colSpan={3} className="pt-2 text-right text-sm font-bold">Total</td><td className="pt-2 text-right tabular-nums font-bold">{fmtCurrency(quote.totalAmount)}</td></tr>
               </tfoot>
             </table>
+            </div>
           </div>
           {quote.notes && (
             <div className="rounded-xl border border-border bg-card p-4">

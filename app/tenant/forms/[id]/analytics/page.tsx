@@ -99,7 +99,7 @@ export default function FormAnalyticsPage() {
   // Nothing on this screen was answered: no counters, no window picker, no chart drawn from an empty
   // array. A refused read is not evidence that the form has no submissions.
   if (failed && !notFound) return (
-    <div className="p-6 max-w-5xl mx-auto space-y-4">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-4">
       <Link
         href="/tenant/forms"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -115,7 +115,7 @@ export default function FormAnalyticsPage() {
 
   // The server answered about this id and there is no form behind it.
   if (notFound) return (
-    <div className="p-6 max-w-5xl mx-auto space-y-4">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-4">
       <Link
         href="/tenant/forms"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -139,7 +139,7 @@ export default function FormAnalyticsPage() {
     : '0.0';
 
   return (
-    <div className="p-6 max-w-5xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto">
       <Link
         href="/tenant/forms"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4"

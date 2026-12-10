@@ -181,7 +181,7 @@ export default function LeadScoringRulesPage() {
 
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
+          <table className="w-full text-sm text-left min-w-[640px]">
             <thead>
               <tr className="bg-muted/50 border-b border-border">
                 <th className="px-4 py-3 font-semibold w-8">#</th>

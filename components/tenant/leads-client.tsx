@@ -661,7 +661,7 @@ export default function LeadsClient({
       {/* Leads Table */}
       <div className="admin-card overflow-hidden">
         <div className="table-responsive">
-          <table className="w-full">
+          <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-border bg-muted/20">
               <th className="px-4 py-3 w-10">

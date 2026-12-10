@@ -245,53 +245,102 @@ export default function TagsManagerPage() {
         </div>
 
         {/* Desktop view: table */}
-        <table className="w-full hidden sm:table">
-          <thead>
-            <tr className="border-b border-border bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
-              <th className="px-3 py-2.5 w-8">
-                {filtered.length > 0 && <input type="checkbox" checked={allSelected} onChange={toggleAll} className="accent-violet-600" />}
-              </th>
-              <th className="px-3 py-2.5 text-left">Tag</th>
-              <th className="px-3 py-2.5 text-right">Leads</th>
-              <th className="px-3 py-2.5 text-right">Contacts</th>
-              <th className="px-3 py-2.5 text-right">Companies</th>
-              <th className="px-3 py-2.5 text-right">Total</th>
-              <th className="px-3 py-2.5 w-16"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && (
-              <tr><td colSpan={7} className="py-10 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin mx-auto" /></td></tr>
-            )}
-            {!loading && !failed && filtered.length === 0 && (
-              <tr><td colSpan={7} className="py-10 text-center text-sm text-muted-foreground">{q ? `No tags match "${query}"` : 'No tags yet'}</td></tr>
-            )}
-            {filtered.map(row => (
-              <tr key={row.tag} className={cn('border-b border-border last:border-0 hover:bg-accent/30 transition-colors', selected.has(row.tag) && 'bg-violet-50/50 dark:bg-violet-950/10')}>
-                <td className="px-3 py-2"><input type="checkbox" checked={selected.has(row.tag)} onChange={() => toggle(row.tag)} /></td>
-                <td className="px-3 py-2"><span className="text-sm font-mono">{row.tag}</span></td>
-                <td className="px-3 py-2 text-right text-sm tabular-nums">{row.leads.toLocaleString()}</td>
-                <td className="px-3 py-2 text-right text-sm tabular-nums">{row.contacts.toLocaleString()}</td>
-                <td className="px-3 py-2 text-right text-sm tabular-nums">{row.companies.toLocaleString()}</td>
-                <td className="px-3 py-2 text-right text-sm font-bold tabular-nums">{row.total.toLocaleString()}</td>
-                <td className="px-3 py-2">
-                  <div className="flex items-center justify-end gap-1">
-                    <button onClick={() => { setRenameTarget(row); setRenameValue(row.tag); }}
-                      title="Rename"
-                      className="p-1 rounded text-muted-foreground hover:text-violet-600 hover:bg-accent transition-colors">
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button onClick={() => setDeleteTarget(row)}
-                      title="Delete"
-                      className="p-1 rounded text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full hidden sm:table min-w-[640px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
+                <th className="px-3 py-2.5 w-8">
+                  {filtered.length > 0 && (
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={toggleAll}
+                      className="accent-violet-600"
+                    />
+                  )}
+                </th>
+                <th className="px-3 py-2.5 text-left">Tag</th>
+                <th className="px-3 py-2.5 text-right">Leads</th>
+                <th className="px-3 py-2.5 text-right">Contacts</th>
+                <th className="px-3 py-2.5 text-right">Companies</th>
+                <th className="px-3 py-2.5 text-right">Total</th>
+                <th className="px-3 py-2.5 w-16"></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-muted-foreground">
+                    <Loader2 className="w-5 h-5 animate-spin mx-auto" />
+                  </td>
+                </tr>
+              )}
+              {!loading && !failed && filtered.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="py-10 text-center text-sm text-muted-foreground"
+                  >
+                    {q ? `No tags match "${query}"` : "No tags yet"}
+                  </td>
+                </tr>
+              )}
+              {filtered.map((row) => (
+                <tr
+                  key={row.tag}
+                  className={cn(
+                    "border-b border-border last:border-0 hover:bg-accent/30 transition-colors",
+                    selected.has(row.tag) && "bg-violet-50/50 dark:bg-violet-950/10",
+                  )}
+                >
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(row.tag)}
+                      onChange={() => toggle(row.tag)}
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <span className="text-sm font-mono">{row.tag}</span>
+                  </td>
+                  <td className="px-3 py-2 text-right text-sm tabular-nums">
+                    {row.leads.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 text-right text-sm tabular-nums">
+                    {row.contacts.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 text-right text-sm tabular-nums">
+                    {row.companies.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2 text-right text-sm font-bold tabular-nums">
+                    {row.total.toLocaleString()}
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        onClick={() => {
+                          setRenameTarget(row);
+                          setRenameValue(row.tag);
+                        }}
+                        title="Rename"
+                        className="p-1 rounded text-muted-foreground hover:text-violet-600 hover:bg-accent transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(row)}
+                        title="Delete"
+                        className="p-1 rounded text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Rename modal */}
