@@ -658,7 +658,7 @@ export function GovernanceMock() {
   return (
     <MockFrame title="nucrm — settings · roles &amp; audit" right="Acme Group">
       <div className="p-4">
-        <div className="overflow-x-auto rounded-xl border border-white/[0.07]">
+        <div className="overflow-x-auto rounded-xl border border-white/[0.07]" role="region" aria-label="Role permissions table" tabIndex={0}>
           <table className="w-full min-w-[640px]">
             <thead>
               <tr className="bg-white/[0.03]">
