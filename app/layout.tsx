@@ -124,7 +124,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </ErrorWrapper>
             <div aria-live="polite" aria-atomic="true" role="status">
               <Toaster position="bottom-right" toastOptions={{
-                style: { background: 'hsl(var(--card))', color: 'hsl(var(--foreground))', border: '1px solid hsl(var(--border))', borderRadius: '12px', padding: '10px 14px', fontSize: '13px', boxShadow: '0 8px 32px rgba(0,0,0,0.12)', minWidth: '280px' },
+                style: { background: 'hsl(var(--card))', color: 'hsl(var(--foreground))', border: '1px solid hsl(var(--border))', borderRadius: '12px', padding: '10px 14px', fontSize: '13px', boxShadow: '0 8px 32px rgba(0,0,0,0.12)', minWidth: 'min(280px, calc(100vw - 2rem))' },
                 success: { iconTheme: { primary: '#10b981', secondary: 'hsl(var(--card))' } },
                 error: { iconTheme: { primary: '#ef4444', secondary: 'hsl(var(--card))' } },
               }} />

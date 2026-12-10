@@ -75,14 +75,14 @@ export default async function LeadCapturePage({
         {destination ? (
           <SimpleLeadForm tenantId={destination.tenantId} formId={destination.formId} />
         ) : embedded ? (
-          <div className="max-w-md mx-auto p-8 rounded-2xl border border-border bg-card shadow-xl text-center">
+          <div className="max-w-md mx-auto p-5 sm:p-8 rounded-2xl border border-border bg-card shadow-xl text-center">
             <h2 className="text-xl font-semibold">This form is temporarily unavailable</h2>
             <p className="mt-3 text-sm text-muted-foreground">
               Please contact the organization that shared this form with you.
             </p>
           </div>
         ) : (
-          <div className="max-w-md mx-auto p-8 rounded-2xl border border-border bg-card shadow-xl text-center">
+          <div className="max-w-md mx-auto p-5 sm:p-8 rounded-2xl border border-border bg-card shadow-xl text-center">
             <h2 className="text-xl font-semibold">Email us directly</h2>
             <p className="mt-3 text-sm text-muted-foreground">
               Tell us what you are trying to do and we will get back to you within one working day.

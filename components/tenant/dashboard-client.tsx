@@ -31,7 +31,7 @@ function DashboardEmptyState() {
           Your dashboard is empty. Get started by adding contacts, creating deals, or setting up automations.
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-3 mt-2 w-full max-w-lg">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2 w-full max-w-lg">
         {quickActions.map((action) => (
           <Link
             key={action.href}

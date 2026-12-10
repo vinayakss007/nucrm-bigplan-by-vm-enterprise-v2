@@ -203,7 +203,7 @@ export default function LoginForm() {
               <span className="text-2xl font-bold text-slate-900">NuCRM</span>
             </div>
           </div>
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-200/50 p-8 sm:p-10">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-200/50 p-5 sm:p-10">
             <div className="mb-8">
               <h1 className="text-2xl font-extrabold text-slate-900">Welcome back</h1>
               <p className="text-sm text-slate-500 mt-2">Sign in to your workspace to continue</p>

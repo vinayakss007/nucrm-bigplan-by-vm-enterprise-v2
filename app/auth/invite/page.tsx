@@ -119,7 +119,7 @@ function AcceptInviteContent() {
           <h1 className="text-2xl font-bold">{view.workspaceName}</h1>
           <p className="text-muted-foreground mt-1">You've been invited to join</p>
         </div>
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-8">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-8">
           <div className="flex items-center gap-3 p-3 rounded-xl mb-5" style={{ background: accent + '15', border: `1px solid ${accent}30` }}>
             <Mail className="w-5 h-5 shrink-0" style={{ color: accent }} />
             <div>

@@ -87,7 +87,7 @@ export default function SetupClient() {
           <p className="text-muted-foreground text-sm">Create the Platform Super Admin (one-time setup)</p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-8 space-y-6">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-5 sm:p-8 space-y-6">
           <div className="flex items-start gap-3 p-3.5 bg-amber-50 dark:bg-amber-950/30 rounded-xl border border-amber-200 dark:border-amber-800">
             <Shield className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div>

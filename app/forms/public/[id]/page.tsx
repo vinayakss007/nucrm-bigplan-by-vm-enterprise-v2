@@ -49,14 +49,14 @@ export default async function PublicFormPage({ params }: { params: Promise<{ id:
         )}
         
         <div className="bg-card border border-border rounded-3xl shadow-2xl overflow-hidden animate-fade-in">
-          <div className="p-8 border-b border-border bg-gradient-to-br from-violet-50/50 to-transparent">
+          <div className="p-5 sm:p-8 border-b border-border bg-gradient-to-br from-violet-50/50 to-transparent">
             <h1 className="text-2xl font-bold text-center">{form.name}</h1>
             {form.description && (
               <p className="text-sm text-muted-foreground text-center mt-2">{form.description}</p>
             )}
           </div>
           
-          <div className="p-8">
+          <div className="p-5 sm:p-8">
             <PublicFormClient form={form as unknown as {
               id: string;
               fields: unknown;
