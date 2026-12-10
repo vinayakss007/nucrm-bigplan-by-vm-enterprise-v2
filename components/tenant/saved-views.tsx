@@ -156,7 +156,7 @@ export function SavedViews({ entityType, currentFilters, currentQuery, onApplyVi
       </DropdownMenu>
 
       {showSaveDialog && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]">
+        <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[15vh]">
           <div className="fixed inset-0 bg-black/30 backdrop-blur-sm" onClick={() => setShowSaveDialog(false)} />
           <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-sm p-5 animate-scale-in">
             <div className="flex items-center justify-between mb-4">

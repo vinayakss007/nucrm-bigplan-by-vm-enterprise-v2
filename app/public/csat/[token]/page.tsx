@@ -77,7 +77,7 @@ export default function CSATResponsePage() {
   if (isResponded || answeredInBody) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-50 to-blue-50 dark:from-violet-950/20 dark:to-blue-950/20">
-        <div className="bg-card rounded-2xl border border-border p-8 max-w-md w-full text-center">
+        <div className="bg-card rounded-2xl border border-border p-5 sm:p-8 max-w-md w-full text-center">
           <p className="text-muted-foreground">You have already responded to this survey</p>
         </div>
       </div>
@@ -87,7 +87,7 @@ export default function CSATResponsePage() {
   if (isNotFound || bodyRefusal) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-50 to-blue-50 dark:from-violet-950/20 dark:to-blue-950/20">
-        <div className="bg-card rounded-2xl border border-border p-8 max-w-md w-full text-center">
+        <div className="bg-card rounded-2xl border border-border p-5 sm:p-8 max-w-md w-full text-center">
           <p className="text-muted-foreground">{bodyRefusal ?? 'Survey not found'}</p>
         </div>
       </div>
@@ -117,7 +117,7 @@ export default function CSATResponsePage() {
   if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-50 to-blue-50 dark:from-violet-950/20 dark:to-blue-950/20">
-        <div className="bg-card rounded-2xl border border-border p-8 max-w-md w-full text-center">
+        <div className="bg-card rounded-2xl border border-border p-5 sm:p-8 max-w-md w-full text-center">
           <p className="text-muted-foreground">{error}</p>
         </div>
       </div>
@@ -127,7 +127,7 @@ export default function CSATResponsePage() {
   if (submitted) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-50 to-blue-50 dark:from-violet-950/20 dark:to-blue-950/20">
-        <div className="bg-card rounded-2xl border border-border p-8 max-w-md w-full text-center">
+        <div className="bg-card rounded-2xl border border-border p-5 sm:p-8 max-w-md w-full text-center">
           <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/40 flex items-center justify-center mx-auto mb-4">
             <Check className="w-8 h-8 text-emerald-600" />
           </div>
@@ -140,7 +140,7 @@ export default function CSATResponsePage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-50 to-blue-50 dark:from-violet-950/20 dark:to-blue-950/20 p-4">
-      <div className="bg-card rounded-2xl border border-border p-8 max-w-md w-full">
+      <div className="bg-card rounded-2xl border border-border p-5 sm:p-8 max-w-md w-full">
         <div className="text-center mb-6">
           <div className="w-12 h-12 rounded-xl bg-violet-100 dark:bg-violet-950/40 flex items-center justify-center mx-auto mb-3">
             <MessageSquare className="w-6 h-6 text-violet-600" />
