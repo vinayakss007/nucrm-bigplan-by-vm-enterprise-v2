@@ -172,7 +172,7 @@ function CalendarInner() {
       <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
         {/* Calendar */}
         <div className="xl:col-span-3">
-          <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <div className="bg-card border border-border rounded-xl overflow-x-auto">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 sm:p-4 border-b border-border gap-2">
               <h2 className="font-semibold text-sm sm:text-base">
                 {mounted ? (viewMode === 'day' ? format(currentMonth, 'EEEE, MMMM d, yyyy')
@@ -193,9 +193,9 @@ function CalendarInner() {
                 }} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent transition-colors"><ChevronRight className="w-4 h-4" /></button>
               </div>
             </div>
-            <div className="grid grid-cols-7 border-b border-border">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} className="p-1.5 sm:p-2 text-center text-[10px] sm:text-xs font-semibold text-muted-foreground">{d}</div>)}</div>
+            <div className="grid grid-cols-7 min-w-[560px] border-b border-border">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} className="p-1.5 sm:p-2 text-center text-[10px] sm:text-xs font-semibold text-muted-foreground">{d}</div>)}</div>
             {loading ? (
-              <div className="grid grid-cols-7">
+              <div className="grid grid-cols-7 min-w-[560px]">
                 {Array.from({ length: 35 }).map((_, i) => (
                   <div key={i} className="min-h-[60px] sm:min-h-[80px] border-b border-r border-border p-1 sm:p-1.5">
                     <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-muted animate-pulse mb-1" />
@@ -207,7 +207,7 @@ function CalendarInner() {
                 ))}
               </div>
             ) : viewMode === 'week' ? (
-              <div className="grid grid-cols-7">
+              <div className="grid grid-cols-7 min-w-[560px]">
                 {Array.from({ length: 7 }).map((_, i) => {
                   const day = addDays(startOfWeek(currentMonth, { weekStartsOn: 0 }), i);
                   const de = events.filter(e => e.date && isSameDay(new Date(e.date), day));
@@ -263,7 +263,7 @@ function CalendarInner() {
               </div>
             ) : (
               // Month view
-              <div className="grid grid-cols-7">
+              <div className="grid grid-cols-7 min-w-[560px]">
                 {Array.from({ length: startPad }).map((_, i) => <div key={`p${i}`} className="min-h-[60px] sm:min-h-[80px] border-b border-r border-border bg-muted/10" />)}
                 {days.map(day => {
                   const de = events.filter(e => isSameDay(new Date(e.date), day));

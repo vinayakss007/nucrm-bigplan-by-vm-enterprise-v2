@@ -216,26 +216,54 @@ export default function RevenuePage() {
             {/* Plan breakdown */}
             <div className="rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden">
               <p className="text-sm font-semibold text-white px-5 py-3 border-b border-white/10">Revenue by Plan</p>
-              <table className="w-full">
-                <thead><tr className="border-b border-white/5">
-                  {['Plan','$/mo','Active','Trialing','MRR'].map(h => <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold text-white/30 uppercase tracking-wide">{h}</th>)}
-                </tr></thead>
-                <tbody>
-                  {planBreakdown.map(p => (
-                    <tr key={p.plan} className="border-b border-white/5 last:border-0 hover:bg-white/[0.02] transition-colors">
-                      <td className="px-4 py-3 text-sm font-semibold text-white capitalize">{p.plan}</td>
-                      <td className="px-4 py-3 text-sm text-white/60">{(p.price??0)>0?`$${p.price}`:'Free'}</td>
-                      <td className="px-4 py-3 text-sm text-emerald-400 font-medium">{tenantsFailed?'—':p.active}</td>
-                      <td className="px-4 py-3 text-sm text-amber-400">{tenantsFailed?'—':p.trialing}</td>
-                      <td className="px-4 py-3 text-sm font-bold text-emerald-400">{tenantsFailed?'—':(p.mrr>0?formatCurrency(p.mrr):'—')}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px]">
+                  <thead>
+                    <tr className="border-b border-white/5">
+                      {["Plan", "$/mo", "Active", "Trialing", "MRR"].map((h) => (
+                        <th
+                          key={h}
+                          className="px-4 py-2.5 text-left text-[10px] font-bold text-white/30 uppercase tracking-wide"
+                        >
+                          {h}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                  <tr className="border-t border-white/10 bg-white/[0.02]">
-                    <td className="px-4 py-3 text-xs font-bold text-white" colSpan={4}>Total MRR</td>
-                    <td className="px-4 py-3 text-sm font-bold text-emerald-400">{revenueFailed?'—':formatCurrency(mrr)}</td>
-                  </tr>
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {planBreakdown.map((p) => (
+                      <tr
+                        key={p.plan}
+                        className="border-b border-white/5 last:border-0 hover:bg-white/[0.02] transition-colors"
+                      >
+                        <td className="px-4 py-3 text-sm font-semibold text-white capitalize">
+                          {p.plan}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-white/60">
+                          {(p.price ?? 0) > 0 ? `$${p.price}` : "Free"}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-emerald-400 font-medium">
+                          {tenantsFailed ? "—" : p.active}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-amber-400">
+                          {tenantsFailed ? "—" : p.trialing}
+                        </td>
+                        <td className="px-4 py-3 text-sm font-bold text-emerald-400">
+                          {tenantsFailed ? "—" : p.mrr > 0 ? formatCurrency(p.mrr) : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-white/10 bg-white/[0.02]">
+                      <td className="px-4 py-3 text-xs font-bold text-white" colSpan={4}>
+                        Total MRR
+                      </td>
+                      <td className="px-4 py-3 text-sm font-bold text-emerald-400">
+                        {revenueFailed ? "—" : formatCurrency(mrr)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}

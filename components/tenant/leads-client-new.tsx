@@ -699,7 +699,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
       {viewMode==='table'&&(
         <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-sm scrollbar-thin">
           <div className="sm:min-w-[700px] min-w-[500px]">
-          <table className="w-full">
+          <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-border bg-muted/30">
                 <th className="px-4 py-3 w-10"><input type="checkbox" className="rounded border-border" onChange={e=>{if(e.target.checked){setSelectedLeads(new Set(leads.map(l=>l.id)));}else{setSelectedLeads(new Set());}}} checked={selectedLeads.size===leads.length&&leads.length>0}/></th>

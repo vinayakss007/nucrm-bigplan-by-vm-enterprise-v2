@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import dynamic from 'next/dynamic';
 import { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import TenantSidebar from './sidebar';
@@ -11,13 +12,22 @@ import TenantHeader from './header';
 import PlanLimitBanner from '@/components/tenant/plan-limit-banner';
 import EmailVerifyBanner from '@/components/tenant/email-verify-banner';
 import ImpersonationBanner from '@/components/shared/impersonation-banner';
-import { CommandPalette } from '@/components/shared/command-palette';
-import { ShortcutsModal } from '@/components/shared/shortcuts-modal';
 import { useHotkeys } from '@/components/shared/use-hotkeys';
 import { setupCmdSSave } from '@/components/shared/save-shortcut';
 import UserPreferencesApplier from '@/components/shared/user-preferences-applier';
 import { Breadcrumb } from '@/components/shared/breadcrumb';
 import type { TenantInfo, ProfileInfo } from './types';
+
+// Keep infrequently opened overlays out of the initial sidebar/page bundle.
+// They are loaded (and mounted) only after the user actually asks for them.
+const CommandPalette = dynamic(
+  () => import('@/components/shared/command-palette').then(m => m.CommandPalette),
+  { ssr: false, loading: () => null }
+);
+const ShortcutsModal = dynamic(
+  () => import('@/components/shared/shortcuts-modal').then(m => m.ShortcutsModal),
+  { ssr: false, loading: () => null }
+);
 
 interface Props {
   tenant:TenantInfo; profile:ProfileInfo; roleSlug:string;
@@ -196,11 +206,13 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
         </div>
       </div>
 
-      {/* Command Palette (⌘K) */}
-      <CommandPalette open={openCommandPalette} onOpenChange={setOpenCommandPalette} isSuperAdmin={isSuperAdmin} tenantId={String(tenant.id ?? '')} />
+      {/* Command Palette (⌘K) — loaded on first use, not on every page. */}
+      {openCommandPalette && (
+        <CommandPalette open onOpenChange={setOpenCommandPalette} isSuperAdmin={isSuperAdmin} tenantId={String(tenant.id ?? '')} />
+      )}
       
       {/* Keyboard Shortcuts Modal (?) */}
-      <ShortcutsModal open={openShortcutsModal} onOpenChange={setOpenShortcutsModal} />
+      {openShortcutsModal && <ShortcutsModal open onOpenChange={setOpenShortcutsModal} />}
     </>
   );
 }

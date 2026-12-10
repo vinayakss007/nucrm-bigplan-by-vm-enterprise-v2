@@ -431,7 +431,7 @@ export default function ReportBuilder() {
               <p className="text-xs text-muted-foreground">{result.data.length} groups</p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full min-w-[640px]">
                 <thead>
                   <tr className="border-b border-border">
                     <th className="px-4 py-2.5 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Label</th>

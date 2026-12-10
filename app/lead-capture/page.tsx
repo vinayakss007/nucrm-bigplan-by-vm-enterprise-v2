@@ -97,7 +97,7 @@ export default async function LeadCapturePage({
         )}
 
         {/* Features */}
-        <div className="mt-8 grid grid-cols-3 gap-4 text-center">
+        <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
           <div className="p-4 rounded-xl bg-white/50 dark:bg-slate-800/50 backdrop-blur">
             <div className="text-2xl mb-2">🔒</div>
             <p className="text-xs font-medium">Secure</p>

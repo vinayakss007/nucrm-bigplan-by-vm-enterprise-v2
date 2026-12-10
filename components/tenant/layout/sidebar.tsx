@@ -45,17 +45,24 @@ const PIN_KEY = 'nucrm.sidebar.pinned';
 const FILTER_KEY = 'nucrm.sidebar.query';
 const SECTION_KEY = 'nucrm.sidebar.sections';
 
-export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions, isAdmin, isSuperAdmin, collapsed=false, onToggle, onMobileClose }: Props) {
+const DEFAULT_OPEN_SECTIONS = Object.fromEntries(
+  NAV_SECTIONS.map(sec => [sec.id, !!sec.defaultOpen])
+);
+
+export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, permissions, isAdmin, isSuperAdmin, collapsed=false, onToggle, onMobileClose }: Props) {
   const pathname = usePathname();
   const { hasModule } = useModules();
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [pinned, setPinned] = useState<string[]>([]);
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  // Render the default sections on the first paint. Waiting for preferences or
+  // an API round-trip before rendering any navigation makes the sidebar look
+  // empty and then reflow after it has already loaded.
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({ ...DEFAULT_OPEN_SECTIONS }));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const initialHidden = (() => {
     try {
-      const prefs = _profile?.metadata?.prefs;
+      const prefs = _profile?.metadata?.prefs ?? profile.metadata?.prefs;
       if (Array.isArray(prefs?.hidden_nav_items)) return prefs.hidden_nav_items;
     } catch (e) { clientLogError('sidebar', e); }
     return [];
@@ -93,11 +100,11 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
         }
         const q = sessionStorage.getItem(FILTER_KEY);
         if (q) setQuery(q);
-        if (serverSections) setOpenSections(serverSections);
+        if (serverSections) setOpenSections({ ...DEFAULT_OPEN_SECTIONS, ...serverSections });
         else {
           const s = localStorage.getItem(SECTION_KEY);
-          if (s) setOpenSections(JSON.parse(s));
-          else setOpenSections(Object.fromEntries(NAV_SECTIONS.map(sec => [sec.id, !!sec.defaultOpen])));
+          if (s) setOpenSections({ ...DEFAULT_OPEN_SECTIONS, ...JSON.parse(s) });
+          else setOpenSections({ ...DEFAULT_OPEN_SECTIONS });
         }
 
         const cached = sessionStorage.getItem('nucrm.prefs.cache');
@@ -168,22 +175,22 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
   }, []);
 
   const toggleSection = (id: string) => {
-    setOpenSections(prev => {
-      const next = { ...prev, [id]: !prev[id] };
-      try { localStorage.setItem(SECTION_KEY, JSON.stringify(next)); } catch (e) { clientLogError('sidebar', e); }
-      persistSidebarPrefs({ sections: next });
-      return next;
-    });
+    // Keep persistence outside the React state updater. Updaters must be pure;
+    // Strict Mode may invoke them twice, which would duplicate localStorage
+    // writes and PUT requests for one user click.
+    const next = { ...openSections, [id]: !openSections[id] };
+    setOpenSections(next);
+    try { localStorage.setItem(SECTION_KEY, JSON.stringify(next)); } catch (e) { clientLogError('sidebar', e); }
+    void persistSidebarPrefs({ sections: next });
   };
 
   const togglePin = useCallback((href: string) => {
-    setPinned(prev => {
-      const next = prev.includes(href) ? prev.filter(h => h !== href) : [...prev, href];
-      try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch (e) { clientLogError('sidebar', e); }
-      persistSidebarPrefs({ pinned: next });
-      return next;
-    });
-  }, [persistSidebarPrefs]);
+    // As with sections, keep network and storage side effects outside setState.
+    const next = pinned.includes(href) ? pinned.filter(h => h !== href) : [...pinned, href];
+    setPinned(next);
+    try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch (e) { clientLogError('sidebar', e); }
+    void persistSidebarPrefs({ pinned: next });
+  }, [persistSidebarPrefs, pinned]);
 
   const hasPerm = useCallback((item: NavItem) => {
     if (item.adminOnly && !isAdmin) return false;
@@ -220,7 +227,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
   if (collapsed) {
     const flatTop = NAV_SECTIONS[0]?.items.filter(i => hasPerm(i)) ?? [];
     return (
-      <aside className="tenant-sidebar w-[3.25rem] shrink-0 h-full flex flex-col items-center py-3 gap-1 transition-all duration-300 overflow-hidden border-r border-border">
+      <aside className="tenant-sidebar w-[3.25rem] shrink-0 h-full flex flex-col items-center py-3 gap-1 transition-colors duration-200 overflow-hidden border-r border-border">
         <button onClick={onToggle} aria-label="Expand sidebar" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors mb-1">
           <Menu className="w-4 h-4" />
         </button>
@@ -228,8 +235,8 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
           const active = isActive(href, exact);
           return (
             <Link key={href} href={href} title={t(LABEL_KEYS[label] ?? label)}
-          className={cn('w-9 h-9 flex items-center justify-center rounded-lg transition-all duration-200',
-                 active ? 'bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-400 shadow-sm shadow-violet-500/20' : 'text-foreground/80 hover:scale-110 hover:bg-accent hover:text-foreground')}>
+          className={cn('w-9 h-9 flex items-center justify-center rounded-lg transition-colors duration-200',
+                 active ? 'bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-400 shadow-sm shadow-violet-500/20' : 'text-foreground/80 hover:bg-accent hover:text-foreground')}>
               <Icon className="w-5 h-5" />
             </Link>
           );
@@ -252,10 +259,10 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
       <div key={href} className="group relative flex items-stretch">
         <Link href={href} onClick={onMobileClose}
           aria-current={active ? 'page' : undefined}
-          className={cn('flex-1 flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[15px] font-extrabold transition-all duration-200',
+          className={cn('flex-1 flex items-center gap-2.5 px-2.5 py-1.5 pr-12 rounded-lg text-[15px] font-extrabold transition-colors duration-200',
             active
               ? 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 shadow-sm shadow-violet-500/20'
-              : 'text-foreground hover:scale-[1.02] hover:bg-accent hover:shadow-sm hover:shadow-violet-500/10')}>
+              : 'text-foreground hover:bg-accent hover:shadow-sm hover:shadow-violet-500/10')}>
           <Icon className={cn('w-5 h-5 shrink-0', active && 'text-violet-600 dark:text-violet-400')} />
           <span className="flex-1 truncate">{t(LABEL_KEYS[label] ?? label)}</span>
           {shortcut && !isPinned && (
@@ -271,7 +278,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
             'absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center rounded transition-opacity',
             isPinned
               ? 'opacity-100 text-amber-500'
-              : 'opacity-0 group-hover:opacity-100 text-muted-foreground/40 hover:text-amber-500'
+              : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 text-muted-foreground/40 hover:text-amber-500'
           )}
         >
           <Star className={cn('w-3 h-3', isPinned && 'fill-current')} />
@@ -282,7 +289,7 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
 
   // ── Full sidebar ────────────────────────────────────────────
   return (
-    <aside className="tenant-sidebar w-[14.375rem] shrink-0 h-full flex flex-col transition-all duration-300 border-r border-border">
+    <aside className="tenant-sidebar w-[14.375rem] max-w-[calc(100vw-2rem)] shrink-0 h-full flex flex-col transition-colors duration-200 border-r border-border">
       {/* Brand */}
       <div className="h-12 flex items-center gap-2.5 px-3 border-b border-border shrink-0">
         <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm font-bold shrink-0 shadow-sm" style={{ background: tenant?.primary_color || '#7c3aed' }}>
@@ -348,8 +355,8 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
                 aria-expanded={isOpen}
                 aria-controls={`section-${section.id}`}
                 className={cn(
-                  'flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-md text-sm font-extrabold uppercase tracking-wider transition-all duration-200',
-                  q ? 'text-violet-600 dark:text-violet-400' : 'text-foreground/80 hover:text-foreground hover:scale-[1.01]'
+                  'flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-md text-sm font-extrabold uppercase tracking-wider transition-colors duration-200',
+                  q ? 'text-violet-600 dark:text-violet-400' : 'text-foreground/80 hover:text-foreground hover:bg-accent/50'
                 )}>
                 {!q && <ChevronDown className={cn('w-3 h-3 transition-transform', isOpen ? 'rotate-0' : '-rotate-90')} />}
                 <span className="flex-1 text-left">{section.label}</span>
@@ -372,10 +379,10 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
               <button onClick={() => setSettingsOpen(o => !o)}
                 role="heading"
                 aria-level={2}
-                className={cn('flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-all duration-200',
+                className={cn('flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-lg text-sm font-semibold transition-colors duration-200',
                   pathname.startsWith('/tenant/settings')
                     ? 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300'
-                    : 'text-foreground/90 hover:scale-[1.02] hover:bg-accent hover:text-foreground')}>
+                    : 'text-foreground/90 hover:bg-accent hover:text-foreground')}>
                 <Settings className="w-4 h-4 shrink-0" />
                 <span className="flex-1 text-left">Settings</span>
                 <ChevronDown className={cn('w-3 h-3 transition-transform', settingsOpen && 'rotate-180')} />
@@ -386,10 +393,10 @@ export default function TenantSidebar({ tenant, _profile, _roleSlug, permissions
                     const active = pathname === item.href;
                     return (
                       <Link key={item.href} href={item.href} onClick={onMobileClose}
-                        className={cn('block px-2.5 py-1.5 rounded-md text-sm font-bold transition-all duration-200',
+                        className={cn('block px-2.5 py-1.5 rounded-md text-sm font-bold transition-colors duration-200',
                           active
                             ? 'text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/30'
-                            : 'text-foreground hover:scale-[1.02] hover:text-foreground hover:bg-accent')}>
+                            : 'text-foreground hover:text-foreground hover:bg-accent')}>
                         {item.label}
                       </Link>
                     );

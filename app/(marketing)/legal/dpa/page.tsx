@@ -61,46 +61,60 @@ export default function DpaPage() {
       </ul>
 
       <h2 id="processing">Nature of the processing</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th>Detail</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Subject matter</td>
-            <td>Provision of the NuCRM customer relationship platform and its modules</td>
-          </tr>
-          <tr>
-            <td>Duration</td>
-            <td>For the term of your subscription, plus the post-cancellation retention window in your agreement</td>
-          </tr>
-          <tr>
-            <td>Purpose</td>
-            <td>Storing, organising, retrieving, transmitting and deleting records at your direction</td>
-          </tr>
-          <tr>
-            <td>Categories of data</td>
-            <td>
-              Contact identifiers, business contact details, communication content, commercial and transaction records, and
-              any custom fields you define
-            </td>
-          </tr>
-          <tr>
-            <td>Data subjects</td>
-            <td>Your customers, prospects, suppliers, candidates, patients or members — whoever you choose to record</td>
-          </tr>
-          <tr>
-            <td>Special categories</td>
-            <td>
-              Not required by the service. If your use case involves them, you are responsible for the lawful basis and for
-              restricting access with field-level permissions and encryption
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div className="overflow-x-auto">
+        <table className="min-w-[640px]">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Subject matter</td>
+              <td>
+                Provision of the NuCRM customer relationship platform and its modules
+              </td>
+            </tr>
+            <tr>
+              <td>Duration</td>
+              <td>
+                For the term of your subscription, plus the post-cancellation
+                retention window in your agreement
+              </td>
+            </tr>
+            <tr>
+              <td>Purpose</td>
+              <td>
+                Storing, organising, retrieving, transmitting and deleting records at
+                your direction
+              </td>
+            </tr>
+            <tr>
+              <td>Categories of data</td>
+              <td>
+                Contact identifiers, business contact details, communication content,
+                commercial and transaction records, and any custom fields you define
+              </td>
+            </tr>
+            <tr>
+              <td>Data subjects</td>
+              <td>
+                Your customers, prospects, suppliers, candidates, patients or members
+                — whoever you choose to record
+              </td>
+            </tr>
+            <tr>
+              <td>Special categories</td>
+              <td>
+                Not required by the service. If your use case involves them, you are
+                responsible for the lawful basis and for restricting access with
+                field-level permissions and encryption
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <h2 id="instructions">Processing only on your instructions</h2>
       <ul>

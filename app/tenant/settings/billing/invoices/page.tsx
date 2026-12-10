@@ -97,44 +97,74 @@ export default function InvoicesPage() {
         </div>
       ) : (
         <div className="admin-card overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Date</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Type</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Amount</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Status</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map(inv => {
-                const StatusIcon = STATUS_ICONS[inv.status] || Clock;
-                return (
-                  <tr key={inv.id} className="border-t border-border hover:bg-accent/30 transition-colors">
-                    <td className="px-4 py-3 text-xs">{formatDate(inv.date)}</td>
-                    <td className="px-4 py-3 text-xs font-medium capitalize">{inv.type.replace(/_/g, ' ')}</td>
-                    <td className="px-4 py-3 text-xs font-semibold">{formatAmount(inv.amount, inv.currency)}</td>
-                    <td className="px-4 py-3">
-                      <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize', STATUS_COLORS[inv.status])}>
-                        <StatusIcon className="w-3 h-3" />{inv.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        {inv.invoiceUrl && (
-                          <a href={inv.invoiceUrl} target="_blank" rel="noopener noreferrer"
-                            className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-accent text-xs text-muted-foreground transition-colors">
-                            <ExternalLink className="w-3 h-3" />View
-                          </a>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[640px]">
+              <thead className="bg-muted/50">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                    Date
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                    Type
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                    Amount
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">
+                    Status
+                  </th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoices.map((inv) => {
+                  const StatusIcon = STATUS_ICONS[inv.status] || Clock;
+                  return (
+                    <tr
+                      key={inv.id}
+                      className="border-t border-border hover:bg-accent/30 transition-colors"
+                    >
+                      <td className="px-4 py-3 text-xs">{formatDate(inv.date)}</td>
+                      <td className="px-4 py-3 text-xs font-medium capitalize">
+                        {inv.type.replace(/_/g, " ")}
+                      </td>
+                      <td className="px-4 py-3 text-xs font-semibold">
+                        {formatAmount(inv.amount, inv.currency)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize",
+                            STATUS_COLORS[inv.status],
+                          )}
+                        >
+                          <StatusIcon className="w-3 h-3" />
+                          {inv.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          {inv.invoiceUrl && (
+                            <a
+                              href={inv.invoiceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-accent text-xs text-muted-foreground transition-colors"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              View
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

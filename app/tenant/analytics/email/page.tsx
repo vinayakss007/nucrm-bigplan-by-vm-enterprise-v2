@@ -166,39 +166,52 @@ export default function EmailAnalyticsPage() {
               <div className="px-4 py-3 border-b border-border">
                 <h3 className="font-semibold text-sm">Recent Events</h3>
               </div>
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left">
-                    <th className="px-4 py-3 font-medium text-muted-foreground">Type</th>
-                    <th className="px-4 py-3 font-medium text-muted-foreground">Contact</th>
-                    <th className="px-4 py-3 font-medium text-muted-foreground">Subject</th>
-                    <th className="px-4 py-3 font-medium text-muted-foreground">Link</th>
-                    <th className="px-4 py-3 font-medium text-muted-foreground">Timestamp</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {view.events.map(ev => (
-                    <tr key={ev.id} className="border-b border-border last:border-0 hover:bg-accent/50">
-                      <td className="px-4 py-3">
-                        <span className={cn(
-                          'text-xs font-bold px-2 py-0.5 rounded-full',
-                          ev.type === 'open'
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                            : 'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-400'
-                        )}>
-                          {ev.type}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">{ev.contactEmail}</td>
-                      <td className="px-4 py-3 font-medium max-w-[200px] truncate">{ev.subject}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground max-w-[150px] truncate">{ev.link || '-'}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(ev.timestamp).toLocaleString()}
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[640px]">
+                  <thead>
+                    <tr className="border-b border-border text-left">
+                      <th className="px-4 py-3 font-medium text-muted-foreground">Type</th>
+                      <th className="px-4 py-3 font-medium text-muted-foreground">Contact</th>
+                      <th className="px-4 py-3 font-medium text-muted-foreground">Subject</th>
+                      <th className="px-4 py-3 font-medium text-muted-foreground">Link</th>
+                      <th className="px-4 py-3 font-medium text-muted-foreground">
+                        Timestamp
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {view.events.map((ev) => (
+                      <tr
+                        key={ev.id}
+                        className="border-b border-border last:border-0 hover:bg-accent/50"
+                      >
+                        <td className="px-4 py-3">
+                          <span
+                            className={cn(
+                              "text-xs font-bold px-2 py-0.5 rounded-full",
+                              ev.type === "open"
+                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                : "bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-400",
+                            )}
+                          >
+                            {ev.type}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">{ev.contactEmail}</td>
+                        <td className="px-4 py-3 font-medium max-w-[200px] truncate">
+                          {ev.subject}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground max-w-[150px] truncate">
+                          {ev.link || "-"}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                          {new Date(ev.timestamp).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : (
             <div className="text-center py-12 border border-dashed border-border rounded-2xl">

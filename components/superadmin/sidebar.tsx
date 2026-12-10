@@ -75,6 +75,10 @@ interface Props {
 const SECTION_KEY = 'nucrm.superadmin.sections';
 const SEARCH_KEY  = 'nucrm.superadmin.query';
 
+const DEFAULT_OPEN_SECTIONS = Object.fromEntries(
+  SECTIONS.map(sec => [sec.id, !!sec.defaultOpen])
+);
+
 /** Pure so the auto-open effect can depend on `pathname` alone. */
 function isItemActive(pathname: string, href: string): boolean {
   return pathname === href || (href !== '/superadmin/dashboard' && pathname.startsWith(href));
@@ -83,17 +87,20 @@ function isItemActive(pathname: string, href: string): boolean {
 export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Props) {
   const pathname = usePathname();
   const router = useRouter();
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  // Do not make the first paint wait for localStorage or an effect. The saved
+  // preferences are merged in after hydration, while default sections render
+  // immediately.
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({ ...DEFAULT_OPEN_SECTIONS }));
   const [query, setQuery] = useState('');
 
   // Hydrate persisted state
   useEffect(() => {
     try {
       const s = localStorage.getItem(SECTION_KEY);
-      if (s) setOpenSections(JSON.parse(s));
-      else setOpenSections(Object.fromEntries(SECTIONS.map(sec => [sec.id, !!sec.defaultOpen])));
+      if (s) setOpenSections({ ...DEFAULT_OPEN_SECTIONS, ...JSON.parse(s) });
+      else setOpenSections({ ...DEFAULT_OPEN_SECTIONS });
     } catch { /* Fallback to default on corrupted storage data */
-      setOpenSections(Object.fromEntries(SECTIONS.map(sec => [sec.id, !!sec.defaultOpen])));
+      setOpenSections({ ...DEFAULT_OPEN_SECTIONS });
     }
     try {
       const q = sessionStorage.getItem(SEARCH_KEY);
@@ -120,11 +127,9 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
   const isActive = (href: string) => isItemActive(pathname, href);
 
   const toggleSection = (id: string) => {
-    setOpenSections(prev => {
-      const next = { ...prev, [id]: !prev[id] };
-      try { localStorage.setItem(SECTION_KEY, JSON.stringify(next)); } catch { /* Fallback to default on corrupted storage data */ }
-      return next;
-    });
+    const next = { ...openSections, [id]: !openSections[id] };
+    setOpenSections(next);
+    try { localStorage.setItem(SECTION_KEY, JSON.stringify(next)); } catch { /* Fallback to default on corrupted storage data */ }
   };
 
   const logout = async () => {
@@ -186,7 +191,7 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
 
   // ── Full sidebar ──
   return (
-    <aside className="w-[15rem] shrink-0 h-full flex flex-col transition-all duration-200 bg-card border-r border-border">
+    <aside className="w-[15rem] max-w-[calc(100vw-2rem)] shrink-0 h-full flex flex-col transition-all duration-200 bg-card border-r border-border">
 
       {/* Logo header */}
       <div className="h-14 flex items-center justify-between px-4 shrink-0 border-b border-border">

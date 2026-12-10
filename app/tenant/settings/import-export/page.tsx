@@ -386,7 +386,7 @@ function ImportExportInner() {
                   <Eye className="w-3 h-3" /> Preview (first 5 rows)
                 </p>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
+                  <table className="w-full text-xs min-w-[640px]">
                     <thead>
                       <tr className="border-b border-border">
                         {Object.entries(columnMapping).filter(([, v]) => v).map(([csvCol]) => (
