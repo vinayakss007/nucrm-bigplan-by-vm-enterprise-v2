@@ -79,10 +79,10 @@ export default function PortalHeader() {
   ];
 
   return (
-    <header className="h-14 border-b border-border flex items-center px-6 bg-card sticky top-0 z-40">
-      <Link href="/portal" className="flex items-center gap-2.5">
+    <header className="h-14 border-b border-border flex items-center px-4 sm:px-6 bg-card sticky top-0 z-40">
+      <Link href="/portal" className="flex items-center gap-2.5 min-w-0 shrink-0">
         <div className="w-7 h-7 rounded-lg bg-violet-600 flex items-center justify-center text-white text-xs font-bold">N</div>
-        <span className="font-bold text-sm">Customer Portal</span>
+        <span className="font-bold text-sm whitespace-nowrap">Customer Portal</span>
       </Link>
 
       <nav className="hidden sm:flex items-center gap-1 ml-8">

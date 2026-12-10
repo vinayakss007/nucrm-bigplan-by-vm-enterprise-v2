@@ -165,7 +165,7 @@ export async function verifyReferentialIntegrity(
     checked: rels.length,
     violations,
     errors,
-    clean: violations.length === 0 && errors.length === 0,
+    clean: rels.length > 0 && violations.length === 0 && errors.length === 0,
     checkedAt: new Date().toISOString(),
   };
 }
@@ -288,7 +288,7 @@ export async function verifyTenantBoundaries(
     checked: boundaryChecks.length,
     violations,
     errors,
-    clean: violations.length === 0 && errors.length === 0,
+    clean: boundaryChecks.length > 0 && violations.length === 0 && errors.length === 0,
     checkedAt: new Date().toISOString(),
   };
 }

@@ -131,7 +131,7 @@ export function AppPreview() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[11px] font-semibold text-slate-200">Acme Group</span>
-              <span className="block text-[9px] text-slate-500">Pro workspace</span>
+              <span className="block text-[9px] text-slate-500">Professional workspace</span>
             </span>
             <Icon name="ChevronDown" className="h-3 w-3 text-slate-500" />
           </div>

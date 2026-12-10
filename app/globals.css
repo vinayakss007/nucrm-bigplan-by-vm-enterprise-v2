@@ -55,9 +55,19 @@
   body { @apply bg-background text-foreground; min-width: 0; font-weight: 500; font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
   code, pre, kbd { font-family: var(--font-jetbrains-mono), 'DM Mono', monospace; }
 
+  img { max-width: 100%; height: auto; }
+  video, canvas { max-width: 100%; }
   iframe, embed, object { max-width: 100%; }
+  input, select, textarea, button { max-width: 100%; }
+  input, select, textarea { min-width: 0; }
+  pre { max-width: 100%; overflow-x: auto; }
+  table { max-width: 100%; }
 
   @media (max-width: 640px) {
+    html { font-size: 100%; }
+
+    /* Long headings and unbroken strings should wrap instead of forcing a
+       page-wide horizontal scrollbar. Inner table/code scrollers still scroll. */
     h1, h2, h3, h4, h5, h6, p, li, td, th { overflow-wrap: break-word; }
   }
 

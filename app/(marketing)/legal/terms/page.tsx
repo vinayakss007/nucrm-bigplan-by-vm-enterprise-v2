@@ -130,7 +130,7 @@ export default function TermsPage() {
       <ul>
         <li>Free: community resources and documentation</li>
         <li>Starter: email support</li>
-        <li>Pro: priority email support</li>
+        <li>Professional: priority email support</li>
         <li>Enterprise: named contact, onboarding assistance and contractual response targets</li>
       </ul>
 
