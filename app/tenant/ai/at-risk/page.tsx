@@ -190,92 +190,126 @@ export default function AIAtRiskPage() {
         </div>
       ) : (
         <div className="bg-card border rounded-2xl overflow-hidden shadow-sm">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-muted/30 border-b">
-                <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">Deal</th>
-                <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">Risk Factors</th>
-                <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">Stats</th>
-                <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">Value</th>
-                <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {filtered.map((deal) => (
-                <tr key={deal.id} className="group hover:bg-muted/20 transition-colors">
-                  <td className="px-6 py-4">
-                    <div className="space-y-1">
-                      <Link 
-                        href={`/tenant/deals/${deal.id}`}
-                        className="font-bold text-primary hover:underline flex items-center gap-1.5"
-                      >
-                        {deal.title}
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
-                      <div className="text-xs text-muted-foreground">
-                        {deal.contactName} @ {deal.companyName || 'Unknown'}
-                      </div>
-                      <div className="inline-flex px-2 py-0.5 rounded-md bg-muted text-[10px] font-bold uppercase tracking-wider border">
-                        {deal.stageName}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="space-y-2">
-                      {deal.atRisk.reasons.map((reason, i) => (
-                        <div key={i} className="flex items-start gap-2 text-xs text-destructive font-medium">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                          {reason}
-                        </div>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-4">
-                      <div className="text-center" title="Days since activity">
-                        <div className="text-[10px] font-bold text-muted-foreground uppercase">Idle</div>
-                        <div className={cn("text-sm font-bold", deal.atRisk.idleDays > 30 ? "text-destructive" : "text-amber-600")}>
-                          {deal.atRisk.idleDays}d
-                        </div>
-                      </div>
-                      <div className="text-center" title="Days in stage">
-                        <div className="text-[10px] font-bold text-muted-foreground uppercase">Stuck</div>
-                        <div className="text-sm font-bold">{deal.atRisk.stageDays}d</div>
-                      </div>
-                      <div className="text-center" title="AI Sentiment Score">
-                        <div className="text-[10px] font-bold text-muted-foreground uppercase">Mood</div>
-                        <div className={cn(
-                          "text-sm font-bold",
-                          deal.atRisk.currentSentiment < 30 ? "text-destructive" : "text-emerald-600"
-                        )}>
-                          {deal.atRisk.currentSentiment}%
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="font-bold">{formatCurrency(deal.amount)}</div>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button 
-                        className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
-                        title="Nudge Owner"
-                      >
-                        <ArrowUpRight className="w-4 h-4" />
-                      </button>
-                      <button 
-                        className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
-                        title="Quick Note"
-                      >
-                        <MessageSquare className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[640px]">
+              <thead>
+                <tr className="bg-muted/30 border-b">
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Deal
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Risk Factors
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Stats
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Value
+                  </th>
+                  <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-muted-foreground text-right">
+                    Actions
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y">
+                {filtered.map((deal) => (
+                  <tr key={deal.id} className="group hover:bg-muted/20 transition-colors">
+                    <td className="px-6 py-4">
+                      <div className="space-y-1">
+                        <Link
+                          href={`/tenant/deals/${deal.id}`}
+                          className="font-bold text-primary hover:underline flex items-center gap-1.5"
+                        >
+                          {deal.title}
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                        <div className="text-xs text-muted-foreground">
+                          {deal.contactName} @ {deal.companyName || "Unknown"}
+                        </div>
+                        <div className="inline-flex px-2 py-0.5 rounded-md bg-muted text-[10px] font-bold uppercase tracking-wider border">
+                          {deal.stageName}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="space-y-2">
+                        {deal.atRisk.reasons.map((reason, i) => (
+                          <div
+                            key={i}
+                            className="flex items-start gap-2 text-xs text-destructive font-medium"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            {reason}
+                          </div>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-4">
+                        <div className="text-center" title="Days since activity">
+                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                            Idle
+                          </div>
+                          <div
+                            className={cn(
+                              "text-sm font-bold",
+                              deal.atRisk.idleDays > 30
+                                ? "text-destructive"
+                                : "text-amber-600",
+                            )}
+                          >
+                            {deal.atRisk.idleDays}d
+                          </div>
+                        </div>
+                        <div className="text-center" title="Days in stage">
+                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                            Stuck
+                          </div>
+                          <div className="text-sm font-bold">
+                            {deal.atRisk.stageDays}d
+                          </div>
+                        </div>
+                        <div className="text-center" title="AI Sentiment Score">
+                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                            Mood
+                          </div>
+                          <div
+                            className={cn(
+                              "text-sm font-bold",
+                              deal.atRisk.currentSentiment < 30
+                                ? "text-destructive"
+                                : "text-emerald-600",
+                            )}
+                          >
+                            {deal.atRisk.currentSentiment}%
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="font-bold">{formatCurrency(deal.amount)}</div>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
+                          title="Nudge Owner"
+                        >
+                          <ArrowUpRight className="w-4 h-4" />
+                        </button>
+                        <button
+                          className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
+                          title="Quick Note"
+                        >
+                          <MessageSquare className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

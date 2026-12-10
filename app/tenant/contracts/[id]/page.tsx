@@ -151,7 +151,7 @@ export default function ContractDetailPage() {
     return (
       <div className="space-y-4 animate-pulse">
         <div className="h-6 w-32 bg-muted rounded" />
-        <div className="h-8 w-64 bg-muted rounded" />
+        <div className="h-8 w-64 max-w-full bg-muted rounded" />
         <div className="admin-card p-6 space-y-4">
           {[...Array(5)].map((_, i) => <div key={i} className="h-4 w-full bg-muted rounded" />)}
         </div>

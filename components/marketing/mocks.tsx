@@ -319,7 +319,7 @@ export function AiDraftMock() {
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[
             { l: 'Lead score', v: '92', s: 'High intent' },
             { l: 'Sentiment', v: 'Positive', s: 'Last 6 messages' },
@@ -658,8 +658,8 @@ export function GovernanceMock() {
   return (
     <MockFrame title="nucrm — settings · roles &amp; audit" right="Acme Group">
       <div className="p-4">
-        <div className="overflow-hidden rounded-xl border border-white/[0.07]">
-          <table className="w-full">
+        <div className="overflow-x-auto rounded-xl border border-white/[0.07]">
+          <table className="w-full min-w-[640px]">
             <thead>
               <tr className="bg-white/[0.03]">
                 {['Role', 'Scope', 'View', 'Edit', 'Billing', 'Export'].map((h, i) => (
@@ -710,7 +710,7 @@ export function GovernanceMock() {
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[
             { l: 'Workspaces', v: '4', s: 'Isolated' },
             { l: 'Last backup', v: '2h ago', s: 'Restore tested' },

@@ -77,7 +77,7 @@ export function Logo({
   if (!href) return inner;
 
   return (
-    <Link href={href} aria-label="NuCRM by abetworks — home" className="group inline-flex">
+    <Link href={href} aria-label={showLockup ? undefined : 'NuCRM by abetworks — home'} className="group inline-flex">
       {inner}
     </Link>
   );

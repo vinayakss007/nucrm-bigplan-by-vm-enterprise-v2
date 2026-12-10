@@ -66,7 +66,7 @@ export function ShortcutsModal({ open, onOpenChange }: ShortcutsModalProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
         <DialogOverlay className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50" />
-        <DialogContent aria-modal="true" className="fixed top-[20%] left-1/2 -translate-x-1/2 w-full max-w-lg z-50">
+        <DialogContent aria-modal="true" className="fixed top-[20%] left-1/2 -translate-x-1/2 w-[calc(100vw-2rem)] max-w-lg z-50">
           <div className="bg-card border border-border rounded-xl shadow-2xl overflow-hidden max-h-[80vh] flex flex-col">
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-border">

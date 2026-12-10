@@ -253,6 +253,7 @@ export class ModuleRegistry {
       .select({
         moduleId: tenantModules.moduleId,
         status: tenantModules.status,
+        enabledFeatures: tenantModules.enabledFeatures,
         settings: tenantModules.settings,
         installedAt: tenantModules.installedAt,
         lastUsedAt: tenantModules.lastUsedAt,

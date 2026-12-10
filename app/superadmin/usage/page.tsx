@@ -165,7 +165,7 @@ export default function UsagePage() {
 
       {/* Per-tenant table */}
       <div className="rounded-xl border border-white/10 bg-white/[0.02] overflow-x-auto">
-        <table className="w-full">
+        <table className="w-full min-w-[640px]">
           <thead><tr className="border-b border-white/10">
             <th className="px-4 py-2.5 text-left text-[10px] font-bold text-white/30 uppercase tracking-wide">Organization</th>
             <th className="px-4 py-2.5 text-left text-[10px] font-bold text-white/30 uppercase tracking-wide">Plan</th>

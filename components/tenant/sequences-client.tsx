@@ -182,7 +182,7 @@ export default function SequencesClient({ sequences, permissions, _tenantId, _us
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="admin-card p-5">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs text-muted-foreground">Total Sequences</p>

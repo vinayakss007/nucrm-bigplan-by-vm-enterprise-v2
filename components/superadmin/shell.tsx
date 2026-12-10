@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import SuperAdminSidebar from './sidebar';
 import SuperAdminHeader from './header';
 import { useEscapeKey, useFocusTrap } from '@/lib/a11y';
@@ -13,11 +14,15 @@ interface ShellUser { full_name?: string | null; email?: string | null }
 interface ShellStats { open_errors?: number; active_tenants?: number; total_tenants?: number }
 
 export default function SuperAdminShell({ user, stats, children }: { user: ShellUser | null; stats: ShellStats | null; children: React.ReactNode }) {
+  const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   useEscapeKey(() => setMobileOpen(false), mobileOpen);
   useFocusTrap(drawerRef, mobileOpen);
+
+  // Do not leave the mobile drawer covering the page after a navigation.
+  useEffect(() => { setMobileOpen(false); }, [pathname]);
   
   useEffect(() => {
     const saved = localStorage.getItem('superadmin_sidebar_collapsed');
@@ -37,7 +42,7 @@ export default function SuperAdminShell({ user, stats, children }: { user: Shell
   };
 
   return (
-    <div className="dark flex h-screen overflow-hidden bg-background">
+    <div className="dark flex h-dvh overflow-hidden bg-background">
       {/* Mobile overlay */}
       {mobileOpen && (
         <div

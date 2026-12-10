@@ -207,53 +207,95 @@ export default function SlaPage() {
         </div>
       ) : (
         <div className="admin-card overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left">
-                <th className="px-4 py-3 font-medium text-muted-foreground">Name</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Priority</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Response Time</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Resolution Time</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Breaches</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {policies.map(p => (
-                <tr key={p.id} className="border-b border-border last:border-0 hover:bg-accent/50">
-                  <td className="px-4 py-3 font-medium">{p.name}</td>
-                  <td className="px-4 py-3">
-                    <span className={cn('text-xs font-bold px-2 py-0.5 rounded-full', priorityColors[p.priority] || 'bg-muted text-muted-foreground')}>
-                      {p.priority}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{p.responseTimeMinutes}m</td>
-                  <td className="px-4 py-3 text-muted-foreground">{p.resolutionTimeMinutes}m</td>
-                  <td className="px-4 py-3">
-                    <span className={cn('text-xs font-bold px-2 py-0.5 rounded-full', p.breachCount > 0 ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400')}>
-                      {p.breachCount}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <button onClick={() => toggleActive(p)} className="text-muted-foreground hover:text-foreground">
-                      {p.isActive ? <ToggleRight className="w-5 h-5 text-emerald-500" /> : <ToggleLeft className="w-5 h-5" />}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => openEdit(p)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">
-                        Edit
-                      </button>
-                      <button onClick={() => del(p.id)} className="text-muted-foreground hover:text-red-500">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[640px]">
+              <thead>
+                <tr className="border-b border-border text-left">
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Name</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Priority
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Response Time
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Resolution Time
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Breaches
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {policies.map((p) => (
+                  <tr
+                    key={p.id}
+                    className="border-b border-border last:border-0 hover:bg-accent/50"
+                  >
+                    <td className="px-4 py-3 font-medium">{p.name}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={cn(
+                          "text-xs font-bold px-2 py-0.5 rounded-full",
+                          priorityColors[p.priority] || "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {p.priority}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {p.responseTimeMinutes}m
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {p.resolutionTimeMinutes}m
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={cn(
+                          "text-xs font-bold px-2 py-0.5 rounded-full",
+                          p.breachCount > 0
+                            ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"
+                            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400",
+                        )}
+                      >
+                        {p.breachCount}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => toggleActive(p)}
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        {p.isActive ? (
+                          <ToggleRight className="w-5 h-5 text-emerald-500" />
+                        ) : (
+                          <ToggleLeft className="w-5 h-5" />
+                        )}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => openEdit(p)}
+                          className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => del(p.id)}
+                          className="text-muted-foreground hover:text-red-500"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

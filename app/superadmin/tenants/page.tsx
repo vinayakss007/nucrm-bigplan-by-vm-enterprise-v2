@@ -507,7 +507,7 @@ export default function SuperAdminTenantsPage() {
 
       {/* Table */}
       <div className="rounded-xl border border-border bg-card overflow-x-auto">
-        <table className="w-full">
+        <table className="w-full min-w-[640px]">
           <thead><tr className="border-b border-border">
             {['Organization','Owner / Contact','Plan · Billing','Status','Since · Trial','Actions'].map(h=>(
               <th key={h} className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wide">{h}</th>

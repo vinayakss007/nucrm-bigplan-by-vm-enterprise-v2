@@ -103,8 +103,8 @@ export function MissedFollowUpsClient({ items }: MissedFollowUpsClientProps) {
           <p className="text-sm text-muted-foreground/70 mt-1">All caught up!</p>
         </div>
       ) : (
-        <div className="border rounded-lg divide-y">
-          <div className="grid grid-cols-12 gap-3 px-4 py-3 text-xs font-bold uppercase tracking-widest text-muted-foreground/70 bg-muted/30">
+        <div className="border rounded-lg divide-y overflow-x-auto">
+          <div className="grid grid-cols-12 gap-3 px-4 py-3 text-xs font-bold uppercase tracking-widest text-muted-foreground/70 bg-muted/30 min-w-[760px]">
             <div className="col-span-4">Title</div>
             <div className="col-span-2">Entity</div>
             <div className="col-span-2">Assigned To</div>
@@ -117,7 +117,7 @@ export function MissedFollowUpsClient({ items }: MissedFollowUpsClientProps) {
             const warning = days > 3;
 
             return (
-              <div key={item.id} className="grid grid-cols-12 gap-3 px-4 py-3 text-sm items-center hover:bg-muted/20 transition-colors">
+              <div key={item.id} className="grid grid-cols-12 gap-3 px-4 py-3 text-sm items-center hover:bg-muted/20 transition-colors min-w-[760px]">
                 <div className="col-span-4 font-medium truncate">
                   <div className="flex items-center gap-2">
                     <span className={cn(
