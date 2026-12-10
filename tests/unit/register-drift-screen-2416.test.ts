@@ -316,6 +316,37 @@ describe('the CLI against a real repository', () => {
     expect(written._comment).toContain('or why nothing does');
   });
 
+  it('prunes only stale entries, preserving live entries and reasons', () => {
+    const repo = makeRepo('prune-stale', 'The claim lives in target.ts:2.\n');
+    changeTarget(repo, 'alpha\nmoved away\ngamma\n');
+    const allow = allowFixture('allow-prune-stale.json', [
+      { cite: 'target.ts:2', regLines: [1], reason: 'Keep: target.ts:2 still drifts (#4389).' },
+      { cite: 'z.ts:9', regLines: [1], reason: 'Remove: z.ts:9 no longer drifts (#4389).' },
+    ]);
+    const out = run(['--register', 'REG.md', '--allow', allow, '--prune-stale'], repo);
+    expect(out.status).toBe(0);
+    const written = JSON.parse(readFileSync(allow, 'utf8'));
+    expect(written.entries).toHaveLength(1);
+    expect(written.entries[0]).toEqual({
+      cite: 'target.ts:2',
+      regLines: [1],
+      reason: 'Keep: target.ts:2 still drifts (#4389).',
+    });
+  });
+
+  it('pruning stale entries cannot hide fatal drift', () => {
+    const repo = makeRepo('prune-stale-fatal', 'The claim lives in target.ts:2.\n');
+    changeTarget(repo, 'alpha\nsomething else entirely\ngamma\n');
+    const allow = allowFixture('allow-prune-stale-fatal.json', [
+      { cite: 'z.ts:9', regLines: [1], reason: 'Remove stale z.ts:9 while target drifts (#4389).' },
+    ]);
+    const out = run(['--register', 'REG.md', '--allow', allow, '--prune-stale'], repo);
+    expect(out.status).toBe(1);
+    expect(out.out).toContain('reg:1  target.ts:2');
+    expect(out.out).toContain('register content drift found');
+    expect(JSON.parse(readFileSync(allow, 'utf8')).entries).toEqual([]);
+  });
+
   it('fails closed on a shallow checkout instead of reporting no drift', () => {
     const repo = makeRepo('deep', 'The claim lives in target.ts:2.\n');
     changeTarget(repo, 'alpha\nmoved away\ngamma\n');
