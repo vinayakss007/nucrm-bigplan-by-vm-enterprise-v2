@@ -389,7 +389,6 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
         <div className="relative" ref={profileRef}>
           <button onClick={()=>setShowProfile(s=>!s)}
             type="button"
-            aria-label="Account menu"
             aria-expanded={showProfile}
             className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-xl hover:bg-accent transition-colors">
             <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shadow-sm shrink-0" style={{ background: color }}>
