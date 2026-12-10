@@ -438,8 +438,8 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
         <div className="relative w-full sm:flex-1 sm:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-          <input value={search} onChange={e=>handleSearch(e.target.value)} placeholder="Search by name, email, company..." className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40 shadow-sm"/>
-          {search&&<button onClick={()=>handleSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-3.5 h-3.5"/></button>}
+          <input aria-label="Search contacts by name, email, company" value={search} onChange={e=>handleSearch(e.target.value)} placeholder="Search by name, email, company..." className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40 shadow-sm"/>
+          {search&&<button type="button" aria-label="Clear search" onClick={()=>handleSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-3.5 h-3.5"/></button>}
         </div>
       </div>
 
@@ -448,10 +448,10 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
       {view==='list'&&(
         <div className="admin-card overflow-hidden">
           <div className="table-responsive">
-            <table className="w-full">
+            <table className="w-full" aria-label="Contacts">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
-                <th className="w-10 px-4 py-3">
+                <th scope="col" className="w-10 px-4 py-3">
                   <Checkbox
                     aria-label="Select all on page"
                     checked={allSelectedOnPage ? true : someSelectedOnPage ? 'indeterminate' : false}
@@ -459,7 +459,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                   />
                 </th>
                 {['Contact','Company','Email & Phone','Status','Lifecycle','Score','Added',''].map(h=>(
-                  <th key={h} className="px-4 py-3 text-left text-xs font-extrabold text-foreground/80 uppercase tracking-wider whitespace-nowrap">{h}</th>
+                  <th key={h} scope="col" className="px-4 py-3 text-left text-xs font-extrabold text-foreground/80 uppercase tracking-wider whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
@@ -501,7 +501,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                           {getInitials(`${c['first_name'] ?? ''} ${c['last_name'] ?? ''}`)}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold hover:text-violet-600 transition-colors truncate">{c['first_name']} {c['last_name']}</p>
+                          <Link href={`/tenant/contacts/${c['id']}`} prefetch={false} onClick={e=>e.stopPropagation()} className="block text-sm font-semibold hover:text-violet-600 transition-colors truncate">{c['first_name']} {c['last_name']}</Link>
                           {c['title']&&<p className="text-xs text-muted-foreground/80 truncate">{c['title']}</p>}
                           {c['assigned_name']&&!c['title']&&<p className="text-xs text-muted-foreground/80">→ {c['assigned_name']}</p>}
                         </div>
