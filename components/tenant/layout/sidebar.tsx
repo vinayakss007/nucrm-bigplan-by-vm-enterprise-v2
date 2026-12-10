@@ -279,7 +279,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
       <div key={href} className="group relative flex items-stretch">
         <Link prefetch={false} href={href} onClick={onMobileClose}
           aria-current={active ? 'page' : undefined}
-          className={cn('flex-1 flex items-center gap-2.5 px-2.5 py-1.5 pr-12 rounded-lg text-[15px] font-extrabold transition-colors duration-200',
+          className={cn('flex-1 flex items-center gap-2.5 px-2.5 py-2.5 md:py-1.5 pr-12 rounded-lg text-[15px] font-extrabold transition-colors duration-200',
             active
               ? 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 shadow-sm shadow-violet-500/20'
               : 'text-foreground hover:bg-accent hover:shadow-sm hover:shadow-violet-500/10')}>
@@ -375,7 +375,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
                 aria-expanded={isOpen}
                 aria-controls={`section-${section.id}`}
                 className={cn(
-                  'flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-md text-sm font-extrabold uppercase tracking-wider transition-colors duration-200',
+                  'flex items-center gap-1.5 w-full px-2.5 py-2 md:py-1.5 rounded-md text-sm font-extrabold uppercase tracking-wider transition-colors duration-200',
                   q ? 'text-violet-600 dark:text-violet-400' : 'text-foreground/80 hover:text-foreground hover:bg-accent/50'
                 )}>
                 {!q && <ChevronDown className={cn('w-3 h-3 transition-transform', isOpen ? 'rotate-0' : '-rotate-90')} />}
