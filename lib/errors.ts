@@ -21,6 +21,8 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import { ErrorCode, InvalidJsonBodyError, type ApiError } from '@/lib/errors-shared';
 import { clientErrorFromDbCode, currentHttpMethod } from '@/lib/api/db-client-error';
+import { apiFail } from '@/lib/api/api-envelope';
+import { ConcurrencyError, InvalidExpectedUpdatedAtError } from '@/lib/concurrency';
 
 export { ErrorCode, type ApiError } from '@/lib/errors-shared';
 export type { ErrorLevel } from '@/lib/errors-shared';
@@ -141,11 +143,25 @@ export async function withErrorLogging<T>(fn: () => Promise<T>, context: string,
   }
 }
 
-export function handleError(error: unknown): NextResponse<ApiError> {
+export function handleError(error: unknown): NextResponse {
   // Malformed client JSON must leave as 400 (v1 contract) without the
   // console/DB noise of a server-side failure.
   if (error instanceof InvalidJsonBodyError) {
     return new ValidationError('Invalid JSON body').toResponse();
+  }
+
+  if (error instanceof ConcurrencyError) {
+    return NextResponse.json(
+      apiFail('CONCURRENCY_CONFLICT', error.message),
+      { status: error.statusCode },
+    );
+  }
+
+  if (error instanceof InvalidExpectedUpdatedAtError) {
+    return NextResponse.json(
+      apiFail('INVALID_EXPECTED_UPDATED_AT', error.message),
+      { status: error.statusCode },
+    );
   }
 
   // Same rule as apiError(): a uuid that will not cast, a duplicate key or a

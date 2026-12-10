@@ -19,6 +19,8 @@ import { requireApiKeyScope } from '@/lib/auth/api-key';
 import { handleError, NotFoundError, ValidationError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { updatedAtMs } from '@/lib/api/concurrency';
+import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -103,18 +105,35 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
       throw new ValidationError('No valid fields to update');
     }
 
-    const [result] = await db.update(leads)
-      .set({
-        ...updateFields,
-        updatedAt: new Date(),
-        updatedBy: ctx.userId,
-      })
-      .where(and(
-        eq(leads.id, id),
-        eq(leads.tenantId, ctx.tenantId),
-        sql`${leads.deletedAt} IS NULL`
-      ))
-      .returning();
+    const rawExpectedUpdatedAt = body.expectedUpdatedAt ?? body.expected_updated_at;
+    if (rawExpectedUpdatedAt !== undefined && rawExpectedUpdatedAt !== null && typeof rawExpectedUpdatedAt !== 'string') {
+      throw new InvalidExpectedUpdatedAtError();
+    }
+    const expectedUpdatedAt = rawExpectedUpdatedAt as string | undefined;
+
+    const conditions = [
+      eq(leads.id, id),
+      eq(leads.tenantId, ctx.tenantId),
+      sql`${leads.deletedAt} IS NULL`,
+    ];
+    const runUpdate = () => {
+      const updateConditions = [...conditions];
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== null) {
+        updateConditions.push(updatedAtMs(leads, expectedUpdatedAt));
+      }
+      return db.update(leads)
+        .set({
+          ...updateFields,
+          updatedAt: new Date(),
+          updatedBy: ctx.userId,
+        })
+        .where(and(...updateConditions))
+        .returning();
+    };
+
+    const [result] = expectedUpdatedAt === undefined || expectedUpdatedAt === null
+      ? await runUpdate()
+      : await withConcurrencyGuard(runUpdate, 'Lead', expectedUpdatedAt);
 
     if (!result) {
       throw new NotFoundError('Lead not found');
