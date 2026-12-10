@@ -245,7 +245,7 @@ export default function ErrorsPage() {
                           <div className="flex flex-wrap gap-2">
                             {source && <span className="text-[10px] font-mono text-cyan-400/70 bg-cyan-500/5 rounded-md px-2 py-1">source: {String(source)}</span>}
                             {method && <span className="text-[10px] font-mono text-violet-400/70 bg-violet-500/5 rounded-md px-2 py-1">{String(method)}</span>}
-                            {url && <span className="text-[10px] font-mono text-muted-foreground bg-muted/50 rounded-md px-2 py-1 truncate max-w-[400px]">{String(url)}</span>}
+                            {url && <span className="text-[10px] font-mono text-muted-foreground bg-muted/50 rounded-md px-2 py-1 truncate max-w-full sm:max-w-[400px]">{String(url)}</span>}
                           </div>
                         );
                       })()}

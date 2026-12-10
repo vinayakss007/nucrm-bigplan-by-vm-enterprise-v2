@@ -35,7 +35,7 @@ export function OptimizedImage({
   className,
   fill,
   priority,
-  sizes = '100vw',
+  sizes = '(max-width: 768px) 100vw, 800px',
   _fallback = '/placeholder.png',
 }: OptimizedImageProps) {
   const [error, setError] = useState(false);

@@ -17,8 +17,8 @@ const KanbanClient = dynamic(() => import('./kanban-client'), {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[...Array(4)].map((_, i) => <div key={i} className="admin-card p-3 h-16" />)}
       </div>
-      <div className="flex gap-4">
-        {[...Array(4)].map((_, i) => <div key={i} className="w-72 h-48 bg-muted rounded-xl" />)}
+      <div className="flex gap-4 overflow-x-auto pb-2">
+        {[...Array(4)].map((_, i) => <div key={i} className="w-72 shrink-0 h-48 bg-muted rounded-xl" />)}
       </div>
     </div>
   ),
