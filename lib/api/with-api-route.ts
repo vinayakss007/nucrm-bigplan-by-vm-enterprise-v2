@@ -59,6 +59,7 @@ import { runWithTenantCarrier } from '@/lib/db/tenant-carrier';
 import { trackRequestStart, trackRequestEnd } from '@/lib/db/graceful-shutdown';
 import { clientErrorFromDbCode, runWithHttpMethod } from '@/lib/api/db-client-error';
 import { apiFail } from '@/lib/api/api-envelope';
+import { ConcurrencyError, InvalidExpectedUpdatedAtError } from '@/lib/concurrency';
 import { metrics } from '@/lib/metrics';
 
 /**
@@ -136,6 +137,21 @@ export function withApiRoute<C = unknown>(
       metricStatus = response instanceof Response ? response.status : 500;
       return response;
     } catch (err) {
+      if (err instanceof ConcurrencyError) {
+        metricStatus = err.statusCode;
+        return NextResponse.json(
+          apiFail('CONCURRENCY_CONFLICT', err.message),
+          { status: err.statusCode },
+        );
+      }
+      if (err instanceof InvalidExpectedUpdatedAtError) {
+        metricStatus = err.statusCode;
+        return NextResponse.json(
+          apiFail('INVALID_EXPECTED_UPDATED_AT', err.message),
+          { status: err.statusCode },
+        );
+      }
+
       // #2122: pg-pool checkout timeout means the DB pool is saturated —
       // the request was going to die anyway after burning its queue wait.
       // Answer 503 + Retry-After immediately so clients back off while the

@@ -21,6 +21,8 @@ import { devLogger } from '@/lib/dev-logger';
 import { syncCalculatedFields } from '@/lib/formula/sync';
 import { cancelOpenEnrollments } from '@/lib/cron/sequence-steps';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { updatedAtMs } from '@/lib/api/concurrency';
+import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
 
 /**
  * GET /api/v1/contacts/[id]
@@ -109,17 +111,34 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     if (body.lead_status !== undefined) updateData.leadStatus = body.lead_status;
     if (body.lead_source !== undefined) updateData.leadSource = body.lead_source;
 
-    const [result] = await db.update(contacts)
-      .set({
-        ...updateData,
-        updatedAt: new Date(),
-        updatedBy: ctx.userId,
-      })
-      .where(and(
-        eq(contacts.id, id),
-        eq(contacts.tenantId, ctx.tenantId)
-      ))
-      .returning();
+    const rawExpectedUpdatedAt = body.expectedUpdatedAt ?? body.expected_updated_at;
+    if (rawExpectedUpdatedAt !== undefined && rawExpectedUpdatedAt !== null && typeof rawExpectedUpdatedAt !== 'string') {
+      throw new InvalidExpectedUpdatedAtError();
+    }
+    const expectedUpdatedAt = rawExpectedUpdatedAt as string | undefined;
+
+    const conditions = [
+      eq(contacts.id, id),
+      eq(contacts.tenantId, ctx.tenantId),
+    ];
+    const runUpdate = () => {
+      const updateConditions = [...conditions];
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== null) {
+        updateConditions.push(updatedAtMs(contacts, expectedUpdatedAt));
+      }
+      return db.update(contacts)
+        .set({
+          ...updateData,
+          updatedAt: new Date(),
+          updatedBy: ctx.userId,
+        })
+        .where(and(...updateConditions))
+        .returning();
+    };
+
+    const [result] = expectedUpdatedAt === undefined || expectedUpdatedAt === null
+      ? await runUpdate()
+      : await withConcurrencyGuard(runUpdate, 'Contact', expectedUpdatedAt);
 
     if (!result) {
       throw new NotFoundError('Contact');
