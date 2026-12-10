@@ -173,7 +173,7 @@ export default function SuperAdminModulesPage() {
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Total Modules', value: failed ? '—' : modules.length, color: 'text-white' },
           { label: 'Free', value: failed ? '—' : modules.filter(m => m.planAccess?.free?.enabled).length, color: 'text-slate-400' },
@@ -211,7 +211,7 @@ export default function SuperAdminModulesPage() {
         /* Matrix table */
         <div className="rounded-xl border border-white/10 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full text-xs min-w-[640px]">
               <thead>
                 <tr className="border-b border-white/10 bg-white/[0.02]">
                   <th className="text-left px-4 py-3 text-white/40 font-semibold w-[260px]">Module</th>

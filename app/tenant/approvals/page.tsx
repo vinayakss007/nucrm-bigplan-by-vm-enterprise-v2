@@ -176,7 +176,7 @@ export default function ApprovalsPage() {
       </div>
 
       {/* Stats — dashed, never zeroed, when the read never answered (see the #2872 note above) */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Stat label="Pending" value={failed ? '—' : summary.pending} tone="amber" />
         <Stat label="Approved" value={failed ? '—' : summary.approved} tone="emerald" />
         <Stat label="Rejected" value={failed ? '—' : summary.rejected} tone="red" />

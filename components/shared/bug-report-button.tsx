@@ -79,7 +79,7 @@ export default function BugReportButton() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute right-0 top-full mt-1.5 w-[calc(100vw-2rem)] max-w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-muted/20">
             <p className="text-sm font-bold flex items-center gap-2"><Bug className="w-3.5 h-3.5 text-violet-600" aria-hidden="true" />Report a bug</p>
             <button type="button" aria-label="Close bug report" onClick={() => { setOpen(false); reset(); }}

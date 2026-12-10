@@ -99,7 +99,7 @@ export default function SuperAdminTemplatesPage() {
       {/* Stats — every number here is computed from the list, so a failed read
           reported the platform's whole template catalogue as zero (#2829).
           Unread renders unavailable, not 0. */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: 'Total Templates', value: failed ? '—' : templates.length, color: 'text-white' },
           { label: 'Active', value: failed ? '—' : activeCount, color: 'text-emerald-400' },

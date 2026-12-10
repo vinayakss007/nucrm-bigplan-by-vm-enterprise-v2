@@ -47,25 +47,29 @@ export default function CookiesPage() {
       </p>
 
       <h2 id="essential">Essential cookies</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Purpose</th>
-            <th>Lifetime</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>
-              <code>nucrm_session</code>
-            </td>
-            <td>Keeps you signed in to your workspace and binds requests to your session. Without it the application cannot
-              work at all.</td>
-            <td>Until you sign out or the session expires</td>
-          </tr>
-        </tbody>
-      </table>
+      <div className="overflow-x-auto">
+        <table className="min-w-[640px]">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Purpose</th>
+              <th>Lifetime</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <code>nucrm_session</code>
+              </td>
+              <td>
+                Keeps you signed in to your workspace and binds requests to your
+                session. Without it the application cannot work at all.
+              </td>
+              <td>Until you sign out or the session expires</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p>
         Session cookies are strictly necessary for the service. They are flagged <code>HttpOnly</code> and{' '}
         <code>Secure</code>, and they are not used for analytics.

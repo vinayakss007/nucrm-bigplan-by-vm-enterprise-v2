@@ -23,7 +23,7 @@ function LoadingSkeleton() {
         <Skeleton className="h-12 w-64" />
         <Skeleton className="h-10 w-96" />
       </div>
-      <div className="grid grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <Skeleton className="h-96 col-span-1" />
         <Skeleton className="h-96 col-span-3" />
       </div>

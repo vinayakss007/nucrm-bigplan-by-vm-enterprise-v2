@@ -633,7 +633,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               </div>
             ) : (
               <div className="space-y-3 text-sm">
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div className="col-span-2">
                     <label className="text-xs text-muted-foreground block mb-1">Budget</label>
                     <input

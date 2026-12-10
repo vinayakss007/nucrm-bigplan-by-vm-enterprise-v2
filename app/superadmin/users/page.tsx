@@ -309,7 +309,7 @@ export default function SuperAdminUsersPage() {
 
       {/* Table — with Edit and Deactivate actions */}
       <div className="rounded-xl border border-border bg-card overflow-x-auto">
-        <table className="w-full">
+        <table className="w-full min-w-[640px]">
           <thead><tr className="border-b border-border">
             {['User','Workspaces','Joined','Status','Actions'].map(h=><th key={h} className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wide">{h}</th>)}
           </tr></thead>

@@ -245,7 +245,7 @@ export default function ReportsPage() {
                 </div>
               ) : (
                 <div className="overflow-x-auto max-h-[600px] overflow-y-auto scrollbar-thin">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm min-w-[640px]">
                     <thead className="sticky top-0 bg-muted/80 backdrop-blur-sm z-10">
                       <tr>
                         {Object.keys(results[0] ?? {}).map(h => (

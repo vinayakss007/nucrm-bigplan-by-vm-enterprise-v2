@@ -169,7 +169,7 @@ export default function PortalTicketDetailPage() {
   const canReply = !['closed'].includes(ticket.status);
 
   return (
-    <div className="space-y-4 animate-fade-in h-[calc(100vh-8rem)] flex flex-col">
+    <div className="space-y-4 animate-fade-in h-[calc(100dvh-8rem)] flex flex-col">
       {/* Kept conversation, refused refresh: the thread stays, the reply box stays,
           and the page says which of its contents a refusal would not have updated. */}
       {stale && (

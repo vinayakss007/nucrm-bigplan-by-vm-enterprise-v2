@@ -211,13 +211,13 @@ export default function NotificationsPage() {
             Control which events reach you and through which channel.
           </p>
         </div>
-        <div className="relative">
+        <div className="relative w-full sm:w-64 max-w-full">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/60" />
           <input
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search events…"
-            className="pl-8 pr-3 py-1.5 text-sm bg-muted/40 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/40 w-64"
+            className="w-full pl-8 pr-3 py-1.5 text-sm bg-muted/40 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/40"
           />
         </div>
       </div>

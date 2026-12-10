@@ -301,7 +301,7 @@ export default function SuperAdminDataExplorer() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 max-w-[1600px] mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-[1600px] mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -777,7 +777,7 @@ function DataTable<T>({ title, icon, count, isExpanded, onToggle, columns, data,
 
       {isExpanded && (
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-t border-gray-800">
                 {columns.map(col => (
