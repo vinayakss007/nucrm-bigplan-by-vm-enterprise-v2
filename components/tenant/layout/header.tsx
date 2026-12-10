@@ -174,7 +174,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
   const initials = getInitials(profile?.full_name || profile?.email || 'U');
 
   return (
-    <header className="h-14 border-b border-border bg-card flex items-center gap-3 px-4 shrink-0">
+    <header className="h-14 border-b border-border bg-card flex items-center gap-2 px-3 sm:gap-3 sm:px-4 shrink-0">
       {/* Hamburger to toggle sidebar */}
       <button onClick={onToggleSidebar}
         type="button"
@@ -184,7 +184,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
       </button>
 
       {/* Search bar */}
-      <div className="relative flex-1 max-w-md" ref={searchRef}>
+      <div className="relative flex-1 min-w-0 max-w-md" ref={searchRef}>
         <div className="relative">
           {searching
             ? <div className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 border-2 border-violet-500 border-t-transparent rounded-full animate-spin"/>
@@ -277,14 +277,16 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
 
       {/* Right side */}
       <div className="flex items-center gap-1 ml-auto shrink-0">
-        {/* Beta bug-report button — files straight to the operator's inbox (#beta) */}
-        <BugReportButton />
+        {/* Beta bug-report button — files straight to the operator's inbox (#beta).
+            Hidden on phones: with refresh/theme also present it squeezed the
+            search field to a sliver at 360px. */}
+        <div className="hidden sm:block"><BugReportButton /></div>
 
         {/* Refresh button */}
         <button onClick={()=>router.refresh()} title="Refresh page"
           type="button"
           aria-label="Refresh page"
-          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+          className="hidden sm:flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-accent transition-colors text-muted-foreground">
           <RefreshCw className="w-4 h-4" aria-hidden="true"/>
         </button>
 
@@ -303,7 +305,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
           // Names the destination state, not the current one: "Switch to light
           // theme" tells the user what pressing it will do.
           aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+          className="hidden sm:flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-accent transition-colors text-muted-foreground">
           <Sun className="w-4 h-4 hidden dark:block" aria-hidden="true" />
           <Moon className="w-4 h-4 block dark:hidden" aria-hidden="true" />
         </button>
@@ -322,7 +324,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
           </button>
 
           {showNotifPanel && (
-            <div className="absolute right-0 top-full mt-1.5 w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="absolute right-0 top-full mt-1.5 w-[calc(100vw-2rem)] max-w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
               <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-muted/20">
                 <p className="text-sm font-bold">Notifications</p>
                 {unread > 0 && <button onClick={async () => {

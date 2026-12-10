@@ -199,30 +199,67 @@ export default function ForecastPage() {
         <div className="px-4 py-3 border-b border-border">
           <h2 className="font-semibold text-sm">Top 10 Deals by Weighted Value</h2>
         </div>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border bg-muted/30">
-              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">Deal</th>
-              <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">Stage</th>
-              <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">Amount</th>
-              <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">Probability</th>
-              <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">Weighted</th>
-            </tr>
-          </thead>
-          <tbody>
-            {topDeals.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">No deals found</td></tr>
-            ) : topDeals.map(d => (
-              <tr key={d.id} className="border-b border-border hover:bg-accent/30 transition-colors">
-                <td className="px-4 py-2.5 font-medium">{d.title}</td>
-                <td className="px-4 py-2.5 text-muted-foreground capitalize">{(d.stage_name || d.stageName || d.stage || 'Unknown stage').replace(/_/g, ' ')}</td>
-                <td className="px-4 py-2.5 text-right">{formatCurrency(parseFloat(String(d.amount || 0)))}</td>
-                <td className="px-4 py-2.5 text-right">{Math.round(d.probability * 100)}%</td>
-                <td className="px-4 py-2.5 text-right font-semibold text-violet-600">{formatCurrency(d.weightedValue)}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/30">
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">
+                  Deal
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground">
+                  Stage
+                </th>
+                <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">
+                  Amount
+                </th>
+                <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">
+                  Probability
+                </th>
+                <th className="px-4 py-2.5 text-right text-xs font-semibold text-muted-foreground">
+                  Weighted
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {topDeals.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-4 py-8 text-center text-muted-foreground"
+                  >
+                    No deals found
+                  </td>
+                </tr>
+              ) : (
+                topDeals.map((d) => (
+                  <tr
+                    key={d.id}
+                    className="border-b border-border hover:bg-accent/30 transition-colors"
+                  >
+                    <td className="px-4 py-2.5 font-medium">{d.title}</td>
+                    <td className="px-4 py-2.5 text-muted-foreground capitalize">
+                      {(
+                        d.stage_name ||
+                        d.stageName ||
+                        d.stage ||
+                        "Unknown stage"
+                      ).replace(/_/g, " ")}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {formatCurrency(parseFloat(String(d.amount || 0)))}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {Math.round(d.probability * 100)}%
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-violet-600">
+                      {formatCurrency(d.weightedValue)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

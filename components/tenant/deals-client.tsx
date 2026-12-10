@@ -264,7 +264,7 @@ export default function TenantDealsClient({ initialDeals, contacts, companies, t
       {view === 'list' && (
         <div className="admin-card overflow-hidden">
           <div className="overflow-x-auto scrollbar-thin">
-          <table className="w-full">
+          <table className="w-full min-w-[640px]">
             <thead><tr className="border-b border-border bg-muted/20">
               {['Deal','Contact','Value','Stage','Close Date','Assigned',''].map(h=>(
                 <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">{h}</th>

@@ -191,7 +191,7 @@ export function ContactMergeModal({ duplicates, loading, onMerge, onClose }: Con
                 ← Back to duplicates
               </Button>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {/* Column Headers */}
                 <div className="text-center">
                   <h3 className="text-sm font-bold text-green-600 mb-1">Keep (Primary)</h3>
@@ -228,7 +228,7 @@ export function ContactMergeModal({ duplicates, loading, onMerge, onClose }: Con
                   { key: 'email', label: 'Email', icon: Mail },
                   { key: 'phone', label: 'Phone', icon: Phone },
                 ].map(({ key, label: _label, icon: Icon }) => (
-                  <div key={key} className="grid grid-cols-3 gap-4 items-center p-3 rounded-lg border border-border">
+                  <div key={key} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center p-3 rounded-lg border border-border">
                     <div className="text-center">
                       <div className="flex items-center justify-center gap-1.5 text-sm">
                         <Icon className="w-4 h-4 text-muted-foreground" />

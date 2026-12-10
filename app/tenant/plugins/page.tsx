@@ -276,7 +276,7 @@ export default function PluginsPage() {
                         <p className="text-xs text-muted-foreground">No executions yet</p>
                       ) : (
                         <div className="overflow-x-auto">
-                          <table className="w-full text-xs">
+                          <table className="w-full text-xs min-w-[640px]">
                             <thead><tr className="text-muted-foreground border-b border-border">
                               <th className="text-left py-1 pr-3">Action</th>
                               <th className="text-left py-1 pr-3">Method</th>

@@ -178,38 +178,62 @@ export default function EsignaturePage() {
         </div>
       ) : (
         <div className="admin-card overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left">
-                <th className="px-4 py-3 font-medium text-muted-foreground">Document</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Signers</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Provider</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map(r => (
-                <tr key={r.id} className="border-b border-border last:border-0 hover:bg-accent/50">
-                  <td className="px-4 py-3 font-mono text-xs">{r.documentId}</td>
-                  <td className="px-4 py-3">
-                    <span className="text-xs font-medium">{Array.isArray(r.signers) ? r.signers.length : 0} signer{Array.isArray(r.signers) && r.signers.length !== 1 ? 's' : ''}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={cn('text-xs font-bold px-2 py-0.5 rounded-full', providerColors[r.provider] || 'bg-muted text-muted-foreground')}>
-                      {r.provider}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={cn('text-xs font-bold px-2 py-0.5 rounded-full', statusColors[r.status] || 'bg-muted text-muted-foreground')}>
-                      {r.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground text-xs">{formatDate(r.createdAt)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[640px]">
+              <thead>
+                <tr className="border-b border-border text-left">
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Document
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Signers</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">
+                    Provider
+                  </th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Created</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {requests.map((r) => (
+                  <tr
+                    key={r.id}
+                    className="border-b border-border last:border-0 hover:bg-accent/50"
+                  >
+                    <td className="px-4 py-3 font-mono text-xs">{r.documentId}</td>
+                    <td className="px-4 py-3">
+                      <span className="text-xs font-medium">
+                        {Array.isArray(r.signers) ? r.signers.length : 0} signer
+                        {Array.isArray(r.signers) && r.signers.length !== 1 ? "s" : ""}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={cn(
+                          "text-xs font-bold px-2 py-0.5 rounded-full",
+                          providerColors[r.provider] || "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {r.provider}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={cn(
+                          "text-xs font-bold px-2 py-0.5 rounded-full",
+                          statusColors[r.status] || "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {r.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground text-xs">
+                      {formatDate(r.createdAt)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

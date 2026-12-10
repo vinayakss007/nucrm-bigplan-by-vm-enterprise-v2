@@ -334,7 +334,7 @@ export function DocsMarkdown({ content, className, onNavigate }: DocsMarkdownPro
           hr: () => <hr className="my-6 border-border" />,
           table: ({ children, ...props }) => (
             <div className="my-4 w-full overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-xs md:text-sm border-collapse" {...props}>
+              <table className="w-full text-xs md:text-sm border-collapse min-w-[640px]" {...props}>
                 {children}
               </table>
             </div>

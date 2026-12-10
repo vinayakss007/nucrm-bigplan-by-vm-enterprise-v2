@@ -198,58 +198,74 @@ export default function TaxSettingsPage() {
         </div>
       ) : (
         <div className="admin-card overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left">
-                <th className="px-4 py-3 font-medium text-muted-foreground">Name</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Rate</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Type</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Country</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">State</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Default</th>
-                <th className="px-4 py-3 font-medium text-muted-foreground">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rates.map(r => (
-                <tr key={r.id} className="border-b border-border last:border-0 hover:bg-accent/50">
-                  <td className="px-4 py-3 font-medium">{r.name}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {r.type === 'percentage' ? `${r.rate}%` : `$${r.rate}`}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={cn(
-                      'text-xs font-bold px-2 py-0.5 rounded-full',
-                      r.type === 'percentage'
-                        ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400'
-                        : 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400'
-                    )}>
-                      {r.type}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{r.country || '-'}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{r.state || '-'}</td>
-                  <td className="px-4 py-3">
-                    {r.isDefault && (
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 inline-flex items-center gap-1">
-                        <Star className="w-3 h-3" />Default
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => openEdit(r)} className="text-muted-foreground hover:text-violet-600">
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button onClick={() => del(r.id)} className="text-muted-foreground hover:text-red-500">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[640px]">
+              <thead>
+                <tr className="border-b border-border text-left">
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Name</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Rate</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Type</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Country</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">State</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Default</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rates.map((r) => (
+                  <tr
+                    key={r.id}
+                    className="border-b border-border last:border-0 hover:bg-accent/50"
+                  >
+                    <td className="px-4 py-3 font-medium">{r.name}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {r.type === "percentage" ? `${r.rate}%` : `$${r.rate}`}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={cn(
+                          "text-xs font-bold px-2 py-0.5 rounded-full",
+                          r.type === "percentage"
+                            ? "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400"
+                            : "bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400",
+                        )}
+                      >
+                        {r.type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {r.country || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{r.state || "-"}</td>
+                    <td className="px-4 py-3">
+                      {r.isDefault && (
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 inline-flex items-center gap-1">
+                          <Star className="w-3 h-3" />
+                          Default
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => openEdit(r)}
+                          className="text-muted-foreground hover:text-violet-600"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => del(r.id)}
+                          className="text-muted-foreground hover:text-red-500"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

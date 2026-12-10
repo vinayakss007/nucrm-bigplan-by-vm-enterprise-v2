@@ -57,7 +57,7 @@ export function CookieConsent() {
           </Link>
           .
         </p>
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex w-full shrink-0 flex-wrap items-center gap-2.5 sm:w-auto">
           <button
             type="button"
             onClick={() => record('essential')}

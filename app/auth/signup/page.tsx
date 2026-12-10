@@ -164,7 +164,7 @@ export default function SignupPage() {
             ))}
           </div>
 
-          <div className="mt-12 grid grid-cols-3 gap-4">
+          <div className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[
               { value: '500+', label: 'Teams' },
               { value: '10K+', label: 'Deals closed' },

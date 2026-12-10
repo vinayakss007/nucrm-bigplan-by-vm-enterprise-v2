@@ -238,7 +238,7 @@ export default function FormsPage() {
               <div className="space-y-2">
                 {form.fields.map((field, i) => (
                   <div key={i} className="flex gap-2 items-center">
-                    <div className="flex-1 grid grid-cols-3 gap-2">
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <input value={field.label} onChange={e => updateField(i, 'label', e.target.value)}
                         className={inp} placeholder="Field label" />
                       <select value={field.type} onChange={e => updateField(i, 'type', e.target.value)} className={inp}>

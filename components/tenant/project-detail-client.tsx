@@ -517,7 +517,7 @@ export default function ProjectDetailClient({
           <p className="text-sm text-muted-foreground">No tasks linked to this project.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className="border-b border-border">
                   <th className="text-left py-2 px-3 text-xs font-medium text-muted-foreground">Title</th>

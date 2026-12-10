@@ -184,7 +184,7 @@ export default function ConversionFunnelPage() {
               <h2 className="font-semibold">Stage details</h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-sm min-w-[640px]">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground border-b border-border">
                     <th className="px-4 py-2 font-medium">Stage</th>

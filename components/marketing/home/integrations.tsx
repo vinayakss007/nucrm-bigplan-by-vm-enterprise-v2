@@ -43,7 +43,7 @@ export function HomeIntegrations() {
                 className="pointer-events-none absolute inset-0 -z-10 rounded-[32px] bg-gradient-to-br from-blue-600/22 to-cyan-500/12 blur-3xl"
                 aria-hidden
               />
-              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                 {builtIn.map((c) => (
                   <div
                     key={c.name}

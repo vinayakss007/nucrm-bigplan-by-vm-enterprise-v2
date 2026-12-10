@@ -201,7 +201,7 @@ export default function SequencesPage() {
                 {form.steps.map((step, i) => (
                   <div key={i} className="flex gap-3 items-start">
                     <div className="w-7 h-7 rounded-full bg-violet-100 dark:bg-violet-950/40 text-violet-600 text-xs font-bold flex items-center justify-center shrink-0 mt-2">{i+1}</div>
-                    <div className="flex-1 grid grid-cols-3 gap-2">
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
                         <label className="block text-[10px] font-medium text-muted-foreground mb-1">Wait (days)</label>
                         <input type="number" min="0" value={step.delay_days} onChange={e => updateStep(i, 'delay_days', parseInt(e.target.value)||0)} className={inp} />

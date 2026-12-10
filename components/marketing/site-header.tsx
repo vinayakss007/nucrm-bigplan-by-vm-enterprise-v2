@@ -249,10 +249,10 @@ export function SiteHeader() {
         aria-hidden={!mobile}
         inert={!mobile}
         className={`overflow-hidden border-t border-white/[0.07] transition-[max-height] duration-400 lg:hidden ${
-          mobile ? 'max-h-[calc(100vh-64px)]' : 'max-h-0'
+          mobile ? 'max-h-[calc(100dvh-64px)]' : 'max-h-0'
         }`}
       >
-        <div className="max-h-[calc(100vh-64px)] overflow-y-auto px-5 pb-8 pt-4">
+        <div className="max-h-[calc(100dvh-64px)] overflow-y-auto px-5 pb-8 pt-4">
           {NAV.map((group) => {
             const hasMenu = Boolean(group.columns?.length);
             const on = mobileGroup === group.label;
