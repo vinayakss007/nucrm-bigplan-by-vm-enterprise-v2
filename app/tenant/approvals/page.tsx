@@ -243,7 +243,7 @@ export default function ApprovalsPage() {
       {/* Cards */}
       <div className="space-y-3">
         {loading && !data && (
-          <div className="rounded-xl border border-border bg-card p-12 text-center text-muted-foreground">
+          <div className="rounded-xl border border-border bg-card p-6 sm:p-12 text-center text-muted-foreground">
             <Loader2 className="w-5 h-5 mx-auto mb-2 animate-spin" />Loading…
           </div>
         )}
@@ -252,7 +252,7 @@ export default function ApprovalsPage() {
             all — so the outage card above is what the operator sees, never this. A kept-but-
             stale empty queue does say it, with the caveat over it. */}
         {!loading && data && data.rows.length === 0 && (
-          <div className="rounded-xl border border-border bg-card p-12 text-center text-muted-foreground">
+          <div className="rounded-xl border border-border bg-card p-6 sm:p-12 text-center text-muted-foreground">
             <ShieldCheck className="w-8 h-8 mx-auto mb-3 text-muted-foreground/40" />
             <p className="text-sm font-medium">No {filter === 'all' ? '' : filter} approval requests.</p>
             <p className="text-xs mt-1">Approval rules trigger requests automatically when a sensitive change happens.</p>

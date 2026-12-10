@@ -167,7 +167,7 @@ export default function AtRiskRulesPage() {
           {/* #2872: only an answered-empty read may say there are none. A last read that came
               back empty still says it, beside the caveat above; a refusal says it nowhere. */}
           {!failed && rules.length === 0 && !editing && (
-            <div className="p-12 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center text-center bg-muted/30">
+            <div className="p-6 sm:p-12 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center text-center bg-muted/30">
               <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-4">
                 <AlertTriangle className="w-6 h-6 text-muted-foreground" />
               </div>

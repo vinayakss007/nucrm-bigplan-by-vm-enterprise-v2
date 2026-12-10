@@ -162,7 +162,7 @@ export default function SettingsIndex() {
 
       {/* Empty state */}
       {q && totalMatches === 0 && (
-        <div className="rounded-xl border border-dashed border-border p-10 text-center">
+        <div className="rounded-xl border border-dashed border-border p-6 sm:p-10 text-center">
           <Search className="w-5 h-5 text-muted-foreground/40 mx-auto mb-2" />
           <p className="text-sm text-muted-foreground">No settings match "{query}"</p>
         </div>
