@@ -84,7 +84,7 @@ export default function LeadCaptureForm({
 
   if (success) {
     return (
-      <div className="max-w-md mx-auto p-8 rounded-2xl border border-emerald-500/20 bg-emerald-500/5">
+      <div role="status" className="max-w-md mx-auto p-8 rounded-2xl border border-emerald-500/20 bg-emerald-500/5">
         <div className="flex flex-col items-center text-center">
           <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center mb-4">
             <CheckCircle className="w-8 h-8 text-emerald-500" />
@@ -229,7 +229,7 @@ export default function LeadCaptureForm({
 
         {/* Error Message */}
         {error && (
-          <div className="flex items-center gap-2 text-sm text-red-500 bg-red-500/5 p-3 rounded-lg">
+          <div role="alert" className="flex items-center gap-2 text-sm text-red-500 bg-red-500/5 p-3 rounded-lg">
             <AlertCircle className="w-4 h-4 shrink-0" />
             {error}
           </div>
