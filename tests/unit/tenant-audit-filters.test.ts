@@ -17,6 +17,8 @@
  * [count] then [logs] then [fieldChanges].
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { SQL } from 'drizzle-orm';
 
 vi.mock('@/lib/db/request-connection', () => ({
   withPinnedConnection: <T>(fn: () => Promise<T>): Promise<T> => fn(),
@@ -60,18 +62,11 @@ vi.mock('@/lib/auth/middleware', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => {}) }));
 
-/** Collect all bound string params from a Drizzle condition tree. */
-function collectStrings(node: unknown, out: string[] = [], depth = 0): string[] {
-  if (depth > 16 || node === null || typeof node !== 'object') {
-    if (typeof node === 'string') out.push(node);
-    return out;
-  }
-  if (Array.isArray(node)) {
-    for (const n of node) collectStrings(n, out, depth + 1);
-    return out;
-  }
-  for (const v of Object.values(node as Record<string, unknown>)) collectStrings(v, out, depth + 1);
-  return out;
+/** Collect all bound string params from a rendered Drizzle condition. */
+function collectStrings(node: unknown): string[] {
+  if (!node || typeof node !== 'object') return [];
+  const params = new PgDialect().sqlToQuery(node as SQL).params;
+  return params.filter((param): param is string => typeof param === 'string');
 }
 
 async function callAudit(qs: string) {

@@ -511,11 +511,20 @@ const whatsappWebhookWorker = new Worker(
 const webhookWorker = new Worker(
   'webhooks',
   async (job) => {
-    const { url, payload, headers, webhookId: _webhookId, deliveryId, tenantId } = job.data;
+    const { url, payload, headers, webhookId: _webhookId, deliveryId, webhookQueueId, serializedPayload, tenantId } = job.data;
     // #1293: redact the URL — webhook targets can carry tokens/keys in the query string.
-    console.log(`[Webhook Worker] Processing job: ${job.id} - Delivering to ${redactUrl(url)}`);
+    console.log(`[Webhook Worker] Processing job: ${job.id} - Delivering to ${redactUrl(url || '')}`);
     
     try {
+      if (webhookQueueId) {
+        if (!tenantId) {
+          throw new Error(`Webhook job ${job.id} carries webhookQueueId ${webhookQueueId} but no tenantId`);
+        }
+        const { processQueuedWebhookDelivery } = await import('@/lib/webhooks/queued-delivery');
+        const delivered = await processQueuedWebhookDelivery(webhookQueueId, tenantId, serializedPayload);
+        return { delivered, webhookQueueId };
+      }
+
       const { processWebhookDelivery } = await import('@/lib/webhooks/delivery');
       
       if (deliveryId) {

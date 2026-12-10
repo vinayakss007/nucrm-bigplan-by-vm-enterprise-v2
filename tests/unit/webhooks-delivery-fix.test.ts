@@ -33,6 +33,7 @@ const mockInsertValues = vi.hoisted(() =>
     returning: vi.fn(() => (Array.isArray(rows) ? rows : [rows]).map((_, i) => ({ id: `delivery-${i + 1}` }))),
   })),
 );
+const mockAddJob = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock('@/drizzle/db', () => ({
   db: {
@@ -95,6 +96,8 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
+vi.mock('@/lib/queue', () => ({ addJob: mockAddJob }));
+
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((...args: unknown[]) => args),
   and: vi.fn((...args: unknown[]) => args),
@@ -132,10 +135,6 @@ function hook(overrides: Record<string, unknown> = {}) {
 
 function okResponse(status = 200) {
   return { ok: true, status, text: vi.fn().mockResolvedValue('') };
-}
-
-function errResponse(status = 500, body = 'Server Error') {
-  return { ok: false, status, text: vi.fn().mockResolvedValue(body) };
 }
 
 describe('webhook delivery fix', () => {
@@ -211,9 +210,10 @@ describe('webhook delivery fix', () => {
       await fireWebhooks('tenant-1', 'deal.won', {});
 
       expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockInsertValues).not.toHaveBeenCalled();
     });
 
-    it('delivers to a hook whose config.events is empty (empty means subscribe-to-all)', async () => {
+    it('enqueues a hook whose config.events is empty (empty means subscribe-to-all)', async () => {
       stubHooks([hook({ config: { url: 'https://example.com/all', events: [] } })]);
       const mockFetch = vi.fn().mockResolvedValue(okResponse());
       vi.stubGlobal('fetch', mockFetch);
@@ -221,10 +221,11 @@ describe('webhook delivery fix', () => {
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'invoice.paid', {});
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://example.com/all',
-        expect.objectContaining({ method: 'POST' }),
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockInsertValues).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.objectContaining({ url: 'https://example.com/all' })]),
       );
+      expect(mockAddJob).toHaveBeenCalledOnce();
     });
   });
 
@@ -268,35 +269,18 @@ describe('webhook delivery fix', () => {
   });
 
   describe('fireWebhooks - delivery status', () => {
-    it("marks the row 'delivered' (not 'success') on a 2xx response", async () => {
+    it('inserts pending rows and leaves delivery status writes to the BullMQ worker', async () => {
       stubHooks([hook()]);
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(okResponse(201)));
 
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'contact.created', {});
 
-      expect(mockTxSet).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'delivered', responseStatus: 201 }),
+      expect(mockInsertValues).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.objectContaining({ status: 'pending', attempt: 0 })]),
       );
-      const statuses = mockTxSet.mock.calls.map((c) => (c[0] as Loose)?.status);
-      expect(statuses).not.toContain('success');
-    });
-
-    it("marks the row 'failed', sets nextRetryAt and failedAt on a non-2xx response", async () => {
-      stubHooks([hook()]);
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(errResponse(503)));
-
-      const { fireWebhooks } = await import('@/lib/webhooks');
-      await fireWebhooks('tenant-1', 'contact.created', {});
-
-      expect(mockTxSet).toHaveBeenCalledWith(
-        expect.objectContaining({
-          status: 'failed',
-          responseStatus: 503,
-          nextRetryAt: expect.any(Date),
-          failedAt: expect.any(Date),
-        }),
-      );
+      expect(mockTxSet).not.toHaveBeenCalled();
+      expect(mockAddJob).toHaveBeenCalledOnce();
     });
   });
 
@@ -305,50 +289,42 @@ describe('webhook delivery fix', () => {
       stubHooks([
         hook({ config: { url: 'https://example.com/hook', events: [], secret: 's3cret' } }),
       ]);
-      const mockFetch = vi.fn().mockResolvedValue(okResponse());
-      vi.stubGlobal('fetch', mockFetch);
 
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'deal.won', { id: 'd-1' });
 
-      const headers = mockFetch.mock.calls[0]![1].headers;
-      expect(headers['X-NuCRM-Signature']).toMatch(/^sha256=[a-f0-9]{64}$/);
+      const inserted = mockInsertValues.mock.calls[0]![0] as Array<{ headers: Record<string, string> }>;
+      expect(inserted[0]!.headers['X-NuCRM-Signature']).toMatch(/^sha256=[a-f0-9]{64}$/);
     });
 
     it('omits X-NuCRM-Signature when no secret is configured', async () => {
       stubHooks([hook()]);
-      const mockFetch = vi.fn().mockResolvedValue(okResponse());
-      vi.stubGlobal('fetch', mockFetch);
 
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'deal.won', {});
 
-      const headers = mockFetch.mock.calls[0]![1].headers;
-      expect(headers['X-NuCRM-Signature']).toBeUndefined();
-      expect(headers['X-NuCRM-Event']).toBe('deal.won');
+      const inserted = mockInsertValues.mock.calls[0]![0] as Array<{ headers: Record<string, string> }>;
+      expect(inserted[0]!.headers['X-NuCRM-Signature']).toBeUndefined();
+      expect(inserted[0]!.headers['X-NuCRM-Event']).toBe('deal.won');
     });
   });
 
   describe('fireWebhooks - resilience', () => {
-    it('one failing hook does not prevent delivery to a second hook', async () => {
+    it('one BullMQ enqueue rejection does not prevent another hook being enqueued', async () => {
       stubHooks([
         hook({ id: 'hook-bad', name: 'Bad', config: { url: 'https://bad.example/hook', events: [] } }),
         hook({ id: 'hook-good', name: 'Good', config: { url: 'https://good.example/hook', events: [] } }),
       ]);
-      const mockFetch = vi
-        .fn()
+      mockAddJob
         .mockRejectedValueOnce(new Error('ECONNREFUSED'))
-        .mockResolvedValueOnce(okResponse());
-      vi.stubGlobal('fetch', mockFetch);
+        .mockResolvedValueOnce(undefined);
 
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'contact.created', {});
 
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect(mockFetch.mock.calls[1]![0]).toBe('https://good.example/hook');
-      expect(mockTxSet).toHaveBeenCalledWith(
-        expect.objectContaining({ status: 'delivered' }),
-      );
+      expect(mockAddJob).toHaveBeenCalledTimes(2);
+      expect(mockInsertValues).toHaveBeenCalledOnce();
+      expect(mockAddJob.mock.calls.map((call) => call[1].webhookQueueId)).toEqual(['delivery-1', 'delivery-2']);
     });
   });
 

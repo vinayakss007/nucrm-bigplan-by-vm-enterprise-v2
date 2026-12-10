@@ -79,9 +79,10 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`,
  * which the walk reaches because `lib/webhooks` is a pinned target; 122 after
  * #3409 added `app/api/cron/reconcile-counters/route.ts`, whose cross-tenant
- * count runs inside `withSecurityContext`; 125 after #4095's portal logout route.
+ * count runs inside `withSecurityContext`; 125 after #4095's portal logout route;
+ * 128 after #4060 added `lib/webhooks/queued-delivery.ts`, imported by `worker.ts`.
  */
-export const MIN_SCANNED_FILES = 127;
+export const MIN_SCANNED_FILES = 128;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this
@@ -958,10 +959,10 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
 export const LIB_IMPORT_DEFERRAL: ScopeDeferral = {
   dir: 'lib',
   deferredTo: '#3312',
-  why: '#3312 ask 1: 200 tenant-keyed reads across 38 lib/ files are reachable from anonymous '
+  why: '#3312 ask 1: 197 tenant-keyed reads across 38 lib/ files are reachable from anonymous '
     + 'routes through imports the old guard never followed. They are newly VISIBLE debt, deferred '
     + 'to #3312 for binding (or a per-file decision); the count is a ceiling that may only shrink.',
-  maxFindings: 200,
+  maxFindings: 197,
 };
 
 /** Floors for the import-following walk, re-pinned when #3312 widened the scope. */

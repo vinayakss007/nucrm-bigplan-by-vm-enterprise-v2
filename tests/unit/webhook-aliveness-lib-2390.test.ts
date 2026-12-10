@@ -40,6 +40,7 @@ const h = vi.hoisted(() => ({
   selectRows: [] as unknown[],
   updateRows: [] as unknown[],
   sent: [] as string[],
+  enqueued: [] as unknown[][],
 }));
 
 const dialect = new PgDialect();
@@ -88,6 +89,13 @@ vi.mock('@/drizzle/db', () => {
   return { db };
 });
 
+vi.mock('@/lib/queue', () => ({
+  addJob: (...args: unknown[]) => {
+    h.enqueued.push(args);
+    return Promise.resolve();
+  },
+}));
+
 vi.mock('@/lib/security/ssrf', () => ({
   SsrfBlockedError: class SsrfBlockedError extends Error { reason = 'test'; },
   safeFetch: (url: string) => {
@@ -116,6 +124,7 @@ beforeEach(() => {
   h.selectRows = [];
   h.updateRows = [];
   h.sent = [];
+  h.enqueued = [];
 });
 
 /** The first recorded statement against `table`, of the given kind. */
@@ -139,20 +148,24 @@ describe('fireWebhooks (#2390)', () => {
     expect(sql).toMatch(/"?is_active"?\s*=/i);
   });
 
-  it('still delivers to a live integration (the filter is not a blanket no-op)', async () => {
+  it('still enqueues a live integration (the filter is not a blanket no-op)', async () => {
     h.selectRows = [hookRow];
     // The enqueue INSERT must hand back the row, or fireWebhooks skips the
     // delivery for a reason that has nothing to do with the predicate here.
     h.updateRows = [{ id: 'delivery-1', attempt: 0 }];
     const { fireWebhooks } = await import('@/lib/webhooks');
     await fireWebhooks(TENANT, 'contact.created', { id: '1' });
-    expect(h.sent).toEqual(['https://customer.example/hook']);
+    expect(h.enqueued).toHaveLength(1);
+    expect(h.enqueued[0]![0]).toBe('webhooks');
+    expect(h.enqueued[0]![1]).toMatchObject({ webhookQueueId: 'delivery-1', tenantId: TENANT });
+    expect(h.sent).toEqual([]);
   });
 
-  it('sends nothing when the selection comes back empty', async () => {
+  it('enqueues nothing when the selection comes back empty', async () => {
     h.selectRows = [];
     const { fireWebhooks } = await import('@/lib/webhooks');
     await fireWebhooks(TENANT, 'contact.created', { id: '1' });
+    expect(h.enqueued).toEqual([]);
     expect(h.sent).toEqual([]);
   });
 });

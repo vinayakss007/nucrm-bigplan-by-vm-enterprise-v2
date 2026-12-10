@@ -134,6 +134,8 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: mockLoggerWarn, error: mockLoggerError, info: vi.fn() },
 }));
 
+vi.mock('@/lib/queue', () => ({ addJob: vi.fn(async () => undefined) }));
+
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((...args: unknown[]) => args),
   and: vi.fn((...args: unknown[]) => args),
@@ -323,12 +325,10 @@ describe('Webhook Retry Fixes', () => {
   });
 
   describe('Initial failure sets attempt=1', () => {
-    it('fireWebhooks sets attempt=1 on non-2xx initial response', async () => {
-      // This tests the logic path: when initial delivery gets a non-2xx,
-      // the webhook queue entry should have attempt=1 (not remain at 0)
+    it('fireWebhooks inserts pending attempt=0; worker sets attempt=1 on non-2xx', async () => {
       const { db } = await import('@/drizzle/db');
+      const inserted: Record<string, unknown>[] = [];
 
-      // Mock the select to return a hook with valid config
       vi.mocked(db.select).mockReturnValueOnce({
         from: vi.fn(() => ({
           where: vi.fn(() => [{
@@ -342,44 +342,17 @@ describe('Webhook Retry Fixes', () => {
         })),
       } as never);
 
-      // Mock insert to return a delivery record
       vi.mocked(db.insert).mockReturnValueOnce({
-        values: vi.fn(() => ({
-          returning: vi.fn(() => [{ id: 'delivery-123' }]),
-        })),
+        values: vi.fn((rows: unknown) => {
+          inserted.push(...(rows as Record<string, unknown>[]));
+          return { returning: vi.fn(() => [{ id: 'delivery-123' }]) };
+        }),
       } as never);
-
-      // Mock fetch to return 500
-      mockFetch.mockImplementationOnce(async () => ({
-        ok: false,
-        status: 500,
-        statusText: 'Internal Server Error',
-        text: async () => 'Server Error',
-      }));
-
-      // Mock transaction to capture the set() call
-      const capturedSets: Record<string, unknown>[] = [];
-      vi.mocked(db.transaction).mockImplementationOnce(async (fn) => {
-        const tx = {
-          update: vi.fn(() => ({
-            set: vi.fn((data: Record<string, unknown>) => {
-              capturedSets.push(data);
-              return { where: vi.fn() };
-            }),
-          })),
-        };
-        await fn(tx as never);
-      });
 
       const { fireWebhooks } = await import('@/lib/webhooks');
       await fireWebhooks('tenant-1', 'contact.created', { id: '1' });
 
-      // The first transaction set() is for the failed webhook queue entry
-      expect(capturedSets.length).toBeGreaterThanOrEqual(1);
-      const webhookUpdate = capturedSets[0];
-      expect(webhookUpdate).toBeDefined();
-      expect(webhookUpdate!.attempt).toBe(1);
-      expect(webhookUpdate!.status).toBe('failed');
+      expect(inserted[0]).toMatchObject({ attempt: 0, status: 'pending' });
     });
   });
 });

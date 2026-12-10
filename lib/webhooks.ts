@@ -9,6 +9,7 @@ import { integrations } from '@/drizzle/schema';
 import { webhookQueue } from '@/drizzle/schema/support';
 import { eq, and, lte, asc, isNull, sql } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
+import { addJob } from '@/lib/queue';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 
 /**
@@ -110,8 +111,10 @@ export async function fireWebhooks(
 
     if (targets.length === 0) return;
 
-    // One INSERT for the whole fan-out instead of one round trip per hook (#4060).
-    let deliveries: { id: string; attempt?: number }[] = [];
+    // One INSERT for the whole fan-out. The existing BullMQ `webhooks` worker
+    // owns HTTP delivery, status writes and bounded concurrency; requests only
+    // enqueue one independent job per persisted delivery (#4060).
+    let deliveries: { id: string }[] = [];
     try {
       deliveries = await db.insert(webhookQueue).values(targets.map((target) => ({
         tenantId,
@@ -122,7 +125,7 @@ export async function fireWebhooks(
         payload: payloadObj,
         status: 'pending',
         attempt: 0,
-      }))).returning();
+      }))).returning({ id: webhookQueue.id });
     } catch (insertErr: unknown) {
       logger.error('[webhooks] failed to enqueue delivery batch', {
         hookId: targets[0]?.hook.id,
@@ -136,71 +139,44 @@ export async function fireWebhooks(
       return;
     }
 
-    // Deliveries are independent; run them in bounded batches so one slow
-    // endpoint cannot serialize the whole fan-out or exhaust sockets (#4060).
-    for (let i = 0; i < deliveries.length; i += MAX_CONCURRENCY) {
-      const batch = deliveries.slice(i, i + MAX_CONCURRENCY);
-      await Promise.allSettled(batch.map(async (delivery, offset) => {
-        const target = targets[i + offset];
-        if (!delivery || !target) return;
-        const { hook, url, headers } = target;
+    const enqueueResults = await Promise.allSettled(deliveries.map(async (delivery) => {
+      await addJob('webhooks', {
+        webhookQueueId: delivery.id,
+        tenantId,
+        // `X-NuCRM-Signature` was generated over these exact bytes.
+        serializedPayload: payload,
+      }, { attempts: 1 });
+      return delivery.id;
+    }));
 
-        try {
-          let res: Response;
-          try {
-            res = await safeFetch(url, {
-              method: 'POST',
-              headers,
-              body: payload,
-              signal: AbortSignal.timeout(10_000)
-            });
-          } catch (err: unknown) {
-            if (err instanceof SsrfBlockedError) {
-              await db.update(webhookQueue)
-                .set({
-                  status: 'dead_letter',
-                  errorMessage: `Blocked by SSRF protection: ${err.reason}`,
-                  nextRetryAt: null,
-                })
-                .where(eq(webhookQueue.id, delivery.id))
-                .catch((e) => console.warn('[Webhook] Failed to record blocked delivery', e));
-              logger.warn(`[webhook] ${hook.name} delivery error: blocked by SSRF protection: ${err.reason}`);
-              return;
-            }
-            throw err;
-          }
+    const rejected = enqueueResults.flatMap((result, index) => result.status === 'rejected'
+      ? [{ id: deliveries[index]?.id, reason: result.reason as unknown }]
+      : []);
+    if (rejected.length === 0) return;
 
-          await db.transaction(async (tx) => {
-            if (res.ok) {
-              await tx.update(webhookQueue)
-                .set({ status: 'delivered', responseStatus: res.status, deliveredAt: new Date() })
-                .where(eq(webhookQueue.id, delivery.id));
-            } else {
-              const responseBody = await res.text().catch(() => '');
-              const nextAttempt = (delivery.attempt ?? 0) + 1;
-              await tx.update(webhookQueue)
-                .set({
-                  status: 'failed',
-                  responseStatus: res.status,
-                  responseBody: responseBody.slice(0, 1000),
-                  attempt: nextAttempt,
-                  failedAt: new Date(),
-                  nextRetryAt: new Date(Date.now() + getRetryDelay(nextAttempt)),
-                })
-                .where(eq(webhookQueue.id, delivery.id));
-            }
+    logger.error('[webhooks] failed to enqueue delivery jobs', {
+      event,
+      count: rejected.length,
+      error: rejected[0]?.reason instanceof Error ? rejected[0].reason.message : String(rejected[0]?.reason),
+    });
 
-            await tx.update(integrations)
-              .set({ lastUsedAt: new Date() })
-              .where(eq(integrations.id, hook.id));
-          }).catch((e) => console.warn('[Webhook] Failed to update delivery + integration timestamp', e));
-        } catch (err: unknown) {
-          logger.warn(`[webhook] ${hook.name} delivery error: ${err instanceof Error ? err.message : String(err)}`);
-        }
-      }));
-    }
- 
- 
+    // A persisted row must not remain silently `pending` when Redis rejected
+    // its job. Schedule it onto the existing DB retry sweep instead.
+    const retryAt = new Date(Date.now() + getRetryDelay(1));
+    await Promise.allSettled(rejected.map(async ({ id, reason }) => {
+      if (!id) return;
+      await db.update(webhookQueue)
+        .set({
+          status: 'failed',
+          attempt: 1,
+          errorMessage: `Failed to enqueue delivery: ${reason instanceof Error ? reason.message : String(reason)}`,
+          failedAt: new Date(),
+          nextRetryAt: retryAt,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(webhookQueue.id, id), eq(webhookQueue.tenantId, tenantId)));
+    }));
+
   } catch (err: unknown) {
     logger.error(`[webhooks] ${err instanceof Error ? err.message : String(err)}`);
   }
