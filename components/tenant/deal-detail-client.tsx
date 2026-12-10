@@ -304,8 +304,8 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
         />
       )}
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-4 min-w-0">
           <Link href="/tenant/deals" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
             <ArrowLeft className="w-5 h-5" />
           </Link>
@@ -313,7 +313,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
             <DollarSign className="w-7 h-7" />
           </div>
           <div>
-            <h1 className="text-xl font-bold">{deal.title}</h1>
+            <h1 className="text-xl font-bold break-words min-w-0">{deal.title}</h1>
             <div className="flex items-center gap-2 mt-1">
               <Badge className={cn('text-xs font-semibold', stageColor)}>
                 <div className={cn('w-1.5 h-1.5 rounded-full mr-1.5', stageDot)} />
@@ -380,13 +380,13 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-border">
+      <div className="flex gap-1 border-b border-border overflow-x-auto">
         {(['overview', 'tasks', 'activities', 'related', 'timeline', 'forecast', 'documents'] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              'px-4 py-2 text-sm font-medium border-b-2 transition-colors capitalize',
+              'px-4 py-2 text-sm font-medium border-b-2 transition-colors capitalize shrink-0 whitespace-nowrap',
               activeTab === tab
                 ? 'border-violet-500 text-violet-600'
                 : 'border-transparent text-muted-foreground hover:text-foreground'

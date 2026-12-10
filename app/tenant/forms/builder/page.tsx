@@ -300,11 +300,11 @@ function FormBuilderInner() {
           {activeTab === 'preview' && (
             <div className="max-w-md mx-auto">
               <div className="bg-card border border-border rounded-3xl shadow-2xl overflow-hidden">
-                <div className="p-8 border-b border-border bg-gradient-to-br from-violet-50/50 to-transparent">
+                <div className="p-4 sm:p-8 border-b border-border bg-gradient-to-br from-violet-50/50 to-transparent">
                   <h2 className="text-2xl font-bold text-center">{name}</h2>
                   <p className="text-sm text-muted-foreground text-center mt-2">Fill out the form below</p>
                 </div>
-                <div className="p-8 space-y-4">
+                <div className="p-4 sm:p-8 space-y-4">
                   {fields.map((field) => (
                     <div key={field.id}>
                       <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
