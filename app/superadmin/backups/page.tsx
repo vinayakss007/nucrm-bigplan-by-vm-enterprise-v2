@@ -233,7 +233,7 @@ export default function SuperAdminBackups() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-900 p-1 rounded-lg w-fit">
+      <div className="flex gap-1 bg-gray-900 p-1 rounded-lg w-fit max-w-full overflow-x-auto">
         {[
           { id: 'schedules' as const, label: 'Schedules', icon: <Calendar className="w-4 h-4" /> },
           { id: 'history' as const, label: 'Backup History', icon: <Clock className="w-4 h-4" /> },
@@ -242,7 +242,7 @@ export default function SuperAdminBackups() {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors ${
+            className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors shrink-0 whitespace-nowrap ${
               activeTab === tab.id
                 ? 'bg-blue-600 text-white'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800'

@@ -185,12 +185,12 @@ export default function TenantCustomFields() {
       </div>
 
       {/* Entity Type Tabs */}
-      <div className="flex gap-1 bg-gray-900 p-1 rounded-lg w-fit">
+      <div className="flex gap-1 bg-gray-900 p-1 rounded-lg w-fit max-w-full overflow-x-auto">
         {ENTITY_TYPES.map(et => (
           <button
             key={et.value}
             onClick={() => setEntityType(et.value)}
-            className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors ${
+            className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors shrink-0 whitespace-nowrap ${
               entityType === et.value
                 ? 'bg-cyan-600 text-white'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800'
