@@ -42,7 +42,9 @@ grep -rln "<changed-module-name>" tests/unit | xargs npx vitest run  # + your te
 npx eslint <changed files> && wc -l <changed files>
 ```
 
-Only then: `git push` + `gh pr create`. Never merge your own PR (AGENTS.md).
+Only then: `git push` + `gh pr create`, then enable squash auto-merge
+(`gh pr merge <n> --auto --squash`, #4464) — GitHub merges it itself only when
+every required check is green. Never merge by hand, never merge red (AGENTS.md).
 
 `npm run premerge` (`scripts/pre-merge-check.sh`) is that discipline as seven steps, and it
 stops at the first non-zero status. It did not used to: every step was piped into

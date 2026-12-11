@@ -168,7 +168,7 @@ export default function TenantDetailPage() {
             <Building2 className="w-5 h-5 text-violet-500" />
             {tenant.name}
           </h1>
-          {tenant.slug && <p className="text-sm text-muted-foreground">Slug: {tenant.slug}</p>}
+          {tenant.slug && <p className="text-sm text-muted-foreground break-words">Slug: {tenant.slug}</p>}
         </div>
         <div className="flex gap-2 shrink-0">
           <Link
