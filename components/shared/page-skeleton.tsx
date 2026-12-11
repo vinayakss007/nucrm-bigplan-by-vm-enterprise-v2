@@ -67,7 +67,7 @@ export function ListSkeleton({ rows = 8 }: { rows?: number }) {
 export function CenteredSkeleton() {
   return (
     <div
-      className="min-h-screen flex items-center justify-center p-4 animate-pulse"
+      className="min-h-dvh flex items-center justify-center p-4 animate-pulse"
       aria-hidden="true"
     >
       <div className="w-full max-w-sm space-y-4">

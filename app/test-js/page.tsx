@@ -17,7 +17,7 @@ export default function TestPage() {
   
   if (process.env.NODE_ENV !== 'development') {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex items-center justify-center min-h-dvh">
         <p className="text-sm text-muted-foreground">This page is only available in development.</p>
       </div>
     );
