@@ -21,7 +21,9 @@ describe('0152 tenant update scope', () => {
     expect(MIGRATION).toContain('OLD.id::text IS DISTINCT FROM active_tenant');
     expect(MIGRATION).toContain('NEW.id::text IS DISTINCT FROM active_tenant');
     expect(MIGRATION).toContain("lower(NULLIF(current_setting('app.current_tenant', true), ''))");
-    expect(MIGRATION).toContain("current_setting('app.current_user', true) = ''");
+    // A never-set GUC reads NULL, not '' — the no-actor gate must cover both
+    // spellings, or bare (non-app-pool) connections raise on every UPDATE.
+    expect(MIGRATION).toContain("NULLIF(current_setting('app.current_user', true), '') IS NULL");
     expect(MIGRATION).toContain("ERRCODE = '42501'");
   });
 

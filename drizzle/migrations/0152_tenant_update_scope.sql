@@ -31,8 +31,13 @@ BEGIN
   END IF;
 
   -- With no authenticated actor RLS refuses the write. Leave that refusal to
-  -- RLS rather than adding a second, differently-shaped error.
-  IF current_setting('app.current_user', true) = '' THEN
+  -- RLS rather than adding a second, differently-shaped error. A never-set
+  -- GUC reads NULL here, not '' (only the app pool normalizes unset GUCs to
+  -- '' at checkout) — `= ''` is NULL on a bare connection and would fall
+  -- through to the raise below, which is how this revision broke the
+  -- FORCE-RLS webhook integration suite's admin-pool updates. NULLIF covers
+  -- both spellings of "no actor".
+  IF NULLIF(current_setting('app.current_user', true), '') IS NULL THEN
     RETURN NEW;
   END IF;
 
