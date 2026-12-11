@@ -68,7 +68,7 @@ export function ContactForm({ tenantId }: { tenantId: string }) {
 
   if (state === 'done') {
     return (
-      <div className="mk-card flex flex-col items-center justify-center p-10 text-center">
+      <div className="mk-card flex flex-col items-center justify-center p-6 sm:p-10 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-500/12">
           <Icon name="Check" className="h-7 w-7 text-emerald-400" strokeWidth={2.4} />
         </span>

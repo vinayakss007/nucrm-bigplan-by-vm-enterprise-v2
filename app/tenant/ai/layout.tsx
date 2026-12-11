@@ -47,7 +47,7 @@ export default function AILayout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-3 lg:gap-6 -m-4 sm:-m-6 p-4 sm:p-6 min-h-[calc(100vh-3.5rem)]">
+    <div className="flex flex-col lg:flex-row gap-3 lg:gap-6 -m-4 sm:-m-6 p-4 sm:p-6 min-h-[calc(100dvh-3.5rem)]">
       {/* Mobile/tablet: horizontal scroll pills */}
       <nav className="lg:hidden -mx-1 px-1 overflow-x-auto scrollbar-thin">
         <div className="flex gap-1.5 pb-2 min-w-max">
@@ -74,7 +74,7 @@ export default function AILayout({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* Desktop: side-rail */}
-      <aside className="hidden lg:block w-60 shrink-0 lg:sticky lg:top-0 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto scrollbar-thin">
+      <aside className="hidden lg:block w-60 shrink-0 lg:sticky lg:top-0 lg:h-[calc(100dvh-3.5rem)] lg:overflow-y-auto scrollbar-thin">
         <div className="lg:pr-3 lg:py-2 space-y-3">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-sm font-bold flex items-center gap-1.5">

@@ -55,7 +55,7 @@ export default function SettingsNav() {
   const totalMatches = filteredGroups.reduce((s, g) => s + g.items.length, 0);
 
   return (
-    <aside className="hidden lg:block w-64 shrink-0 lg:sticky lg:top-0 lg:h-[calc(100vh-3.5rem)] lg:overflow-y-auto scrollbar-thin">
+    <aside className="hidden lg:block w-64 shrink-0 lg:sticky lg:top-0 lg:h-[calc(100dvh-3.5rem)] lg:overflow-y-auto scrollbar-thin">
       <div className="lg:pr-3 lg:py-2 space-y-3">
         {/* Header + filter */}
         <div className="space-y-2">
