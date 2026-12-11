@@ -27,6 +27,7 @@ import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import ContactDetailClient from '@/components/tenant/contact-detail-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 import { getActivityTimeline } from '@/lib/activity/timeline';
 import RecordAiActions from '@/components/tenant/ai/record-ai-actions';
 
@@ -38,8 +39,10 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   let followUpsFailed = false;
   let ticketsFailed = false;
   let billingFailed = false;
-  const [contactResult, activities, deals, tasks, companies, teamMembers, billingData, callLogsList, ticketsList, followUpsList] = await Promise.all([
-    db.select({
+  // #4055: thunks on worker clients — a bare Promise.all here serialized on
+  // the one pinned connection (10 round trips one-at-a-time).
+  const [contactResult, activities, deals, tasks, companies, teamMembers, billingData, callLogsList, ticketsList, followUpsList] = await runParallelReads([
+    () => db.select({
       contact: contactsTable,
       company_name: companiesTable.name,
       assigned_name: usersTable.fullName,
@@ -59,9 +62,9 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     // #1820: unified activity timeline — merges activities + calls + notes for
     // this contact into one chronological feed (previously the Activity tab
     // read only the `activities` table; calls were shown in a separate tab).
-    getActivityTimeline('contact', contactId, ctx.tenantId, 100),
+    () => getActivityTimeline('contact', contactId, ctx.tenantId, 100),
 
-    db.select({
+    () => db.select({
       id: dealsTable.id,
       title: dealsTable.title,
       stage: dealStages.name,
@@ -79,7 +82,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     ))
     .orderBy(desc(dealsTable.createdAt)),
 
-    db.select({
+    () => db.select({
       id: tasksTable.id,
       title: tasksTable.title,
       description: tasksTable.description,
@@ -99,7 +102,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     ))
     .orderBy(tasksTable.completed, tasksTable.dueDate),
 
-    db.select({
+    () => db.select({
       id: companiesTable.id,
       name: companiesTable.name
     })
@@ -110,7 +113,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     ))
     .orderBy(companiesTable.name),
 
-    db.select({
+    () => db.select({
       user_id: tenantMembersTable.userId,
       full_name: usersTable.fullName
     })
@@ -121,7 +124,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
       eq(tenantMembersTable.status, 'active')
     )),
 
-    (async () => {
+    async () => {
       const safe = async <T,>(p: Promise<T>, fallback: T): Promise<T> => p.catch(() => { billingFailed = true; return fallback; });
       // #2291: this block queries the tables directly (not via the fixed
       // /api/tenant/{orders,contracts} list routes), so each read needs its
@@ -134,9 +137,9 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         safe(db.select().from(serviceSubscriptions).where(and(eq(serviceSubscriptions.contactId, contactId), eq(serviceSubscriptions.tenantId, ctx.tenantId), isNull(serviceSubscriptions.deletedAt))).orderBy(desc(serviceSubscriptions.createdAt)).limit(50), []),
         safe(db.select().from(quotes).where(and(eq(quotes.contactId, contactId), eq(quotes.tenantId, ctx.tenantId), isNull(quotes.deletedAt))).orderBy(desc(quotes.createdAt)).limit(50), []),
       ]);
-    })(),
+    },
 
-    db.select({
+    () => db.select({
       id: callLogs.id,
       contactId: callLogs.contactId,
       direction: callLogs.direction,
@@ -155,7 +158,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
     // #1814: the customer's support tickets — surfaced as a Contact-360 tab so
     // support history is no longer siloed away in the Tickets section. Wrapped
     // in a fallback so a failure here never breaks the contact page.
-    db.select({
+    () => db.select({
       id: supportTickets.id,
       subject: supportTickets.subject,
       status: supportTickets.status,
@@ -175,7 +178,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
 
     // #1814: the contact's follow-ups (FK already existed but was never shown
     // on the record). Pending/overdue first so the "what's next" is obvious.
-    db.select({
+    () => db.select({
       id: followUps.id,
       title: followUps.title,
       description: followUps.description,

@@ -10,6 +10,7 @@ import { eq, and, isNull, asc, sql } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import TeamsClient from '@/components/tenant/settings/teams-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 // Manage sub-teams (Sales, Marketing, Support) — distinct from settings/team,
 // which manages the whole workforce and invitations. See docs/workflow-gaps.md
@@ -25,8 +26,8 @@ export default async function TeamsPage() {
   if (!ctx) redirect('/auth/login');
   if (!ctx.isAdmin) redirect('/tenant/dashboard');
 
-  const [teamRows, memberRows, workforce] = await Promise.all([
-    db.select({
+  const [teamRows, memberRows, workforce] = await runParallelReads([
+    () => db.select({
       id: teams.id,
       name: teams.name,
       description: teams.description,
@@ -41,7 +42,7 @@ export default async function TeamsPage() {
       .where(and(eq(teams.tenantId, ctx.tenantId), isNull(teams.deletedAt)))
       .orderBy(asc(teams.name)),
 
-    db.select({
+    () => db.select({
       teamId: teamMembers.teamId,
       userId: teamMembers.userId,
       role: teamMembers.role,
@@ -52,7 +53,7 @@ export default async function TeamsPage() {
       .leftJoin(users, eq(users.id, teamMembers.userId))
       .where(and(eq(teamMembers.tenantId, ctx.tenantId), isNull(teamMembers.deletedAt))),
 
-    db.select({
+    () => db.select({
       userId: tenantMembers.userId,
       name: users.fullName,
       email: users.email,

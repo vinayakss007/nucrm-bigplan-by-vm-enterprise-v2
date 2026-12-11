@@ -10,6 +10,7 @@ import { eq, and, isNull, desc } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import ProjectDetailClient from '@/components/tenant/project-detail-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -45,8 +46,8 @@ export default async function ProjectDetailPage({ params }: PageProps) {
 
   if (!project) notFound();
 
-  const [projectMilestones, linkedTasks, teamMembers, tenantTasks] = await Promise.all([
-    db.select({
+  const [projectMilestones, linkedTasks, teamMembers, tenantTasks] = await runParallelReads([
+    () => db.select({
       id: milestones.id,
       title: milestones.title,
       dueDate: milestones.dueDate,
@@ -59,7 +60,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
       eq(milestones.tenantId, ctx.tenantId),
     )),
 
-    db.select({
+    () => db.select({
       id: tasks.id,
       title: tasks.title,
       status: tasks.status,
@@ -75,7 +76,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
       eq(projectTasks.tenantId, ctx.tenantId),
     )),
 
-    db
+    () => db
       .select({
         user_id: tenantMembers.userId,
         full_name: users.fullName,
@@ -87,7 +88,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
         eq(tenantMembers.status, 'active'),
       )),
 
-    db.select({
+    () => db.select({
       id: tasks.id,
       title: tasks.title,
       status: tasks.status,
