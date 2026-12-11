@@ -14,6 +14,7 @@ import dynamic from 'next/dynamic';
 import { getUserDefaultView } from '@/lib/user-defaults';
 import { Skeleton } from '@/components/ui/skeleton';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 import type { ContactInput, TeamMemberOpt } from '@/components/tenant/contacts-client';
 
 const ContactsClient = dynamic(() => import('@/components/tenant/contacts-client'));
@@ -72,14 +73,14 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     offset
   });
 
-  const [companiesList, teamMembers, defaultView] = await Promise.all([
-    db.query.companies.findMany({
+  const [companiesList, teamMembers, defaultView] = await runParallelReads([
+    () => db.query.companies.findMany({
       where: and(eq(companies.tenantId, tid), isNull(companies.deletedAt)),
       orderBy: [asc(companies.name)],
       columns: { id: true, name: true },
       limit: DROPDOWN_LIMIT
     }),
-    db
+    () => db
       .select({
         user_id: tenantMembers.userId,
         full_name: users.fullName,
@@ -89,7 +90,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       .innerJoin(users, eq(users.id, tenantMembers.userId))
       .where(and(eq(tenantMembers.tenantId, tid), eq(tenantMembers.status, 'active')))
       .limit(DROPDOWN_LIMIT),
-    getUserDefaultView(tid, ctx.userId),
+    () => getUserDefaultView(tid, ctx.userId),
   ]);
 
   // Map the typed Drizzle rows into the snake_case, JSON-serializable shape the

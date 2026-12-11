@@ -9,6 +9,15 @@ const mockQueryResult = vi.hoisted(() => ({
   rows: [{ count: 1 }],
 }));
 
+// #4055: fireWebhooks/evaluateAutomations pin a fresh client — mock the pool.
+const mockPoolClient = {
+  query: vi.fn(async () => ({ rows: [] })),
+  release: vi.fn(),
+};
+vi.mock('@/lib/db/pool', () => ({
+  getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
+}));
+
 vi.mock('@/drizzle/db', () => ({
   db: {
     select: vi.fn(() => ({

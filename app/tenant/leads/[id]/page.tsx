@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import LeadDetailClient from '@/components/tenant/lead-detail-client';
 import type { Lead, Activity, RelatedContact } from '@/components/tenant/lead-detail-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 import { getActivityTimeline } from '@/lib/activity/timeline';
 
 interface PageProps {
@@ -80,9 +81,9 @@ export default async function LeadDetailPage({ params }: PageProps) {
   // All five are independent once `lead` is resolved — fire together
   // (was 5 serial WAN round-trips).
   let followUpsFailed = false;
-  const [[creator], activities, relatedContacts, teamMembers, followUpsList] = await Promise.all([
+  const [[creator], activities, relatedContacts, teamMembers, followUpsList] = await runParallelReads([
   // Get created_by_name (separate join for multiple user references)
-  db.select({ fullName: users.fullName })
+  () => db.select({ fullName: users.fullName })
     .from(users)
     .where(eq(users.id, lead.created_by as string))
     .limit(1),
@@ -90,10 +91,10 @@ export default async function LeadDetailPage({ params }: PageProps) {
   // #1820: unified activity timeline — merges lead_activities + activities +
   // notes for this lead into one chronological feed (previously the lead page
   // only read lead_activities, so cross-module history was invisible here).
-  getActivityTimeline('lead', id, ctx.tenantId, 100),
+  () => getActivityTimeline('lead', id, ctx.tenantId, 100),
 
   // Get related contacts
-  db.select({
+  () => db.select({
     id: contacts.id,
     first_name: contacts.firstName,
     last_name: contacts.lastName,
@@ -113,7 +114,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
   .limit(5),
 
   // Get team members for assignment
-  db.select({
+  () => db.select({
     user_id: tenantMembers.userId,
     // COALESCE so full_name is a non-null string, matching the client's
     // TeamMemberOpt type (avoids the previous `as any` cast).
@@ -131,7 +132,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
 
   // #1815: the lead's follow-ups (FK already existed but was never surfaced on
   // the record). Wrapped in a fallback so a failure never breaks the page.
-  db.select({
+  () => db.select({
     id: followUps.id,
     title: followUps.title,
     description: followUps.description,

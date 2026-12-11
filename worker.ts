@@ -255,13 +255,16 @@ const bulkEmailWorker = new Worker(
 const automationWorker = new Worker(
   'run-automation',
   async (job) => {
-    const { automationId, contactId, dealId, tenantId, triggerData, eventType } = job.data;
+    const { automationId, contactId, dealId, tenantId, userId, triggerData, eventType } = job.data;
     console.log(`[Automation Worker] Processing job: ${job.id} - Automation ${automationId}`);
     
     try {
       const { evaluateAutomations } = await import('@/lib/automation/engine');
       await evaluateAutomations({
         tenantId,
+        // #4055: preserve the triggering actor (was dropped here, so run rows
+        // recorded triggeredBy=null for queue-dispatched evaluations).
+        userId: userId || undefined,
         event: eventType || 'contact.created',
         data: triggerData || {},
         contactId: contactId || undefined,
