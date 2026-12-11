@@ -163,14 +163,14 @@ export default function TenantDetailPage() {
         <Link href="/superadmin/tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground">
           <ArrowLeft className="w-4 h-4" />
         </Link>
-        <div className="flex-1">
-          <h1 className="text-lg font-bold flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-lg font-bold flex items-center gap-2 break-words min-w-0">
             <Building2 className="w-5 h-5 text-violet-500" />
             {tenant.name}
           </h1>
           {tenant.slug && <p className="text-sm text-muted-foreground">Slug: {tenant.slug}</p>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 shrink-0">
           <Link
             href={`/superadmin/tenants/${tenantId}/roles`}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm hover:bg-accent"
