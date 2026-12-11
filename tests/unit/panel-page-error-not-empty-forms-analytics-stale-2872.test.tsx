@@ -381,6 +381,9 @@ describe('form analytics: source ratchets', () => {
       cwd: process.cwd(), encoding: 'utf8',
     });
     const files = (res.stdout ?? '').trim().split('\n').filter(Boolean);
-    expect(files).toEqual(['tests/unit/panel-page-error-not-empty-forms-analytics-stale-2872.test.tsx']);
+    expect(files).toEqual([
+      'tests/unit/chart-keyboard-values-4393.test.tsx',
+      'tests/unit/panel-page-error-not-empty-forms-analytics-stale-2872.test.tsx',
+    ]);
   });
 });
