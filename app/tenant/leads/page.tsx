@@ -12,6 +12,7 @@ import { getUserDefaultView } from '@/lib/user-defaults';
 import LeadsClient from '@/components/tenant/leads-client-new';
 import { Skeleton } from '@/components/ui/skeleton';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 function LoadingSkeleton() {
   return (
@@ -50,9 +51,9 @@ export default async function LeadsPage() {
     canAssign: can(ctx, 'leads.assign'),
   };
 
-  const [statsRaw, teamMembers, companiesList, sourcesRaw, contactsList] = await Promise.all([
+  const [statsRaw, teamMembers, companiesList, sourcesRaw, contactsList] = await runParallelReads([
     // Get pipeline statistics
-    db
+    () => db
       .select({
         lead_status: leads.leadStatus,
         count: sql<number>`count(*)`,
@@ -64,7 +65,7 @@ export default async function LeadsPage() {
       .groupBy(leads.leadStatus),
 
     // Get team members for assignment
-    db
+    () => db
       .select({
         user_id: tenantMembers.userId,
         full_name: users.fullName,
@@ -77,7 +78,7 @@ export default async function LeadsPage() {
       .orderBy(asc(users.fullName)),
 
     // Get companies for association
-    db.query.companies.findMany({
+    () => db.query.companies.findMany({
       where: and(eq(companies.tenantId, tid), isNull(companies.deletedAt)),
       orderBy: [asc(companies.name)],
       limit: 100,
@@ -90,7 +91,7 @@ export default async function LeadsPage() {
     }))),
 
     // Get lead sources distribution
-    db
+    () => db
       .select({
         lead_source: leads.source,
         count: sql<number>`count(*)`,
@@ -101,7 +102,7 @@ export default async function LeadsPage() {
       .orderBy(desc(sql`count(*)`)),
 
     // Get contacts for linking to leads
-    db
+    () => db
       .select({
         id: contacts.id,
         first_name: contacts.firstName,

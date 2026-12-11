@@ -17,6 +17,7 @@
 
 import { db } from '@/drizzle/db';
 import { sql } from 'drizzle-orm';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 export interface SOC2ReportSection {
   category: string;
@@ -60,13 +61,15 @@ export async function generateSOC2Report(
   const now = new Date();
   const periodStart = new Date(now.getTime() - periodDays * 24 * 60 * 60 * 1000);
 
-  // Run all 5 evaluate functions in parallel (was sequential)
-  const sectionResults = await Promise.all([
-    evaluateSecurityControls(tenantId, periodStart, now),
-    evaluateAvailabilityControls(tenantId, periodStart, now),
-    evaluateIntegrityControls(tenantId, periodStart, now),
-    evaluateConfidentialityControls(tenantId, periodStart, now),
-    evaluatePrivacyControls(tenantId, periodStart, now),
+  // Run all 5 evaluate functions in parallel (was sequential). #4055:
+  // thunks on worker clients — under the pinned request connection a bare
+  // Promise.all serialized the five section reads on one client.
+  const sectionResults = await runParallelReads([
+    () => evaluateSecurityControls(tenantId, periodStart, now),
+    () => evaluateAvailabilityControls(tenantId, periodStart, now),
+    () => evaluateIntegrityControls(tenantId, periodStart, now),
+    () => evaluateConfidentialityControls(tenantId, periodStart, now),
+    () => evaluatePrivacyControls(tenantId, periodStart, now),
   ]);
   const sections = sectionResults;
 

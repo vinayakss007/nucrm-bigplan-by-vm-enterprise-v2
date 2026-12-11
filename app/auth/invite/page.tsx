@@ -87,9 +87,9 @@ function AcceptInviteContent() {
     }
   };
 
-  if (view.state === 'loading') return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div>;
+  if (view.state === 'loading') return <div className="min-h-dvh flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div>;
   if (view.state === 'invalid') return (
-    <div className="min-h-screen flex items-center justify-center p-4">
+    <div className="min-h-dvh flex items-center justify-center p-4">
       <div className="text-center space-y-4">
         <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-950/30 flex items-center justify-center mx-auto"><AlertTriangle className="w-7 h-7 text-red-500" /></div>
         <h2 className="text-xl font-bold">Invitation Invalid</h2>
@@ -103,7 +103,7 @@ function AcceptInviteContent() {
   const inp = "w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-500 placeholder:text-muted-foreground";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {unrefreshed && (
           <div role="alert" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
@@ -156,7 +156,7 @@ function AcceptInviteContent() {
 export default function AcceptInvitePage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div>
+      <div className="min-h-dvh flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div>
     }>
       <AcceptInviteContent />
     </Suspense>

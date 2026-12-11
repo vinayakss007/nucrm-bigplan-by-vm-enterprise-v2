@@ -117,7 +117,7 @@ function LoginInner() {
   const inp = "w-full px-3 py-2.5 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 transition-all";
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="w-12 h-12 rounded-2xl bg-violet-600 flex items-center justify-center text-white text-lg font-bold mx-auto mb-4">N</div>
@@ -191,7 +191,7 @@ function LoginInner() {
 
 export default function PortalLoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>}>
+    <Suspense fallback={<div className="min-h-dvh bg-background flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>}>
       <LoginInner />
     </Suspense>
   );

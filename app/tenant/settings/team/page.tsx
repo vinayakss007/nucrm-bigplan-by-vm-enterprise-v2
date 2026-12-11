@@ -10,6 +10,7 @@ import { eq, and, or, asc, desc, isNull, gt } from 'drizzle-orm';
 import { redirect } from 'next/navigation';
 import TeamSettingsClient from '@/components/tenant/settings/team-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 export default async function TeamPage() {
   return withTenantScope(async () => {
@@ -22,8 +23,8 @@ export default async function TeamPage() {
   if (!ctx) redirect('/auth/login');
   if (!ctx.isAdmin) redirect('/tenant/dashboard');
 
-  const [rawMembers, rawInvitations, roles] = await Promise.all([
-    db.select({
+  const [rawMembers, rawInvitations, roles] = await runParallelReads([
+    () => db.select({
       id: tenantMembers.id,
       user_id: tenantMembers.userId,
       role_slug: tenantMembers.roleSlug,
@@ -45,7 +46,7 @@ export default async function TeamPage() {
     )
     .orderBy(asc(tenantMembers.joinedAt)),
 
-    db.select({
+    () => db.select({
       id: invitations.id,
       email: invitations.email,
       role_slug: invitations.roleSlug,
@@ -62,7 +63,7 @@ export default async function TeamPage() {
     )
     .orderBy(desc(invitations.createdAt)),
 
-    db.select({
+    () => db.select({
       id: rolesTable.id,
       name: rolesTable.name,
       slug: rolesTable.slug,

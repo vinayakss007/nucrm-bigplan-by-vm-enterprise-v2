@@ -556,7 +556,7 @@ export default function SuperAdminBackups() {
                 <RotateCcw className="w-5 h-5 text-green-400" />
                 Restore Deleted Record
               </h3>
-              <button onClick={() => { setShowRestoreModal(false); setSelectedBackup(null); }} className="p-1 hover:bg-gray-800 rounded">
+              <button onClick={() => { setShowRestoreModal(false); setSelectedBackup(null); }} aria-label="Close restore dialog" className="p-1 hover:bg-gray-800 rounded">
                 <X className="w-5 h-5 text-gray-400" />
               </button>
             </div>

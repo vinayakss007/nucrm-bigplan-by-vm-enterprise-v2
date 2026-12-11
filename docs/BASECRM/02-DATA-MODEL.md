@@ -10,14 +10,14 @@ All Drizzle table definitions live in `drizzle/schema/*.ts`, barrel-exported via
 `drizzle/schema/index.ts` and registered in `drizzle/schema/_registry.ts`. The
 domain split:
 
-| File | Domain |
-| ---- | ------ |
-| `core.ts` | tenants, users, tenant_members, roles, sessions, field_permissions, audit_logs |
-| `crm.ts` | companies, contacts, leads, pipelines, deal_stages, deals, products, quotes, notes, tags, forms |
-| `automation.ts` | automations |
-| `templates.ts` | product_templates, tenant_templates |
-| `security.ts` | login_attempts, login_blocks |
-| `tasks.ts` / `activity.ts` / `hierarchy.ts` / `billing.ts` / … | optional product surface |
+| File                                                           | Domain                                                                                          |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `core.ts`                                                      | tenants, users, tenant_members, roles, sessions, field_permissions, audit_logs                  |
+| `crm.ts`                                                       | companies, contacts, leads, pipelines, deal_stages, deals, products, quotes, notes, tags, forms |
+| `automation.ts`                                                | automations                                                                                     |
+| `templates.ts`                                                 | product_templates, tenant_templates                                                             |
+| `security.ts`                                                  | login_attempts, login_blocks                                                                    |
+| `tasks.ts` / `activity.ts` / `hierarchy.ts` / `billing.ts` / … | optional product surface                                                                        |
 
 ### Shared column factories (`drizzle/schema/utils.ts`)
 
@@ -29,6 +29,7 @@ Every base table composes these — reuse them verbatim or the constraints drift
   table has it.
 - `lifecycle()` — `createdAt` / `updatedAt` / `deletedAt` (`utils.ts:68-72`).
   Soft delete is the norm; DELETE endpoints set `deletedAt`, not the row.
+
   > ⚠️ **The read half is the invariant, not an afterthought.** A soft-deleted
   > row is still physically present, and `tenant_isolation` filters by tenant —
   > it does **not** hide `deletedAt`, so FORCE RLS will happily return the tombstone.
@@ -36,7 +37,7 @@ Every base table composes these — reuse them verbatim or the constraints drift
   > `isNull(<table>.deletedAt)`** in its `WHERE`. Missing that is the whole defect
   > class of #3224 (lead-warming mailed soft-deleted contacts) and #3228 (five
   > send sinks + two AI hydrations did the same) — both shipped with the write half
-  > correct, so the code *looked* fine. `deletedAt` reaches **200 of the 226
+  > correct, so the code _looked_ fine. `deletedAt` reaches **200 of the 226
   > `pgTable`s** — 46 through `utils.audit()` and 153 through `utils.lifecycle()`
   > across 39 of the 63 `drizzle/schema/*.ts` files — plus exactly one table that
   > declares the column by hand: **`failed_webhooks`** (`support.ts:76`, column at
@@ -49,7 +50,7 @@ Every base table composes these — reuse them verbatim or the constraints drift
   > invariant and 06 Phase 6.
   >
   > **One exception, and it is `users`:** `users.email` is UNIQUE and a soft delete
-  > keeps the row, so the signup duplicate check and SSO's subject match must *see*
+  > keeps the row, so the signup duplicate check and SSO's subject match must _see_
   > the tombstone — filtering them answers `409`/a denial today and a `23505` in the
   > insert tomorrow. #3401 added the filter to the three pre-auth email reads that
   > lacked it (`POST_login`, both forgot-password copies) and to the two reset
@@ -143,8 +144,7 @@ Every base table composes these — reuse them verbatim or the constraints drift
 - **`automations`** (`automation.ts:14`) — `name!`, `isActive true`,
   `triggerType 'event'`, `triggerConfig/conditions/actions!` jsonb, `runCount`,
   `lastRunAt/lastError`. **Partial unique** `automations_tenant_name_live_unique`
-  `(tenant_id, name) WHERE deleted_at IS NULL` (`:38-40`, added by migration
-  0129) — the DB half of template-apply idempotency (04).
+  `(tenant_id, name) WHERE deleted_at IS NULL` (`:38-40`, added by migration 0129) — the DB half of template-apply idempotency (04).
 
 ### Security (`security.ts`) — see 03 § Rate limiting
 
@@ -189,7 +189,7 @@ survives user deletion).
   platform policies.
 - `0068_force_rls_owner.sql`, `0088_rls_bootstrap_and_isolation.sql` — FORCE +
   narrow bootstrap / `*_own` / `*_super_admin_*` policies. 0088 header (`:6-8`):
-  *"deny-by-default and FORCEd on all 220 tenant tables"*, the app role is
+  _"deny-by-default and FORCEd on all 220 tenant tables"_, the app role is
   owner-but-not-superuser, no `BYPASSRLS`.
 - Later hardening: `0107`, `0115`, `0127` (membership self-scope, see 03),
   `0122/0123/0124` (portal/bearer lookup), `0100` (tenants super-admin update).
@@ -202,7 +202,7 @@ The **GUCs**, and the file that actually writes each one (re-measured at
 - `lib/db/rls.ts` — `app.current_tenant` (`:90,109,130,220`),
   `app.current_user` (`:90,109,130,221,241`), `app.is_super_admin`
   (`SUPER_ADMIN_GUC` defined `:140`, written `:171,219`),
-  `app.tracking_lookup` (`:256`). `app.auth_lookup` is *mentioned* in `rls.ts:250`
+  `app.tracking_lookup` (`:256`). `app.auth_lookup` is _mentioned_ in `rls.ts:250`
   but never set there.
 - `lib/db/token-credential-context.ts` — `app.auth_lookup` (`:52,77,133`),
   `app.token_credential` (`:53,78,134,212`), `app.current_user` (`:76`),
@@ -228,11 +228,11 @@ The **GUCs**, and the file that actually writes each one (re-measured at
   `lib/db/audit-archival.ts:179`, gated by the 0042 trigger.
 
 Cleared on checkout/return as noted in 01: the two reset lists
-(`lib/db/pool.ts:241`, `lib/db/request-connection.ts:103`) carry **twenty** GUCs,
+(`lib/db/pool.ts:241`, `lib/db/request-connection.ts:104`) carry **twenty** GUCs,
 and `tests/unit/rls-unsubscribe-contact-guc-3237.test.ts:192-206` pins them equal
-to each other *and* to that literal count. A new context GUC therefore means
+to each other _and_ to that literal count. A new context GUC therefore means
 editing both lists **and** bumping the `toBe(20)`. Nothing checks the lists
-against the *writers* above, so a GUC that is set but never reset still passes.
+against the _writers_ above, so a GUC that is set but never reset still passes.
 
 ## Migrations
 

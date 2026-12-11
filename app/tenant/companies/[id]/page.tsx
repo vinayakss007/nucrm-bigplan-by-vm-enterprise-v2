@@ -12,6 +12,7 @@ import { eq, and, sql, desc } from 'drizzle-orm';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { ArrowLeft, Globe, Phone, Building2, Users, TrendingUp } from 'lucide-react';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 export default async function CompanyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return withTenantScope(async () => {
@@ -55,8 +56,8 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
   const countsRows = (result as unknown as { rows?: Array<{ contact_count: number; lead_count: number; deal_count: number; pipeline_value: number }> }).rows;
   const counts = countsRows?.[0] ?? { contact_count: 0, lead_count: 0, deal_count: 0, pipeline_value: 0 };
 
-  const [contacts, leads, deals] = await Promise.all([
-    db.select({
+  const [contacts, leads, deals] = await runParallelReads([
+    () => db.select({
       id: contactsTable.id,
       first_name: contactsTable.firstName,
       last_name: contactsTable.lastName,
@@ -73,7 +74,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
     ))
     .orderBy(contactsTable.firstName),
 
-    db.select({
+    () => db.select({
       id: leadsTable.id,
       first_name: leadsTable.firstName,
       last_name: leadsTable.lastName,
@@ -91,7 +92,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
     ))
     .orderBy(leadsTable.firstName),
 
-    db.select({
+    () => db.select({
       id: dealsTable.id,
       title: dealsTable.title,
       stage: dealStages.name,

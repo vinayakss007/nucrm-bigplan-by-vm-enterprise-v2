@@ -150,7 +150,7 @@ where it belongs, but still says **thirteen** GUCs cleared where the code clears
 fourteen — one short of `#3242`'s `app.unsubscribe_contact`. The count is therefore
 not remembered in prose by anyone any more:
 `tests/unit/basecrm-citation-drill-3244.test.ts` counts the `set_config(` calls on
-`pool.ts:241` and `request-connection.ts:104` and fails if the docs say anything
+`pool.ts:241` and `request-connection.ts:105` and fails if the docs say anything
 other than what they hold.
 
 **Re-checked 2026-10-25 against `main = 33f0b7306` (#3241's CI job).** One merge moved
@@ -158,7 +158,7 @@ a number and no coordinate: the sizing census is **919** `*.test.*` files — **
 / 39 integration / 12 dashboard / 1 api, the +1 being
 `tests/unit/ci-constraint-vocab-job-3241.test.ts`. The journal is still **139** entries
 (highest `idx` 138) over **277** `.sql` files, `RESET_TENANT_GUCS_SQL` is still
-`request-connection.ts:103` issued at `:251`, and the reset still clears the same
+`request-connection.ts:104` issued at `:251`, and the reset still clears the same
 **fourteen** `app.*` GUCs — `#3241` wired an existing guard into CI and added no GUC,
 no migration and no schema table, so 01/02/03's pins are untouched by it.
 

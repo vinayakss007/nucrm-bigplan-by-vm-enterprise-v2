@@ -126,7 +126,7 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
       <div className="w-full max-w-lg rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{background:'hsl(222,28%,9%)'}}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
           <p className="text-sm font-bold text-white">{tenant.name}</p>
-          <button onClick={onClose} className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
+          <button onClick={onClose} aria-label="Close tenant editor" className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
         </div>
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -477,7 +477,7 @@ export default function SuperAdminTenantsPage() {
       {/* Create form */}
       {showCreate && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
-          <div className="flex items-center justify-between"><p className="text-sm font-semibold text-foreground">New Organization</p><button onClick={()=>setShowCreate(false)} className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4"/></button></div>
+          <div className="flex items-center justify-between"><p className="text-sm font-semibold text-foreground">New Organization</p><button onClick={()=>setShowCreate(false)} aria-label="Close new organization dialog" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4"/></button></div>
           <form onSubmit={create} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2"><label className={lbl}>Organization Name *</label><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp} placeholder="Acme Corp" autoFocus/></div>
@@ -742,7 +742,7 @@ function ModulesModal({ tenant, onClose, _onSaved }: ModulesModalProps) {
             <p className="text-sm font-bold text-white">{tenant.name} — Modules</p>
             <p className="text-xs text-white/40">Plan: <span className="capitalize font-semibold">{modulesQuery.error ? 'unknown — read failed' : plan}</span></p>
           </div>
-          <button onClick={onClose} className="text-white/30 hover:text-white"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label="Close modules dialog" className="text-white/30 hover:text-white"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-4 space-y-2">
           {loading ? (
