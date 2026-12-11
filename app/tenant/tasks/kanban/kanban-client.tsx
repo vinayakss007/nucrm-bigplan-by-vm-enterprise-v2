@@ -88,7 +88,7 @@ const TaskCard = memo(function TaskCard({ task, isDragging }: { task: Task; isDr
       )}
     >
       <div className="flex items-start gap-2 mb-2">
-        <button {...listeners} className="mt-0.5 p-0.5 -ml-1 text-muted-foreground touch-manipulation max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-grab" aria-label="Drag to reorder">
+        <button {...listeners} className="mt-0.5 p-0.5 -ml-1 text-muted-foreground touch-manipulation max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 transition-opacity cursor-grab" aria-label="Drag to reorder">
           <GripVertical className="w-3 h-3" />
         </button>
         <div className="flex-1 min-w-0">

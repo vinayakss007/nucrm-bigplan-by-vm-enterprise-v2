@@ -9,6 +9,7 @@ import { sequences as sequencesTable, sequenceEnrollments, contacts } from '@/dr
 import { eq, sql, desc } from 'drizzle-orm';
 import SequencesClient from '@/components/tenant/sequences-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 export default async function SequencesPage() {
   return withTenantScope(async () => {
@@ -19,8 +20,8 @@ export default async function SequencesPage() {
     canManage: can(ctx, 'automations.manage'),
   };
 
-  const [sequences, enrollments] = await Promise.all([
-    db.select({
+  const [sequences, enrollments] = await runParallelReads([
+    () => db.select({
       id: sequencesTable.id,
       name: sequencesTable.name,
       description: sequencesTable.description,
@@ -35,7 +36,7 @@ export default async function SequencesPage() {
     .where(eq(sequencesTable.tenantId, ctx.tenantId))
     .orderBy(desc(sequencesTable.createdAt)),
 
-    db.select({
+    () => db.select({
       id: sequenceEnrollments.id,
       sequence_id: sequenceEnrollments.sequenceId,
       contact_id: sequenceEnrollments.contactId,

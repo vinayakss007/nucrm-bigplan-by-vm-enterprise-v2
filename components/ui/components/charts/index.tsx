@@ -14,6 +14,19 @@ interface ChartProps {
   className?: string;
 }
 
+/** Screen-reader summary of a canvas chart's points (#4393): the canvas paints
+ *  values no DOM text carries, so the accessible name lists them instead. */
+function describePoints(data: ChartProps['data']): string {
+  return data.map(d => `${d.label}: ${d.value.toLocaleString()}`).join(', ');
+}
+
+function describeSlices(data: ChartProps['data']): string {
+  const total = data.reduce((sum, d) => sum + d.value, 0);
+  return data
+    .map(d => `${d.label}: ${d.value.toLocaleString()} (${total > 0 ? Math.round((d.value / total) * 100) : 0}%)`)
+    .join(', ');
+}
+
 /**
  * Minimal inline fallback for a single failed chart.
  *
@@ -115,7 +128,7 @@ function LineChartImpl({ data, height = 200, className }: ChartProps) {
   
   return (
     <div className={cn('w-full relative', className)} style={{ height }}>
-      <canvas ref={canvasRef} className="w-full h-full" />
+      <canvas ref={canvasRef} className="w-full h-full" role="img" aria-label={data.length ? `Line chart: ${describePoints(data)}` : 'Line chart: no data'} />
       <div className="absolute bottom-0 left-0 right-0 flex justify-between px-2">
         {data.map((item, i) => (
           <span key={i} className="text-[10px] text-muted-foreground">{item.label}</span>
@@ -173,7 +186,7 @@ function PieChartImpl({ data, height = 200, className }: ChartProps) {
   
   return (
     <div className={cn('w-full flex items-center justify-center', className)} style={{ height }}>
-      <canvas ref={canvasRef} className="max-w-full" style={{ height }} />
+      <canvas ref={canvasRef} className="max-w-full" style={{ height }} role="img" aria-label={data.length ? `Pie chart: ${describeSlices(data)}` : 'Pie chart: no data'} />
     </div>
   );
 }
@@ -222,13 +235,14 @@ function DonutChartImpl({ data, height = 200, className }: ChartProps) {
   
   return (
     <div className={cn('w-full flex items-center justify-center gap-4', className)} style={{ height }}>
-      <canvas ref={canvasRef} className="max-w-[60%]" style={{ height }} />
+      <canvas ref={canvasRef} className="max-w-[60%]" style={{ height }} aria-hidden="true" />
       <div className="flex flex-col gap-2 overflow-hidden">
         {data.map((item, i) => (
           <div key={i} className="flex items-center gap-2 text-xs">
             <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
             <span className="truncate">{item.label}</span>
             <span className="font-semibold ml-auto pl-2">{total > 0 ? Math.round((item.value / total) * 100) : 0}%</span>
+            <span className="sr-only">({item.value.toLocaleString()})</span>
           </div>
         ))}
       </div>
@@ -236,10 +250,18 @@ function DonutChartImpl({ data, height = 200, className }: ChartProps) {
   );
 }
 
-function ProgressBarImpl({ value, max = 100, color = 'bg-violet-500', className }: { value: number; max?: number; color?: string; className?: string }) {
+function ProgressBarImpl({ value, max = 100, color = 'bg-violet-500', className, label }: { value: number; max?: number; color?: string; className?: string; label?: string }) {
   const percent = Math.min((value / max) * 100, 100);
+  const now = Math.round(Math.min(Math.max(value, 0), max));
   return (
-    <div className={cn('w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden', className)}>
+    <div
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={now}
+      aria-label={label}
+      className={cn('w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden', className)}
+    >
       <div className={cn('h-full rounded-full transition-all', color)} style={{ width: `${percent}%` }} />
     </div>
   );
@@ -331,7 +353,7 @@ export function DonutChart(props: ChartProps) {
   );
 }
 
-export function ProgressBar(props: { value: number; max?: number; color?: string; className?: string }) {
+export function ProgressBar(props: { value: number; max?: number; color?: string; className?: string; label?: string }) {
   return (
     <ErrorBoundary fallback={<ChartFallback />}>
       <ProgressBarImpl {...props} />

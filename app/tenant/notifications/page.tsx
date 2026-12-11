@@ -254,7 +254,7 @@ export default function NotificationsPage() {
                     </div>
                   </div>
                   <button onClick={e => { e.stopPropagation(); del(n.id); }}
-                    className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 rounded hover:bg-muted transition-all shrink-0 text-muted-foreground hover:text-destructive">
+                    className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 p-1 rounded hover:bg-muted transition-all shrink-0 text-muted-foreground hover:text-destructive">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>

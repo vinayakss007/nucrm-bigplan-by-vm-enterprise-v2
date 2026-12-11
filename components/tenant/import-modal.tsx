@@ -146,7 +146,7 @@ export default function ImportModal({ onDone, onClose }: Props) {
                 onDragLeave={() => setDragOver(false)}
                 onDrop={handleDrop}
                 onClick={() => fileRef.current?.click()}
-                className={cn('border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-all',
+                className={cn('border-2 border-dashed rounded-xl p-6 sm:p-10 text-center cursor-pointer transition-all',
                   dragOver ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/20' : 'border-border hover:border-violet-400 hover:bg-accent/30')}>
                 <Upload className={cn('w-10 h-10 mx-auto mb-3', dragOver ? 'text-violet-600' : 'text-muted-foreground/50')} />
                 <p className="font-medium mb-1">Drop your CSV here or click to browse</p>

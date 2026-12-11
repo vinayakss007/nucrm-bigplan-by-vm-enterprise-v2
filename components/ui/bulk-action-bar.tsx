@@ -26,7 +26,7 @@ export function BulkActionBar({ selectedCount, onClear, actions }: BulkActionBar
 
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
-      <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-foreground text-background shadow-2xl border border-border">
+      <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 max-w-[calc(100vw-2rem)] px-4 py-3 rounded-2xl bg-foreground text-background shadow-2xl border border-border">
         <div className="flex items-center gap-2 text-sm font-semibold mr-1">
           <CheckSquare className="w-4 h-4" />
           {selectedCount} selected

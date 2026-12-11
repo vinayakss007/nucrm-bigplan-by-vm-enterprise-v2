@@ -163,7 +163,7 @@ function ChatInner() {
       </div>
 
       {/* Main Layout */}
-      <div className="flex flex-col md:flex-row gap-4 h-auto md:h-[calc(100vh-14rem)] min-w-0">
+      <div className="flex flex-col md:flex-row gap-4 h-auto md:h-[calc(100dvh-14rem)] min-w-0">
         {/* Sessions Sidebar */}
         <div className="w-full md:w-80 max-w-full shrink-0 overflow-y-auto space-y-2 max-h-[40vh] md:max-h-none">
           {stale && (

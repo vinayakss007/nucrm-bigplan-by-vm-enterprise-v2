@@ -142,8 +142,8 @@ export default function TaskDetailClient({ task, permissions, _tenantId, _userId
           )}>
             {task.completed ? <CheckCircle className="w-7 h-7" /> : <FileText className="w-7 h-7" />}
           </div>
-          <div>
-            <h1 className={cn('text-xl font-bold', task.completed && 'line-through text-muted-foreground')}>
+          <div className="min-w-0">
+            <h1 className={cn('text-xl font-bold break-words', task.completed && 'line-through text-muted-foreground')}>
               {task.title}
             </h1>
             <div className="flex items-center gap-2 mt-1">

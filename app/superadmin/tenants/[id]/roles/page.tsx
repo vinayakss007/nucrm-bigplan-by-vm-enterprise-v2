@@ -272,7 +272,7 @@ export default function TenantRolesPage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex gap-1 ml-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-1 ml-3 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                   <button
                     onClick={() => {
                       setEditRole(role);

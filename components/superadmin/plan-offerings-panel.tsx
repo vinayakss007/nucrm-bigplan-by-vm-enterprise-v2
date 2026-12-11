@@ -104,7 +104,7 @@ export default function PlanOfferingsPanel({ planId, planName, onClose }: PlanOf
               <p className="text-xs text-white/30">{planName} plan</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-white/30 hover:text-white">
+          <button onClick={onClose} aria-label="Close module offerings dialog" className="text-white/30 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>

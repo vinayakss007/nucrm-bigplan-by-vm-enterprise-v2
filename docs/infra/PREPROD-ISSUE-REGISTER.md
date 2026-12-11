@@ -187,7 +187,7 @@
 >   back into a reported message) —
 >   and `validateTimeoutMs()` clamps the two `SET [LOCAL] statement_timeout` sites, which have no
 >   parameter slot at all. Of the **12** live `sql.raw(` sites in `app/ lib/ scripts/ drizzle/`
->   (**13** matches — one is the word inside a comment at `lib/tenant-data-import.ts:232`), only
+>   (**13** matches — one is the word inside a comment at `lib/tenant-data-import.ts:233`), only <!-- re-pinned 2026-12-11; superseded number 232 -->
 >   **three** take a variable: this entry's `timeoutMs`, and the two `statement` parameters at
 >   `scripts/preprod-api-e2e.ts:170` / `:184`, whose call sites are literals except `:568` / `:578` —
 >   those interpolate `tokenHash`, a `sha256…digest('hex')`, so quoting cannot break it and it is
@@ -1018,7 +1018,7 @@ image`), so **restarting worker or realtime silently deploys whatever `nucrm-app
 - **Fix (applied, deployed).** `exitProcess: false` **and** `endPool: false` at the one
   instrumentation call site, plus `stop_grace_period: 120s` on the `app` service. `endPool` is a
   new option, defaulting to `true` so the polite close survives for any caller that owns its whole
-  process (today `worker.ts:744` (re-pinned 2026-11-11 from `:737`: **#3312**'s tenant-bound webhook worker
+  process (today `worker.ts:756` (re-pinned 2026-12-11 from :753 — **#4055**; re-pinned 2026-11-11 from `:737`: **#3312**'s tenant-bound webhook worker <!-- re-pinned 2026-12-11; superseded number 744 -->
   added six lines above the shutdown block; was `:737` since 2026-11-04, `:739` before that — **#3411** deleted worker.ts's own copy of
   the job-name list in favour of the queue's exported `JOB_TYPES`, a net −2 lines above the shutdown block;
   re-pinned 2026-10-27 from `:716`: #3299 wrapped the two tenant-URL POSTs in `postToTenantUrl`, which is 12 lines of import and helper above the shutdown block; the `:676` this entry carried until the merge was where `63a5ea25` (#2998)'s 13 lines had put it, and #3290's per-handler `withTenantContext` sat between the two) and `realtime.ts:198` (re-pinned 2026-10-31 from `:224`: #3319's tenant resolution above the handshake moved the two installs up; #3289 had earlier lifted the handshake resolution out of `realtime.ts` into `lib/realtime/handshake.ts`, removing the `db`/`tenantMembers`/`eq`/`and` imports and the cookie helper above the handler block) install their own handlers and never call
@@ -1152,7 +1152,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
   (GET + DELETE), `backups/[id]/download/route.ts` and `restore/route.ts` (GET + POST).
   Session-scoped rather than `withSecurityContext()` per query because these handlers make 3–4
   statements each and PP-028 prices one statement at ~200 ms; `withApiRoute` pins the client and
-  `RESET_TENANT_GUCS_SQL` (`lib/db/request-connection.ts:103 (re-pinned 2026-10-24: **#3163** extended the list; same day **#3102** appended its tenth reset, app.token_issue; 2026-10-25: **#3218** appended an eleventh and twelfth — which moved the definition off :94 — and **#3225** a thirteenth, app.oauth_client_id; again 2026-10-25: **#3237** appended a fourteenth, app.unsubscribe_contact, and its rationale block moved the definition `:101` → `:103`; 2026-10-25 **#3246** appended a fifteenth, app.plugin_webhook_id, in place; 2026-10-26 **#3246 step 3** appended a sixteenth and a seventeenth, app.sso_lookup_domain and app.sso_provider_id, in place; 2026-10-31 **#3246 steps 4c/4d** appended app.quote_webhook_id and app.whatsapp_phone_number_id (0141/0142) *ahead* of the SSO pair, so those two are now eighteenth and nineteenth; 2026-11-01 **#3303** appended a twentieth, app.scim_tenant (0143), in place)`, one statement of twenty `set_config`s) clears `app.is_super_admin` on
+  `RESET_TENANT_GUCS_SQL` (`lib/db/request-connection.ts:104 (re-pinned 2026-12-11 from :103 — **#4055**; re-pinned 2026-10-24: **#3163** extended the list; same day **#3102** appended its tenth reset, app.token_issue; 2026-10-25: **#3218** appended an eleventh and twelfth — which moved the definition off :94 — and **#3225** a thirteenth, app.oauth_client_id; again 2026-10-25: **#3237** appended a fourteenth, app.unsubscribe_contact, and its rationale block moved the definition `:101` → `:103`; 2026-10-25 **#3246** appended a fifteenth, app.plugin_webhook_id, in place; 2026-10-26 **#3246 step 3** appended a sixteenth and a seventeenth, app.sso_lookup_domain and app.sso_provider_id, in place; 2026-10-31 **#3246 steps 4c/4d** appended app.quote_webhook_id and app.whatsapp_phone_number_id (0141/0142) *ahead* of the SSO pair, so those two are now eighteenth and nineteenth; 2026-11-01 **#3303** appended a twentieth, app.scim_tenant (0143), in place)`, one statement of twenty `set_config`s) clears `app.is_super_admin` on
   release — and since **#2446**, the three `app.portal_lookup_*` GUCs too, same statement — which is what makes the wider scope safe. It also reaches helpers that take `db`
   itself (`concurrencyGuard` in PATCH), which a `tx` would not.
 - **`?list=recent` is not widened.** The GUC is set only under `if (ctx.isSuperAdmin)`; a
@@ -1986,7 +1986,7 @@ costs off)` with RLS engaged: `Index Scan using idx_email_opens_tenant on email_
   is `POST /api/superadmin/selective-restore/execute`'s **first write**, before the SSE stream opens. The
   probe used the strongest context a super admin can have — bypass GUC on, no tenant pinned — and it
   still lost, so no request shape fixes it: `requireAuth` pins one pooled client for the whole request
-  (`lib/api/with-api-route.ts:89 (re-pinned 2026-11-21 from `:88` — #3716 added the canonical API-envelope import; guard:register-drift)`) whose tenant is the **caller's**, never the restore target's, and the
+  (`lib/api/with-api-route.ts:90 (re-pinned 2026-11-21 from `:88` — #3716 added the canonical API-envelope import; guard:register-drift)`) whose tenant is the **caller's**, never the restore target's, and the <!-- re-pinned 2026-12-11; superseded number 89 -->
   policy compares `tenant_id` to exactly that setting. `createAuditLog` swallows its own failure, so the
   attempt leaves no row anywhere. The HTTP endpoint itself was not exercised against preprod: a
   successful `execute` restores data into a real tenant, so the policy was tested at the database.
@@ -2114,7 +2114,7 @@ NOW() - interval '30 days'`, each followed by `v_count := v_count + 1`, and `RET
   already inside the accepted set.
 - **Left alone on purpose — the far bigger half: nothing enforces a retention policy.** A retention row is
   metadata today. Grepping for readers of the table across `app/api/cron/`, `lib/`, `scripts/`, `worker.ts` and
-  `deploy/cron/crontab` returns exactly one hit, and it is not enforcement: `lib/compliance/soc2.ts:303` runs
+  `deploy/cron/crontab` returns exactly one hit, and it is not enforcement: `lib/compliance/soc2.ts:306` (re-pinned 2026-12-11 from :303 — **#4055**) runs
   `SELECT COUNT(*) … WHERE tenant_id = … AND is_active = true` purely to score SOC 2 control P1.1, which then
   reports `pass` on the words "Data retention policies are configured **and enforced**" (`:312-313`).
   `last_executed_at` (`drizzle/schema/compliance.ts:45`) has no writer anywhere — only the migration that created
@@ -2202,7 +2202,7 @@ NOW() - interval '30 days'`, each followed by `v_count := v_count + 1`, and `RET
   with `context->>'context' = 'API Keys POST'`, newest **2026-10-01 09:32:41Z**. All three have
   `user_id`/`tenant_id` **NULL** (that route calls `logError` without them) and none stores `errorCauses`, so the
   SQLSTATE itself is _unverified_ in the row — the sentinel in the stored SQL text is the only proof of context.
-- **What the sentinel is for, in the code.** `lib/db/rls.ts:52` (re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above it; was `:50`) documents it: every policy **casts**
+- **What the sentinel is for, in the code.** `lib/db/rls.ts:53` (re-pinned 2026-12-11 from :52 — **#4055**; re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above it; was `:50`) documents it: every policy **casts**
   `NULLIF(current_setting('app.current_tenant'),'')::uuid`, so a text sentinel made the whole console 500 with
   `invalid input syntax for type uuid`; the nil UUID "casts and matches no tenant row". Reads being empty is
   deliberate; writes failing is the unintended half. Existing special-cases: `lib/usage/middleware.ts:83`
@@ -2280,10 +2280,10 @@ from pg_policies where schemaname='public' and (qual like '%app.is_super_admin%'
   tenant_hierarchy, hierarchy_permissions, exchange_rates, lead_warming_events). Ratio cross-check with PP-042: **226** public
   tables, **225** with `relrowsecurity`, `ai_providers` the lone exception with neither RLS nor a policy — so 49/226 is honest.
 - **What the code does — the real question (can an HTTP caller reach a `SET`?) answers NO.** The app writes the GUC only as
-  the literals `'true'`/`'false'` (`lib/db/rls.ts:247` `setSuperAdminContext`, `:296` `setImpersonationContext` — both re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above them, `:169`/`:217` → `:171`/`:219`, and again 2026-11-11 by **#3406**, whose `app.include_deleted` helpers landed above them, `:171`/`:219` → `:247`/`:296`. tx
+  the literals `'true'`/`'false'` (`lib/db/rls.ts:281` `setSuperAdminContext`, `:330` `setImpersonationContext` — both re-pinned 2026-12-11 from :247/:296 (**#4055**) and 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above them, `:169`/`:217` → `:171`/`:219`, and again 2026-11-11 by **#3406**, whose `app.include_deleted` helpers landed above them, `:171`/`:219` → `:247`/`:296`. tx
   required; the only variable is `isLocal`, a compile-time fragment), and `'true'` is reached only after the **database**
   proves `users.is_super_admin` (`lib/auth/middleware.ts:281` cached context, `:375` fresh read under a verified JWT).
-  Reset to `'false'` runs on every checkout (`lib/db/pool.ts:241 (re-pinned 2026-10-12: **#2573** keepAlive lines shifted it; 2026-10-24: **#3163** appended its ninth reset, `app.form_lookup_id`; same day **#3102** its tenth, `app.token_issue`; 2026-10-25: **#3218** its eleventh and twelfth, and **#3225** its thirteenth, `app.oauth_client_id`; again 2026-10-25 **#3237** its fourteenth, `app.unsubscribe_contact`, and **#3246** its fifteenth, `app.plugin_webhook_id`, then its sixteenth and seventeenth, `app.sso_lookup_domain` and `app.sso_provider_id` (**#3246 step 3**, 2026-10-26) — the line itself did not move in any of them; 2026-10-31 **#3246 steps 4c/4d** inserted `app.quote_webhook_id` and `app.whatsapp_phone_number_id` (0141/0142) ahead of the SSO pair, which is why that pair reads eighteenth and nineteenth here rather than sixteenth and seventeenth; 2026-11-01 **#3303** appended its twentieth, `app.scim_tenant` (0143), the line unmoved in all of them)`, `lib/db/request-connection.ts:103 (2026-10-24: **#3102** extended this list the same way, the line did not move; 2026-10-25: **#3218** and **#3225** extended it again, and **#3218**'s doc block landed above the definition, `:94` → `:101`; **#3237** extended it a fourteenth time and its own block moved the definition `:101` → `:103`, and **#3246** a fifteenth, then a sixteenth and a seventeenth for the two SSO lookups, in place; **#3246 steps 4c/4d** (2026-10-31) two more for 0141/0142 ahead of the SSO pair, and **#3303** (2026-11-01) a twentieth for `app.scim_tenant`/0143, the definition unmoved in every one) — both
+  Reset to `'false'` runs on every checkout (`lib/db/pool.ts:241 (re-pinned 2026-10-12: **#2573** keepAlive lines shifted it; 2026-10-24: **#3163** appended its ninth reset, `app.form_lookup_id`; same day **#3102** its tenth, `app.token_issue`; 2026-10-25: **#3218** its eleventh and twelfth, and **#3225** its thirteenth, `app.oauth_client_id`; again 2026-10-25 **#3237** its fourteenth, `app.unsubscribe_contact`, and **#3246** its fifteenth, `app.plugin_webhook_id`, then its sixteenth and seventeenth, `app.sso_lookup_domain` and `app.sso_provider_id` (**#3246 step 3**, 2026-10-26) — the line itself did not move in any of them; 2026-10-31 **#3246 steps 4c/4d** inserted `app.quote_webhook_id` and `app.whatsapp_phone_number_id` (0141/0142) ahead of the SSO pair, which is why that pair reads eighteenth and nineteenth here rather than sixteenth and seventeenth; 2026-11-01 **#3303** appended its twentieth, `app.scim_tenant` (0143), the line unmoved in all of them)`, `lib/db/request-connection.ts:104 (re-pinned 2026-12-11 from :103 — **#4055**; 2026-10-24: **#3102** extended this list the same way, the line did not move; 2026-10-25: **#3218** and **#3225** extended it again, and **#3218**'s doc block landed above the definition, `:94` → `:101`; **#3237** extended it a fourteenth time and its own block moved the definition `:101` → `:103`, and **#3246** a fifteenth, then a sixteenth and a seventeenth for the two SSO lookups, in place; **#3246 steps 4c/4d** (2026-10-31) two more for 0141/0142 ahead of the SSO pair, and **#3303** (2026-11-01) a twentieth for `app.scim_tenant`/0143, the definition unmoved in every one) — both
   lists extended by **#2446** with the three `app.portal_lookup_*` GUCs, so a portal-credential read cannot
   outlive its transaction either). No route splices
   request data into SQL: the template-literal sinks in `app/` are compile-time identifiers or regex-gated numerics
@@ -2321,8 +2321,8 @@ from pg_policies where schemaname='public' and (qual like '%app.is_super_admin%'
   minted, no HTTP write of any kind, no row values read — counts and catalog metadata only.
 - **Verified:** this session's own output for every number — `nucrm|f|f|t|0`; `0|0`; `191`/`162`; `0`/`0` for `team_*`;
   `49|60`; `226|225|1` with `ai_providers` at 0 policies; and the fail-closed query still `0|0` after the bypass.
-- **Files (all read-only):** `lib/db/rls.ts:140,167-191,208-223` (re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above all three ranges; were `:138,165-189,206-221`), `lib/db/pool.ts:241 (re-pinned 2026-10-12: **#2573** keepAlive lines shifted it; 2026-10-24: **#3163** appended its ninth reset, `app.form_lookup_id`; same day **#3102** its tenth, `app.token_issue`; 2026-10-25: **#3218** two more and **#3225** a thirteenth, and **#3237** a fourteenth, `app.unsubscribe_contact`, and **#3246** a fifteenth, `app.plugin_webhook_id`, then **#3246 step 3** a sixteenth and a seventeenth, `app.sso_lookup_domain` and `app.sso_provider_id`, the line unmoved in every one of them; **#3246 steps 4c/4d** (2026-10-31) put `app.quote_webhook_id` and `app.whatsapp_phone_number_id` ahead of that pair, so it is now eighteenth and nineteenth, and **#3303** (2026-11-01) a twentieth, `app.scim_tenant` (0143))` (the same twenty-`set_config` reset),
-  `lib/db/request-connection.ts:88-94` (both reset lists gained the `app.portal_lookup_*` names with
+- **Files (all read-only):** `lib/db/rls.ts:174,201-225,242-257` (re-pinned 2026-12-11 from :140,167-191,208-223 — **#4055**; re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above all three ranges; were `:138,165-189,206-221`), `lib/db/pool.ts:241 (re-pinned 2026-10-12: **#2573** keepAlive lines shifted it; 2026-10-24: **#3163** appended its ninth reset, `app.form_lookup_id`; same day **#3102** its tenth, `app.token_issue`; 2026-10-25: **#3218** two more and **#3225** a thirteenth, and **#3237** a fourteenth, `app.unsubscribe_contact`, and **#3246** a fifteenth, `app.plugin_webhook_id`, then **#3246 step 3** a sixteenth and a seventeenth, `app.sso_lookup_domain` and `app.sso_provider_id`, the line unmoved in every one of them; **#3246 steps 4c/4d** (2026-10-31) put `app.quote_webhook_id` and `app.whatsapp_phone_number_id` ahead of that pair, so it is now eighteenth and nineteenth, and **#3303** (2026-11-01) a twentieth, `app.scim_tenant` (0143))` (the same twenty-`set_config` reset),
+  `lib/db/request-connection.ts:89-95` (re-pinned 2026-12-11 from :88-94 — **#4055**) (both reset lists gained the `app.portal_lookup_*` names with
   **#2446**, which is why their text moved while the cited construct did not), `lib/auth/middleware.ts:281,375`,
   `drizzle/migrations/0088_rls_bootstrap_and_isolation.sql:344-360`, `drizzle/migrations/0099_api_keys_auth_lookup.sql`,
   `drizzle/migrations/0105_email_tracking_pixel_lookup.sql`, `app/api/cron/backup-verify/route.ts:311-313 (re-pinned 2026-11-17 from `:312-314` — a validation comment was added above the scratch-DB name; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first moved off :267-269 by **#2600** on 2026-10-13)`,
@@ -2470,7 +2470,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   true when taken; tenants grew in the interval (the same data-growth pattern PP-048 recorded), `8` and `0` confirmed exactly.
   The 0 is why the sweep is pure cost: `route.ts:62-64` returns early for every tenant.
 - **The 8th statement (the identity re-set at `:161`) is provably dead on today's data, and the membership hardening is
-  behaviour-neutral.** `resolveActingUser` (`tenant-scope.ts:122-127`) exists because the guessed actor
+  behaviour-neutral.** `resolveActingUser` (`lib/cron/tenant-scope.ts:133-138`) exists because the guessed actor <!-- re-pinned 2026-12-11; superseded number 122 -->
   (`tenants.owner_id`, else oldest `users.last_tenant_id`) is not always an _active_ `tenant_members` row, and `users` is
   guarded by `users_tenant_member_read` — so acting as a non-member silently reads zero rows. Re-measured over all 61
   non-suspended tenants: `total=61 no_acting_user=8 no_active_member=0 identity_switched=0 identity_unchanged=53`. Every
@@ -2480,13 +2480,13 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   `tenant_members_user_own` on `app.current_user`, read from `pg_policy`) and **neither references `app.is_super_admin`**,
   so holding that flag while counting is inert and the probe matches the sweep's own privilege shape.
 - **Statements per tenant iteration, counted from the current tree** (empty-work path): `setTenantContext`
-  `lib/cron/tenant-scope.ts:151` → `lib/db/rls.ts:90` (re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above `rls.ts`' head, `:88` → `:90`; one statement, two `set_config`s) · `resolveActingUser` `:154` →
+  `lib/cron/tenant-scope.ts:164` → `lib/db/rls.ts:91` (re-pinned 2026-12-11 from :90 — **#4055**; re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above `rls.ts`' head, `:88` → `:90`; one statement, two `set_config`s) · `resolveActingUser` `:154` → <!-- re-pinned 2026-12-11; superseded number 151 -->
   `:122-127` · a second `setTenantContext` `:161` (0–1, data-dependent) · the Phase-1 `db.transaction`
   `app/api/cron/process-sequences/route.ts:57` (re-pinned 2026-11-25 from `:56`: **#3847** added the `emailsRejected` counter above the sweep; earlier re-pin 2026-10-18 from `:55`: **#2795**/**#2810** added one line above `POST`) = `BEGIN` + the carrier re-apply `drizzle/db.ts:80 (re-pinned 2026-10-15 from `:79`: #2623 reflowed the carrier block)` + the due-enrollments
   `SELECT … FOR UPDATE SKIP LOCKED` (called at `:58`, re-pinned 2026-11-25 from `:57` for **#3847**; #2392 moved the SQL itself out of the route into
   `lib/cron/sequence-steps.ts:171`, re-pinned 2026-10-17 from `:145`: **#2796**'s `stepDelayMs` helper was added above it and shifted every later line down by 26) + `COMMIT` · `clearTenantContext` in the per-iteration `finally` `:174` (re-pinned 2026-11-25 from `:173` for **#3847**) →
-  `rls.ts:109`. Fixed per sweep (5): `BEGIN` + `setSuperAdminContext` (`rls.ts:247`) — re-pinned 2026-10-25 by **#3225**, `:107`/`:169` → `:109`/`:171`, and again 2026-11-11 by **#3406**, `:171` → `:247` — + the tenants `SELECT`
-  (`tenant-scope.ts:81`) + `COMMIT` + the pin's teardown reset (`request-connection.ts:281`, re-pinned 2026-11-17 from `:251` — **#3542**'s lazy connection pinning moved the teardown reset 30 lines down; guard:register-drift; re-pinned 2026-10-25: **#3218**'s doc block landed above the module and moved it from `:241`; again 2026-10-25: **#3237**'s reset rationale moved it `:249` → `:251`). **Count = 7 per tenant**; the 8th
+  `rls.ts:143` (re-pinned 2026-12-11 from :109 — **#4055**). Fixed per sweep (5): `BEGIN` + `setSuperAdminContext` (`rls.ts:281`, re-pinned 2026-12-11 from :247 — **#4055**) — re-pinned 2026-10-25 by **#3225**, `:107`/`:169` → `:109`/`:171`, and again 2026-11-11 by **#3406**, `:171` → `:247` — + the tenants `SELECT`
+  (`lib/cron/tenant-scope.ts:92`) + `COMMIT` + the pin's teardown reset (`request-connection.ts:290`, re-pinned 2026-12-11 from `:281` (**#4055**); re-pinned 2026-11-17 from `:251` — **#3542**'s lazy connection pinning moved the teardown reset 30 lines down; guard:register-drift; re-pinned 2026-10-25: **#3218**'s doc block landed above the module and moved it from `:241`; again 2026-10-25: **#3237**'s reset rationale moved it `:249` → `:251`). **Count = 7 per tenant**; the 8th <!-- re-pinned 2026-12-11; superseded number 81 -->
   (the re-set at `:161`) does not fire on this data — and the log discriminates: 8/tenant predicts 85.9 s, i.e. _every_ sweep
   would report a second tick, but only 6 of 288 do.
 - **Predicted ≈ observed.** Calibrating on the one inherited figure (a hand-triggered run at 39 tenants, wall **56.10 s**,
@@ -2497,7 +2497,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   (77 s ×4, 80 s ×2) ⇒ those exceeded 77 s. 75.3 s sits at the top of the band. The match is only as good as the instrument:
   **a 30 s tick can bound a 75 s job to ±30 s and nothing better.**
 - **The one metric that could measure the duration cannot see this job.** `http_request_duration` is recorded only inside
-  `withApiRoute`'s `finally` (`lib/api/with-api-route.ts:162-171 (re-pinned 2026-11-21 from `:155-164` — #3716 added apiFail() to the two synthesized error branches above the finally; re-pinned 2026-11-17 from `:153-162`; guard:register-drift)`), and per PP-049 only 3 of 22 cron routes are wrapped.
+  `withApiRoute`'s `finally` (`lib/api/with-api-route.ts:178-187 (re-pinned 2026-11-21 from `:155-164` — #3716 added apiFail() to the two synthesized error branches above the finally; re-pinned 2026-11-17 from `:153-162`; guard:register-drift)`), and per PP-049 only 3 of 22 cron routes are wrapped. <!-- re-pinned 2026-12-11; superseded number 162 -->
   `topk(6, max_over_time(http_request_duration_ms{path=~"/api/cron/.*"}[24h]))` returns exactly three series —
   `POST /api/cron/cleanup` **70299 ms**, `/api/cron/auto-backup` 7299, `/api/cron/retry-webhooks` 6796 — and
   **`/api/cron/process-sequences` is absent**. So the only route-duration metric in the stack is blind to the 75 s job.
@@ -2511,11 +2511,11 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   `nucrm-realtime` contribute **0** lines. **0 signal / 300+ warnings, 100 % cron-attributable by cadence.** Attribution stops
   there: the logged `Stack:` is minified Turbopack chunk frames
   (`at c (/app/.next/server/chunks/_06uykto._.js:4:874) … at async c (…__0g7_qzy._.js:19:101)`), which map to no source
-  without the bundle map. **Unverified:** exact per-route warning counts, and how often the re-set at `tenant-scope.ts:161`
+  without the bundle map. **Unverified:** exact per-route warning counts, and how often the re-set at `lib/cron/tenant-scope.ts:174` <!-- re-pinned 2026-12-11; superseded number 161 -->
   fires — measuring it needs 2 statements × 53 tenants and `tenant_members` is RLS-closed to the platform context (the probe
   returned 0 policies referencing `app.is_super_admin` on that table, and `tenant_members_visible = 0`).
 - **Would a real leak surface today? No — two independent reasons.** (1) Registration is single-site: `trackClient` has exactly
-  **one** call site, `lib/db/request-connection.ts:296` (re-pinned 2026-11-17 from `:227` — later pool-lifecycle edits moved the leak-detector call 69 lines down; guard:register-drift; re-pinned 2026-10-25: **#3218**'s doc block landed above the module, `:217` → `:225`; again 2026-10-25: **#3237**'s block above the reset, `:225` → `:227`), while **six** other checkout sites never register and are therefore
+  **one** call site, `lib/db/request-connection.ts:305` (re-pinned 2026-12-11 from `:296` — **#4055**; re-pinned 2026-11-17 from `:227` — later pool-lifecycle edits moved the leak-detector call 69 lines down; guard:register-drift; re-pinned 2026-10-25: **#3218**'s doc block landed above the module, `:217` → `:225`; again 2026-10-25: **#3237**'s block above the reset, `:225` → `:227`), while **six** other checkout sites never register and are therefore
   invisible to the detector — `lib/db/client.ts:78`, `lib/db/safe-connection.ts:207`, `lib/db/query-timeout.ts:65`
   (re-pinned on 2026-10-11: `main` had `:58` and this branch `:86`; the **#2528** clamp comment and import sit
   above the checkout, and neither pass changed the checkout itself), `lib/db/migration-safety.ts:214`,
@@ -2539,9 +2539,9 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   pinned web-request hold up to 119 s — the worst legitimate non-cron request visible anywhere in 24 h is **4.1 s**
   (`GET /api/superadmin/data-explorer`), so it is ~29× the real non-cron ceiling: cheap to silence, but it deletes the only
   alert on the pin path and leaves the pool pinning above untouched. (c) _Code_: what can actually be removed on this path is
-  the per-iteration `clearTenantContext` (`tenant-scope.ts:173`, hoist to one terminal clear — a mid-sweep throw must still
+  the per-iteration `clearTenantContext` (`lib/cron/tenant-scope.ts:188`, hoist to one terminal clear — a mid-sweep throw must still <!-- re-pinned 2026-12-11; superseded number 173 -->
   clear) = 53 statements = **10.6 s**, and the `drizzle/db.ts:80` (re-pinned 2026-10-15 from `:79`: same #2623 reflow) carrier re-apply, which re-sets transaction-locally what
-  `rls.ts:90` (re-pinned 2026-10-25 by **#3225**, was `:88`) just set session-scoped on the same pinned client = 53 statements = **10.6 s**. Both together:
+  `rls.ts:91` (re-pinned 2026-12-11 from :90 — **#4055**; re-pinned 2026-10-25 by **#3225**, was `:88`) just set session-scoped on the same pinned client = 53 statements = **10.6 s**. Both together:
   **75.3 s → 54.1 s, which is still over the 30 s threshold** — under 30 s needs ≤2 statements/tenant
   (`53×3+5 = 164` → 32.8 s), impossible **while each statement is its own client round trip** (see (d): the premise is
   round trips, not statements). The hand-off's other half, "merge the contacts SELECT into the due-enrollments SELECT",
@@ -2565,9 +2565,9 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   now ~1 s) and it does not fix login, which needs each row in JS. Presented, not recommended.
 - **Detached queries do serialize onto the pin — but not on today's path.** `lib/email/tracking.ts:39-41` fires
   `analyzeSentimentForContact(...)` un-awaited inside `createEmailTracking`, which `route.ts:295` awaits inside the pinned
-  sweep scope, so its writes queue onto the same client via `serializeClientQueries` (`request-connection.ts:146-170`, re-pinned 2026-10-25: **#3218**'s doc block landed above the module and moved both ranges, `:136-160` → `:144-168` and `:167-181` → below; again 2026-10-25: **#3237**'s block above `RESET_TENANT_GUCS_SQL` shifted both by two more, to `:146-170` and `:169-183`) and
+  sweep scope, so its writes queue onto the same client via `serializeClientQueries` (`request-connection.ts:147-171`, re-pinned 2026-12-11 from :146-170 (**#4055**); re-pinned 2026-10-25: **#3218**'s doc block landed above the module and moved both ranges, `:136-160` → `:144-168` and `:167-181` → below; again 2026-10-25: **#3237**'s block above `RESET_TENANT_GUCS_SQL` shifted both by two more, to `:146-170` and `:169-183`) and
   `drainClientQueries` (`:175-189`) holds the release until they finish — extending the hold instead of running in parallel.
-  Same shape at `tenant-scope.ts:158/166/174` (`void logError(...)`, which inserts into `error_logs`,
+  Same shape at `lib/cron/tenant-scope.ts:171/179/189` (`void logError(...)`, which inserts into `error_logs`, <!-- re-pinned 2026-12-11; superseded numbers 158, 166, 174 -->
   `lib/errors-server.ts:312` (re-pinned 2026-11-13 from `:231` for **#3516**; earlier re-pinned 2026-10-22 from `:228`: **#3016** moved that insert one line up by deleting the module-scope `errorLogs` import, then four lines down by putting it behind the dynamic `@/drizzle/schema/support` import and its three-line WHY). **Neither can fire on the measured sweeps**: both sit behind a non-empty `dueEnrollments`
   (`route.ts:126`) or a throw, and every run is `processed:0 / tenants_failed:0`. Sibling detached DB calls on other sweep
   paths: `app/api/cron/subscription-renewal-check/route.ts:172` (re-pinned 2026-11-27 from `:167`: **#3980** rewrote the two-line "withhold the marker" comment in place, so the quoted retry line moved :167 → :172; earlier re-pin 2026-11-25 from `:165`: **#3847** added an `emailsRejected` counter declaration and increment above the insert; earlier re-pin 2026-10-28 from `:157`: **#3315** put the empty-recipient guard above the send loop; earlier re-pin 2026-10-22 from `:145`: **#3045** put the `emailResult` check and the `emailRejected` guard above the insert), `contract-renewal-check/route.ts:188` (re-pinned 2026-11-27 from `:183`: **#3980** rewrote the two-line "withhold the marker" comment in place, so the quoted retry line moved :183 → :188; earlier re-pin 2026-11-25 from `:181`: **#3847** added the same counter above the insert; earlier re-pin 2026-10-28 from `:161`: **#3315** added the `recipientWarningLogged` guard above it; earlier re-pin 2026-10-22 from `:159`: `ed340144` (#2997) added the UTC-window comment above it),
@@ -2593,12 +2593,12 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   read off the running container; the Prometheus `topk` reproduced verbatim (`70299 / 7299 / 6796`); and every `file:line`
   citation re-opened with `sed`/`grep` before it was written down (`trackClient`'s single call site and the six untracked
   checkout sites confirmed by grep).
-- **Files (all read-only):** `lib/cron/tenant-scope.ts:81,122-127,139,145-178`, `lib/db/rls.ts:7-16,72-107,165-169,181-189`,
+- **Files (all read-only):** `lib/cron/tenant-scope.ts:92,122-127,139,145-178`, `lib/db/rls.ts:7-16,72-107,165-169,181-189`, <!-- re-pinned 2026-12-11; superseded number 81 -->
   `lib/db/request-connection.ts:31-42,138-183,204-251` (re-pinned 2026-10-25: **#3237**'s rationale block above `RESET_TENANT_GUCS_SQL` shifted the second and third ranges by two; were `:136-181,202-249`), `lib/db/leak-detector.ts:27-29,41-42,50-57,100-122`,
   `lib/db/pool.ts:168,183,190`, `drizzle/db.ts:73-84 (re-pinned 2026-10-15 from `:69-81`: #2623 genericised `transaction`)`, `app/api/cron/process-sequences/route.ts:36-67,73-119,129,326 (**#3348** rewrote the :36 secret check in place; two lines in, two out, so no coordinate in the file moved)`
   (re-pinned 2026-10-10: **#2539** added one import line above `POST`, shifting every coordinate in this file by 1; again 2026-10-18 from `:35-66,72-118,128,297` — **#2795**/**#2810** added one more line above `POST` *and* 28 lines between `:129` and `:326`, so the far coordinate moved 29, not 1),
   `lib/email/tracking.ts:39-41`, `lib/ai/sentiment.ts:165-176`, `lib/errors-server.ts:312` (same #3016 shift, re-pinned 2026-11-13 from `:231` for **#3516**),
-  `lib/api/with-api-route.ts:107-168 (re-pinned 2026-11-21 from `:106-162` — #3716 shifted the wrapper body with the envelope import and apiFail() branches; guard:register-drift)`, `deploy/cron/crontab`, `deploy/cron/run-cron.sh`,
+  `lib/api/with-api-route.ts:108-169 (re-pinned 2026-11-21 from `:106-162` — #3716 shifted the wrapper body with the envelope import and apiFail() branches; guard:register-drift)`, `deploy/cron/crontab`, `deploy/cron/run-cron.sh`, <!-- re-pinned 2026-12-11; superseded number 107 -->
   `deploy/pgbouncer/pgbouncer.ini:2,10,20`, `deploy/docker-compose.preprod.yml:36,47,144,152`. Related: **PP-028** (the 200 ms
   budget), **PP-030/PP-049** (cron honesty), **PP-036/037/039** (the same latency on the request side), **PP-051** (which
   sweeps are even on the schedule).
@@ -3006,7 +3006,7 @@ tenant-data-export|tenant-data-import|sql-allowlist" tests/`, 16 files → **476
   one-way sets are: **9 names in `backup-parser.ts`'s `TENANT_SCOPED_TABLES` that the allowlist refuses**
   (`announcements`, `backup_schedules`, `critical_data_backups`, `restore_snapshots`, `selective_restore_logs`,
   `selective_restore_audit_log`, `tenant_backup_records`, `tenant_restore_records`, `call_logs`) — harmless
-  today, they are dropped silently at `lib/tenant-data-import.ts:283` and eight of them are restore
+  today, they are dropped silently at `lib/tenant-data-import.ts:284` and eight of them are restore <!-- re-pinned 2026-12-11; superseded number 283 -->
   _infrastructure_ that should not be re-imported at all; and **22 names the allowlist accepts that the parser
   refuses** (`users`, `sessions`, `refresh_tokens`, `plans`, `contacts`… `error_logs`, `attachments`,
   `automation_*`, `ticket_replies`, `support_tickets`, `email_sequences`, `email_verifications`, `kb_articles`,
@@ -5065,7 +5065,7 @@ and `BARE_IDENTIFIER` (`/^[a-z_][a-z0-9_]{0,62}$/`) is the set of names that can
 no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's own 63-byte limit.
 
 - **Why not `sql.identifier()`.** The issue offers either, and the repo already uses
-  `sql.identifier()` where the value is trusted-but-quoted (`lib/tenant-data-import.ts:183`, both
+  `sql.identifier()` where the value is trusted-but-quoted (`lib/tenant-data-import.ts:184`, both <!-- re-pinned 2026-12-11; superseded number 183 -->
   data-explorers). It doubles embedded quotes, which makes the breakout *inert* — and leaves a
   request-shaped key like `x" = '1' OR 1=1 --` reaching the planner as a 17-character column named
   `x = '1' OR 1=1 --`. Reaching the planner is not the failure the register records: silently
@@ -5094,7 +5094,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   reaches either statement.
 - **Not a re-litigation of the safe sites (#2528 lists them).** Of the **12** live `sql.raw(` sites
   under `app/ lib/ scripts/ drizzle/` (**13** matches — one is the word inside a comment at
-  `lib/tenant-data-import.ts:232`), exactly **three** take a variable at all: `timeoutMs`, and the two
+  `lib/tenant-data-import.ts:233`), exactly **three** take a variable at all: `timeoutMs`, and the two <!-- re-pinned 2026-12-11; superseded number 232 -->
   `statement` parameters at `scripts/preprod-api-e2e.ts:170` / `:184`, whose call sites are literals
   everywhere except `:568` / `:578` — and those interpolate `tokenHash`, a `sha256…digest('hex')`, so
   quoting cannot break a hex string and it is written here only so the pattern is not copied into
@@ -5445,8 +5445,8 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   and the two are never allowed to overwrite each other.
 - **The rule.** `isStaleProcessing` (`:108`) is true for a `processing` row strictly older than
   `PROCESSING_DEADLINE_MS` (`:66`, 15 minutes). The number is sized from the work, not picked:
-  `exportTenantData` issues **8** parallel `SELECT`s (`lib/compliance/gdpr.ts:66-83`) and
-  `anonymizeTenantData` issues **5** sequential `UPDATE`s (`lib/compliance/gdpr.ts:118`, `:133`, `:147`,
+  `exportTenantData` issues **8** parallel `SELECT`s (`lib/compliance/gdpr.ts:69-86` (re-pinned 2026-12-11 from :66-83 — **#4055**)) and
+  `anonymizeTenantData` issues **5** sequential `UPDATE`s (`lib/compliance/gdpr.ts:121`, `:136`, `:150` (re-pinned 2026-12-11 from :118/:133/:147 — **#4055**),
   `:161`, `:175`), each statement costing **PP-028**'s measured flat ~200 ms — so a whole request is
   seconds, and only a large tenant on a loaded pool could cross 15 minutes legitimately. A row whose
   `created_at` cannot be parsed is treated as stale rather than eternal.
@@ -5469,7 +5469,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   `compliance_requests` in the loop whose generated policy is `CREATE POLICY tenant_isolation …` with no
   `FOR` clause (`:178-180`) — therefore `FOR ALL`, so a tenant-scoped UPDATE is permitted — and the GUC
   that policy reads is held for the whole handler by `withApiRoute`'s
-  `runWithTenantCarrier(() => withPinnedConnection(fn))` (`lib/api/with-api-route.ts:208 (re-pinned 2026-11-21 from `:201` — #3716 grew the catch block above with apiFail(); re-pinned 2026-11-17 from `:199`; guard:register-drift)`,
+  `runWithTenantCarrier(() => withPinnedConnection(fn))` (`lib/api/with-api-route.ts:224 (re-pinned 2026-11-21 from `:201` — #3716 grew the catch block above with apiFail(); re-pinned 2026-11-17 from `:199`; guard:register-drift)`, <!-- re-pinned 2026-12-11; superseded number 208 -->
   `lib/db/tenant-carrier.ts:11`). The reaper's `UPDATE` pins `id` + `tenant_id` + `status = 'processing'`,
   so it is CAS-guarded against a marker that landed during the read and cannot move another tenant's row
   even if a future caller handed it one; the two markers pin `id` + `tenant_id` and hold **no** status
@@ -5578,9 +5578,9 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   directory to every body that already sets a tenant context — including the anonymous public routes
   **#3163** catalogued. `app.scim_tenant` is set only by `withScimTenantContext`
   (`lib/db/scim-context.ts:48`, which opens `withTenantContext(tenantId, NO_USER_SENTINEL)` —
-  `lib/db/rls.ts:120` — and then adds the workspace claim), is cleared on every checkout like every
+  `lib/db/rls.ts:154` (re-pinned 2026-12-11 from :120 — **#4055**) — and then adds the workspace claim), is cleared on every checkout like every
   other privilege GUC (**both** reset lists now carry **20**: `lib/db/pool.ts:241`,
-  `lib/db/request-connection.ts:104`), and is admitted by exactly two permissive arms
+  `lib/db/request-connection.ts:105`) (re-pinned 2026-12-11 from :104 — **#4055**), and is admitted by exactly two permissive arms
   (`drizzle/migrations/0143_scim_users_tenant_context.sql:48-84`) whose predicate is an `EXISTS` over
   an **active** `tenant_members` row in the claimed workspace — so the claim cannot widen past a
   workspace the reader does not belong to.
@@ -5702,7 +5702,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   as a uuid: every policy in this path casts the value, so a non-uuid does not merely match nothing — it
   aborts with `22P02`, the route 500s, and the provider retries an id that can never name a tenant until
   the endpoint is disabled. `withBillingWebhookContext` (`:74`) is
-  `withTenantContext(claimed, NO_USER_SENTINEL, …)` (`lib/db/rls.ts:120`, sentinel at `:64`) — `SET LOCAL`
+  `withTenantContext(claimed, NO_USER_SENTINEL, …)` (`lib/db/rls.ts:154`, sentinel at `:65` (both re-pinned 2026-12-11 from :120/:64 — **#4055**)) — `SET LOCAL`
   inside one transaction, which is also what keeps **#2530**'s tenants+subscriptions pair atomic. It
   deliberately does **not** set `app.is_super_admin`, as #3403 requires: that GUC opens *every* workspace
   to a statement whose workspace arrived in a request body. `applyTenantBillingPatch` (`:100`) reads the

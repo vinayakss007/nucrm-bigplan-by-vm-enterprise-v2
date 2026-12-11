@@ -520,7 +520,7 @@ export default function SecuritySettingsPage() {
                       // Extract the img src if it's an img tag
                       const imgMatch = totpQrCode.match(/<img[^>]+src="([^"]+)"/);
                       if (imgMatch?.[1]) {
-                        return <Image src={imgMatch[1]} alt="QR Code for 2FA setup" className="w-48 h-48" />;
+                        return <Image src={imgMatch[1]} alt="QR Code for 2FA setup" width={192} height={192} className="w-48 h-48" />;
                       }
                       // If it's an SVG, render it directly (sanitized by checking it starts with <svg)
                       if (totpQrCode.startsWith('<svg')) {

@@ -591,7 +591,7 @@ export default function ContactDetailClient({
         {/* ── Right: tabs (activity / tasks / deals / history) ── */}
         <div className="xl:col-span-3 space-y-4">
           {/* Tab bar */}
-          <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 w-fit">
+          <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 w-full max-w-full overflow-x-auto scrollbar-thin">
             {[
               { id:'activity', label:`Activity (${activities.length})` },
               { id:'leads',    label:`Leads${contactLeads.length ? ` (${contactLeads.length})` : ''}` },
@@ -604,7 +604,7 @@ export default function ContactDetailClient({
               { id:'history', label:'History', icon: History },
             ].map(tab => (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={cn('px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5',
+                className={cn('px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap',
                   activeTab === tab.id ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}>
                 {tab.icon && <tab.icon className="w-3.5 h-3.5" />}
                 {tab.label}
@@ -696,7 +696,7 @@ export default function ContactDetailClient({
                           {/* Delete button — only own notes */}
                           {isOwn && !['contact_created'].includes(a.type) && !a.id?.startsWith('tmp_') && (
                             <button onClick={() => deleteNote(a.id)}
-                              className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all shrink-0 mt-1">
+                              className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all shrink-0 mt-1">
                               <Trash2 className="w-3 h-3" />
                             </button>
                           )}
@@ -1177,7 +1177,7 @@ export default function ContactDetailClient({
                                 <span className="text-sm font-bold text-violet-600">{formatCurrency(entry.amount)}</span>
                               </div>
                             </div>
-                            <div className="flex gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0">
+                            <div className="flex gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity shrink-0">
                               <button
                                 onClick={() => router.push(`/tenant/${entry.type}s/${entry.item.id}`)}
                                 className="p-1.5 hover:bg-accent rounded" title="View"

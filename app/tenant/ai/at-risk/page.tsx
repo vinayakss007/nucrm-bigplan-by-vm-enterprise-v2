@@ -290,7 +290,7 @@ export default function AIAtRiskPage() {
                       <div className="font-bold">{formatCurrency(deal.amount)}</div>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                         <button
                           className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
                           title="Nudge Owner"

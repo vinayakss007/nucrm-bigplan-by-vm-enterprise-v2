@@ -38,7 +38,7 @@ export const STUDIO = {
     },
     {
       title: 'Priced so you can predict it',
-      body: 'Per user, plus the modules you switch on. No contact bands, no surprise overage invoice, no negotiating for a feature you already assumed you had.',
+      body: 'Per user, plus the modules you switch on. No per-contact charges, no surprise overage invoice, no negotiating for a feature you already assumed you had.',
       icon: 'Wallet',
     },
     {

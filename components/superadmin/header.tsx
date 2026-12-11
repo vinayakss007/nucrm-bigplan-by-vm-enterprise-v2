@@ -43,8 +43,8 @@ export default function SuperAdminHeader({ profile, stats, onToggleSidebar }: { 
   };
 
   return (
-    <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 sm:px-5 shrink-0">
-      <div className="flex items-center gap-3 sm:gap-4">
+    <header className="h-14 border-b border-border bg-card flex items-center justify-between px-3 sm:px-5 shrink-0">
+      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
         {onToggleSidebar && (
           <button onClick={onToggleSidebar}
             type="button"
@@ -63,7 +63,7 @@ export default function SuperAdminHeader({ profile, stats, onToggleSidebar }: { 
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 shrink-0">
         <Link href="/superadmin/health"
           className={cn('hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-semibold transition-colors',
             health==='ok'?'border-emerald-300/20 dark:border-emerald-500/20 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400':
@@ -100,7 +100,7 @@ export default function SuperAdminHeader({ profile, stats, onToggleSidebar }: { 
               <p className="text-xs font-semibold text-foreground leading-tight">{profile?.full_name?.split(' ')[0]||'Admin'}</p>
               <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-tight">Super Admin</p>
             </div>
-            <ChevronDown className={cn('w-3 h-3 text-muted-foreground transition-transform', showProfile&&'rotate-180')} />
+            <ChevronDown className={cn('hidden sm:block w-3 h-3 text-muted-foreground transition-transform', showProfile&&'rotate-180')} />
           </button>
 
           {showProfile && (

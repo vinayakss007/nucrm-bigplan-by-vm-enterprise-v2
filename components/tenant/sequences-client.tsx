@@ -218,7 +218,7 @@ export default function SequencesClient({ sequences, permissions, _tenantId, _us
           </div>
         )}
         {sequencesList.length === 0 ? (
-          <div className="admin-card p-12 text-center" role={loadError ? 'alert' : undefined}>
+          <div className="admin-card p-6 sm:p-12 text-center" role={loadError ? 'alert' : undefined}>
             <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
               <Mail className="w-8 h-8 text-muted-foreground" />
             </div>

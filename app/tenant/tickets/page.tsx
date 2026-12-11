@@ -337,7 +337,7 @@ export default function TicketsPage() {
                     </div>
                     <button
                       onClick={() => router.push(`/tenant/tickets/${ticket.id}`)}
-                      className="p-2 rounded-lg hover:bg-muted text-muted-foreground max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all"
+                      className="p-2 rounded-lg hover:bg-muted text-muted-foreground max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 transition-all"
                     >
                       <ChevronRight className="w-5 h-5" />
                     </button>

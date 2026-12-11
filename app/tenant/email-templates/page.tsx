@@ -370,7 +370,7 @@ export default function EmailTemplatesPage() {
                 </span>
               </div>
               <p className="text-xs text-muted-foreground line-clamp-2 mb-4">{t.body}</p>
-              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                 <button onClick={() => setEditing(t)}
                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-muted text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
                   <Pencil className="w-3.5 h-3.5" />Edit

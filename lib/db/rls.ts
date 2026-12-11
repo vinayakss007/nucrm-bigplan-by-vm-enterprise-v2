@@ -21,6 +21,7 @@ import { db } from '@/drizzle/db';
 import { sql } from 'drizzle-orm';
 import { setTenantCarrier, clearTenantCarrier } from '@/lib/db/tenant-carrier';
 import { hasTransaction, isMockClient, type RlsTransaction } from '@/lib/db/rls-client';
+import { withPinnedConnection, getPinnedClient } from '@/lib/db/request-connection';
 
 // The #1843/#422 500-line ratchet moved the pre-auth credential contexts to
 // `lib/db/token-credential-context.ts` (#3218) and the handle primitives to
@@ -93,6 +94,39 @@ export async function setTenantContext(tenantId: string, userId: string, tx?: Rl
     console.error('[RLS] Failed to set tenant context:', error);
     throw error;
   }
+}
+
+/**
+ * Run `fn` on a FRESH pinned client carrying this tenant's GUCs (#4055).
+ *
+ * Detached dispatch (fireWebhooks fan-out, evaluateAutomations) launched from
+ * a request handler otherwise runs inside the request's pinned ALS scope:
+ * its queries serialize on the request connection and scope exit drains
+ * (waits for) all of it before responding. A forced fresh pin shadows that
+ * scope for this work only — own checkout, own release — so the response is
+ * decoupled while RLS still sees the dispatch tenant. The GUCs are set with
+ * a direct query on the fresh client (session-scoped); the tenant carrier
+ * is deliberately NOT mutated, so concurrent parent work and its
+ * transaction re-apply are unaffected.
+ */
+export async function withFreshTenantPin<T>(
+  tenantId: string,
+  userId: string | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!tenantId) {
+    throw new Error('[RLS] withFreshTenantPin called with empty tenantId — refusing to set empty context');
+  }
+  return withPinnedConnection(async () => {
+    const client = getPinnedClient();
+    if (client) {
+      await client.query(
+        "SELECT set_config('app.current_tenant', $1, false), set_config('app.current_user', $2, false)",
+        [tenantId, userId || NO_USER_SENTINEL],
+      );
+    }
+    return fn();
+  }, { force: true });
 }
 
 /**

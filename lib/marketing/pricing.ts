@@ -66,7 +66,7 @@ export const PLANS: Plan[] = [
       'Lead, ticket and invoice dashboard widgets',
     ],
     limits: [
-      { label: 'Users', value: 'Unlimited' },
+      { label: 'Users', value: 'Within plan allowance' },
       { label: 'Pipelines', value: 'Unlimited' },
       { label: 'Custom fields', value: 'Included' },
       { label: 'Support', value: 'Email' },
@@ -74,7 +74,7 @@ export const PLANS: Plan[] = [
   },
   {
     id: 'pro',
-    name: 'Pro',
+    name: 'Professional',
     price: '$79',
     period: 'per user / month',
     featured: true,
@@ -93,17 +93,17 @@ export const PLANS: Plan[] = [
       'Compliance suite with GDPR requests and retention policies',
     ],
     limits: [
-      { label: 'Users', value: 'Unlimited' },
+      { label: 'Users', value: 'Within plan allowance' },
       { label: 'AI credits', value: 'Included allowance' },
-      { label: 'Automations', value: 'Unlimited' },
+      { label: 'Automations', value: 'Within plan allowance' },
       { label: 'Support', value: 'Priority' },
     ],
   },
   {
     id: 'enterprise',
     name: 'Enterprise',
-    price: 'Custom',
-    period: 'annual agreement',
+    price: '$199',
+    period: 'per user / month; annual billing available',
     pitch: 'For groups, agencies and regulated businesses that need every module and every control.',
     cta: { label: 'Talk to sales', href: '/contact' },
     includes: [
@@ -162,7 +162,7 @@ export const PLAN_MATRIX: {
       { label: 'Conditional branching and delays', free: false, starter: 'Add-on', pro: true, enterprise: true },
       { label: 'Email sequences', free: false, starter: 'Add-on', pro: true, enterprise: true },
       { label: 'Lead warming with reply intent', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'Webhooks with retries and dead-letter replay', free: false, starter: true, pro: true, enterprise: true },
+      { label: 'Webhooks with retries and dead-letter replay', free: 'Limited', starter: true, pro: true, enterprise: true },
     ],
   },
   {
@@ -221,7 +221,7 @@ export const PLAN_MATRIX: {
       { label: 'Automated backup and selective restore', free: false, starter: false, pro: true, enterprise: true },
       { label: 'GDPR requests and retention policies', free: false, starter: false, pro: true, enterprise: true },
       { label: 'IP allow-listing and DLP policies', free: false, starter: false, pro: false, enterprise: true },
-      { label: 'Full REST API and webhooks', free: 'Limited', starter: true, pro: true, enterprise: true },
+      { label: 'Full REST API', free: 'Limited', starter: true, pro: true, enterprise: true },
     ],
   },
 ];
@@ -245,7 +245,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'How does AI billing work?',
-    a: 'Every plan from Pro up includes an AI credit allowance, metered per workspace and visible by user and feature. If you would rather use your own provider account, add your key and the platform allowance is bypassed entirely.',
+    a: 'Every plan from Professional up includes an AI credit allowance, metered per workspace and visible by user and feature. If you would rather use your own provider account, add your key and the platform allowance is bypassed entirely.',
   },
   {
     q: 'Do you support single sign-on?',
@@ -257,6 +257,6 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'What does support actually look like?',
-    a: 'Free is community-supported. Starter gets email support, Pro gets priority response, and Enterprise gets a named contact, onboarding assistance and a contractual service-level agreement.',
+    a: 'Free is community-supported. Starter gets email support, Professional gets priority response, and Enterprise gets a named contact, onboarding assistance and a contractual service-level agreement.',
   },
 ];

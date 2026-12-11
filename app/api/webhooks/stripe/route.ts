@@ -425,8 +425,8 @@ async function handlePaymentSucceeded(invoice: StripeInvoiceLike) {
     }).catch((err) => logError({ error: err, context: 'webhooks/stripe async side-effect' }));
 
     try {
-      const { evaluateAutomations } = await import('@/lib/automation/engine');
-      evaluateAutomations({
+      const { scheduleAutomations } = await import('@/lib/automation/schedule');
+      scheduleAutomations({
         tenantId: tenant.id,
         event: 'invoice.paid',
         data: {

@@ -135,7 +135,7 @@ export default function AbetworksPage() {
 
             <Reveal delay={110}>
               <div className="mk-card p-7">
-                <div className="mk-eyebrow text-slate-500">One record, many front doors</div>
+                <div className="mk-eyebrow text-slate-400">One record, many front doors</div>
                 <div className="mt-6 space-y-4">
                   {[
                     { l: 'Eight packaged products', v: '8', d: 'Focused entry points for specific businesses' },
@@ -195,7 +195,7 @@ export default function AbetworksPage() {
                         {p.pipeline.stages.map((s) => (
                           <span
                             key={s}
-                            className="rounded border border-white/[0.07] bg-white/[0.03] px-1.5 py-[2px] text-[9.5px] text-slate-500"
+                            className="rounded border border-white/[0.07] bg-white/[0.03] px-1.5 py-[2px] text-[9.5px] text-slate-400"
                           >
                             {s}
                           </span>

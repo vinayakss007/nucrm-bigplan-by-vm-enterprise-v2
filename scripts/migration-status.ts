@@ -152,6 +152,14 @@ async function main(): Promise<void> {
     }
   } catch (error) {
     console.error('[status] Failed:', error instanceof Error ? error.message : error);
+    if ((error as { code?: unknown }).code === '42501') {
+      console.error(
+        '[status] Permission denied reading drizzle.__drizzle_migrations. ' +
+        'Use PROBE_DATABASE_URL or DATABASE_URL with migration-admin credentials; ' +
+        'the least-privilege application role (nucrm_app) cannot read migration history. ' +
+        'Check DATABASE_SSL for a local PostgreSQL server.',
+      );
+    }
     process.exit(1);
   } finally {
     await pool.end();

@@ -267,7 +267,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
         </div>
 
         {steps.length === 0 ? (
-          <div className="admin-card p-12 text-center">
+          <div className="admin-card p-6 sm:p-12 text-center">
             <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
               <Mail className="w-8 h-8 text-muted-foreground" />
             </div>
@@ -372,15 +372,15 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
         <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center shrink-0', stepColor.replace('text-', 'bg-').replace('600', '100'))}>
           <StepIcon className={cn('w-4 h-4', stepColor)} />
         </div>
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-muted-foreground">Step {step.step_number}</span>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs font-bold text-muted-foreground shrink-0">Step {step.step_number}</span>
             <Badge variant="outline" className="text-xs capitalize">{step.type}</Badge>
             {step.type === 'email' && step.subject && (
-              <span className="text-xs text-muted-foreground truncate max-w-md">{step.subject}</span>
+              <span className="text-xs text-muted-foreground truncate max-w-md min-w-0">{step.subject}</span>
             )}
             {step.type === 'task' && step.task_title && (
-              <span className="text-xs text-muted-foreground truncate max-w-md">{step.task_title}</span>
+              <span className="text-xs text-muted-foreground truncate max-w-md min-w-0">{step.task_title}</span>
             )}
           </div>
         </div>

@@ -1079,6 +1079,13 @@
       "when": 1793500501000,
       "tag": "0151_add_unindexed_fk_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1793500600000,
+      "tag": "0152_tenant_update_scope",
+      "breakpoints": true
     }
   ]
 }

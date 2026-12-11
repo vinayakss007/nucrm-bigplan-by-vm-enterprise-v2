@@ -4025,7 +4025,7 @@ export default function DocsClient({ initialDoc: initialDocProp }: { initialDoc?
               aria-label={isMobileView ? 'Documentation navigation' : undefined}
               className={cn(
               'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto bg-background border-r border-border p-4 shadow-xl',
-              'lg:sticky lg:top-16 lg:z-30 lg:w-72 lg:h-[calc(100vh-4rem)] lg:bg-transparent lg:border-r-0 lg:p-0 lg:shadow-none'
+              'lg:sticky lg:top-16 lg:z-30 lg:w-72 lg:h-[calc(100dvh-4rem)] lg:bg-transparent lg:border-r-0 lg:p-0 lg:shadow-none'
             )}>
             {/* Categories */}
             {!searchQuery && !selectedDoc && (

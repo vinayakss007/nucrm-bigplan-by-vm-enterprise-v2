@@ -22,7 +22,7 @@ import { SettingsIdentityProvider } from '@/components/tenant/settings/settings-
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (
     <SettingsIdentityProvider>
-    <div className="flex flex-col lg:flex-row gap-3 lg:gap-6 -m-4 sm:-m-6 p-4 sm:p-6 min-h-[calc(100vh-3.5rem)]">
+    <div className="flex flex-col lg:flex-row gap-3 lg:gap-6 -m-4 sm:-m-6 p-4 sm:p-6 min-h-[calc(100dvh-3.5rem)]">
       {/* Mobile-only picker — sits above content on phones */}
       <div className="lg:hidden">
         <SettingsMobilePicker />

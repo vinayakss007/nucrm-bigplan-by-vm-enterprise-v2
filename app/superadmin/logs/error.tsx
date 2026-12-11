@@ -11,7 +11,7 @@ export default function LogsError({ error, reset }: { error: Error; reset: () =>
   useCaptureError(error, 'superadmin/logs error');
 
   return (
-    <div className="flex items-center justify-center h-[calc(100vh-12rem)] p-8">
+    <div className="flex items-center justify-center h-[calc(100dvh-12rem)] p-8">
       <div className="text-center max-w-lg">
         <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
         <h2 className="text-lg font-bold text-white mb-2">Something went wrong</h2>
