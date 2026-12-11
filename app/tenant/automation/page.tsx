@@ -240,10 +240,10 @@ export default function AutomationPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 p-1 bg-muted rounded-xl w-fit">
+      <div className="flex gap-1 p-1 bg-muted rounded-xl w-fit max-w-full overflow-x-auto">
         {(['prebuilt','custom'] as Tab[]).map(t => (
           <button key={t} onClick={() => setTab(t)}
-            className={cn('px-4 py-2 rounded-lg text-sm font-medium transition-all',
+            className={cn('px-4 py-2 rounded-lg text-sm font-medium transition-all shrink-0 whitespace-nowrap',
               tab === t ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}>
             {t === 'prebuilt'
               ? workflowsFailed ? 'Pre-built (—)' : `Pre-built (${prebuilts.filter(p=>p.enabled).length}/${prebuilts.length})`
