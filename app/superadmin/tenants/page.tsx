@@ -124,7 +124,7 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.85)'}}>
       <div className="w-full max-w-lg rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{background:'hsl(222,28%,9%)'}}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
           <p className="text-sm font-bold text-white">{tenant.name}</p>
           <button onClick={onClose} className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
         </div>
@@ -737,7 +737,7 @@ function ModulesModal({ tenant, onClose, _onSaved }: ModulesModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.85)' }}>
       <div className="w-full max-w-2xl rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{ background: 'hsl(222,28%,9%)' }}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 sticky top-0 z-10" style={{ background: 'hsl(222,28%,9%)' }}>
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10 sticky top-0 z-10" style={{ background: 'hsl(222,28%,9%)' }}>
           <div>
             <p className="text-sm font-bold text-white">{tenant.name} — Modules</p>
             <p className="text-xs text-white/40">Plan: <span className="capitalize font-semibold">{modulesQuery.error ? 'unknown — read failed' : plan}</span></p>

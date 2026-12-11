@@ -80,7 +80,7 @@ function EditUserDialog({ user, onSave, onClose }: { user: UserData; onSave: () 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border">
           <p id={titleId} className="text-sm font-bold text-foreground">Edit User</p>
           <button onClick={close} aria-label="Close edit user dialog" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
         </div>

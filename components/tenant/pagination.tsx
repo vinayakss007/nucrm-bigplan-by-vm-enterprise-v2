@@ -31,9 +31,9 @@ export default function Pagination({ total, offset, limit, onChange }: Props) {
   };
 
   return (
-    <div className="flex items-center justify-between px-1 py-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-2">
       <p className="text-xs text-muted-foreground" suppressHydrationWarning>{from}–{to} of {total.toLocaleString()}</p>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <button onClick={() => go(page - 1)} disabled={page === 1}
           aria-label="Previous page"
           className="min-h-11 min-w-11 flex items-center justify-center rounded-lg border border-border hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed transition-colors">

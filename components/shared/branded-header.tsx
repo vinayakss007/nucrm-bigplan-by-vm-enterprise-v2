@@ -32,6 +32,8 @@ export function BrandedHeader({ branding }: BrandedHeaderProps) {
             <Image
               src={branding.logoUrl}
               alt={branding.companyName ?? 'Logo'}
+              width={120}
+              height={32}
               className="h-8 w-auto"
             />
           )}

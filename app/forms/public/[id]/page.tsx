@@ -44,7 +44,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ id:
       <div className="w-full max-w-xl">
         {form.logo_url && (
           <div className="flex justify-center mb-8">
-            <Image src={form.logo_url} alt={form.tenant_name} className="h-12 object-contain" />
+            <Image src={form.logo_url} alt={form.tenant_name} width={200} height={48} className="h-12 w-auto object-contain" />
           </div>
         )}
         
