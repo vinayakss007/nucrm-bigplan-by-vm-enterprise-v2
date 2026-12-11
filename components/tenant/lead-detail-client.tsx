@@ -404,11 +404,11 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-border">
+      <div className="flex items-center gap-2 border-b border-border overflow-x-auto">
         <button
           onClick={() => setActiveTab('overview')}
           className={cn(
-            'px-4 py-2 text-sm font-medium transition-colors border-b-2',
+            'px-4 py-2 text-sm font-medium transition-colors border-b-2 shrink-0 whitespace-nowrap',
             activeTab === 'overview'
               ? 'border-violet-600 text-violet-600'
               : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -419,7 +419,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
         <button
           onClick={() => setActiveTab('activities')}
           className={cn(
-            'px-4 py-2 text-sm font-medium transition-colors border-b-2',
+            'px-4 py-2 text-sm font-medium transition-colors border-b-2 shrink-0 whitespace-nowrap',
             activeTab === 'activities'
               ? 'border-violet-600 text-violet-600'
               : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -430,7 +430,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
         <button
           onClick={() => setActiveTab('notes')}
           className={cn(
-            'px-4 py-2 text-sm font-medium transition-colors border-b-2',
+            'px-4 py-2 text-sm font-medium transition-colors border-b-2 shrink-0 whitespace-nowrap',
             activeTab === 'notes'
               ? 'border-violet-600 text-violet-600'
               : 'border-transparent text-muted-foreground hover:text-foreground'

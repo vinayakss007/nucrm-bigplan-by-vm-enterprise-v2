@@ -62,7 +62,7 @@ export default function SetupClient() {
   };
 
   if (done) return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4">
+    <div className="min-h-dvh flex flex-col items-center justify-center p-4">
       <div className="text-center space-y-4">
         <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/30 flex items-center justify-center mx-auto">
           <CheckCircle className="w-8 h-8 text-emerald-600" />
@@ -75,7 +75,7 @@ export default function SetupClient() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex flex-col items-center justify-start py-8 px-4">
+    <div className="min-h-dvh bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex flex-col items-center justify-start py-8 px-4">
       <div className="w-full max-w-lg">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-3 mb-3">

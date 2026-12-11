@@ -10,6 +10,7 @@ import { eq, and, or, sql, asc, desc } from 'drizzle-orm';
 import { DROPDOWN_LIMIT } from '@/lib/api/query-params';
 import TasksDataTable from '@/components/tenant/tasks-data-table';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 export default async function TasksPage() {
   return withTenantScope(async () => {
@@ -28,8 +29,8 @@ export default async function TasksPage() {
     filters.push(or(eq(tasks.assignedTo, ctx.userId), eq(tasks.createdBy, ctx.userId))!);
   }
 
-  const [tasksRaw, contactsList, dealsList, teamMembers] = await Promise.all([
-    db
+  const [tasksRaw, contactsList, dealsList, teamMembers] = await runParallelReads([
+    () => db
       .select({
         id: tasks.id,
         tenantId: tasks.tenantId,
@@ -58,21 +59,21 @@ export default async function TasksPage() {
       .orderBy(sql`${tasks.dueDate} ASC NULLS LAST`, desc(tasks.createdAt))
       .limit(50),
 
-    db.query.contacts.findMany({
+    () => db.query.contacts.findMany({
       where: eq(contacts.tenantId, ctx.tenantId),
       columns: { id: true, firstName: true, lastName: true },
       orderBy: [asc(contacts.firstName)],
       limit: DROPDOWN_LIMIT
     }).then(c => c.map((contact) => ({ id: contact.id, first_name: contact.firstName ?? '', last_name: contact.lastName ?? '' }))),
 
-    db.query.deals.findMany({
+    () => db.query.deals.findMany({
       where: eq(deals.tenantId, ctx.tenantId),
       columns: { id: true, title: true },
       orderBy: [asc(deals.title)],
       limit: DROPDOWN_LIMIT
     }),
 
-    db
+    () => db
       .select({
         user_id: tenantMembers.userId,
         full_name: users.fullName,

@@ -287,8 +287,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     fireWebhooks(ctx.tenantId, 'deal.created', { id: deal.id, title: deal.title, amount }).catch((err) => logError({ error: err, context: 'tenant/deals fireWebhooks deal.created' }));
 
     try {
-      const { evaluateAutomations } = await import('@/lib/automation/engine');
-      evaluateAutomations({
+      const { scheduleAutomations } = await import('@/lib/automation/schedule');
+      scheduleAutomations({
         tenantId: ctx.tenantId,
         userId: ctx.userId,
         event: 'deal.created',

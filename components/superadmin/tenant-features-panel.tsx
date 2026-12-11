@@ -106,7 +106,7 @@ export default function TenantFeaturesPanel({ tenantId, tenantName, plan, onClos
               <p className="text-xs text-white/30">Plan: {plan} · Feature Overrides</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-white/30 hover:text-white">
+          <button onClick={onClose} aria-label="Close feature overrides dialog" className="text-white/30 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>

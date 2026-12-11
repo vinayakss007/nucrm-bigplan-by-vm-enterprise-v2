@@ -69,6 +69,11 @@
     /* Long headings and unbroken strings should wrap instead of forcing a
        page-wide horizontal scrollbar. Inner table/code scrollers still scroll. */
     h1, h2, h3, h4, h5, h6, p, li, td, th { overflow-wrap: break-word; }
+
+    /* iOS Safari auto-zooms on focus when a form control's font-size is
+       < 16px, and most inputs here are text-sm/text-xs. Force 16px on small
+       screens; !important beats the font-size utility classes. */
+    input, select, textarea { font-size: 16px !important; }
   }
 
   /* Heading scale — bolder, tighter tracking for modern SaaS feel */

@@ -328,8 +328,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     );
 
     // WORKFLOW-C: trigger automation rules (non-blocking)
-    const { evaluateAutomations } = await import('@/lib/automation/engine');
-    evaluateAutomations({
+    const { scheduleAutomations } = await import('@/lib/automation/schedule');
+    scheduleAutomations({
       tenantId: ctx.tenantId, 
       userId: ctx.userId,
       event: 'contact.created', 

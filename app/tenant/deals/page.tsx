@@ -11,6 +11,7 @@ import { DROPDOWN_LIMIT } from '@/lib/api/query-params';
 import { getUserDefaultView } from '@/lib/user-defaults';
 import dynamic from 'next/dynamic';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import type {
   DealRow,
@@ -45,8 +46,8 @@ export default async function DealsPage() {
     filters.push(or(eq(deals.assignedTo, ctx.userId), eq(deals.createdBy, ctx.userId))!);
   }
 
-  const [dealsList, stagesList, contactsList, companiesList, teamMembers] = await Promise.all([
-    db
+  const [dealsList, stagesList, contactsList, companiesList, teamMembers] = await runParallelReads([
+    () => db
       .select({
         id: deals.id,
         tenantId: deals.tenantId,
@@ -73,7 +74,7 @@ export default async function DealsPage() {
       .orderBy(desc(deals.createdAt))
       .limit(200),
 
-    db
+    () => db
       .select({
         id: dealStages.id,
         name: dealStages.name,
@@ -85,21 +86,21 @@ export default async function DealsPage() {
       .where(and(eq(pipelines.tenantId, tid), eq(pipelines.isDefault, true)))
       .orderBy(asc(dealStages.order)),
 
-    db.query.contacts.findMany({
+    () => db.query.contacts.findMany({
       where: eq(contacts.tenantId, tid),
       columns: { id: true, firstName: true, lastName: true },
       orderBy: [asc(contacts.firstName)],
       limit: DROPDOWN_LIMIT
     }),
 
-    db.query.companies.findMany({
+    () => db.query.companies.findMany({
       where: eq(companies.tenantId, tid),
       columns: { id: true, name: true },
       orderBy: [asc(companies.name)],
       limit: DROPDOWN_LIMIT
     }),
 
-    db
+    () => db
       .select({
         user_id: tenantMembers.userId,
         full_name: users.fullName,

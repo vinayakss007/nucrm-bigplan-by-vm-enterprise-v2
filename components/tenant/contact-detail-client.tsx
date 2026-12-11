@@ -591,7 +591,7 @@ export default function ContactDetailClient({
         {/* ── Right: tabs (activity / tasks / deals / history) ── */}
         <div className="xl:col-span-3 space-y-4">
           {/* Tab bar */}
-          <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 w-fit">
+          <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 w-full max-w-full overflow-x-auto scrollbar-thin">
             {[
               { id:'activity', label:`Activity (${activities.length})` },
               { id:'leads',    label:`Leads${contactLeads.length ? ` (${contactLeads.length})` : ''}` },
@@ -604,7 +604,7 @@ export default function ContactDetailClient({
               { id:'history', label:'History', icon: History },
             ].map(tab => (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={cn('px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5',
+                className={cn('px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap',
                   activeTab === tab.id ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}>
                 {tab.icon && <tab.icon className="w-3.5 h-3.5" />}
                 {tab.label}
