@@ -398,6 +398,7 @@ describe('the public form page — reads that answered stay answers', () => {
     });
     expect((hits.stdout ?? '').trim().split('\n').sort()).toEqual([
       'tests/unit/mobile-batch12-4468.test.ts',
+      'tests/unit/mobile-batch6-4444.test.ts',
       'tests/unit/panel-page-error-not-empty-forms-public-page-stale-2872.test.tsx',
     ]);
   });
