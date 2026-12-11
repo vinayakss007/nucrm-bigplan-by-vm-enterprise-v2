@@ -91,7 +91,6 @@ export default function SuperAdminHeader({ profile, stats, onToggleSidebar }: { 
         <div className="relative" ref={profileRef}>
           <button onClick={()=>setShowProfile(s=>!s)}
             type="button"
-            aria-label="Account menu"
             aria-expanded={showProfile}
             className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-accent transition-colors">
             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
