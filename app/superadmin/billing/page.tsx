@@ -82,7 +82,7 @@ function PlanForm({ plan, onSave, onClose }: PlanFormProps) {
       <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl" style={{background:'hsl(222,28%,9%)'}}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
           <p className="text-sm font-bold text-white">{plan ? 'Edit Plan' : 'Create Plan'}</p>
-          <button onClick={onClose} className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
+          <button onClick={onClose} aria-label="Close plan editor" className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
         </div>
         <form onSubmit={save} className="p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
