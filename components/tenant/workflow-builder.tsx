@@ -586,10 +586,10 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         </div>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="relative flex min-w-0 flex-1 overflow-hidden">
         {/* Palette Sidebar */}
         {showPalette && (
-          <div className="w-56 border-r border-border bg-card overflow-y-auto">
+          <div className="absolute inset-y-0 left-0 z-20 w-56 border-r border-border bg-card overflow-y-auto shadow-xl lg:static lg:inset-auto lg:z-auto lg:shadow-none">
             <div className="p-3">
               <h3 className="text-sm font-semibold mb-3">Node Palette</h3>
               <div className="space-y-1.5">
@@ -618,7 +618,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         )}
 
         {/* Canvas */}
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -669,7 +669,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
 
         {/* Node Config Panel */}
         {selectedNode && (
-          <div className="w-72 border-l border-border bg-card overflow-y-auto">
+          <div className="absolute inset-y-0 right-0 z-20 w-72 border-l border-border bg-card overflow-y-auto shadow-xl lg:static lg:inset-auto lg:z-auto lg:shadow-none">
             <div className="p-4 space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold">Node Config</h3>

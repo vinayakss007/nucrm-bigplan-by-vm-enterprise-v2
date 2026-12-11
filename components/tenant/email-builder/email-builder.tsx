@@ -109,9 +109,9 @@ export default function EmailBuilder({ initialBlocks = [], onChange }: EmailBuil
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className="flex gap-4 min-h-[500px]">
+      <div className="flex flex-col gap-4 min-h-[500px] lg:flex-row">
         {/* Left: Block palette */}
-        <div className="w-44 shrink-0 space-y-2">
+        <div className="w-full shrink-0 space-y-2 lg:w-44 lg:shrink-0">
           <BlockPalette />
           <div className="border-t border-border pt-2 mt-2">
             <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-2">Quick Add</p>
@@ -129,7 +129,7 @@ export default function EmailBuilder({ initialBlocks = [], onChange }: EmailBuil
 
         {/* Center: Canvas */}
         <div className="flex-1 min-w-0">
-          <div className="bg-white dark:bg-slate-950 rounded-xl border border-border shadow-sm min-h-[400px] p-6">
+          <div className="bg-white dark:bg-slate-950 rounded-xl border border-border shadow-sm min-h-[400px] p-4 lg:p-6">
             {blocks.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-muted-foreground/50 py-20">
                 <p className="text-sm font-medium">Drag blocks here or click + to add</p>
@@ -156,7 +156,7 @@ export default function EmailBuilder({ initialBlocks = [], onChange }: EmailBuil
 
         {/* Right: Properties panel */}
         {selectedBlock && (
-          <div className="w-56 shrink-0">
+          <div className="w-full shrink-0 lg:w-56 lg:shrink-0">
             <div className="bg-card rounded-xl border border-border p-3">
               <BlockEditor
                 block={selectedBlock}
