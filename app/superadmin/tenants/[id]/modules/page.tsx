@@ -85,7 +85,7 @@ export default function TenantModulesPage() {
   return (
     <div className="space-y-5 max-w-4xl">
       <div className="flex items-center gap-3">
-        <button onClick={() => router.push('/superadmin/tenants')}
+        <button onClick={() => router.push('/superadmin/tenants')} aria-label="Back to tenants"
           className="p-2 rounded-lg border border-white/10 text-white/40 hover:text-white hover:bg-white/5 transition-colors">
           <ArrowLeft className="w-4 h-4" />
         </button>
@@ -97,7 +97,7 @@ export default function TenantModulesPage() {
             Plan: <span className="capitalize font-semibold text-white/60">{data ? (data.plan ?? 'free') : '—'}</span> · {data ? `${totalEnabled}/${modules.length} active` : '—'}
           </p>
         </div>
-        <button onClick={() => refetch()} className="p-2 rounded-lg border border-white/10 text-white/40 hover:text-white hover:bg-white/5 transition-colors">
+        <button onClick={() => refetch()} aria-label="Refresh modules" className="p-2 rounded-lg border border-white/10 text-white/40 hover:text-white hover:bg-white/5 transition-colors">
           <RefreshCw className="w-4 h-4" />
         </button>
       </div>

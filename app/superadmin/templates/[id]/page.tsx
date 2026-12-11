@@ -439,7 +439,7 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
                 >
                   {FIELD_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
-                <button onClick={() => removeField(idx)} className="p-1 text-red-400 hover:text-red-300">
+                <button onClick={() => removeField(idx)} aria-label={`Remove field ${field.label || field.key || idx + 1}`} className="p-1 text-red-400 hover:text-red-300">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -469,7 +469,7 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
                     onChange={(e) => updatePipeline(pipeIdx, { name: e.target.value })}
                     className="flex-1 px-2 py-1.5 rounded-md border border-white/10 bg-white/5 text-white text-xs font-semibold focus:outline-none"
                   />
-                  <button onClick={() => removePipeline(pipeIdx)} className="p-1 text-red-400 hover:text-red-300">
+                  <button onClick={() => removePipeline(pipeIdx)} aria-label={`Remove pipeline ${pipe.name || pipeIdx + 1}`} className="p-1 text-red-400 hover:text-red-300">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -483,13 +483,13 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
                         onChange={(e) => updateStage(pipeIdx, stageIdx, e.target.value)}
                         className="flex-1 px-2 py-1 rounded-md border border-white/10 bg-white/5 text-white text-xs focus:outline-none"
                       />
-                      <button onClick={() => moveStage(pipeIdx, stageIdx, 'up')} disabled={stageIdx === 0} className="p-0.5 text-white/30 hover:text-white disabled:opacity-20">
+                      <button onClick={() => moveStage(pipeIdx, stageIdx, 'up')} aria-label="Move stage up" disabled={stageIdx === 0} className="p-0.5 text-white/30 hover:text-white disabled:opacity-20">
                         <ChevronUp className="w-3 h-3" />
                       </button>
-                      <button onClick={() => moveStage(pipeIdx, stageIdx, 'down')} disabled={stageIdx === pipe.stages.length - 1} className="p-0.5 text-white/30 hover:text-white disabled:opacity-20">
+                      <button onClick={() => moveStage(pipeIdx, stageIdx, 'down')} aria-label="Move stage down" disabled={stageIdx === pipe.stages.length - 1} className="p-0.5 text-white/30 hover:text-white disabled:opacity-20">
                         <ChevronDown className="w-3 h-3" />
                       </button>
-                      <button onClick={() => removeStage(pipeIdx, stageIdx)} className="p-0.5 text-red-400 hover:text-red-300">
+                      <button onClick={() => removeStage(pipeIdx, stageIdx)} aria-label={`Remove stage ${stage || stageIdx + 1}`} className="p-0.5 text-red-400 hover:text-red-300">
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
@@ -528,7 +528,7 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
                     placeholder="Rule name"
                     className="flex-1 px-2 py-1.5 rounded-md border border-white/10 bg-white/5 text-white text-xs focus:outline-none"
                   />
-                  <button onClick={() => removeAutomation(idx)} className="p-1 text-red-400 hover:text-red-300">
+                  <button onClick={() => removeAutomation(idx)} aria-label={`Remove automation ${auto.name || idx + 1}`} className="p-1 text-red-400 hover:text-red-300">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>

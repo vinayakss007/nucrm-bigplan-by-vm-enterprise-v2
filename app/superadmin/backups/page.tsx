@@ -352,7 +352,7 @@ export default function SuperAdminBackups() {
               <Clock className="w-5 h-5" />
               Recent Backups
             </h2>
-            <button onClick={() => loadBackups()} className="p-2 hover:bg-gray-800 rounded-lg">
+            <button onClick={() => loadBackups()} aria-label="Refresh backups" className="p-2 hover:bg-gray-800 rounded-lg">
               <RefreshCw className="w-4 h-4 text-gray-400" />
             </button>
           </div>
@@ -437,7 +437,7 @@ export default function SuperAdminBackups() {
                   className="pl-10 pr-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
-              <button onClick={() => loadCriticalData()} className="p-2 hover:bg-gray-800 rounded-lg">
+              <button onClick={() => loadCriticalData()} aria-label="Refresh deleted data" className="p-2 hover:bg-gray-800 rounded-lg">
                 <RefreshCw className="w-4 h-4 text-gray-400" />
               </button>
             </div>

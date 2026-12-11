@@ -286,6 +286,7 @@ export default function TenantRolesPage() {
                   {!role.is_system && (
                     <button
                       onClick={() => deleteRole(role.id, role.name)}
+                      aria-label={`Delete role ${role.name}`}
                       className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

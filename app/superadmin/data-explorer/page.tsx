@@ -471,7 +471,7 @@ export default function SuperAdminDataExplorer() {
                   <td className="px-4 py-3 text-sm font-medium text-white">{item.first_name} {item.last_name}</td>
                   <td className="px-4 py-3 text-sm text-gray-300 flex items-center gap-1">
                     {item.email}
-                    <button onClick={() => copyToClipboard(item.email)} className="p-0.5 hover:bg-gray-700 rounded">
+                    <button onClick={() => copyToClipboard(item.email)} aria-label={`Copy email ${item.email}`} className="p-0.5 hover:bg-gray-700 rounded">
                       <Copy className="w-3 h-3 text-gray-500" />
                     </button>
                   </td>
@@ -618,7 +618,7 @@ export default function SuperAdminDataExplorer() {
                 <>
                   <td className="px-4 py-3 text-sm text-gray-300 flex items-center gap-1">
                     {item.email}
-                    <button onClick={() => copyToClipboard(item.email)} className="p-0.5 hover:bg-gray-700 rounded">
+                    <button onClick={() => copyToClipboard(item.email)} aria-label={`Copy email ${item.email}`} className="p-0.5 hover:bg-gray-700 rounded">
                       <Copy className="w-3 h-3 text-gray-500" />
                     </button>
                   </td>

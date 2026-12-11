@@ -199,7 +199,7 @@ export default function AnnouncementsPage() {
                       className="p-1.5 rounded-lg hover:bg-white/10 text-white/30 hover:text-white transition-colors">
                       {a.is_active?<EyeOff className="w-3.5 h-3.5"/>:<Eye className="w-3.5 h-3.5"/>}
                     </button>
-                    <button onClick={()=>del(a.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-white/20 hover:text-red-400 transition-colors">
+                    <button onClick={()=>del(a.id)} aria-label={`Delete announcement ${a.title}`} className="p-1.5 rounded-lg hover:bg-red-500/10 text-white/20 hover:text-red-400 transition-colors">
                       <Trash2 className="w-3.5 h-3.5"/>
                     </button>
                   </div>
