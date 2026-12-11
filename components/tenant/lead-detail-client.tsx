@@ -272,9 +272,9 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
             <div className="w-16 h-16 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
               {lead.first_name?.charAt(0)}{lead.last_name?.charAt(0)}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold">{lead.first_name} {lead.last_name}</h1>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="text-2xl font-bold break-words min-w-0">{lead.first_name} {lead.last_name}</h1>
                 <Badge variant="secondary" className="text-xs">
                   {lead.title || 'No title'}
                 </Badge>

@@ -511,7 +511,7 @@ export default function SelectiveRestorePage() {
           {/* Upload Area */}
           <div
             onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-gray-700 hover:border-blue-500 rounded-xl p-12 text-center cursor-pointer transition-colors bg-gray-900/50"
+            className="border-2 border-dashed border-gray-700 hover:border-blue-500 rounded-xl p-6 sm:p-12 text-center cursor-pointer transition-colors bg-gray-900/50"
           >
             <input
               ref={fileInputRef}

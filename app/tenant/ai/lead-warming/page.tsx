@@ -200,11 +200,11 @@ export default function LeadWarmingPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-border">
+      <div className="flex gap-1 border-b border-border overflow-x-auto">
         <button
           onClick={() => setTab('campaigns')}
           className={cn(
-            'px-3 py-2 text-xs font-medium border-b-2 transition-colors -mb-px',
+            'px-3 py-2 text-xs font-medium border-b-2 transition-colors -mb-px shrink-0 whitespace-nowrap',
             tab === 'campaigns' ? 'border-violet-500 text-violet-700' : 'border-transparent text-muted-foreground hover:text-foreground',
           )}
         >
@@ -213,7 +213,7 @@ export default function LeadWarmingPage() {
         <button
           onClick={() => setTab('replies')}
           className={cn(
-            'px-3 py-2 text-xs font-medium border-b-2 transition-colors -mb-px',
+            'px-3 py-2 text-xs font-medium border-b-2 transition-colors -mb-px shrink-0 whitespace-nowrap',
             tab === 'replies' ? 'border-violet-500 text-violet-700' : 'border-transparent text-muted-foreground hover:text-foreground',
           )}
         >

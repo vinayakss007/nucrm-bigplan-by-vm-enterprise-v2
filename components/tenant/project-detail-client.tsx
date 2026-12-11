@@ -277,8 +277,8 @@ export default function ProjectDetailClient({
       {/* Header */}
       <div className="rounded-xl border border-border bg-card p-5">
         <div className="flex items-start justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold">{project.name}</h1>
+          <div className="space-y-2 min-w-0">
+            <h1 className="text-2xl font-bold break-words">{project.name}</h1>
             <div className="flex items-center gap-3 flex-wrap">
               <Badge className={cn('text-xs font-semibold', statusCfg.badge)}>
                 {statusCfg.label}

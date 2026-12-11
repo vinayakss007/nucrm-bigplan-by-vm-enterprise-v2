@@ -267,7 +267,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
         </div>
 
         {steps.length === 0 ? (
-          <div className="admin-card p-12 text-center">
+          <div className="admin-card p-6 sm:p-12 text-center">
             <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
               <Mail className="w-8 h-8 text-muted-foreground" />
             </div>
