@@ -58,6 +58,17 @@ describe('verifyReferentialIntegrity', () => {
     expect(() => new Date(result.checkedAt).toISOString()).not.toThrow();
   });
 
+  it('is NOT clean when no relationships were checked', async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [] });
+
+    const result = await verifyReferentialIntegrity();
+
+    expect(result.checked).toBe(0);
+    expect(result.violations).toEqual([]);
+    expect(result.errors).toEqual([]);
+    expect(result.clean).toBe(false);
+  });
+
   it('reports the orphaned ids and is NOT clean when orphans exist', async () => {
     mocks.query.mockResolvedValue({
       rows: [{ orphaned_id: 'q-1' }, { orphaned_id: 'q-2' }],
@@ -206,6 +217,15 @@ describe('verifyTenantBoundaries', () => {
 
     expect(result.clean).toBe(true);
     expect(result.checked).toBe(1);
+  });
+
+  it('is NOT clean when no checks were run', async () => {
+    const result = await verifyTenantBoundaries([]);
+
+    expect(result.checked).toBe(0);
+    expect(result.violations).toEqual([]);
+    expect(result.errors).toEqual([]);
+    expect(result.clean).toBe(false);
   });
 
   it('flags cross-tenant references as a violation', async () => {

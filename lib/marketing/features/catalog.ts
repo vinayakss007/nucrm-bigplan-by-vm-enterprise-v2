@@ -113,7 +113,7 @@ export const FEATURE_CATALOG: {
     rows: [
       { name: 'Report builder', detail: 'Custom reports across every entity with filters, grouping and columns' },
       { name: 'Dashboards', detail: 'Configurable widget grid with layout templates and per-role visibility' },
-      { name: 'Scheduled reports', detail: 'Daily, weekly or monthly CSV delivery by email with execution history' },
+      { name: 'Scheduled reports', detail: 'Daily, weekly or monthly email; CSV by default, PDF when configured; execution history' },
       { name: 'Forecasting', detail: 'Weighted pipeline forecast, revenue projections and opportunity roll-ups' },
       { name: 'Team performance', detail: 'Per-rep and per-team activity, conversion and velocity reporting' },
       { name: 'Email analytics', detail: 'Sends, opens, clicks and replies by campaign, template and sequence step' },
@@ -132,7 +132,7 @@ export const FEATURE_CATALOG: {
       { name: 'Audit & history', detail: 'Immutable audit log plus field-level change history with before/after values' },
       { name: 'Backup & restore', detail: 'Automated backups, point-in-time restore, selective restore, recoverable trash' },
       { name: 'Usage & limits', detail: 'Per-workspace metering for records, storage, API calls and AI credits' },
-      { name: 'White label', detail: 'Custom logo, colours and domain per workspace, including the customer portal' },
+      { name: 'White label', detail: 'Custom logo, colours and domain per workspace, including the customer portal; Professional is limited, Enterprise is full' },
     ],
   },
   {

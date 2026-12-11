@@ -75,7 +75,7 @@ export const HOME_TOUR: TourTab[] = [
       'E-signature with a full signing event log',
       'Contracts, subscriptions and renewal reminders',
     ],
-    href: '/features/revenue',
+    href: '/features/quote-to-cash',
     visual: 'revenue',
   },
   {

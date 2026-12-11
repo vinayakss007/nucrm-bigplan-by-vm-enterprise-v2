@@ -48,9 +48,17 @@ done
 ENV_LOADED=""
 for f in .env .env.local deploy/.env; do
   if [[ -f "$f" ]]; then
+    _NUCRM_ENV_FILE="$f"
+    _NUCRM_ENV_SNAPSHOT="$(export -p)"
+    _NUCRM_STRICT_SNAPSHOT="$STRICT"
+    _NUCRM_PUBLIC_IP_SNAPSHOT="$PUBLIC_IP"
     set -a; # shellcheck disable=SC1090
-    source "$f" 2>/dev/null || true; set +a
-    ENV_LOADED="$f"
+    source "$_NUCRM_ENV_FILE" 2>/dev/null || true; set +a
+    eval "$_NUCRM_ENV_SNAPSHOT"
+    STRICT="$_NUCRM_STRICT_SNAPSHOT"
+    PUBLIC_IP="$_NUCRM_PUBLIC_IP_SNAPSHOT"
+    ENV_LOADED="$_NUCRM_ENV_FILE"
+    unset _NUCRM_ENV_FILE _NUCRM_ENV_SNAPSHOT _NUCRM_STRICT_SNAPSHOT _NUCRM_PUBLIC_IP_SNAPSHOT
     break
   fi
 done

@@ -25,7 +25,7 @@ import {
 export const metadata: Metadata = {
   title: 'Pricing — per user, plus the modules you choose',
   description:
-    'NuCRM pricing: a free plan forever, Starter, Pro and Enterprise. No contact bands, no marketing tier maths. See exactly which capabilities each plan includes.',
+    'NuCRM pricing: a free plan forever, Starter, Professional and Enterprise. No per-contact charges, no marketing tier maths. See exactly which capabilities each plan includes.',
   alternates: { canonical: '/pricing' },
 };
 
@@ -43,7 +43,7 @@ export default function PricingPage() {
             Priced so you can <span className="mk-grad-violet">predict next year</span>
           </>
         }
-        sub="Per user, plus the modules you switch on. No contact bands, no marketing-tier arithmetic, no discovering that the feature your team now depends on lives two tiers up."
+        sub="Per user, plus the modules you switch on. No per-contact charges, no marketing-tier arithmetic, no discovering that the feature your team now depends on lives two tiers up."
         breadcrumb={[
           { label: 'Home', href: '/' },
           { label: 'Pricing', href: '/pricing' },
@@ -165,7 +165,7 @@ export default function PricingPage() {
                     <th className="w-[40%]">Capability</th>
                     <th className="text-center">Free</th>
                     <th className="text-center">Starter</th>
-                    <th className="mk-col-own text-center">Pro</th>
+                    <th className="mk-col-own text-center">Professional</th>
                     <th className="text-center">Enterprise</th>
                   </tr>
                 </thead>
