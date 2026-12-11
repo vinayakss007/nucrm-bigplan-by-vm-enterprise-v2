@@ -148,7 +148,7 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-dvh flex">
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-slate-50">
         <div className="relative z-10 flex flex-col justify-between p-12 xl:p-16 w-full">
           <div>
