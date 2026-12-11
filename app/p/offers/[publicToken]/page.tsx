@@ -128,7 +128,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+      <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
       </div>
     );
@@ -138,7 +138,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
   if (!data) {
     if (isExpired || isNotFound) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
+        <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
           <div className="max-w-md w-full text-center space-y-3">
             <div className="w-16 h-16 mx-auto rounded-full bg-amber-100 dark:bg-amber-950/40 flex items-center justify-center">
               {isExpired ? <Clock className="w-7 h-7 text-amber-600" /> : <AlertCircle className="w-7 h-7 text-amber-600" />}
@@ -161,7 +161,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
     // empty — said nothing about the offer, and this query does not retry itself. A buyer has no
     // other way to ask, so this screen has to carry the asking.
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
+      <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
         <div className="max-w-md w-full space-y-3">
           <h1 className="text-xl font-bold text-center">The offer is not on your screen yet</h1>
           <InlineErrorState
@@ -178,7 +178,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
   const finalStatus = submittedStatus ?? (offer.status === 'accepted' ? 'accepted' : offer.status === 'declined' ? 'declined' : null);
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+    <div className="min-h-dvh bg-zinc-50 dark:bg-zinc-950">
       {/* Header bar */}
       <header
         className="border-b border-border bg-card"
