@@ -32,6 +32,16 @@
    `tests/unit/prod-seed-refusal-3282.test.ts` and
    `tests/unit/app-role-count-blindness-3280.test.ts`. Skipping this turns CI red
    (it happened on #3723, #3775 and #3779).
+8. **Green = mergeable (fully-auto merge, #4464)** — `main` is protected by the
+   `main-green-only` ruleset: a PR is required with **0 approvals**, and all 22
+   `ci.yml` jobs plus `Codacy Security Scan` are required status checks. Enable
+   squash auto-merge at PR creation (`gh pr merge <number> --auto --squash`);
+   GitHub then merges the PR itself the moment every required check is green —
+   there is no separate human merge step, and a red PR can never merge. Hold a
+   PR by leaving it as a **draft** or running
+   `gh pr merge <number> --disable-auto-merge`. Never merge by hand, never
+   force-merge, never merge red (the ruleset refuses it anyway). External-bot
+   checks (CodeRabbit, Codacy tool sub-checks) are deliberately not required.
 
 ## Completed (Merged PRs #537–#551)
 
@@ -186,7 +196,10 @@ Handles high/medium priority feature work, frontend, and UX issues:
 6. git add -A && git commit -m "fix: <description> (Issue #290 Fix #N)"
 7. git push origin fix/<description>
 8. Create PR via GitHub API targeting main
-9. Do NOT merge — wait for review
+9. Enable squash auto-merge: `gh pr merge <number> --auto --squash` (#4464) —
+   it merges by itself only when every required check is green; never merge
+   by hand and never merge red. Hold it with a draft PR or
+   `gh pr merge <number> --disable-auto-merge`
 ```
 
 <!-- BEGIN:nextjs-agent-rules -->
