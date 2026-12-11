@@ -197,7 +197,7 @@ export default function RolesPermissionsPage() {
                       <p className="text-xs text-muted-foreground mt-1">{role.permissions?.all ? `All ${PERMISSIONS.length}` : g} permission{g!==1?'s':''}</p>
                     </div>
                   </div>
-                  <div className="flex gap-1 ml-3 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-1 ml-3 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
                     <button onClick={() => { setEditRole(role); setShowEditor(true); }} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-accent transition-colors"><Edit className="w-3 h-3" />{['admin','manager','sales','viewer'].includes(role.slug ?? '')?'View':'Edit'}</button>
                     {!['admin','manager','sales','viewer'].includes(role.slug ?? '') && <button onClick={() => role.id && del(role.id)} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 dark:hover:text-red-400 text-muted-foreground transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>}
                   </div>

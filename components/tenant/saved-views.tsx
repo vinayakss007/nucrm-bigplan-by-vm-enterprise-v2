@@ -141,7 +141,7 @@ export function SavedViews({ entityType, currentFilters, currentQuery, onApplyVi
                   {v.isShared && <Share2 className="w-3 h-3 text-muted-foreground shrink-0" />}
                 </div>
                 <button onClick={(e) => deleteView(v.id, e)}
-                  className="shrink-0 p-0.5 rounded hover:bg-red-100 dark:hover:bg-red-900/30 text-muted-foreground hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity">
+                  className="shrink-0 p-0.5 rounded hover:bg-red-100 dark:hover:bg-red-900/30 text-muted-foreground hover:text-red-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
                   <Trash2 className="w-3 h-3" />
                 </button>
               </DropdownMenuItem>

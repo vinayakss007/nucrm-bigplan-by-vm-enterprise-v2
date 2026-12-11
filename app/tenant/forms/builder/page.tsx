@@ -201,7 +201,7 @@ function FormBuilderInner() {
             <div className="max-w-2xl mx-auto space-y-4">
               {fields.map((field, _index) => (
                 <div key={field.id} className="group relative bg-card border border-border rounded-2xl p-4 shadow-sm hover:shadow-md transition-all">
-                  <div className="absolute -left-3 top-1/2 -translate-y-1/2 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                  <div className="absolute -left-3 top-1/2 -translate-y-1/2 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
                     <div className="p-1.5 bg-card border border-border rounded-lg cursor-grab">
                       <GripVertical className="w-4 h-4 text-muted-foreground" />
                     </div>

@@ -449,7 +449,7 @@ export default function ProjectDetailClient({
                 {permissions.canEdit && (
                   <button
                     onClick={() => deleteMilestone(m)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-red-500"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-red-500"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

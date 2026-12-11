@@ -309,7 +309,7 @@ export default function TenantTasksClient({ initialTasks, contacts, _deals, team
               {/* Delete */}
               {permissions.canDelete && (
                 <button onClick={(e) => {e.stopPropagation(); deleteTask(t.id);}}
-                  className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1.5 rounded hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-all shrink-0">
+                  className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 p-1.5 rounded hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-all shrink-0">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}

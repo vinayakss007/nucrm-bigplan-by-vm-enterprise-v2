@@ -214,11 +214,11 @@ export default function TenantDealsClient({ initialDeals, contacts, companies, t
                             {/* Stage quick-change */}
                             <select value={d.stage} onChange={e=>updateStage(d.id,e.target.value)}
                               onClick={e=>e.stopPropagation()}
-                              className="text-[10px] bg-transparent border-none outline-none cursor-pointer max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity absolute">
+                              className="text-[10px] bg-transparent border-none outline-none cursor-pointer max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 transition-opacity absolute">
                               {STAGES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}
                             </select>
                             {permissions.canDelete && (
-                              <button onClick={()=>deleteDeal(d.id)} className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 p-1 rounded hover:bg-red-50 hover:text-red-500 text-muted-foreground transition-all">
+                              <button onClick={()=>deleteDeal(d.id)} className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 p-1 rounded hover:bg-red-50 hover:text-red-500 text-muted-foreground transition-all">
                                 <Trash2 className="w-3 h-3" />
                               </button>
                             )}

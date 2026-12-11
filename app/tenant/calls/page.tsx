@@ -277,7 +277,7 @@ export default function CallsPage() {
                       {formatDate(call.createdAt)}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                         <button
                           onClick={() => setEditingCall(call)}
                           className="p-1.5 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/20 text-violet-600 transition-colors"

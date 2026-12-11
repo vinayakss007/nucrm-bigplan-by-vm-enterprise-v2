@@ -696,7 +696,7 @@ export default function ContactDetailClient({
                           {/* Delete button — only own notes */}
                           {isOwn && !['contact_created'].includes(a.type) && !a.id?.startsWith('tmp_') && (
                             <button onClick={() => deleteNote(a.id)}
-                              className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all shrink-0 mt-1">
+                              className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all shrink-0 mt-1">
                               <Trash2 className="w-3 h-3" />
                             </button>
                           )}
@@ -1177,7 +1177,7 @@ export default function ContactDetailClient({
                                 <span className="text-sm font-bold text-violet-600">{formatCurrency(entry.amount)}</span>
                               </div>
                             </div>
-                            <div className="flex gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0">
+                            <div className="flex gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity shrink-0">
                               <button
                                 onClick={() => router.push(`/tenant/${entry.type}s/${entry.item.id}`)}
                                 className="p-1.5 hover:bg-accent rounded" title="View"
