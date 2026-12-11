@@ -146,8 +146,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }).catch((err) => logError({ error: err, context: 'tickets POST ticket.created webhook failed', tenantId: ctx.tenantId, userId: ctx.userId, requestMethod: 'POST' }));
 
     try {
-      const { evaluateAutomations } = await import('@/lib/automation/engine');
-      evaluateAutomations({
+      const { scheduleAutomations } = await import('@/lib/automation/schedule');
+      scheduleAutomations({
         tenantId: ctx.tenantId,
         userId: ctx.userId,
         event: 'ticket.created',

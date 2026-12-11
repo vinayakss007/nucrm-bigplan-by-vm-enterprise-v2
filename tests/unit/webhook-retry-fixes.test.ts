@@ -10,6 +10,15 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+// #4055: fireWebhooks pins a fresh client — mock the pool.
+const mockPoolClient = {
+  query: vi.fn(async () => ({ rows: [] })),
+  release: vi.fn(),
+};
+vi.mock('@/lib/db/pool', () => ({
+  getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
+}));
+
 // Track concurrent calls
 let activeConcurrency = 0;
 let peakConcurrency = 0;

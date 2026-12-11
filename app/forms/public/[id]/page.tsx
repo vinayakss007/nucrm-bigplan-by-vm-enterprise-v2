@@ -40,7 +40,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ id:
   }
 
   return (
-    <div className="min-h-screen bg-muted/30 flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-muted/30 flex items-center justify-center p-4">
       <div className="w-full max-w-xl">
         {form.logo_url && (
           <div className="flex justify-center mb-8">

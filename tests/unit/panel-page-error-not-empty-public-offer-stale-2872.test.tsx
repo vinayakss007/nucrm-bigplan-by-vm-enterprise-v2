@@ -409,6 +409,7 @@ describe('the public offer page — reads that answered stay answers', () => {
       cwd: process.cwd(), encoding: 'utf8',
     });
     expect((hits.stdout ?? '').trim().split('\n').sort()).toEqual([
+      'tests/unit/mobile-batch12-4468.test.ts',
       'tests/unit/panel-page-error-not-empty-public-offer-stale-2872.test.tsx',
     ]);
   });
