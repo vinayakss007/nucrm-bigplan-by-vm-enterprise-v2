@@ -219,6 +219,14 @@ export interface PinnedConnectionOptions {
    * Prevents connection exhaustion on unauthenticated / early-rejection requests.
    */
   lazy?: boolean;
+  /**
+   * When true (#4055), acquire a FRESH client even inside an existing pinned
+   * scope (the ALS store is shadowed for this scope only, then restored).
+   * For detached dispatch work that must not serialize on — or drain at —
+   * the request's pinned connection. Default false keeps the one-connection
+   * -per-request reuse above.
+   */
+  force?: boolean;
 }
 
 export async function withPinnedConnection<T>(
@@ -229,7 +237,7 @@ export async function withPinnedConnection<T>(
   // it rather than acquiring a second connection — keeps the "one connection
   // per request" guarantee.
   const existing = getPinnedClient();
-  if (existing) {
+  if (existing && !options?.force) {
     return fn();
   }
 
