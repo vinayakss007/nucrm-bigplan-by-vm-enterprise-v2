@@ -42,6 +42,12 @@
    `gh pr merge <number> --disable-auto-merge`. Never merge by hand, never
    force-merge, never merge red (the ruleset refuses it anyway). External-bot
    checks (CodeRabbit, Codacy tool sub-checks) are deliberately not required.
+   **Until that ruleset actually exists** (admin-only settings; agent tokens
+   get 403 — commands in #4464), do **not** enable auto-merge yourself:
+   `gh pr merge <n> --auto --squash` then merges _instantly_ with no checks
+   gating it (#4465). Instead `.github/workflows/auto-merge.yml` enables it
+   only after verifying every required check is green on the head SHA
+   (#4469); hold a PR with a draft or the `no-auto-merge` label.
 
 ## Completed (Merged PRs #537–#551)
 
@@ -196,10 +202,11 @@ Handles high/medium priority feature work, frontend, and UX issues:
 6. git add -A && git commit -m "fix: <description> (Issue #290 Fix #N)"
 7. git push origin fix/<description>
 8. Create PR via GitHub API targeting main
-9. Enable squash auto-merge: `gh pr merge <number> --auto --squash` (#4464) —
-   it merges by itself only when every required check is green; never merge
-   by hand and never merge red. Hold it with a draft PR or
-   `gh pr merge <number> --disable-auto-merge`
+9. Do NOT enable auto-merge by hand until the `main-green-only` ruleset exists
+   (it would merge instantly, ungated — #4465). The auto-merge enabler workflow
+   (#4469) turns squash auto-merge on by itself once every required check is
+   green; never merge by hand, never merge red. Hold a PR with a draft or
+   the `no-auto-merge` label
 ```
 
 <!-- BEGIN:nextjs-agent-rules -->

@@ -1,0 +1,182 @@
+name: Auto-merge
+
+# Green-only auto-merge enabler (#4469).
+#
+# Until a repo admin applies the `main-green-only` ruleset (#4464 / #4465),
+# `main` has no required status checks, so enabling GitHub auto-merge by hand
+# merges instantly regardless of CI colour. This workflow is the interim
+# gate: it enables squash auto-merge only after verifying, at enable time,
+# that every required check (all 22 ci.yml jobs + Codacy Security Scan) is
+# SUCCESS/SKIPPED on the PR's current head SHA. Any doubt — red, pending,
+# draft, fork, `no-auto-merge` label, head moved mid-verification — means
+# no merge. Once the ruleset exists it does this gating natively and this
+# workflow becomes redundant but harmless.
+#
+# Trust shape (#3267): triggered by `workflow_run` (CI completion) or manual
+# `workflow_dispatch` sweep, so the workflow definition always comes from
+# `main`, never from a PR branch. There is deliberately no checkout step:
+# no PR code is ever fetched or executed here. Hold a PR with a draft or
+# the `no-auto-merge` label.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches:
+      - main
+      - "fix/**"
+      - "feat/**"
+      - "feature/**"
+      - "test/**"
+      - "chore/**"
+      - "docs/**"
+      - "hotfix/**"
+      - "perf/**"
+      - "refactor/**"
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to sweep: enable squash auto-merge only if fully green"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-merge-${{ github.event.workflow_run.pull_requests[0].number || inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  enable:
+    name: Enable squash auto-merge when green
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      EVENT_NAME: ${{ github.event_name }}
+      INPUT_PR: ${{ inputs.pr }}
+      RUN_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+    steps:
+      - name: Verify green, then enable squash auto-merge
+        run: |
+          set -euo pipefail
+
+          REQUIRED=(
+            "Build"
+            "Byte-unit truth of the jsonb size ceilings (#3283)"
+            "Codacy Security Scan"
+            "Constraint vocabulary against the chain-built catalog (#3241)"
+            "Destructive scripts name their own opt-in (#3282)"
+            "Down-migration coverage (#3284)"
+            "Env coverage (#2596)"
+            "Fresh Install Sequence"
+            "Integration Tests"
+            "Lint & Typecheck"
+            "Migration Backlog Simulation"
+            "Migration chain + schema equality (#2538)"
+            "No committed password literal (#3281)"
+            "PM2 log-path identity (#3253)"
+            "Partial unique indexes (#3406)"
+            "Playwright E2E"
+            "Pool TLS policy (#3381)"
+            "Pool mode invariant (#3404)"
+            "Secret Scan (gitleaks)"
+            "Security Scan (SAST)"
+            "Single Lockfile Guard"
+            "Unit Tests"
+            "nginx file-descriptor limit agreement (#3276)"
+          )
+
+          fail() { echo "::error::$1"; exit 1; }
+          warn_skip() { echo "::warning::$1"; exit 0; }
+
+          # A dispatch sweep that cannot enable should fail loudly; a
+          # workflow_run firing for a red/draft/held PR is routine (the PR's
+          # own CI already shows why) and just skips.
+          abort() {
+            if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+              fail "$1"
+            else
+              warn_skip "$1"
+            fi
+          }
+
+          PR=""
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            PR="$INPUT_PR"
+            case "$PR" in
+              ''|*[!0-9]*) fail "workflow_dispatch input pr must be a number, got: '$INPUT_PR'" ;;
+            esac
+          else
+            PR="$RUN_PR_NUMBER"
+          fi
+          if [ -z "$PR" ]; then
+            echo "CI run has no associated PR (push to main?) - nothing to enable."
+            exit 0
+          fi
+
+          FIRST_SHA=""
+          for ((attempt = 1; attempt <= 25; attempt++)); do
+            META="$(gh pr view "$PR" --json state,isDraft,baseRefName,headRefOid,isCrossRepository,labels,autoMergeRequest)"
+            STATE="$(jq -r .state <<<"$META")"
+            if [ "$STATE" != "OPEN" ]; then
+              abort "PR #$PR is $STATE - nothing to enable"
+            fi
+            if [ "$(jq -r .isDraft <<<"$META")" = "true" ]; then
+              abort "PR #$PR is a draft - held from auto-merge"
+            fi
+            if [ "$(jq -r .baseRefName <<<"$META")" != "main" ]; then
+              abort "PR #$PR does not target main - not this enabler's job"
+            fi
+            if [ "$(jq -r .isCrossRepository <<<"$META")" = "true" ]; then
+              abort "PR #$PR is from a fork - enabler only handles same-repository PRs"
+            fi
+            if jq -e '.labels[] | select(.name == "no-auto-merge")' <<<"$META" >/dev/null; then
+              abort "PR #$PR carries the no-auto-merge label - held"
+            fi
+            SHA="$(jq -r .headRefOid <<<"$META")"
+            if [ -z "$FIRST_SHA" ]; then
+              FIRST_SHA="$SHA"
+            elif [ "$SHA" != "$FIRST_SHA" ]; then
+              abort "PR #$PR head moved ($FIRST_SHA -> $SHA) during verification - fresh CI will retrigger"
+            fi
+
+            ROLLUP="$(gh pr view "$PR" --json statusCheckRollup)"
+            MAP="$(jq -c 'reduce .statusCheckRollup[] as $c ({}; .[$c.name // $c.context] = ($c.conclusion // $c.state // "PENDING"))' <<<"$ROLLUP")"
+            STATUS="green"
+            DETAIL=""
+            for ctx in "${REQUIRED[@]}"; do
+              concl="$(jq -r --arg n "$ctx" '.[$n] // "MISSING"' <<<"$MAP")"
+              case "$concl" in
+                SUCCESS|SKIPPED) ;;
+                FAILURE|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE|ERROR)
+                  STATUS="red"; DETAIL="$DETAIL $ctx=$concl" ;;
+                *)
+                  if [ "$STATUS" != "red" ]; then STATUS="pending"; fi
+                  DETAIL="$DETAIL $ctx=$concl" ;;
+              esac
+            done
+
+            if [ "$STATUS" = "red" ]; then
+              abort "required check red on #$PR:$DETAIL"
+            fi
+            if [ "$STATUS" = "green" ]; then
+              if jq -e '.autoMergeRequest != null' <<<"$META" >/dev/null; then
+                echo "PR #$PR already has auto-merge enabled and is fully green."
+                exit 0
+              fi
+              echo "All required checks green for #$PR ($SHA) - enabling squash auto-merge."
+              gh pr merge "$PR" --auto --squash
+              echo "Auto-merge enabled for #$PR."
+              exit 0
+            fi
+            echo "Attempt $attempt: not green yet:$DETAIL"
+            sleep 20
+          done
+          abort "timed out waiting for required checks to go green on #$PR"
