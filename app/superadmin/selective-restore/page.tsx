@@ -581,6 +581,7 @@ export default function SelectiveRestorePage() {
                       )}
                       <button
                         onClick={() => handleDeleteBackup(backup.id)}
+                        aria-label="Delete backup"
                         className="p-1.5 hover:bg-red-900/50 rounded-lg text-gray-500 hover:text-red-400"
                       >
                         <Trash2 className="w-4 h-4" />

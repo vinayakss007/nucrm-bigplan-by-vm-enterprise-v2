@@ -263,7 +263,7 @@ export default function BillingPage() {
                     <button onClick={()=>setOfferingsPlan(plan)} className="p-1.5 rounded-lg hover:bg-white/10 text-white/30 hover:text-white transition-colors" title="Module Offerings">
                       <Package className="w-3.5 h-3.5"/>
                     </button>
-                    <button onClick={()=>setEditPlan(plan)} className="p-1.5 rounded-lg hover:bg-white/10 text-white/30 hover:text-white transition-colors">
+                    <button onClick={()=>setEditPlan(plan)} aria-label={`Edit plan ${plan.name}`} className="p-1.5 rounded-lg hover:bg-white/10 text-white/30 hover:text-white transition-colors">
                       <Edit className="w-3.5 h-3.5"/>
                     </button>
                   </div>
