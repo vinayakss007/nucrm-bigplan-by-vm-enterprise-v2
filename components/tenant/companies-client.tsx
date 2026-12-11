@@ -83,7 +83,7 @@ export default function TenantCompaniesClient({ initialCompanies, permissions, t
                 {c.website && <a href={c.website} target="_blank" onClick={e => e.stopPropagation()} className="flex items-center gap-1 text-xs text-violet-600 hover:underline"><Globe className="w-3 h-3" />Website</a>}
               </div>
               {(permissions.canEdit || permissions.canDelete) && (
-                <div className="flex gap-1.5 mt-3 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
+                <div className="flex gap-1.5 mt-3 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                   {permissions.canEdit && <button onClick={() => { setEditCo(c); setShowForm(true); }} className="flex-1 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-accent transition-colors">Edit</button>}
                   {permissions.canDelete && <button onClick={(e) => del(c.id, e)} className="flex-1 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20 dark:hover:text-red-400 transition-colors">Delete</button>}
                 </div>

@@ -107,7 +107,7 @@ export default function KBCategoriesPage() {
                   {c.description && <p className="text-xs text-muted-foreground">{c.description}</p>}
                 </div>
               </div>
-              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                 <button onClick={() => setEditing(c.id)} className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground">
                   <Settings className="w-3.5 h-3.5" />
                 </button>

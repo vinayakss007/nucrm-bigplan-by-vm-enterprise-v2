@@ -298,7 +298,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
             'absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center rounded transition-opacity',
             isPinned
               ? 'opacity-100 text-amber-500'
-              : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 text-muted-foreground/40 hover:text-amber-500'
+              : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 text-muted-foreground/40 hover:text-amber-500'
           )}
         >
           <Star className={cn('w-3 h-3', isPinned && 'fill-current')} />
