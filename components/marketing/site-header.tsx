@@ -195,7 +195,7 @@ export function SiteHeader() {
               <div className={`grid gap-0 ${group.feature ? 'lg:grid-cols-[1fr_1fr_1fr_0.9fr]' : 'lg:grid-cols-3'}`}>
                 {group.columns.map((col) => (
                   <div key={col.heading} className="border-white/[0.07] p-5 lg:border-r">
-                    <div className="mk-eyebrow mb-3 text-slate-500">{col.heading}</div>
+                    <div className="mk-eyebrow mb-3 text-slate-400">{col.heading}</div>
                     <ul className="space-y-0.5">
                       {col.links.map((l) => (
                         <li key={l.href + l.label}>

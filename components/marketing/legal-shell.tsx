@@ -65,13 +65,13 @@ export function LegalShell({
           <div className="grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)]">
             {/* index */}
             <nav aria-label="On this page" className="lg:sticky lg:top-24 lg:self-start">
-              <div className="mk-eyebrow mb-3 text-slate-500">On this page</div>
+              <div className="mk-eyebrow mb-3 text-slate-400">On this page</div>
               <ul className="space-y-0.5">
                 {sections.map((s) => (
                   <li key={s.id}>
                     <a
                       href={`#${s.id}`}
-                      className="block rounded-lg px-2.5 py-1.5 text-[13px] text-slate-500 transition-colors hover:bg-white/[0.04] hover:text-sky-300"
+                      className="block rounded-lg px-2.5 py-1.5 text-[13px] text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-sky-300"
                     >
                       {s.label}
                     </a>
@@ -90,7 +90,7 @@ export function LegalShell({
                   <Link
                     key={href}
                     href={href}
-                    className="block rounded-lg px-2.5 py-1.5 text-[13px] text-slate-500 transition-colors hover:bg-white/[0.04] hover:text-sky-300"
+                    className="block rounded-lg px-2.5 py-1.5 text-[13px] text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-sky-300"
                   >
                     {label}
                   </Link>
