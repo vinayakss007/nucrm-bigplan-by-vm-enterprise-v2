@@ -10,8 +10,8 @@ describe('concrete accessibility gaps are closed (#3857)', () => {
       ['components/shared/pwa-install-prompt.tsx', 'aria-label="Dismiss install prompt"'],
       ['components/ui/bulk-action-bar.tsx', 'aria-label="Clear selection"'],
       ['components/tenant/email-verify-banner.tsx', 'aria-label="Dismiss verification reminder"'],
-      ['app/tenant/email-templates/page.tsx', 'aria-label="Close template editor"'],
-      // #4488: migrated to Radix Dialog — close name comes from ui/dialog's sr-only 'Close'.
+      // #4488: both migrated to Radix Dialog — close name comes from ui/dialog's sr-only 'Close'.
+      ['app/tenant/email-templates/page.tsx', 'DialogContent'],
       ['app/superadmin/tenants/[id]/roles/page.tsx', 'DialogContent'],
     ];
     for (const [file, attribute] of cases) expect(read(file), file).toContain(attribute);
