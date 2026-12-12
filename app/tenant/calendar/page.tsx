@@ -14,7 +14,7 @@ import {
   ChevronLeft, ChevronRight, Plus, Calendar, Clock, CheckSquare,
   Users, TrendingUp, ExternalLink
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, localInputToIso, isoToLocalInput } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isToday, addMonths, subMonths, getDay, startOfWeek, endOfWeek, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
@@ -468,8 +468,11 @@ function MeetingForm({ contacts, editEvent, onSaved, onClose }: {
 }) {
   const [form, setForm] = useState({
     title: (editEvent?.title as string) || '',
-    start_time: ((editEvent?.start_time as string) || '').slice(0, 16),
-    end_time: ((editEvent?.end_time as string) || '').slice(0, 16),
+    // Stored instants are UTC ISO; the input wants local wall time. Slicing
+    // the ISO string showed UTC clock time in a local input (and fed the
+    // raw local string back on save, which the schema rejects).
+    start_time: isoToLocalInput(editEvent?.start_time as string | undefined),
+    end_time: isoToLocalInput(editEvent?.end_time as string | undefined),
     location: (editEvent?.location as string) || '',
     meeting_url: (editEvent?.meeting_url as string) || '',
     contact_id: (editEvent?.contact_id as string) || '',
@@ -483,7 +486,8 @@ function MeetingForm({ contacts, editEvent, onSaved, onClose }: {
       const method = editEvent ? 'PATCH' : 'POST';
       await fetchJsonOrThrow(url, {
         method, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, contact_id: form.contact_id || null, end_time: form.end_time || new Date(new Date(form.start_time).getTime() + 3600000).toISOString() }),
+        // Convert datetime-local wall times to strict ISO for the schema.
+        body: JSON.stringify({ ...form, start_time: localInputToIso(form.start_time), contact_id: form.contact_id || null, end_time: localInputToIso(form.end_time) ?? new Date(new Date(form.start_time).getTime() + 3600000).toISOString() }),
       });
     },
     onSuccess: () => { toast.success(editEvent ? 'Meeting updated' : 'Meeting scheduled'); onSaved(); },

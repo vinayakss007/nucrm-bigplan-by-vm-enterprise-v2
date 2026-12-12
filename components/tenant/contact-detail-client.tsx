@@ -14,7 +14,7 @@ import {
   FileText, ShoppingCart, FileSignature, RefreshCw, DollarSign,
 } from 'lucide-react';
 import { loadPanelList } from './contact-detail-panel-loader';
-import { cn, formatCurrency, formatDateTimeShort, formatDate, formatRelativeTime } from '@/lib/utils';
+import { cn, formatCurrency, formatDateTimeShort, formatDate, formatRelativeTime, localInputToIso } from '@/lib/utils';
 import { getScoreTier, getScoreTierConfig } from '@/lib/scoring';
 import ContactTimeline from '@/components/tenant/contact-timeline';
 import { CallLogger, CallLogList } from '@/components/tenant/call-logger';
@@ -163,7 +163,7 @@ function QuickAddMeeting({ contactId, onAdded }: {
     e.preventDefault(); setSaving(true);
     try {
       const data = await fetchJsonOrThrow<{ data: { id: string; title: string } }>('/api/tenant/meetings', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, contact_id: contactId }),
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, start_time: localInputToIso(form.start_time), end_time: localInputToIso(form.end_time), contact_id: contactId }),
       });
       toast.success('Meeting scheduled'); setOpen(false); onAdded(data.data);
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to schedule meeting'); }
