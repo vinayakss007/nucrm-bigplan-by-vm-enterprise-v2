@@ -32,6 +32,7 @@ const ACTION_LABELS: Record<string,string> = {
   'create_task':'Create Task', 'create_deal':'Create Deal', 'update_contact':'Update Contact',
   'assign_contact':'Assign Contact', 'add_tag':'Add Tag', 'remove_tag':'Remove Tag',
   'send_notification':'Send Notification', 'fire_webhook':'Fire Webhook', 'wait':'Wait (delay)',
+  'enroll_sequence':'Enroll in Sequence',
 };
 const TRIGGER_ICONS: Record<string, LucideIcon> = {
   'contact.created': Users, 'deal.created': TrendingUp, 'deal.won': TrendingUp,
@@ -74,6 +75,9 @@ type Tab = 'prebuilt' | 'custom';
 
 const WORKFLOWS_QUERY = ['tenant', 'automation', 'workflows'] as const;
 const AUTOMATIONS_QUERY = ['tenant', 'automations'] as const;
+const SEQUENCES_QUERY = ['tenant', 'sequences'] as const;
+
+interface SequenceOption { id: string; name: string; status?: string | null }
 
 interface PrebuiltRow { workflow_id?: string; enabled?: boolean; run_count?: number; last_run_at?: string }
 
@@ -98,6 +102,13 @@ export default function AutomationPage() {
     AUTOMATIONS_QUERY,
     '/api/tenant/automations',
   );
+  // Only the create form's sequence picker needs this; a failed read leaves the
+  // picker empty (with its hint) instead of failing the whole page.
+  const { data: seqData } = useApiQuery<{ data?: SequenceOption[] }>(
+    SEQUENCES_QUERY,
+    '/api/tenant/sequences',
+  );
+  const sequences: SequenceOption[] = seqData?.data ?? [];
   const loading = pbLoading || cuLoading;
 
   // Merge static PREBUILT config with DB runtime state.
@@ -308,11 +319,33 @@ export default function AutomationPage() {
                   <input value={form.actions[0]?.config?.['tag'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'add_tag', config:{ title: f.actions[0]?.config?.['title'] ?? '', body: f.actions[0]?.config?.['body'] ?? '', tag:e.target.value }}]}))} className={inp} placeholder="tag-name" />
                 </div>
               )}
+              {form.actions[0]?.type === 'send_whatsapp' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1">WhatsApp template name *</label>
+                    <input value={form.actions[0]?.config?.['template_name'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type:'send_whatsapp', config:{ ...(f.actions[0]?.config ?? {}), template_name:e.target.value }}]}))} className={inp} placeholder="e.g. welcome_message (approved in Meta)" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1">Language</label>
+                    <input value={form.actions[0]?.config?.['language'] ?? 'en'} onChange={e => setForm(f => ({...f, actions:[{type:'send_whatsapp', config:{ ...(f.actions[0]?.config ?? {}), language:e.target.value }}]}))} className={inp} placeholder="en" />
+                  </div>
+                </>
+              )}
+              {form.actions[0]?.type === 'enroll_sequence' && (
+                <div className="col-span-2">
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">Sequence *</label>
+                  <select value={form.actions[0]?.config?.['sequence_id'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type:'enroll_sequence', config:{ ...(f.actions[0]?.config ?? {}), sequence_id:e.target.value }}]}))} className={inp}>
+                    <option value="">Select a sequence…</option>
+                    {sequences.map(s => <option key={s.id} value={s.id}>{s.name}{s.status ? ` (${s.status})` : ''}</option>)}
+                  </select>
+                  {sequences.length === 0 && <p className="text-xs text-muted-foreground mt-1">No sequences yet — create one under Automation → Sequences first.</p>}
+                </div>
+              )}
             </div>
             <p className="text-xs text-muted-foreground">Variables: <code className="bg-muted px-1 rounded">{'{{first_name}}'}</code> <code className="bg-muted px-1 rounded">{'{{email}}'}</code> <code className="bg-muted px-1 rounded">{'{{company}}'}</code> <code className="bg-muted px-1 rounded">{'{{title}}'}</code> <code className="bg-muted px-1 rounded">{'{{stage}}'}</code></p>
             <div className="flex gap-2 justify-end">
               <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
-              <button type="submit" disabled={saving || !form.name} className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
+              <button type="submit" disabled={saving || !form.name || (form.actions[0]?.type === 'send_whatsapp' && !form.actions[0]?.config?.['template_name']?.trim()) || (form.actions[0]?.type === 'enroll_sequence' && !form.actions[0]?.config?.['sequence_id'])} className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
                 {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}Create
               </button>
             </div>
