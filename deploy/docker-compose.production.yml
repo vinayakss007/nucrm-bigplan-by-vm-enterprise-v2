@@ -5,6 +5,7 @@
 #    - nginx        (reverse proxy + SSL + rate limiting)
 #    - app x2       (Next.js 16 frontend)
 #    - worker x1    (BullMQ background jobs)
+#    - realtime x1  (Socket.IO live push; nginx upstream nucrm_realtime)
 #    - cron         (scheduled job trigger)
 #    - redis        (Redis 7 — cache + queues)
 #    - minio        (S3-compatible object storage)
@@ -283,6 +284,69 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - nucrm-net
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  #  REALTIME — Socket.IO live push (#4589)
+  #
+  #  deploy/nginx/nginx-production.conf declares `upstream nucrm_realtime {
+  #  server realtime:4001; }` and routes /socket.io/ to it, but this file
+  #  defined no `realtime` service, so the hostname never resolved: nginx
+  #  resolves upstream names while LOADING its config and emerged with
+  #  `host not found in upstream "realtime:4001"`, and live notifications
+  #  were dead in this topology. Mirrors the preprod compose's service and
+  #  the worker's build here; the PM2 topology instead runs realtime.ts as
+  #  the `realtime` app in ecosystem.config.cjs behind the pm2-edge aliases.
+  # ═══════════════════════════════════════════════════════════════════════════
+  realtime:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: runner
+    container_name: nucrm-realtime
+    command: ["node", "--import", "tsx", "realtime.ts"]
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required - run deploy/generate-secrets.sh}
+      - SESSION_SECRET=${SESSION_SECRET:?SESSION_SECRET is required - run deploy/generate-secrets.sh}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?ENCRYPTION_KEY is required - run deploy/generate-secrets.sh}
+      - DATABASE_SSL=${DATABASE_SSL:-true}
+      - PGBOUNCER_ENABLED=${PGBOUNCER_ENABLED:-false}
+      - REALTIME_PORT=4001
+      # REQUIRED: realtime.ts defaults REALTIME_HOST to 127.0.0.1, but nginx
+      # is a different container reaching it over the bridge network — a
+      # loopback bind would make /socket.io/ fail to connect. The port is
+      # only `expose`d on nucrm-net below, never published to the host.
+      - REALTIME_HOST=0.0.0.0
+    expose:
+      - "4001"
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: ${NUCRM_REALTIME_MEMORY_LIMIT:-256M}
+          cpus: "${NUCRM_REALTIME_CPU_LIMIT:-0.25}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:4001/healthz',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      redis:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_started
     restart: unless-stopped
     networks:
       - nucrm-net
