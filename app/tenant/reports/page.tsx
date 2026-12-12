@@ -221,7 +221,7 @@ export default function ReportsPage() {
               </div>
 
               {loading ? (
-                <div className="p-8 text-center text-sm text-muted-foreground">Generating report...</div>
+                <div className="p-6 sm:p-8 text-center text-sm text-muted-foreground">Generating report...</div>
               ) : reportFailed ? (
                 // #2829: the toast above speaks for four seconds and this panel
                 // stays on screen. "No data found for this period" is then the
@@ -239,7 +239,7 @@ export default function ReportsPage() {
                   />
                 )}
                 {!results.length ? (
-                <div className="p-8 text-center">
+                <div className="p-6 sm:p-8 text-center">
                   <FileText className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
                   <p className="text-sm text-muted-foreground">No data found for this period</p>
                 </div>

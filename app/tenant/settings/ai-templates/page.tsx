@@ -209,7 +209,7 @@ export default function AITemplatesPage() {
       <div>
         <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground mb-2">Your templates ({failed ? '—' : installed.length})</h2>
         {loading && !data && (
-          <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">
+          <div className="rounded-xl border border-border bg-card p-6 sm:p-8 text-center text-muted-foreground">
             <Loader2 className="w-5 h-5 animate-spin mx-auto" />
           </div>
         )}

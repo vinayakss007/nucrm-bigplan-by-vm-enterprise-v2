@@ -153,7 +153,7 @@ export default function TenantRolesPage() {
         <Link href="/superadmin/tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground inline-flex">
           <ArrowLeft className="w-4 h-4" />
         </Link>
-        <div className="admin-card p-8 text-center space-y-2">
+        <div className="admin-card p-6 sm:p-8 text-center space-y-2">
           <p className="font-semibold">No tenant with this id</p>
           <p className="text-sm text-muted-foreground">
             The organization this page was opened for does not exist, so there is nothing here to manage.

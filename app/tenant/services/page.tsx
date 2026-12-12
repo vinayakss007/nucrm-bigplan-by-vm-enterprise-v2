@@ -383,7 +383,7 @@ export default function ServicesPage() {
               <p className="text-xs text-muted-foreground">View and manage contacts linked to your services</p>
             </div>
             {servicesWithContacts.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground">
+              <div className="p-6 sm:p-8 text-center text-muted-foreground">
                 <Users className="w-12 h-12 mx-auto mb-4 opacity-30" />
                 <p className="text-sm">{servicesError ? <span role="alert" className="text-red-600 dark:text-red-400">Failed to load services: {servicesError.message}. "No contacts linked to services yet" would mean none are; this message means the request did not succeed. <button onClick={reloadServices} className="underline">Try again</button></span> : 'No contacts linked to services yet'}</p>
               </div>

@@ -201,7 +201,7 @@ export default function DunningDashboard() {
                 </tr>
               ) : filteredAttempts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                  <td colSpan={8} className="p-6 sm:p-8 text-center text-muted-foreground">
                     No dunning attempts found
                   </td>
                 </tr>

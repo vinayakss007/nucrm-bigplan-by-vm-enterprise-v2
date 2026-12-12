@@ -143,7 +143,7 @@ export default function TenantDetailPage() {
         <Link href="/superadmin/tenants" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-4 h-4" /> Back to Tenants
         </Link>
-        <div className="admin-card p-8 text-center">
+        <div className="admin-card p-6 sm:p-8 text-center">
           <p className="text-muted-foreground">Tenant not found</p>
         </div>
       </div>
