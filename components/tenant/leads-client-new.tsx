@@ -89,8 +89,8 @@ function KanbanColumn({ status, leads, onNavigate }: { status: string; leads: Le
       </div>
       <div className="space-y-2 min-h-[200px]">
         {leads.map((lead) => (
-          <div key={lead.id} onClick={()=>onNavigate(lead.id)}
-            className="bg-card border border-border rounded-xl p-3 cursor-pointer hover:border-violet-400/50 hover:shadow-sm transition-all">
+          <div key={lead.id} role="button" tabIndex={0} aria-label={`View lead ${lead.first_name} ${lead.last_name}`} onClick={()=>onNavigate(lead.id)} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onNavigate(lead.id);}}}
+            className="bg-card border border-border rounded-xl p-3 cursor-pointer hover:border-violet-400/50 hover:shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">
             <div className="flex items-start gap-2">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white text-sm font-bold shrink-0">
                 {getInitials(`${lead.first_name} ${lead.last_name}`)}
@@ -740,7 +740,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                   <tr key={lead.id} className={cn('border-b border-border last:border-0 hover:bg-accent/30 transition-colors group',selectedLeads.has(lead.id)&&'bg-violet-50/50 dark:bg-violet-900/10', loading && 'opacity-60 grayscale-[0.2]')}>
                     <td className="px-4 py-3"><input type="checkbox" checked={selectedLeads.has(lead.id)} onChange={()=>toggleSelect(lead.id)} className="rounded border-border"/></td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-3 cursor-pointer" onClick={()=>router.push(`/tenant/leads/${lead.id}`)}>
+                      <div role="button" tabIndex={0} aria-label={`View lead ${lead.first_name} ${lead.last_name}`} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();router.push(`/tenant/leads/${lead.id}`);}}} className="flex items-center gap-3 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" onClick={()=>router.push(`/tenant/leads/${lead.id}`)}>
                         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm">{getInitials(`${lead.first_name} ${lead.last_name}`)}</div>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold hover:text-violet-600 transition-colors truncate">{lead.first_name} {lead.last_name}</p>
