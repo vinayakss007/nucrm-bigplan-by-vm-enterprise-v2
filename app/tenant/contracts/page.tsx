@@ -11,7 +11,7 @@ import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams } from 'next/navigation';
 import { Plus, Search, FileText, Calendar, DollarSign, User, Loader2, Clock } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 import { CONTRACT_TYPES, CONTRACT_TYPE_LABELS } from '@/lib/api/schemas/billing';
@@ -265,10 +265,10 @@ function ContractsPageInner() {
                 <span className={`px-2 py-1 text-[10px] rounded-full font-medium shrink-0 ml-2 ${statusColors[contract.status]}`}>{contract.status}</span>
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground mb-2">
-                <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {new Date(contract.startDate).toLocaleDateString()}</span>
+                <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {formatDate(contract.startDate)}</span>
                 {contract.totalValue && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3 shrink-0" /> ${parseFloat(contract.totalValue).toFixed(2)}</span>}
               </div>
-              {contract.endDate && <p className="text-xs text-muted-foreground">Expires: {new Date(contract.endDate).toLocaleDateString()}</p>}
+              {contract.endDate && <p className="text-xs text-muted-foreground">Expires: {formatDate(contract.endDate)}</p>}
             </div>
           ))}
         </div>

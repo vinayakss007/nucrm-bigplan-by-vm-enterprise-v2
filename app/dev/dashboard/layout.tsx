@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getCurrentUserForToken } from '@/lib/auth/session';
 
 /**
@@ -18,6 +18,9 @@ import { getCurrentUserForToken } from '@/lib/auth/session';
  * row, replacing the previous RLS-blind second query.
  */
 export default async function DevDashboardLayout({ children }: { children: React.ReactNode }) {
+  // #4496: defense in depth — the dev dashboard is not a production route at
+  // all, whatever session would otherwise unlock it (same gate as app/test-js).
+  if (process.env.NODE_ENV === 'production') notFound();
   const cookieStore = await cookies();
   const token = cookieStore.get('nucrm_session')?.value;
   if (!token) redirect('/');

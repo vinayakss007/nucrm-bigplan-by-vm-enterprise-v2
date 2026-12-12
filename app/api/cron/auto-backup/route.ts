@@ -69,7 +69,13 @@ const cronRouteHandler = withApiRoute(async (req: NextRequest) => {
   // 3. Purge critical data older than 90 days
   const purgeResult = await purgeExpiredCriticalBackups();
 
+  // Per-tenant failures are counted, not thrown (one bad tenant must not
+  // abort the run) — without an ok flag the ledger and schedulers read this
+  // 200 as success even when scheduled.errors > 0. Cleanup/purge failures
+  // throw to the catch below and answer 500, as before.
+  const scheduledErrors = (scheduledResult as { errors?: number }).errors ?? 0;
   return NextResponse.json({
+    ok: scheduledErrors === 0,
     message: 'Auto-backup complete',
     scheduled: scheduledResult,
     cleaned: cleanupResult,

@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { ArrowLeft, Edit2, Trash2, Save, X, FileText, Send, CheckCircle, XCircle, Calendar, ShoppingCart, Download, Mail, Receipt } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -352,28 +352,28 @@ export default function QuoteDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Created</p>
-                <p className="text-sm font-medium">{new Date(quote.createdAt).toLocaleDateString()}</p>
+                <p className="text-sm font-medium">{formatDate(quote.createdAt)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Valid Until</p>
-                <p className="text-sm font-medium">{quote.expiresAt ? new Date(quote.expiresAt).toLocaleDateString() : '-'}</p>
+                <p className="text-sm font-medium">{quote.expiresAt ? formatDate(quote.expiresAt) : '-'}</p>
               </div>
               {quote.sentAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">Sent At</p>
-                  <p className="text-sm font-medium">{new Date(quote.sentAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium">{formatDate(quote.sentAt)}</p>
                 </div>
               )}
               {quote.acceptedAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">Accepted At</p>
-                  <p className="text-sm font-medium text-green-600">{new Date(quote.acceptedAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium text-green-600">{formatDate(quote.acceptedAt)}</p>
                 </div>
               )}
               {quote.declinedAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">Declined At</p>
-                  <p className="text-sm font-medium text-red-600">{new Date(quote.declinedAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium text-red-600">{formatDate(quote.declinedAt)}</p>
                 </div>
               )}
             </div>

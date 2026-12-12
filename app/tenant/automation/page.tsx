@@ -274,67 +274,67 @@ export default function AutomationPage() {
           <form onSubmit={createCustom} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-                <input value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} required className={inp} placeholder="e.g. Follow up after deal won" autoFocus />
+                <label htmlFor="auto-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+                <input id="auto-name" value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} required className={inp} placeholder="e.g. Follow up after deal won" autoFocus />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Trigger *</label>
-                <select value={form.trigger_type} onChange={e => setForm(f => ({...f, trigger_type: e.target.value}))} className={inp}>
+                <label htmlFor="auto-trigger" className="block text-xs font-medium text-muted-foreground mb-1">Trigger *</label>
+                <select id="auto-trigger" value={form.trigger_type} onChange={e => setForm(f => ({...f, trigger_type: e.target.value}))} className={inp}>
                   {Object.entries(TRIGGER_LABELS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Action *</label>
-                <select value={form.actions[0]?.type} onChange={e => setForm(f => ({...f, actions:[{ type:e.target.value, config:{title:'',body:'',subject:'',tag:''} }]}))} className={inp}>
+                <label htmlFor="auto-action" className="block text-xs font-medium text-muted-foreground mb-1">Action *</label>
+                <select id="auto-action" value={form.actions[0]?.type} onChange={e => setForm(f => ({...f, actions:[{ type:e.target.value, config:{title:'',body:'',subject:'',tag:''} }]}))} className={inp}>
                   {Object.entries(ACTION_LABELS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
               </div>
               {form.actions[0]?.type === 'send_notification' && (
                 <>
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1">Notification title</label>
-                    <input value={form.actions[0]?.config?.['title'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'send_notification', config:{ title:e.target.value, body: f.actions[0]?.config?.['body'] ?? '' }}]}))} className={inp} placeholder="Use {{first_name}} for variables" />
+                    <label htmlFor="auto-notification-title" className="block text-xs font-medium text-muted-foreground mb-1">Notification title</label>
+                    <input id="auto-notification-title" value={form.actions[0]?.config?.['title'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'send_notification', config:{ title:e.target.value, body: f.actions[0]?.config?.['body'] ?? '' }}]}))} className={inp} placeholder="Use {{first_name}} for variables" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1">Notification body</label>
-                    <input value={form.actions[0]?.config?.['body'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'send_notification', config:{ title: f.actions[0]?.config?.['title'] ?? '', body:e.target.value }}]}))} className={inp} placeholder="Optional message" />
+                    <label htmlFor="auto-notification-body" className="block text-xs font-medium text-muted-foreground mb-1">Notification body</label>
+                    <input id="auto-notification-body" value={form.actions[0]?.config?.['body'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'send_notification', config:{ title: f.actions[0]?.config?.['title'] ?? '', body:e.target.value }}]}))} className={inp} placeholder="Optional message" />
                   </div>
                 </>
               )}
               {form.actions[0]?.type === 'send_email' && (
                 <>
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1">Email subject</label>
-                    <input value={form.actions[0]?.config?.['subject'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'send_email', config:{ title: f.actions[0]?.config?.['title'] ?? '', body: f.actions[0]?.config?.['body'] ?? '', subject:e.target.value }}]}))} className={inp} placeholder="Subject line" />
+                    <label htmlFor="auto-email-subject" className="block text-xs font-medium text-muted-foreground mb-1">Email subject</label>
+                    <input id="auto-email-subject" value={form.actions[0]?.config?.['subject'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'send_email', config:{ title: f.actions[0]?.config?.['title'] ?? '', body: f.actions[0]?.config?.['body'] ?? '', subject:e.target.value }}]}))} className={inp} placeholder="Subject line" />
                   </div>
                   <div className="col-span-2">
-                    <label className="block text-xs font-medium text-muted-foreground mb-1">Email body</label>
-                    <textarea rows={3} value={form.actions[0]?.config?.['body'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'send_email', config:{ title: f.actions[0]?.config?.['title'] ?? '', body:e.target.value, subject: f.actions[0]?.config?.['subject'] ?? '' }}]}))} className={inp} placeholder="Use {{first_name}}, {{email}}, {{company}} etc." />
+                    <label htmlFor="auto-email-body" className="block text-xs font-medium text-muted-foreground mb-1">Email body</label>
+                    <textarea id="auto-email-body" rows={3} value={form.actions[0]?.config?.['body'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'send_email', config:{ title: f.actions[0]?.config?.['title'] ?? '', body:e.target.value, subject: f.actions[0]?.config?.['subject'] ?? '' }}]}))} className={inp} placeholder="Use {{first_name}}, {{email}}, {{company}} etc." />
                   </div>
                 </>
               )}
               {form.actions[0]?.type === 'add_tag' && (
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Tag to add</label>
-                  <input value={form.actions[0]?.config?.['tag'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'add_tag', config:{ title: f.actions[0]?.config?.['title'] ?? '', body: f.actions[0]?.config?.['body'] ?? '', tag:e.target.value }}]}))} className={inp} placeholder="tag-name" />
+                  <label htmlFor="auto-tag-to-add" className="block text-xs font-medium text-muted-foreground mb-1">Tag to add</label>
+                  <input id="auto-tag-to-add" value={form.actions[0]?.config?.['tag'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type: f.actions[0]?.type ?? 'add_tag', config:{ title: f.actions[0]?.config?.['title'] ?? '', body: f.actions[0]?.config?.['body'] ?? '', tag:e.target.value }}]}))} className={inp} placeholder="tag-name" />
                 </div>
               )}
               {form.actions[0]?.type === 'send_whatsapp' && (
                 <>
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1">WhatsApp template name *</label>
-                    <input value={form.actions[0]?.config?.['template_name'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type:'send_whatsapp', config:{ ...(f.actions[0]?.config ?? {}), template_name:e.target.value }}]}))} className={inp} placeholder="e.g. welcome_message (approved in Meta)" />
+                    <label htmlFor="auto-whatsapp-template-name" className="block text-xs font-medium text-muted-foreground mb-1">WhatsApp template name *</label>
+                    <input id="auto-whatsapp-template-name" value={form.actions[0]?.config?.['template_name'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type:'send_whatsapp', config:{ ...(f.actions[0]?.config ?? {}), template_name:e.target.value }}]}))} className={inp} placeholder="e.g. welcome_message (approved in Meta)" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1">Language</label>
-                    <input value={form.actions[0]?.config?.['language'] ?? 'en'} onChange={e => setForm(f => ({...f, actions:[{type:'send_whatsapp', config:{ ...(f.actions[0]?.config ?? {}), language:e.target.value }}]}))} className={inp} placeholder="en" />
+                    <label htmlFor="auto-language" className="block text-xs font-medium text-muted-foreground mb-1">Language</label>
+                    <input id="auto-language" value={form.actions[0]?.config?.['language'] ?? 'en'} onChange={e => setForm(f => ({...f, actions:[{type:'send_whatsapp', config:{ ...(f.actions[0]?.config ?? {}), language:e.target.value }}]}))} className={inp} placeholder="en" />
                   </div>
                 </>
               )}
               {form.actions[0]?.type === 'enroll_sequence' && (
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Sequence *</label>
-                  <select value={form.actions[0]?.config?.['sequence_id'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type:'enroll_sequence', config:{ ...(f.actions[0]?.config ?? {}), sequence_id:e.target.value }}]}))} className={inp}>
+                  <label htmlFor="auto-sequence" className="block text-xs font-medium text-muted-foreground mb-1">Sequence *</label>
+                  <select id="auto-sequence" value={form.actions[0]?.config?.['sequence_id'] ?? ''} onChange={e => setForm(f => ({...f, actions:[{type:'enroll_sequence', config:{ ...(f.actions[0]?.config ?? {}), sequence_id:e.target.value }}]}))} className={inp}>
                     <option value="">Select a sequence…</option>
                     {sequences.map(s => <option key={s.id} value={s.id}>{s.name}{s.status ? ` (${s.status})` : ''}</option>)}
                   </select>
