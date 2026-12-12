@@ -113,7 +113,8 @@ export function getCsrfToken(): string | null {
  * exempt — a large upload on a slow link must not be aborted by a policy
  * meant for JSON calls; callers doing those pass their own signal if they
  * want one. A timeout abort surfaces as a `TimeoutError`, which callers'
- * existing error handling already renders as a failure state.
+ * existing error handling already renders as a failure state. Raw fetch
+ * sites outside these helpers carry their own AbortSignal.timeout.
  */
 export function withDefaultTimeoutSignal(options: RequestInit): RequestInit {
   if (options.signal) return options;
