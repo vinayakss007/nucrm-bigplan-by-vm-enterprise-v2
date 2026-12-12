@@ -206,7 +206,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       });
     } catch (err) {
       void logError({ error: err, context: 'offers/send email', tenantId: ctx.tenantId, level: 'warning' });
-      emailResult = { success: false, error: err instanceof Error ? err.message : 'Email send failed' };
+      emailResult = { success: false, error: 'Email send failed' }; // #4504: raw err.message goes to logError above only, never to the client
     }
 
     if (!emailResult.success) {
@@ -228,7 +228,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       });
       void logError({ error: new Error(`Offer email rejected: ${emailResult.error ?? 'provider failure'}`), context: 'offers/send delivery', tenantId: ctx.tenantId });
       return NextResponse.json(
-        apiFail('OFFER_EMAIL_FAILED', 'The offer email was rejected; the quote was NOT marked as sent. Retry the send.', { public_url: link, email: emailResult }),
+        apiFail('OFFER_EMAIL_FAILED', 'The offer email was rejected; the quote was NOT marked as sent. Retry the send.', { public_url: link, email: { ...emailResult, error: 'Email delivery failed' } }), // #4504: provider error text stays in the logError above, not the response
         { status: 502 },
       );
     }
