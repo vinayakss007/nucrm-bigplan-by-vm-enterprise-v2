@@ -7,6 +7,14 @@ import * as Sentry from "@sentry/nextjs";
 
 export async function register() {
   if (process.env['NEXT_RUNTIME'] === "nodejs") {
+    // Process-level error handlers (structured log + critical alert; uncaught
+    // exceptions flush then exit 1 for the supervisor). The worker and the
+    // cron scheduler already register these — the app process was the odd
+    // one out and fell back to Node defaults (no alert fan-out, no
+    // error_logs row) for anything that escaped a handler. Idempotent.
+    const { registerProcessErrorHandlers } = await import("./lib/process-errors");
+    registerProcessErrorHandlers("next-server");
+
     await import("./sentry.server.config");
     // #2123: pull secret files (bind-mounted /run/secrets) into process.env
     // before anything reads configuration, so compose can run the app without
