@@ -12,6 +12,7 @@ import { Loader2, Eye, EyeOff, Mail, Lock, Shield, BarChart3,
   Users, Cpu, CheckCircle, ArrowRight, X
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { clientLogWarn } from '@/lib/client-logger';
 import { useFormValidation } from '@/lib/hooks/use-form-validation';
 import { track } from '@/lib/analytics/client';
 import { fetchJsonSafe } from '@/lib/fetch-json';
@@ -52,7 +53,7 @@ export default function LoginForm() {
       try {
         const { email: savedEmail } = JSON.parse(saved);
         if (savedEmail) { setEmail(savedEmail); setRememberMe(true); }
-      } catch { /* ignore corrupted */ }
+      } catch (e) { clientLogWarn('login:remembered-email', 'remembered-email value unreadable, ignored', e); }
     }
   }, []);
 
