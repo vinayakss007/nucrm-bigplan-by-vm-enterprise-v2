@@ -430,24 +430,24 @@ export default function ServicesPage() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Service Name *</label>
-                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required
+                <label htmlFor="svc-name" className="block text-sm font-medium mb-1">Service Name *</label>
+                <input id="svc-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required
                   className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
-                <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3}
+                <label htmlFor="svc-description" className="block text-sm font-medium mb-1">Description</label>
+                <textarea id="svc-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Category</label>
-                  <input type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  <label htmlFor="svc-category" className="block text-sm font-medium mb-1">Category</label>
+                  <input id="svc-category" type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Pricing Type</label>
-                  <select value={form.pricingType} onChange={(e) => setForm({ ...form, pricingType: e.target.value })}
+                  <label htmlFor="svc-pricing-type" className="block text-sm font-medium mb-1">Pricing Type</label>
+                  <select id="svc-pricing-type" value={form.pricingType} onChange={(e) => setForm({ ...form, pricingType: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent">
                     <option value="fixed">Fixed Price</option>
                     <option value="hourly">Hourly Rate</option>
@@ -459,50 +459,50 @@ export default function ServicesPage() {
               <div className="grid grid-cols-2 gap-4">
                 {form.pricingType === 'fixed' && (
                   <div>
-                    <label className="block text-sm font-medium mb-1">Unit Price</label>
-                    <input type="number" min="0" step="0.01" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
+                    <label htmlFor="svc-unit-price" className="block text-sm font-medium mb-1">Unit Price</label>
+                    <input id="svc-unit-price" type="number" min="0" step="0.01" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                   </div>
                 )}
                 {form.pricingType === 'hourly' && (
                   <div>
-                    <label className="block text-sm font-medium mb-1">Hourly Rate</label>
-                    <input type="number" min="0" step="0.01" value={form.hourlyRate} onChange={(e) => setForm({ ...form, hourlyRate: e.target.value })}
+                    <label htmlFor="svc-hourly-rate" className="block text-sm font-medium mb-1">Hourly Rate</label>
+                    <input id="svc-hourly-rate" type="number" min="0" step="0.01" value={form.hourlyRate} onChange={(e) => setForm({ ...form, hourlyRate: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                   </div>
                 )}
                 {form.pricingType === 'monthly' && (
                   <div>
-                    <label className="block text-sm font-medium mb-1">Monthly Price</label>
-                    <input type="number" min="0" step="0.01" value={form.monthlyPrice} onChange={(e) => setForm({ ...form, monthlyPrice: e.target.value })}
+                    <label htmlFor="svc-monthly-price" className="block text-sm font-medium mb-1">Monthly Price</label>
+                    <input id="svc-monthly-price" type="number" min="0" step="0.01" value={form.monthlyPrice} onChange={(e) => setForm({ ...form, monthlyPrice: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                   </div>
                 )}
                 {form.pricingType === 'yearly' && (
                   <div>
-                    <label className="block text-sm font-medium mb-1">Yearly Price</label>
-                    <input type="number" min="0" step="0.01" value={form.yearlyPrice} onChange={(e) => setForm({ ...form, yearlyPrice: e.target.value })}
+                    <label htmlFor="svc-yearly-price" className="block text-sm font-medium mb-1">Yearly Price</label>
+                    <input id="svc-yearly-price" type="number" min="0" step="0.01" value={form.yearlyPrice} onChange={(e) => setForm({ ...form, yearlyPrice: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                   </div>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Duration (minutes)</label>
-                  <input type="number" min="0" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })}
+                  <label htmlFor="svc-duration" className="block text-sm font-medium mb-1">Duration (minutes)</label>
+                  <input id="svc-duration" type="number" min="0" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Tax Rate (%)</label>
-                  <input type="number" min="0" step="0.01" value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
+                  <label htmlFor="svc-tax-rate" className="block text-sm font-medium mb-1">Tax Rate (%)</label>
+                  <input id="svc-tax-rate" type="number" min="0" step="0.01" value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Link to Contact (Optional)</label>
+                  <label htmlFor="svc-contact" className="block text-sm font-medium mb-1">Link to Contact (Optional)</label>
                   <div className="flex gap-2">
-                    <select value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
+                    <select id="svc-contact" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-transparent">
                       <option value="">{contactsError ? `Contacts could not be loaded (${contactsError.message})` : 'No contact'}</option>
                       {contacts.map(c => (
@@ -515,8 +515,8 @@ export default function ServicesPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Link to Company</label>
-                  <select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}
+                  <label htmlFor="svc-company" className="block text-sm font-medium mb-1">Link to Company</label>
+                  <select id="svc-company" value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent">
                     <option value="">{companiesError ? `Companies could not be loaded (${companiesError.message})` : 'No company'}</option>
                     {companies.map(c => (
@@ -546,29 +546,29 @@ export default function ServicesPage() {
             <form onSubmit={handleCreateContact} className="p-4 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">First Name *</label>
-                  <input type="text" value={contactForm.firstName} onChange={(e) => setContactForm({ ...contactForm, firstName: e.target.value })} required
+                  <label htmlFor="svc-contact-first-name" className="block text-sm font-medium mb-1">First Name *</label>
+                  <input id="svc-contact-first-name" autoComplete="given-name" type="text" value={contactForm.firstName} onChange={(e) => setContactForm({ ...contactForm, firstName: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Last Name</label>
-                  <input type="text" value={contactForm.lastName} onChange={(e) => setContactForm({ ...contactForm, lastName: e.target.value })}
+                  <label htmlFor="svc-contact-last-name" className="block text-sm font-medium mb-1">Last Name</label>
+                  <input id="svc-contact-last-name" autoComplete="family-name" type="text" value={contactForm.lastName} onChange={(e) => setContactForm({ ...contactForm, lastName: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Email</label>
-                <input type="email" value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                <label htmlFor="svc-contact-email" className="block text-sm font-medium mb-1">Email</label>
+                <input id="svc-contact-email" autoComplete="email" type="email" value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Phone</label>
-                <input type="tel" value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                <label htmlFor="svc-contact-phone" className="block text-sm font-medium mb-1">Phone</label>
+                <input id="svc-contact-phone" autoComplete="tel" type="tel" value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Job Title</label>
-                <input type="text" value={contactForm.jobTitle} onChange={(e) => setContactForm({ ...contactForm, jobTitle: e.target.value })}
+                <label htmlFor="svc-contact-job-title" className="block text-sm font-medium mb-1">Job Title</label>
+                <input id="svc-contact-job-title" autoComplete="organization-title" type="text" value={contactForm.jobTitle} onChange={(e) => setContactForm({ ...contactForm, jobTitle: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
               </div>
               <div className="flex gap-2 pt-2">
