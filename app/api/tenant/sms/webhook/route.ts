@@ -20,7 +20,7 @@ import { logError } from '@/lib/errors-server';
 export async function POST(req: NextRequest) {
   try {
     // Rate limit public endpoint
-    const rateLimited = checkPublicRateLimit(req, { max: 100, windowMs: 60_000, prefix: 'sms-webhook' });
+    const rateLimited = await checkPublicRateLimit(req, { max: 100, windowMs: 60_000, prefix: 'sms-webhook' });
     if (rateLimited) return rateLimited;
     const contentType = req.headers.get('content-type') || '';
     let params: Record<string, string> = {};

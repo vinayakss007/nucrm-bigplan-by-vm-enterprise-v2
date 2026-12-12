@@ -19,8 +19,10 @@ describe('#3739 login retry_after unit', () => {
     expect(src).not.toMatch(/retry_after:[\s\S]{0,200}\/ 1000 \/ 60/);
   });
 
-  it('matches the sibling rate-limit-simple seconds convention', () => {
-    const sibling = readFileSync(join(process.cwd(), 'lib/rate-limit-simple.ts'), 'utf8');
-    expect(sibling).toContain('Math.ceil((entry.resetAt - now) / 1000)');
+  it('matches the sibling shared-limiter seconds convention', () => {
+    // #4506: rate-limit-simple now delegates to lib/rate-limit.ts, whose
+    // getRateLimitHeaders computes Retry-After in seconds the same way.
+    const sibling = readFileSync(join(process.cwd(), 'lib/rate-limit.ts'), 'utf8');
+    expect(sibling).toContain('Math.ceil((result.reset - Date.now()) / 1000)');
   });
 });
