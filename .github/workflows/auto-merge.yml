@@ -61,7 +61,7 @@ jobs:
     name: Enable squash auto-merge when green
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: write
       pull-requests: write
@@ -131,7 +131,10 @@ jobs:
           fi
 
           FIRST_SHA=""
-          for ((attempt = 1; attempt <= 25; attempt++)); do
+          # 55 attempts x 20s ≈ 18min: the 25-attempt window (~8min) repeatedly
+          # expired while a slow CI/Codacy tail was still pending, warn-skipped,
+          # and nothing retriggered — green PRs sat open until someone pushed.
+          for ((attempt = 1; attempt <= 55; attempt++)); do
             META="$(gh pr view "$PR" --json state,isDraft,baseRefName,headRefOid,isCrossRepository,labels,autoMergeRequest)"
             STATE="$(jq -r .state <<<"$META")"
             if [ "$STATE" != "OPEN" ]; then
