@@ -233,7 +233,7 @@ export default function ContactsDataTable({
       accessorKey: 'email',
       header: ({ column }) => createSortableHeader('Email', 'email').header({ column }),
       cell: ({ row }) => (
-        <InlineEdit value={row.original.email ?? ''} className="text-sm text-muted-foreground truncate max-w-[180px] block"
+        <InlineEdit value={row.original.email ?? ''} label="email" className="text-sm text-muted-foreground truncate max-w-[180px] block"
           onSave={async (v) => {
             await fetchJsonOrThrow(`/api/tenant/contacts/${row.original.id}`, {
               method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: v || null }),
@@ -245,7 +245,7 @@ export default function ContactsDataTable({
       accessorKey: 'phone',
       header: ({ column }) => createSortableHeader('Phone', 'phone').header({ column }),
       cell: ({ row }) => (
-        <InlineEdit value={row.original.phone ?? ''} className="text-sm text-muted-foreground"
+        <InlineEdit value={row.original.phone ?? ''} label="phone" className="text-sm text-muted-foreground"
           onSave={async (v) => {
             await fetchJsonOrThrow(`/api/tenant/contacts/${row.original.id}`, {
               method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: v || null }),
