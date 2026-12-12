@@ -35,10 +35,13 @@ function trackActivity() {
 // Ping the keep-alive endpoint
 async function pingDatabase() {
   try {
+    // Deadline: pings fire from an interval that does not await them, so an
+    // unbounded fetch against a wedged API would pile up hung requests.
     const response = await fetch('/api/keepalive', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
+      signal: AbortSignal.timeout(30_000),
     });
     
     if (response.ok) {
