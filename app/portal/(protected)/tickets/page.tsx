@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface PortalSession { email: string; name: string; permissions: { quotes: boolean; invoices: boolean; cases: boolean }; }
 
@@ -171,13 +172,11 @@ function CreateTicketModal({ onClose, onCreated, sessionEmail }: { onClose: () =
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg animate-scale-in">
-        <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-semibold">New Ticket</h2>
-          <button onClick={onClose} aria-label="Close new ticket dialog" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
-        </div>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-lg p-0 gap-0">
+        <DialogHeader className="p-5 border-b">
+          <DialogTitle className="font-semibold">New Ticket</DialogTitle>
+        </DialogHeader>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
             <label htmlFor="ticket-email" className="block text-xs font-medium text-muted-foreground mb-1">Email *</label>
@@ -209,7 +208,7 @@ function CreateTicketModal({ onClose, onCreated, sessionEmail }: { onClose: () =
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

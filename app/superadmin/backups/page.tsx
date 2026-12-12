@@ -12,6 +12,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { clientLogError } from '@/lib/client-logger';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Clock,
   Calendar,
@@ -21,7 +22,6 @@ import {
   Play,
   CheckCircle,
   AlertTriangle,
-  X,
   Search,
   RotateCcw,
   BarChart3,
@@ -549,17 +549,14 @@ export default function SuperAdminBackups() {
 
       {/* ── Restore Modal ─────────────────────────────────────────────────── */}
       {showRestoreModal && selectedBackup && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-w-2xl max-h-[80vh] overflow-auto space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+        <Dialog open={showRestoreModal && !!selectedBackup} onOpenChange={(open) => { if (!open) { setShowRestoreModal(false); setSelectedBackup(null); } }}>
+          <DialogContent className="bg-gray-900 border-gray-700 max-w-2xl max-h-[80vh] overflow-y-auto p-6 gap-0">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-white flex items-center gap-2">
                 <RotateCcw className="w-5 h-5 text-green-400" />
                 Restore Deleted Record
-              </h3>
-              <button onClick={() => { setShowRestoreModal(false); setSelectedBackup(null); }} aria-label="Close restore dialog" className="p-1 hover:bg-gray-800 rounded">
-                <X className="w-5 h-5 text-gray-400" />
-              </button>
-            </div>
+              </DialogTitle>
+            </DialogHeader>
 
             {/* Record Info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -602,8 +599,8 @@ export default function SuperAdminBackups() {
                 Restore This Record
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

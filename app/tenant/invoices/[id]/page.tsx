@@ -271,61 +271,61 @@ export default function InvoiceDetailPage() {
         <div className="admin-card p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Title</label>
-              <input type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
+              <label htmlFor="inv-title" className="block text-sm font-medium mb-1">Title</label>
+              <input id="inv-title" type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Issue Date</label>
-              <input type="date" value={form.issueDate || ''} onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
+              <label htmlFor="inv-issue-date" className="block text-sm font-medium mb-1">Issue Date</label>
+              <input id="inv-issue-date" type="date" value={form.issueDate || ''} onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Due Date</label>
-              <input type="date" value={form.dueDate || ''} onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+              <label htmlFor="inv-due-date" className="block text-sm font-medium mb-1">Due Date</label>
+              <input id="inv-due-date" type="date" value={form.dueDate || ''} onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Subtotal</label>
-              <input type="number" min="0" step="0.01" value={form.subtotal || ''} onChange={(e) => setForm({ ...form, subtotal: e.target.value })}
+              <label htmlFor="inv-subtotal" className="block text-sm font-medium mb-1">Subtotal</label>
+              <input id="inv-subtotal" type="number" min="0" step="0.01" value={form.subtotal || ''} onChange={(e) => setForm({ ...form, subtotal: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Discount Amount</label>
-              <input type="number" min="0" step="0.01" value={form.discountAmount || ''} onChange={(e) => setForm({ ...form, discountAmount: e.target.value })}
+              <label htmlFor="inv-discount-amount" className="block text-sm font-medium mb-1">Discount Amount</label>
+              <input id="inv-discount-amount" type="number" min="0" step="0.01" value={form.discountAmount || ''} onChange={(e) => setForm({ ...form, discountAmount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Tax Amount</label>
-              <input type="number" min="0" step="0.01" value={form.taxAmount || ''} onChange={(e) => setForm({ ...form, taxAmount: e.target.value })}
+              <label htmlFor="inv-tax-amount" className="block text-sm font-medium mb-1">Tax Amount</label>
+              <input id="inv-tax-amount" type="number" min="0" step="0.01" value={form.taxAmount || ''} onChange={(e) => setForm({ ...form, taxAmount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Total Amount</label>
-              <input type="number" min="0" step="0.01" value={form.totalAmount || ''} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
+              <label htmlFor="inv-total-amount" className="block text-sm font-medium mb-1">Total Amount</label>
+              <input id="inv-total-amount" type="number" min="0" step="0.01" value={form.totalAmount || ''} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             {/* #2226: amountPaid/balanceDue are derived from the payment ledger
                 and rejected by the API — record payments instead of editing them. */}
             <div>
-              <label className="block text-sm font-medium mb-1">Payment Method</label>
-              <input type="text" value={form.paymentMethod || ''} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
+              <label htmlFor="inv-payment-method" className="block text-sm font-medium mb-1">Payment Method</label>
+              <input id="inv-payment-method" type="text" value={form.paymentMethod || ''} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Payment Reference</label>
-              <input type="text" value={form.paymentReference || ''} onChange={(e) => setForm({ ...form, paymentReference: e.target.value })}
+              <label htmlFor="inv-payment-reference" className="block text-sm font-medium mb-1">Payment Reference</label>
+              <input id="inv-payment-reference" type="text" value={form.paymentReference || ''} onChange={(e) => setForm({ ...form, paymentReference: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Terms</label>
-            <textarea value={form.terms || ''} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={4}
+            <label htmlFor="inv-terms" className="block text-sm font-medium mb-1">Terms</label>
+            <textarea id="inv-terms" value={form.terms || ''} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={4}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Notes</label>
-            <textarea value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
+            <label htmlFor="inv-notes" className="block text-sm font-medium mb-1">Notes</label>
+            <textarea id="inv-notes" value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div className="flex gap-2 pt-2">

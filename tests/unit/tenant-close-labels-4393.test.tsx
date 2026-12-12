@@ -9,16 +9,16 @@
  * remove / override clear) buttons rendered only a "✕" glyph with no
  * accessible name (axe button-name), while sibling dialogs (roles, kb,
  * tickets, and every SuperAdmin dialog after #4470) already label theirs.
- * The five still hand-rolled ones now carry a specific aria-label following
+ * The three still hand-rolled ones now carry a specific aria-label following
  * the #4470 convention ("Close <dialog> dialog"), plus a ratchet scanning
  * the whole app/ and components/ trees for unlabelled ✕-only buttons. Two
  * former sites
  * (companies-client, assignment-config) were deleted as dead code by
- * #4524 before this sweep, and the two security-settings modals were
- * migrated to Radix Dialog upstream (#4547) while this branch was in
+ * #4524 before this sweep, and six more sites were migrated to Radix
+ * Dialog upstream (#4488 batches + #4547) while this branch was in
  * flight — Radix supplies its own labelled close, so those pins were
- * retired at merge time (security ×2, then calendar/integrations in the
- * next #4488 batch) and the ratchet guards whatever remains.
+ * retired at each merge (security ×2, calendar, integrations, portal
+ * tickets, warmup setup) and the ratchet guards whatever remains.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,10 +77,8 @@ function tsxFiles(dir: string): string[] {
 describe('tenant dialog close buttons have accessible names (#4393)', () => {
   it('names every unlabelled ✕ button the sweep found', () => {
     const cases: Array<[string, string]> = [
-      ['app/tenant/settings/email/warmup/page.tsx', 'aria-label="Close email warmup setup dialog"'],
       ['app/tenant/settings/email/warmup/page.tsx', 'Remove participant ${p.email || i + 1}'],
       ['app/tenant/settings/integrations/page.tsx', 'Close connect ${type.label} dialog'],
-      ['app/portal/(protected)/tickets/page.tsx', 'aria-label="Close new ticket dialog"'],
       ['app/superadmin/tenants/page.tsx', 'aria-label="Remove feature override"'],
     ];
     for (const [file, attribute] of cases) expect(read(file), file).toContain(attribute);

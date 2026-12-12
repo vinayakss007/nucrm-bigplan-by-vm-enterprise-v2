@@ -19,7 +19,7 @@
  * can always clear their loading flag and keep prior data on failure.
  */
 import { isAbortError } from './view-state';
-import { getCsrfToken } from './utils';
+import { getCsrfToken, withDefaultTimeoutSignal } from './utils';
 
 export type FetchJsonResult<T> =
   | { status: 'ok'; data: T }
@@ -91,7 +91,13 @@ export async function fetchJsonSafe<T = unknown>(
 ): Promise<FetchJsonResult<T>> {
   let res: Response;
   try {
-    res = await fetch(url, withCsrfHeader(url, init)); // #4492
+    // Deadline by default (caller signal wins; uploads exempt) — a hung
+    // upstream must become an `error` outcome, not a spinner that never
+    // resolves. The timeout's TimeoutError is not an AbortError, so it
+    // lands in the error branch below rather than `aborted`. CSRF attach
+    // (#4492) composes underneath: withCsrfHeader spreads init, preserving
+    // any caller signal for the deadline wrapper to honor.
+    res = await fetch(url, withDefaultTimeoutSignal(withCsrfHeader(url, init)));
   } catch (err) {
     if (isAbortError(err)) return { status: 'aborted' };
     return { status: 'error', statusCode: null, message: 'Network error — the request could not be completed.' };
