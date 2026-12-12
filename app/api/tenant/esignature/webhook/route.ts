@@ -8,6 +8,7 @@ import { logError } from '@/lib/errors-server';
 import { handleSigningWebhook, getProviderAdapter } from '@/lib/esignature';
 import type { SigningProvider, SigningEventType } from '@/lib/esignature';
 import { checkPublicRateLimit } from '@/lib/rate-limit-simple';
+import { apiFail } from '@/lib/api/api-envelope'; // #3408: canonical envelope (route's ledger entry removed)
 
 // #4503: structural shape of the provider payloads read below (fields only).
 type EsignWebhookBody = {
@@ -38,20 +39,20 @@ export async function POST(req: NextRequest) {
     // events. The 1 MB cap readJsonBody enforced is kept explicitly.
     const rawBody = await req.text();
     if (rawBody.length > 1_000_000) {
-      return NextResponse.json({ error: 'Payload too large' }, { status: 413 });
+      return NextResponse.json(apiFail('PAYLOAD_TOO_LARGE', 'Payload too large'), { status: 413 });
     }
     let body: EsignWebhookBody;
     try {
       body = JSON.parse(rawBody) as EsignWebhookBody;
     } catch {
-      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 });
     }
     const { searchParams } = new URL(req.url);
     const provider = searchParams.get('provider') as SigningProvider | null;
 
     if (!provider || !['docusign', 'hellosign', 'internal'].includes(provider)) {
       return NextResponse.json(
-        { error: 'Valid provider query parameter is required' },
+        apiFail('INVALID_PROVIDER', 'Valid provider query parameter is required'),
         { status: 400 }
       );
     }
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
     const isValid = adapter.validateWebhook(rawBody, headers);
     if (!isValid) {
       return NextResponse.json(
-        { error: 'Invalid webhook signature' },
+        apiFail('INVALID_SIGNATURE', 'Invalid webhook signature'),
         { status: 401 }
       );
     }
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
 
     if (!externalId) {
       return NextResponse.json(
-        { error: 'Could not extract request identifier from webhook payload' },
+        apiFail('MISSING_REQUEST_ID', 'Could not extract request identifier from webhook payload'),
         { status: 400 }
       );
     }
@@ -113,7 +114,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     void logError({ error: err, context: 'tenant/esignature/webhook' });
     return NextResponse.json(
-      { error: 'Webhook processing failed' },
+      apiFail('WEBHOOK_PROCESSING_FAILED', 'Webhook processing failed'),
       { status: 500 }
     );
   }
