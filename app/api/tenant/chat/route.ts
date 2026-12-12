@@ -6,7 +6,7 @@
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
-import { requireAuth } from '@/lib/auth/middleware';
+import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { requireModule } from '@/lib/modules/gate';
 import { db } from '@/drizzle/db';
 import { chatSessions } from '@/drizzle/schema/chat';
@@ -72,6 +72,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
 
     const moduleGate = await requireModule(ctx.tenantId, 'service-helpdesk', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
+
+    // #4513: opening a helpdesk session is the Service module's manage action
+    // (registry maps service-helpdesk to tickets.view/tickets.manage).
+    const permErr = requirePerm(ctx, 'tickets.manage');
+    if (permErr) return permErr;
 
     const body = await readJsonBody(req);
     const validated = validateBody(createSessionSchema, body);
