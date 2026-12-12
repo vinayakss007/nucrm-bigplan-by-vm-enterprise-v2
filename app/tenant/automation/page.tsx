@@ -18,6 +18,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 
 const TRIGGER_LABELS: Record<string,string> = {
   'contact.created':'Contact Created', 'contact.updated':'Contact Updated',
+  'lead.created':'Lead Created',
   'contact.status_changed':'Contact Status Changed',
   'deal.created':'Deal Created', 'deal.stage_changed':'Deal Stage Changed',
   'deal.won':'Deal Won', 'deal.lost':'Deal Lost',

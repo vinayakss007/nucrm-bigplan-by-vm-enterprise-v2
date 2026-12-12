@@ -40,6 +40,7 @@ import type { AutomationCondition, AutomationAction } from './types';
 
 export type TriggerEvent =
   | 'contact.created' | 'contact.updated'
+  | 'lead.created'
   | 'deal.created'    | 'deal.updated' | 'deal.stage_changed' | 'deal.won' | 'deal.lost'
   | 'task.created'    | 'task.completed'
   | 'ticket.created'
