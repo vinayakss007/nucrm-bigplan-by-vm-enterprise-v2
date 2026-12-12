@@ -74,11 +74,15 @@ describe("#2540 every reader goes through the resolver", () => {
   }
 
   it("the standalone scripts import the same resolver", () => {
-    for (const path of ["scripts/backup-db.ts", "scripts/deploy-migrate.ts"]) {
-      const source = read(path);
-      expect(source, path).toContain("from '../lib/backups/paths'");
-      expect(source, path).toContain("resolveBackupDir()");
-    }
+    const deployMigrate = read("scripts/deploy-migrate.ts");
+    expect(deployMigrate).toContain("from '../lib/backups/paths'");
+    expect(deployMigrate).toContain("resolveBackupDir()");
+    // backup-db.ts delegates to backup-service (itself a resolver reader
+    // above) instead of resolving on its own: one implementation for the
+    // directory, the dump format and the backup_records row (#4379).
+    const backupDb = read("scripts/backup-db.ts");
+    expect(backupDb).toContain("from '../lib/backups/backup-service'");
+    expect(backupDb).toContain("createBackup(");
   });
 
   it("the shell scripts read BACKUP_LOCAL_DIR before the legacy alias", () => {
