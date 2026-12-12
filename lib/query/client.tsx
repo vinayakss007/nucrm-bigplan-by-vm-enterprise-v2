@@ -98,7 +98,8 @@ export function failureFromBody(body: unknown, status: number): ApiFailure | nul
 export async function apiFetcher<T = unknown>(url: string, headers?: Record<string, string>): Promise<T> {
   // Deadline by default: a hung GET otherwise occupies the query's retry
   // loop forever (the retry only fires on a settled rejection), so the
-  // panel's error state would never render.
+  // panel's error state would never render. The abort surfaces as a
+  // TimeoutError rejection, which the query layer retries then reports.
   const res = await fetch(url, { ...(headers ? { headers } : {}), signal: AbortSignal.timeout(30_000) });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
