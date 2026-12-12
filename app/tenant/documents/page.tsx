@@ -250,7 +250,7 @@ export default function DocumentsPage() {
           setDragOver(false);
           handleUpload(e.dataTransfer.files);
         }}
-        className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
+        className={`border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-colors ${
           dragOver ? 'border-primary bg-primary/5' : 'border-border'
         }`}
       >

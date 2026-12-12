@@ -327,7 +327,7 @@ function ImportExportInner() {
 
               <div
                 className={cn(
-                  'border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer',
+                  'border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-colors cursor-pointer',
                   dragOver ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/20' : 'border-border hover:border-muted-foreground/30'
                 )}
                 onDrop={handleDrop}
