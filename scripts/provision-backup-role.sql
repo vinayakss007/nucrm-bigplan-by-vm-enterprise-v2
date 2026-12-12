@@ -150,5 +150,5 @@ END $$;
 
 DO $$
 BEGIN
-  RAISE NOTICE '#4379 provisioned nucrm_backup: LOGIN/NOSUPERUSER/BYPASSRLS/CREATEDB, USAGE+SELECT on public and drizzle, SELECT-only';
+  RAISE NOTICE '#4379 provisioned nucrm_backup: LOGIN/NOSUPERUSER/BYPASSRLS/CREATEDB, USAGE+SELECT on public and drizzle (tables+sequences), SELECT-only';
 END $$;
