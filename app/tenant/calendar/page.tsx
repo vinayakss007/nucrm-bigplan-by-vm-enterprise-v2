@@ -515,7 +515,7 @@ function MeetingForm({ contacts, editEvent, onSaved, onClose }: {
       <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 className="font-semibold">{editEvent ? 'Edit Meeting' : 'Schedule Meeting'}</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={onClose} aria-label={editEvent ? 'Close edit meeting dialog' : 'Close schedule meeting dialog'} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <div><label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label><input required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} placeholder="Discovery call, Demo..." /></div>

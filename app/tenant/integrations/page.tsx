@@ -307,7 +307,7 @@ function AddIntegrationModal({ provider, onClose, onInstalled }: { provider: Pro
               <p className="text-xs text-muted-foreground">{provider.description}</p>
             </div>
           </div>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={onClose} aria-label={`Close connect ${provider.name} dialog`} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={install} className="p-5 space-y-4">
           <div>

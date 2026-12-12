@@ -326,7 +326,7 @@ export default function WarmupDashboardPage() {
           <div className="bg-card rounded-2xl border border-border max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold">Setup Email Warmup</h2>
-              <button onClick={() => setShowSetup(false)} className="text-muted-foreground hover:text-foreground">✕</button>
+              <button onClick={() => setShowSetup(false)} aria-label="Close email warmup setup dialog" className="text-muted-foreground hover:text-foreground">✕</button>
             </div>
             <form onSubmit={submitSetup} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -364,7 +364,7 @@ export default function WarmupDashboardPage() {
                       <input value={p.email} onChange={e => updateParticipant(i, 'email', e.target.value)} className={cn(inp, 'flex-1')} placeholder="participant@email.com" />
                       <input value={p.name} onChange={e => updateParticipant(i, 'name', e.target.value)} className={cn(inp, 'w-32')} placeholder="Name" />
                       {form.participants.length > 1 && (
-                        <button type="button" onClick={() => removeParticipant(i)} className="text-muted-foreground hover:text-red-500 px-2">✕</button>
+                        <button type="button" onClick={() => removeParticipant(i)} aria-label={`Remove participant ${p.email || i + 1}`} className="text-muted-foreground hover:text-red-500 px-2">✕</button>
                       )}
                     </div>
                   ))}

@@ -466,7 +466,7 @@ export default function SecuritySettingsPage() {
                 <Shield className="w-5 h-5 text-red-600" />
                 Disable 2FA
               </h3>
-              <button onClick={() => setShowDisable2FA(false)} className="text-muted-foreground hover:text-foreground">✕</button>
+              <button onClick={() => setShowDisable2FA(false)} aria-label="Close disable 2FA dialog" className="text-muted-foreground hover:text-foreground">✕</button>
             </div>
             <p className="text-sm text-muted-foreground">
               Are you sure you want to disable 2FA? Your account will be less secure.
@@ -506,7 +506,7 @@ export default function SecuritySettingsPage() {
                 <Shield className="w-5 h-5 text-violet-600" />
                 Enable 2FA
               </h3>
-              <button onClick={() => setShowTotpSetup(false)} className="text-muted-foreground hover:text-foreground">✕</button>
+              <button onClick={() => setShowTotpSetup(false)} aria-label="Close enable 2FA dialog" className="text-muted-foreground hover:text-foreground">✕</button>
             </div>
             
             <div className="text-center">

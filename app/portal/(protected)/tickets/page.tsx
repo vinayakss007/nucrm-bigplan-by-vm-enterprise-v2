@@ -176,7 +176,7 @@ function CreateTicketModal({ onClose, onCreated, sessionEmail }: { onClose: () =
       <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 className="font-semibold">New Ticket</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={onClose} aria-label="Close new ticket dialog" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
