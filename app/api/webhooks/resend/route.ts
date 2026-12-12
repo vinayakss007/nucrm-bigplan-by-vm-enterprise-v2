@@ -19,6 +19,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { attributeResendEvent, type AttributedScope } from '@/lib/email/webhook-scope';
 import { handleHardBounce, handleReply, handleSoftBounce } from '@/lib/email/resend-event-handlers';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { allowUnverifiedWebhooks } from '@/lib/webhooks/verification-skip';
 
 const VALID_RESEND_EVENT_TYPES = [
   'email.bounced',
@@ -99,14 +100,14 @@ async function handleResend(req: NextRequest) {
     // with the base64 secret that follows the `whsec_` prefix). The previous
     // custom `x-webhook-secret` header check would 401 every genuine event
     // (Resend never sends that header), silently killing the integration.
-    // Verification is always-on when the secret is set, fail-closed in prod
-    // when it is not, and enforces a 5-minute timestamp tolerance.
+    // Verification is always-on when the secret is set, fail-closed when it
+    // is not (unless ALLOW_INSECURE_WEBHOOKS=true, #4505), 5-min tolerance.
     const signingSecret = process.env.RESEND_WEBHOOK_SECRET;
     if (!signingSecret) {
-      if (process.env.NODE_ENV === 'production') {
+      if (!allowUnverifiedWebhooks()) { // #4505: fail-closed unless the operator explicitly opted in (was: NODE_ENV name)
         return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 403 });
       }
-      logger.warn('[resend-webhook] RESEND_WEBHOOK_SECRET is not set — skipping verification (dev only)');
+      logger.warn('[resend-webhook] RESEND_WEBHOOK_SECRET is not set — skipping verification (ALLOW_INSECURE_WEBHOOKS=true)');
     } else {
       const verified = verifySvixSignature(req, body, signingSecret);
       if (!verified) {

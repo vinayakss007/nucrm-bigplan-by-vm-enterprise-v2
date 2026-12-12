@@ -17,6 +17,7 @@ import { pluginExecutionLogs } from '@/drizzle/schema';
 import type { RlsTransaction } from '@/lib/db/rls';
 import type { WebhookPayload } from './types';
 import { logger } from '@/lib/logger';
+import { allowUnverifiedWebhooks } from '@/lib/webhooks/verification-skip';
 
 /** Maximum age (in ms) for a webhook timestamp to be considered valid (5 minutes). */
 const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000;
@@ -26,18 +27,18 @@ const MAX_WEBHOOK_FUTURE_SKEW_MS = 60 * 1000;
 
 /**
  * Verify an inbound webhook signature using HMAC-SHA256.
- * Fail-closed in production: if no secret is configured, verification fails.
- * In dev/test, allows unverified payloads with a warning.
+ * Fail-closed when no secret is configured, unless the operator explicitly
+ * opted in via ALLOW_INSECURE_WEBHOOKS=true (#4505; was: NODE_ENV name).
  */
 export function verifyWebhookSignature(
   payload: string,
   signature: string | null,
   secret: string | null
 ): boolean {
-  // If no secret configured: reject in production, warn-and-allow in dev/test
+  // If no secret configured: reject, unless ALLOW_INSECURE_WEBHOOKS=true
   if (!secret) {
-    if (process.env.NODE_ENV === 'production') return false;
-    console.warn('[PluginWebhook] No webhook secret configured — allowing unverified payload (dev only)');
+    if (!allowUnverifiedWebhooks()) return false;
+    logger.warn('[PluginWebhook] No webhook secret configured — allowing unverified payload (ALLOW_INSECURE_WEBHOOKS=true)');
     return true;
   }
 
