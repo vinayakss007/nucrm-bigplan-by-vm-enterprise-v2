@@ -207,7 +207,7 @@ export default function FollowUpsPage() {
       )}
 
       {!loading && !error && data.length === 0 && (
-        <div className="admin-card p-8 text-center">
+        <div className="admin-card p-6 sm:p-8 text-center">
           <ListChecks className="w-8 h-8 text-muted-foreground/40 mx-auto mb-3" />
           <p className="text-sm font-medium text-muted-foreground">No follow-ups found</p>
           <p className="text-xs text-muted-foreground/60 mt-1">
