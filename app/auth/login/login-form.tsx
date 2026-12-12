@@ -253,10 +253,11 @@ export default function LoginForm() {
             ) : (
             <form noValidate onSubmit={handleLogin} className="space-y-5">
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Email address</label>
+                <label htmlFor="login-email" className="block text-sm font-semibold text-slate-700 mb-2">Email address</label>
                 <div className="relative">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
+                    id="login-email"
                     name="email"
                     type="email"
                     required
@@ -280,7 +281,7 @@ export default function LoginForm() {
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-semibold text-slate-700">Password</label>
+                  <label htmlFor="login-password" className="text-sm font-semibold text-slate-700">Password</label>
                   <Link href="/auth/forgot-password" className="text-xs font-medium text-violet-600 hover:text-violet-700 transition-colors">
                     Forgot password?
                   </Link>
@@ -288,6 +289,7 @@ export default function LoginForm() {
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
+                    id="login-password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     required

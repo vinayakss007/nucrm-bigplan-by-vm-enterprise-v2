@@ -16,11 +16,13 @@
  * Returns: { models: [{ id, name, owned_by? }] }
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/middleware';
+import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { getProviderKey } from '@/lib/ai/secrets';
+import { openAIModelsUrl } from '@/lib/ai/openai-url';
 
 interface ModelEntry {
   id: string;
@@ -34,22 +36,44 @@ const DEFAULT_BASE_URLS: Record<string, string> = {
   groq: 'https://api.groq.com/openai',
   ollama: 'http://localhost:11434',
   opencode: 'https://opencode.ai/zen',
+  deepseek: 'https://api.deepseek.com',
 };
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
+    const denied = requirePerm(ctx, 'ai.use');
+    if (denied) return denied;
 
     const provider = req.nextUrl.searchParams.get('provider');
-    const baseUrl = req.nextUrl.searchParams.get('base_url')?.trim();
-    const apiKey = req.headers.get('x-api-key')?.trim() ?? '';
+    const baseUrlParam = req.nextUrl.searchParams.get('base_url')?.trim();
+    // The settings UI sends an unsaved key by header; `api_key` query support is
+    // retained for older clients. When neither is present, use the stored key.
+    let apiKey = req.headers.get('x-api-key')?.trim()
+      || req.nextUrl.searchParams.get('api_key')?.trim()
+      || '';
+    let storedBaseUrl = '';
 
     if (!provider) {
       return NextResponse.json({ error: 'provider is required' }, { status: 400 });
     }
 
-    const effectiveBase = baseUrl || DEFAULT_BASE_URLS[provider] || '';
+    if (!apiKey || !baseUrlParam) {
+      try {
+        const stored = await getProviderKey(ctx.tenantId, provider, ctx.userId);
+        if (!apiKey) apiKey = stored?.plaintext ?? '';
+        storedBaseUrl = stored?.baseUrl ?? '';
+      } catch (err) {
+        return NextResponse.json({
+          models: [],
+          error: `Could not load the stored provider key: ${(err as Error).message}`,
+        });
+      }
+    }
+
+    const effectiveBase = (baseUrlParam || storedBaseUrl || DEFAULT_BASE_URLS[provider] || '')
+      .replace(/\/+$/, '');
     if (!effectiveBase) {
       return NextResponse.json({ error: 'base_url is required for this provider' }, { status: 400 });
     }
@@ -95,7 +119,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
         if (apiKey) {
           headers['Authorization'] = `Bearer ${apiKey}`;
         }
-        const res = await safeFetch(`${effectiveBase}/v1/models`, {
+        const res = await safeFetch(openAIModelsUrl(effectiveBase), {
           method: 'GET',
           headers,
           signal: AbortSignal.timeout(10000),
@@ -125,7 +149,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
         }
         return NextResponse.json({
           models: [],
-          error: `Could not connect to ${effectiveBase}/v1/models: ${(err as Error).message}`,
+          error: `Could not connect to ${openAIModelsUrl(effectiveBase)}: ${(err as Error).message}`,
         });
       }
     }
