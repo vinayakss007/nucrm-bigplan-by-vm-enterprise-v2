@@ -155,7 +155,7 @@ describe('proxy middleware', () => {
       '/api/webhooks/razorpay',
       '/api/webhooks/payu',
       '/api/webhooks/telegram/bot',
-      '/api/tenant/plugins/webhook/0f9d0000-0000-4000-8000-000000000001',
+      '/api/tenant/plugins/webhook/0f9d0000-0000-4000-8000-000000000001', '/api/scim/v2/Users', // #4497 SCIM bearer is self-verified by the route, not a JWT
     ];
 
     it.each(credentialRoutes)('lets POST %s reach its handler', async (pathname) => {
