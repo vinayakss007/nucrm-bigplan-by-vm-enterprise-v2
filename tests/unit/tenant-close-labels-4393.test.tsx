@@ -13,7 +13,10 @@
  * ("Close <dialog> dialog"), plus a ratchet scanning the whole app/ and
  * components/ trees for unlabelled ✕-only buttons. Two former sites
  * (companies-client, assignment-config) were deleted as dead code by
- * #4524 before this sweep — the ratchet covers whatever remains.
+ * #4524 before this sweep, and the two security-settings modals were
+ * migrated to Radix Dialog upstream (#4547) while this branch was in
+ * flight — Radix supplies its own labelled close, so those two pins were
+ * retired at merge time and the ratchet guards whatever remains.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -72,8 +75,6 @@ function tsxFiles(dir: string): string[] {
 describe('tenant dialog close buttons have accessible names (#4393)', () => {
   it('names every unlabelled ✕ button the sweep found', () => {
     const cases: Array<[string, string]> = [
-      ['app/tenant/settings/security/page.tsx', 'aria-label="Close disable 2FA dialog"'],
-      ['app/tenant/settings/security/page.tsx', 'aria-label="Close enable 2FA dialog"'],
       ['app/tenant/settings/email/warmup/page.tsx', 'aria-label="Close email warmup setup dialog"'],
       ['app/tenant/settings/email/warmup/page.tsx', 'Remove participant ${p.email || i + 1}'],
       ['app/tenant/settings/integrations/page.tsx', 'Close connect ${type.label} dialog'],

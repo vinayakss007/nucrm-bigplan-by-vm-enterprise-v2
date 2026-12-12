@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { sanitizeHTML } from '@/lib/sanitize-dompurify';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface PendingDeletion { contacts?: number; companies?: number; deals?: number; tasks?: number; leads?: number; total?: number }
 
@@ -457,20 +458,17 @@ export default function SecuritySettingsPage() {
       )}
 
       {/* ── Disable 2FA Modal ─────────────────────────────────── */}
-      {showDisable2FA && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowDisable2FA(false)} />
-          <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold flex items-center gap-2">
-                <Shield className="w-5 h-5 text-red-600" />
-                Disable 2FA
-              </h3>
-              <button onClick={() => setShowDisable2FA(false)} aria-label="Close disable 2FA dialog" className="text-muted-foreground hover:text-foreground">✕</button>
-            </div>
-            <p className="text-sm text-muted-foreground">
+      <Dialog open={showDisable2FA} onOpenChange={(open) => { if (!open) setShowDisable2FA(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-red-600" />
+              Disable 2FA
+            </DialogTitle>
+            <DialogDescription>
               Are you sure you want to disable 2FA? Your account will be less secure.
-            </p>
+            </DialogDescription>
+          </DialogHeader>
             <div className="space-y-3">
               <div>
                 <label htmlFor="sec-disable-password" className="block text-xs font-medium text-muted-foreground mb-1">Your Password</label>
@@ -492,25 +490,22 @@ export default function SecuritySettingsPage() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* ── 2FA Setup Modal ───────────────────────────────────── */}
-      {showTotpSetup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowTotpSetup(false)} />
-          <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold flex items-center gap-2">
-                <Shield className="w-5 h-5 text-violet-600" />
-                Enable 2FA
-              </h3>
-              <button onClick={() => setShowTotpSetup(false)} aria-label="Close enable 2FA dialog" className="text-muted-foreground hover:text-foreground">✕</button>
-            </div>
-            
-            <div className="text-center">
-              <p className="text-sm text-muted-foreground mb-3">Scan this QR code with Google Authenticator or Authy</p>
+      <Dialog open={showTotpSetup} onOpenChange={(open) => { if (!open) setShowTotpSetup(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-violet-600" />
+              Enable 2FA
+            </DialogTitle>
+            <DialogDescription>
+              Scan this QR code with Google Authenticator or Authy
+            </DialogDescription>
+          </DialogHeader>
+          <div className="text-center">
               {totpQrCode && (
                 <div className="bg-white dark:bg-gray-800 p-3 rounded-lg inline-block">
                   {/* SECURITY: QR code is server-generated SVG from qrcode library. 
@@ -543,9 +538,8 @@ export default function SecuritySettingsPage() {
             <button onClick={verifyTotpSetup} className="w-full py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
               Verify & Enable
             </button>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* Trash Retention Section */}
       <div className="border-t pt-8 mt-8">

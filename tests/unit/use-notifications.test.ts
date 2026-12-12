@@ -236,10 +236,11 @@ describe('markAllRead', () => {
     vi.stubGlobal('fetch', mockFetch);
     const { markAllRead } = await import('@/lib/use-notifications');
     await markAllRead();
-    expect(mockFetch).toHaveBeenCalledWith('/api/tenant/notifications', {
+    expect(mockFetch).toHaveBeenCalledWith('/api/tenant/notifications', expect.objectContaining({
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'mark_all_read' }),
-    });
+      signal: expect.any(AbortSignal),
+    }));
   });
 });
