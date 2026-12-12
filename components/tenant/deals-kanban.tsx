@@ -446,7 +446,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-medium text-sm truncate">{deal.title}</h4>
+                        <button type="button" aria-label={`View deal ${deal.title}`} onClick={(e) => { e.stopPropagation(); router.push(`/tenant/deals/${deal.id}`); }} className="block w-full font-medium text-sm truncate text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">{deal.title}</button>
                         <p className="text-sm font-semibold text-violet-600 dark:text-violet-400 mt-1">
                           {formatCurrency(Number(deal.amount || 0))}
                         </p>
@@ -456,13 +456,13 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                         <button
                           onClick={(e) => { e.stopPropagation(); setShowMobileStagePicker({ dealId: deal.id, dealTitle: deal.title }); }}
                           className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent md:hidden"
-                          aria-label="Change stage"
+                          aria-label={`Change stage for ${deal.title}`}
                         >
                           <MoreHorizontal className="w-4 h-4" />
                         </button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="min-h-11 min-w-11 p-0 md:block hidden">
+                            <Button variant="ghost" aria-label={`Deal actions for ${deal.title}`} className="min-h-11 min-w-11 p-0 md:block hidden">
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -550,7 +550,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-medium text-sm truncate">{deal.title}</h4>
+                        <button type="button" aria-label={`View deal ${deal.title}`} onClick={(e) => { e.stopPropagation(); router.push(`/tenant/deals/${deal.id}`); }} className="block w-full font-medium text-sm truncate text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">{deal.title}</button>
                         <p className="text-sm font-semibold text-violet-600 dark:text-violet-400 mt-1">
                           {formatCurrency(Number(deal.amount || 0))}
                         </p>
@@ -559,7 +559,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                         <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-6 w-6 p-0">
+                            <Button variant="ghost" aria-label={`Deal actions for ${deal.title}`} className="h-6 w-6 p-0">
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>
