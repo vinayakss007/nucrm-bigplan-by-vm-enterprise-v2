@@ -62,6 +62,20 @@ function QuotesPageInner() {
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');
   const [page, setPage] = useState(0);
+  // #4490: per-row send lock — a double-click used to email the customer twice.
+  const [sendingQuoteId, setSendingQuoteId] = useState<string | null>(null);
+  const handleSendQuote = async (quoteId: string) => {
+    if (sendingQuoteId) return;
+    setSendingQuoteId(quoteId);
+    try {
+      await fetchJsonOrThrow(`/api/tenant/offers/${quoteId}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      toast.success('Quote sent');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to send quote');
+    } finally {
+      setSendingQuoteId(null);
+    }
+  };
   const pageSize = 25;
   const [form, setForm] = useState({
     title: '', contactId: initialContactId, dealId: '', expiresAt: '',
@@ -290,7 +304,7 @@ function QuotesPageInner() {
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
                         <button onClick={() => router.push(`/tenant/quotes/${quote.id}`)} className="p-1.5 hover:bg-accent rounded transition-colors" title="View" aria-label="View quote"><FileText className="w-3.5 h-3.5" /></button>
-                        <button onClick={async () => { try { await fetchJsonOrThrow(`/api/tenant/offers/${quote.id}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); toast.success('Quote sent'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed to send quote'); } }} className="p-1.5 hover:bg-accent rounded transition-colors" title="Send" aria-label="Send quote"><Send className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => void handleSendQuote(quote.id)} disabled={sendingQuoteId !== null} aria-busy={sendingQuoteId === quote.id} className="p-1.5 hover:bg-accent rounded transition-colors disabled:opacity-50 disabled:pointer-events-none" title="Send" aria-label="Send quote"><Send className="w-3.5 h-3.5" /></button>
                       </div>
                     </td>
                   </tr>
