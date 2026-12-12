@@ -62,7 +62,6 @@
   "app/api/public/tickets/[id]/route.ts": 2,
   "app/api/public/tickets/route.ts": 4,
   "app/api/setup/check/route.ts": 1,
-  "app/api/setup/create-admin/route.ts": 4,
   "app/api/setup/status/route.ts": 1,
   "app/api/super-admin/audit-logs/route.ts": 3,
   "app/api/super-admin/tenants/route.ts": 1,

@@ -15,6 +15,7 @@ import { installDefaultModules } from '@/lib/modules/auto-install';
 import { logError } from '@/lib/errors-server';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { valueIsUnfilledTemplateToken } from '@/lib/env';
+import { apiFail } from '@/lib/api/api-envelope'; // #3408: canonical envelope (route's ledger entry removed)
 
 const createAdminSchema = z.object({
   full_name: z.string().trim().min(1, 'Full name is required'),
@@ -27,7 +28,7 @@ const createAdminSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     let body;
-    try { body = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(request); } catch { return NextResponse.json(apiFail('INVALID_JSON', 'Invalid JSON'), { status: 400 }); }
 
     // Validate the request body before any DB writes (#1072). Returns a 400
     // with field-level details on invalid input via the shared helper.
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
     );
 
     if ((existing?.count ?? 0) > 0) {
-      return NextResponse.json({ error: 'Platform Super Admin already exists. Only one is allowed.' }, { status: 403 });
+      return NextResponse.json(apiFail('SUPER_ADMIN_EXISTS', 'Platform Super Admin already exists. Only one is allowed.'), { status: 403 });
     }
 
     // #1254: in production the endpoint requires the server-side SETUP_KEY
@@ -64,12 +65,12 @@ export async function POST(request: NextRequest) {
       // never echoes its value — preflight output gets pasted into issues, and
       // this repo is public.
       if (valueIsUnfilledTemplateToken(expectedKey)) {
-        return NextResponse.json({
-          error: 'SETUP_KEY is not configured: the deployment template placeholder is still in place. Set a real value (openssl rand -hex 24) before bootstrapping the first Super Admin.',
-        }, { status: 403 });
+        return NextResponse.json(
+          apiFail('SETUP_KEY_NOT_CONFIGURED', 'SETUP_KEY is not configured: the deployment template placeholder is still in place. Set a real value (openssl rand -hex 24) before bootstrapping the first Super Admin.'),
+          { status: 403 });
       }
       if (!expectedKey || !providedKey || providedKey !== expectedKey) {
-        return NextResponse.json({ error: 'Valid x-setup-key header or setup_key field required' }, { status: 403 });
+        return NextResponse.json(apiFail('INVALID_SETUP_KEY', 'Valid x-setup-key header or setup_key field required'), { status: 403 });
       }
     }
 
@@ -85,6 +86,18 @@ export async function POST(request: NextRequest) {
     // it never could before: under RLS that count was always 0, so the
     // "only one super admin" guard silently allowed an unlimited number.
     const result = await withSecurityContext(async (tx) => {
+      // #4510: serialize first-admin creation. The count above is a fast-path
+      // pre-check only — two concurrent POSTs could both observe zero and both
+      // insert. The advisory lock is transaction-scoped, so the re-check below
+      // (inside the lock) is the authoritative one: the loser blocks here until
+      // the winner commits, then sees the row and returns null → 403.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('nucrm_setup_first_admin'))`);
+      const [lockedExisting] = await tx
+        .select({ count: count() })
+        .from(users)
+        .where(eq(users.isSuperAdmin, true));
+      if ((lockedExisting?.count ?? 0) > 0) return null;
+
       // 1. Create super admin user
       // #2459: `.returning()` is `RETURNING *`, and `users` is 36 columns
       // (drizzle/schema/core.ts:66) whose credentials it therefore pulls —
@@ -242,6 +255,12 @@ export async function POST(request: NextRequest) {
 
       return { u, t, token };
     });
+
+    if (!result) {
+      // Lost the first-admin race above (#4510): another request created the
+      // platform super admin between the pre-check and the lock.
+      return NextResponse.json(apiFail('SUPER_ADMIN_EXISTS', 'Platform Super Admin already exists. Only one is allowed.'), { status: 403 });
+    }
 
     const { u: user, t: tenant, token } = result;
     await setSessionCookie(token);
