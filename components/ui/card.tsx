@@ -36,8 +36,21 @@ export const Card: React.FC<CardProps> = ({
     className
   );
 
+  // #4489: a clickable div is mouse-only — when onClick is supplied the card
+  // becomes a real keyboard target (Enter/Space activate, visible focus ring).
   return onClick ? (
-    <div className={baseStyles} onClick={onClick}>
+    <div
+      className={clsx(baseStyles, 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500')}
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+    >
       {children}
     </div>
   ) : (
