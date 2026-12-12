@@ -292,56 +292,56 @@ export default function OrderDetailPage() {
         <div className="admin-card p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Title</label>
-              <input type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
+              <label htmlFor="ord-title" className="block text-sm font-medium mb-1">Title</label>
+              <input id="ord-title" type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Expected Delivery</label>
-              <input type="date" value={form.expectedDeliveryDate || ''} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })}
+              <label htmlFor="ord-expected-delivery" className="block text-sm font-medium mb-1">Expected Delivery</label>
+              <input id="ord-expected-delivery" type="date" value={form.expectedDeliveryDate || ''} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Tracking Number</label>
-              <input type="text" value={form.trackingNumber || ''} onChange={(e) => setForm({ ...form, trackingNumber: e.target.value })}
+              <label htmlFor="ord-tracking-number" className="block text-sm font-medium mb-1">Tracking Number</label>
+              <input id="ord-tracking-number" type="text" value={form.trackingNumber || ''} onChange={(e) => setForm({ ...form, trackingNumber: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Shipping Carrier</label>
-              <input type="text" value={form.shippingCarrier || ''} onChange={(e) => setForm({ ...form, shippingCarrier: e.target.value })}
+              <label htmlFor="ord-shipping-carrier" className="block text-sm font-medium mb-1">Shipping Carrier</label>
+              <input id="ord-shipping-carrier" type="text" value={form.shippingCarrier || ''} onChange={(e) => setForm({ ...form, shippingCarrier: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Shipping Address</label>
-            <input type="text" value={form.shippingAddress || ''} onChange={(e) => setForm({ ...form, shippingAddress: e.target.value })}
+            <label htmlFor="ord-shipping-address" className="block text-sm font-medium mb-1">Shipping Address</label>
+            <input id="ord-shipping-address" type="text" value={form.shippingAddress || ''} onChange={(e) => setForm({ ...form, shippingAddress: e.target.value })}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">City</label>
-              <input type="text" value={form.shippingCity || ''} onChange={(e) => setForm({ ...form, shippingCity: e.target.value })}
+              <label htmlFor="ord-city" className="block text-sm font-medium mb-1">City</label>
+              <input id="ord-city" type="text" value={form.shippingCity || ''} onChange={(e) => setForm({ ...form, shippingCity: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">State</label>
-              <input type="text" value={form.shippingState || ''} onChange={(e) => setForm({ ...form, shippingState: e.target.value })}
+              <label htmlFor="ord-state" className="block text-sm font-medium mb-1">State</label>
+              <input id="ord-state" type="text" value={form.shippingState || ''} onChange={(e) => setForm({ ...form, shippingState: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Country</label>
-              <input type="text" value={form.shippingCountry || ''} onChange={(e) => setForm({ ...form, shippingCountry: e.target.value })}
+              <label htmlFor="ord-country" className="block text-sm font-medium mb-1">Country</label>
+              <input id="ord-country" type="text" value={form.shippingCountry || ''} onChange={(e) => setForm({ ...form, shippingCountry: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Postal Code</label>
-              <input type="text" value={form.shippingPostalCode || ''} onChange={(e) => setForm({ ...form, shippingPostalCode: e.target.value })}
+              <label htmlFor="ord-postal-code" className="block text-sm font-medium mb-1">Postal Code</label>
+              <input id="ord-postal-code" type="text" value={form.shippingPostalCode || ''} onChange={(e) => setForm({ ...form, shippingPostalCode: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Notes</label>
-            <textarea value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
+            <label htmlFor="ord-notes" className="block text-sm font-medium mb-1">Notes</label>
+            <textarea id="ord-notes" value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div className="flex gap-2 pt-2">
