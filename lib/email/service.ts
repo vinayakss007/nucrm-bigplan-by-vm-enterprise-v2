@@ -167,6 +167,14 @@ async function sendViaSMTP(payload: EmailPayload): Promise<SendResult> {
         host,
         port,
         secure,
+        // Bounded like every HTTP provider above (AbortSignal.timeout):
+        // nodemailer's defaults are a 2-minute connection timeout and a
+        // 10-minute socket timeout, so a wedged SMTP server held sendEmail
+        // — and the cron/request callers awaiting it — for up to 10 minutes.
+        // socketTimeout is inactivity-based, not a total-duration cap.
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 30_000,
         ...(auth ? { auth } : {}),
       });
       smtpConfig = currentConfig;
