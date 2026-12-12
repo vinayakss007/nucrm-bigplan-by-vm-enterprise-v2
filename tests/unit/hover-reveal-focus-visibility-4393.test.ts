@@ -32,14 +32,11 @@ const FILES = [
   'app/tenant/tasks/kanban/kanban-client.tsx',
   'app/tenant/tickets/kanban/kanban-client.tsx',
   'app/tenant/tickets/page.tsx',
-  'components/tenant/companies-client.tsx',
-  'components/tenant/contact-detail-client.tsx',
-  'components/tenant/deals-client.tsx',
+  'components/tenant/contact-detail-client.tsx', // #4491: dead companies-client/deals-client entries removed with the files
   'components/tenant/layout/sidebar.tsx',
   'components/tenant/leads-client-new.tsx',
   'components/tenant/project-detail-client.tsx',
   'components/tenant/saved-views.tsx',
-  'components/tenant/tasks-client.tsx',
 ];
 
 describe('#4393 hover reveals are keyboard-visible', () => {
