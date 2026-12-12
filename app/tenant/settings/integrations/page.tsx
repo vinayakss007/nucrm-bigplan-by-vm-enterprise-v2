@@ -10,7 +10,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Plug, Trash2, CheckCircle, XCircle, Globe, Mail, Zap, Send, Loader2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, apiFetch } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 
@@ -105,7 +105,7 @@ function IntegrationModal({ type, onSaved, onClose }: {
     setTesting(true);
     try {
       const payload = TEST_PAYLOADS[type.id] || { test:true, timestamp: new Date().toISOString() };
-      const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','X-NuCRM-Test':'true'}, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
+      const res = await apiFetch(url, { method:'POST', headers:{'Content-Type':'application/json','X-NuCRM-Test':'true'}, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
       if (res.ok || (res.status >= 200 && res.status < 300)) {
         toast.success(`Test delivered — HTTP ${res.status}`);
       } else {

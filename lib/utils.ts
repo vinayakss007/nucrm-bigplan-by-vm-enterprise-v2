@@ -95,6 +95,9 @@ export function toSnakeCase<T>(obj: T): T {
 }
 
 export function getCsrfToken(): string | null {
+  // Client modules are still SSR-prerendered by Next.js; outside a DOM there
+  // is no cookie to read (and no token to send), so this must not throw.
+  if (typeof document === 'undefined') return null;
   const match = document.cookie.match(/(?:^|;\s*)nucrm_csrf_token=([^;]+)/);
   return match ? match[1] ?? null : null;
 }

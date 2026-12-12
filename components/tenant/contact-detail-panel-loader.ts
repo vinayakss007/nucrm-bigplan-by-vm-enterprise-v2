@@ -11,6 +11,7 @@
  * and lets the call-log refresh keep the rows it already had.
  */
 import { clientLogError } from '@/lib/client-logger';
+import { apiFetch } from '@/lib/utils';
 
 export type PanelListResult<T> = { rows: T[]; failed: boolean };
 
@@ -20,7 +21,7 @@ export async function loadPanelList<T>(
   signal?: AbortSignal,
 ): Promise<PanelListResult<T>> {
   try {
-    const res = await fetch(url, { signal });
+    const res = await apiFetch(url, { signal });
     if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
     const body = await res.json();
     if (body && typeof body === 'object') {

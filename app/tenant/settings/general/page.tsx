@@ -12,7 +12,7 @@ import Image from 'next/image';
 import { Save, Globe, Palette, Download, Loader2,
   Link2, CheckCircle, AlertTriangle, Copy, Receipt } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { cn } from '@/lib/utils';
+import { cn, apiFetch } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
 // Accessible switch row (matches the pattern used on the Preferences page).
@@ -150,7 +150,7 @@ export default function TenantGeneralSettings() {
 
   const exportData = async () => {
       setExporting(true);
-    const res = await fetch('/api/tenant/export');
+    const res = await apiFetch('/api/tenant/export');
     if (!res.ok) { toast.error('Export failed'); setExporting(false); return; }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);

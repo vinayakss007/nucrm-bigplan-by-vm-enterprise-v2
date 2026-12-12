@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Plus, Upload, Download, MoreHorizontal, Edit, Trash2, AlertCircle, X, UserPlus } from 'lucide-react'
-import { cn, formatDate } from '@/lib/utils'
+import { cn, formatDate, apiFetch } from '@/lib/utils'
 import { confirmThen } from '@/components/ui/confirm-dialog'
 import { InlineEdit } from '@/components/ui/inline-edit'
 import { DataTable, ColumnDef, createSortableHeader, type BulkAction } from '@/components/ui/data-table'
@@ -568,7 +568,7 @@ export default function ContactsDataTable({
       onClick: async (selectedIds: string[]) => {
         setExporting(true)
         try {
-          const res = await fetch('/api/tenant/contacts/export', {
+          const res = await apiFetch('/api/tenant/contacts/export', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ ids: selectedIds }),
@@ -653,7 +653,7 @@ export default function ContactsDataTable({
     e.preventDefault()
     setAddingContact(true)
     setDuplicateWarning(null)
-    const res = await fetch('/api/tenant/contacts', {
+    const res = await apiFetch('/api/tenant/contacts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(addForm),
@@ -710,7 +710,7 @@ export default function ContactsDataTable({
             size="sm"
             onClick={async () => {
               setExporting(true)
-              const res = await fetch('/api/tenant/contacts/export')
+              const res = await apiFetch('/api/tenant/contacts/export')
               if (!res.ok) {
                 toast.error('Nothing to export')
                 setExporting(false)

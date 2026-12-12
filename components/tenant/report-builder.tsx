@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback, type ComponentProps } from 'react';
 import { BarChart3, PieChart, TrendingUp, Download, Loader2, Play, Calendar } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, apiFetch } from '@/lib/utils';
 import { clientLogError } from '@/lib/client-logger';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -76,7 +76,7 @@ export default function ReportBuilder() {
   useEffect(() => {
     const abort = new AbortController();
     setConfigLoading(true); setConfigError(null);
-    fetch('/api/tenant/reports/builder', { credentials: 'include', signal: abort.signal })
+    apiFetch('/api/tenant/reports/builder', { credentials: 'include', signal: abort.signal })
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`the catalogue read answered ${r.status}`)))
       .then(d => {
         if (abort.signal.aborted) return;
