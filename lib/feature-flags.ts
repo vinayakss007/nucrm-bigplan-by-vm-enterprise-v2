@@ -122,8 +122,8 @@ async function getFlag(key: string): Promise<FeatureFlag | null> {
         flagCache.set(key, { flag, expiresAt: Date.now() + CACHE_TTL_MS });
         return flag;
       }
-    } catch {
-      // Redis unavailable — fall through to defaults
+    } catch (err) {
+      logger.warn('[FeatureFlags] Redis read failed — falling through to defaults', { flag: key, error: err instanceof Error ? err.message : String(err) }); // #4512: was silent
     }
   }
 
@@ -194,8 +194,8 @@ export async function setFeatureFlag(flag: FeatureFlag): Promise<void> {
   if (redis) {
     try {
       await redis.set(`ff:${flag.key}`, JSON.stringify(flag));
-    } catch {
-      // Redis unavailable — flag only in memory
+    } catch (err) {
+      logger.warn('[FeatureFlags] Redis write failed — flag kept in memory only', { flag: flag.key, error: err instanceof Error ? err.message : String(err) }); // #4512: was silent
     }
   }
 
@@ -219,8 +219,8 @@ export async function getAllFlags(): Promise<FeatureFlag[]> {
           if (raw) flags.push(JSON.parse(raw) as FeatureFlag);
         }
       }
-    } catch {
-      // Redis unavailable — return defaults
+    } catch (err) {
+      logger.warn('[FeatureFlags] Redis scan failed — returning defaults', { error: err instanceof Error ? err.message : String(err) }); // #4512: was silent
     }
   }
 

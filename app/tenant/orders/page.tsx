@@ -66,7 +66,7 @@ function OrdersPageInner() {
     orderDate: new Date().toISOString().split('T')[0],
     expectedDeliveryDate: '',
     notes: '',
-    items: [{ description: '', quantity: '1', unitPrice: '0' }],
+    items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
   });
 
   // #1328: reads via TanStack Query (were raw fetch + useEffect).
@@ -112,7 +112,7 @@ function OrdersPageInner() {
     onSuccess: () => {
       toast.success('Order created successfully');
       setShowModal(false);
-      setForm({ title: '', contactId: '', orderDate: new Date().toISOString().split('T')[0], expectedDeliveryDate: '', notes: '', items: [{ description: '', quantity: '1', unitPrice: '0' }] });
+      setForm({ title: '', contactId: '', orderDate: new Date().toISOString().split('T')[0], expectedDeliveryDate: '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
       queryClient.invalidateQueries({ queryKey: ORDERS_QUERY });
     },
     onError: () => toast.error('Failed to create order'),
@@ -123,11 +123,11 @@ function OrdersPageInner() {
     createOrder.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { description: '', quantity: '1', unitPrice: '0' } as { description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
-    items[idx] = { ...items[idx], [field]: value } as { description: string; quantity: string; unitPrice: string };
+    items[idx] = { ...items[idx], [field]: value } as { rowId: string; description: string; quantity: string; unitPrice: string };
     setForm({ ...form, items });
   };
 
@@ -298,7 +298,7 @@ function OrdersPageInner() {
                     <td className="px-4 py-3">
                       <button
                         onClick={() => {
-                          setForm({ title: order.title || '', contactId: order.contactId || '', orderDate: order.orderDate, expectedDeliveryDate: order.expectedDeliveryDate || '', notes: '', items: [{ description: '', quantity: '1', unitPrice: '0' }] });
+                          setForm({ title: order.title || '', contactId: order.contactId || '', orderDate: order.orderDate, expectedDeliveryDate: order.expectedDeliveryDate || '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
                           setShowModal(true);
                         }}
                         className="p-1.5 hover:bg-accent rounded transition-colors text-violet-600" title="Create Invoice"
@@ -388,13 +388,13 @@ function OrdersPageInner() {
               <div>
                 <label className="block text-sm font-medium mb-2">Order Items</label>
                 {form.items.map((item, idx) => (
-                  <div key={idx} className="flex flex-col sm:flex-row gap-2 mb-2">
+                  <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
                     <input type="text" placeholder="Item description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">
-                      <input type="number" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                      <input type="number" min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
                         className="w-20 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <input type="number" placeholder="$" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
+                      <input type="number" min="0" step="any" placeholder="$" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
                         className="w-24 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                       <button type="button" onClick={() => removeItem(idx)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
                     </div>

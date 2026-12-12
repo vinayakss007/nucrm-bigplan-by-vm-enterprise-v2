@@ -396,44 +396,46 @@ export async function getAggregatedUsage(): Promise<Array<{
   // literal.
   const periodStart = `${period}-01`;
 
+  // #4508: tenant names ride the main query (LEFT JOIN) and activity stats
+  // come from ONE grouped aggregate — previously this issued two extra
+  // queries per tenant (name lookup + activity count) via Promise.all.
+  // No LIMIT added: rows are already one-per-tenant for the period (the
+  // credits table), and the super-admin dashboard lists them all.
   const results = await db
     .select({
       tenantId: tenantAiCredits.tenantId,
+      tenantName: tenants.name,
       allocatedTokens: tenantAiCredits.allocatedTokens,
       usedTokens: tenantAiCredits.usedTokens,
       usedCostCents: tenantAiCredits.usedCostCents,
     })
     .from(tenantAiCredits)
+    .leftJoin(tenants, eq(tenants.id, tenantAiCredits.tenantId))
     .where(eq(tenantAiCredits.billingPeriod, period))
     .orderBy(desc(tenantAiCredits.usedTokens));
 
-  // Enrich with tenant names and activity stats
-  const enriched = await Promise.all(results.map(async (r) => {
-    // Get tenant name
-    const tenant = await db.query.tenants?.findFirst({
-      where: eq(tenants.id, r.tenantId),
-      columns: { name: true },
-    });
-
-    // Get activity stats for this period
-    const activityStats = await db
+  const activityByTenant = new Map<string, { total: number; successful: number }>();
+  if (results.length > 0) {
+    const activityRows = await db
       .select({
+        tenantId: aiActivity.tenantId,
         total: sql<number>`count(*)::int`,
         successful: sql<number>`count(*) filter (where status = 'success')::int`,
       })
       .from(aiActivity)
-      .where(and(
-        eq(aiActivity.tenantId, r.tenantId),
-        sql`${aiActivity.createdAt} >= ${periodStart}::date`,
-      ));
+      .where(sql`${aiActivity.createdAt} >= ${periodStart}::date`)
+      .groupBy(aiActivity.tenantId);
+    for (const row of activityRows) activityByTenant.set(row.tenantId, row);
+  }
 
-    const stats = activityStats[0];
+  return results.map((r) => {
+    const stats = activityByTenant.get(r.tenantId);
     const totalCalls = stats?.total ?? 0;
     const successCalls = stats?.successful ?? 0;
 
     return {
       tenantId: r.tenantId,
-      tenantName: tenant?.name ?? null,
+      tenantName: r.tenantName ?? null,
       allocatedTokens: r.allocatedTokens,
       usedTokens: r.usedTokens,
       remainingTokens: r.allocatedTokens - r.usedTokens,
@@ -441,7 +443,5 @@ export async function getAggregatedUsage(): Promise<Array<{
       totalAiCalls: totalCalls,
       successRate: totalCalls > 0 ? Math.round((successCalls / totalCalls) * 100) : 0,
     };
-  }));
-
-  return enriched;
+  });
 }

@@ -172,7 +172,7 @@ export default async function DealDetailPage({ params }: PageProps) {
   return (
     <>
     <RecordAiActions entityType="deal" entityId={id} canEdit={permissions.canEdit} />
-    <DealDetailClient
+    <DealDetailClient key={id}
       deal={deal}
       tasks={tasks}
       activities={activities}

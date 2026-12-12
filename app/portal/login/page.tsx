@@ -92,9 +92,12 @@ function LoginInner() {
     const urlTenant = searchParams.get('tenant_id');
     if (urlEmail && urlToken && urlTenant && !autoLoggedInRef.current) {
       autoLoggedInRef.current = true;
+      // #4496: strip the credentials from the URL immediately — the token must
+      // not linger in the address bar or browsing history while login runs.
+      router.replace('/portal/login', { scroll: false });
       loginMutation.mutate({ email: urlEmail, token: urlToken, tenantId: urlTenant });
     }
-  }, [searchParams, loginMutation]);
+  }, [searchParams, loginMutation, router]);
 
   const fail = (msg: string) => { loginMutation.reset(); setLocalError(msg); };
 

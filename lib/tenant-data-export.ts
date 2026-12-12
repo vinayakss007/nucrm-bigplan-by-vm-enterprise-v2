@@ -360,8 +360,8 @@ export class TenantDataExporter {
             rowCount,
           });
         }
-      } catch {
-        // Silently skip during migration/setup when tables may not exist yet
+      } catch (err) {
+        logger.warn('[tenant-export] table count failed — table skipped in stats', { table: tableDef.table, tenantId: this.tenantId, error: err instanceof Error ? err.message : String(err) }); // #4512: was silent, undercounting exports
       }
     }
 

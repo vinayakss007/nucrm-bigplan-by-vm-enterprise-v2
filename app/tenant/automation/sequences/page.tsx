@@ -30,6 +30,7 @@ const STEP_LABELS: Record<StepAction, string> = {
 
 /** The step as the page holds it: day-granular wait, because that is the input. */
 interface PageStep {
+  rowId?: string; // #4494: client-only stable React key; toWireStep picks named fields only
   delay_days: number;
   action_type: StepAction;
   content: string;
@@ -91,9 +92,9 @@ export default function SequencesPage() {
   const [form, setForm] = useState({
     name:'', description:'',
     steps:[
-      { delay_days:0, action_type:'email', content:'', subject:'', body:'' },
-      { delay_days:3, action_type:'task', content:'Follow up task', subject:'', body:'' },
-      { delay_days:7, action_type:'email', content:'', subject:'', body:'' },
+      { rowId: crypto.randomUUID(), delay_days:0, action_type:'email', content:'', subject:'', body:'' },
+      { rowId: crypto.randomUUID(), delay_days:3, action_type:'task', content:'Follow up task', subject:'', body:'' },
+      { rowId: crypto.randomUUID(), delay_days:7, action_type:'email', content:'', subject:'', body:'' },
     ] as PageStep[],
   });
 
@@ -150,7 +151,7 @@ export default function SequencesPage() {
     });
   };
 
-  const addStep = () => setForm(f => ({...f, steps:[...f.steps, { delay_days:f.steps.length*3, action_type:'email' as StepAction, content:'', subject:'', body:'' }]}));
+  const addStep = () => setForm(f => ({...f, steps:[...f.steps, { rowId: crypto.randomUUID(), delay_days:f.steps.length*3, action_type:'email' as StepAction, content:'', subject:'', body:'' }]}));
   const removeStep = (i: number) => setForm(f => ({...f, steps:f.steps.filter((_,idx) => idx !== i)}));
   const updateStep = (i: number, field: string, val: string|number) =>
     setForm(f => ({...f, steps: f.steps.map((s,idx) => idx === i ? {...s, [field]:val} : s)}));
@@ -199,7 +200,7 @@ export default function SequencesPage() {
               </div>
               <div className="space-y-3">
                 {form.steps.map((step, i) => (
-                  <div key={i} className="flex gap-3 items-start">
+                  <div key={step.rowId ?? i} className="flex gap-3 items-start">
                     <div className="w-7 h-7 rounded-full bg-violet-100 dark:bg-violet-950/40 text-violet-600 text-xs font-bold flex items-center justify-center shrink-0 mt-2">{i+1}</div>
                     <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>

@@ -316,12 +316,12 @@ describe('the walk is the portal surface, and it fails closed', () => {
     expect(res.unused).toEqual([]);
   }, 60_000);
 
-  it('walks the proxy-derived surface — 129 files, not the 22 the hand list reached (#3186)', async () => {
+  it('walks the proxy-derived surface — 131 files, not the 22 the hand list reached (#3186)', async () => {
     const res = await run(DEFAULT_TARGETS, ROOT, { tables: repoTables });
     // 120 after #3312 pinned the ten lib/ files an anonymous route calls; 121 once
     // #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`;
-    // 124 once #3409 added the reconcile-counters cron route; 126 once #4088 added the notification-digest cron route; 127 once #4116 added the portal logout route; 128 once #4060 added `lib/webhooks/queued-delivery.ts`.
-    expect(res.files).toBe(129); // re-measured on merged main (#4505 branch)
+    // 124 once #3409 added the reconcile-counters cron route; 126 once #4088 added the notification-digest cron route; 127 once #4116 added the portal logout route; 128 once #4060 added `lib/webhooks/queued-delivery.ts`; 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx.
+    expect(res.files).toBe(131);
     // The floor IS the surface now. Left at 22 it would still say OK the day the
     // derivation stops matching `PUBLIC_PATHS` and the walk quietly falls back to
     // the hand list — which is how #2446's sweep never looked at the capture path,
