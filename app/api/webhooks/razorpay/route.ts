@@ -17,6 +17,7 @@ import { apiError } from '@/lib/api-error';
 import { acquireLock, releaseLock } from '@/lib/cache/index';
 import { claimWebhookEvent, completeWebhookEvent, releaseWebhookEvent } from '@/lib/webhooks/idempotency';
 import { createBillingWebhookReporter } from '@/lib/db/billing-webhook-context';
+import { logger } from '@/lib/logger';
 
 /** Idempotency window: how long a processed event id blocks re-processing. */
 const IDEMPOTENCY_TTL = 24 * 60 * 60; // 24h
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
   if (lockKey) {
     const lock = await acquireLock(lockKey, IDEMPOTENCY_TTL);
     if (!lock.acquired) {
-      console.log(`[Razorpay Webhook] Duplicate event ${razorpayEventId} — skipping`);
+      logger.info(`[Razorpay Webhook] Duplicate event ${razorpayEventId} — skipping`);
       return NextResponse.json({ received: true, duplicate: true });
     }
     lockValue = lock.value;
@@ -109,12 +110,12 @@ export async function POST(request: NextRequest) {
   if (razorpayEventId) {
     claimedDb = await claimWebhookEvent({ provider: 'razorpay', eventId: razorpayEventId, eventType });
     if (!claimedDb) {
-      console.log(`[Razorpay Webhook] Duplicate event ${razorpayEventId} (ledger) — skipping`);
+      logger.info(`[Razorpay Webhook] Duplicate event ${razorpayEventId} (ledger) — skipping`);
       return NextResponse.json({ received: true, duplicate: true });
     }
   }
 
-  console.log(`[Razorpay Webhook] Processing event: ${eventType}`);
+  logger.info(`[Razorpay Webhook] Processing event: ${eventType}`);
 
   try {
     switch (eventType) {
@@ -139,7 +140,7 @@ export async function POST(request: NextRequest) {
       }
 
       default:
-        console.log(`[Razorpay Webhook] Unhandled event: ${eventType}`);
+        logger.info(`[Razorpay Webhook] Unhandled event: ${eventType}`);
     }
 
     if (claimedDb && razorpayEventId) await completeWebhookEvent('razorpay', razorpayEventId);
@@ -190,7 +191,7 @@ async function handlePaymentCaptured(payload: RazorpayPayloadLike | null | undef
     updatedAt: new Date(),
   }, 'payment.captured');
 
-  console.log(`[Razorpay] Tenant ${tenantId} activated with plan ${planId}`);
+  logger.info(`[Razorpay] Tenant ${tenantId} activated with plan ${planId}`);
 }
 
 async function handleSubscriptionActivated(payload: RazorpayPayloadLike | null | undefined) {
@@ -211,7 +212,7 @@ async function handleSubscriptionActivated(payload: RazorpayPayloadLike | null |
     updatedAt: new Date(),
   }, 'subscription.activated');
 
-  console.log(`[Razorpay] Tenant ${tenantId} subscription activated: plan=${planId}`);
+  logger.info(`[Razorpay] Tenant ${tenantId} subscription activated: plan=${planId}`);
 }
 
 async function handleSubscriptionCancelled(payload: RazorpayPayloadLike | null | undefined) {
@@ -233,7 +234,7 @@ async function handleSubscriptionCancelled(payload: RazorpayPayloadLike | null |
     metadata: sql`COALESCE(${tenants.metadata}, '{}'::jsonb) || ${JSON.stringify({ cancelled_at: new Date().toISOString() })}::jsonb`,
   }, 'subscription.cancelled');
 
-  console.log(`[Razorpay] Tenant ${tenantId} subscription cancelled - downgraded to free`);
+  logger.info(`[Razorpay] Tenant ${tenantId} subscription cancelled - downgraded to free`);
 }
 
 async function handlePaymentFailed(payload: RazorpayPayloadLike | null | undefined) {
@@ -248,5 +249,5 @@ async function handlePaymentFailed(payload: RazorpayPayloadLike | null | undefin
     updatedAt: new Date(),
   }, 'payment.failed');
 
-  console.log(`[Razorpay] Payment failed for tenant ${tenantId} - marked as past_due`);
+  logger.info(`[Razorpay] Payment failed for tenant ${tenantId} - marked as past_due`);
 }

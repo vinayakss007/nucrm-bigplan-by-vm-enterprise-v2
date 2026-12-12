@@ -166,7 +166,9 @@ describe('sdk/realtime', () => {
 
     expect(fetchSpy).toHaveBeenCalledWith(
       'https://api.example.com/api/tenant/realtime/ticket',
-      expect.objectContaining({ method: 'POST' }),
+      // Bounded ticket fetch: connect() awaits it before opening the
+      // EventSource, so a hung endpoint must not hang setup forever.
+      expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) }),
     );
     expect(esInstance).not.toBeNull();
     expect(esInstance!.url).toContain('token=tk-123');

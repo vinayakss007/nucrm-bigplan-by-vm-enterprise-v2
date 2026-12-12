@@ -5,10 +5,11 @@
  */
 'use client';
 import { useState, useEffect, useCallback } from 'react';
-import { Bookmark, BookmarkPlus, X, Trash2, Share2, Loader2 } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Trash2, Share2, Loader2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger, DropdownMenuSeparator,
@@ -156,13 +157,11 @@ export function SavedViews({ entityType, currentFilters, currentQuery, onApplyVi
       </DropdownMenu>
 
       {showSaveDialog && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[15vh]">
-          <div className="fixed inset-0 bg-black/30 backdrop-blur-sm" onClick={() => setShowSaveDialog(false)} />
-          <div className="relative bg-card border border-border rounded-xl shadow-2xl w-full max-w-sm p-5 animate-scale-in">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-sm">Save Current View</h3>
-              <button onClick={() => setShowSaveDialog(false)} className="p-1 rounded-lg hover:bg-accent"><X className="w-4 h-4" /></button>
-            </div>
+        <Dialog open={showSaveDialog} onOpenChange={(open) => { if (!open) setShowSaveDialog(false); }}>
+          <DialogContent className="max-w-sm p-5 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold text-sm">Save Current View</DialogTitle>
+            </DialogHeader>
             <input
               autoFocus
               value={saveName}
@@ -186,8 +185,8 @@ export function SavedViews({ entityType, currentFilters, currentQuery, onApplyVi
                 {saving ? 'Saving...' : 'Save'}
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

@@ -95,7 +95,10 @@ async function cronRouteHandler(request: NextRequest) {
     });
 
     return NextResponse.json({
-      ok: true,
+      // A tenant whose sweep threw did not get a digest — reporting ok:true
+      // over tenant_failures>0 is the green-cron-that-did-nothing lie the
+      // other sweep crons already guard against (#51/#58 class).
+      ok: sweep.failed.length === 0,
       tenants_visited: sweep.visited,
       tenants_skipped: sweep.skipped.length,
       tenant_failures: sweep.failed.length,

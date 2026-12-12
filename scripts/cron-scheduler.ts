@@ -24,6 +24,7 @@
 import { registerProcessErrorHandlers } from '@/lib/process-errors';
 import { cronAuthHeaders } from '@/lib/cron/signature';
 import { CRON_JOBS, nextFireAt, type CronJobSpec } from '@/lib/cron/jobs';
+import { cronBodyOkFlag } from '@/lib/cron/body-ok';
 
 registerProcessErrorHandlers('cron-scheduler');
 
@@ -67,7 +68,15 @@ async function runJob(job: ScheduledJob): Promise<void> {
     });
 
     if (res.ok) {
-      console.log(`[cron] ✓ ${spec.name} (${res.status})`);
+      // Sweep routes answer 200 with { ok: false } when a tenant failed —
+      // status alone would log those runs ✓. Read the body flag the same
+      // way fire-cron.mts does; no boolean ok field → status governs.
+      const text = await res.text().catch(() => '');
+      if (cronBodyOkFlag(text) === false) {
+        console.error(`[cron] ✗ ${spec.name} — body ok:false: ${text.slice(0, 200)}`);
+      } else {
+        console.log(`[cron] ✓ ${spec.name} (${res.status})`);
+      }
     } else {
       const text = await res.text().catch(() => '');
       // 423 is a deliberate skip (#2539): the lock was held, the job did not

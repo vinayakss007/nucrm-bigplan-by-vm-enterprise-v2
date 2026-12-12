@@ -175,8 +175,8 @@ export default function BrandingSettingsPage() {
         {/* Logo and Favicon */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-muted-foreground">Logo URL</label>
-            <input
+            <label htmlFor="brand-logo-url" className="block text-sm font-medium text-muted-foreground">Logo URL</label>
+            <input id="brand-logo-url"
               type="url"
               value={form.logoUrl}
               onChange={e => setForm(f => ({ ...f, logoUrl: e.target.value }))}
@@ -185,8 +185,8 @@ export default function BrandingSettingsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-muted-foreground">Favicon URL</label>
-            <input
+            <label htmlFor="brand-favicon-url" className="block text-sm font-medium text-muted-foreground">Favicon URL</label>
+            <input id="brand-favicon-url"
               type="url"
               value={form.faviconUrl}
               onChange={e => setForm(f => ({ ...f, faviconUrl: e.target.value }))}
@@ -199,9 +199,9 @@ export default function BrandingSettingsPage() {
         {/* Colors */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label className="block text-sm font-medium text-muted-foreground">Primary Color</label>
+            <label htmlFor="brand-primary-color" className="block text-sm font-medium text-muted-foreground">Primary Color</label>
             <div className="mt-1 flex items-center gap-2">
-              <input
+              <input id="brand-primary-color"
                 type="color"
                 value={form.primaryColor}
                 onChange={e => setForm(f => ({ ...f, primaryColor: e.target.value }))}
@@ -209,6 +209,7 @@ export default function BrandingSettingsPage() {
               />
               <input
                 type="text"
+                aria-label="Primary color value"
                 value={form.primaryColor}
                 onChange={e => setForm(f => ({ ...f, primaryColor: e.target.value }))}
                 pattern="^#[0-9a-fA-F]{6}$"
@@ -217,9 +218,9 @@ export default function BrandingSettingsPage() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-muted-foreground">Secondary Color</label>
+            <label htmlFor="brand-secondary-color" className="block text-sm font-medium text-muted-foreground">Secondary Color</label>
             <div className="mt-1 flex items-center gap-2">
-              <input
+              <input id="brand-secondary-color"
                 type="color"
                 value={form.secondaryColor}
                 onChange={e => setForm(f => ({ ...f, secondaryColor: e.target.value }))}
@@ -227,6 +228,7 @@ export default function BrandingSettingsPage() {
               />
               <input
                 type="text"
+                aria-label="Secondary color value"
                 value={form.secondaryColor}
                 onChange={e => setForm(f => ({ ...f, secondaryColor: e.target.value }))}
                 pattern="^#[0-9a-fA-F]{6}$"
@@ -235,9 +237,9 @@ export default function BrandingSettingsPage() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-muted-foreground">Accent Color</label>
+            <label htmlFor="brand-accent-color" className="block text-sm font-medium text-muted-foreground">Accent Color</label>
             <div className="mt-1 flex items-center gap-2">
-              <input
+              <input id="brand-accent-color"
                 type="color"
                 value={form.accentColor}
                 onChange={e => setForm(f => ({ ...f, accentColor: e.target.value }))}
@@ -245,6 +247,7 @@ export default function BrandingSettingsPage() {
               />
               <input
                 type="text"
+                aria-label="Accent color value"
                 value={form.accentColor}
                 onChange={e => setForm(f => ({ ...f, accentColor: e.target.value }))}
                 pattern="^#[0-9a-fA-F]{6}$"
@@ -256,8 +259,8 @@ export default function BrandingSettingsPage() {
 
         {/* Company Name */}
         <div>
-          <label className="block text-sm font-medium text-muted-foreground">Company Name</label>
-          <input
+          <label htmlFor="brand-company-name" className="block text-sm font-medium text-muted-foreground">Company Name</label>
+          <input id="brand-company-name"
             type="text"
             value={form.companyName}
             onChange={e => setForm(f => ({ ...f, companyName: e.target.value }))}
@@ -268,8 +271,8 @@ export default function BrandingSettingsPage() {
 
         {/* Custom Domain */}
         <div>
-          <label className="block text-sm font-medium text-muted-foreground">Custom Domain</label>
-          <input
+          <label htmlFor="brand-custom-domain" className="block text-sm font-medium text-muted-foreground">Custom Domain</label>
+          <input id="brand-custom-domain"
             type="text"
             value={form.customDomain}
             onChange={e => setForm(f => ({ ...f, customDomain: e.target.value }))}
@@ -281,8 +284,8 @@ export default function BrandingSettingsPage() {
 
         {/* Header Layout */}
         <div>
-          <label className="block text-sm font-medium text-muted-foreground">Header Layout</label>
-          <select
+          <label htmlFor="brand-header-layout" className="block text-sm font-medium text-muted-foreground">Header Layout</label>
+          <select id="brand-header-layout"
             value={form.headerLayout}
             onChange={e => setForm(f => ({ ...f, headerLayout: e.target.value as BrandingFormData['headerLayout'] }))}
             className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-violet-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
@@ -297,6 +300,7 @@ export default function BrandingSettingsPage() {
         <div className="flex items-center gap-3">
           <button
             type="button"
+            id="brand-hide-poweredby"
             role="switch"
             aria-checked={form.hidePoweredBy}
             onClick={() => setForm(f => ({ ...f, hidePoweredBy: !f.hidePoweredBy }))}
@@ -304,15 +308,15 @@ export default function BrandingSettingsPage() {
           >
             <span className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${form.hidePoweredBy ? 'translate-x-5' : 'translate-x-0'}`} />
           </button>
-          <label className="text-sm font-medium text-muted-foreground">
+          <label htmlFor="brand-hide-poweredby" className="text-sm font-medium text-muted-foreground">
             Hide &quot;Powered by NuCRM&quot; badge
           </label>
         </div>
 
         {/* Custom CSS */}
         <div>
-          <label className="block text-sm font-medium text-muted-foreground">Custom CSS</label>
-          <textarea
+          <label htmlFor="brand-custom-css" className="block text-sm font-medium text-muted-foreground">Custom CSS</label>
+          <textarea id="brand-custom-css"
             value={form.customCss}
             onChange={e => setForm(f => ({ ...f, customCss: e.target.value }))}
             rows={4}

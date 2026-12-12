@@ -173,5 +173,6 @@ export async function markAllRead(): Promise<void> {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'mark_all_read' }),
+    signal: AbortSignal.timeout(30_000),
   });
 }

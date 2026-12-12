@@ -70,7 +70,7 @@ export function ModuleProvider({ children, initialModules }: ModuleProviderProps
 
   const fetchModules = useCallback(async () => {
     try {
-      const res = await fetch('/api/tenant/modules', { credentials: 'include' });
+      const res = await fetch('/api/tenant/modules', { credentials: 'include', signal: AbortSignal.timeout(30_000) });
       if (!res.ok) return;
       const json = await res.json();
       const data: ModuleInfo[] = (json.data ?? []).map((m: ModuleInfo) => ({

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Row = {
   id: string;
@@ -322,24 +323,15 @@ export default function ApprovalsPage() {
 
       {/* Reject modal */}
       {rejectModal && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4"
-          onClick={() => setRejectModal(null)}
-        >
-          <div
-            className="bg-card rounded-2xl border border-border shadow-xl w-full max-w-md p-5 space-y-3"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Reject approval request</h2>
-              <button onClick={() => setRejectModal(null)} className="p-1 rounded hover:bg-accent" aria-label="Close">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Rejecting "{rejectModal.entity_type}" requested by{' '}
-              <span className="font-medium">{rejectModal.requested_by_name ?? rejectModal.requested_by_email}</span>.
-            </p>
+        <Dialog open={!!rejectModal} onOpenChange={(open) => { if (!open) setRejectModal(null); }}>
+          <DialogContent className="max-w-md p-5 gap-0">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-bold">Reject approval request</DialogTitle>
+              <DialogDescription className="text-sm text-muted-foreground">
+                Rejecting "{rejectModal.entity_type}" requested by{' '}
+                <span className="font-medium">{rejectModal.requested_by_name ?? rejectModal.requested_by_email}</span>.
+              </DialogDescription>
+            </DialogHeader>
             <label className="block text-sm">
               <span className="block text-xs font-semibold text-muted-foreground mb-1">Reason (required)</span>
               <textarea
@@ -365,8 +357,8 @@ export default function ApprovalsPage() {
                 Reject
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
