@@ -122,5 +122,6 @@ describe('provision-backup-role.mjs wrapper (#4379)', () => {
     expect(pkg.scripts['db:provision-backup-role']).toBe('npx tsx scripts/provision-backup-role.mjs');
     expect(doc).toContain('provision-backup-role');
     expect(envExample).toContain('db:provision-backup-role');
+    expect(envExample).toMatch(/^NUCRM_BACKUP_PASSWORD=$/m);
   });
 });

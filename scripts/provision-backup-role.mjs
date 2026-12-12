@@ -119,7 +119,11 @@ async function verify(databaseUrl, backupPassword) {
     console.log('  [OK] nucrm_backup is BYPASSRLS, not a superuser, and can create the drill scratch database');
 
     // The dump must see every tenant's rows: compare against the owner's
-    // unfiltered count on a FORCE-RLS tenant table.
+    // unfiltered count on a FORCE-RLS tenant table. The owner pool arms the
+    // super-admin context first — a non-superuser table owner is itself
+    // FORCE-RLS-filtered without it, which would make the comparison lie
+    // in the dangerous direction (#3280).
+    await ownerPool.query(`SELECT set_config('app.is_super_admin', 'true', false)`);
     const [backupCount, ownerCount] = await Promise.all([
       pool.query('SELECT count(*)::int AS n FROM contacts'),
       ownerPool.query('SELECT count(*)::int AS n FROM contacts'),
