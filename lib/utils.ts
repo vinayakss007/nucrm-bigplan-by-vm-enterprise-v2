@@ -114,7 +114,8 @@ export function getCsrfToken(): string | null {
  * meant for JSON calls; callers doing those pass their own signal if they
  * want one. A timeout abort surfaces as a `TimeoutError`, which callers'
  * existing error handling already renders as a failure state. Raw fetch
- * sites outside these helpers carry their own AbortSignal.timeout.
+ * sites outside these helpers carry their own AbortSignal.timeout — the
+ * two presigned-storage upload PUTs are the deliberate exception.
  */
 export function withDefaultTimeoutSignal(options: RequestInit): RequestInit {
   if (options.signal) return options;
