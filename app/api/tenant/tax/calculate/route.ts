@@ -30,10 +30,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const gate = await requireModule(ctx.tenantId, 'sales-quotes', ctx.isSuperAdmin);
     if (gate) return gate;
 
-    // #4513: tax calculation backs quote/invoice editing, so either create
-    // permission (or admin, via can()) may use it.
-    if (!can(ctx, 'quotes.create') && !can(ctx, 'invoices.create')) {
-      return NextResponse.json({ error: 'Permission denied: quotes.create or invoices.create required' }, { status: 403 });
+    // #4513: tax calculation backs quote/invoice editing, so the quote and
+    // invoice create/manage permissions (or admin, via can()) may use it.
+    // ('quotes.manage' is the declared id; there is no 'quotes.create'.)
+    if (!can(ctx, 'quotes.manage') && !can(ctx, 'invoices.create')) {
+      return NextResponse.json({ error: 'Permission denied: quotes.manage or invoices.create required' }, { status: 403 });
     }
 
     const parsed = validateBody(z.object({

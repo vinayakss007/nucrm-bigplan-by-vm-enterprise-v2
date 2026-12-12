@@ -156,9 +156,6 @@ export const POST = withApiRoute(async (req: NextRequest,
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    // #4513: inflating a form's view/submission counters is a form-admin
-    // action — the same gate as the forms PATCH/DELETE routes.
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
     const limited = await rateLimitMutating(req, 'forms', 'post');
     if (limited) return limited;
     const { id } = await params;
@@ -173,6 +170,11 @@ export const POST = withApiRoute(async (req: NextRequest,
     if (!owned) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
+
+    // #4513: inflating a form's view/submission counters is a form-admin
+    // action — the same gate as the forms PATCH/DELETE routes. Placed after
+    // the id/ownership checks so those answers do not leak the gate.
+    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
 
     let body: { type?: string } = {};
     try {
