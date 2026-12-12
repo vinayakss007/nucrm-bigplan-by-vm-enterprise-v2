@@ -89,8 +89,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const notes = parseImpersonationNotes(session.notes);
       const originalMembershipState = parseOriginalMembershipState(session.notes);
 
-      // The impersonated login dies with the record; the admin's parked session
-      // stays, because it is about to become their active one again.
+      // The impersonated login dies with the record; the parked restore
+      // session stays, because it is about to become the admin's active one
+      // again (#4509: a dedicated 24h credential minted at start, not the
+      // admin's original 30-day session — it expires on its own).
       if (notes.tokenHash) {
         await tx.delete(sessions).where(eq(sessions.tokenHash, notes.tokenHash));
       }
