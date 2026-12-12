@@ -26,6 +26,9 @@ name: Auto-merge
 # the merge refuses if the head moved, so the verified-green gate is
 # unchanged; only the mechanism differs while the #4464 admin ruleset is
 # pending. Once the ruleset exists, --auto succeeds and the fallback is inert.
+# The polling window below is 55 attempts (~18 min): at 25 attempts the loop
+# repeatedly expired while a slow CI/Codacy tail was still pending, then
+# warn-skipped with nothing left to retrigger it.
 on:
   workflow_run:
     workflows: ["CI"]
