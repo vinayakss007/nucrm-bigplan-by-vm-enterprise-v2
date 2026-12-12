@@ -8,7 +8,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Upload, Download, Loader2, AlertTriangle, CheckCircle, X, Database, FileSpreadsheet, ArrowRight, Eye } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, apiFetch } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 
@@ -222,7 +222,7 @@ function ImportExportInner() {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/tenant/export?entity=${entityType}`);
+      const res = await apiFetch(`/api/tenant/export?entity=${entityType}`);
       if (!res.ok) throw new Error('Export failed');
       return res.blob();
     },

@@ -13,6 +13,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { useQuery } from '@tanstack/react-query';
 import { ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { apiFetch } from '@/lib/utils';
 
 interface SignData {
   signer: { name: string; email: string };
@@ -34,7 +35,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
     enabled: !!token,
     retry: false,
     queryFn: async () => {
-      const res = await fetch(`/api/public/sign/${token}`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/public/sign/${token}`, { cache: 'no-store' });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new ApiQueryError(body.error ?? `Unable to load document (${res.status})`, res.status, body);

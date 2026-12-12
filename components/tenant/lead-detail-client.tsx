@@ -14,7 +14,7 @@ import {
   ArrowLeft, Activity, FileText, MessageSquare, BarChart3, Award,
   Copy, ExternalLink, Plus
 } from 'lucide-react';
-import { cn, formatDate, formatCurrency } from '@/lib/utils';
+import { cn, formatDate, formatCurrency, apiFetch } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/sanitize';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
 import { Button } from '@/components/ui/button';
@@ -153,7 +153,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
       // #3408: kept raw deliberately — the 409 "already converted" body carries
       // contact_id, which the canonical helpers discard on a failed response.
       // It is pinned in scripts/client-fetch-ledger.json until that helper exists.
-      const res = await fetch(`/api/tenant/leads/${lead.id}/convert`, {
+      const res = await apiFetch(`/api/tenant/leads/${lead.id}/convert`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

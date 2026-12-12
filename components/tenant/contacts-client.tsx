@@ -14,7 +14,7 @@ import {
   CheckCircle, XCircle, Archive, Globe, Edit, UserPlus,
   CircleDot,
 } from 'lucide-react';
-import { cn, formatDate, getInitials, toSnakeCase } from '@/lib/utils';
+import { cn, formatDate, getInitials, toSnakeCase, apiFetch } from '@/lib/utils';
 import { getScoreTier, getScoreTierConfig } from '@/lib/scoring';
 import ImportModal from './import-modal';
 import Pagination from './pagination';
@@ -81,7 +81,7 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
     e.preventDefault(); setSaving(true); setDupWarning(null);
     const tagsArray = form.tags ? form.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
     try {
-      const res = await fetch('/api/tenant/contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...form, tags: tagsArray })});
+      const res = await apiFetch('/api/tenant/contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...form, tags: tagsArray })});
       const data = await res.json().catch(() => ({}) as Record<string, unknown>);
       if (!res.ok) {
         if (data.is_duplicate) { setDupWarning({id:data.duplicate_id as string}); return; }
@@ -265,7 +265,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
     setExporting(true);
     const q = new URLSearchParams();
     if (search) q.set('q', search);
-    const res = await fetch('/api/tenant/contacts/export?'+q);
+    const res = await apiFetch('/api/tenant/contacts/export?'+q);
     if (!res.ok) { toast.error('Nothing to export'); setExporting(false); return; }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -344,7 +344,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
     if (ids.length === 0) return;
     setBulkBusy(true);
     try {
-      const res = await fetch('/api/tenant/contacts/export', {
+      const res = await apiFetch('/api/tenant/contacts/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids }),

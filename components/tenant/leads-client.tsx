@@ -14,7 +14,7 @@ import {
   Phone, Building2, Calendar, User, Star, Archive,
   ChevronDown, CheckCircle, XCircle, Zap, Target, Eye, Activity
 } from 'lucide-react';
-import { cn, formatDate, getInitials } from '@/lib/utils';
+import { cn, formatDate, getInitials, apiFetch } from '@/lib/utils';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -185,7 +185,7 @@ export default function LeadsClient({
     if (activeStatus !== 'all') q.set('lead_status', activeStatus);
     if (search) q.set('q', search);
     try {
-      const res = await fetch('/api/tenant/leads/export?' + q);
+      const res = await apiFetch('/api/tenant/leads/export?' + q);
       if (!res.ok) throw new Error();
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);

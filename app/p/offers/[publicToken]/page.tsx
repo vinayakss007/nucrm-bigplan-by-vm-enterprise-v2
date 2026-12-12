@@ -14,6 +14,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { useQuery } from '@tanstack/react-query';
 import { ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { apiFetch } from '@/lib/utils';
 
 interface OfferData {
   offer: {
@@ -69,7 +70,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
     enabled: !!publicToken,
     retry: false,
     queryFn: async () => {
-      const res = await fetch(`/api/public/offers/${publicToken}`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/public/offers/${publicToken}`, { cache: 'no-store' });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new ApiQueryError(body.error ?? `Unable to load offer (${res.status})`, res.status, body);

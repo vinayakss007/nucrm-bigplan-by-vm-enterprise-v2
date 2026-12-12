@@ -14,6 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchRestoreJson } from '@/lib/api/selective-restore-client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { apiFetch } from '@/lib/utils';
 import {
   Database,
   Upload,
@@ -294,7 +295,7 @@ export default function SelectiveRestorePage() {
     setRestoreProgress({ step: 'starting', status: 'running', message: 'Initializing restore...' });
 
     try {
-      const res = await fetch('/api/superadmin/selective-restore/execute', {
+      const res = await apiFetch('/api/superadmin/selective-restore/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -238,7 +238,7 @@ describe('the leads page reaches the endpoint that matches its table (#2678)', (
   const client = readFileSync('components/tenant/leads-client.tsx', 'utf8');
 
   it('the Export button fetches /api/tenant/leads/export', () => {
-    expect(client).toContain("fetch('/api/tenant/leads/export?' + q)");
+    expect(client).toContain("apiFetch('/api/tenant/leads/export?' + q)");
   });
 
   it('and no longer borrows the contacts export', () => {

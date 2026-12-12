@@ -12,7 +12,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Plus, Search, Eye, Download, FileText, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, apiFetch } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { invoicePayload } from '@/lib/billing/create-payloads';
@@ -300,7 +300,7 @@ function InvoicesPageInner() {
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
                         <button onClick={() => router.push(`/tenant/invoices/${invoice.id}`)} className="p-1.5 hover:bg-accent rounded transition-colors" title="View" aria-label="View invoice"><Eye className="w-3.5 h-3.5" /></button>
-                        <button onClick={async () => { try { const r = await fetch(`/api/tenant/invoices/${invoice.id}/pdf`); if (!r.ok) throw new Error(); const blob = await r.blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `invoice-${invoice.invoiceNumber || invoice.id}.pdf`; a.click(); URL.revokeObjectURL(url); } catch { toast.error('Failed to download PDF'); } }} className="p-1.5 hover:bg-accent rounded transition-colors" title="Download" aria-label="Download invoice"><Download className="w-3.5 h-3.5" /></button>
+                        <button onClick={async () => { try { const r = await apiFetch(`/api/tenant/invoices/${invoice.id}/pdf`); if (!r.ok) throw new Error(); const blob = await r.blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `invoice-${invoice.invoiceNumber || invoice.id}.pdf`; a.click(); URL.revokeObjectURL(url); } catch { toast.error('Failed to download PDF'); } }} className="p-1.5 hover:bg-accent rounded transition-colors" title="Download" aria-label="Download invoice"><Download className="w-3.5 h-3.5" /></button>
                       </div>
                     </td>
                   </tr>
