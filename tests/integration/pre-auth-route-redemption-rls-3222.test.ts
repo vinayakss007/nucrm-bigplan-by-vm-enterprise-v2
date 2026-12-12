@@ -977,7 +977,7 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
       // holding the refresh half of the same row loses it too.
       const gone = await admin.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM oauth_tokens
-          WHERE access_token = $1 OR refresh_token = $2`, [REVOKE_ACC_1, REVOKE_RFR_1]);
+          WHERE access_token = $1 OR refresh_token = $2`, [sha(REVOKE_ACC_1), sha(REVOKE_RFR_1)]);
       expect(countOf(gone.rows)).toBe(0);
     });
 
@@ -990,7 +990,7 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
       expect(body.revoked).toBe(true);
 
       const gone = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [REVOKE_RFR_2]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [sha(REVOKE_RFR_2)]);
       expect(countOf(gone.rows), 'the hint selected the column 0136 bound, not 0137\'s').toBe(0);
     });
 
@@ -1009,7 +1009,7 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
 
       expect(await clientRows(), 'one row retired, not one row counted twice').toBe(before - 1);
       const gone = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [REVOKE_ACC_3]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [sha(REVOKE_ACC_3)]);
       expect(countOf(gone.rows)).toBe(0);
     });
 
@@ -1029,7 +1029,7 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
 
       expect(await clientRows(), 'a refusal writes nothing').toBe(before);
       const expired = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [`3222-exp-access-${RUN}`]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [sha(`3222-exp-access-${RUN}`)]);
       // The row exists and its expiry is past: it is the `expires_at > now()` in both
       // claim arms, not an absent row, that keeps a revocation from claiming it — which
       // is also why the token endpoint refuses it as invalid_grant rather than minting
