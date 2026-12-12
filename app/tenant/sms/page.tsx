@@ -8,11 +8,12 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { MessageSquare, Plus, X, Loader2, Send, ArrowUpRight, ArrowDownLeft, FileText } from 'lucide-react';
+import { MessageSquare, Plus, Loader2, Send, ArrowUpRight, ArrowDownLeft, FileText } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { smsComposeSchema, validateForm } from '@/lib/validation/forms';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface SmsMessage {
   id: string;
@@ -275,13 +276,11 @@ export default function SmsPage() {
       )}
 
       {/* Compose Modal */}
-      {showCompose && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">Compose SMS</h3>
-              <button onClick={() => setShowCompose(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
+      <Dialog open={showCompose} onOpenChange={(open) => { if (!open) setShowCompose(false); }}>
+        <DialogContent className="max-w-lg p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold text-lg">Compose SMS</DialogTitle>
+            </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">Phone Number *</label>
@@ -353,9 +352,8 @@ export default function SmsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -112,13 +112,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       );
     }
 
-    // Use tenant's API key or fall back to platform key
-    const tenantKey = (moduleInstalled?.settings as Record<string, unknown>)?.['anthropic_api_key'];
-    const apiKey = tenantKey || process.env.ANTHROPIC_API_KEY || '';
-    if (!apiKey) {
-      return NextResponse.json({ error: 'No Anthropic API key configured. Add one in the AI Assistant module settings.' }, { status: 503 });
-    }
-
+    // Provider selection and credentials are resolved inside the multi-provider
+    // gateway from tenants.settings.ai_providers + the encrypted secrets vault.
     const rawBody = await readJsonBody(req);
     const validated = validateBody(aiAssistantSchema, rawBody);
     if (validated instanceof NextResponse) return validated;

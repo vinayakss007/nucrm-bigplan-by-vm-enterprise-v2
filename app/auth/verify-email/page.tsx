@@ -78,13 +78,13 @@ function VerifyEmailContent() {
           </>}
           {status === 'success' && <>
             <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-4" aria-hidden="true" />
-            <h2 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Email verified!</h2>
+            <h1 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Email verified!</h1>
             <p className="text-sm text-muted-foreground mb-4">{msg} is now verified.</p>
             <a href="/tenant/dashboard" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Continue to dashboard</a>
           </>}
           {status === 'error' && <>
             <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" aria-hidden="true" />
-            <h2 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Verification failed</h2>
+            <h1 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Verification failed</h1>
             <p className="text-sm text-muted-foreground mb-4">{msg}</p>
             <a href="/auth/login" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Back to Login</a>
           </>}

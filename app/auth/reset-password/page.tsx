@@ -56,7 +56,7 @@ function ResetPasswordContent() {
     <div className="min-h-dvh flex items-center justify-center p-4">
       <div className="text-center space-y-4">
         <AlertTriangle className="w-12 h-12 text-red-500 mx-auto" />
-        <h2 className="text-xl font-bold">Invalid reset link</h2>
+        <h1 className="text-xl font-bold">Invalid reset link</h1>
         <p className="text-muted-foreground text-sm">This link is invalid or has expired.</p>
         <Link href="/auth/forgot-password" className="inline-flex items-center px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-medium hover:bg-violet-700">
           Request new link

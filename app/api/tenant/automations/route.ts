@@ -52,6 +52,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       conditions: automations.conditions,
       runCount: automations.runCount,
       lastRunAt: automations.lastRunAt,
+      lastError: automations.lastError,
       createdAt: automations.createdAt,
       createdBy: automations.createdBy,
       createdByName: users.fullName,
@@ -67,7 +68,20 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     .limit(limit)
     .offset(offset);
 
-    return NextResponse.json({ data, meta: { page, limit, total: data[0]?.totalCount ?? 0 } });
+    // Keep camelCase for existing clients while matching this page's legacy
+    // snake_case contract. Without these aliases every custom row renders
+    // inactive with no trigger and no run history.
+    const serialized = data.map(row => ({
+      ...row,
+      trigger_type: row.triggerType,
+      is_active: row.isActive,
+      last_run_at: row.lastRunAt,
+      last_error: row.lastError ?? null,
+      success_count: row.successCount,
+      fail_count: row.failCount,
+    }));
+
+    return NextResponse.json({ data: serialized, meta: { page, limit, total: data[0]?.totalCount ?? 0 } });
  
  
   } catch (err) {

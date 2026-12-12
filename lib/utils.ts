@@ -102,13 +102,33 @@ export function getCsrfToken(): string | null {
   return match ? match[1] ?? null : null;
 }
 
+/**
+ * Give a client fetch a deadline unless the caller already carries a signal
+ * or is uploading a body whose duration is the user's, not the network's.
+ *
+ * A hung API call otherwise hangs forever: panels keep spinners, submit
+ * locks never release, and the failure states the UI built for errors are
+ * never reached because no error ever arrives. 30s is far beyond any JSON
+ * round-trip this app makes and far below "stuck". FormData/Blob bodies are
+ * exempt — a large upload on a slow link must not be aborted by a policy
+ * meant for JSON calls; callers doing those pass their own signal if they
+ * want one. A timeout abort surfaces as a `TimeoutError`, which callers'
+ * existing error handling already renders as a failure state.
+ */
+export function withDefaultTimeoutSignal(options: RequestInit): RequestInit {
+  if (options.signal) return options;
+  if (typeof FormData !== 'undefined' && options.body instanceof FormData) return options;
+  if (typeof Blob !== 'undefined' && options.body instanceof Blob) return options;
+  return { ...options, signal: AbortSignal.timeout(30_000) };
+}
+
 export async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const headers = new Headers(options.headers || {});
   if (!headers.has('X-CSRF-Token')) {
     const token = getCsrfToken();
     if (token) headers.set('X-CSRF-Token', token);
   }
-  return fetch(url, { ...options, headers });
+  return fetch(url, withDefaultTimeoutSignal({ ...options, headers }));
 }
 
 /**

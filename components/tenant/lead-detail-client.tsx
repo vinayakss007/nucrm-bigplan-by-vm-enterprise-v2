@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const PIPELINE_CONFIG = {
   new: { label: 'New Lead', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: Star },
@@ -892,19 +893,18 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
 
       {/* Convert dialog */}
       {showConvert && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => !converting && setShowConvert(false)}
-        >
-          <div className="admin-card p-6 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-semibold flex items-center gap-2 mb-4">
-              <Zap className="w-4 h-4" />
-              Convert lead to contact
-            </h3>
-            <p className="text-xs text-muted-foreground mb-4">
-              This will create a contact from this lead and mark the lead as converted.
-              BANT discovery fields will be carried over automatically.
-            </p>
+        <Dialog open={showConvert} onOpenChange={(open) => { if (!open && !converting) setShowConvert(false); }}>
+          <DialogContent className="admin-card max-w-md p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold flex items-center gap-2">
+                <Zap className="w-4 h-4" />
+                Convert lead to contact
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                This will create a contact from this lead and mark the lead as converted.
+                BANT discovery fields will be carried over automatically.
+              </DialogDescription>
+            </DialogHeader>
             <div className="space-y-4">
               <label className="flex items-center gap-3 cursor-pointer">
                 <input
@@ -989,28 +989,24 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                 </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Handoff dialog */}
       {showHandoff && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => !handoffSaving && setShowHandoff(false)}
-        >
-          <div
-            className="admin-card p-6 w-full max-w-md mx-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-semibold flex items-center gap-2 mb-4">
-              <User className="w-4 h-4" />
-              Hand off lead
-            </h3>
-            <p className="text-xs text-muted-foreground mb-4">
-              Reassign this lead to another team member. The handoff is logged on the contact's
-              activity timeline so the next person sees the full history.
-            </p>
+        <Dialog open={showHandoff} onOpenChange={(open) => { if (!open && !handoffSaving) setShowHandoff(false); }}>
+          <DialogContent className="admin-card max-w-md p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold flex items-center gap-2">
+                <User className="w-4 h-4" />
+                Hand off lead
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Reassign this lead to another team member. The handoff is logged on the contact's
+                activity timeline so the next person sees the full history.
+              </DialogDescription>
+            </DialogHeader>
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-semibold text-muted-foreground block mb-1">
@@ -1063,8 +1059,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                 </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
