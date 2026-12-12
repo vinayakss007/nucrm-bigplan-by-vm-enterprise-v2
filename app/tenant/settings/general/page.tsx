@@ -191,8 +191,8 @@ export default function TenantGeneralSettings() {
           <div className="flex items-center gap-2 text-sm font-semibold"><Palette className="w-4 h-4 text-muted-foreground"/>Branding</div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-2">Logo</label>
-              <div className="flex items-center gap-3">
+              <span id="gen-logo-label" className="block text-xs font-medium text-muted-foreground mb-2">Logo</span>
+              <div className="flex items-center gap-3" role="group" aria-labelledby="gen-logo-label">
                 <div className="w-16 h-16 rounded-lg bg-muted flex items-center justify-center border border-border overflow-hidden">
                   {logoPreview || (tenant && typeof tenant.logoUrl === 'string' && tenant.logoUrl) ? (
                     <Image src={logoPreview || (tenant && typeof tenant.logoUrl === 'string' ? tenant.logoUrl : '')} className="w-full h-full object-contain" alt="Logo" width={64} height={64} />
@@ -201,9 +201,9 @@ export default function TenantGeneralSettings() {
                   )}
                 </div>
                 <div>
-                  <label className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
+                  <label htmlFor="gen-field" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
                     Upload logo
-                    <input type="file" accept="image/*" className="hidden" onChange={e => {
+                    <input id="gen-field" type="file" accept="image/*" className="hidden" onChange={e => {
                       const file = e.target.files?.[0];
                       if (file) {
                         const reader = new FileReader();
@@ -217,8 +217,8 @@ export default function TenantGeneralSettings() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-2">Favicon</label>
-              <div className="flex items-center gap-3">
+              <span id="gen-favicon-label" className="block text-xs font-medium text-muted-foreground mb-2">Favicon</span>
+              <div className="flex items-center gap-3" role="group" aria-labelledby="gen-favicon-label">
                 <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center border border-border overflow-hidden">
                   {faviconPreview || tenant?.faviconUrl ? (
                     <Image src={faviconPreview || (tenant?.faviconUrl as string) || ''} className="w-full h-full object-contain" alt="Favicon" width={64} height={64} />
@@ -227,9 +227,9 @@ export default function TenantGeneralSettings() {
                   )}
                 </div>
                 <div>
-                  <label className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
+                  <label htmlFor="gen-field" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
                     Upload favicon
-                    <input type="file" accept="image/*" className="hidden" onChange={e => {
+                    <input id="gen-field" type="file" accept="image/*" className="hidden" onChange={e => {
                       const file = e.target.files?.[0];
                       if (file) {
                         const reader = new FileReader();
@@ -250,34 +250,34 @@ export default function TenantGeneralSettings() {
           <div className="flex items-center gap-2 text-sm font-semibold"><Globe className="w-4 h-4 text-muted-foreground"/>Workspace Info</div>
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Workspace Name</label>
-              <input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp}/>
+              <label htmlFor="gen-workspace-name" className="block text-xs font-medium text-muted-foreground mb-1">Workspace Name</label>
+              <input id="gen-workspace-name" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp}/>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Industry</label>
-              <select value={form.industry} onChange={e=>setForm(f=>({...f,industry:e.target.value}))} className={inp}>
+              <label htmlFor="gen-industry" className="block text-xs font-medium text-muted-foreground mb-1">Industry</label>
+              <select id="gen-industry" value={form.industry} onChange={e=>setForm(f=>({...f,industry:e.target.value}))} className={inp}>
                 {INDUSTRIES.map(i=><option key={i}>{i}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Timezone</label>
-              <select value={form.settings.timezone} onChange={e=>setForm(f=>({...f,settings:{...f.settings,timezone:e.target.value}}))} className={inp}>
+              <label htmlFor="gen-timezone" className="block text-xs font-medium text-muted-foreground mb-1">Timezone</label>
+              <select id="gen-timezone" value={form.settings.timezone} onChange={e=>setForm(f=>({...f,settings:{...f.settings,timezone:e.target.value}}))} className={inp}>
                 {TIMEZONES.map(t=><option key={t}>{t}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Currency</label>
-              <select value={form.settings.currency} onChange={e=>setForm(f=>({...f,settings:{...f.settings,currency:e.target.value}}))} className={inp}>
+              <label htmlFor="gen-currency" className="block text-xs font-medium text-muted-foreground mb-1">Currency</label>
+              <select id="gen-currency" value={form.settings.currency} onChange={e=>setForm(f=>({...f,settings:{...f.settings,currency:e.target.value}}))} className={inp}>
                 {CURRENCIES.map(c=><option key={c}>{c}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5">
+              <label htmlFor="gen-field" className="block text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5">
                 <Palette className="w-3.5 h-3.5"/>Brand Color
               </label>
               <div className="flex items-center gap-2">
-                <input type="color" value={form.primary_color} onChange={e=>setForm(f=>({...f,primary_color:e.target.value}))} className="w-10 h-10 p-0.5 rounded-lg border border-border cursor-pointer"/>
-                <input value={form.primary_color} onChange={e=>setForm(f=>({...f,primary_color:e.target.value}))} className={inp+' flex-1'} placeholder="#7c3aed"/>
+                <input id="gen-field" type="color" value={form.primary_color} onChange={e=>setForm(f=>({...f,primary_color:e.target.value}))} className="w-10 h-10 p-0.5 rounded-lg border border-border cursor-pointer"/>
+                <input aria-label="Brand color value" value={form.primary_color} onChange={e=>setForm(f=>({...f,primary_color:e.target.value}))} className={inp+' flex-1'} placeholder="#7c3aed"/>
               </div>
             </div>
           </div>
@@ -290,10 +290,10 @@ export default function TenantGeneralSettings() {
             <p className="text-xs text-muted-foreground mt-0.5">Give your team a memorable link to access the CRM</p>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Subdomain</label>
+            <label htmlFor="gen-subdomain" className="block text-xs font-medium text-muted-foreground mb-1">Subdomain</label>
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <input
+                <input id="gen-subdomain"
                   value={form.subdomain}
                   onChange={e => {
                     const val = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,40);
@@ -322,8 +322,8 @@ export default function TenantGeneralSettings() {
             {subdomainAvailable===false && <p className="text-xs text-red-500 mt-1">This subdomain is already taken. Try another.</p>}
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Custom Domain <span className="text-muted-foreground/50">(optional — Enterprise plan)</span></label>
-            <input
+            <label htmlFor="gen-custom-domain-optional-enterprise-plan" className="block text-xs font-medium text-muted-foreground mb-1">Custom Domain <span className="text-muted-foreground/50">(optional — Enterprise plan)</span></label>
+            <input id="gen-custom-domain-optional-enterprise-plan"
               value={form.custom_domain}
               onChange={e=>setForm(f=>({...f,custom_domain:e.target.value}))}
               className={inp}

@@ -36,6 +36,7 @@ import { getProviderKey, type KeyType } from './secrets';
 import { deductCredits, isCentralizedProvider, releaseCredits, reserveCredits } from './credits';
 import { safeFetch } from '@/lib/security/ssrf';
 import { logActivity } from './activity-log';
+import { openAIChatCompletionsUrl } from './openai-url';
 
 export type GatewayMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -169,6 +170,8 @@ function buildProviderChain(
 
 // ── Provider implementations ──────────────────────────────────────────────
 
+export { openAIChatCompletionsUrl, openAIModelsUrl } from './openai-url';
+
 interface ProviderCall {
   text: string;
   tokensIn: number;
@@ -194,7 +197,7 @@ async function callOpenAILike(
       ...messages,
     ],
   };
-  const res = await safeFetch(`${baseUrl}/v1/chat/completions`, {
+  const res = await safeFetch(openAIChatCompletionsUrl(baseUrl), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

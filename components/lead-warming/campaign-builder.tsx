@@ -14,6 +14,7 @@ import { clientLogError } from '@/lib/client-logger';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -148,8 +149,9 @@ export function CampaignBuilder({ onCreated, onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+        <DialogTitle className="sr-only">Create lead warming campaign</DialogTitle>
         {/* Step indicators */}
         <div className="flex items-center gap-1 px-6 pt-5 pb-3">
           {STEPS.map((s, i) => {
@@ -224,8 +226,8 @@ export function CampaignBuilder({ onCreated, onClose }: Props) {
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

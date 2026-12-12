@@ -1073,7 +1073,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
 - **It was not Redis.** `nucrm-redis` reports `StartedAt=2026-09-14T15:01:51Z`,
   `RestartCount=0`, `Status=running`, and `redis-cli PING → PONG` throughout: the server was
   up for three weeks. The gap is entirely inside our own lazily-constructed client.
-- **Mechanism.** `lib/cache/index.ts:330` (re-pinned 2026-10-28, off `:324`: **#3259** ask 2 added `LockResult` above it) —
+- **Mechanism.** `lib/cache/index.ts:331` (re-pinned 2026-12-12 from `:330` — #4511 logger import above it; re-pinned 2026-10-28, off `:324`: **#3259** ask 2 added `LockResult` above it) —
   `if (!redis || redis.status !== 'ready') return refuseUnavailable()`, which since then answers `{ acquired: false, value: '', reason: 'unavailable' }`.
   Fail-closed is the right call for `getOrSet` (#M3: it prevents a cache stampede across
   replicas), but the return value carried no reason, so a caller could not tell _"another holder
@@ -2344,12 +2344,12 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
 
 - **Mechanism, re-verified line by line.** `lib/cache/index.ts:319` (re-pinned 2026-12-12 from :318 — #4511 logger import above it) returned a two-state `{ acquired, value }`, and **two**
   separate sites collapsed "backend unavailable" into "held" (re-pinned 2026-10-28, off `:310`/`:324-325`/`:332-336`: **#3259** ask 2 added `LockResult` above them):
-  1. `lib/cache/index.ts:330` — client missing or not `ready` (still connecting, `isCircuitOpen()` at :94, or
+  1. `lib/cache/index.ts:331` — client missing or not `ready` (still connecting, `isCircuitOpen()` at :95, or
      `redisPermanentlyDisconnected` at :98) → `{ acquired: process.env['LOCK_FAIL_OPEN'] === 'true', value: '' }`, carrying
      no reason. Exactly what PP-030 describes. #3259 (2026-10-25) put a bounded handshake grace in front of this branch, so
      a first-call `connecting` client is no longer reported as held; ask 2 (2026-10-28) ended the reason-less return: `refuseUnavailable()`.
-  2. `lib/cache/index.ts:336-340` — **the correction PP-030 missed**: if the client is `ready` but the `SET` itself throws,
-     the catch returned `{ acquired: process.env['LOCK_FAIL_OPEN'] === 'true', value: '' }` (`:339`, off `:335`), so a Redis _error_
+  2. `lib/cache/index.ts:337-341` — **the correction PP-030 missed**: if the client is `ready` but the `SET` itself throws,
+     the catch returned `{ acquired: process.env['LOCK_FAIL_OPEN'] === 'true', value: '' }` (`:340`, off `:335`), so a Redis _error_
      also masqueraded as a held lock. The asymmetry this entry used to record here — the flag read at `:330` (off `:325`) only, so
      "not ready" ran and "SET errors" skipped — was **closed by #2373** (`355d1326`, 2026-10-06, whose message cites PP-049).
 - **Blast radius, measured not inherited.** `app/api/cron/` holds **22** route dirs and **22 of 22** took their
@@ -2358,7 +2358,7 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
   `{ok:true,skipped:true,reason:'lock-held'}` (the three coordinates are read at `2d037d6a`: `auto-backup/route.ts:52-54`,
   `cleanup/route.ts:88-90`, `backup-verify/route.ts:179-180` (re-pinned 2026-11-17 from `:180-181` — a dedup-guard comment was added above the lock check; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first re-pinned 2026-10-15 for **#2539**/**#2575**) — each the acquire line plus its `if (!lock.acquired)` block, and **#2539** later replaced all three with one shared-module call on the same lines) and **2** told the
   same lie with a different string, `reason:'Another instance running'`
-  (`process-sequences/route.ts:40-42` (re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:159-161`).
+  (`process-sequences/route.ts:41-43` (re-pinned 2026-12-12 from `:40-42` — #4511 logger import above it; re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:159-161`).
   PP-030's "20 of 22" is right about the string and short by two about the behaviour: **all 22 misreported
   `unavailable` as a benign skip.** _(measured at the found revision; re-pinned 2026-10-10 by this PR — the two
   `Another instance running` sites each gained one import line, so `process-sequences` moved `:38-40` → `:39-41`
@@ -2384,7 +2384,7 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
   would notice is itself among the silenced.
 - **The shape to land (specified, not applied).** Keep `acquireLock`'s return **additive** so its other consumers —
   `getOrSet` (:368/:374), `getOrSetStale` (:418/:424), `warm` (:458), `app/api/webhooks/stripe/route.ts:119` (re-pinned from `:113` by **#3403**, which grew that file's header above it),
-  `app/api/webhooks/razorpay/route.ts:98`, and the 18 `tests/unit/*` files that mock `{ acquired, value }` — keep working:
+  `app/api/webhooks/razorpay/route.ts:99`, and the 18 `tests/unit/*` files that mock `{ acquired, value }` — keep working:
   ```ts
   { acquired: boolean; value: string; outcome: 'acquired' | 'held' | 'unavailable'; degraded?: boolean }
   ```
@@ -2404,7 +2404,7 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
 - **Verified (on the tree this entry left, which is the tree it found — zero files changed):**
   `npx eslint --max-warnings=0 lib/cache/index.ts app/api/cron/*/route.ts` → exit 0; `tsc --noEmit` → `TSC_EXIT=0`;
   `npx vitest run tests/unit` → 6429 passed / 0 failed (426 files); `npm run -s guard:filesize` → OK.
-- **Files:** none changed. Evidence read: `lib/cache/index.ts:94,98,318-341,388,438,478` (re-pinned 2026-10-28: **#3259** ask 2 added `LockResult` and `refuseUnavailable()`); all 22 `app/api/cron/*/route.ts`
+- **Files:** none changed. Evidence read: `lib/cache/index.ts:95,99,319-342,389,439,479` (re-pinned 2026-10-28: **#3259** ask 2 added `LockResult` and `refuseUnavailable()`); all 22 `app/api/cron/*/route.ts`
   skip sites; `lib/cron/distributed-lock.ts:65`; `lib/auth/cron.ts`; `deploy/cron/run-cron.sh`; `deploy/cron/crontab`
   (read-only); `tests/unit/cron-lock.test.ts`; `tests/unit/scan7-system-resilience.test.ts`.
 - **What shipped instead of the 23-file batch, and why it is not the shape specified above (#2539, 2026-10-10).** A guard
@@ -2482,7 +2482,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
 - **Statements per tenant iteration, counted from the current tree** (empty-work path): `setTenantContext`
   `lib/cron/tenant-scope.ts:164` → `lib/db/rls.ts:91` (re-pinned 2026-12-11 from :90 — **#4055**; re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above `rls.ts`' head, `:88` → `:90`; one statement, two `set_config`s) · `resolveActingUser` `:154` → <!-- re-pinned 2026-12-11; superseded number 151 -->
   `:122-127` · a second `setTenantContext` `:161` (0–1, data-dependent) · the Phase-1 `db.transaction`
-  `app/api/cron/process-sequences/route.ts:57` (re-pinned 2026-11-25 from `:56`: **#3847** added the `emailsRejected` counter above the sweep; earlier re-pin 2026-10-18 from `:55`: **#2795**/**#2810** added one line above `POST`) = `BEGIN` + the carrier re-apply `drizzle/db.ts:80 (re-pinned 2026-10-15 from `:79`: #2623 reflowed the carrier block)` + the due-enrollments
+  `app/api/cron/process-sequences/route.ts:58` (re-pinned 2026-12-12 from `:57` — #4511 logger import above it; re-pinned 2026-11-25 from `:56`: **#3847** added the `emailsRejected` counter above the sweep; earlier re-pin 2026-10-18 from `:55`: **#2795**/**#2810** added one line above `POST`) = `BEGIN` + the carrier re-apply `drizzle/db.ts:80 (re-pinned 2026-10-15 from `:79`: #2623 reflowed the carrier block)` + the due-enrollments
   `SELECT … FOR UPDATE SKIP LOCKED` (called at `:58`, re-pinned 2026-11-25 from `:57` for **#3847**; #2392 moved the SQL itself out of the route into
   `lib/cron/sequence-steps.ts:171`, re-pinned 2026-10-17 from `:145`: **#2796**'s `stepDelayMs` helper was added above it and shifted every later line down by 26) + `COMMIT` · `clearTenantContext` in the per-iteration `finally` `:174` (re-pinned 2026-11-25 from `:173` for **#3847**) →
   `rls.ts:143` (re-pinned 2026-12-11 from :109 — **#4055**). Fixed per sweep (5): `BEGIN` + `setSuperAdminContext` (`rls.ts:281`, re-pinned 2026-12-11 from :247 — **#4055**) — re-pinned 2026-10-25 by **#3225**, `:107`/`:169` → `:109`/`:171`, and again 2026-11-11 by **#3406**, `:171` → `:247` — + the tenants `SELECT`
@@ -2595,7 +2595,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   checkout sites confirmed by grep).
 - **Files (all read-only):** `lib/cron/tenant-scope.ts:92,122-127,139,145-178`, `lib/db/rls.ts:7-16,72-107,165-169,181-189`, <!-- re-pinned 2026-12-11; superseded number 81 -->
   `lib/db/request-connection.ts:31-42,138-183,204-251` (re-pinned 2026-10-25: **#3237**'s rationale block above `RESET_TENANT_GUCS_SQL` shifted the second and third ranges by two; were `:136-181,202-249`), `lib/db/leak-detector.ts:27-29,41-42,50-57,100-122`,
-  `lib/db/pool.ts:168,183,190`, `drizzle/db.ts:73-84 (re-pinned 2026-10-15 from `:69-81`: #2623 genericised `transaction`)`, `app/api/cron/process-sequences/route.ts:36-67,73-119,129,326 (**#3348** rewrote the :36 secret check in place; two lines in, two out, so no coordinate in the file moved)`
+  `lib/db/pool.ts:168,183,190`, `drizzle/db.ts:73-84 (re-pinned 2026-10-15 from `:69-81`: #2623 genericised `transaction`)`, `app/api/cron/process-sequences/route.ts:37-68,74-120,130,327 (**#3348** rewrote the :36 secret check in place; two lines in, two out, so no coordinate in the file moved)`
   (re-pinned 2026-10-10: **#2539** added one import line above `POST`, shifting every coordinate in this file by 1; again 2026-10-18 from `:35-66,72-118,128,297` — **#2795**/**#2810** added one more line above `POST` *and* 28 lines between `:129` and `:326`, so the far coordinate moved 29, not 1),
   `lib/email/tracking.ts:39-41`, `lib/ai/sentiment.ts:165-176`, `lib/errors-server.ts:312` (same #3016 shift, re-pinned 2026-11-13 from `:231` for **#3516**),
   `lib/api/with-api-route.ts:108-169 (re-pinned 2026-11-21 from `:106-162` — #3716 shifted the wrapper body with the envelope import and apiFail() branches; guard:register-drift)`, `deploy/cron/crontab`, `deploy/cron/run-cron.sh`, <!-- re-pinned 2026-12-11; superseded number 107 -->
@@ -4052,10 +4052,10 @@ not wired in).
   `app/api/auth/oauth/token/route.ts:19 (re-pinned 2026-12-12 from :18 — #4498 token-hash import above it; prior re-pin 2026-10-24 from :17 by #3102)` self-limits to 20/min and `:79` (re-pinned 2026-10-25 from
   `:65`: **#3225** wrapped that route's client read in `withOAuthClientLookupContext`, 14 lines above the comparison; the bare pointer was `:64` before **#3102**'s import)
   compares `client_secret` length-first and then with `timingSafeEqual`; `app/api/auth/oauth/revoke/route.ts:17` and `:72` (the same pair, re-pinned 2026-12-12 from :16/:71 — #4498 token-hash import, re-pinned from `:63` by **#3231**,
-  which wrapped this route's read and both of its deletes) are the same pair. `app/api/webhooks/razorpay/route.ts:57` returns 503 unless the provider is
+  which wrapped this route's read and both of its deletes) are the same pair. `app/api/webhooks/razorpay/route.ts:58` returns 503 unless the provider is
   configured and `:71` HMACs the **raw** body before parsing it — with no
   `RAZORPAY_WEBHOOK_SECRET` set, `lib/razorpay.ts:131` throws inside that call and the route's own
-  catch turns it into a 400, so it fails **closed**. `app/api/webhooks/payu/route.ts:70` is the same
+  catch turns it into a 400, so it fails **closed**. `app/api/webhooks/payu/route.ts:71` is the same
   503 gate for `PAYU_MERCHANT_KEY`/`_SALT` (its 503 return a line down at `:71`) and `:95` verifies the posted hash **before** any
   invoice/payment query, with `lib/payu.ts:116` throwing if the salt is absent. Both re-pinned from `:52`/`:77` on 2026-10-11
   (**#2527**, `5ef259f1`, one line inserted above each) and again from `:53`/`:78` on 2026-11-12 (**#3246**, `15c8c926e`, which put this callback's reads in their own transaction).
@@ -4087,7 +4087,7 @@ not wired in).
   would exfiltrate it. Now projected to the 4 it uses (`id`, `tenantId`, `status`, `webhookSecret`).
   Measured totals for the guard: **28 → 30** public write sites, **68 → 85** `.select()` read sites,
   **54 → 59** route files, same single waiver. PayU contributed 3 of those read sites and needed no
-  change — `app/api/webhooks/payu/route.ts:163`, `:180` and `:212` already name their columns (re-pinned from
+  change — `app/api/webhooks/payu/route.ts:164`, `:181` and `:214` already name their columns (re-pinned from
   `:122`/`:139`/`:172` on 2026-11-12 — **#3246** moved all three by 41 lines (40 the third) when it gave the quote lookup its own claim; before that 121/138/171 on 2026-10-11, **#2527**'s same +1 shift, the bare `:139`/`:172` rotted silently, because
   `guard:register-drift` only resolves a citation that carries its path), which
   is the pattern the projection guard exists to enforce and, on this route, had already been followed.
@@ -5672,7 +5672,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   `app/api/webhooks/inbound/route.ts:828`/`:1105` — re-pinned 2026-11-13 by **#3516**; earlier re-pinned 2026-11-11 by **#3246**, whose tenant-bound
   transaction and stage-module split moved both; was `:876`/`:1145` — `setTenantContext(row.tenantId, row.userId ?? NO_USER_SENTINEL)`
   at `lib/webhooks/inbound-auth.ts:71`), `payu` already runs **every** write inside
-  `withTenantContext(owner.tenantId, NO_USER_SENTINEL, …)` (`app/api/webhooks/payu/route.ts:157`, re-pinned from `:156` on 2026-11-12 — **#3246**) — the
+  `withTenantContext(owner.tenantId, NO_USER_SENTINEL, …)` (`app/api/webhooks/payu/route.ts:158`, re-pinned from `:157` on 2026-11-12 — **#3246**) — the
   exact pattern this entry adopts, reached independently by the quote-callback work — `resend` wraps the
   handler in `withTenantScope` (`app/api/webhooks/resend/route.ts:85`), `telegram/bot` only reads and does
   it inside `withAuthLookupContext` (`app/api/webhooks/telegram/bot/route.ts:118`, `:142`), and `whatsapp`
@@ -5714,7 +5714,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
 - **Fix half two — one copy of those semantics.** Both routes had grown private helpers, which is how
   "0 rows is success" survived two independent reviews. `createBillingWebhookReporter`
   (`lib/db/billing-webhook-context.ts:149`, re-pinned from `:146`) is now the single definition, instantiated once per provider
-  (`app/api/webhooks/stripe/route.ts:193`, `app/api/webhooks/razorpay/route.ts:173`), and the stripe
+  (`app/api/webhooks/stripe/route.ts:193`, `app/api/webhooks/razorpay/route.ts:174`), and the stripe
   route's **3** `db.transaction()` blocks became `withBillingWebhookContext` so the tenant write and
   `syncSubscriptionRow` / `markSubscriptionCanceled` (**#2228**) still commit or roll back together.
 - **Fix half three — the screen** (`scripts/check-rls-route-coverage.mjs`). New **rule 4**,

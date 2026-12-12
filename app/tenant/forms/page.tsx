@@ -18,6 +18,7 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import Pagination from '@/components/tenant/pagination';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface FormFieldDef {
   key: string;
@@ -350,23 +351,19 @@ export default function FormsPage() {
 
           {/* Submissions Modal */}
           {viewingSubmissions && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-              <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setViewingSubmissions(null)} />
-              <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col">
-                <div className="flex items-center justify-between p-5 border-b border-border">
+            <Dialog open={!!viewingSubmissions} onOpenChange={(open) => { if (!open) setViewingSubmissions(null); }}>
+              <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-0 gap-0">
+                <DialogHeader className="p-5 border-b">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-950/40 flex items-center justify-center">
                       <FileText className="w-5 h-5 text-violet-600" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-lg">{viewingSubmissions.name}</h3>
-                      <p className="text-xs text-muted-foreground">Recent Submissions</p>
+                      <DialogTitle className="font-bold text-lg">{viewingSubmissions.name}</DialogTitle>
+                      <DialogDescription>Recent Submissions</DialogDescription>
                     </div>
                   </div>
-                  <button onClick={() => setViewingSubmissions(null)} className="p-2 hover:bg-accent rounded-lg transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+                </DialogHeader>
 
                 <div className="flex-1 overflow-y-auto p-0 scrollbar-thin">
                   {loadingSubmissions ? (
@@ -453,8 +450,8 @@ export default function FormsPage() {
                 <div className="p-5 border-t border-border bg-muted/20">
                   <p className="text-xs text-muted-foreground text-center italic">Only the 50 most recent submissions are shown here.</p>
                 </div>
-              </div>
-            </div>
+              </DialogContent>
+            </Dialog>
           )}
 
           {/* Embed & Share instructions */}
