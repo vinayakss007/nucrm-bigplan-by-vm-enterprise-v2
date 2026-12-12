@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { ArrowLeft, Edit2, Trash2, Save, X, Calendar, DollarSign, FileText, User } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { CONTRACT_TYPES, CONTRACT_TYPE_LABELS } from '@/lib/api/schemas/billing';
 
@@ -299,11 +299,11 @@ export default function ContractDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Start Date</p>
-              <p className="text-sm font-medium">{new Date(contract.startDate).toLocaleDateString()}</p>
+              <p className="text-sm font-medium">{formatDate(contract.startDate)}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> End Date</p>
-              <p className="text-sm font-medium">{contract.endDate ? new Date(contract.endDate).toLocaleDateString() : '-'}</p>
+              <p className="text-sm font-medium">{contract.endDate ? formatDate(contract.endDate) : '-'}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><DollarSign className="w-3 h-3" /> Total Value</p>
@@ -315,7 +315,7 @@ export default function ContractDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Created</p>
-              <p className="text-sm font-medium">{new Date(contract.createdAt).toLocaleDateString()}</p>
+              <p className="text-sm font-medium">{formatDate(contract.createdAt)}</p>
             </div>
           </div>
 

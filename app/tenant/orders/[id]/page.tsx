@@ -11,7 +11,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import Link from 'next/link';
 import { ArrowLeft, Edit2, Trash2, Save, X, Package, Truck, CheckCircle, Clock, Calendar } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
@@ -361,15 +361,15 @@ export default function OrderDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Order Date</p>
-                <p className="text-sm font-medium">{new Date(order.orderDate).toLocaleDateString()}</p>
+                <p className="text-sm font-medium">{formatDate(order.orderDate)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Expected Delivery</p>
-                <p className="text-sm font-medium">{order.expectedDeliveryDate ? new Date(order.expectedDeliveryDate).toLocaleDateString() : '-'}</p>
+                <p className="text-sm font-medium">{order.expectedDeliveryDate ? formatDate(order.expectedDeliveryDate) : '-'}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Created</p>
-                <p className="text-sm font-medium">{new Date(order.createdAt).toLocaleDateString()}</p>
+                <p className="text-sm font-medium">{formatDate(order.createdAt)}</p>
               </div>
             </div>
 
