@@ -9,13 +9,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { Mail, Plus, Pencil, Trash2, Eye, Copy, Save, X, Variable, Blocks } from 'lucide-react';
+import { Mail, Plus, Pencil, Trash2, Eye, Copy, Save, Variable, Blocks } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { sanitizeHTML } from '@/lib/sanitize-dompurify';
 import { EmailBuilder, type EmailBlock, blocksToHtml } from '@/components/tenant/email-builder';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const VARIABLES = [
   { key: '{{first_name}}',    label: 'First Name' },
@@ -78,12 +79,11 @@ function TemplateEditor({ template, onSave, onCancel }: EditorProps) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-card rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-6 border-b border-border">
-          <h2 className="text-lg font-bold">{template?.id ? 'Edit Template' : 'New Template'}</h2>
-          <button onClick={onCancel} aria-label="Close template editor" className="p-2 rounded-lg hover:bg-muted"><X className="w-4 h-4" /></button>
-        </div>
+    <Dialog open onOpenChange={(open) => { if (!open) onCancel(); }}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+        <DialogHeader className="p-6 border-b">
+          <DialogTitle className="text-lg font-bold">{template?.id ? 'Edit Template' : 'New Template'}</DialogTitle>
+        </DialogHeader>
 
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -197,8 +197,8 @@ function TemplateEditor({ template, onSave, onCancel }: EditorProps) {
             <Save className="w-4 h-4" />Save Template
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
