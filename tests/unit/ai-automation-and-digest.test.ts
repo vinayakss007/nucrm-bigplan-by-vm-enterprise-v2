@@ -38,6 +38,11 @@ describe('weekly AI digest cron', () => {
     expect(route).toContain('instrumentCronRun');
   });
 
+  it('does not report ok over failed tenants', () => {
+    expect(route).toContain('ok: sweep.failed.length === 0');
+    expect(route).not.toContain('ok: true,');
+  });
+
   it('reuses an allowed activity action and an in-app notification', () => {
     expect(route).toContain("action: 'summarize'");
     expect(route).toContain('createNotification(');

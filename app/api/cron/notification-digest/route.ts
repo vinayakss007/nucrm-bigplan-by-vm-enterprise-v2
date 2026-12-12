@@ -109,13 +109,16 @@ async function cronRouteHandler(request: NextRequest) {
       }
     });
 
+    // A tenant whose sweep threw got no digest at all — that is a failed run
+    // even when every send that did happen was accepted.
+    const ok = sweep.failed.length === 0 && emailsRejected === 0;
     return NextResponse.json({
-      ok: emailsRejected === 0,
+      ok,
       tenants_visited: sweep.visited,
       tenant_failures: sweep.failed.length,
       emails_sent: emailsSent,
       emails_rejected: emailsRejected,
-    }, { status: emailsRejected === 0 ? 200 : 502 });
+    }, { status: ok ? 200 : 502 });
   } catch (error) {
     void logError({ error, context: `cron/${JOB}` });
     return apiError(error);
