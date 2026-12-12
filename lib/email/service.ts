@@ -171,6 +171,7 @@ async function sendViaSMTP(payload: EmailPayload): Promise<SendResult> {
         // without these, nodemailer's own defaults apply (see below).
         // nodemailer's defaults are a 2-minute connection timeout and a
         // 10-minute socket timeout, so a wedged SMTP server held sendEmail
+        // (and every cron/request caller awaiting it) for up to 10 minutes.
         // — and the cron/request callers awaiting it — for up to 10 minutes.
         // socketTimeout is inactivity-based, not a total-duration cap.
         connectionTimeout: 10_000,
