@@ -22,6 +22,7 @@ import { processLeadWarming, resetMonthlyCounters, type WarmingResult } from '@/
 import { analyzeUnprocessedReplies } from '@/lib/lead-warming/reply-analyzer';
 import { apiError } from '@/lib/api-error';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { logger } from '@/lib/logger';
 
 async function cronRouteHandler(req: NextRequest) {
   // Validate cron secret
@@ -84,7 +85,7 @@ async function cronRouteHandler(req: NextRequest) {
       monthlyResetRows,
     };
 
-    console.log('[cron/lead-warming] Completed:', JSON.stringify(results));
+    logger.info('[cron/lead-warming] Completed', { results }); // #4511: was JSON.stringify as second console arg
 
     return NextResponse.json({
       ok: sweep.failed.length === 0 && warmingTotals.errors.length === 0 && replyTotals.errors === 0,
