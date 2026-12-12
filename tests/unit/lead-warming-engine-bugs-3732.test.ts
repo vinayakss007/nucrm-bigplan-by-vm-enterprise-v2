@@ -28,9 +28,11 @@ describe('#3732 lead-warming engine bugs', () => {
     expect(src).toContain('notInArray(contacts.id, excludedIds)');
   });
 
-  it('SMS-only campaigns are reported as skipped, not silently successful', () => {
-    expect(src).toMatch(/const deliverable = channels\.filter\(c => c === 'email' \|\| c === 'whatsapp'\)/);
-    expect(src).toContain('SMS delivery not implemented');
-    expect(src).toContain('const channel = deliverable[0]!');
+  // #4507 supersedes the stub: SMS has a real delivery branch now.
+  it('SMS campaigns deliver via sendSMS instead of reporting not-implemented', () => {
+    expect(src).toContain("channel === 'sms'");
+    expect(src).toContain('await sendSMS({');
+    expect(src).not.toContain('SMS delivery not implemented');
+    expect(src).toContain("channel: 'sms'");
   });
 });

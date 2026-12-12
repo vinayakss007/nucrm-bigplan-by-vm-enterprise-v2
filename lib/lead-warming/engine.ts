@@ -43,6 +43,7 @@ import type { SQL } from 'drizzle-orm';
 import { chat } from '@/lib/ai/gateway';
 import { addJob } from '@/lib/queue';
 import { logger } from '@/lib/logger';
+import { sendSMS } from '@/lib/sms';
 
 // ── Festival Calendar (System Events) ─────────────────────────────────────
 
@@ -322,17 +323,10 @@ async function sendWarmingMessage(
     return;
   }
 
-  // #3732: SMS is offered in the builder but has no delivery branch/worker —
-  // it used to fall through both branches and report false success.
-  const deliverable = channels.filter(c => c === 'email' || c === 'whatsapp');
-  if (deliverable.length === 0) {
-    result.skippedContacts++;
-    result.errors.push(`SMS delivery not implemented for contact ${contact.id} (campaign ${campaign.id})`);
-    return;
-  }
-
-  // Pick the best channel (email preferred, then WhatsApp)
-  const channel = deliverable[0]!;
+  // Pick the best channel (email preferred, then WhatsApp, then SMS).
+  // #4507: SMS has a real delivery branch below (sendSMS) — it used to be
+  // filtered out here and reported as an error with nothing sent (#3732).
+  const channel = channels[0]!;
 
   // Generate personalized message
   const message = campaign.aiGenerateMessages
@@ -398,6 +392,67 @@ async function sendWarmingMessage(
         aiGenerated: campaign.aiGenerateMessages,
         aiModel: message.model || null,
         status: 'queued',
+        eventName: event.name,
+        personalizedFor: event.name,
+      });
+
+      await upsertWarmingSchedule(tx, campaign, contact);
+      await tx.update(leadWarmingCampaigns)
+        .set({ totalSent: sql`${leadWarmingCampaigns.totalSent} + 1`, updatedAt: new Date() })
+        .where(eq(leadWarmingCampaigns.id, campaign.id));
+    });
+
+    result.messagesQueued++;
+  } else if (channel === 'sms' && contact.phone) {
+    // #4507: synchronous delivery via sendSMS (records sms_messages + the
+    // Twilio call) — there is no SMS queue worker like email/whatsapp have.
+    // A provider/config failure records a failed warming row and an error,
+    // and does NOT count as sent or schedule the next touch.
+    let smsOk = false;
+    let smsError: string | null = null;
+    try {
+      const sent = await sendSMS({
+        tenantId: campaign.tenantId,
+        contactId: contact.id,
+        to: contact.phone,
+        body: message.body,
+      });
+      smsOk = sent.success;
+      if (!sent.success) smsError = sent.error ?? 'provider failure';
+    } catch (err) {
+      smsError = err instanceof Error ? err.message : String(err);
+    }
+
+    if (!smsOk) {
+      result.errors.push(`SMS delivery failed for contact ${contact.id} (campaign ${campaign.id}): ${smsError ?? 'provider failure'}`);
+      await db.insert(leadWarmingMessages).values({
+        tenantId: campaign.tenantId,
+        campaignId: campaign.id,
+        contactId: contact.id,
+        eventId: event.id || null,
+        channel: 'sms',
+        body: message.body,
+        aiGenerated: campaign.aiGenerateMessages,
+        aiModel: message.model || null,
+        status: 'failed',
+        eventName: event.name,
+        personalizedFor: event.name,
+      });
+      return;
+    }
+
+    await db.transaction(async (tx) => {
+      await tx.insert(leadWarmingMessages).values({
+        tenantId: campaign.tenantId,
+        campaignId: campaign.id,
+        contactId: contact.id,
+        eventId: event.id || null,
+        channel: 'sms',
+        body: message.body,
+        aiGenerated: campaign.aiGenerateMessages,
+        aiModel: message.model || null,
+        status: 'sent',
+        sentAt: new Date(),
         eventName: event.name,
         personalizedFor: event.name,
       });
