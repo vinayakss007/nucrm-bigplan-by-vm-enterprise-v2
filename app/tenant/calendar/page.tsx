@@ -20,6 +20,7 @@ import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isToday, addMonths, subMonths, getDay, startOfWeek, endOfWeek, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
 import toast from 'react-hot-toast';
 import { meetingFormSchema, validateForm } from '@/lib/validation/forms';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 interface CalEvent {
   id: string;
   type: 'meeting' | 'task';
@@ -510,13 +511,11 @@ function MeetingForm({ contacts, editEvent, onSaved, onClose }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
-        <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-semibold">{editEvent ? 'Edit Meeting' : 'Schedule Meeting'}</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
-        </div>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-md p-0 gap-0">
+        <DialogHeader className="p-5 border-b">
+          <DialogTitle className="font-semibold">{editEvent ? 'Edit Meeting' : 'Schedule Meeting'}</DialogTitle>
+        </DialogHeader>
         <form onSubmit={save} className="p-5 space-y-4">
           <div><label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label><input required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} placeholder="Discovery call, Demo..." /></div>
           <div className="grid grid-cols-2 gap-3">
@@ -531,7 +530,7 @@ function MeetingForm({ contacts, editEvent, onSaved, onClose }: {
           <div><label className="block text-xs font-medium text-muted-foreground mb-1">Description</label><textarea value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className={inp} rows={2} placeholder="Meeting agenda..." /></div>
           <div className="flex gap-3"><button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button><button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">{saving ? 'Saving...' : 'Schedule'}</button></div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
