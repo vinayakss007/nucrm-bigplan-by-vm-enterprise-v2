@@ -54,11 +54,14 @@ function BarChartImpl({ data, height = 200, className }: ChartProps) {
         {data.map((item, i) => (
           <div key={i} className="flex-1 flex flex-col items-center gap-1">
             <div className="w-full flex flex-col justify-end" style={{ height: '100%' }}>
-              <div 
-                className="w-full rounded-t-md bg-violet-500 hover:bg-violet-600 transition-colors relative group"
+              <div
+                tabIndex={0}
+                role="img"
+                aria-label={`${item.label}: ${item.value.toLocaleString()}`}
+                className="w-full rounded-t-md bg-violet-500 hover:bg-violet-600 transition-colors relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
                 style={{ height: `${(item.value / max) * 100}%`, minHeight: '4px' }}
               >
-                <div className="absolute -top-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] px-2 py-1 rounded whitespace-nowrap">
+                <div className="absolute -top-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity bg-slate-900 text-white text-[10px] px-2 py-1 rounded whitespace-nowrap">
                   {item.value.toLocaleString()}
                 </div>
               </div>

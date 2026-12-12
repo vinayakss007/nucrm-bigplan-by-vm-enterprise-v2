@@ -187,13 +187,16 @@ export default function FormAnalyticsPage() {
             {data.timeSeries.map((pt) => (
               <div key={pt.date} className="flex-1 flex flex-col items-center justify-end h-full group relative">
                 <div
-                  className="w-full rounded-t bg-purple-500 hover:bg-purple-600 transition-colors min-h-[2px]"
+                  tabIndex={0}
+                  role="img"
+                  aria-label={`${pt.count} submission${pt.count !== 1 ? 's' : ''} on ${pt.date}`}
+                  className="w-full rounded-t bg-purple-500 hover:bg-purple-600 transition-colors min-h-[2px] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
                   style={{ height: `${(pt.count / maxCount) * 100}%` }}
                 />
                 <span className="text-[10px] text-muted-foreground mt-1 truncate w-full text-center">
                   {pt.date.slice(5)}
                 </span>
-                <div className="absolute -top-8 bg-popover text-popover-foreground border border-border text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
+                <div className="absolute -top-8 bg-popover text-popover-foreground border border-border text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
                   {pt.count} submission{pt.count !== 1 ? 's' : ''} on {pt.date}
                 </div>
               </div>
