@@ -281,7 +281,7 @@ export { pgSslConfig };
  * - Automatically injects TLS policy from `lib/db/ssl-config.ts` unless explicitly configured
  * - Sets TCP keepalive defaults (10s initial delay)
  * - Sets allowExitOnIdle: true
- * - Bounds checkout wait by default (see below)
+ * - Bounds checkout wait + idle lifetime by default (see below)
  * - Attaches basic error logger to prevent uncaught exceptions on idle socket disconnect
  */
 export function createPgPool(options: PoolConfig = {}): Pool {
