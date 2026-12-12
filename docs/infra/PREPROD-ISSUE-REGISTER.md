@@ -1100,7 +1100,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
   `{ acquired: false, backendUnavailable: true }` — and have cron routes answer **503** (or at
   least `reason: 'lock-backend-unavailable'`) in that case, so `curl -f`/the crond mail and any
   future schedule monitor treat it as the failure it is. Keep fail-closed for `getOrSet`.
-  Separately: `getRedisClient()` (`lib/cache/index.ts:102`) builds the client lazily on first
+  Separately: `getRedisClient()` (`lib/cache/index.ts:103` (re-pinned 2026-12-12 from :102 — #4511 logger import above it)) builds the client lazily on first
   call, so the very first `acquireLock` after boot necessarily sees `status = 'connecting'` — warm it in
   `instrumentation.ts` instead, or gate `/api/cron/*` on cache readiness. **#3259 took the second option (2026-10-25): `acquireLock` spends one bounded grace window on that handshake before it fails closed, so the first cron call of a process runs instead of answering 423 `lock-held`.**
 
@@ -1168,7 +1168,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
   job is to authorise `pg_restore --clean` (a replace-live-data operation) was decorative. It only
   looked harmless because PP-031 made the route answer 404 for every id — fixing the read would
   have shipped a live, unconfirmed data replacement. The POST now returns 400 unless
-  `confirm_restore` is `true`, matching `selective-restore/execute/route.ts:52`. No UI ever called
+  `confirm_restore` is `true`, matching `selective-restore/execute/route.ts:53` (re-pinned 2026-12-12 from :52 — #4511 logger import above it). No UI ever called
   this endpoint (the Restore page posts to selective-restore), so the guard cannot break a flow.
 - **Full-panel gate after the fix:** `43 GET route(s) · 0 5xx · 2 4xx · 17 200-but-empty`. Both
   4xx are now correct answers — the `409` above, and `templates/[id]` probed with `id=random`
@@ -2342,7 +2342,7 @@ unavailable from held) is **not** done by this PR; (b) the **5** routes with no 
 destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still has **zero callers** (measured below), so
 `/api/system/cron-health` remains empty whatever this PR does to the response codes.
 
-- **Mechanism, re-verified line by line.** `lib/cache/index.ts:318` returned a two-state `{ acquired, value }`, and **two**
+- **Mechanism, re-verified line by line.** `lib/cache/index.ts:319` (re-pinned 2026-12-12 from :318 — #4511 logger import above it) returned a two-state `{ acquired, value }`, and **two**
   separate sites collapsed "backend unavailable" into "held" (re-pinned 2026-10-28, off `:310`/`:324-325`/`:332-336`: **#3259** ask 2 added `LockResult` above them):
   1. `lib/cache/index.ts:330` — client missing or not `ready` (still connecting, `isCircuitOpen()` at :94, or
      `redisPermanentlyDisconnected` at :98) → `{ acquired: process.env['LOCK_FAIL_OPEN'] === 'true', value: '' }`, carrying
@@ -3011,7 +3011,7 @@ tenant-data-export|tenant-data-import|sql-allowlist" tests/`, 16 files → **476
   refuses** (`users`, `sessions`, `refresh_tokens`, `plans`, `contacts`… `error_logs`, `attachments`,
   `automation_*`, `ticket_replies`, `support_tickets`, `email_sequences`, `email_verifications`, `kb_articles`,
   `follow_ups`, `activity_logs`). I did **not** collapse the parser's list onto `sql-allowlist.ts`, because
-  that is the moment the panel's SQL-text restore path (`app/api/superadmin/selective-restore/execute/route.ts:154`, re-pinned 2026-11-20 from `:153` — #3407's from-state claim added one line above; guard:coords)
+  that is the moment the panel's SQL-text restore path (`app/api/superadmin/selective-restore/execute/route.ts:155` (re-pinned 2026-12-12 from :154 — #4511 logger import above it), re-pinned 2026-11-20 from `:153` — #3407's from-state claim added one line above; guard:coords)
   starts writing `users`, `sessions`, `plans` and `refresh_tokens` from a paste-able dump — an auth-state
   widening, not a bug fix. It stays out of scope for both #2352 (PP-053) and this PR; the reason it is safe to leave is
   `TENANT_TABLES ⊆ TENANT_SCOPED_TABLES` (measured: `exportedNotInParser == []`), which the 15th assertion now
@@ -3056,7 +3056,7 @@ tests/unit/tenant-restore-atomic-2225.test.ts tests/unit/restore` → **8 files 
   (super-admin-only guard, and the restore detached with `runTenantRestore(...).catch(…)`),
   `drizzle/db.ts:59-89 (re-pinned 2026-10-15 from `:55-90`: #2623 shed the `any` suppressions inside the Proxy block)` (a bare `db.transaction()` re-applies only tenant and user, per PP-027),
   `lib/restore/restore-executor.ts:171,214,437,493`,
-  `app/api/superadmin/selective-restore/execute/route.ts:128,153`.
+  `app/api/superadmin/selective-restore/execute/route.ts:129,154` (re-pinned 2026-12-12 from :128/:153 — #4511 logger import above it).
 
 ## PP-056 — 🔧 `/tmp` is a 3.9 GB tmpfs and vitest leaves a ~22 MB temp dir behind on **every** run: 88 of them held **1.9 GB** and filled it, after which `npx vitest run` exited 1 with no `Test Files`/`Tests` line at all — a scratch-space outage is indistinguishable from a red suite _(S3 · Host + tooling)_
 
@@ -5751,7 +5751,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   exactly the evidence this defect forged. It skips naming `scripts/apply-rls-ci.mjs` when the arms
   are missing, the table is unforced or the login cannot `CREATE ROLE`, and `beforeEach` re-asserts
   both, since a suite that stops being forced reports the same greens as one that fixed the bug.
-  (1) **#M3** made `acquireLock` **fail closed** whenever no client is ready (`lib/cache/index.ts:318`
+  (1) **#M3** made `acquireLock` **fail closed** whenever no client is ready (`lib/cache/index.ts:319` (re-pinned 2026-12-12 from :318 — #4511 logger import above it)
   → `refuseUnavailable`), so a Redis-less delivery is answered `{duplicate:true}` **at the lock** and
   never reaches a statement: the file deletes `REDIS_URL` and sets `LOCK_FAIL_OPEN='true'`, which
   pins CI and local to the same measured object — **#1908**'s DB ledger, the dedup a provider retry

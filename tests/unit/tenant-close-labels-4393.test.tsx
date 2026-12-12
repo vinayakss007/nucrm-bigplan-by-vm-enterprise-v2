@@ -9,14 +9,16 @@
  * remove / override clear) buttons rendered only a "✕" glyph with no
  * accessible name (axe button-name), while sibling dialogs (roles, kb,
  * tickets, and every SuperAdmin dialog after #4470) already label theirs.
- * Each now carries a specific aria-label following the #4470 convention
- * ("Close <dialog> dialog"), plus a ratchet scanning the whole app/ and
- * components/ trees for unlabelled ✕-only buttons. Two former sites
+ * The five still hand-rolled ones now carry a specific aria-label following
+ * the #4470 convention ("Close <dialog> dialog"), plus a ratchet scanning
+ * the whole app/ and components/ trees for unlabelled ✕-only buttons. Two
+ * former sites
  * (companies-client, assignment-config) were deleted as dead code by
  * #4524 before this sweep, and the two security-settings modals were
  * migrated to Radix Dialog upstream (#4547) while this branch was in
- * flight — Radix supplies its own labelled close, so those two pins were
- * retired at merge time and the ratchet guards whatever remains.
+ * flight — Radix supplies its own labelled close, so those pins were
+ * retired at merge time (security ×2, then calendar/integrations in the
+ * next #4488 batch) and the ratchet guards whatever remains.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -78,9 +80,6 @@ describe('tenant dialog close buttons have accessible names (#4393)', () => {
       ['app/tenant/settings/email/warmup/page.tsx', 'aria-label="Close email warmup setup dialog"'],
       ['app/tenant/settings/email/warmup/page.tsx', 'Remove participant ${p.email || i + 1}'],
       ['app/tenant/settings/integrations/page.tsx', 'Close connect ${type.label} dialog'],
-      ['app/tenant/calendar/page.tsx', "Close edit meeting dialog"],
-      ['app/tenant/calendar/page.tsx', "Close schedule meeting dialog"],
-      ['app/tenant/integrations/page.tsx', 'Close connect ${provider.name} dialog'],
       ['app/portal/(protected)/tickets/page.tsx', 'aria-label="Close new ticket dialog"'],
       ['app/superadmin/tenants/page.tsx', 'aria-label="Remove feature override"'],
     ];
@@ -99,7 +98,9 @@ describe('tenant dialog close buttons have accessible names (#4393)', () => {
 });
 
 // Render-level proof for one representative dialog (the calendar meeting
-// form, whose close label is conditional on edit state).
+// form). Upstream migrated it to Radix Dialog (#4575) during this branch's
+// flight, retiring the ✕ button this PR originally labelled; Radix supplies
+// its own sr-only "Close" button, which is what this asserts now.
 const calState = vi.hoisted(() => ({ meetings: [] as Record<string, unknown>[] }));
 vi.mock('@tanstack/react-query', () => ({
   useQueries: () => [
@@ -118,14 +119,14 @@ import CalendarPage from '@/app/tenant/calendar/page';
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('#4393: meeting form close button is named and closes the form', () => {
-  it('edit-meeting close is named "Close edit meeting dialog" and dismisses', () => {
+  it('Radix close button is named "Close" and dismisses the editor', () => {
     const day = new Date().toISOString().split('T')[0];
     calState.meetings = [{ id: 'm1', title: 'Design review', start_time: `${day}T12:00:00.000Z`, contact_name: 'Ada' }];
     render(<CalendarPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit meeting: Design review' }));
     expect(screen.getByDisplayValue('Design review')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close edit meeting dialog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByDisplayValue('Design review')).toBeNull();
   });
 });

@@ -43,6 +43,7 @@ import type { SQL } from 'drizzle-orm';
 import { chat } from '@/lib/ai/gateway';
 import { addJob } from '@/lib/queue';
 import { logger } from '@/lib/logger';
+import { deliverWarmingSms, upsertWarmingSchedule } from './sms-delivery';
 
 // ── Festival Calendar (System Events) ─────────────────────────────────────
 
@@ -322,17 +323,10 @@ async function sendWarmingMessage(
     return;
   }
 
-  // #3732: SMS is offered in the builder but has no delivery branch/worker —
-  // it used to fall through both branches and report false success.
-  const deliverable = channels.filter(c => c === 'email' || c === 'whatsapp');
-  if (deliverable.length === 0) {
-    result.skippedContacts++;
-    result.errors.push(`SMS delivery not implemented for contact ${contact.id} (campaign ${campaign.id})`);
-    return;
-  }
-
-  // Pick the best channel (email preferred, then WhatsApp)
-  const channel = deliverable[0]!;
+  // Pick the best channel (email preferred, then WhatsApp, then SMS).
+  // #4507: SMS has a real delivery branch below (sendSMS) — it used to be
+  // filtered out here and reported as an error with nothing sent (#3732).
+  const channel = channels[0]!;
 
   // Generate personalized message
   const message = campaign.aiGenerateMessages
@@ -409,36 +403,23 @@ async function sendWarmingMessage(
     });
 
     result.messagesQueued++;
-  }
-}
-
-async function upsertWarmingSchedule(
-  tx: typeof db,
-  campaign: { id: string; cooldownDays?: number | null; tenantId: string },
-  contact: { id: string },
-): Promise<void> {
-  const cooldownDays = campaign.cooldownDays || 7;
-  await tx.insert(leadWarmingSchedule)
-    .values({
-      tenantId: campaign.tenantId,
-      contactId: contact.id,
-      campaignId: campaign.id,
-      lastMessageAt: new Date(),
-      nextEligibleAt: new Date(Date.now() + cooldownDays * 86400000),
-      messagesThisMonth: 1,
-      totalMessages: 1,
-    })
-    .onConflictDoUpdate({
-      target: [leadWarmingSchedule.contactId, leadWarmingSchedule.campaignId],
-      targetWhere: sql`${leadWarmingSchedule.deletedAt} IS NULL`,
-      set: {
-        lastMessageAt: new Date(),
-        nextEligibleAt: new Date(Date.now() + cooldownDays * 86400000),
-        messagesThisMonth: sql`${leadWarmingSchedule.messagesThisMonth} + 1`,
-        totalMessages: sql`${leadWarmingSchedule.totalMessages} + 1`,
-        updatedAt: new Date(),
-      },
+  } else if (channel === 'sms' && contact.phone) {
+    // #4507: synchronous sendSMS delivery + warming bookkeeping in sms-delivery
+    // (extracted so this grandfathered file does not grow past its baseline).
+    const sms = await deliverWarmingSms({
+      campaign,
+      contact,
+      event,
+      messageBody: message.body,
+      aiModel: message.model || null,
     });
+    if (!sms.sent) {
+      result.errors.push(`SMS delivery failed for contact ${contact.id} (campaign ${campaign.id}): ${sms.error ?? 'provider failure'}`);
+      return;
+    }
+
+    result.messagesQueued++;
+  }
 }
 
 // ── Birthday Campaigns ────────────────────────────────────────────────────

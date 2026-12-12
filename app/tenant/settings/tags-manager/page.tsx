@@ -8,11 +8,12 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Tag, Search, Pencil, GitMerge, Trash2, RefreshCw, Loader2, ShieldX, X, AlertCircle, Check, type LucideIcon } from 'lucide-react';
+import { Tag, Search, Pencil, GitMerge, Trash2, RefreshCw, Loader2, ShieldX, AlertCircle, Check, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type TagRow = { tag: string; leads: number; contacts: number; companies: number; total: number };
 
@@ -422,17 +423,16 @@ function Modal({ title, onClose, icon: Icon, variant, children }: {
   title: string; onClose: () => void; icon: LucideIcon; variant?: 'danger'; children: React.ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 animate-in fade-in" onClick={onClose}>
-      <div className="bg-card rounded-xl border border-border max-w-md w-full p-5 space-y-3" onClick={e => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-md p-5 gap-0">
+        <DialogHeader>
           <div className="flex items-center gap-2">
             <Icon className={cn('w-5 h-5', variant === 'danger' ? 'text-red-600' : 'text-violet-600')} />
-            <h3 className="font-semibold">{title}</h3>
+            <DialogTitle className="font-semibold">{title}</DialogTitle>
           </div>
-          <button onClick={onClose} className="p-1 rounded hover:bg-accent text-muted-foreground"><X className="w-4 h-4" /></button>
-        </div>
+        </DialogHeader>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

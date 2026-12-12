@@ -8,11 +8,12 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Check, Download, Settings, ChevronRight, Loader2, X, Puzzle } from 'lucide-react';
+import { Check, Download, Settings, ChevronRight, Loader2, Puzzle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const CATEGORY_LABELS: Record<string,string> = {
   all:'All', utility:'Core Tools', automation:'Automation',
@@ -274,23 +275,19 @@ export default function ModulesPage() {
 
       {/* Module detail modal */}
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setSelected(null)} />
-          <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-card border-b border-border flex items-center justify-between p-5">
+        <Dialog open={!!selected} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+          <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="sticky top-0 bg-card border-b border-border p-5">
               <div className="flex items-center gap-3">
                 <span className="text-3xl">{selected.icon}</span>
                 <div>
-                  <h2 className="font-bold">{selected.name}</h2>
+                  <DialogTitle className="font-bold">{selected.name}</DialogTitle>
                   <span className={cn('text-[10px] font-medium px-1.5 py-0.5 rounded', CATEGORY_COLORS[selected.category] ?? '')}>
                     {CATEGORY_LABELS[selected.category]}
                   </span>
                 </div>
               </div>
-              <button onClick={() => setSelected(null)} className="w-8 h-8 rounded-lg hover:bg-accent flex items-center justify-center">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            </DialogHeader>
 
             <div className="p-5 space-y-5">
               <p className="text-sm text-muted-foreground">{selected.description}</p>
@@ -393,8 +390,8 @@ export default function ModulesPage() {
                 )}
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

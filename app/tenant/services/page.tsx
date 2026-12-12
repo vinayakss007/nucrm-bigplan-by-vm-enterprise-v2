@@ -7,12 +7,13 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
-import { Plus, Search, Trash2, X, DollarSign, Clock, Package, Building2, User, Users } from 'lucide-react';
+import { Plus, Search, Trash2, DollarSign, Clock, Package, Building2, User, Users } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Service {
   id: string;
@@ -422,15 +423,11 @@ export default function ServicesPage() {
         )}
 
       {/* Service Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-card text-foreground rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-lg font-semibold">{editingService ? 'Edit Service' : 'Add New Service'}</h2>
-              <button onClick={() => { setShowModal(false); resetForm(); }} className="p-1 hover:bg-accent rounded">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) { setShowModal(false); resetForm(); } }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="p-4 border-b">
+              <DialogTitle className="text-lg">{editingService ? 'Edit Service' : 'Add New Service'}</DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Service Name *</label>
@@ -537,20 +534,15 @@ export default function ServicesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* Create Contact Modal */}
-      {showContactModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
-          <div className="bg-card text-foreground rounded-2xl w-full max-w-md">
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-lg font-semibold">Create New Contact</h2>
-              <button onClick={() => setShowContactModal(false)} className="p-1 hover:bg-accent rounded">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <Dialog open={showContactModal} onOpenChange={(open) => { if (!open) setShowContactModal(false); }}>
+        <DialogContent className="max-w-md p-0 gap-0">
+            <DialogHeader className="p-4 border-b">
+              <DialogTitle className="text-lg">Create New Contact</DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleCreateContact} className="p-4 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -588,9 +580,8 @@ export default function ServicesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

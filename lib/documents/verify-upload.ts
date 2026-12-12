@@ -40,7 +40,10 @@ export interface VerifyUploadOutcome {
  */
 export async function verifyUploadedDocument(documentId: string): Promise<VerifyUploadOutcome> {
   try {
-    const res = await fetch(`/api/tenant/documents/${documentId}/verify`, { method: 'POST' });
+    const res = await fetch(`/api/tenant/documents/${documentId}/verify`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(30_000),
+    });
     const body = await res.json().catch(() => ({} as Record<string, unknown>));
     const data = (body.data ?? body) as Record<string, number | boolean | string>;
     return {
