@@ -98,6 +98,9 @@ export function track(event: string, properties?: Record<string, unknown>): void
       body: JSON.stringify(payload),
       keepalive: true,
       credentials: 'same-origin',
+      // Bounded: a hung analytics endpoint must not hold a per-host
+      // connection slot indefinitely and starve real API calls behind it.
+      signal: AbortSignal.timeout(10_000),
     }).catch(() => {
       /* analytics must never surface errors */
     });
