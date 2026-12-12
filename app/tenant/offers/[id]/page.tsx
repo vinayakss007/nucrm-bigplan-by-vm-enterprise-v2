@@ -100,10 +100,18 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
 
   const sendMutation = useMutation({
     mutationFn: async () => {
+      // expires_at comes from datetime-local (no timezone); the server parses
+      // it with new Date() in ITS timezone (UTC), which shifts the instant
+      // by the user's offset — and for UTC-negative users makes near-term
+      // expiries read as "in the past". Convert the local wall time here.
+      const expiresAt = sendForm.expires_at ? new Date(sendForm.expires_at) : null;
       await fetchJsonOrThrow(`/api/tenant/offers/${id}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sendForm),
+        body: JSON.stringify({
+          ...sendForm,
+          expires_at: expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt.toISOString() : undefined,
+        }),
       });
     },
     onSuccess: () => { setShowSendModal(false); invalidate(); },
