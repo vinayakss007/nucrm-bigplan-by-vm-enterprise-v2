@@ -87,8 +87,8 @@ export const CRON_JOBS: readonly CronJobSpec[] = [
   { name: 'notification-digest', path: '/api/cron/notification-digest', cron: '0 8 * * *', owner: 'notifications', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'contract-renewal-check', path: '/api/cron/contract-renewal-check', cron: '0 7 * * *', owner: 'billing', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'process-at-risk', path: '/api/cron/process-at-risk', cron: '0 8 * * *', owner: 'crm', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
-  { name: 'subscription-renewal-check', path: '/api/cron/subscription-renewal-check', cron: '0 7 * * *', owner: 'billing', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: false } },
-  { name: 'scheduled-report-delivery', path: '/api/cron/scheduled-report-delivery', cron: '0 8 * * *', owner: 'analytics', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: false } },
+  { name: 'subscription-renewal-check', path: '/api/cron/subscription-renewal-check', cron: '0 7 * * *', owner: 'billing', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } }, // #4500: scheduler:false meant the in-process PM2 scheduler never fired renewals
+  { name: 'scheduled-report-delivery', path: '/api/cron/scheduled-report-delivery', cron: '0 8 * * *', owner: 'analytics', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } }, // #4500: same — scheduled reports never fired in-process
   // #3982: recurring invoices were Vercel-only, so contracts with a past
   // billing date generated nothing on the production VM/Docker crontab.
   // Flipping this flag IS the owner decision; the generated crontab is
@@ -98,7 +98,7 @@ export const CRON_JOBS: readonly CronJobSpec[] = [
   // #3983: the route was scheduler-only, so production (crontab topology)
   // never started a warming campaign. Schedule it at 09:00 UTC, the cadence
   // its own manifest already declares.
-  { name: 'lead-warming', path: '/api/cron/lead-warming', cron: '0 9 * * *', owner: 'email', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: false, scheduler: true } },
+  { name: 'lead-warming', path: '/api/cron/lead-warming', cron: '0 9 * * *', owner: 'email', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } }, // #4500: was crontab-only, so a Vercel deploy never ran lead warming
   // #3410 PR-2B — the last two orphans are now scheduled, at the cadence their
   // own route headers declare: lead scoring is a nightly recompute of leads not
   // scored in 24h (the hourly value here was never installed anywhere, so it
