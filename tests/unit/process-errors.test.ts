@@ -125,4 +125,26 @@ describe('registerProcessErrorHandlers', () => {
       context: 'test-context',
     });
   });
+
+  it('is idempotent against the real listener registry (register() may re-run)', () => {
+    vi.restoreAllMocks(); // undo the process.on mock: exercise the real registry
+    const named = () => [...process.listeners('uncaughtException'), ...process.listeners('unhandledRejection')]
+      .filter((fn) => fn.name === 'nucrmUncaughtExceptionHandler' || fn.name === 'nucrmUnhandledRejectionHandler');
+    const before = named().length;
+    try {
+      registerProcessErrorHandlers('idempotency-check');
+      registerProcessErrorHandlers('idempotency-check');
+      expect(named().length).toBe(before + 2);
+    } finally {
+      for (const fn of named()) {
+        process.removeListener(fn.name === 'nucrmUncaughtExceptionHandler' ? 'uncaughtException' : 'unhandledRejection', fn);
+      }
+    }
+  });
+
+  it('the Next.js server registers the handlers from instrumentation.ts', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('instrumentation.ts', 'utf8');
+    expect(src).toContain('registerProcessErrorHandlers("next-server")');
+  });
 });
