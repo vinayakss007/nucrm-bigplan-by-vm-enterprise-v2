@@ -28,6 +28,7 @@ const expiringSoonRows: unknown[] = [
 const ownersRows = [{ id: 't-1', ownerEmail: 'owner@acme.test', ownerName: 'Ada' }];
 
 const mockTxInsert = vi.fn();
+let txInsertFails = false;
 
 vi.mock('@/lib/crypto', () => ({ verifySecret: vi.fn(() => true) }));
 vi.mock('@/lib/cron/cron-lock', () => ({
@@ -57,7 +58,7 @@ vi.mock('@/lib/db/rls', () => ({
     update: () => ({
       set: () => ({ where: () => ({ returning: async () => justExpiredRows }) }),
     }),
-    insert: () => ({ values: (v: unknown) => { mockTxInsert(v); return Promise.resolve([]); } }),
+    insert: () => ({ values: (v: unknown) => { mockTxInsert(v); return txInsertFails ? Promise.reject(new Error('42501 permission denied')) : Promise.resolve([]); } }),
   })),
 }));
 
@@ -77,6 +78,7 @@ describe('trial-check honors sendEmail result (#3045)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockTxInsert.mockClear();
+    txInsertFails = false;
   });
 
   it('does not count or mark when the provider rejects every send', async () => {
@@ -104,5 +106,20 @@ describe('trial-check honors sendEmail result (#3045)', () => {
     expect(body.expired).toBe(1);
     expect(body.warned).toBe(1);
     expect(mockTxInsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails the run when the dedup marker insert fails, even though sends succeeded', async () => {
+    mockedSend.mockResolvedValue({ success: true, provider: 'resend' });
+    txInsertFails = true;
+
+    const res = await POST(request());
+    const body = await res.json() as { ok: boolean; warned: number; marker_failures: number };
+
+    // The warning email WAS delivered (twice, across the two cohorts), but
+    // the marker that suppresses re-warning could not be written — the
+    // tenant will be re-mailed next run. Logged before; now also flunks ok.
+    expect(body.warned).toBe(1);
+    expect(body.marker_failures).toBe(1);
+    expect(body.ok).toBe(false);
   });
 });

@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { Plus, Search, RefreshCw, Calendar, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { subscriptionPayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
@@ -172,7 +172,7 @@ export default function SubscriptionsPage() {
               </div>
               <p className="text-xl font-bold text-violet-600 mb-3">${parseFloat(sub.amount).toFixed(2)}<span className="text-xs text-muted-foreground font-normal">/{sub.billingFrequency}</span></p>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {new Date(sub.startDate).toLocaleDateString()}</span>
+                <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {formatDate(sub.startDate)}</span>
                 {sub.autoRenew && <span className="flex items-center gap-1 text-green-600"><RefreshCw className="w-3 h-3 shrink-0" /> Auto-renew</span>}
               </div>
             </div>

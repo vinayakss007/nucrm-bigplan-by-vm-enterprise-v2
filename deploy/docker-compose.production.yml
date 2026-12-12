@@ -288,6 +288,62 @@ services:
       - nucrm-net
 
   # ═══════════════════════════════════════════════════════════════════════════
+  #  REALTIME — socket.io push server (notifications, #644)
+  #  nginx-production.conf proxies /socket.io/ to `realtime:4001` and resolves
+  #  the upstream name at config load — without this service nginx emergs on
+  #  "host not found in upstream" and notification push is dead. Mirrors the
+  #  preprod service; the Dockerfile copies realtime.ts into the runner stage.
+  # ═══════════════════════════════════════════════════════════════════════════
+  realtime:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: runner
+    container_name: nucrm-realtime
+    command: ["node", "--import", "tsx", "realtime.ts"]
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required - run deploy/generate-secrets.sh}
+      - SESSION_SECRET=${SESSION_SECRET:?SESSION_SECRET is required - run deploy/generate-secrets.sh}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?ENCRYPTION_KEY is required - run deploy/generate-secrets.sh}
+      - DATABASE_SSL=${DATABASE_SSL:-false}
+      - REALTIME_PORT=4001
+      # Loopback bind would be unreachable from the nginx container (same trap
+      # as preprod): the socket server must listen on the compose network.
+      - REALTIME_HOST=0.0.0.0
+      - PGBOUNCER_ENABLED=true
+    expose:
+      - "4001"
+    depends_on:
+      redis:
+        condition: service_healthy
+      pgbouncer:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:4001/healthz',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.25"
+    restart: unless-stopped
+    networks:
+      - nucrm-net
+
+  # ═══════════════════════════════════════════════════════════════════════════
   #  CRON — Scheduled Job Trigger (internal HTTP calls)
   # ═══════════════════════════════════════════════════════════════════════════
   cron:
