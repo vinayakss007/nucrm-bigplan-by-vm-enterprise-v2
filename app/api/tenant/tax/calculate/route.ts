@@ -6,7 +6,7 @@
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
-import { requireAuth } from '@/lib/auth/middleware';
+import { requireAuth, can } from '@/lib/auth/middleware';
 import { requireModule } from '@/lib/modules/gate';
 import { calculateTax, calculateCompoundTax, applyTaxToLineItems } from '@/lib/tax';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
@@ -29,6 +29,12 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     const gate = await requireModule(ctx.tenantId, 'sales-quotes', ctx.isSuperAdmin);
     if (gate) return gate;
+
+    // #4513: tax calculation backs quote/invoice editing, so either create
+    // permission (or admin, via can()) may use it.
+    if (!can(ctx, 'quotes.create') && !can(ctx, 'invoices.create')) {
+      return NextResponse.json({ error: 'Permission denied: quotes.create or invoices.create required' }, { status: 403 });
+    }
 
     const parsed = validateBody(z.object({
       amount: z.coerce.number().finite().optional(),
