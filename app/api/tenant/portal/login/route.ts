@@ -14,6 +14,7 @@ import { rateLimiter } from '@/lib/rate-limit';
 import { PORTAL_SESSION_COOKIE, encodePortalSessionCookie, portalSessionCookieOptions } from '@/lib/portal-session';
 import { requestIsHttps } from '@/lib/auth/cookie-security';
 import { logError } from '@/lib/errors-server';
+import { hashTokenCredential } from '@/lib/auth/token-hash';
 
 const PORTAL_CONFIG_KEY = 'portal_config';
 
@@ -127,8 +128,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
-    // Use constant-time comparison to prevent timing attacks
-    const isValid = timingSafeEqual(client.accessToken, token) && client.expiresAt > new Date();
+    // Use constant-time comparison to prevent timing attacks. #4498: the
+    // column holds the token digest — hash the presented value to compare.
+    const isValid = timingSafeEqual(client.accessToken, hashTokenCredential(token)) && client.expiresAt > new Date();
     if (!isValid) {
       return NextResponse.json({ error: 'Token expired or invalid' }, { status: 401 });
     }

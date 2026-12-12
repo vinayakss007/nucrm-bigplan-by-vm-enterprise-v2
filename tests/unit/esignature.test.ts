@@ -111,6 +111,8 @@ vi.mock('crypto', () => ({
       digest: vi.fn((_encoding: string) => 'mocked-digest'),
     })),
   })),
+  // #4503: adapters compare via timingSafeEqual — mirror real semantics.
+  timingSafeEqual: vi.fn((a: Buffer, b: Buffer) => a.length === b.length && a.equals(b)),
   // Deterministic per-call token so tests can assert distinct signer tokens.
   randomBytes: vi.fn((_n: number) => ({
     toString: (_enc: string) => `tok${++_tokenCounter}`,

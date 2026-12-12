@@ -80,9 +80,10 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * which the walk reaches because `lib/webhooks` is a pinned target; 122 after
  * #3409 added `app/api/cron/reconcile-counters/route.ts`, whose cross-tenant
  * count runs inside `withSecurityContext`; 125 after #4095's portal logout route;
- * 128 after #4060 added `lib/webhooks/queued-delivery.ts`, imported by `worker.ts`.
+ * 128 after #4060 added `lib/webhooks/queued-delivery.ts`, imported by `worker.ts`;
+ * 130 after #4497 put `/api/scim` in PUBLIC_PATHS (the two SCIM route files).
  */
-export const MIN_SCANNED_FILES = 128;
+export const MIN_SCANNED_FILES = 130;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this

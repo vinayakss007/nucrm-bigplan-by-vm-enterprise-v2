@@ -62,10 +62,24 @@ function QuotesPageInner() {
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');
   const [page, setPage] = useState(0);
+  // #4490: per-row send lock — a double-click used to email the customer twice.
+  const [sendingQuoteId, setSendingQuoteId] = useState<string | null>(null);
+  const handleSendQuote = async (quoteId: string) => {
+    if (sendingQuoteId) return;
+    setSendingQuoteId(quoteId);
+    try {
+      await fetchJsonOrThrow(`/api/tenant/offers/${quoteId}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      toast.success('Quote sent');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to send quote');
+    } finally {
+      setSendingQuoteId(null);
+    }
+  };
   const pageSize = 25;
   const [form, setForm] = useState({
     title: '', contactId: initialContactId, dealId: '', expiresAt: '',
-    notes: '', terms: '', items: [{ description: '', quantity: '1', unitPrice: '0' }],
+    notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discount: '0', tax: '0',
   });
 
@@ -107,7 +121,7 @@ function QuotesPageInner() {
     onSuccess: () => {
       toast.success('Quote created');
       setShowModal(false);
-      setForm({ title: '', contactId: '', dealId: '', expiresAt: '', notes: '', terms: '', items: [{ description: '', quantity: '1', unitPrice: '0' }], discount: '0', tax: '0' });
+      setForm({ title: '', contactId: '', dealId: '', expiresAt: '', notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discount: '0', tax: '0' });
       queryClient.invalidateQueries({ queryKey: QUOTES_QUERY });
     },
     onError: (e: Error) => toast.error(e.message || 'Failed to create quote'),
@@ -118,11 +132,11 @@ function QuotesPageInner() {
     createQuote.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { description: '', quantity: '1', unitPrice: '0' } as { description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
-    items[idx] = { ...items[idx], [field]: value } as { description: string; quantity: string; unitPrice: string };
+    items[idx] = { ...items[idx], [field]: value } as { rowId: string; description: string; quantity: string; unitPrice: string };
     setForm({ ...form, items });
   };
 
@@ -290,7 +304,7 @@ function QuotesPageInner() {
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
                         <button onClick={() => router.push(`/tenant/quotes/${quote.id}`)} className="p-1.5 hover:bg-accent rounded transition-colors" title="View" aria-label="View quote"><FileText className="w-3.5 h-3.5" /></button>
-                        <button onClick={async () => { try { await fetchJsonOrThrow(`/api/tenant/offers/${quote.id}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); toast.success('Quote sent'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed to send quote'); } }} className="p-1.5 hover:bg-accent rounded transition-colors" title="Send" aria-label="Send quote"><Send className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => void handleSendQuote(quote.id)} disabled={sendingQuoteId !== null} aria-busy={sendingQuoteId === quote.id} className="p-1.5 hover:bg-accent rounded transition-colors disabled:opacity-50 disabled:pointer-events-none" title="Send" aria-label="Send quote"><Send className="w-3.5 h-3.5" /></button>
                       </div>
                     </td>
                   </tr>
@@ -372,13 +386,13 @@ function QuotesPageInner() {
               <div>
                 <label className="block text-sm font-medium mb-2">Line Items</label>
                 {form.items.map((item, idx) => (
-                  <div key={idx} className="flex flex-col sm:flex-row gap-2 mb-2">
+                  <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
                     <input type="text" placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">
-                      <input type="number" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                      <input type="number" min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
                         className="w-20 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <input type="number" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
+                      <input type="number" min="0" step="any" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
                         className="w-24 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                       <button type="button" onClick={() => removeItem(idx)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
                     </div>
@@ -390,12 +404,12 @@ function QuotesPageInner() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">Discount ($)</label>
-                  <input type="number" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })}
+                  <input type="number" min="0" step="any" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Tax ($)</label>
-                  <input type="number" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })}
+                  <input type="number" min="0" step="any" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>

@@ -5513,8 +5513,8 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   `scripts/simulate-preprod-flows.ts:285` (re-pinned 2026-11-10: **#2416** shifted it from :283; re-pinned from `:282` on 2026-10-30, **#3381**; re-measured 2026-11-03 after **#3413**'s `7cac381ab` deleted a duplicate import above, so it names the `iso('oauth_clients', …)` line again), which writes `redirect_uris` as `'[]'` into the column
   `app/api/auth/oauth/authorize/route.ts:28` splits on `,` — so the suite proving `oauth_clients` is
   *tenant-isolated* is not evidence that anything can *use* it, and it is why that grep names its scope.
-- **Why the outage reads as a caller's credential problem.** `app/api/auth/oauth/token/route.ts:69`
-  answers the same 401 `invalid_client` for "no such client" as `:79` does for "wrong secret", and on a
+- **Why the outage reads as a caller's credential problem.** `app/api/auth/oauth/token/route.ts:70` (re-pinned 2026-12-12 from :69; #4498 added the token-hash import above it)
+  answers the same 401 `invalid_client` for "no such client" as `:80` (re-pinned from :79, same shift) does for "wrong secret", and on a
   fresh database the first is the only case. An integrator cannot tell a mis-typed secret from an
   unregistered client, and no admin surface existed that could answer which.
 - **No migration, and that is the finding.** `drizzle/migrations/0088_rls_bootstrap_and_isolation.sql:93`

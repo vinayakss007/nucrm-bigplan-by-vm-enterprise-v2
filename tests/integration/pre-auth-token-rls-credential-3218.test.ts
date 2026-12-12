@@ -48,7 +48,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -149,9 +149,12 @@ const EV_B = { id: randomUUID(), hash: cred() };
 const EV_SPENT = { id: randomUUID(), hash: cred() };
 const EV_EXPIRED = { id: randomUUID(), hash: cred() };
 
-const OC_A = { id: randomUUID(), code: cred() };
-const OC_B = { id: randomUUID(), code: cred() };
-const OC_SPENT = { id: randomUUID(), code: cred() };
+// #4498: oauth_codes.code holds a digest now — these fixtures ARE the stored values
+// (never presented to a route), so mint digests directly.
+const sha = (v: string) => createHash('sha256').update(v).digest('hex');
+const OC_A = { id: randomUUID(), code: sha(cred()) };
+const OC_B = { id: randomUUID(), code: sha(cred()) };
+const OC_SPENT = { id: randomUUID(), code: sha(cred()) };
 
 const FUTURE = new Date(Date.now() + 3_600_000);
 const PAST = new Date(Date.now() - 3_600_000);

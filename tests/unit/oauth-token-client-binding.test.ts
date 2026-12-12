@@ -189,8 +189,13 @@ describe('POST /api/auth/oauth/token — client binding (RFC 6749 §4.1.3)', () 
     // token — not that either equals a fixture string.
     expect(body.token_type).toBe('Bearer');
     expect(body.scope).toBe('crm:read');
-    expect(body.access_token).toBe(harness.state.inserts[0]?.accessToken);
-    expect(body.refresh_token).toBe(harness.state.inserts[0]?.refreshToken);
+    // #4498: the response carries the raw minted tokens; the stored row
+    // carries their SHA-256 digests (never the raw values).
+    const { createHash } = await import('crypto');
+    const digest = (v: unknown) => createHash('sha256').update(String(v)).digest('hex');
+    expect(harness.state.inserts[0]?.accessToken).toBe(digest(body.access_token));
+    expect(harness.state.inserts[0]?.refreshToken).toBe(digest(body.refresh_token));
+    expect(harness.state.inserts[0]?.accessToken).not.toBe(body.access_token);
     expect(typeof body.access_token).toBe('string');
     expect(body.access_token).not.toBe(body.refresh_token);
   });

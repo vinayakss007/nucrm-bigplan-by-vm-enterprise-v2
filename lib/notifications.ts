@@ -121,8 +121,9 @@ async function pushNotification(
   try {
     const { publishNewNotification } = await import('@/lib/realtime/publish');
     await publishNewNotification(tenantId, userId, notification);
-  } catch {
-    // Realtime is optional; the notification row is already persisted.
+  } catch (err) {
+    // Realtime is optional; the notification row is already persisted. #4512: log it (ids/type only, no content).
+    logger.warn('[notifications] realtime push failed', { tenantId, userId, type: notification.type, error: err instanceof Error ? err.message : String(err) });
   }
 }
 
@@ -139,7 +140,8 @@ async function inAppEnabled(tenantId: string, userId: string, type: string): Pro
         .where(and(eq(tenantMembers.userId, userId), eq(tenantMembers.tenantId, tenantId))));
     const prefs = (rows as { notificationPrefs?: unknown }[] | undefined)?.[0]?.notificationPrefs;
     return channelEnabled(matrixFromPrefs(prefs), type, 'in_app');
-  } catch {
+  } catch (err) {
+    logger.warn('[notifications] preference read failed — defaulting to deliver', { tenantId, userId, type, error: err instanceof Error ? err.message : String(err) }); // #4512: was silent
     return true;
   }
 }

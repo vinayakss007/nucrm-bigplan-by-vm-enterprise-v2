@@ -90,6 +90,7 @@ function rowFor(table: unknown) {
 }
 
 const tx: Record<string, unknown> = {
+  execute: vi.fn(async () => ({ rows: [] })), // #4510: pg_advisory_xact_lock at tx start
   insert: vi.fn((table: unknown) => {
     const { name, full } = rowFor(table);
     const rec: { table: string; returning?: string[] } = { table: name };

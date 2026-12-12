@@ -12,6 +12,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { timingSafeEqual } from 'crypto';
 import { logError } from '@/lib/errors-server';
 import { withAuthLookupContext, setTokenIssueContext, withOAuthClientLookupContext } from '@/lib/db/rls';
+import { hashTokenCredential } from '@/lib/auth/token-hash';
 
 export async function POST(request: NextRequest) {
   try {
@@ -95,6 +96,9 @@ export async function POST(request: NextRequest) {
       // 0134's oauth_codes SELECT arm was gated on the boolean app.auth_lookup
       // alone, so this read saw every live code in the table and the WHERE below
       // was the only thing between that and enumerating other clients' codes.
+      // #4498: codes are stored as digests — the WHERE and the GUC both bind
+      // the digest, exactly as the column holds it.
+      const codeHash = hashTokenCredential(code);
       const [authCode] = await withAuthLookupContext(
         async (tx) =>
           await tx
@@ -115,12 +119,12 @@ export async function POST(request: NextRequest) {
             // redeeming it (RFC 6749 §4.1.3). Without it a secret for client B turns a
             // code issued to client A into a token carrying A's user and scope.
             .where(and(
-              eq(oauthCodes.code, code),
+              eq(oauthCodes.code, codeHash),
               eq(oauthCodes.clientId, client.id),
               gt(oauthCodes.expiresAt, new Date()),
             ))
             .limit(1),
-        code,
+        codeHash,
       );
 
       if (!authCode || authCode.usedAt) {
@@ -159,7 +163,7 @@ export async function POST(request: NextRequest) {
       const issuedAccessToken = uuidv4();
       const issuedRefreshToken = uuidv4();
       const redeemed = await db.transaction(async (tx) => {
-        await setTokenIssueContext(tx, { credential: code });
+        await setTokenIssueContext(tx, { credential: codeHash });
         const [claimed] = await tx
           .update(oauthCodes)
           .set({ usedAt: new Date() })
@@ -175,8 +179,8 @@ export async function POST(request: NextRequest) {
         await tx.insert(oauthTokens).values({
           clientId: client.id,
           userId: authCode.userId,
-          accessToken: issuedAccessToken,
-          refreshToken: issuedRefreshToken,
+          accessToken: hashTokenCredential(issuedAccessToken), // #4498: digest at rest; raw values returned below
+          refreshToken: hashTokenCredential(issuedRefreshToken),
           scope: authCode.scope,
           expiresAt: new Date(Date.now() + 3600 * 1000),
         });
@@ -220,8 +224,8 @@ export async function POST(request: NextRequest) {
       // force-RLS dev database it matched 0 rows and the row was still live when read
       // back as the owner — which the handler reported as `invalid_grant` while the
       // refresh token stayed valid indefinitely, the exact opposite of rotation and
-      // #3075's replay defence unenforced here. `app.token_credential` is the
-      // presented token, so 0136's claim arms admit that one row and no other; the
+      // #3075's replay defence unenforced here. `app.token_credential` carries
+      // the presented token's digest (#4498), so 0136's claim arms admit that one row and no other; the
       // read arm alongside them is what the DELETE's own USING and its RETURNING both
       // have to pass.
       //
@@ -231,12 +235,13 @@ export async function POST(request: NextRequest) {
       // person. See 0136's header.
       const issuedAccessToken = uuidv4();
       const issuedRefreshToken = uuidv4();
+      const refreshTokenHash = hashTokenCredential(refreshToken); // #4498: GUC + WHERE bind the digest the column holds
       const rotated = await db.transaction(async (tx) => {
-        await setTokenIssueContext(tx, { credential: refreshToken });
+        await setTokenIssueContext(tx, { credential: refreshTokenHash });
         const [consumed] = await tx
           .delete(oauthTokens)
           .where(and(
-            eq(oauthTokens.refreshToken, refreshToken),
+            eq(oauthTokens.refreshToken, refreshTokenHash),
             // Rotation stays inside the client that minted the token: a refresh
             // token leaked to a second client must not keep working under that
             // client's own secret.
@@ -257,8 +262,8 @@ export async function POST(request: NextRequest) {
         await tx.insert(oauthTokens).values({
           clientId: client.id,
           userId: consumed.userId,
-          accessToken: issuedAccessToken,
-          refreshToken: issuedRefreshToken,
+          accessToken: hashTokenCredential(issuedAccessToken), // #4498: digest at rest; raw values returned below
+          refreshToken: hashTokenCredential(issuedRefreshToken),
           scope: consumed.scope,
           expiresAt: new Date(Date.now() + 3600 * 1000),
         });

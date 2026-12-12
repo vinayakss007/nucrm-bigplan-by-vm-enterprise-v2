@@ -24,10 +24,15 @@ function makeSelectBuilder(rows: unknown[]) {
 }
 
 let existingCountRows: unknown[] = [];
+// #4510 race simulation: rows for the IN-LOCK re-check (the second select).
+let raceInnerRows: unknown[] | null = null;
+let selectCalls = 0;
 const mockDb = {
   select: (...args: unknown[]) => {
     mockDbSelect(...args);
-    return makeSelectBuilder(existingCountRows);
+    const rows = raceInnerRows && selectCalls > 0 ? raceInnerRows : existingCountRows;
+    selectCalls++;
+    return makeSelectBuilder(rows);
   },
   execute: vi.fn().mockResolvedValue({ rows: [] }),
   transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> => fn(mockDb)),
@@ -72,6 +77,8 @@ describe('POST /api/setup/create-admin body validation (#1072)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     existingCountRows = [{ count: 0 }];
+    raceInnerRows = null;
+    selectCalls = 0;
     mockCheckRateLimit.mockResolvedValue(null); // not rate limited
   });
 
@@ -141,6 +148,22 @@ describe('POST /api/setup/create-admin body validation (#1072)', () => {
     // Body passed validation, so the route advanced to the DB guard which 403s.
     expect(mockDbSelect).toHaveBeenCalledTimes(1);
     expect(res.status).toBe(403);
-    expect(json.error).toContain('already exists');
+    expect(json.error.message).toContain('already exists');
+  });
+
+  it('#4510: losing the first-admin race 403s at the in-lock re-check, before any insert', async () => {
+    // Outer pre-check sees zero (a concurrent request is mid-bootstrap)…
+    existingCountRows = [{ count: 0 }];
+    // …but by the time this request holds the advisory lock, the winner committed.
+    raceInnerRows = [{ count: 1 }];
+    const { res, json } = await callRoute({
+      full_name: 'Admin',
+      email: 'admin@example.com',
+      password: 'longenough123',
+      workspace_name: 'Acme',
+    });
+    expect(mockDbSelect).toHaveBeenCalledTimes(2);
+    expect(res.status).toBe(403);
+    expect(json.error.message).toContain('already exists');
   });
 });

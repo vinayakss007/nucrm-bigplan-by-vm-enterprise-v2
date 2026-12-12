@@ -11,6 +11,7 @@ import { valueIsUnfilledTemplateToken } from '@/lib/env';
 import { createHash, timingSafeEqual } from 'crypto';
 import IORedis from 'ioredis';
 import { logError } from '@/lib/errors-server';
+import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -242,7 +243,9 @@ export async function GET(request: NextRequest) {
             push(metrics, 'nucrm_queue_jobs_total', `Jobs in queue ${queue}`, 'gauge', delayed, `{queue="${queue}",status="delayed"}`);
             push(metrics, 'nucrm_queue_jobs_total', `Jobs in queue ${queue}`, 'gauge', failed, `{queue="${queue}",status="failed"}`);
           }
-        } catch { /* Silently skip during migration/setup when tables may not exist yet */ }
+        } catch (err) { // #4512: was silent — a dead Redis read looked identical to an empty queue in Prometheus
+          logger.warn('[metrics] queue depth read failed — queue omitted from this scrape', { queue, error: err instanceof Error ? err.message : String(err) });
+        }
       }
 
       // Worker health heartbeat — its own guard: a bad heartbeat payload

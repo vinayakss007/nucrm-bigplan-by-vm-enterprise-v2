@@ -485,7 +485,7 @@ const leadWarmingWorker = new Worker(
         // Redact phone number in logs
         const maskedPhone = redactPhone(phone);
         console.log(`[Lead Warming] WhatsApp sent to ${maskedPhone} for ${eventName}`);
-        return { sent: true, phone, event: eventName };
+        return { sent: true, phone: maskedPhone, event: eventName }; // #4502: job returns persist in Redis — never store the raw number (maskedPhone is already computed above)
       }
 
       // For email type, it's already handled by send-email queue
@@ -557,7 +557,7 @@ const webhookWorker = new Worker(
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
       
-      return { delivered: true, url, status: response.status };
+      return { delivered: true, url: redactUrl(url), status: response.status }; // #4502: webhook URLs can carry tokens; job returns persist in Redis
     } catch (error) {
       console.error(`[Webhook Worker] Failed to deliver webhook:`, errorText(error));
       throw error;

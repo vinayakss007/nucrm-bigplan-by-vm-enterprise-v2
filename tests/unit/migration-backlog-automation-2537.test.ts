@@ -48,7 +48,7 @@ describe('journal', () => {
     const entries = readJournalEntries();
     expect(entries.length).toBeGreaterThan(126);
     expect(entries[0].tag).toBe('0000_init');
-    expect(entries[entries.length - 1].tag).toMatch(/^0152_/);
+    expect(entries[entries.length - 1].tag).toMatch(/^0153_/); // #4498 appended 0153_hash_credential_tokens
   });
 });
 

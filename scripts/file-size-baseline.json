@@ -15,7 +15,7 @@
   "app/tenant/settings/security/page.tsx": 706,
   "components/marketing/mocks.tsx": 729,
   "components/shared/command-palette.tsx": 559,
-  "components/tenant/contact-detail-client.tsx": 1199,
+  "components/tenant/contact-detail-client.tsx": 1155,
   "components/tenant/contacts-client.tsx": 787,
   "components/tenant/deal-detail-client.tsx": 788,
   "components/tenant/deals-data-table.tsx": 621,
