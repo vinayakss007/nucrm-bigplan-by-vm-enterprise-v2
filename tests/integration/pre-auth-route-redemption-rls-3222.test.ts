@@ -458,23 +458,23 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
       },
     ]);
     await adminDb.insert(appSchema.oauthCodes).values([
-      { clientId: CLIENT_UUID, userId: USER_A, code: CODE_A, redirectUri: 'https://client.example.test/cb', scope: 'read', expiresAt: FUTURE },
-      { clientId: CLIENT_UUID, userId: USER_A, code: CODE_SPENT, redirectUri: 'https://client.example.test/cb', scope: 'read', expiresAt: FUTURE, usedAt: PAST },
+      { clientId: CLIENT_UUID, userId: USER_A, code: sha(CODE_A), redirectUri: 'https://client.example.test/cb', scope: 'read', expiresAt: FUTURE }, // #4498: seeded digest; HTTP presentations stay raw
+      { clientId: CLIENT_UUID, userId: USER_A, code: sha(CODE_SPENT), redirectUri: 'https://client.example.test/cb', scope: 'read', expiresAt: FUTURE, usedAt: PAST },
     ]);
     // #3225's refresh pair, seeded rather than taken from the code exchange below: the
     // rotation tests need a row whose scope differs from the one every other fixture
     // carries, so that a response echoing it proves the DELETE read the row back instead
     // of the route inventing it.
     await adminDb.insert(appSchema.oauthTokens).values([
-      { clientId: CLIENT_UUID, userId: USER_A, accessToken: `3222-live-access-${RUN}`, refreshToken: REFRESH_LIVE, scope: 'read write', expiresAt: FUTURE },
-      { clientId: CLIENT_UUID, userId: USER_A, accessToken: `3222-exp-access-${RUN}`, refreshToken: REFRESH_EXPIRED, scope: 'read', expiresAt: PAST },
+      { clientId: CLIENT_UUID, userId: USER_A, accessToken: sha(`3222-live-access-${RUN}`), refreshToken: sha(REFRESH_LIVE), scope: 'read write', expiresAt: FUTURE },
+      { clientId: CLIENT_UUID, userId: USER_A, accessToken: sha(`3222-exp-access-${RUN}`), refreshToken: sha(REFRESH_EXPIRED), scope: 'read', expiresAt: PAST },
       // #3231: three rows that each carry a distinct value in BOTH token columns, so a
       // hint can select the column and the no-hint branch still has a column that does
       // not match. All live, all client A's, all owned by USER_A, so a revocation that
       // reached the wrong row shows up as a count rather than an accident.
-      { clientId: CLIENT_UUID, userId: USER_A, accessToken: REVOKE_ACC_1, refreshToken: REVOKE_RFR_1, scope: 'read', expiresAt: FUTURE },
-      { clientId: CLIENT_UUID, userId: USER_A, accessToken: REVOKE_ACC_2, refreshToken: REVOKE_RFR_2, scope: 'read', expiresAt: FUTURE },
-      { clientId: CLIENT_UUID, userId: USER_A, accessToken: REVOKE_ACC_3, refreshToken: REVOKE_RFR_3, scope: 'read', expiresAt: FUTURE },
+      { clientId: CLIENT_UUID, userId: USER_A, accessToken: sha(REVOKE_ACC_1), refreshToken: sha(REVOKE_RFR_1), scope: 'read', expiresAt: FUTURE },
+      { clientId: CLIENT_UUID, userId: USER_A, accessToken: sha(REVOKE_ACC_2), refreshToken: sha(REVOKE_RFR_2), scope: 'read', expiresAt: FUTURE },
+      { clientId: CLIENT_UUID, userId: USER_A, accessToken: sha(REVOKE_ACC_3), refreshToken: sha(REVOKE_RFR_3), scope: 'read', expiresAt: FUTURE },
     ]);
 
     // #3237 — the seeded rows are what the unsubscribe claim is measured against, and
@@ -772,18 +772,18 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
       const noCredential = await asRole(
         'DELETE FROM oauth_tokens WHERE refresh_token = $1 RETURNING id',
         { 'app.token_issue': 'true' },
-        [REFRESH_LIVE]);
+        [sha(REFRESH_LIVE)]);
       expect(noCredential.error).toBeUndefined();
       expect(noCredential.rowCount, 'app.token_issue alone names no row').toBe(0);
 
       const noFlag = await asRole(
         'DELETE FROM oauth_tokens WHERE refresh_token = $1 RETURNING id',
-        { 'app.token_credential': REFRESH_LIVE },
-        [REFRESH_LIVE]);
+        { 'app.token_credential': sha(REFRESH_LIVE) },
+        [sha(REFRESH_LIVE)]);
       expect(noFlag.rowCount, 'the token alone is not a grant — app.token_issue is').toBe(0);
 
       const live = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [REFRESH_LIVE]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [sha(REFRESH_LIVE)]);
       expect(countOf(live.rows), 'the row is still there for both misses').toBe(1);
     });
 
@@ -795,11 +795,11 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
       expect(status, `oauth token answered ${JSON.stringify(body)}`).toBe(200);
       expect(typeof body.access_token).toBe('string');
 
-      const code = await admin.query('SELECT used_at FROM oauth_codes WHERE code = $1', [CODE_A]);
+      const code = await admin.query('SELECT used_at FROM oauth_codes WHERE code = $1', [sha(CODE_A)]);
       expect(code.rows[0].used_at, 'the code is consumed').toBeTruthy();
       const stored = await admin.query(
         'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1 AND user_id = $2',
-        [body.access_token as string, USER_A]);
+        [sha(body.access_token as string), USER_A]);
       expect(countOf(stored.rows), 'the minted token is the one the response carried').toBe(1);
     });
 
@@ -834,11 +834,11 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
       expect(body.scope, 'the scope is the one the consumed row carried').toBe('read write');
 
       const gone = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [REFRESH_LIVE]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [sha(REFRESH_LIVE)]);
       expect(countOf(gone.rows), 'the presented row is retired, not left live').toBe(0);
       const replacement = await admin.query(
         'SELECT user_id, scope FROM oauth_tokens WHERE refresh_token = $1',
-        [body.refresh_token as string]);
+        [sha(body.refresh_token as string)]);
       expect(replacement.rows.length, 'the response\'s refresh token is a row, not just a string').toBe(1);
       expect(String(replacement.rows[0].user_id), 'the replacement is the same user\'s').toBe(USER_A);
 
@@ -870,10 +870,10 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
         'SELECT id FROM oauth_tokens WHERE client_id = $1', [CLIENT_UUID]);
       expect(after.rowCount, 'a refused rotation writes nothing to oauth_tokens').toBe(before.rowCount);
       const expired = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [REFRESH_EXPIRED]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [sha(REFRESH_EXPIRED)]);
       expect(countOf(expired.rows), 'the expired row is refused, not deleted').toBe(1);
       const spent = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [REFRESH_LIVE]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE refresh_token = $1', [sha(REFRESH_LIVE)]);
       expect(countOf(spent.rows), 'the rotated row stays retired').toBe(0);
     });
   });
@@ -907,33 +907,33 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
       const flagOnly = await asRole(
         'DELETE FROM oauth_tokens WHERE access_token = $1 RETURNING id',
         { 'app.token_issue': 'true' },
-        [REVOKE_ACC_1]);
+        [sha(REVOKE_ACC_1)]);
       expect(flagOnly.error).toBeUndefined();
       expect(flagOnly.rowCount, 'app.token_issue alone names no row').toBe(0);
 
       const credentialOnly = await asRole(
         'DELETE FROM oauth_tokens WHERE access_token = $1 RETURNING id',
-        { 'app.token_credential': REVOKE_ACC_1 },
-        [REVOKE_ACC_1]);
+        { 'app.token_credential': sha(REVOKE_ACC_1) },
+        [sha(REVOKE_ACC_1)]);
       expect(credentialOnly.rowCount, 'the credential alone is not a grant — app.token_issue is').toBe(0);
 
       const live = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [REVOKE_ACC_1]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [sha(REVOKE_ACC_1)]);
       expect(countOf(live.rows), 'both misses are RLS, not an absent row').toBe(1);
     });
 
     it('0137\'s access arm admits the row the credential names, and the transaction\'s rollback undoes the claim', async () => {
       const claimed = await asRole(
         'DELETE FROM oauth_tokens WHERE access_token = $1 RETURNING id',
-        { 'app.token_issue': 'true', 'app.token_credential': REVOKE_ACC_1 },
-        [REVOKE_ACC_1]);
+        { 'app.token_issue': 'true', 'app.token_credential': sha(REVOKE_ACC_1) },
+        [sha(REVOKE_ACC_1)]);
       expect(claimed.error).toBeUndefined();
       expect(claimed.rowCount, 'the named access token is in reach').toBe(1);
 
       // asRole rolls every probe back, so a count of 1 here is the proof that the arm
       // worked on the row that exists — not that some row had already been deleted.
       const still = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [REVOKE_ACC_1]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [sha(REVOKE_ACC_1)]);
       expect(countOf(still.rows), 'the probe wrote nothing durably').toBe(1);
     });
 
@@ -961,7 +961,7 @@ d('pre-auth credentials are redeemed by the real routes under enforced RLS (#322
       expect(body.revoked, 'client B owns no rows').toBe(false);
 
       const live = await admin.query(
-        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [REVOKE_ACC_1]);
+        'SELECT count(*)::int AS n FROM oauth_tokens WHERE access_token = $1', [sha(REVOKE_ACC_1)]);
       expect(countOf(live.rows), 'client A\'s token is untouched').toBe(1);
     });
 

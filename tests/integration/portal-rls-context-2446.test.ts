@@ -50,7 +50,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Pool } from 'pg';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
@@ -113,6 +113,7 @@ const TENANT_B = randomUUID();
 const EMAIL_SHARED = `portal.customer.${RUN}@example.test`;
 const EMAIL_B = `portal.other.${RUN}@example.test`;
 const TOKEN_A = randomBytes(24).toString('base64url');
+const sha = (v: string) => createHash('sha256').update(v).digest('hex'); // #4498: DB holds digests
 const TOKEN_B = randomBytes(24).toString('base64url');
 const TOKEN_UNISSUED = randomBytes(24).toString('base64url');
 const TICKET_TOKEN_A = randomBytes(24).toString('base64url');
@@ -254,8 +255,8 @@ d('portal tenant context is established for an RLS-bound role (#2446)', () => {
       value: { enabled: true, allow_quotes: true, allow_invoices: true, allow_cases: true },
     });
     await adminDb.insert(appSchema.portalClients).values([
-      { tenantId: TENANT_A, name: 'Portal A', email: EMAIL_SHARED, accessToken: TOKEN_A, expiresAt: far, isActive: true },
-      { tenantId: TENANT_B, name: 'Portal B', email: EMAIL_B, accessToken: TOKEN_B, expiresAt: far, isActive: true },
+      { tenantId: TENANT_A, name: 'Portal A', email: EMAIL_SHARED, accessToken: sha(TOKEN_A), expiresAt: far, isActive: true },
+      { tenantId: TENANT_B, name: 'Portal B', email: EMAIL_B, accessToken: sha(TOKEN_B), expiresAt: far, isActive: true },
     ]);
     await adminDb.insert(appSchema.invoices).values([
       { id: invoiceA.id, tenantId: TENANT_A, contactId: contactA.id, invoiceNumber: INVOICE_A, status: 'sent', issueDate: new Date().toISOString().slice(0, 10), totalAmount: '1200.00' },
@@ -554,7 +555,7 @@ d('portal tenant context is established for an RLS-bound role (#2446)', () => {
     expect(countOf(unrelated.rows), 'an unissued credential must name no row').toBe(0);
 
     const own = await asRole('SELECT count(*)::int AS n FROM portal_clients', {
-      'app.portal_lookup_token': TOKEN_A,
+      'app.portal_lookup_token': sha(TOKEN_A), // #4498
     });
     expect(countOf(own.rows), 'the token arm sees one row, not the table').toBe(1);
 
@@ -567,7 +568,7 @@ d('portal tenant context is established for an RLS-bound role (#2446)', () => {
     // SELECT-only and tenant-blind: nothing else on the tables it can reach, and no
     // reach at all into a table the credential is not about.
     const ticketsSeen = await asRole('SELECT count(*)::int AS n FROM support_tickets', {
-      'app.portal_lookup_token': TOKEN_A,
+      'app.portal_lookup_token': sha(TOKEN_A), // #4498
     });
     expect(countOf(ticketsSeen.rows), 'an access_token is not a ticket token').toBe(0);
 
@@ -587,7 +588,7 @@ d('portal tenant context is established for an RLS-bound role (#2446)', () => {
     );
     expect(arm.rowCount, `${RETIRED_POLICY} must be dropped by 0124`).toBe(0);
     const contactsSeen = await asRole('SELECT count(*)::int AS n FROM contacts', {
-      'app.portal_lookup_token': TOKEN_A,
+      'app.portal_lookup_token': sha(TOKEN_A), // #4498
       'app.portal_lookup_tenant': TENANT_A,
       'app.portal_lookup_email': EMAIL_SHARED,
     });
