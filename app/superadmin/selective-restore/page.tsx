@@ -510,9 +510,9 @@ export default function SelectiveRestorePage() {
       {step === 'upload' && (
         <div className="space-y-6">
           {/* Upload Area */}
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-gray-700 hover:border-blue-500 rounded-xl p-6 sm:p-12 text-center cursor-pointer transition-colors bg-gray-900/50"
+          <div role="button" tabIndex={0} aria-label="Upload SQL backup file" onClick={(e) => { if (e.target !== fileInputRef.current) fileInputRef.current?.click(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
+            className="border-2 border-dashed border-gray-700 hover:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl p-6 sm:p-12 text-center cursor-pointer transition-colors bg-gray-900/50"
           >
             <input
               ref={fileInputRef}
