@@ -128,7 +128,7 @@ async function handleResend(req: NextRequest) {
 
     // Validate event type before processing
     if (!VALID_RESEND_EVENT_TYPES.includes(event.type)) {
-      console.log(`[resend-webhook] Ignoring unrecognized event type: ${event.type}`);
+      logger.info(`[resend-webhook] Ignoring unrecognized event type: ${event.type}`);
       return NextResponse.json({ received: true });
     }
     
@@ -200,7 +200,7 @@ async function handleResend(req: NextRequest) {
         }
         break;
       default:
-        console.log(`[resend-webhook] Unhandled event: ${event.type}`);
+        logger.info(`[resend-webhook] Unhandled event: ${event.type}`);
     }
 
     return NextResponse.json({ received: true });

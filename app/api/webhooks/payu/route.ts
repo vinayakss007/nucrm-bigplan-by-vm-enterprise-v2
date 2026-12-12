@@ -14,6 +14,7 @@ import { allowedFromStatus } from '@/lib/offers';
 import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { withQuoteWebhookLookupContext } from '@/lib/db/quote-webhook-context';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { logger } from '@/lib/logger';
 
 /**
  * POST /api/webhooks/payu
@@ -335,7 +336,7 @@ async function handlePayu(request: NextRequest) {
       throw dbErr;
     }
 
-    console.log(`[PayU Webhook] Payment ${status} for quote: ${quoteId}, txnid: ${txnid}`, result);
+    logger.info(`[PayU Webhook] Payment ${status} for quote: ${quoteId}, txnid: ${txnid}`); // #4511: raw result object dropped from log (may carry hash fields)
 
     // Return success to PayU (acknowledge receipt)
     return NextResponse.json({
