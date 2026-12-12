@@ -43,7 +43,7 @@ import type { SQL } from 'drizzle-orm';
 import { chat } from '@/lib/ai/gateway';
 import { addJob } from '@/lib/queue';
 import { logger } from '@/lib/logger';
-import { sendSMS } from '@/lib/sms';
+import { deliverWarmingSms, upsertWarmingSchedule } from './sms-delivery';
 
 // ── Festival Calendar (System Events) ─────────────────────────────────────
 
@@ -404,96 +404,22 @@ async function sendWarmingMessage(
 
     result.messagesQueued++;
   } else if (channel === 'sms' && contact.phone) {
-    // #4507: synchronous delivery via sendSMS (records sms_messages + the
-    // Twilio call) — there is no SMS queue worker like email/whatsapp have.
-    // A provider/config failure records a failed warming row and an error,
-    // and does NOT count as sent or schedule the next touch.
-    let smsOk = false;
-    let smsError: string | null = null;
-    try {
-      const sent = await sendSMS({
-        tenantId: campaign.tenantId,
-        contactId: contact.id,
-        to: contact.phone,
-        body: message.body,
-      });
-      smsOk = sent.success;
-      if (!sent.success) smsError = sent.error ?? 'provider failure';
-    } catch (err) {
-      smsError = err instanceof Error ? err.message : String(err);
-    }
-
-    if (!smsOk) {
-      result.errors.push(`SMS delivery failed for contact ${contact.id} (campaign ${campaign.id}): ${smsError ?? 'provider failure'}`);
-      await db.insert(leadWarmingMessages).values({
-        tenantId: campaign.tenantId,
-        campaignId: campaign.id,
-        contactId: contact.id,
-        eventId: event.id || null,
-        channel: 'sms',
-        body: message.body,
-        aiGenerated: campaign.aiGenerateMessages,
-        aiModel: message.model || null,
-        status: 'failed',
-        eventName: event.name,
-        personalizedFor: event.name,
-      });
+    // #4507: synchronous sendSMS delivery + warming bookkeeping in sms-delivery
+    // (extracted so this grandfathered file does not grow past its baseline).
+    const sms = await deliverWarmingSms({
+      campaign,
+      contact,
+      event,
+      messageBody: message.body,
+      aiModel: message.model || null,
+    });
+    if (!sms.sent) {
+      result.errors.push(`SMS delivery failed for contact ${contact.id} (campaign ${campaign.id}): ${sms.error ?? 'provider failure'}`);
       return;
     }
 
-    await db.transaction(async (tx) => {
-      await tx.insert(leadWarmingMessages).values({
-        tenantId: campaign.tenantId,
-        campaignId: campaign.id,
-        contactId: contact.id,
-        eventId: event.id || null,
-        channel: 'sms',
-        body: message.body,
-        aiGenerated: campaign.aiGenerateMessages,
-        aiModel: message.model || null,
-        status: 'sent',
-        sentAt: new Date(),
-        eventName: event.name,
-        personalizedFor: event.name,
-      });
-
-      await upsertWarmingSchedule(tx, campaign, contact);
-      await tx.update(leadWarmingCampaigns)
-        .set({ totalSent: sql`${leadWarmingCampaigns.totalSent} + 1`, updatedAt: new Date() })
-        .where(eq(leadWarmingCampaigns.id, campaign.id));
-    });
-
     result.messagesQueued++;
   }
-}
-
-async function upsertWarmingSchedule(
-  tx: typeof db,
-  campaign: { id: string; cooldownDays?: number | null; tenantId: string },
-  contact: { id: string },
-): Promise<void> {
-  const cooldownDays = campaign.cooldownDays || 7;
-  await tx.insert(leadWarmingSchedule)
-    .values({
-      tenantId: campaign.tenantId,
-      contactId: contact.id,
-      campaignId: campaign.id,
-      lastMessageAt: new Date(),
-      nextEligibleAt: new Date(Date.now() + cooldownDays * 86400000),
-      messagesThisMonth: 1,
-      totalMessages: 1,
-    })
-    .onConflictDoUpdate({
-      target: [leadWarmingSchedule.contactId, leadWarmingSchedule.campaignId],
-      targetWhere: sql`${leadWarmingSchedule.deletedAt} IS NULL`,
-      set: {
-        lastMessageAt: new Date(),
-        nextEligibleAt: new Date(Date.now() + cooldownDays * 86400000),
-        messagesThisMonth: sql`${leadWarmingSchedule.messagesThisMonth} + 1`,
-        totalMessages: sql`${leadWarmingSchedule.totalMessages} + 1`,
-        updatedAt: new Date(),
-      },
-    });
 }
 
 // ── Birthday Campaigns ────────────────────────────────────────────────────
