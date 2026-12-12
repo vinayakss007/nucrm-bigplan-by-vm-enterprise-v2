@@ -270,7 +270,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   return (
     <>
     <RecordAiActions entityType="contact" entityId={contactId} canEdit={permissions.canEdit} />
-    <ContactDetailClient
+    <ContactDetailClient key={contactId}
       contact={contact}
       initialActivities={activities}
       deals={deals}

@@ -24,7 +24,7 @@ const SCOPED: Array<[string, number]> = [
   ['app/setup/SetupClient.tsx', 2],
   ['app/tenant/forms/public/[id]/page.tsx', 6],
   ['app/tenant/trial-expired/page.tsx', 1],
-  ['app/test-js/page.tsx', 1],
+  ['app/test-js/test-js-client.tsx', 0], // #4496: prod branch (the min-h-dvh container) became a server notFound() gate
   ['components/shared/error-fallback.tsx', 1],
   ['components/shared/page-skeleton.tsx', 1],
 ]
