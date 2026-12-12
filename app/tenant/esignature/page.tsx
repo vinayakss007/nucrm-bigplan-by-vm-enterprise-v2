@@ -7,11 +7,12 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
-import { FileSignature, Plus, X, Loader2, Trash2, UserPlus } from 'lucide-react';
+import { FileSignature, Plus, Loader2, Trash2, UserPlus } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface SigningRequest {
   id: string;
@@ -238,13 +239,11 @@ export default function EsignaturePage() {
       )}
 
       {/* Create Modal */}
-      {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">New Signing Request</h3>
-              <button onClick={() => setShowCreate(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
+      <Dialog open={showCreate} onOpenChange={(open) => { if (!open) setShowCreate(false); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold text-lg">New Signing Request</DialogTitle>
+            </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">Document ID *</label>
@@ -294,9 +293,8 @@ export default function EsignaturePage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
