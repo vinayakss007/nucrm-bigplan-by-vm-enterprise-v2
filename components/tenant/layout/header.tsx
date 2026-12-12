@@ -357,8 +357,8 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                       const Icon = n.type === 'lead' ? UserCheck : n.type === 'deal' ? TrendingUp : n.type === 'task' ? CheckSquare : n.type === 'email' ? Mail : n.type === 'alert' ? AlertCircle : Info;
                       const isUnread = !n.read_at && !n.is_read;
                       return (
-                        <div key={n.id} onClick={() => { if(isUnread) markNotifRead(n.id); if(n.link) router.push(n.link); setShowNotifPanel(false); }}
-                          className={cn("px-4 py-3 cursor-pointer hover:bg-accent transition-colors flex gap-3 items-start text-left", isUnread && "bg-violet-50/30 dark:bg-violet-900/5")}>
+                        <div key={n.id} role="button" tabIndex={0} aria-label={`Open notification: ${n.title || n.message || n.body || 'notification'}`} onClick={() => { if(isUnread) markNotifRead(n.id); if(n.link) router.push(n.link); setShowNotifPanel(false); }} onKeyDown={(e) => { if(e.key==='Enter'||e.key===' '){e.preventDefault(); if(isUnread) markNotifRead(n.id); if(n.link) router.push(n.link); setShowNotifPanel(false);} }}
+                          className={cn("px-4 py-3 cursor-pointer hover:bg-accent transition-colors flex gap-3 items-start text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-500", isUnread && "bg-violet-50/30 dark:bg-violet-900/5")}>
                           <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 bg-violet-100 dark:bg-violet-900/30 text-violet-600")}>
                             <Icon className="w-4 h-4"/>
                           </div>
