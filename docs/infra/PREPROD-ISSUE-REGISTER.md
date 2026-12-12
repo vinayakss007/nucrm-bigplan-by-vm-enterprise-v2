@@ -1100,7 +1100,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
   `{ acquired: false, backendUnavailable: true }` — and have cron routes answer **503** (or at
   least `reason: 'lock-backend-unavailable'`) in that case, so `curl -f`/the crond mail and any
   future schedule monitor treat it as the failure it is. Keep fail-closed for `getOrSet`.
-  Separately: `getRedisClient()` (`lib/cache/index.ts:102`) builds the client lazily on first
+  Separately: `getRedisClient()` (`lib/cache/index.ts:103` (re-pinned 2026-12-12 from :102 — #4511 logger import above it)) builds the client lazily on first
   call, so the very first `acquireLock` after boot necessarily sees `status = 'connecting'` — warm it in
   `instrumentation.ts` instead, or gate `/api/cron/*` on cache readiness. **#3259 took the second option (2026-10-25): `acquireLock` spends one bounded grace window on that handshake before it fails closed, so the first cron call of a process runs instead of answering 423 `lock-held`.**
 
@@ -2342,7 +2342,7 @@ unavailable from held) is **not** done by this PR; (b) the **5** routes with no 
 destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still has **zero callers** (measured below), so
 `/api/system/cron-health` remains empty whatever this PR does to the response codes.
 
-- **Mechanism, re-verified line by line.** `lib/cache/index.ts:318` returned a two-state `{ acquired, value }`, and **two**
+- **Mechanism, re-verified line by line.** `lib/cache/index.ts:319` (re-pinned 2026-12-12 from :318 — #4511 logger import above it) returned a two-state `{ acquired, value }`, and **two**
   separate sites collapsed "backend unavailable" into "held" (re-pinned 2026-10-28, off `:310`/`:324-325`/`:332-336`: **#3259** ask 2 added `LockResult` above them):
   1. `lib/cache/index.ts:330` — client missing or not `ready` (still connecting, `isCircuitOpen()` at :94, or
      `redisPermanentlyDisconnected` at :98) → `{ acquired: process.env['LOCK_FAIL_OPEN'] === 'true', value: '' }`, carrying
@@ -5751,7 +5751,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   exactly the evidence this defect forged. It skips naming `scripts/apply-rls-ci.mjs` when the arms
   are missing, the table is unforced or the login cannot `CREATE ROLE`, and `beforeEach` re-asserts
   both, since a suite that stops being forced reports the same greens as one that fixed the bug.
-  (1) **#M3** made `acquireLock` **fail closed** whenever no client is ready (`lib/cache/index.ts:318`
+  (1) **#M3** made `acquireLock` **fail closed** whenever no client is ready (`lib/cache/index.ts:319` (re-pinned 2026-12-12 from :318 — #4511 logger import above it)
   → `refuseUnavailable`), so a Redis-less delivery is answered `{duplicate:true}` **at the lock** and
   never reaches a statement: the file deletes `REDIS_URL` and sets `LOCK_FAIL_OPEN='true'`, which
   pins CI and local to the same measured object — **#1908**'s DB ledger, the dedup a provider retry
