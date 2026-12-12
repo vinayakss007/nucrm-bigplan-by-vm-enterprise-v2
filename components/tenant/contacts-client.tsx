@@ -594,9 +594,9 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                 ...(permissions.canDelete ? [{ label:'Delete', icon:<Trash2 className="w-5 h-5"/>, color:'text-white', bg:'bg-red-500', onClick:async()=>deleteContact(c['id'],`${c['first_name']} ${c['last_name']}`) }] : []),
               ]}
             >
-              <div
-                className="bg-card border border-border rounded-xl p-4 active:bg-accent/50 transition-colors"
-                onClick={()=>router.push(`/tenant/contacts/${c['id']}`)}
+              <div role="button" tabIndex={0} aria-label={`View contact ${c['first_name'] ?? ''} ${c['last_name'] ?? ''}`.trim()}
+                className="bg-card border border-border rounded-xl p-4 active:bg-accent/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                onClick={()=>router.push(`/tenant/contacts/${c['id']}`)} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();router.push(`/tenant/contacts/${c['id']}`);}}}
               >
                 <div className="flex items-start gap-3">
                   <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white text-sm font-bold shadow-sm shrink-0">
