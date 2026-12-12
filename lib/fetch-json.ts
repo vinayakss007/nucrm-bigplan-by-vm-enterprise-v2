@@ -19,11 +19,42 @@
  * can always clear their loading flag and keep prior data on failure.
  */
 import { isAbortError } from './view-state';
+import { getCsrfToken } from './utils';
 
 export type FetchJsonResult<T> =
   | { status: 'ok'; data: T }
   | { status: 'error'; statusCode: number | null; message: string }
   | { status: 'aborted' };
+
+/**
+ * #4492: attach the CSRF token HERE, centrally, for same-origin mutating
+ * API calls — the same rule `apiFetch` (lib/utils) applies. Before this,
+ * ~700 call sites through this helper sent no token of their own and relied
+ * solely on CsrfProvider's global `fetch` monkey-patch
+ * (components/shared/csrf-provider.tsx): any request issued before that
+ * provider's effect ran (child effects fire first) or after it restored the
+ * original fetch went out token-less and was refused by the proxy. The
+ * provider patch stays as the safety net for raw-`fetch` callers (and for
+ * its refresh-and-retry when the cookie is missing); it respects a header
+ * already set here. Caller-supplied `X-CSRF-Token` always wins.
+ */
+function withCsrfHeader(url: string, init: RequestInit): RequestInit {
+  const method = (init.method ?? 'GET').toUpperCase();
+  if (!method || method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return init;
+  if (typeof window === 'undefined') return init;
+  try {
+    const parsed = new URL(url, window.location.origin);
+    if (parsed.origin !== window.location.origin || !parsed.pathname.startsWith('/api/')) return init;
+  } catch {
+    return init;
+  }
+  const headers = new Headers(init.headers);
+  if (headers.has('X-CSRF-Token')) return init;
+  const token = getCsrfToken();
+  if (!token) return init;
+  headers.set('X-CSRF-Token', token);
+  return { ...init, headers };
+}
 
 /** Extract a human-readable error message from a JSON error body, if any. */
 function messageFromBody(body: unknown): string | null {
@@ -60,7 +91,7 @@ export async function fetchJsonSafe<T = unknown>(
 ): Promise<FetchJsonResult<T>> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    res = await fetch(url, withCsrfHeader(url, init)); // #4492
   } catch (err) {
     if (isAbortError(err)) return { status: 'aborted' };
     return { status: 'error', statusCode: null, message: 'Network error — the request could not be completed.' };
