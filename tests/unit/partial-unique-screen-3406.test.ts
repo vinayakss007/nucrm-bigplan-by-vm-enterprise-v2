@@ -307,9 +307,10 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // no tables or indexes, so only the migration count moves) made it 152;
     // #2597 A3's 0150 (pending_data on approval_requests, no new table/index)
     // makes it 153; #4266's 0151 (FK-support indexes, no table/index parity change to partial-unique)
-    // makes it 154; #4430's 0152 (tenant update scope) makes it 155.
+    // makes it 154; #4430's 0152 (tenant update scope) makes it 155;
+    // #4498's 0153 (credential digest backfill, no table/index change) makes it 156.
     expect(report.totals).toEqual({
-      migrations: 155,
+      migrations: 156,
       softTables: 205,
       uniqueOnSoft: 60,
       partial: 35,

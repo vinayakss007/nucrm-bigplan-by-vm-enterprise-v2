@@ -41,7 +41,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Pool } from 'pg';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as appSchema from '../../drizzle/schema';
@@ -303,8 +303,8 @@ d('GET /api/auth/oauth/authorize sends a code only to a registered redirect URI'
 
     const after = await storedCodes();
     expect(after).toHaveLength(before.length + 1);
-    const row = after.find((r) => r.code === issued);
-    expect(row, 'the code in the redirect must be the code the database holds').toBeTruthy();
+    const row = after.find((r) => r.code === createHash('sha256').update(issued ?? '').digest('hex'));
+    expect(row, 'the digest of the redirect code must be the code the database holds (#4498)').toBeTruthy();
     expect(row?.userId).toBe(USER_A);
     expect(row?.clientId).toBe(CLIENT_A);
     expect(row?.redirectUri).toBe(REGISTERED);
