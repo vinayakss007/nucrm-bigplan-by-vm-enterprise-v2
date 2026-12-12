@@ -244,10 +244,10 @@ export default function TenantBackupSettingsPage() {
 
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
+              <label htmlFor="bk-endpoint-url" className="block text-xs font-medium text-muted-foreground mb-1">
                 Endpoint URL
               </label>
-              <input
+              <input id="bk-endpoint-url"
                 value={config.endpoint_url}
                 onChange={e => setConfig(f => ({ ...f, endpoint_url: e.target.value }))}
                 className={inp}
@@ -260,10 +260,10 @@ export default function TenantBackupSettingsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
+                <label htmlFor="bk-bucket-name" className="block text-xs font-medium text-muted-foreground mb-1">
                   Bucket Name
                 </label>
-                <input
+                <input id="bk-bucket-name"
                   value={config.bucket}
                   onChange={e => setConfig(f => ({ ...f, bucket: e.target.value }))}
                   className={inp}
@@ -272,10 +272,10 @@ export default function TenantBackupSettingsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
+                <label htmlFor="bk-region" className="block text-xs font-medium text-muted-foreground mb-1">
                   Region
                 </label>
-                <input
+                <input id="bk-region"
                   value={config.region}
                   onChange={e => setConfig(f => ({ ...f, region: e.target.value }))}
                   className={inp}
@@ -286,11 +286,11 @@ export default function TenantBackupSettingsPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
+                <label htmlFor="bk-access-key-id" className="block text-xs font-medium text-muted-foreground mb-1">
                   Access Key ID
                 </label>
                 <div className="relative">
-                  <input
+                  <input id="bk-access-key-id"
                     type={showAccessKey ? 'text' : 'password'}
                     value={config.access_key}
                     onChange={e => setConfig(f => ({ ...f, access_key: e.target.value }))}
@@ -308,11 +308,11 @@ export default function TenantBackupSettingsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
+                <label htmlFor="bk-secret-access-key" className="block text-xs font-medium text-muted-foreground mb-1">
                   Secret Access Key
                 </label>
                 <div className="relative">
-                  <input
+                  <input id="bk-secret-access-key"
                     type={showSecret ? 'text' : 'password'}
                     value={config.secret_key}
                     onChange={e => setConfig(f => ({ ...f, secret_key: e.target.value }))}
@@ -334,10 +334,10 @@ export default function TenantBackupSettingsPage() {
 
           {/* Default backup type */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <span id="bk-backup-type-label" className="block text-xs font-medium text-muted-foreground mb-1.5">
               Default Backup Type
-            </label>
-            <div className="flex rounded-lg border border-border overflow-hidden">
+            </span>
+            <div className="flex rounded-lg border border-border overflow-hidden" role="group" aria-labelledby="bk-backup-type-label">
               {(['full', 'schema'] as const).map(t => (
                 <button
                   key={t}
@@ -358,10 +358,10 @@ export default function TenantBackupSettingsPage() {
 
           {/* Schedule */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label htmlFor="bk-backup-schedule-cron" className="block text-xs font-medium text-muted-foreground mb-1.5">
               Backup Schedule (Cron)
             </label>
-            <select
+            <select id="bk-backup-schedule-cron"
               value={config.schedule}
               onChange={e => setConfig(f => ({ ...f, schedule: e.target.value }))}
               className={inp}
@@ -377,10 +377,10 @@ export default function TenantBackupSettingsPage() {
 
           {/* Retention days */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+            <label htmlFor="bk-retention-period" className="block text-xs font-medium text-muted-foreground mb-1.5">
               Retention Period
             </label>
-            <select
+            <select id="bk-retention-period"
               value={config.retention_days}
               onChange={e => setConfig(f => ({ ...f, retention_days: parseInt(e.target.value) }))}
               className={inp}

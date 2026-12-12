@@ -155,7 +155,7 @@ export default function SuperAdminSettingsPage() {
   // #1095: secret fields are write-only — bound to `secrets` (never `s`), blank
   // by default. Typing a value stages it for save; leaving blank keeps the
   // current env-configured value. Non-secret keys keep the old `s`-bound behavior.
-  const PwdInp = ({k,placeholder}:{k:string;placeholder:string}) => {
+  const PwdInp = ({k,placeholder,id}:{k:string;placeholder:string;id?:string}) => {
     const secret = isSecretKey(k);
     const value = secret ? (secrets[k] ?? '') : (s[k] || '');
     const onChange = secret
@@ -164,6 +164,7 @@ export default function SuperAdminSettingsPage() {
     return (
       <div className="relative">
         <input
+          id={id}
           type={showKeys[k]?'text':'password'}
           value={value}
           onChange={onChange}
@@ -215,11 +216,11 @@ export default function SuperAdminSettingsPage() {
         {/* General */}
         <Sec icon={Globe} title="General" desc="Platform identity and public-facing settings">
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={lbl}>Platform Name</label><input value={s['platform_name']||''} onChange={set('platform_name')} className={inp} placeholder="NuCRM"/></div>
-            <div><label className={lbl}>Support Email</label><input type="email" value={s['support_email']||''} onChange={set('support_email')} className={inp} placeholder="support@yourcrm.com"/></div>
-            <div className="col-span-2"><label className={lbl}>App URL <span className="text-white/20">(used in emails)</span></label><input value={s['app_url']||''} onChange={set('app_url')} className={inp} placeholder="https://app.yourcrm.com"/></div>
-            <div><label className={lbl}>Default Timezone</label>
-              <select value={s['default_timezone']||'UTC'} onChange={set('default_timezone')} className={inp}>
+            <div><label htmlFor="sa-platform-name" className={lbl}>Platform Name</label><input id="sa-platform-name" value={s['platform_name']||''} onChange={set('platform_name')} className={inp} placeholder="NuCRM"/></div>
+            <div><label htmlFor="sa-support-email" className={lbl}>Support Email</label><input id="sa-support-email" type="email" value={s['support_email']||''} onChange={set('support_email')} className={inp} placeholder="support@yourcrm.com"/></div>
+            <div className="col-span-2"><label htmlFor="sa-app-url-used-in-emails" className={lbl}>App URL <span className="text-white/20">(used in emails)</span></label><input id="sa-app-url-used-in-emails" value={s['app_url']||''} onChange={set('app_url')} className={inp} placeholder="https://app.yourcrm.com"/></div>
+            <div><label htmlFor="sa-default-timezone" className={lbl}>Default Timezone</label>
+              <select id="sa-default-timezone" value={s['default_timezone']||'UTC'} onChange={set('default_timezone')} className={inp}>
                 {TIMEZONES.map(t=><option key={t} value={t} className="bg-slate-900">{t}</option>)}
               </select>
             </div>
@@ -232,28 +233,28 @@ export default function SuperAdminSettingsPage() {
           <Tog k="require_email_verify" label="Require Email Verification" desc="Users must verify before accessing the app"/>
           <Tog k="maintenance_mode" label="Maintenance Mode" desc="Shows maintenance page to all non-super-admin users"/>
           <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/5">
-            <div><label className={lbl}>Session Duration (days)</label><input type="number" value={s['session_duration_days']||'30'} onChange={set('session_duration_days')} min="1" max="365" className={inp}/></div>
-            <div><label className={lbl}>Max Sessions per User</label><input type="number" value={s['max_sessions_per_user']||'10'} onChange={set('max_sessions_per_user')} min="1" max="100" className={inp}/></div>
+            <div><label htmlFor="sa-session-duration-days" className={lbl}>Session Duration (days)</label><input id="sa-session-duration-days" type="number" value={s['session_duration_days']||'30'} onChange={set('session_duration_days')} min="1" max="365" className={inp}/></div>
+            <div><label htmlFor="sa-max-sessions-per-user" className={lbl}>Max Sessions per User</label><input id="sa-max-sessions-per-user" type="number" value={s['max_sessions_per_user']||'10'} onChange={set('max_sessions_per_user')} min="1" max="100" className={inp}/></div>
           </div>
         </Sec>
 
         {/* Billing */}
         <Sec icon={CreditCard} title="Billing & Plans" desc="Defaults for new signups and trial settings" badge="Affects new accounts">
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={lbl}>Default Plan</label>
-              <select value={s['default_plan']||'free'} onChange={set('default_plan')} className={inp}>
+            <div><label htmlFor="sa-default-plan" className={lbl}>Default Plan</label>
+              <select id="sa-default-plan" value={s['default_plan']||'free'} onChange={set('default_plan')} className={inp}>
                 {PLANS.map(p=><option key={p} value={p} className="bg-slate-900 capitalize">{p}</option>)}
               </select>
             </div>
-            <div><label className={lbl}>Free Trial Duration (days)</label><input type="number" value={s['default_trial_days']||'14'} onChange={set('default_trial_days')} min="0" max="365" className={inp}/></div>
-            <div><label className={lbl}>Max Free Tier Tenants (0=unlimited)</label><input type="number" value={s['max_free_tenants']||'1000'} onChange={set('max_free_tenants')} min="0" className={inp}/></div>
+            <div><label htmlFor="sa-free-trial-duration-days" className={lbl}>Free Trial Duration (days)</label><input id="sa-free-trial-duration-days" type="number" value={s['default_trial_days']||'14'} onChange={set('default_trial_days')} min="0" max="365" className={inp}/></div>
+            <div><label htmlFor="sa-max-free-tier-tenants-0-unlimited" className={lbl}>Max Free Tier Tenants (0=unlimited)</label><input id="sa-max-free-tier-tenants-0-unlimited" type="number" value={s['max_free_tenants']||'1000'} onChange={set('max_free_tenants')} min="0" className={inp}/></div>
           </div>
           <div className="pt-3 border-t border-white/5">
             <p className="text-xs font-semibold text-white/50 uppercase tracking-wide mb-3">Stripe Integration</p>
             <div className="space-y-2">
-              <div><label className={lbl}>Stripe Publishable Key</label><input value={s['stripe_publishable_key']||''} onChange={set('stripe_publishable_key')} className={inp} placeholder="pk_live_..."/></div>
-              <div><label className={lbl}>Stripe Secret Key</label><PwdInp k="stripe_secret_key" placeholder="sk_live_..."/></div>
-              <div><label className={lbl}>Stripe Webhook Secret</label><PwdInp k="stripe_webhook_secret" placeholder="whsec_..."/></div>
+              <div><label htmlFor="sa-stripe-publishable-key" className={lbl}>Stripe Publishable Key</label><input id="sa-stripe-publishable-key" value={s['stripe_publishable_key']||''} onChange={set('stripe_publishable_key')} className={inp} placeholder="pk_live_..."/></div>
+              <div><label htmlFor="sa-stripe-secret-key" className={lbl}>Stripe Secret Key</label><PwdInp id="sa-stripe-secret-key" k="stripe_secret_key" placeholder="sk_live_..."/></div>
+              <div><label htmlFor="sa-stripe-webhook-secret" className={lbl}>Stripe Webhook Secret</label><PwdInp id="sa-stripe-webhook-secret" k="stripe_webhook_secret" placeholder="whsec_..."/></div>
             </div>
             <div className="mt-2 p-2 rounded-lg bg-white/5 flex items-center gap-2">
               <Info className="w-3.5 h-3.5 text-blue-400 shrink-0"/>
@@ -266,13 +267,13 @@ export default function SuperAdminSettingsPage() {
         <Sec icon={Mail} title="Email Configuration" desc="Email provider for system notifications, invites, and reminders">
           <p className="text-xs text-white/40 bg-white/5 rounded-lg p-3">Configure via environment variables for security. Use test button to verify.</p>
           <div className="space-y-3">
-            <div><label className={lbl}>Resend API Key <span className="text-white/20">(preferred)</span></label><PwdInp k="resend_api_key" placeholder="re_..."/></div>
+            <div><label htmlFor="sa-resend-api-key-preferred" className={lbl}>Resend API Key <span className="text-white/20">(preferred)</span></label><PwdInp id="sa-resend-api-key-preferred" k="resend_api_key" placeholder="re_..."/></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={lbl}>SMTP Host <span className="text-white/20">(fallback)</span></label><input value={s['smtp_host']||''} onChange={set('smtp_host')} className={inp} placeholder="smtp.gmail.com"/></div>
-              <div><label className={lbl}>SMTP Port</label><input value={s['smtp_port']||'587'} onChange={set('smtp_port')} className={inp}/></div>
-              <div><label className={lbl}>SMTP Username</label><input value={s['smtp_user']||''} onChange={set('smtp_user')} className={inp} placeholder="user@gmail.com"/></div>
-              <div><label className={lbl}>SMTP Password</label><PwdInp k="smtp_pass" placeholder="App password..."/></div>
-              <div className="col-span-2"><label className={lbl}>From Address</label><input value={s['smtp_from']||''} onChange={set('smtp_from')} className={inp} placeholder="NuCRM <noreply@yourcrm.com>"/></div>
+              <div><label htmlFor="sa-smtp-host-fallback" className={lbl}>SMTP Host <span className="text-white/20">(fallback)</span></label><input id="sa-smtp-host-fallback" value={s['smtp_host']||''} onChange={set('smtp_host')} className={inp} placeholder="smtp.gmail.com"/></div>
+              <div><label htmlFor="sa-smtp-port" className={lbl}>SMTP Port</label><input id="sa-smtp-port" value={s['smtp_port']||'587'} onChange={set('smtp_port')} className={inp}/></div>
+              <div><label htmlFor="sa-smtp-username" className={lbl}>SMTP Username</label><input id="sa-smtp-username" value={s['smtp_user']||''} onChange={set('smtp_user')} className={inp} placeholder="user@gmail.com"/></div>
+              <div><label htmlFor="sa-smtp-password" className={lbl}>SMTP Password</label><PwdInp id="sa-smtp-password" k="smtp_pass" placeholder="App password..."/></div>
+              <div className="col-span-2"><label htmlFor="sa-from-address" className={lbl}>From Address</label><input id="sa-from-address" value={s['smtp_from']||''} onChange={set('smtp_from')} className={inp} placeholder="NuCRM <noreply@yourcrm.com>"/></div>
             </div>
           </div>
           <div className="flex items-center gap-2 pt-2 border-t border-white/5">
@@ -289,15 +290,15 @@ export default function SuperAdminSettingsPage() {
           <Tog k="contact_score_enabled" label="Contact Scoring" desc="Automatically score contacts based on activity"/>
           <Tog k="ai_features_enabled" label="AI Features" desc="Enable AI-powered suggestions (requires Anthropic API key)"/>
           {bool('ai_features_enabled')&&(
-            <div><label className={lbl}>Anthropic API Key</label><PwdInp k="anthropic_api_key" placeholder="sk-ant-..."/></div>
+            <div><label htmlFor="sa-anthropic-api-key" className={lbl}>Anthropic API Key</label><PwdInp id="sa-anthropic-api-key" k="anthropic_api_key" placeholder="sk-ant-..."/></div>
           )}
         </Sec>
 
         {/* Backups */}
         <Sec icon={Database} title="Backup Configuration" desc="Automated backup settings">
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={lbl}>Retention (days)</label><input type="number" value={s['backup_retention_days']||'30'} onChange={set('backup_retention_days')} min="1" max="365" className={inp}/></div>
-            <div><label className={lbl}>S3/R2 Bucket Name</label><input value={s['backup_bucket']||''} onChange={set('backup_bucket')} className={inp} placeholder="my-crm-backups"/></div>
+            <div><label htmlFor="sa-retention-days" className={lbl}>Retention (days)</label><input id="sa-retention-days" type="number" value={s['backup_retention_days']||'30'} onChange={set('backup_retention_days')} min="1" max="365" className={inp}/></div>
+            <div><label htmlFor="sa-s3-r2-bucket-name" className={lbl}>S3/R2 Bucket Name</label><input id="sa-s3-r2-bucket-name" value={s['backup_bucket']||''} onChange={set('backup_bucket')} className={inp} placeholder="my-crm-backups"/></div>
           </div>
         </Sec>
 
@@ -306,20 +307,20 @@ export default function SuperAdminSettingsPage() {
           <Tog k="github_issues_auto_report" label="Auto-File Runtime Errors to GitHub" desc="Automatically open deduplicated GitHub issues when server errors occur"/>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={lbl}>Target Repository (owner/repo)</label>
-              <input value={s['github_issues_repo']||''} onChange={set('github_issues_repo')} className={inp} placeholder="owner/repo"/>
+              <label htmlFor="sa-target-repository-owner-repo" className={lbl}>Target Repository (owner/repo)</label>
+              <input id="sa-target-repository-owner-repo" value={s['github_issues_repo']||''} onChange={set('github_issues_repo')} className={inp} placeholder="owner/repo"/>
             </div>
             <div>
-              <label className={lbl}>Minimum Severity for Auto-Filing</label>
-              <select value={s['github_issues_min_level']||'error'} onChange={set('github_issues_min_level')} className={inp}>
+              <label htmlFor="sa-minimum-severity-for-auto-filing" className={lbl}>Minimum Severity for Auto-Filing</label>
+              <select id="sa-minimum-severity-for-auto-filing" value={s['github_issues_min_level']||'error'} onChange={set('github_issues_min_level')} className={inp}>
                 <option value="warning" className="bg-slate-900">Warning &amp; above</option>
                 <option value="error" className="bg-slate-900">Error &amp; Fatal (recommended)</option>
                 <option value="fatal" className="bg-slate-900">Fatal only</option>
               </select>
             </div>
             <div className="col-span-2">
-              <label className={lbl}>GitHub Token <span className="text-white/20">(GITHUB_ISSUES_TOKEN env var)</span></label>
-              <PwdInp k="github_issues_token" placeholder="ghp_..."/>
+              <label htmlFor="sa-github-token-github-issues-token-env-var" className={lbl}>GitHub Token <span className="text-white/20">(GITHUB_ISSUES_TOKEN env var)</span></label>
+              <PwdInp id="sa-github-token-github-issues-token-env-var" k="github_issues_token" placeholder="ghp_..."/>
             </div>
           </div>
         </Sec>
