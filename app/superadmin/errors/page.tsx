@@ -229,7 +229,9 @@ export default function ErrorsPage() {
                           {resolving===e.id?'...':'Resolve'}
                         </button>
                       )}
-                      {isExpanded ? <ChevronDown className="w-4 h-4 text-muted-foreground/40"/> : <ChevronRight className="w-4 h-4 text-muted-foreground/40"/>}
+                      <button type="button" aria-expanded={isExpanded} aria-label={`Toggle error details: ${e.message}`} onClick={(ev)=>{ev.stopPropagation();setExpanded(isExpanded?null:e.id);}} className="shrink-0 p-1 -m-1 rounded text-muted-foreground/40 hover:text-foreground">
+                        {isExpanded ? <ChevronDown className="w-4 h-4"/> : <ChevronRight className="w-4 h-4"/>}
+                      </button>
                     </div>
                   </div>
                   {isExpanded && (
