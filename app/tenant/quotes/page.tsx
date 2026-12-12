@@ -12,7 +12,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Plus, Search, FileText, X, Send, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { quotePayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -298,7 +298,7 @@ function QuotesPageInner() {
                     <td className="px-4 py-3 text-xs">{getContactName(quote.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{quote.title}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(quote.totalAmount || '0').toFixed(2)}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{quote.expiresAt ? new Date(quote.expiresAt).toLocaleDateString() : '-'}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{quote.expiresAt ? formatDate(quote.expiresAt) : '-'}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[quote.status] || 'bg-muted text-muted-foreground'}`}>{quote.status}</span>
                     </td>

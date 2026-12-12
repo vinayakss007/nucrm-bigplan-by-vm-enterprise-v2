@@ -11,7 +11,7 @@ import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams } from 'next/navigation';
 import { Plus, Search, Package, X, FileText, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { orderPayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
@@ -289,7 +289,7 @@ function OrdersPageInner() {
                     <td className="px-4 py-3 font-mono text-xs">{order.orderNumber}</td>
                     <td className="px-4 py-3 text-xs">{getContactName(order.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{order.title || '-'}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{new Date(order.orderDate).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(order.orderDate)}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(order.totalAmount).toFixed(2)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[order.status] || 'bg-muted text-muted-foreground'}`}>

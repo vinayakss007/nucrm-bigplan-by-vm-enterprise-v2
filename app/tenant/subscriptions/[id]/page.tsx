@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { ArrowLeft, Edit2, Save, X, Calendar, DollarSign, CreditCard, RefreshCw, Pause, Play } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 interface Subscription {
@@ -310,11 +310,11 @@ export default function SubscriptionDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Start Date</p>
-              <p className="text-sm font-medium">{new Date(subscription.startDate).toLocaleDateString()}</p>
+              <p className="text-sm font-medium">{formatDate(subscription.startDate)}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Period End</p>
-              <p className="text-sm font-medium">{subscription.currentPeriodEnd ? new Date(subscription.currentPeriodEnd).toLocaleDateString() : '-'}</p>
+              <p className="text-sm font-medium">{subscription.currentPeriodEnd ? formatDate(subscription.currentPeriodEnd) : '-'}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Currency</p>
@@ -326,18 +326,18 @@ export default function SubscriptionDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Created</p>
-              <p className="text-sm font-medium">{new Date(subscription.createdAt).toLocaleDateString()}</p>
+              <p className="text-sm font-medium">{formatDate(subscription.createdAt)}</p>
             </div>
             {subscription.trialEndDate && (
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Trial Ends</p>
-                <p className="text-sm font-medium">{new Date(subscription.trialEndDate).toLocaleDateString()}</p>
+                <p className="text-sm font-medium">{formatDate(subscription.trialEndDate)}</p>
               </div>
             )}
             {subscription.cancelledAt && (
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Cancelled At</p>
-                <p className="text-sm font-medium text-red-600">{new Date(subscription.cancelledAt).toLocaleDateString()}</p>
+                <p className="text-sm font-medium text-red-600">{formatDate(subscription.cancelledAt)}</p>
               </div>
             )}
           </div>
