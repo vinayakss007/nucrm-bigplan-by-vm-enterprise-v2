@@ -16,6 +16,7 @@ import { cn, apiFetch } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { invoicePayload } from '@/lib/billing/create-payloads';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Invoice {
@@ -335,13 +336,11 @@ function InvoicesPageInner() {
         </div>
       )}
 
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-scale-in">
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-base sm:text-lg font-semibold">Create Invoice</h2>
-              <button type="button" onClick={() => setShowModal(false)} aria-label="Close create invoice dialog" className="p-1 hover:bg-accent rounded"><X className="w-5 h-5" /></button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) setShowModal(false); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="p-4 border-b">
+              <DialogTitle className="text-base sm:text-lg">Create Invoice</DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -433,9 +432,8 @@ function InvoicesPageInner() {
                 <button type="submit" disabled={createInvoice.isPending} className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed">{createInvoice.isPending ? 'Creating…' : 'Create Invoice'}</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

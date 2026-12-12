@@ -14,7 +14,6 @@ import {
   Trash2,
   Edit2,
   Settings,
-  X,
   Check,
   Eye,
   Loader2,
@@ -27,6 +26,7 @@ import {
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -378,18 +378,14 @@ export default function TenantCustomFields() {
       )}
 
       {/* ── Preview Modal ─────────────────────────────────────────────────── */}
-      {showPreview && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-h-[80vh] overflow-auto space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+      <Dialog open={showPreview} onOpenChange={(open) => { if (!open) setShowPreview(false); }}>
+        <DialogContent className="bg-gray-900 border-gray-700 max-h-[80vh] overflow-y-auto p-6 gap-0">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-white flex items-center gap-2">
                 <Eye className="w-5 h-5 text-cyan-400" />
                 How Custom Fields Work
-              </h3>
-              <button onClick={() => setShowPreview(false)} className="p-1 hover:bg-gray-800 rounded">
-                <X className="w-5 h-5 text-gray-400" />
-              </button>
-            </div>
+              </DialogTitle>
+            </DialogHeader>
 
             <div className="space-y-4 text-sm text-gray-300">
               <div className="bg-gray-800 rounded-lg p-4 space-y-2">
@@ -437,9 +433,8 @@ export default function TenantCustomFields() {
                 </p>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -507,16 +502,13 @@ function FieldFormModal({ mode, field, fieldTypes, onClose, onSubmit }: {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-w-lg space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-white">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="bg-gray-900 border-gray-700 max-w-lg p-6 gap-0">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-semibold text-white">
             {mode === 'add' ? 'Add Custom Field' : 'Edit Custom Field'}
-          </h3>
-          <button onClick={onClose} className="p-1 hover:bg-gray-800 rounded">
-            <X className="w-5 h-5 text-gray-400" />
-          </button>
-        </div>
+          </DialogTitle>
+        </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -650,7 +642,7 @@ function FieldFormModal({ mode, field, fieldTypes, onClose, onSubmit }: {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

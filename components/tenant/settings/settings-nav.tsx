@@ -11,6 +11,7 @@ import { ExternalLink, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SCOPES, visibleForRole } from './settings-config';
 import { useSettingsIdentity } from './settings-identity';
+import { clientLogWarn } from '@/lib/client-logger';
 
 /**
  * Desktop side-rail. Hidden below `lg` — mobile uses <SettingsMobilePicker />.
@@ -25,7 +26,7 @@ export default function SettingsNav() {
     try {
       const q = sessionStorage.getItem('nucrm.settings.query');
       if (q) setQuery(q);
-    } catch (e) { console.error('[settings-nav] sessionStorage read failed:', e); }
+    } catch (e) { clientLogWarn('settings-nav:session-storage', 'sessionStorage read failed', e); } // #4495: benign fallback, was bare console.error
   }, []);
 
   useEffect(() => {

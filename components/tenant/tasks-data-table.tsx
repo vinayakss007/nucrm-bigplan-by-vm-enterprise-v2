@@ -6,6 +6,7 @@
 "use client"
 
 import { useState, useCallback, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
 import { useOpenCreateParam } from '@/hooks/use-open-create-param'
 import { useEntityBulkOptions } from '@/hooks/use-entity-bulk-options'
 import { Plus, MoreHorizontal, Edit, Trash2, CheckCircle, AlertTriangle, Columns, UserPlus, Flag, Calendar as CalendarIcon, RotateCcw, Archive } from 'lucide-react'
@@ -61,6 +62,7 @@ interface Props {
 }
 
 export default function TasksDataTable({ initialTasks, contacts, deals, teamMembers, permissions }: Props) {
+  const router = useRouter()
   const [tasks, setTasks] = useState(initialTasks)
   const [total, setTotal] = useState(initialTasks.length)
   const [loading, setLoading] = useState(false)
@@ -182,7 +184,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
         <Checkbox
           checked={row.original.completed}
           onCheckedChange={(value) => toggleTaskComplete(row.original.id, value === true)}
-          aria-label="Toggle complete"
+          aria-label={row.original.completed ? `Mark incomplete: ${row.original.title}` : `Mark complete: ${row.original.title}`}
         />
       ),
       enableSorting: false,
@@ -192,7 +194,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
       accessorKey: 'title',
       header: ({ column }) => createSortableHeader('Title', 'title').header({ column }),
       cell: ({ row }) => (
-        <Link href={`/tenant/tasks/${row.original.id}`} className={cn('font-medium truncate max-w-[200px] block hover:text-violet-600 transition-colors', row.original.completed && 'line-through text-muted-foreground')}>
+        <Link href={`/tenant/tasks/${row.original.id}`} aria-label={`View task ${row.original.title}`} className={cn('font-medium truncate max-w-[200px] block hover:text-violet-600 transition-colors', row.original.completed && 'line-through text-muted-foreground')}>
           {row.original.title}
         </Link>
       ),
@@ -258,7 +260,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="min-h-11 min-w-11 p-0">
+              <Button variant="ghost" className="min-h-11 min-w-11 p-0" aria-label={`Actions for ${task.title}`}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -562,6 +564,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
         onSelectAllMatching={setSelectAllMatching}
         searchPlaceholder="Search tasks by title, contact, or deal..."
         manualPagination
+        onRowClick={(task) => router.push(`/tenant/tasks/${task.id}`)}
         pageIndex={pagination.pageIndex}
         onPaginationChange={handlePaginationChange}
         emptyState={{

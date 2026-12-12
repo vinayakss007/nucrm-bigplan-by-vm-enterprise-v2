@@ -14,6 +14,7 @@ import { NO_USER_SENTINEL, withTenantContext, type RlsTransaction } from '@/lib/
 import { createNotification, type NotificationType } from '@/lib/notifications';
 import { registerProcessErrorHandlers } from '@/lib/process-errors';
 import { redactEmail, redactPhone, redactUrl } from '@/lib/logger/pii';
+import { logger } from '@/lib/logger';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { logError } from '@/lib/errors-server';
 import { materializeFileSecrets } from '@/lib/secrets-file';
@@ -51,11 +52,11 @@ function createRedisConnection(): IORedis {
     maxRetriesPerRequest: null,
     retryStrategy: (times) => {
       if (times > 20) {
-        console.error(`[Worker] Redis connection failed after ${times} retries. Exiting.`);
+        logger.error(`[Worker] Redis connection failed after ${times} retries. Exiting.`);
         process.exit(1);
       }
       const delay = Math.min(times * 500, 30_000);
-      console.warn(`[Worker] Redis retry #${times} in ${delay}ms...`);
+      logger.warn(`[Worker] Redis retry #${times} in ${delay}ms...`);
       return delay;
     },
     reconnectOnError: (err) => {
@@ -65,15 +66,15 @@ function createRedisConnection(): IORedis {
   });
 
   conn.on('error', (err) => {
-    console.error('[Worker] Redis connection error:', err.message);
+    logger.error('[Worker] Redis connection error:', { error: err.message });
   });
 
   conn.on('connect', () => {
-    console.log('[Worker] Redis connected successfully');
+    logger.info('[Worker] Redis connected successfully');
   });
 
   conn.on('reconnecting', () => {
-    console.warn('[Worker] Redis reconnecting...');
+    logger.warn('[Worker] Redis reconnecting...');
   });
 
   redisConnections.push(conn);
@@ -104,8 +105,8 @@ async function postToTenantUrl(url: string, init: RequestInit): Promise<Response
 // Separate non-blocking connection for the health-check heartbeat writes
 const heartbeatConnection = createRedisConnection();
 
-console.log('[Worker] Background worker starting...');
-console.log('[Worker] Redis URL:', REDIS_URL.replace(/\/\/.*:.*@/, '//*****@'));
+logger.info('[Worker] Background worker starting...');
+logger.info('[Worker] Redis URL:', { url: REDIS_URL.replace(/\/\/.*:.*@/, '//*****@') });
 
 const startTime = Date.now();
 // Email queue worker
@@ -115,7 +116,7 @@ const emailWorker = new Worker(
     const { to, subject, body, html, tenantId: _tenantId } = job.data;
     // Redact PII in logs
     const maskedEmail = redactEmail(to);
-    console.log(`[Email Worker] Processing job: ${job.id} - Sending email to ${maskedEmail}`);
+    logger.info(`[Email Worker] Processing job: ${job.id} - Sending email to ${maskedEmail}`);
     
     try {
       const { sendEmail } = await import('@/lib/email/service');
@@ -130,17 +131,17 @@ const emailWorker = new Worker(
       // instead of throwing, so the old code marked rejected mail as sent.
       // Throwing hands the job back to BullMQ for its retry schedule.
       if (!result.success) {
-        console.error(`[Email Worker] Rejected for ${maskedEmail}: ${result.error ?? 'unknown provider error'}`);
+        logger.error(`[Email Worker] Rejected for ${maskedEmail}: ${result.error ?? 'unknown provider error'}`);
         throw new Error(result.error ?? 'Email rejected by provider');
       }
 
-      console.log(`[Email Worker] Email sent successfully to ${maskedEmail}`);
+      logger.info(`[Email Worker] Email sent successfully to ${maskedEmail}`);
       // #1288: the job return value is persisted in Redis (BullMQ completed
       // set). Never store the raw recipient address there — return the masked
       // form so PII does not sit in Redis.
       return { sent: true, to: maskedEmail, messageId: result?.messageId };
     } catch (error) {
-      console.error(`[Email Worker] Failed to send email to ${maskedEmail}:`, errorText(error));
+      logger.error(`[Email Worker] Failed to send email to ${maskedEmail}:`, { error: errorText(error) });
       throw error;
     }
   },
@@ -152,7 +153,7 @@ const notificationWorker = new Worker(
   'send-notification',
   async (job) => {
     const { userId, tenantId, title, message, type, data } = job.data;
-    console.log(`[Notification Worker] Processing job: ${job.id} - Sending notification to user ${userId}`);
+    logger.info(`[Notification Worker] Processing job: ${job.id} - Sending notification to user ${userId}`);
     
     try {
       // #3290: this used to be an insert into `notifications` on the pool, whose connections
@@ -179,10 +180,10 @@ const notificationWorker = new Worker(
         throw new Error(`[Notification Worker] notification for user ${userId} was not persisted (tenant ${tenantId})`);
       }
 
-      console.log(`[Notification Worker] Notification sent to user ${userId}`);
+      logger.info(`[Notification Worker] Notification sent to user ${userId}`);
       return { sent: true, userId };
     } catch (error) {
-      console.error(`[Notification Worker] Failed to send notification:`, errorText(error));
+      logger.error(`[Notification Worker] Failed to send notification:`, { error: errorText(error) });
       throw error;
     }
   },
@@ -199,7 +200,7 @@ const bulkEmailWorker = new Worker(
     const { subject, body, tenantId: _tenantId } = job.data;
     type BulkEmailRecipient = { email: string; first_name?: string; last_name?: string };
     const recipients = (job.data.recipients ?? []) as BulkEmailRecipient[];
-    console.log(`[Bulk Email Worker] Processing job: ${job.id} - Sending to ${recipients.length} recipients`);
+    logger.info(`[Bulk Email Worker] Processing job: ${job.id} - Sending to ${recipients.length} recipients`);
     
     // #1292/#1288: the per-recipient result is returned from the processor and
     // persisted in the BullMQ completed set (Redis). Store the masked email so
@@ -239,13 +240,13 @@ const bulkEmailWorker = new Worker(
         if (result.status === 'fulfilled') {
           results.push(result.value);
         } else {
-          console.error(`[Bulk Email Worker] Failed for ${redactEmail(recipient.email)}:`, result.reason?.message);
+          logger.error(`[Bulk Email Worker] Failed for ${redactEmail(recipient.email)}:`, { error: result.reason?.message });
           results.push({ email: redactEmail(recipient.email), success: false, error: result.reason?.message });
         }
       }
     }
     
-    console.log(`[Bulk Email Worker] Completed: ${results.filter(r => r.success).length}/${results.length} sent`);
+    logger.info(`[Bulk Email Worker] Completed: ${results.filter(r => r.success).length}/${results.length} sent`);
     return { total: recipients.length, success: results.filter(r => r.success).length, results };
   },
   { connection: createRedisConnection(), concurrency: 3, ...JOB_RETENTION }
@@ -256,7 +257,7 @@ const automationWorker = new Worker(
   'run-automation',
   async (job) => {
     const { automationId, contactId, dealId, tenantId, userId, triggerData, eventType } = job.data;
-    console.log(`[Automation Worker] Processing job: ${job.id} - Automation ${automationId}`);
+    logger.info(`[Automation Worker] Processing job: ${job.id} - Automation ${automationId}`);
     
     try {
       const { evaluateAutomations } = await import('@/lib/automation/engine');
@@ -271,10 +272,10 @@ const automationWorker = new Worker(
         dealId: dealId || undefined,
       });
       
-      console.log(`[Automation Worker] Automation ${automationId} completed successfully`);
+      logger.info(`[Automation Worker] Automation ${automationId} completed successfully`);
       return { success: true, automationId };
     } catch (error) {
-      console.error(`[Automation Worker] Failed:`, errorText(error));
+      logger.error(`[Automation Worker] Failed:`, { error: errorText(error) });
       throw error;
     }
   },
@@ -286,7 +287,7 @@ const leadWarmingWorker = new Worker(
   'send-lead-warming',
   async (job) => {
     const { type, tenantId, campaignId, contactId, phone, message, templateName, eventName } = job.data;
-    console.log(`[Lead Warming Worker] Processing job: ${job.id} - ${type} for ${contactId}`);
+    logger.info(`[Lead Warming Worker] Processing job: ${job.id} - ${type} for ${contactId}`);
 
     try {
       if (type === 'whatsapp') {
@@ -334,7 +335,7 @@ const leadWarmingWorker = new Worker(
             .limit(1));
 
         if (!integration) {
-          console.warn(`[Lead Warming] No WhatsApp integration for tenant ${tenantId}`);
+          logger.warn(`[Lead Warming] No WhatsApp integration for tenant ${tenantId}`);
           // Update message status
           await markFailed('WhatsApp not configured', 'queued');
           return { sent: false, error: 'WhatsApp not configured' };
@@ -406,7 +407,7 @@ const leadWarmingWorker = new Worker(
               `contact ${contactId} in tenant ${tenantId}`
             );
           }
-          console.log(`[Lead Warming] WhatsApp message already ${row.status} — skipping duplicate send`);
+          logger.info(`[Lead Warming] WhatsApp message already ${row.status} — skipping duplicate send`);
           return { sent: false, skipped: true, reason: 'already_processed' };
         }
 
@@ -484,14 +485,14 @@ const leadWarmingWorker = new Worker(
 
         // Redact phone number in logs
         const maskedPhone = redactPhone(phone);
-        console.log(`[Lead Warming] WhatsApp sent to ${maskedPhone} for ${eventName}`);
+        logger.info(`[Lead Warming] WhatsApp sent to ${maskedPhone} for ${eventName}`);
         return { sent: true, phone: maskedPhone, event: eventName }; // #4502: job returns persist in Redis — never store the raw number (maskedPhone is already computed above)
       }
 
       // For email type, it's already handled by send-email queue
       return { sent: true };
     } catch (error) {
-      console.error(`[Lead Warming Worker] Failed:`, errorText(error));
+      logger.error(`[Lead Warming Worker] Failed:`, { error: errorText(error) });
       throw error;
     }
   },
@@ -516,7 +517,7 @@ const webhookWorker = new Worker(
   async (job) => {
     const { url, payload, headers, webhookId: _webhookId, deliveryId, webhookQueueId, serializedPayload, tenantId } = job.data;
     // #1293: redact the URL — webhook targets can carry tokens/keys in the query string.
-    console.log(`[Webhook Worker] Processing job: ${job.id} - Delivering to ${redactUrl(url || '')}`);
+    logger.info(`[Webhook Worker] Processing job: ${job.id} - Delivering to ${redactUrl(url || '')}`);
     
     try {
       if (webhookQueueId) {
@@ -559,7 +560,7 @@ const webhookWorker = new Worker(
       
       return { delivered: true, url: redactUrl(url), status: response.status }; // #4502: webhook URLs can carry tokens; job returns persist in Redis
     } catch (error) {
-      console.error(`[Webhook Worker] Failed to deliver webhook:`, errorText(error));
+      logger.error(`[Webhook Worker] Failed to deliver webhook:`, { error: errorText(error) });
       throw error;
     }
   },
@@ -570,13 +571,13 @@ const tenantCleanupWorker = new Worker(
   'tenant-cleanup',
   async (job) => {
     const { tenantId } = job.data;
-    console.log(`[Tenant Cleanup Worker] Processing job: ${job.id} - Cleaning up tenant ${tenantId}`);
+    logger.info(`[Tenant Cleanup Worker] Processing job: ${job.id} - Cleaning up tenant ${tenantId}`);
     try {
       const { processTenantCleanup } = await import('@/lib/tenant-cleanup');
       await processTenantCleanup(tenantId);
       return { cleaned: true, tenantId };
     } catch (error) {
-      console.error(`[Tenant Cleanup Worker] Failed to clean up tenant:`, errorText(error));
+      logger.error(`[Tenant Cleanup Worker] Failed to clean up tenant:`, { error: errorText(error) });
       throw error;
     }
   },
@@ -595,7 +596,7 @@ const exportWorker = new Worker(
     const entityType = payload.type;
     const filters = payload.filters ?? {};
     const callbackUrl = payload.callbackUrl as string | undefined;
-    console.log(`[Export Worker] Processing job: ${job.id} - ${entityType} for tenant ${tenantId}`);
+    logger.info(`[Export Worker] Processing job: ${job.id} - ${entityType} for tenant ${tenantId}`);
 
     const { generateExportData } = await import('@/lib/export');
     const csv = await generateExportData({ tenantId, userId, entityType, filters });
@@ -611,9 +612,9 @@ const exportWorker = new Worker(
         signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) throw new Error(`Export callback failed: HTTP ${res.status}`);
-      console.log(`[Export Worker] Delivered ${entityType} export to ${redactUrl(callbackUrl)}`);
+      logger.info(`[Export Worker] Delivered ${entityType} export to ${redactUrl(callbackUrl)}`);
     } else {
-      console.warn(`[Export Worker] ${entityType} export for tenant ${tenantId} produced no callbackUrl — result not delivered`);
+      logger.warn(`[Export Worker] ${entityType} export for tenant ${tenantId} produced no callbackUrl — result not delivered`);
     }
     return { rows: csv.split('\n').length - 1, entityType };
   },
@@ -630,16 +631,16 @@ const contactImportWorker = new Worker(
     const payload = job.data.payload ?? {};
     const csv: string = payload.csv ?? '';
     const options = payload.options ?? { skipDuplicates: true, updateExisting: false };
-    console.log(`[Contact Import Worker] Processing job: ${job.id} for tenant ${tenantId}`);
+    logger.info(`[Contact Import Worker] Processing job: ${job.id} for tenant ${tenantId}`);
 
     const { parseContactsCsv, processContactImport } = await import('@/lib/import/contacts');
     const rows = parseContactsCsv(csv);
     if (rows.length === 0) {
-      console.warn(`[Contact Import Worker] No data rows in CSV for job ${job.id}`);
+      logger.warn(`[Contact Import Worker] No data rows in CSV for job ${job.id}`);
       return { imported: 0, updated: 0, skipped: 0, errors: ['No data rows found in CSV'] };
     }
     const results = await processContactImport(tenantId, userId, rows, options);
-    console.log(`[Contact Import Worker] Job ${job.id}: imported=${results.imported} updated=${results.updated} skipped=${results.skipped}`);
+    logger.info(`[Contact Import Worker] Job ${job.id}: imported=${results.imported} updated=${results.updated} skipped=${results.skipped}`);
     return results;
   },
   { connection: createRedisConnection(), concurrency: 2, ...JOB_RETENTION }
@@ -668,7 +669,7 @@ for (const name of JOB_TYPES) {
       await q.close();
       if (attemptsMade < maxAttempts) return; // will be retried; not dead yet
 
-      console.error(`[DLQ] Job permanently failed in queue "${name}" (job ${jobId}): ${failedReason}`);
+      logger.error(`[DLQ] Job permanently failed in queue "${name}" (job ${jobId}): ${failedReason}`);
       await logError({
         error: new Error(`Background job permanently failed: ${failedReason}`),
         context: `worker:dlq:${name}`,
@@ -676,7 +677,7 @@ for (const name of JOB_TYPES) {
         metadata: { queue: name, jobId, attemptsMade, maxAttempts },
       });
     } catch (e) {
-      console.error(`[DLQ] Failed to record dead-letter for queue "${name}":`, (e as Error).message);
+      logger.error(`[DLQ] Failed to record dead-letter for queue "${name}":`, { error: (e as Error).message });
     }
   });
   queueEventsList.push(qe);
@@ -706,7 +707,7 @@ const heartbeatInterval = setInterval(async () => {
     };
     await heartbeatConnection.set('worker:heartbeat', JSON.stringify(info), 'EX', 60);
   } catch {
-    console.error('[worker] Heartbeat write failed');
+    logger.error('[worker] Heartbeat write failed');
   }
 }, 30_000);
 
@@ -716,14 +717,14 @@ let shuttingDown = false;
 // Graceful shutdown — closes all workers, then quits every Redis connection
 async function shutdown(signal: 'SIGTERM' | 'SIGINT') {
   if (shuttingDown) {
-    console.log(`[Worker] ${signal} received, shutdown already in progress`);
+    logger.info(`[Worker] ${signal} received, shutdown already in progress`);
     return;
   }
   shuttingDown = true;
-  console.log(`[Worker] ${signal} received, shutting down gracefully...`);
+  logger.info(`[Worker] ${signal} received, shutting down gracefully...`);
   // Watchdog: force-exit if graceful shutdown hangs (e.g. a close/quit stalls).
   const forceExit = setTimeout(() => {
-    console.error('[Worker] Graceful shutdown timed out, forcing exit');
+    logger.error('[Worker] Graceful shutdown timed out, forcing exit');
     process.exit(1);
   }, 10000);
   forceExit.unref?.();
@@ -744,7 +745,7 @@ async function shutdown(signal: 'SIGTERM' | 'SIGINT') {
   await Promise.allSettled(
     redisConnections.map((conn) =>
       conn.quit().catch((err) => {
-        console.error('[Worker] Error quitting Redis connection:', err.message);
+        logger.error('[Worker] Error quitting Redis connection:', { error: err.message });
         conn.disconnect();
       })
     )

@@ -10,6 +10,7 @@ import { clientLogError } from '@/lib/client-logger';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 import { csvRow } from '@/lib/csv';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Search,
   Trash2,
@@ -24,7 +25,6 @@ import {
   Briefcase,
   Loader2,
   CheckCircle,
-  X,
   Copy,
   ArrowUpDown,
   BarChart3,
@@ -664,17 +664,14 @@ export default function SuperAdminDataExplorer() {
 
       {/* Edit Modal */}
       {showEditModal && editTarget && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-w-md space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+        <Dialog open={showEditModal && !!editTarget} onOpenChange={(open) => { if (!open) { setShowEditModal(false); setEditTarget(null); } }}>
+          <DialogContent className="bg-gray-900 border-gray-700 max-w-md p-6 gap-0 space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-white flex items-center gap-2">
                 <Edit2 className="w-5 h-5 text-blue-400" />
                 Edit Record
-              </h3>
-              <button onClick={() => setShowEditModal(false)} aria-label="Close edit record dialog" className="p-1 hover:bg-gray-800 rounded">
-                <X className="w-5 h-5 text-gray-400" />
-              </button>
-            </div>
+              </DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
               <div>
                 <label className="text-xs text-gray-500 uppercase">Table</label>
@@ -706,8 +703,8 @@ export default function SuperAdminDataExplorer() {
                 Save Changes
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

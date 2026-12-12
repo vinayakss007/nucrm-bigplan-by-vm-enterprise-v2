@@ -52,6 +52,35 @@ describe('createPgPool factory (#3501, PR-7B)', () => {
     void pool.end();
   });
 
+  it('bounds checkout wait by default instead of pg\'s wait-forever (connectionTimeoutMillis=0)', () => {
+    const prev = process.env['DATABASE_CONNECTION_TIMEOUT_MS'];
+    delete process.env['DATABASE_CONNECTION_TIMEOUT_MS'];
+    try {
+      const pool = createPgPool({ connectionString: 'postgres://localhost/test' }) as Pool & {
+        options: { connectionTimeoutMillis: number; idleTimeoutMillis: number; statement_timeout?: number };
+      };
+      expect(pool.options.connectionTimeoutMillis).toBe(5_000);
+      expect(pool.options.idleTimeoutMillis).toBe(60_000);
+      // Deliberately unset: backup/restore pools must not inherit a short
+      // statement timeout; bounded-query callers set their own.
+      expect(pool.options.statement_timeout).toBeUndefined();
+      void pool.end();
+    } finally {
+      if (prev !== undefined) process.env['DATABASE_CONNECTION_TIMEOUT_MS'] = prev;
+    }
+  });
+
+  it('preserves a caller-supplied connection timeout over the factory default', () => {
+    const pool = createPgPool({
+      connectionString: 'postgres://localhost/test',
+      connectionTimeoutMillis: 10_000,
+      idleTimeoutMillis: 5_000,
+    }) as Pool & { options: { connectionTimeoutMillis: number; idleTimeoutMillis: number } };
+    expect(pool.options.connectionTimeoutMillis).toBe(10_000);
+    expect(pool.options.idleTimeoutMillis).toBe(5_000);
+    void pool.end();
+  });
+
   it('attaches an error event listener to the created pool', () => {
     const pool = createPgPool({ connectionString: 'postgres://localhost/test' });
     expect(pool.listenerCount('error')).toBeGreaterThanOrEqual(1);

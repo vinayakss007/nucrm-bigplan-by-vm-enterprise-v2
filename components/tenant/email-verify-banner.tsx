@@ -8,6 +8,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Mail, X, CheckCircle, Loader2 } from 'lucide-react';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
+import { clientLogError } from '@/lib/client-logger';
 
 export default function EmailVerifyBanner({ email }: { email: string; emailVerified?: boolean }) {
   const [dismissed, setDismissed] = useState(false);
@@ -24,7 +25,7 @@ export default function EmailVerifyBanner({ email }: { email: string; emailVerif
       }
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return;
-      console.error('[email-verify-banner] Error:', e);
+      clientLogError('email-verify-banner:check', e); // #4495: was bare console.error
     }
   }, []);
 

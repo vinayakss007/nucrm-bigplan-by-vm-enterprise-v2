@@ -6,7 +6,7 @@
 'use client';
 import { Component, type ErrorInfo } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import * as Sentry from '@sentry/nextjs';
+import { clientLogError } from '@/lib/client-logger';
 
 interface Props {
   children: React.ReactNode;
@@ -30,8 +30,9 @@ export class AppErrorBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('[Global Error Boundary]', error, errorInfo);
-    Sentry.captureException(error, { extra: { errorInfo }, tags: { context: 'AppErrorBoundary' } });
+    // #4495: clientLogError captures to Sentry (PII-scrubbed) + dev console —
+    // replaces the old console.error + duplicate captureException pair.
+    clientLogError('app-error-boundary', error, { errorInfo: errorInfo.componentStack });
     this.props.onError?.(error, errorInfo);
   }
 

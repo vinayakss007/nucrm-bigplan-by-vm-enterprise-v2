@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Member = { user_id: string; full_name: string; email: string; role_slug: string };
 type Counts = { leads: number; contacts: number; deals: number; tasks: number; tickets: number };
@@ -377,25 +378,26 @@ export default function BulkTransferPage() {
       </div>
 
       {/* Confirmation modal */}
-      {confirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setConfirmOpen(false)}>
-          <div className="bg-card rounded-xl border border-border max-w-md w-full p-5 space-y-4" onClick={e => e.stopPropagation()}>
+      <Dialog open={confirmOpen} onOpenChange={(open) => { if (!open) setConfirmOpen(false); }}>
+        <DialogContent className="max-w-md p-5 gap-0">
+          <DialogHeader>
             <div className="flex items-start gap-3">
               <AlertCircle className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" />
               <div className="flex-1 min-w-0">
-                <p className="font-semibold">Confirm bulk transfer</p>
-                <p className="text-sm text-muted-foreground mt-1">
+                <DialogTitle className="font-semibold">Confirm bulk transfer</DialogTitle>
+                <DialogDescription className="text-sm text-muted-foreground mt-1">
                   This will reassign{' '}
                   <strong className="text-violet-600 dark:text-violet-400">{totalSelected.toLocaleString()}</strong>{' '}
                   record(s) from{' '}
                   <strong>{fromMember?.full_name}</strong> to{' '}
                   <strong>{toMember?.full_name}</strong>.
-                </p>
+                </DialogDescription>
                 <p className="text-xs text-muted-foreground mt-2">
                   The action is logged in the audit trail. There's no automated undo — you'd need to run a reverse transfer.
                 </p>
               </div>
             </div>
+          </DialogHeader>
             <div className="flex justify-end gap-2 pt-2 border-t border-border">
               <button onClick={() => setConfirmOpen(false)}
                 className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground">
@@ -406,9 +408,8 @@ export default function BulkTransferPage() {
                 Yes, transfer
               </button>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

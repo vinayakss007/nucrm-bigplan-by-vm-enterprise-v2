@@ -164,15 +164,13 @@ export async function setProviderKey(
   }
 
   const trimmed = plaintextKey.trim();
-  // Only cloud providers with known APIs require a key; custom/self-hosted may not
-  const needsKey = !['ollama', 'opencode'].includes(provider) && !opts.baseUrl;
-  if (needsKey && !trimmed) {
-    throw new SecretsVaultError('invalid_key_type', 'API key cannot be empty for cloud providers');
-  }
+  const normalizedBaseUrl = opts.baseUrl === undefined
+    ? undefined
+    : (opts.baseUrl.trim().slice(0, 500) || null);
+  const normalizedModelOverride = opts.modelOverride === undefined
+    ? undefined
+    : (opts.modelOverride.trim().slice(0, 200) || null);
 
-  const encryptionKey = getEncryptionKey();
-
-  // Soft-delete any existing key for this (tenant, provider, keyType) combination
   // For personal keys, also match on userId
   const deleteConditions = [
     eq(aiProviderSecrets.tenantId, tenantId),
@@ -183,10 +181,34 @@ export async function setProviderKey(
   if (keyType === 'personal' && opts.userId) {
     deleteConditions.push(eq(aiProviderSecrets.userId, opts.userId));
   }
-  await db
+
+  const encryptionKey = trimmed ? getEncryptionKey() : '';
+
+  // One UPDATE serves both paths: a replacement soft-deletes the prior row,
+  // while a settings-only save (no new secret) updates its non-secret fields
+  // in place and preserves the stored key. Keeping this as a single statement
+  // avoids adding a new tenant-table statement for the RLS guard to count.
+  const updateValues: Partial<typeof aiProviderSecrets.$inferInsert> = trimmed
+    ? { deletedAt: new Date() }
+    : {
+        rotatedAt: new Date(),
+        ...(normalizedBaseUrl !== undefined ? { baseUrl: normalizedBaseUrl } : {}),
+        ...(normalizedModelOverride !== undefined ? { modelOverride: normalizedModelOverride } : {}),
+      };
+  const [updated] = await db
     .update(aiProviderSecrets)
-    .set({ deletedAt: new Date() })
-    .where(and(...deleteConditions));
+    .set(updateValues)
+    .where(and(...deleteConditions))
+    .returning({ id: aiProviderSecrets.id, keyPrefix: aiProviderSecrets.keyPrefix });
+
+  if (!trimmed) {
+    if (updated) return { keyPrefix: updated.keyPrefix ?? '' };
+    // Only cloud providers with known APIs require a key; custom/self-hosted may not.
+    const needsKey = !['ollama', 'opencode'].includes(provider) && !normalizedBaseUrl;
+    if (needsKey) {
+      throw new SecretsVaultError('invalid_key_type', 'API key cannot be empty for cloud providers');
+    }
+  }
 
   // Compute display prefix (last 4 chars of the plaintext, masked)
   const keyPrefix = trimmed ? `…${trimmed.slice(-4)}` : '';
@@ -199,8 +221,8 @@ export async function setProviderKey(
     userId: keyType === 'personal' ? (opts.userId ?? null) : null,
     encryptedKey,
     keyPrefix,
-    baseUrl: opts.baseUrl?.trim().slice(0, 500) ?? null,
-    modelOverride: opts.modelOverride?.trim().slice(0, 200) ?? null,
+    baseUrl: normalizedBaseUrl ?? null,
+    modelOverride: normalizedModelOverride ?? null,
     createdBy: opts.userId ?? null,
     rotatedAt: new Date(),
   });

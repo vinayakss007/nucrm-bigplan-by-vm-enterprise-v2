@@ -28,6 +28,7 @@ import {
   type DueEnrollment,
   type StepLogOutcome,
 } from '@/lib/cron/sequence-steps';
+import { logger } from '@/lib/logger';
 
 const SEQUENCE_LOCK_KEY = 'cron:process-sequences';
 const SEQUENCE_LOCK_TTL = 120; // 2 minutes
@@ -254,7 +255,7 @@ async function cronRouteHandler(req: NextRequest) {
 
             if (step.stepType === 'email' && enrollment.contact?.doNotContact) {
               // Contact has doNotContact flag - skip this email step and log it
-              console.log(`[Sequence Processor] Skipping email step for enrollment ${enrollment.id}: contact ${enrollment.contactId} has doNotContact=true`);
+              logger.info(`[Sequence Processor] Skipping email step for enrollment ${enrollment.id}: contact ${enrollment.contactId} has doNotContact=true`);
               await tx.update(sequenceStepLogs)
                 .set({
                   status: 'skipped',

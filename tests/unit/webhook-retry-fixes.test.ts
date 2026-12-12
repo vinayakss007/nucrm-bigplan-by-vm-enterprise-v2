@@ -9,6 +9,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // #4055: fireWebhooks pins a fresh client — mock the pool.
 const mockPoolClient = {
@@ -330,6 +332,13 @@ describe('Webhook Retry Fixes', () => {
       const result = await purgeOldDLQEntries(30);
       // Our mock returns [{ id: 'purged-1' }] from the delete chain
       expect(result).toBe(1);
+    });
+
+    it('the cron route reports a failed purge instead of ok:true with dlqPurged:0', () => {
+      const route = readFileSync(join(process.cwd(), 'app/api/cron/retry-webhooks/route.ts'), 'utf8');
+      expect(route).toContain('purgeFailed = true');
+      expect(route).toContain('ok: !purgeFailed');
+      expect(route).toContain('dlqPurgeFailed: purgeFailed');
     });
   });
 

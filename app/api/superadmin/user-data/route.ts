@@ -15,6 +15,7 @@ import { uuidIdSchemaWith } from '@/lib/validation/uuid';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { cancelOpenEnrollments } from '@/lib/cron/sequence-steps';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { logger } from '@/lib/logger';
 
 const restoreUserDataSchema = z.object({
   user_id: uuidIdSchemaWith('user_id is required'),
@@ -407,7 +408,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       );
     }
 
-    console.log(`[User Data Restore] user=${user_id}, tenant=${tenant_id}, source=${source}, results=`, results); // #2529: id, not email — stdout reaches Loki
+    logger.info(`[User Data Restore] user=${user_id}, tenant=${tenant_id}, source=${source}`, { results }); // #2529: id, not email — stdout reaches Loki; #4511 structured meta
 
     return NextResponse.json({
       success: true,
@@ -477,7 +478,7 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
       return cancelled;
     });
 
-    console.log(`[User Data DELETE] GDPR erasure for user=${userId}, tenant=${tenantId}`);
+    logger.info(`[User Data DELETE] GDPR erasure for user=${userId}, tenant=${tenantId}`);
 
     return NextResponse.json({
       success: true,

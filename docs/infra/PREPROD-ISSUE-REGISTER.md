@@ -417,7 +417,7 @@ Severity: **S1** blocks go-live · **S2** broken feature or security weakness ·
 | PP-059 | S2  | CHECK vs code               | `guard:vocab` — the only command in the repo that asks the **live database** what it will reject — exits **1** on `main` — measured at `38ae90e2`, re-measured at `f3787f32` — with **2 of 9** constraints disagreeing: `chk_sequence_enrollments_status` (5 values) refuses `'cancelled'`, which `/api/unsubscribe` has written since the repo's first commit `ecbba74e`, and `chk_invoices_status` (8 values) refuses `'void'`, which `INVOICE_STATUSES` offers and `PATCH /api/tenant/invoices/[id]` passes through. Its own fixes, `0120` and `0112`, are two of the **24** entries PP-057 says nobody has agreed to apply (the count was **22** when this row was written; `0121` landed since, then `0122` with **#2446**) — and it is the **only one of the 23 `guard:*` scripts no automation invokes** (23 re-measured on 2026-10-11 by **#2566**, which adds `guard:raw-sql` **with** a runner — the count was 22 when this row was written, counting **#2539**'s `guard:cron-lock` as new: 20 called by `npm run guard:*` alias, 2 by direct `node` command): workflows call 20 by alias — 17 in `ci.yml` at `:45` through `:87` and 3 in `nightly-soak.yml` — and 2 by direct `node` command (`ci.yml:224 (re-pinned 2026-11-21 from :221 — guard:register-drift)`, `:254` — re-pinned from `:219`/`:252`, themselves re-pinned from `:217`/`:250` on 2026-10-10 by **#2539**, on 2026-10-11 by **#2566**'s step two lines above them), while `grep -rn check-constraint-vocab .github/workflows` returns **0** — **re-measured 2026-10-25 by **#3241**: `grep -rn -E 'run:.*(guard:vocab|check-constraint-vocab)' .github/workflows/` now returns **1**, a `constraint-vocab` job appended at the end of `ci.yml` that builds the migration chain and asks `pg_get_constraintdef` what it accepts, with both controls. 22 of the 23 are therefore invoked and the count this row carries is its own history, not the tip | 🔧 **CI HALF WIRED in this PR (#3241)** — `ci.yml`'s `constraint-vocab` job runs the guard against a chain-built database, positive + negative control · 🚨 **preprod half still OPEN**: `0112`/`0120` are in PP-057's pile and PP-060 says nothing applies it, so preprod's `guard:vocab` stays red and that is an owner decision, not this job's claim · latent **on this DB** (both tables hold 0 rows, measured `--superadmin`) |
 | PP-060 | S2  | Deploy                      | The 24-entry backlog (23 until `0122` landed with **#2446**) has **no automated apply path that could reach this database**: the only executable migrate in the repo's automation is `deploy.yml:417 (re-pinned 2026-11-11: **#3268**'s deploy-host verification grew the file above it **26** lines; re-pinned 2026-11-10: **#2416** shifted it from :389; re-pinned 2026-10-13: **#2542** shifted it from :356)` (`scripts/deploy-migrate.ts --yes`, which spawns `migrate.ts --yes` at `:96`), inside the single `script:` block opened at `:138` — so it runs over SSH on the **pm2 production VM**, not on this Docker preprod host. That hop has failed every run since the last success (`30748691555`, 2026-08-02T12:51:06Z): **778 runs · 0 success** (667 failure / 63 cancelled / 48 skipped), 15 of 15 sampled recent runs contain `dial tcp ***:22: i/o timeout`, and the full retained history is **3 successes in 1,319 runs**. No workflow mentions `db:status` (grep: 0 hits in all 5), `ci.yml` and `backup-drill.yml` build their databases with `db:sync`, and this host has no deploy cron or timer                                                                                    | 🚨 OPEN · owner action (`gh secret set DEPLOY_HOST`, the remedy AGENTS.md already documents) · even a healthy deploy migrates a **different database**, so PP-057's exit (a) has no mechanism behind it · **PP-063** measured the hop over the whole history and found a second defect behind this one |
 | PP-061 | S2  | Edge / auth surface         | **Six endpoints that authenticate with something other than a session were unreachable on this host.** `POST` to `/api/auth/oauth/token`, `/api/auth/oauth/revoke`, `/api/webhooks/razorpay`, `/api/webhooks/payu`, `/api/webhooks/telegram/bot` and `/api/tenant/plugins/webhook/<id>` each answered `401 {"error":"Authentication required"}` — the identical byte-for-byte body the middleware itself writes, so **no handler ran** — because none of the six is in `proxy.ts:229`'s public list. The OAuth exchange, **both payment receivers**, the bot and the plugin integrators all had a caller that could never arrive. The same screen then caught what the closed edge had been hiding: `app/api/tenant/plugins/webhook/[id]/route.ts:75` (re-pinned 2026-10-25 from `:63`: PP-061's projection diet shed 7 lines above it, and **#3246** wrapped the read in 0139's claim and moved the body read out of that transaction) loaded **all 19 columns** of `custom_plugins` — including `drizzle/schema/plugins.ts:20`, whose own comment says it "stores token/username/password/client_id/etc" — and did it **before** verifying the caller at `app/api/tenant/plugins/webhook/[id]/route.ts:104` (re-pinned 2026-10-25 from `:106`, same edits), on a URL that is itself the credential | 🔧 FIXED in this PR (6 paths opened, row projected to 4 of 19 columns, `tests/unit/proxy.test.ts:151` (re-pinned 2026-10-22 from `:158`: `79d095a4` (#1269) shed 7 lines above that `describe`)) · **0 of 6 live**, re-measured 2026-10-10 against the deployed tree `30e9f263` — **103** commits behind main, and the count rose while this PR was open · **opening the path was necessary, not sufficient** (2026-10-25, #3246): the receiver still answered 404, because `custom_plugins` is FORCE-RLS and the lookup at `route.ts:75` ran with `app.current_tenant` = '' — migration 0139's SELECT-only arm behind `app.plugin_webhook_id` is what makes that read find a row · `/api/tenant/visitors/track` measured as the seventh hit and **deliberately left closed** | [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :226->:229]
-| PP-062 | S2  | Portal / credential         | `support_tickets.portal_token` was a **second credential living on the header the portal already uses for `portal_clients.access_token`**: `lib/portal-auth.ts:73` reads `x-portal-token` as a client token, and three public ticket routes read the *same* header (plus a POST body field) as a **ticket** token, resolved it to a **contact** and answered with that contact's **whole** ticket history — deliberately, #2378 — so possession of one ticket's string read every ticket that contact ever filed, subjects and bodies included. Permanent and un-revocable by construction: no `expires_at`, no `is_active`, no rotation, no revoke path, unlike `portal_clients` (`drizzle/schema/tokens.ts:202`, `:204`). **Nothing ever delivered it** — 0 references to `portal_token`/`portalToken` in `app/portal/**`, in `components/**`, in any email template or webhook payload — and #2440 had already stopped `POST /api/public/tickets` echoing a freshly minted one, so the only tokens that can still exist are ones handed out **before** that fix. That read was also the *only* thing letting an unauthenticated connection see a `support_tickets` row at all: 0122's `support_tickets_portal_token_lookup` arm. **Latent on this database**, measured: `support_tickets` holds 0 rows for the one tenant `tenants` exposes under `--superadmin`, and the retired grant is not even installed here because **0122 itself is pending** (PP-060) | 🔧 FIXED in this PR (credential retired in code, RLS and nullability by `0124` — the **26th** outstanding entry, `db:status` → `Applied: 99 · Pending: 26 · Total: 125`) · `DROP COLUMN` and `SET portal_token = NULL` stay **owner decisions** · not live until deployed |
+| PP-062 | S2  | Portal / credential         | `support_tickets.portal_token` was a **second credential living on the header the portal already uses for `portal_clients.access_token`**: `lib/portal-auth.ts:74` (re-pinned 2026-12-12 from :73 — #4498 token-hash import above it) reads `x-portal-token` as a client token, and three public ticket routes read the *same* header (plus a POST body field) as a **ticket** token, resolved it to a **contact** and answered with that contact's **whole** ticket history — deliberately, #2378 — so possession of one ticket's string read every ticket that contact ever filed, subjects and bodies included. Permanent and un-revocable by construction: no `expires_at`, no `is_active`, no rotation, no revoke path, unlike `portal_clients` (`drizzle/schema/tokens.ts:202`, `:204`). **Nothing ever delivered it** — 0 references to `portal_token`/`portalToken` in `app/portal/**`, in `components/**`, in any email template or webhook payload — and #2440 had already stopped `POST /api/public/tickets` echoing a freshly minted one, so the only tokens that can still exist are ones handed out **before** that fix. That read was also the *only* thing letting an unauthenticated connection see a `support_tickets` row at all: 0122's `support_tickets_portal_token_lookup` arm. **Latent on this database**, measured: `support_tickets` holds 0 rows for the one tenant `tenants` exposes under `--superadmin`, and the retired grant is not even installed here because **0122 itself is pending** (PP-060) | 🔧 FIXED in this PR (credential retired in code, RLS and nullability by `0124` — the **26th** outstanding entry, `db:status` → `Applied: 99 · Pending: 26 · Total: 125`) · `DROP COLUMN` and `SET portal_token = NULL` stay **owner decisions** · not live until deployed |
 | PP-063 | S2  | Deploy                      | **The deploy hop's one failure line is two independent defects, and neither reads out of the log.** (D1) PP-060's `dial tcp ***:22: i/o timeout` is not "the VM is down": `sshd` answers on `0.0.0.0:22`, `ufw` is **inactive**, and 22 is reached from outside daily — but the only hostname this box is configured with is a **dynamic-DNS name with no updater installed anywhere on it**, and dialing that name from this host reproduces the identical silent timeout (**12,011 ms**) while the address this session actually arrived on answers in **114 ms**. (D2) behind it, the job deploys a runtime this host does not have: `deploy.yml:5` asserts pm2-not-Docker, `deploy.yml:158` `cd`s to a `$HOME` git checkout and `:172-189` drive `pm2` — measured here: no `pm2` binary, no nvm, `/home` **empty**, the app running as 18 Compose containers under `/srv/nucrm`. Re-pointing `DEPLOY_HOST` alone therefore produces a **different red**, not a deploy — and `set -e` at `:139` plus the `cd` mean the abort happens 146 lines **before** the first `git checkout --force` at `:305`, so the compose tree was never at risk | 🔧 DIAGNOSABILITY FIXED in this PR (pre-flight classifies the dial at `deploy.yml:79`; the remote side names the model mismatch at `deploy.yml:151`) · the hop itself is **owner action**: `DEPLOY_HOST` must hold a real address **and** someone must choose between "the pm2 VM" and rewriting this job for `docker compose up -d --build` |
 | PP-064 | S2  | Infra / security boundary   | **The only Postgres Compose does not declare is the only publish on this box that is not the front door yet bound to every interface.** `nucrm-test-db` (`postgres:16`, up since 2026-09-26, `Config.Labels {}`, `Binds null`, `RestartPolicy=no`) publishes `5432/tcp` on `0.0.0.0` **and** `[::]`, with `listen_addresses` = `*` and a `pg_hba.conf` line admitting any host to any database as any user; the superuser password is **8 characters** and is not printed here. The chain was completed, not inferred: dialing the box's own public address returned `AUTH OK` with `rolsuper = t`, over **33 databases / 32 app-shaped, 31 of them the full schema, 1,089 rows**, each carrying the whole production schema (263 policies, 3,231 columns, 1,119 indexes, 532 CHECK constraints). Nothing on the host restricts it — `iptables -S INPUT` is the single line `-P INPUT ACCEPT`, `DOCKER-USER` holds **0** rules, `ufw` is inactive, and the public IPv4 is bound to the box's own NIC (no NAT in front) | 🚨 OPEN · **report-only** - no compose file declares it, so no PR can re-bind it, and re-binding it means destroying 31 schema-bearing undocumented databases — one per PR/issue number, no manifest behind any of them · **owner action**: publish on `127.0.0.1` or drop the publish, turn on `log_connections`, rotate the credential · **not** tenant data (the app reaches an external managed database through PgBouncer on loopback, and the running metrics exporter was verified to point there too) · off-box reachability **unproven**, and the box keeps no record that could prove or disprove it · **S1** if the owner confirms nothing filters inbound above the NIC |
 | PP-065 | S2  | Lead capture                | **The public lead-capture page posts a body its own endpoint cannot accept**: `app/lead-capture/page.tsx:32` renders a form that sends **no `tenant_id`** while `app/api/leads/public/route.ts:33 (re-pinned 2026-10-24: **#3163** added the rls import above it)` requires one - measured live, **400** on the exact bytes the form builds, under copy promising a reply within 24 hours - the other two publicly-listed lead paths had **no route in any commit of this repository's history** (live **404**; **#2505 deleted both entries on main**, they still ship in the deployed tree) and the third lead component in the tree is imported by nobody and posts to a session-gated route (live **401**) - CI cannot see it: the route's own test supplies a tenant every time - closing it needs one owner decision, **which organization receives marketing leads** | 🚨 OPEN · report-only |
@@ -1018,7 +1018,7 @@ image`), so **restarting worker or realtime silently deploys whatever `nucrm-app
 - **Fix (applied, deployed).** `exitProcess: false` **and** `endPool: false` at the one
   instrumentation call site, plus `stop_grace_period: 120s` on the `app` service. `endPool` is a
   new option, defaulting to `true` so the polite close survives for any caller that owns its whole
-  process (today `worker.ts:756` (re-pinned 2026-12-11 from :753 — **#4055**; re-pinned 2026-11-11 from `:737`: **#3312**'s tenant-bound webhook worker <!-- re-pinned 2026-12-11; superseded number 744 -->
+  process (today `worker.ts:757` (re-pinned 2026-12-12 from :756 — #4511 logger import above; prior re-pin 2026-12-11 from :753 — **#4055**; re-pinned 2026-11-11 from `:737`: **#3312**'s tenant-bound webhook worker <!-- re-pinned 2026-12-11; superseded number 744 -->
   added six lines above the shutdown block; was `:737` since 2026-11-04, `:739` before that — **#3411** deleted worker.ts's own copy of
   the job-name list in favour of the queue's exported `JOB_TYPES`, a net −2 lines above the shutdown block;
   re-pinned 2026-10-27 from `:716`: #3299 wrapped the two tenant-URL POSTs in `postToTenantUrl`, which is 12 lines of import and helper above the shutdown block; the `:676` this entry carried until the merge was where `63a5ea25` (#2998)'s 13 lines had put it, and #3290's per-handler `withTenantContext` sat between the two) and `realtime.ts:198` (re-pinned 2026-10-31 from `:224`: #3319's tenant resolution above the handshake moved the two installs up; #3289 had earlier lifted the handshake resolution out of `realtime.ts` into `lib/realtime/handshake.ts`, removing the `db`/`tenantMembers`/`eq`/`and` imports and the cookie helper above the handler block) install their own handlers and never call
@@ -1073,7 +1073,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
 - **It was not Redis.** `nucrm-redis` reports `StartedAt=2026-09-14T15:01:51Z`,
   `RestartCount=0`, `Status=running`, and `redis-cli PING → PONG` throughout: the server was
   up for three weeks. The gap is entirely inside our own lazily-constructed client.
-- **Mechanism.** `lib/cache/index.ts:330` (re-pinned 2026-10-28, off `:324`: **#3259** ask 2 added `LockResult` above it) —
+- **Mechanism.** `lib/cache/index.ts:331` (re-pinned 2026-12-12 from `:330` — #4511 logger import above it; re-pinned 2026-10-28, off `:324`: **#3259** ask 2 added `LockResult` above it) —
   `if (!redis || redis.status !== 'ready') return refuseUnavailable()`, which since then answers `{ acquired: false, value: '', reason: 'unavailable' }`.
   Fail-closed is the right call for `getOrSet` (#M3: it prevents a cache stampede across
   replicas), but the return value carried no reason, so a caller could not tell _"another holder
@@ -1100,7 +1100,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
   `{ acquired: false, backendUnavailable: true }` — and have cron routes answer **503** (or at
   least `reason: 'lock-backend-unavailable'`) in that case, so `curl -f`/the crond mail and any
   future schedule monitor treat it as the failure it is. Keep fail-closed for `getOrSet`.
-  Separately: `getRedisClient()` (`lib/cache/index.ts:102`) builds the client lazily on first
+  Separately: `getRedisClient()` (`lib/cache/index.ts:103` (re-pinned 2026-12-12 from :102 — #4511 logger import above it)) builds the client lazily on first
   call, so the very first `acquireLock` after boot necessarily sees `status = 'connecting'` — warm it in
   `instrumentation.ts` instead, or gate `/api/cron/*` on cache readiness. **#3259 took the second option (2026-10-25): `acquireLock` spends one bounded grace window on that handshake before it fails closed, so the first cron call of a process runs instead of answering 423 `lock-held`.**
 
@@ -1168,7 +1168,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
   job is to authorise `pg_restore --clean` (a replace-live-data operation) was decorative. It only
   looked harmless because PP-031 made the route answer 404 for every id — fixing the read would
   have shipped a live, unconfirmed data replacement. The POST now returns 400 unless
-  `confirm_restore` is `true`, matching `selective-restore/execute/route.ts:52`. No UI ever called
+  `confirm_restore` is `true`, matching `selective-restore/execute/route.ts:53` (re-pinned 2026-12-12 from :52 — #4511 logger import above it). No UI ever called
   this endpoint (the Restore page posts to selective-restore), so the guard cannot break a flow.
 - **Full-panel gate after the fix:** `43 GET route(s) · 0 5xx · 2 4xx · 17 200-but-empty`. Both
   4xx are now correct answers — the `409` above, and `templates/[id]` probed with `id=random`
@@ -2342,14 +2342,14 @@ unavailable from held) is **not** done by this PR; (b) the **5** routes with no 
 destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still has **zero callers** (measured below), so
 `/api/system/cron-health` remains empty whatever this PR does to the response codes.
 
-- **Mechanism, re-verified line by line.** `lib/cache/index.ts:318` returned a two-state `{ acquired, value }`, and **two**
+- **Mechanism, re-verified line by line.** `lib/cache/index.ts:319` (re-pinned 2026-12-12 from :318 — #4511 logger import above it) returned a two-state `{ acquired, value }`, and **two**
   separate sites collapsed "backend unavailable" into "held" (re-pinned 2026-10-28, off `:310`/`:324-325`/`:332-336`: **#3259** ask 2 added `LockResult` above them):
-  1. `lib/cache/index.ts:330` — client missing or not `ready` (still connecting, `isCircuitOpen()` at :94, or
+  1. `lib/cache/index.ts:331` — client missing or not `ready` (still connecting, `isCircuitOpen()` at :95, or
      `redisPermanentlyDisconnected` at :98) → `{ acquired: process.env['LOCK_FAIL_OPEN'] === 'true', value: '' }`, carrying
      no reason. Exactly what PP-030 describes. #3259 (2026-10-25) put a bounded handshake grace in front of this branch, so
      a first-call `connecting` client is no longer reported as held; ask 2 (2026-10-28) ended the reason-less return: `refuseUnavailable()`.
-  2. `lib/cache/index.ts:336-340` — **the correction PP-030 missed**: if the client is `ready` but the `SET` itself throws,
-     the catch returned `{ acquired: process.env['LOCK_FAIL_OPEN'] === 'true', value: '' }` (`:339`, off `:335`), so a Redis _error_
+  2. `lib/cache/index.ts:337-341` — **the correction PP-030 missed**: if the client is `ready` but the `SET` itself throws,
+     the catch returned `{ acquired: process.env['LOCK_FAIL_OPEN'] === 'true', value: '' }` (`:340`, off `:335`), so a Redis _error_
      also masqueraded as a held lock. The asymmetry this entry used to record here — the flag read at `:330` (off `:325`) only, so
      "not ready" ran and "SET errors" skipped — was **closed by #2373** (`355d1326`, 2026-10-06, whose message cites PP-049).
 - **Blast radius, measured not inherited.** `app/api/cron/` holds **22** route dirs and **22 of 22** took their
@@ -2358,7 +2358,7 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
   `{ok:true,skipped:true,reason:'lock-held'}` (the three coordinates are read at `2d037d6a`: `auto-backup/route.ts:52-54`,
   `cleanup/route.ts:88-90`, `backup-verify/route.ts:179-180` (re-pinned 2026-11-17 from `:180-181` — a dedup-guard comment was added above the lock check; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first re-pinned 2026-10-15 for **#2539**/**#2575**) — each the acquire line plus its `if (!lock.acquired)` block, and **#2539** later replaced all three with one shared-module call on the same lines) and **2** told the
   same lie with a different string, `reason:'Another instance running'`
-  (`process-sequences/route.ts:40-42` (re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:159-161`).
+  (`process-sequences/route.ts:41-43` (re-pinned 2026-12-12 from `:40-42` — #4511 logger import above it; re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:159-161`).
   PP-030's "20 of 22" is right about the string and short by two about the behaviour: **all 22 misreported
   `unavailable` as a benign skip.** _(measured at the found revision; re-pinned 2026-10-10 by this PR — the two
   `Another instance running` sites each gained one import line, so `process-sequences` moved `:38-40` → `:39-41`
@@ -2384,7 +2384,7 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
   would notice is itself among the silenced.
 - **The shape to land (specified, not applied).** Keep `acquireLock`'s return **additive** so its other consumers —
   `getOrSet` (:368/:374), `getOrSetStale` (:418/:424), `warm` (:458), `app/api/webhooks/stripe/route.ts:119` (re-pinned from `:113` by **#3403**, which grew that file's header above it),
-  `app/api/webhooks/razorpay/route.ts:98`, and the 18 `tests/unit/*` files that mock `{ acquired, value }` — keep working:
+  `app/api/webhooks/razorpay/route.ts:99`, and the 18 `tests/unit/*` files that mock `{ acquired, value }` — keep working:
   ```ts
   { acquired: boolean; value: string; outcome: 'acquired' | 'held' | 'unavailable'; degraded?: boolean }
   ```
@@ -2404,7 +2404,7 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
 - **Verified (on the tree this entry left, which is the tree it found — zero files changed):**
   `npx eslint --max-warnings=0 lib/cache/index.ts app/api/cron/*/route.ts` → exit 0; `tsc --noEmit` → `TSC_EXIT=0`;
   `npx vitest run tests/unit` → 6429 passed / 0 failed (426 files); `npm run -s guard:filesize` → OK.
-- **Files:** none changed. Evidence read: `lib/cache/index.ts:94,98,318-341,388,438,478` (re-pinned 2026-10-28: **#3259** ask 2 added `LockResult` and `refuseUnavailable()`); all 22 `app/api/cron/*/route.ts`
+- **Files:** none changed. Evidence read: `lib/cache/index.ts:95,99,319-342,389,439,479` (re-pinned 2026-10-28: **#3259** ask 2 added `LockResult` and `refuseUnavailable()`); all 22 `app/api/cron/*/route.ts`
   skip sites; `lib/cron/distributed-lock.ts:65`; `lib/auth/cron.ts`; `deploy/cron/run-cron.sh`; `deploy/cron/crontab`
   (read-only); `tests/unit/cron-lock.test.ts`; `tests/unit/scan7-system-resilience.test.ts`.
 - **What shipped instead of the 23-file batch, and why it is not the shape specified above (#2539, 2026-10-10).** A guard
@@ -2482,7 +2482,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
 - **Statements per tenant iteration, counted from the current tree** (empty-work path): `setTenantContext`
   `lib/cron/tenant-scope.ts:164` → `lib/db/rls.ts:91` (re-pinned 2026-12-11 from :90 — **#4055**; re-pinned 2026-10-25: **#3225**'s two `withOAuthClientLookupContext` re-export lines landed above `rls.ts`' head, `:88` → `:90`; one statement, two `set_config`s) · `resolveActingUser` `:154` → <!-- re-pinned 2026-12-11; superseded number 151 -->
   `:122-127` · a second `setTenantContext` `:161` (0–1, data-dependent) · the Phase-1 `db.transaction`
-  `app/api/cron/process-sequences/route.ts:57` (re-pinned 2026-11-25 from `:56`: **#3847** added the `emailsRejected` counter above the sweep; earlier re-pin 2026-10-18 from `:55`: **#2795**/**#2810** added one line above `POST`) = `BEGIN` + the carrier re-apply `drizzle/db.ts:80 (re-pinned 2026-10-15 from `:79`: #2623 reflowed the carrier block)` + the due-enrollments
+  `app/api/cron/process-sequences/route.ts:58` (re-pinned 2026-12-12 from `:57` — #4511 logger import above it; re-pinned 2026-11-25 from `:56`: **#3847** added the `emailsRejected` counter above the sweep; earlier re-pin 2026-10-18 from `:55`: **#2795**/**#2810** added one line above `POST`) = `BEGIN` + the carrier re-apply `drizzle/db.ts:80 (re-pinned 2026-10-15 from `:79`: #2623 reflowed the carrier block)` + the due-enrollments
   `SELECT … FOR UPDATE SKIP LOCKED` (called at `:58`, re-pinned 2026-11-25 from `:57` for **#3847**; #2392 moved the SQL itself out of the route into
   `lib/cron/sequence-steps.ts:171`, re-pinned 2026-10-17 from `:145`: **#2796**'s `stepDelayMs` helper was added above it and shifted every later line down by 26) + `COMMIT` · `clearTenantContext` in the per-iteration `finally` `:174` (re-pinned 2026-11-25 from `:173` for **#3847**) →
   `rls.ts:143` (re-pinned 2026-12-11 from :109 — **#4055**). Fixed per sweep (5): `BEGIN` + `setSuperAdminContext` (`rls.ts:281`, re-pinned 2026-12-11 from :247 — **#4055**) — re-pinned 2026-10-25 by **#3225**, `:107`/`:169` → `:109`/`:171`, and again 2026-11-11 by **#3406**, `:171` → `:247` — + the tenants `SELECT`
@@ -2595,7 +2595,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   checkout sites confirmed by grep).
 - **Files (all read-only):** `lib/cron/tenant-scope.ts:92,122-127,139,145-178`, `lib/db/rls.ts:7-16,72-107,165-169,181-189`, <!-- re-pinned 2026-12-11; superseded number 81 -->
   `lib/db/request-connection.ts:31-42,138-183,204-251` (re-pinned 2026-10-25: **#3237**'s rationale block above `RESET_TENANT_GUCS_SQL` shifted the second and third ranges by two; were `:136-181,202-249`), `lib/db/leak-detector.ts:27-29,41-42,50-57,100-122`,
-  `lib/db/pool.ts:168,183,190`, `drizzle/db.ts:73-84 (re-pinned 2026-10-15 from `:69-81`: #2623 genericised `transaction`)`, `app/api/cron/process-sequences/route.ts:36-67,73-119,129,326 (**#3348** rewrote the :36 secret check in place; two lines in, two out, so no coordinate in the file moved)`
+  `lib/db/pool.ts:168,183,190`, `drizzle/db.ts:73-84 (re-pinned 2026-10-15 from `:69-81`: #2623 genericised `transaction`)`, `app/api/cron/process-sequences/route.ts:37-68,74-120,130,327 (**#3348** rewrote the :36 secret check in place; two lines in, two out, so no coordinate in the file moved)`
   (re-pinned 2026-10-10: **#2539** added one import line above `POST`, shifting every coordinate in this file by 1; again 2026-10-18 from `:35-66,72-118,128,297` — **#2795**/**#2810** added one more line above `POST` *and* 28 lines between `:129` and `:326`, so the far coordinate moved 29, not 1),
   `lib/email/tracking.ts:39-41`, `lib/ai/sentiment.ts:165-176`, `lib/errors-server.ts:312` (same #3016 shift, re-pinned 2026-11-13 from `:231` for **#3516**),
   `lib/api/with-api-route.ts:108-169 (re-pinned 2026-11-21 from `:106-162` — #3716 shifted the wrapper body with the envelope import and apiFail() branches; guard:register-drift)`, `deploy/cron/crontab`, `deploy/cron/run-cron.sh`, <!-- re-pinned 2026-12-11; superseded number 107 -->
@@ -3011,7 +3011,7 @@ tenant-data-export|tenant-data-import|sql-allowlist" tests/`, 16 files → **476
   refuses** (`users`, `sessions`, `refresh_tokens`, `plans`, `contacts`… `error_logs`, `attachments`,
   `automation_*`, `ticket_replies`, `support_tickets`, `email_sequences`, `email_verifications`, `kb_articles`,
   `follow_ups`, `activity_logs`). I did **not** collapse the parser's list onto `sql-allowlist.ts`, because
-  that is the moment the panel's SQL-text restore path (`app/api/superadmin/selective-restore/execute/route.ts:154`, re-pinned 2026-11-20 from `:153` — #3407's from-state claim added one line above; guard:coords)
+  that is the moment the panel's SQL-text restore path (`app/api/superadmin/selective-restore/execute/route.ts:155` (re-pinned 2026-12-12 from :154 — #4511 logger import above it), re-pinned 2026-11-20 from `:153` — #3407's from-state claim added one line above; guard:coords)
   starts writing `users`, `sessions`, `plans` and `refresh_tokens` from a paste-able dump — an auth-state
   widening, not a bug fix. It stays out of scope for both #2352 (PP-053) and this PR; the reason it is safe to leave is
   `TENANT_TABLES ⊆ TENANT_SCOPED_TABLES` (measured: `exportedNotInParser == []`), which the 15th assertion now
@@ -3056,7 +3056,7 @@ tests/unit/tenant-restore-atomic-2225.test.ts tests/unit/restore` → **8 files 
   (super-admin-only guard, and the restore detached with `runTenantRestore(...).catch(…)`),
   `drizzle/db.ts:59-89 (re-pinned 2026-10-15 from `:55-90`: #2623 shed the `any` suppressions inside the Proxy block)` (a bare `db.transaction()` re-applies only tenant and user, per PP-027),
   `lib/restore/restore-executor.ts:171,214,437,493`,
-  `app/api/superadmin/selective-restore/execute/route.ts:128,153`.
+  `app/api/superadmin/selective-restore/execute/route.ts:129,154` (re-pinned 2026-12-12 from :128/:153 — #4511 logger import above it).
 
 ## PP-056 — 🔧 `/tmp` is a 3.9 GB tmpfs and vitest leaves a ~22 MB temp dir behind on **every** run: 88 of them held **1.9 GB** and filled it, after which `npx vitest run` exited 1 with no `Test Files`/`Tests` line at all — a scratch-space outage is indistinguishable from a red suite _(S3 · Host + tooling)_
 
@@ -4049,13 +4049,13 @@ not wired in).
   outbound webhook or an OAuth client doing a `client_credentials` exchange. #2415 is the same bug
   class, already fixed here for the e-signature links; these six had simply never been probed.
 - **Why opening them is defensible — what authenticates instead, read in each handler.**
-  `app/api/auth/oauth/token/route.ts:18 (re-pinned 2026-10-24 from `:17`: **#3102** added one import line above it)` self-limits to 20/min and `:79` (re-pinned 2026-10-25 from
+  `app/api/auth/oauth/token/route.ts:19 (re-pinned 2026-12-12 from :18 — #4498 token-hash import above it; prior re-pin 2026-10-24 from :17 by #3102)` self-limits to 20/min and `:79` (re-pinned 2026-10-25 from
   `:65`: **#3225** wrapped that route's client read in `withOAuthClientLookupContext`, 14 lines above the comparison; the bare pointer was `:64` before **#3102**'s import)
-  compares `client_secret` length-first and then with `timingSafeEqual`; `app/api/auth/oauth/revoke/route.ts:16` and `:71` (the same pair, re-pinned from `:63` by **#3231**,
-  which wrapped this route's read and both of its deletes) are the same pair. `app/api/webhooks/razorpay/route.ts:57` returns 503 unless the provider is
+  compares `client_secret` length-first and then with `timingSafeEqual`; `app/api/auth/oauth/revoke/route.ts:17` and `:72` (the same pair, re-pinned 2026-12-12 from :16/:71 — #4498 token-hash import, re-pinned from `:63` by **#3231**,
+  which wrapped this route's read and both of its deletes) are the same pair. `app/api/webhooks/razorpay/route.ts:58` returns 503 unless the provider is
   configured and `:71` HMACs the **raw** body before parsing it — with no
   `RAZORPAY_WEBHOOK_SECRET` set, `lib/razorpay.ts:131` throws inside that call and the route's own
-  catch turns it into a 400, so it fails **closed**. `app/api/webhooks/payu/route.ts:70` is the same
+  catch turns it into a 400, so it fails **closed**. `app/api/webhooks/payu/route.ts:71` is the same
   503 gate for `PAYU_MERCHANT_KEY`/`_SALT` (its 503 return a line down at `:71`) and `:95` verifies the posted hash **before** any
   invoice/payment query, with `lib/payu.ts:116` throwing if the salt is absent. Both re-pinned from `:52`/`:77` on 2026-10-11
   (**#2527**, `5ef259f1`, one line inserted above each) and again from `:53`/`:78` on 2026-11-12 (**#3246**, `15c8c926e`, which put this callback's reads in their own transaction).
@@ -4087,7 +4087,7 @@ not wired in).
   would exfiltrate it. Now projected to the 4 it uses (`id`, `tenantId`, `status`, `webhookSecret`).
   Measured totals for the guard: **28 → 30** public write sites, **68 → 85** `.select()` read sites,
   **54 → 59** route files, same single waiver. PayU contributed 3 of those read sites and needed no
-  change — `app/api/webhooks/payu/route.ts:163`, `:180` and `:212` already name their columns (re-pinned from
+  change — `app/api/webhooks/payu/route.ts:164`, `:181` and `:214` already name their columns (re-pinned from
   `:122`/`:139`/`:172` on 2026-11-12 — **#3246** moved all three by 41 lines (40 the third) when it gave the quote lookup its own claim; before that 121/138/171 on 2026-10-11, **#2527**'s same +1 shift, the bare `:139`/`:172` rotted silently, because
   `guard:register-drift` only resolves a citation that carries its path), which
   is the pattern the projection guard exists to enforce and, on this route, had already been followed.
@@ -4185,7 +4185,7 @@ not wired in).
     `app/api/public/tickets/[id]/replies/route.ts` each accepted the value — as a header, and on POST
     as a body field — and looked it up in `support_tickets`. A lookup by an unguessable string that
     returns rows is authentication, whatever the column is called.
-  - **Two families, one header.** `lib/portal-auth.ts:73` reads that same `x-portal-token` as
+  - **Two families, one header.** `lib/portal-auth.ts:74` (re-pinned 2026-12-12 from :73 — #4498 token-hash import above it) reads that same `x-portal-token` as
     `portal_clients.access_token`. So one header carried two unrelated credential namespaces, and
     because `resolvePortalIdentity()` deliberately does **not** fall through to the cookie when a
     token header is present but unmatched (`tests/unit/portal-auth.test.ts:75`), a ticket token could
@@ -5511,7 +5511,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
 - **Evidence (in tree; no live request was made).** `git grep -nE "insert\(oauthClients\)" origin/main -- app lib scripts`
   → **0 hits**. The only thing on `main` that ever INSERTs the table is the isolation probe
   `scripts/simulate-preprod-flows.ts:285` (re-pinned 2026-11-10: **#2416** shifted it from :283; re-pinned from `:282` on 2026-10-30, **#3381**; re-measured 2026-11-03 after **#3413**'s `7cac381ab` deleted a duplicate import above, so it names the `iso('oauth_clients', …)` line again), which writes `redirect_uris` as `'[]'` into the column
-  `app/api/auth/oauth/authorize/route.ts:28` splits on `,` — so the suite proving `oauth_clients` is
+  `app/api/auth/oauth/authorize/route.ts:29` (re-pinned 2026-12-12 from :28 — #4498 token-hash import above it) splits on `,` — so the suite proving `oauth_clients` is
   *tenant-isolated* is not evidence that anything can *use* it, and it is why that grep names its scope.
 - **Why the outage reads as a caller's credential problem.** `app/api/auth/oauth/token/route.ts:70` (re-pinned 2026-12-12 from :69; #4498 added the token-hash import above it)
   answers the same 401 `invalid_client` for "no such client" as `:80` (re-pinned from :79, same shift) does for "wrong secret", and on a
@@ -5672,7 +5672,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   `app/api/webhooks/inbound/route.ts:828`/`:1105` — re-pinned 2026-11-13 by **#3516**; earlier re-pinned 2026-11-11 by **#3246**, whose tenant-bound
   transaction and stage-module split moved both; was `:876`/`:1145` — `setTenantContext(row.tenantId, row.userId ?? NO_USER_SENTINEL)`
   at `lib/webhooks/inbound-auth.ts:71`), `payu` already runs **every** write inside
-  `withTenantContext(owner.tenantId, NO_USER_SENTINEL, …)` (`app/api/webhooks/payu/route.ts:157`, re-pinned from `:156` on 2026-11-12 — **#3246**) — the
+  `withTenantContext(owner.tenantId, NO_USER_SENTINEL, …)` (`app/api/webhooks/payu/route.ts:158`, re-pinned from `:157` on 2026-11-12 — **#3246**) — the
   exact pattern this entry adopts, reached independently by the quote-callback work — `resend` wraps the
   handler in `withTenantScope` (`app/api/webhooks/resend/route.ts:85`), `telegram/bot` only reads and does
   it inside `withAuthLookupContext` (`app/api/webhooks/telegram/bot/route.ts:118`, `:142`), and `whatsapp`
@@ -5714,7 +5714,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
 - **Fix half two — one copy of those semantics.** Both routes had grown private helpers, which is how
   "0 rows is success" survived two independent reviews. `createBillingWebhookReporter`
   (`lib/db/billing-webhook-context.ts:149`, re-pinned from `:146`) is now the single definition, instantiated once per provider
-  (`app/api/webhooks/stripe/route.ts:193`, `app/api/webhooks/razorpay/route.ts:173`), and the stripe
+  (`app/api/webhooks/stripe/route.ts:193`, `app/api/webhooks/razorpay/route.ts:174`), and the stripe
   route's **3** `db.transaction()` blocks became `withBillingWebhookContext` so the tenant write and
   `syncSubscriptionRow` / `markSubscriptionCanceled` (**#2228**) still commit or roll back together.
 - **Fix half three — the screen** (`scripts/check-rls-route-coverage.mjs`). New **rule 4**,
@@ -5751,7 +5751,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   exactly the evidence this defect forged. It skips naming `scripts/apply-rls-ci.mjs` when the arms
   are missing, the table is unforced or the login cannot `CREATE ROLE`, and `beforeEach` re-asserts
   both, since a suite that stops being forced reports the same greens as one that fixed the bug.
-  (1) **#M3** made `acquireLock` **fail closed** whenever no client is ready (`lib/cache/index.ts:318`
+  (1) **#M3** made `acquireLock` **fail closed** whenever no client is ready (`lib/cache/index.ts:319` (re-pinned 2026-12-12 from :318 — #4511 logger import above it)
   → `refuseUnavailable`), so a Redis-less delivery is answered `{duplicate:true}` **at the lock** and
   never reaches a statement: the file deletes `REDIS_URL` and sets `LOCK_FAIL_OPEN='true'`, which
   pins CI and local to the same measured object — **#1908**'s DB ledger, the dedup a provider retry

@@ -7,6 +7,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { clientLogWarn } from '@/lib/client-logger';
 import { Dialog, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@radix-ui/react-dialog'
 import {
   LayoutDashboard,
@@ -310,7 +311,7 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
       if (saved) {
         setRecentItems(JSON.parse(saved))
       }
-    } catch { /* Fallback to default on corrupted storage data */ }
+    } catch (e) { clientLogWarn('command-palette:recent-read', 'recent items unreadable, starting empty', e); }
   }, [recentKey])
 
   // Save recent item
@@ -326,7 +327,7 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
     setRecentItems(updated)
     try {
       localStorage.setItem(recentKey, JSON.stringify(updated))
-    } catch { /* Fallback to default on corrupted storage data */ }
+    } catch (e) { clientLogWarn('command-palette:recent-write', 'recent items write failed', e); }
   }, [recentItems, recentKey])
 
   // Filter and search items

@@ -11,7 +11,10 @@ let prefsPromise: Promise<Record<string, unknown> | null> | null = null;
 async function fetchPrefs(): Promise<Record<string, unknown>> {
   if (cachedPrefs) return cachedPrefs;
   if (!prefsPromise) {
-    prefsPromise = fetch('/api/user/preferences')
+    // Deadline: callers await this on user-action paths (e.g. confirming a
+    // destructive action reads the pref first) — a hung preferences fetch
+    // would freeze the action, not just the preferences.
+    prefsPromise = fetch('/api/user/preferences', { signal: AbortSignal.timeout(30_000) })
       .then(r => r.ok ? r.json() : { preferences: {} })
       .then(d => {
         cachedPrefs = d.preferences ?? {};

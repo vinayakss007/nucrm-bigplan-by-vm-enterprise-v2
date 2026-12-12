@@ -19,6 +19,7 @@ import { eq, and, sql, desc } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import DealDetailClient from '@/components/tenant/deal-detail-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { logError } from '@/lib/errors-server';
 import { getActivityTimeline } from '@/lib/activity/timeline';
 import RecordAiActions from '@/components/tenant/ai/record-ai-actions';
 
@@ -70,8 +71,9 @@ export default async function DealDetailPage({ params }: PageProps) {
         .where(eq(usersTable.id, dealResult.deal.createdBy))
         .limit(1);
       createdByName = creator?.fullName ?? null;
-    } catch {
-      // ignore - creator lookup is non-critical
+    } catch (err) {
+      // Non-critical: deal renders without creator name, but the failure is logged (#4495).
+      void logError({ error: err, context: 'tenant/deals/[id] creator lookup', level: 'warning' });
     }
   }
 

@@ -7,6 +7,7 @@
 
 import * as React from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
+import { clientLogError } from "@/lib/client-logger"
 // #2208 — react-table v9 moved the feature map into ColumnDef's first type
 // parameter and renamed useReactTable/get*RowModel to useTable/create*RowModel.
 // v9 ships the v8 surface as a supported compatibility layer, so this file
@@ -88,6 +89,7 @@ export interface DataTableProps<TData extends RowData, TValue> {
   pageIndex?: number
   onPaginationChange?: (page: number) => void
   virtualize?: boolean
+  onRowClick?: (row: TData) => void; // row-body clicks; interactive cell content is ignored
   // Select all matching support
   matchingCount?: number
   onSelectAllMatching?: (select: boolean) => void
@@ -144,6 +146,7 @@ export function DataTable<TData extends RowData, TValue>({
   pageIndex: externalPageIndex,
   onPaginationChange,
   virtualize = false,
+  onRowClick,
   matchingCount,
   onSelectAllMatching,
   selectAllMatching = false,
@@ -263,8 +266,9 @@ const virtualizer = useVirtualizer({
     selectedIds.length > 0 &&
     !selectAllMatching &&
     effectiveMatchingCount > selectedIds.length
+const handleRowClick = (event: React.MouseEvent, rowOriginal: unknown) => { if (onRowClick && !(event.target as HTMLElement).closest('a, button, input, select, textarea, [role="checkbox"]')) onRowClick(rowOriginal as TData); };
 
-const handleBulkAction = async (action: BulkAction) => {
+  const handleBulkAction = async (action: BulkAction) => {
     if (action.requiresConfirmation) {
       let proceed = false;
       await confirmThen(
@@ -283,7 +287,7 @@ const handleBulkAction = async (action: BulkAction) => {
       onSelectAllMatching?.(false)
       setBulkActionInput(prev => { const next = { ...prev }; delete next[action.id]; delete next[`${action.id}:text`]; return next; })
     } catch (error) {
-      console.error(`Bulk action "${action.label}" failed:`, error)
+      clientLogError('data-table:bulk-action', error, { action: action.label }) // #4495: was bare console.error
     }
   }
 
@@ -614,6 +618,7 @@ const handleBulkAction = async (action: BulkAction) => {
                           <TableRow
                             data-state={row.getIsSelected() && "selected"}
                             data-row-index={virtualRow.index}
+                            onClick={(e) => handleRowClick(e, row.original)}
                             tabIndex={0}
                             className="focus:outline-none focus:bg-accent/50 cursor-pointer"
                           >
@@ -634,6 +639,7 @@ const handleBulkAction = async (action: BulkAction) => {
                     key={row.id}
                     data-state={row.getIsSelected() && "selected"}
                     data-row-index={idx}
+                    onClick={(e) => handleRowClick(e, row.original)}
                     tabIndex={0}
                     className="focus:outline-none focus:bg-accent/50 cursor-pointer"
                   >

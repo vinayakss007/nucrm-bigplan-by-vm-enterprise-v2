@@ -8,11 +8,12 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plus, Zap, X, Loader2, Trash2 } from 'lucide-react';
+import { Plus, Zap, Loader2, Trash2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const RULE_TYPES = ['round_robin', 'territory', 'skill_based', 'weighted'] as const;
 const ENTITY_TYPES = ['lead', 'deal', 'ticket', 'task'] as const;
@@ -240,13 +241,11 @@ export default function AssignmentRulesPage() {
       )}
 
       {/* Create/Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">{editing ? 'Edit Rule' : 'New Assignment Rule'}</h3>
-              <button onClick={() => setShowModal(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) setShowModal(false); }}>
+        <DialogContent className="max-w-lg p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold text-lg">{editing ? 'Edit Rule' : 'New Assignment Rule'}</DialogTitle>
+            </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
@@ -310,9 +309,8 @@ export default function AssignmentRulesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

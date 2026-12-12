@@ -143,6 +143,7 @@
     "preflight": "npx tsx scripts/preflight.ts",
     "db:provision-app-role": "npx tsx scripts/provision-app-role.mjs",
     "db:provision-ops-role": "npx tsx scripts/provision-ops-role.mjs",
+    "db:provision-backup-role": "npx tsx scripts/provision-backup-role.mjs",
     "db:check-role-privileges": "npx tsx scripts/check-db-role-privileges.mjs",
     "infra:check": "bash deploy/scripts/infra-readiness.sh",
     "dr": "npx tsx scripts/dr.ts",

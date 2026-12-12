@@ -40,6 +40,7 @@ import type { AutomationCondition, AutomationAction } from './types';
 
 export type TriggerEvent =
   | 'contact.created' | 'contact.updated'
+  | 'lead.created'
   | 'deal.created'    | 'deal.updated' | 'deal.stage_changed' | 'deal.won' | 'deal.lost'
   | 'task.created'    | 'task.completed'
   | 'ticket.created'
@@ -351,11 +352,11 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       const accessToken = configObj?.access_token;
 
       if (!phoneNumberId || !accessToken) {
-        console.warn(`[automation] WhatsApp not configured for tenant ${payload.tenantId} — skipping send_whatsapp`);
+        actionFailures.push('send_whatsapp: WhatsApp integration is not configured for this workspace');
         return;
       }
       try {
-        await safeFetch(`https://graph.facebook.com/v17.0/${phoneNumberId}/messages`, {
+        const res = await safeFetch(`https://graph.facebook.com/v17.0/${phoneNumberId}/messages`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${accessToken}`,
@@ -373,10 +374,13 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
           }),
           signal: AbortSignal.timeout(10_000),
         });
- 
- 
+        if (!res.ok) {
+          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+          actionFailures.push(`send_whatsapp: Meta returned HTTP ${res.status}${errText ? ` — ${errText.slice(0, 200)}` : ''}`);
+        }
       } catch (err) {
         captureError(err, 'automation:whatsapp-send');
+        actionFailures.push(`send_whatsapp: ${err instanceof Error ? err.message : 'WhatsApp send failed'}`);
       }
       break;
     }

@@ -213,10 +213,11 @@ export default function SignupPage() {
             <form method="post" onSubmit={handleSubmit} className="space-y-5">
               {/* Workspace name */}
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Workspace name</label>
+                <label htmlFor="signup-workspace-name" className="block text-sm font-semibold text-slate-700 mb-2">Workspace name</label>
                 <div className="relative">
                   <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
+                    id="signup-workspace-name"
                     value={workspaceName}
                     onChange={(e) => setWorkspaceName(e.target.value)}
                     onBlur={() => touch('workspace_name') && validate('workspace_name', workspaceName)}
@@ -238,10 +239,11 @@ export default function SignupPage() {
 
               {/* Full name */}
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Full name</label>
+                <label htmlFor="signup-full-name" className="block text-sm font-semibold text-slate-700 mb-2">Full name</label>
                 <div className="relative">
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
+                    id="signup-full-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     onBlur={() => touch('full_name') && validate('full_name', name)}
@@ -264,10 +266,11 @@ export default function SignupPage() {
 
               {/* Email */}
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Work email</label>
+                <label htmlFor="signup-email" className="block text-sm font-semibold text-slate-700 mb-2">Work email</label>
                 <div className="relative">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
+                    id="signup-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -290,10 +293,11 @@ export default function SignupPage() {
 
               {/* Password */}
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Password</label>
+                <label htmlFor="signup-password" className="block text-sm font-semibold text-slate-700 mb-2">Password</label>
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
+                    id="signup-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
