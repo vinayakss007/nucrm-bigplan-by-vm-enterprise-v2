@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import {
-  Plus, Search, Trash2, X, Package, Edit2, ChevronDown,
+  Plus, Search, Trash2, Package, Edit2, ChevronDown,
   FileText, Brain, MessageCircle, LifeBuoy, Users, Home, ShoppingCart, Receipt,
   LayoutDashboard, Target, Briefcase, Calendar, GitBranch, Copy, Send,
   UserPlus, Mail, BarChart, Radio, Filter, Upload, Heart, Rocket,
@@ -21,6 +21,7 @@ import { PRODUCT_REGISTRY } from '@/lib/products/registry';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   FileText, Brain, MessageCircle, LifeBuoy, Users, Home, ShoppingCart, Receipt,
@@ -288,15 +289,11 @@ export default function ProductsPage() {
         </details>
       )}
 
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-base sm:text-lg font-semibold">{editingProduct ? 'Edit Product' : 'Add Product'}</h2>
-              <button onClick={() => { setShowModal(false); resetForm(); }} className="p-1 hover:bg-accent rounded">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) { setShowModal(false); resetForm(); } }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="p-4 border-b">
+              <DialogTitle className="text-base sm:text-lg">{editingProduct ? 'Edit Product' : 'Add Product'}</DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Product Name *</label>
@@ -359,9 +356,8 @@ export default function ProductsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
