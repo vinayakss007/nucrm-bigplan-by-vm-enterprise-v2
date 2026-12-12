@@ -69,3 +69,28 @@ Treat a verification failure as: this DB is NOT at the stamped state.
 
 Never manually insert rows into `drizzle.__drizzle_migrations` — that
 recreates exactly the blind-stamp hazard this check exists to catch.
+
+## Fresh-build proof (#2538 Option A, measured 2026-12-12)
+
+The empty-to-schema path above is proven on every PR, not only by following
+the recovery procedure by hand:
+
+- The CI job `Migration chain + schema equality (#2538)`
+  (`.github/workflows/ci.yml`) provisions a throwaway postgres:16-alpine
+  database, replays the full journal into it with `npm run db:verify-chain`,
+  screens the result against `drizzle/schema` with the same invocation's
+  schema-equality screen (#3826), and finally runs a negative control
+  (`scripts/schema-gate-negative-control.ts`) that must turn the gate red on
+  a planted defect (#3827). The job is in the required-checks list the
+  auto-merge enabler verifies before enabling auto-merge.
+- `db:verify-chain` is a proof harness, not a deploy mechanism: it uses the
+  `db:bootstrap` replay engine (`scripts/migrate-fresh.ts`) and is only ever
+  pointed at a throwaway database. `db:migrate` remains the production
+  runner; the verifier exists so "a fresh database can be built from the
+  chain, and what it builds is the declared schema" is a checked fact
+  instead of a comment (the pre-#2538 state recorded in
+  `docs/migration-chain-state.md`).
+- After a restore by the procedure above, the same equality screen is the
+  acceptance test: `db:drift-check` against the restored database must exit
+  0 before traffic returns (step 5 above), and `guard:chain` polices the
+  manifest itself (155 entries at 653c4329d, no new defects).
