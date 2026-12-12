@@ -358,7 +358,7 @@ export default function ContactDetailClient({
     <div className="max-w-7xl space-y-0 animate-fade-in">
       {/* ── Header ── */}
       <div className="flex items-center gap-4 mb-5">
-        <button onClick={() => window.history.back()} className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+        <button onClick={() => window.history.back()} aria-label="Go back" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-500 flex items-center justify-center text-white text-lg font-bold shrink-0">
@@ -417,7 +417,7 @@ export default function ContactDetailClient({
               tags: Array.isArray(contact.tags) ? contact.tags.join(', ') : ''
             }); 
           }}
-            className={cn('p-2 rounded-lg transition-colors shrink-0', editing ? 'bg-violet-600 text-white' : 'hover:bg-accent text-muted-foreground')}>
+            aria-label={editing ? 'Cancel editing contact' : 'Edit contact'} aria-pressed={editing} className={cn('p-2 rounded-lg transition-colors shrink-0', editing ? 'bg-violet-600 text-white' : 'hover:bg-accent text-muted-foreground')}>
             <Edit className="w-4 h-4" />
           </button>
         )}
@@ -450,7 +450,7 @@ export default function ContactDetailClient({
             <div className="admin-card p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold">Edit Contact</p>
-                <button onClick={() => setEditing(false)} className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
+                <button onClick={() => setEditing(false)} aria-label="Close edit contact" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
               </div>
               {[
                 ['first_name','First Name *'], ['last_name','Last Name'],
@@ -651,7 +651,7 @@ export default function ContactDetailClient({
                           </div>
                           {/* Delete button — only own notes */}
                           {isOwn && !['contact_created'].includes(a.type) && !a.id?.startsWith('tmp_') && (
-                            <button onClick={() => deleteNote(a.id)}
+                            <button onClick={() => deleteNote(a.id)} aria-label="Delete note"
                               className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all shrink-0 mt-1">
                               <Trash2 className="w-3 h-3" />
                             </button>
