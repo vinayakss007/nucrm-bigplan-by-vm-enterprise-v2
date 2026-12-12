@@ -554,7 +554,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                     <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{formatDate(c['created_at'])}</td>
                     {/* Actions */}
                     <td className="px-4 py-3" onClick={e=>e.stopPropagation()}>
-                      <div className="flex items-center gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
                         {permissions.canDelete&&(
                           <button aria-label={`Delete contact ${c['first_name'] ?? ''} ${c['last_name'] ?? ''}`.trim()} onClick={()=>deleteContact(c['id'],`${c['first_name']} ${c['last_name']}`)} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-muted-foreground hover:text-red-500 transition-colors">
                             <X className="w-3.5 h-3.5"/>
