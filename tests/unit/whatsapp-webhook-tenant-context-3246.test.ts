@@ -400,7 +400,7 @@ describe('the guard knows the helper and counts the file', async () => {
     // 120 once #3312 pinned the ten lib/ files an anonymous route calls; 121 once
     // #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`;
     // 124 once #3409 added the reconcile-counters cron route.
-    expect(guard.MIN_SCANNED_FILES).toBe(130); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files)
+    expect(guard.MIN_SCANNED_FILES).toBe(131); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx
   });
 
   it('counts the processor and finds nothing unbound in it', async () => {

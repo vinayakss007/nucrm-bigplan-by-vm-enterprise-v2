@@ -10,6 +10,7 @@ import type { IncomingSMSPayload, DeliveryStatusPayload } from '@/lib/sms';
 import { checkPublicRateLimit } from '@/lib/rate-limit-simple';
 import { readJsonBody } from '@/lib/api/validate';
 import { logError } from '@/lib/errors-server';
+import { allowUnverifiedWebhooks } from '@/lib/webhooks/verification-skip';
 
 /**
  * Twilio SMS Webhook Handler
@@ -36,18 +37,18 @@ export async function POST(req: NextRequest) {
     }
 
     // Validate Twilio signature whenever an auth token is configured.
-    // Fail-closed in production when no token is configured (dev warns and allows).
+    // Fail-closed when no token is configured, unless ALLOW_INSECURE_WEBHOOKS=true (#4505; was: NODE_ENV name).
     if (process.env['TWILIO_AUTH_TOKEN']) {
       const signature = req.headers.get('x-twilio-signature') || '';
       const url = req.url;
       if (!validateTwilioSignature(signature, url, params)) {
         return NextResponse.json({ error: 'Invalid signature' }, { status: 403 });
       }
-    } else if (process.env['NODE_ENV'] === 'production') {
+    } else if (!allowUnverifiedWebhooks()) {
       await logError({ error: new Error('TWILIO_AUTH_TOKEN is not set. Rejecting webhook request.'), context: 'sms-webhook config', requestMethod: 'POST' });
       return NextResponse.json({ error: 'SMS webhook secret not configured' }, { status: 403 });
     } else {
-      void logError({ error: new Error('TWILIO_AUTH_TOKEN is not set — skipping signature validation (dev only)'), context: 'sms-webhook signature validation', level: 'warning' });
+      void logError({ error: new Error('TWILIO_AUTH_TOKEN is not set — skipping signature validation (ALLOW_INSECURE_WEBHOOKS=true)'), context: 'sms-webhook signature validation', level: 'warning' });
     }
 
     // Determine tenant from the 'To' number or custom parameter

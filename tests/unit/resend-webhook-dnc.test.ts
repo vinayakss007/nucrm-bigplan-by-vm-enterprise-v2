@@ -106,6 +106,7 @@ describe('resend webhook DNC', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.RESEND_WEBHOOK_SECRET;
+    process.env.ALLOW_INSECURE_WEBHOOKS = 'true'; // #4505: unverified bypass is now this opt-in, not NODE_ENV
     mockResolveScope.mockResolvedValue({ kind: 'tenant', tenantId: 't1' });
   });
 

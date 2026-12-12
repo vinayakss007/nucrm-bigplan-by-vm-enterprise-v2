@@ -47,6 +47,8 @@ function statusCallback(fields: Record<string, string>) {
 beforeEach(() => {
   h.returningRows = [];
   h.whereCalls = 0;
+  delete process.env.TWILIO_AUTH_TOKEN;
+  process.env.ALLOW_INSECURE_WEBHOOKS = 'true'; // #4505: unverified bypass is now this opt-in, not NODE_ENV
 });
 
 describe('POST /api/tenant/sms/webhook — a status callback answers for the row it touched (#3127)', () => {
