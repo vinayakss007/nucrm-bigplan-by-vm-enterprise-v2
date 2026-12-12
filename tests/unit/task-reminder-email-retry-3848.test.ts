@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const src = readFileSync(join(process.cwd(), 'app/api/cron/task-reminders/route.ts'), 'utf8');
-const start = src.indexOf('overdue.map(async (task) => {');
-const end = src.indexOf('\n    });', start);
+// The overdue sender now lives in the processOverdue closure (keyset paging
+// drains each bucket through it); the ordering invariants are unchanged.
+const start = src.indexOf('const processOverdue = async');
+const end = src.indexOf('// Drain both buckets', start);
 const loop = src.slice(start, end);
 
 describe('task-reminders withholds the marker when email fails (#3848)', () => {
