@@ -59,7 +59,8 @@ describe('SuperAdmin modal close buttons have accessible names (#4393)', () => {
       // #4488: migrated to Radix Dialog — its close carries the sr-only 'Close' name from ui/dialog.
       ['app/superadmin/backups/page.tsx', 'DialogContent'],
       ['app/superadmin/billing/page.tsx', 'aria-label="Close plan editor"'],
-      ['app/superadmin/data-explorer/page.tsx', 'aria-label="Close edit record dialog"'],
+      // #4488: migrated to Radix Dialog — its close carries the sr-only 'Close' name from ui/dialog.
+      ['app/superadmin/data-explorer/page.tsx', 'DialogContent'],
       ['app/superadmin/tenants/page.tsx', 'aria-label="Close tenant editor"'],
       ['app/superadmin/tenants/page.tsx', 'aria-label="Close new organization dialog"'],
       ['app/superadmin/tenants/page.tsx', 'aria-label="Close modules dialog"'],
