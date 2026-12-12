@@ -13,14 +13,18 @@ const mockValues = vi.fn(() => ({
 const mockInsert = vi.fn(() => ({ values: mockValues }));
 
 const mockLimit = vi.fn(() => Promise.resolve([]));
+// #4508: rows the awaited orderBy chain resolves (getAggregatedUsage). Default [].
+const mockAggregatedRows: { current: unknown[] } = { current: [] };
 const mockOrderBy = vi.fn(() => ({
   limit: mockLimit,
-  then: (resolve: (v: unknown[]) => void) => resolve([]),
+  then: (resolve: (v: unknown[]) => void) => resolve(mockAggregatedRows.current),
 }));
 const mockWhere = vi.fn(() => ({ orderBy: mockOrderBy }));
-const mockFrom = vi.fn(() => ({ where: mockWhere }));
+// #4508: main query now LEFT JOINs tenants for the name.
+const mockFrom = vi.fn(() => ({ where: mockWhere, leftJoin: vi.fn(() => ({ where: mockWhere })) }));
 
-const mockActivityWhere = vi.fn();
+const mockActivityGroupBy = vi.fn(() => Promise.resolve([] as unknown[]));
+const mockActivityWhere = vi.fn(() => ({ groupBy: mockActivityGroupBy }));
 const mockActivityFrom = vi.fn(() => ({ where: mockActivityWhere }));
 
 const mockCreditsTx = vi.hoisted(() => vi.fn<[(tx: unknown) => Promise<unknown>], unknown>());
@@ -179,11 +183,22 @@ describe('ai/credits', () => {
   });
 
   it('getAggregatedUsage returns enriched tenant usage', async () => {
-    mockFindFirst.mockResolvedValue({ name: 'Test Tenant' });
-    mockLimit.mockResolvedValue([]);
-    mockActivityWhere.mockResolvedValue([{ total: 10, successful: 8 }]);
+    // #4508: names come from the JOIN (no per-tenant findFirst) and activity
+    // from one GROUP BY — two tenants, two activity buckets, zero fan-out.
+    mockAggregatedRows.current = [
+      { tenantId: 't1', tenantName: 'Tenant One', allocatedTokens: 1000, usedTokens: 250, usedCostCents: 120 },
+      { tenantId: 't2', tenantName: null, allocatedTokens: 500, usedTokens: 500, usedCostCents: 300 },
+    ];
+    mockActivityGroupBy.mockResolvedValue([
+      { tenantId: 't1', total: 10, successful: 8 },
+      { tenantId: 't2', total: 4, successful: 4 },
+    ]);
     const { getAggregatedUsage } = await import('@/lib/ai/credits');
     const usage = await getAggregatedUsage();
-    expect(Array.isArray(usage)).toBe(true);
+    expect(usage).toEqual([
+      { tenantId: 't1', tenantName: 'Tenant One', allocatedTokens: 1000, usedTokens: 250, remainingTokens: 750, usedCostCents: 120, totalAiCalls: 10, successRate: 80 },
+      { tenantId: 't2', tenantName: null, allocatedTokens: 500, usedTokens: 500, remainingTokens: 0, usedCostCents: 300, totalAiCalls: 4, successRate: 100 },
+    ]);
+    expect(mockFindFirst).not.toHaveBeenCalled();
   });
 });
