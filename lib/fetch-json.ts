@@ -19,6 +19,7 @@
  * can always clear their loading flag and keep prior data on failure.
  */
 import { isAbortError } from './view-state';
+import { withDefaultTimeoutSignal } from './utils';
 
 export type FetchJsonResult<T> =
   | { status: 'ok'; data: T }
@@ -60,7 +61,11 @@ export async function fetchJsonSafe<T = unknown>(
 ): Promise<FetchJsonResult<T>> {
   let res: Response;
   try {
-    res = await fetch(url, init);
+    // Deadline by default (caller signal wins; uploads exempt) — a hung
+    // upstream must become an `error` outcome, not a spinner that never
+    // resolves. The timeout's TimeoutError is not an AbortError, so it
+    // lands in the error branch below rather than `aborted`.
+    res = await fetch(url, withDefaultTimeoutSignal(init));
   } catch (err) {
     if (isAbortError(err)) return { status: 'aborted' };
     return { status: 'error', statusCode: null, message: 'Network error — the request could not be completed.' };
