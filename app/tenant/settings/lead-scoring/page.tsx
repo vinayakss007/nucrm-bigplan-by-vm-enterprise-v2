@@ -9,12 +9,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import {
-  Target, Plus, Save, X, Loader2, Trash2, Edit2, RefreshCw, Play,
+  Target, Plus, Save, Loader2, Trash2, Edit2, RefreshCw, Play,
   CheckCircle2, HelpCircle, Sparkles
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Rule = {
   id: string;
@@ -290,12 +291,11 @@ export default function LeadScoringRulesPage() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setEditing(null)}>
-          <div className="bg-card border border-border rounded-2xl shadow-xl w-full max-w-md animate-in zoom-in-95" onClick={e => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h2 className="font-bold text-lg">{editing.id ? 'Edit rule' : 'New scoring rule'}</h2>
-              <button onClick={() => setEditing(null)} className="p-1 rounded-lg hover:bg-accent"><X className="w-5 h-5" /></button>
-            </div>
+        <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+          <DialogContent className="max-w-md p-0 gap-0">
+            <DialogHeader className="px-6 py-4 border-b">
+              <DialogTitle className="font-bold text-lg">{editing.id ? 'Edit rule' : 'New scoring rule'}</DialogTitle>
+            </DialogHeader>
             <div className="p-6 space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Factor description</label>
@@ -359,8 +359,8 @@ export default function LeadScoringRulesPage() {
                 Save rule
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );
