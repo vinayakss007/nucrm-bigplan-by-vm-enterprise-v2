@@ -110,3 +110,31 @@ export async function apiFetch(url: string, options: RequestInit = {}): Promise<
   }
   return fetch(url, { ...options, headers });
 }
+
+/**
+ * `<input type="datetime-local">` values (`2026-12-12T10:30`, no timezone) to
+ * the strict ISO form the API schemas require (`z.string().datetime()`).
+ *
+ * Sending the raw input value always failed validation — the input can
+ * never produce the offset/Z suffix `.datetime()` demands — so meeting
+ * creation from the UI 400'd on every submit. `new Date(value)` parses the
+ * input as LOCAL wall time (the value has no offset), and toISOString()
+ * converts that instant to UTC — the wall time the user picked is the
+ * wall time they meant. Empty/invalid input maps to undefined so required
+ * fields fail schema validation with a readable error instead of "Invalid
+ * Date" reaching the wire.
+ */
+export function localInputToIso(value: string): string | undefined {
+  if (!value) return undefined;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+/** Inverse of localInputToIso for refilling a datetime-local input from a stored ISO instant. */
+export function isoToLocalInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}

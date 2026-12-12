@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { localInputToIso } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
@@ -67,8 +68,10 @@ export default function MeetingsPage() {
         body: JSON.stringify({
           title: form.title,
           description: form.description || undefined,
-          start_time: form.start_time || undefined,
-          end_time: form.end_time || undefined,
+          // datetime-local values carry no timezone; the schema requires
+          // strict ISO, so convert the user's local wall time to UTC here.
+          start_time: localInputToIso(form.start_time),
+          end_time: localInputToIso(form.end_time),
           location: form.location || undefined,
           meeting_url: form.meeting_url || undefined,
           contact_id: form.contact_id || undefined,

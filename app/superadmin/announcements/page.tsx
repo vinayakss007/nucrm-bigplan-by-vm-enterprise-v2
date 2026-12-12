@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Megaphone, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, localInputToIso } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -64,7 +64,9 @@ export default function AnnouncementsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      await fetchJsonOrThrow('/api/superadmin/announcements',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(form) });
+      // ends_at comes from datetime-local (no timezone); the schema wants
+      // strict ISO or null — an empty string failed .datetime() outright.
+      await fetchJsonOrThrow('/api/superadmin/announcements',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ ...form, ends_at: localInputToIso(form.ends_at) ?? null }) });
     },
     onSuccess: () => {
       toast.success('Announcement created');
