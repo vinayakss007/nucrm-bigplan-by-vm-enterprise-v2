@@ -97,7 +97,9 @@ async function cronRouteHandler(request: NextRequest) {
     return NextResponse.json({
       // A tenant whose sweep threw did not get a digest — reporting ok:true
       // over tenant_failures>0 is the green-cron-that-did-nothing lie the
-      // other sweep crons already guard against (#51/#58 class).
+      // other sweep crons already guard against (#51/#58 class). The ledger
+      // also reads this flag now (lib/cron/body-ok.ts), so the failure is
+      // visible in cron_runs and to both schedulers, not only in this body.
       ok: sweep.failed.length === 0,
       tenants_visited: sweep.visited,
       tenants_skipped: sweep.skipped.length,
