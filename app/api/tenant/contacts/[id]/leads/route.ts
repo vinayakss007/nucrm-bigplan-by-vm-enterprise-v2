@@ -18,7 +18,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { leads, leadOffers, users } from '@/drizzle/schema';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -98,7 +98,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
           .where(and(
             eq(leadOffers.tenantId, ctx.tenantId),
             isNull(leadOffers.deletedAt),
-            sql`${leadOffers.leadId} = ANY(${leadIds})`,
+            inArray(leadOffers.leadId, leadIds),
           ))
           .groupBy(leadOffers.leadId, leadOffers.currency)
       : [];
