@@ -12,6 +12,7 @@ import { calculateTax, calculateCompoundTax, applyTaxToLineItems } from '@/lib/t
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { z } from 'zod';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,7 +35,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // invoice create/manage permissions (or admin, via can()) may use it.
     // ('quotes.manage' is the declared id; there is no 'quotes.create'.)
     if (!can(ctx, 'quotes.manage') && !can(ctx, 'invoices.create')) {
-      return NextResponse.json({ error: 'Permission denied: quotes.manage or invoices.create required' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied: quotes.manage or invoices.create required'), { status: 403 });
     }
 
     const parsed = validateBody(z.object({

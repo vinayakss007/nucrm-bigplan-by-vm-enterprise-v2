@@ -5,8 +5,8 @@
  */
 /**
  * #3984 — mutating tenant routes that deliberately have no role gate because
- * every write is scoped to the caller's own identity (or is a counter on the
- * caller's own tenant form). Anything mutating shared/tenant-wide state must
+ * every write is scoped to the caller's own identity (module installs and form counters left this list in #4513
+ * when they were gated). Anything mutating shared/tenant-wide state must
  * call requirePerm/can instead and MUST NOT be added here.
  *
  * Keys are paths relative to app/api/tenant, without the trailing /route.ts.
@@ -23,10 +23,8 @@ export const SELF_SCOPED_MUTATIONS: ReadonlySet<string> = new Set([
   'dashboard/layout',
   'field-sales/checkin',
   'field-sales/checkout',
-  'forms/[id]/analytics',
   'notification-prefs',
   'notifications',
   'notifications/matrix',
-  'onboarding/complete',
   'user/preferences',
 ] as const);
