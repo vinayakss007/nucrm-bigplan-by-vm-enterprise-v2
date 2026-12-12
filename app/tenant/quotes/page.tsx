@@ -79,7 +79,7 @@ function QuotesPageInner() {
   const pageSize = 25;
   const [form, setForm] = useState({
     title: '', contactId: initialContactId, dealId: '', expiresAt: '',
-    notes: '', terms: '', items: [{ description: '', quantity: '1', unitPrice: '0' }],
+    notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discount: '0', tax: '0',
   });
 
@@ -121,7 +121,7 @@ function QuotesPageInner() {
     onSuccess: () => {
       toast.success('Quote created');
       setShowModal(false);
-      setForm({ title: '', contactId: '', dealId: '', expiresAt: '', notes: '', terms: '', items: [{ description: '', quantity: '1', unitPrice: '0' }], discount: '0', tax: '0' });
+      setForm({ title: '', contactId: '', dealId: '', expiresAt: '', notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discount: '0', tax: '0' });
       queryClient.invalidateQueries({ queryKey: QUOTES_QUERY });
     },
     onError: (e: Error) => toast.error(e.message || 'Failed to create quote'),
@@ -132,11 +132,11 @@ function QuotesPageInner() {
     createQuote.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { description: '', quantity: '1', unitPrice: '0' } as { description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
-    items[idx] = { ...items[idx], [field]: value } as { description: string; quantity: string; unitPrice: string };
+    items[idx] = { ...items[idx], [field]: value } as { rowId: string; description: string; quantity: string; unitPrice: string };
     setForm({ ...form, items });
   };
 
@@ -386,7 +386,7 @@ function QuotesPageInner() {
               <div>
                 <label className="block text-sm font-medium mb-2">Line Items</label>
                 {form.items.map((item, idx) => (
-                  <div key={idx} className="flex flex-col sm:flex-row gap-2 mb-2">
+                  <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
                     <input type="text" placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">

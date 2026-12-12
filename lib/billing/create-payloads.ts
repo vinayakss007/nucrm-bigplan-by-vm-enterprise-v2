@@ -30,6 +30,9 @@
 
 /** What the Create Order / Quote / Subscription modals keep in `useState`. */
 interface LineItemDraft {
+  // #4494: client-only stable React key for editable rows; the payload
+  // mapper below picks named fields only, so this never leaves the browser.
+  rowId?: string;
   description: string;
   quantity: string;
   unitPrice: string;
