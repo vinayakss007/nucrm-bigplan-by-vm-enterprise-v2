@@ -7,6 +7,7 @@
 import { useState, useCallback } from 'react';
 import { Plus, Search, Building2, Globe, Users, Lock } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { useDeleteWithUndo } from '@/lib/use-delete-with-undo';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -74,7 +75,7 @@ export default function TenantCompaniesClient({ initialCompanies, permissions, t
               <div className="flex items-start gap-3 mb-3">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white text-sm font-bold shrink-0">{c.name.charAt(0).toUpperCase()}</div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-sm truncate group-hover:text-violet-600 transition-colors">{c.name}</h3>
+                  <h3 className="font-semibold text-sm truncate group-hover:text-violet-600 transition-colors"><Link href={`/tenant/companies/${c.id}`} prefetch={false} onClick={e => e.stopPropagation()} className="hover:text-violet-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded">{c.name}</Link></h3>
                   {c.industry && <p className="text-xs text-muted-foreground">{c.industry}</p>}
                 </div>
               </div>
