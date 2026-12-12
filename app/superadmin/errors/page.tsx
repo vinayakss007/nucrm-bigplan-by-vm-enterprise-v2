@@ -204,9 +204,7 @@ export default function ErrorsPage() {
               const isExpanded = expanded === e.id;
               return (
                 <div key={e.id} className="hover:bg-muted/20 transition-colors">
-                  {/* #4489: toggle lives on the labelled chevron button below;
-                      the row itself is not a click target (was a mouse-only div). */}
-                  <div className="flex items-start gap-3 px-5 py-3.5">
+                  <div className="flex items-start gap-3 px-5 py-3.5 cursor-pointer" onClick={()=>setExpanded(isExpanded?null:e.id)}>
                     <div className={cn('w-3 h-3 rounded-full mt-1 shrink-0', cfg.dot)} title={cfg.desc}/>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -231,7 +229,7 @@ export default function ErrorsPage() {
                           {resolving===e.id?'...':'Resolve'}
                         </button>
                       )}
-                      <button type="button" aria-expanded={isExpanded} aria-label={`Toggle error details: ${e.message}`} onClick={()=>setExpanded(isExpanded?null:e.id)} className="shrink-0 p-2 -m-1 rounded text-muted-foreground/40 hover:text-foreground cursor-pointer">
+                      <button type="button" aria-expanded={isExpanded} aria-label={`Toggle error details: ${e.message}`} onClick={(ev)=>{ev.stopPropagation();setExpanded(isExpanded?null:e.id);}} className="shrink-0 p-1 -m-1 rounded text-muted-foreground/40 hover:text-foreground">
                         {isExpanded ? <ChevronDown className="w-4 h-4"/> : <ChevronRight className="w-4 h-4"/>}
                       </button>
                     </div>
