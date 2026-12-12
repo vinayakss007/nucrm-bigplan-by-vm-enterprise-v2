@@ -16,7 +16,8 @@
  *
  * Null (non-JSON body, or no boolean `ok`) means "status governs" — legacy
  * shapes without the field keep their previous meaning instead of flipping
- * to failure on a technicality.
+ * to failure on a technicality. An explicit `ok: false` on a 200 is a
+ * failed run no matter what the status says.
  */
 export function cronBodyOkFlag(bodyText: string): boolean | null {
   try {
