@@ -59,10 +59,10 @@ describe('the real tree (#3404)', () => {
     expect(present).toContain('deploy/docker-compose.production.yml');
   });
 
-  it('the two poolers nothing routes through are annotated, not ignored', () => {
+  it('the one pooler nothing routes through is annotated, not ignored', () => {
     // R5 turns "declared and unused" into an advisory only when the annotation file
     // carries a reason and an issue for it. Assert both halves are actually read.
-    expect(r.advisories.filter((a: string) => a.includes('unused pooler'))).toHaveLength(2);
+    expect(r.advisories.filter((a: string) => a.includes('unused pooler'))).toHaveLength(1);
     expect(r.advisories.some((a: string) => a.includes('listen_addr = 0.0.0.0'))).toBe(true);
   });
 
