@@ -175,10 +175,10 @@ describe('lead-warming cron — per-tenant sweep', () => {
     const { POST } = await import('@/app/api/cron/lead-warming/route');
     await POST(makeRequest());
 
-    expect(console.log).toHaveBeenCalledWith(
-      '[cron/lead-warming] Completed:',
-      expect.stringContaining('"warming"'),
-    );
+    // #4511: structured logger JSON line; results ride in meta now.
+    const logged = vi.mocked(console.log).mock.calls.map((c) => String(c[0])).join('\n');
+    expect(logged).toContain('"msg":"[cron/lead-warming] Completed"');
+    expect(logged).toContain('"warming"');
   });
 
   it('reports tenant counters and flips ok when a tenant fails', async () => {
