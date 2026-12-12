@@ -240,13 +240,13 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
           <div>
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><User className="w-3.5 h-3.5"/>Identity</p>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={lbl}>First Name *</label><input className={inp} value={data.first_name} onChange={e=>setData(p=>({...p,first_name:e.target.value}))} required/></div>
-              <div><label className={lbl}>Last Name</label><input className={inp} value={data.last_name} onChange={e=>setData(p=>({...p,last_name:e.target.value}))}/></div>
-              <div><label className={lbl}>Email *</label><input className={inp} type="email" value={data.email} onChange={e=>setData(p=>({...p,email:e.target.value}))} required/></div>
-              <div><label className={lbl}>Phone</label><input className={inp} type="tel" value={data.phone} onChange={e=>setData(p=>({...p,phone:e.target.value}))}/></div>
-              <div><label className={lbl}>Job Title</label><input className={inp} placeholder="e.g. VP Sales" value={data.title} onChange={e=>setData(p=>({...p,title:e.target.value}))}/></div>
-              <div><label className={lbl}>Company</label>
-                <select className={inp} value={data.company_name} onChange={e=>setData(p=>({...p,company_name:e.target.value}))}>
+              <div><label htmlFor="lead-first-name" className={lbl}>First Name *</label><input id="lead-first-name" autoComplete="given-name" className={inp} value={data.first_name} onChange={e=>setData(p=>({...p,first_name:e.target.value}))} required/></div>
+              <div><label htmlFor="lead-last-name" className={lbl}>Last Name</label><input id="lead-last-name" autoComplete="family-name" className={inp} value={data.last_name} onChange={e=>setData(p=>({...p,last_name:e.target.value}))}/></div>
+              <div><label htmlFor="lead-email" className={lbl}>Email *</label><input id="lead-email" autoComplete="email" className={inp} type="email" value={data.email} onChange={e=>setData(p=>({...p,email:e.target.value}))} required/></div>
+              <div><label htmlFor="lead-phone" className={lbl}>Phone</label><input id="lead-phone" autoComplete="tel" className={inp} type="tel" value={data.phone} onChange={e=>setData(p=>({...p,phone:e.target.value}))}/></div>
+              <div><label htmlFor="lead-title" className={lbl}>Job Title</label><input id="lead-title" autoComplete="organization-title" className={inp} placeholder="e.g. VP Sales" value={data.title} onChange={e=>setData(p=>({...p,title:e.target.value}))}/></div>
+              <div><label htmlFor="lead-company" className={lbl}>Company</label>
+                <select id="lead-company" className={inp} value={data.company_name} onChange={e=>setData(p=>({...p,company_name:e.target.value}))}>
                   <option value="">No company</option>
                   {(companies||[]).map((c)=>(<option key={c.id} value={c.name}>{c.name}</option>))}
                 </select>
@@ -266,35 +266,35 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
                 labelClassName={lbl}
                 formatPrice={price=>formatCurrency(Number(price))}
               />
-              <div className="col-span-2"><label className={lbl}>Requirements / Notes</label>
-                <textarea className={cn(inp, 'min-h-[80px] resize-y')} placeholder="What specifically the lead needs, any pricing discussion, context..." value={data.notes} onChange={e=>setData(p=>({...p,notes:e.target.value}))}/>
+              <div className="col-span-2"><label htmlFor="lead-notes" className={lbl}>Requirements / Notes</label>
+                <textarea id="lead-notes" className={cn(inp, 'min-h-[80px] resize-y')} placeholder="What specifically the lead needs, any pricing discussion, context..." value={data.notes} onChange={e=>setData(p=>({...p,notes:e.target.value}))}/>
               </div>
-              <div><label className={lbl}>Expected Value (USD)</label><input className={inp} type="number" placeholder="e.g. 25000" value={data.expected_value} onChange={e=>setData(p=>({...p,expected_value:e.target.value}))}/></div>
+              <div><label htmlFor="lead-expected-value" className={lbl}>Expected Value (USD)</label><input id="lead-expected-value" min="0" step="any" className={inp} type="number" placeholder="e.g. 25000" value={data.expected_value} onChange={e=>setData(p=>({...p,expected_value:e.target.value}))}/></div>
             </div>
           </div>
           <div className="border-t border-border/50 pt-4">
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><BarChart3 className="w-3.5 h-3.5"/>Qualification (BANT)</p>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={lbl}>Budget (USD)</label><input className={inp} type="number" placeholder="e.g. 50000" value={data.budget} onChange={e=>setData(p=>({...p,budget:e.target.value}))}/></div>
-              <div><label className={lbl}>Authority Level</label>
-                <select className={inp} value={data.authority_level} onChange={e=>setData(p=>({...p,authority_level:e.target.value}))}>
+              <div><label htmlFor="lead-budget" className={lbl}>Budget (USD)</label><input id="lead-budget" min="0" step="any" className={inp} type="number" placeholder="e.g. 50000" value={data.budget} onChange={e=>setData(p=>({...p,budget:e.target.value}))}/></div>
+              <div><label htmlFor="lead-authority" className={lbl}>Authority Level</label>
+                <select id="lead-authority" className={inp} value={data.authority_level} onChange={e=>setData(p=>({...p,authority_level:e.target.value}))}>
                   <option value="unknown">Unknown</option><option value="decision_maker">Decision Maker</option>
                   <option value="influencer">Influencer</option><option value="user">End User</option>
                 </select>
               </div>
-              <div><label className={lbl}>Timeline</label>
-                <select className={inp} value={data.timeline} onChange={e=>setData(p=>({...p,timeline:e.target.value}))}>
+              <div><label htmlFor="lead-timeline" className={lbl}>Timeline</label>
+                <select id="lead-timeline" className={inp} value={data.timeline} onChange={e=>setData(p=>({...p,timeline:e.target.value}))}>
                   <option value="">Select...</option><option value="immediate">Immediate</option>
                   <option value="1-3 months">1–3 Months</option><option value="3-6 months">3–6 Months</option>
                   <option value="6-12 months">6–12 Months</option><option value="12+ months">12+ Months</option>
                 </select>
               </div>
-              <div><label className={lbl}>Lead Source</label>
-                <select className={inp} value={data.lead_source} onChange={e=>setData(p=>({...p,lead_source:e.target.value}))}>
+              <div><label htmlFor="lead-source" className={lbl}>Lead Source</label>
+                <select id="lead-source" className={inp} value={data.lead_source} onChange={e=>setData(p=>({...p,lead_source:e.target.value}))}>
                   {Object.entries(SOURCE_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
-              <div className="col-span-2"><label className={lbl}>Tags (comma separated)</label><input className={inp} placeholder="e.g. high-value, tech-industry" value={data.tags} onChange={e=>setData(p=>({...p,tags:e.target.value}))}/></div>
+              <div className="col-span-2"><label htmlFor="lead-tags" className={lbl}>Tags (comma separated)</label><input id="lead-tags" className={inp} placeholder="e.g. high-value, tech-industry" value={data.tags} onChange={e=>setData(p=>({...p,tags:e.target.value}))}/></div>
             </div>
           </div>
           {teamMembers.length>0&&(
@@ -606,8 +606,9 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Source</label>
+              <label htmlFor="lead-filter-source" className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Source</label>
               <select
+                id="lead-filter-source"
                 value={filterSource}
                 onChange={e => setFilterSource(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
@@ -619,8 +620,9 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Assigned To</label>
+              <label htmlFor="lead-filter-assigned" className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Assigned To</label>
               <select
+                id="lead-filter-assigned"
                 value={filterAssignedTo}
                 onChange={e => setFilterAssignedTo(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
@@ -632,8 +634,9 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Lifecycle Stage</label>
+              <label htmlFor="lead-filter-lifecycle" className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Lifecycle Stage</label>
               <select
+                id="lead-filter-lifecycle"
                 value={filterLifecycle}
                 onChange={e => setFilterLifecycle(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
@@ -645,8 +648,9 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Tags</label>
+              <label htmlFor="lead-filter-tags" className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Tags</label>
               <input
+                id="lead-filter-tags"
                 value={filterTags}
                 onChange={e => setFilterTags(e.target.value)}
                 placeholder="e.g. vip, enterprise"
@@ -655,10 +659,10 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
               <p className="text-[10px] text-muted-foreground mt-1">Comma separated; matches leads with all listed tags.</p>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Score Range</label>
-              <div className="flex items-center gap-2">
+              <span id="lead-filter-score-label" className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Score Range</span>
+              <div className="flex items-center gap-2" role="group" aria-labelledby="lead-filter-score-label">
                 <input
-                  type="number" min={0} max={1000}
+                  type="number" min={0} max={1000} aria-label="Minimum score"
                   value={filterScoreMin}
                   onChange={e => setFilterScoreMin(e.target.value)}
                   placeholder="Min"
@@ -666,7 +670,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                 />
                 <span className="text-muted-foreground text-xs">to</span>
                 <input
-                  type="number" min={0} max={1000}
+                  type="number" min={0} max={1000} aria-label="Maximum score"
                   value={filterScoreMax}
                   onChange={e => setFilterScoreMax(e.target.value)}
                   placeholder="Max"

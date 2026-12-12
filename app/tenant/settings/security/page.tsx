@@ -391,28 +391,28 @@ export default function SecuritySettingsPage() {
         {showPasswordForm && (
           <form onSubmit={changePassword} className="space-y-3 pt-3 border-t border-border">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Current Password</label>
+              <label htmlFor="sec-current-password" className="block text-xs font-medium text-muted-foreground mb-1">Current Password</label>
               <div className="relative">
-                <input type={showPasswords.current ? 'text' : 'password'} value={passwords.current} onChange={e => setPasswords(p => ({ ...p, current: e.target.value }))} className={inp} />
-                <button type="button" onClick={() => setShowPasswords(p => ({ ...p, current: !p.current }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <input id="sec-current-password" autoComplete="current-password" type={showPasswords.current ? 'text' : 'password'} value={passwords.current} onChange={e => setPasswords(p => ({ ...p, current: e.target.value }))} className={inp} />
+                <button type="button" aria-label={showPasswords.current ? 'Hide current password' : 'Show current password'} onClick={() => setShowPasswords(p => ({ ...p, current: !p.current }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showPasswords.current ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">New Password</label>
+              <label htmlFor="sec-new-password" className="block text-xs font-medium text-muted-foreground mb-1">New Password</label>
               <div className="relative">
-                <input type={showPasswords.new ? 'text' : 'password'} value={passwords.new} onChange={e => setPasswords(p => ({ ...p, new: e.target.value }))} className={inp} />
-                <button type="button" onClick={() => setShowPasswords(p => ({ ...p, new: !p.new }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <input id="sec-new-password" autoComplete="new-password" type={showPasswords.new ? 'text' : 'password'} value={passwords.new} onChange={e => setPasswords(p => ({ ...p, new: e.target.value }))} className={inp} />
+                <button type="button" aria-label={showPasswords.new ? 'Hide new password' : 'Show new password'} onClick={() => setShowPasswords(p => ({ ...p, new: !p.new }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showPasswords.new ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Confirm New Password</label>
+              <label htmlFor="sec-confirm-password" className="block text-xs font-medium text-muted-foreground mb-1">Confirm New Password</label>
               <div className="relative">
-                <input type={showPasswords.confirm ? 'text' : 'password'} value={passwords.confirm} onChange={e => setPasswords(p => ({ ...p, confirm: e.target.value }))} className={inp} />
-                <button type="button" onClick={() => setShowPasswords(p => ({ ...p, confirm: !p.confirm }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <input id="sec-confirm-password" autoComplete="new-password" type={showPasswords.confirm ? 'text' : 'password'} value={passwords.confirm} onChange={e => setPasswords(p => ({ ...p, confirm: e.target.value }))} className={inp} />
+                <button type="button" aria-label={showPasswords.confirm ? 'Hide confirm password' : 'Show confirm password'} onClick={() => setShowPasswords(p => ({ ...p, confirm: !p.confirm }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showPasswords.confirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
@@ -473,13 +473,13 @@ export default function SecuritySettingsPage() {
             </p>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Your Password</label>
-                <input type="password" value={disablePassword} onChange={e => setDisablePassword(e.target.value)} className={inp} />
+                <label htmlFor="sec-disable-password" className="block text-xs font-medium text-muted-foreground mb-1">Your Password</label>
+                <input id="sec-disable-password" autoComplete="current-password" type="password" value={disablePassword} onChange={e => setDisablePassword(e.target.value)} className={inp} />
               </div>
               {totpEnabled && (
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Current 2FA Code</label>
-                  <input type="text" maxLength={6} value={disableCode} onChange={e => setDisableCode(e.target.value.replace(/\D/g, ''))} className={inp} placeholder="123456" />
+                  <label htmlFor="sec-disable-code" className="block text-xs font-medium text-muted-foreground mb-1">Current 2FA Code</label>
+                  <input id="sec-disable-code" autoComplete="one-time-code" inputMode="numeric" type="text" maxLength={6} value={disableCode} onChange={e => setDisableCode(e.target.value.replace(/\D/g, ''))} className={inp} placeholder="123456" />
                 </div>
               )}
               <div className="flex gap-2">
@@ -536,8 +536,8 @@ export default function SecuritySettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Enter 6-digit code from app</label>
-              <input type="text" maxLength={6} value={totpCode} onChange={e => setTotpCode(e.target.value.replace(/\D/g, ''))} className={inp} placeholder="123456" />
+              <label htmlFor="sec-totp-code" className="block text-xs font-medium text-muted-foreground mb-1">Enter 6-digit code from app</label>
+              <input id="sec-totp-code" autoComplete="one-time-code" inputMode="numeric" type="text" maxLength={6} value={totpCode} onChange={e => setTotpCode(e.target.value.replace(/\D/g, ''))} className={inp} placeholder="123456" />
             </div>
 
             <button onClick={verifyTotpSetup} className="w-full py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">

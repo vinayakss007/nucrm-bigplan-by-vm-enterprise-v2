@@ -356,8 +356,8 @@ function EditCallModal({ call, onSaved, onClose }: { call: CallLog; onSaved: (c:
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Direction</label>
-            <div className="flex gap-3">
+            <span id="edit-call-direction-label" className="block text-xs font-medium text-muted-foreground mb-1">Direction</span>
+            <div className="flex gap-3" role="group" aria-labelledby="edit-call-direction-label">
               {['outbound', 'inbound'].map(d => (
                 <label key={d} className={cn('flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer text-sm capitalize transition-colors',
                   form.direction === d ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/20' : 'border-border')}>
@@ -369,16 +369,16 @@ function EditCallModal({ call, onSaved, onClose }: { call: CallLog; onSaved: (c:
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Duration (seconds)</label>
-            <input type="number" min="0" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value) || 0 }))} className={inp} />
+            <label htmlFor="edit-call-duration" className="block text-xs font-medium text-muted-foreground mb-1">Duration (seconds)</label>
+            <input id="edit-call-duration" type="number" min="0" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value) || 0 }))} className={inp} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Phone Number</label>
-            <input value={form.phone_number} onChange={e => setForm(p => ({ ...p, phone_number: e.target.value }))} className={inp} placeholder="+1 555-0123" />
+            <label htmlFor="edit-call-phone" className="block text-xs font-medium text-muted-foreground mb-1">Phone Number</label>
+            <input id="edit-call-phone" value={form.phone_number} onChange={e => setForm(p => ({ ...p, phone_number: e.target.value }))} className={inp} placeholder="+1 555-0123" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
-            <textarea value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={inp} rows={3} placeholder="Call summary..." />
+            <label htmlFor="edit-call-notes" className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
+            <textarea id="edit-call-notes" value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={inp} rows={3} placeholder="Call summary..." />
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
@@ -435,8 +435,8 @@ function LogCallModal({ contacts, contactsFailed, contactsStale, contactsReason,
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Contact *</label>
-            <select required value={form.contact_id} onChange={e => setForm(p => ({ ...p, contact_id: e.target.value }))} className={inp}>
+            <label htmlFor="log-call-contact" className="block text-xs font-medium text-muted-foreground mb-1">Contact *</label>
+            <select id="log-call-contact" required value={form.contact_id} onChange={e => setForm(p => ({ ...p, contact_id: e.target.value }))} className={inp}>
               <option value="">Select contact</option>
               {contacts.map(c => <option key={c.id} value={c.id}>{c.firstName || c.first_name} {c.lastName || c.last_name}</option>)}
             </select>
@@ -461,8 +461,8 @@ function LogCallModal({ contacts, contactsFailed, contactsStale, contactsReason,
             )}
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Direction</label>
-            <div className="flex gap-3">
+            <span id="log-call-direction-label" className="block text-xs font-medium text-muted-foreground mb-1">Direction</span>
+            <div className="flex gap-3" role="group" aria-labelledby="log-call-direction-label">
               {['outbound', 'inbound'].map(d => (
                 <label key={d} className={cn('flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer text-sm capitalize transition-colors',
                   form.direction === d ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/20' : 'border-border')}>
@@ -474,16 +474,16 @@ function LogCallModal({ contacts, contactsFailed, contactsStale, contactsReason,
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Duration (seconds)</label>
-            <input type="number" min="0" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value) || 0 }))} className={inp} />
+            <label htmlFor="log-call-duration" className="block text-xs font-medium text-muted-foreground mb-1">Duration (seconds)</label>
+            <input id="log-call-duration" type="number" min="0" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value) || 0 }))} className={inp} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Phone Number</label>
-            <input value={form.phone_number} onChange={e => setForm(p => ({ ...p, phone_number: e.target.value }))} className={inp} placeholder="+1 555-0123" />
+            <label htmlFor="log-call-phone" className="block text-xs font-medium text-muted-foreground mb-1">Phone Number</label>
+            <input id="log-call-phone" value={form.phone_number} onChange={e => setForm(p => ({ ...p, phone_number: e.target.value }))} className={inp} placeholder="+1 555-0123" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
-            <textarea value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={inp} rows={3} placeholder="Call summary..." />
+            <label htmlFor="log-call-notes" className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
+            <textarea id="log-call-notes" value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={inp} rows={3} placeholder="Call summary..." />
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
