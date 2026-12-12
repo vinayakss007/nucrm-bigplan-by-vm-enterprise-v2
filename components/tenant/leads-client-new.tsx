@@ -365,6 +365,8 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
   const [showImport, setShowImport] = useState(false);
   const [viewMode, setViewMode] = useState<'table'|'kanban'>(defaultView === 'kanban' || defaultView === 'card' ? 'kanban' : 'table');
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());
+  // #4490: one in-flight lock for the bulk bar — a double-click on Qualify double-posted.
+  const { isPending: bulkPending, run: runBulkAction } = useSubmitLock(async (action: () => Promise<void>) => { await action(); });
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const limit = 50;
@@ -588,12 +590,13 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                 toast.success(`${selectedLeads.size} leads deleted`);setSelectedLeads(new Set());load();
               });
             }} className="px-2 py-0.5 rounded bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50 shrink-0">Delete</button>
-            <button onClick={async()=>{
+            <button disabled={bulkPending} onClick={() => void runBulkAction(async () => {
               // #3408: a refused bulk status change can no longer toast success.
+              // #4490: runBulkAction drops re-entrant clicks and toasts failures.
               await fetchJsonOrThrow('/api/tenant/leads/bulk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'status',lead_ids:Array.from(selectedLeads),payload:{lead_status:'qualified'}})});
               toast.success(`${selectedLeads.size} leads qualified`);setSelectedLeads(new Set());load();
-            }} className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900/50 shrink-0">Qualify</button>
-            <button onClick={()=>setSelectedLeads(new Set())} className="ml-auto shrink-0"><X className="w-3.5 h-3.5"/></button>
+            })} className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900/50 shrink-0 disabled:opacity-50 disabled:pointer-events-none">Qualify</button>
+            <button onClick={()=>setSelectedLeads(new Set())} className="ml-auto shrink-0" aria-label="Clear selection"><X className="w-3.5 h-3.5"/></button>
           </div>
         )}
       </div>
