@@ -70,10 +70,17 @@ export async function register() {
       // invariant from the first boot moment: loud in the log, pushed through the
       // critical-alert fan-out, exported as a metric — and deliberately NOT
       // process-killing, since this is a live app. Off only with RLS_ROLE_GUARD=false.
-      const { guardConnectionRole } = await import("./lib/db/role-privilege-guard");
+      const { guardConnectionRole, isStrictRoleGuard } = await import("./lib/db/role-privilege-guard");
       void guardConnectionRole()
         .then((status) => {
           metrics.gauge('db_role_rls_enforced', status.state === 'ok' ? 1 : 0);
+          // #4501: strict mode (RLS_ROLE_GUARD=strict) fails the boot on a
+          // proven BYPASSRLS/superuser role instead of serving unisolated.
+          // Violation only — a transient 'error' verdict must not kill boot.
+          if (status.state === 'violation' && isStrictRoleGuard()) {
+            console.error('[instrumentation] RLS_ROLE_GUARD=strict and the connection role bypasses RLS — refusing to boot. Provision the app role (scripts/provision-app-role.mjs) or unset strict mode.');
+            process.exit(1);
+          }
         })
         .catch((err) => {
           console.error('[instrumentation] RLS role guard failed to run:', err instanceof Error ? err.message : err);
