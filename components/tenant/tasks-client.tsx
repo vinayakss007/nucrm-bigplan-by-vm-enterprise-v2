@@ -284,7 +284,7 @@ export default function TenantTasksClient({ initialTasks, contacts, _deals, team
               <input type="checkbox" checked={isSelected} onChange={(e)=>{e.stopPropagation(); toggleSelect(t.id)}}
                 className="mt-1 accent-violet-600 w-3.5 h-3.5 shrink-0 cursor-pointer" />
               {/* Complete toggle */}
-              <button onClick={(e) => {e.stopPropagation(); toggleTask(t.id, !t.completed);}} className="mt-0.5 shrink-0">
+              <button aria-label={t.completed ? `Mark incomplete: ${t.title}` : `Mark complete: ${t.title}`} onClick={(e) => {e.stopPropagation(); toggleTask(t.id, !t.completed);}} className="mt-0.5 shrink-0">
                 <div className={cn('w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all',
                   t.completed ? 'bg-emerald-500 border-emerald-500' : 'border-border hover:border-violet-500')}>
                   {t.completed && <CheckCircle className="w-3.5 h-3.5 text-white" />}
@@ -292,7 +292,7 @@ export default function TenantTasksClient({ initialTasks, contacts, _deals, team
               </button>
               {/* Content */}
               <div className="flex-1 min-w-0">
-                <p className={cn('text-sm font-medium', t.completed && 'line-through text-muted-foreground')}>{t.title}</p>
+                <button type="button" aria-label={`View task ${t.title}`} onClick={(e)=>{e.stopPropagation();router.push(`/tenant/tasks/${t.id}`);}} className={cn('text-sm font-medium text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500', t.completed && 'line-through text-muted-foreground')}>{t.title}</button>
                 {t.description && <p className="text-xs text-muted-foreground mt-0.5 truncate">{t.description}</p>}
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
                   <span className={cn('text-xs font-bold px-1.5 py-0.5 rounded-full', p.badge)}>{p.label}</span>
@@ -308,7 +308,7 @@ export default function TenantTasksClient({ initialTasks, contacts, _deals, team
               </div>
               {/* Delete */}
               {permissions.canDelete && (
-                <button onClick={(e) => {e.stopPropagation(); deleteTask(t.id);}}
+                <button aria-label={`Delete task ${t.title}`} onClick={(e) => {e.stopPropagation(); deleteTask(t.id);}}
                   className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 p-1.5 rounded hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-all shrink-0">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
