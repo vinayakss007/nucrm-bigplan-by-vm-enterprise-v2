@@ -63,7 +63,7 @@ function InvoicesPageInner() {
     issueDate: new Date().toISOString().split('T')[0],
     dueDate: '',
     notes: '',
-    items: [{ description: '', quantity: '1', unitPrice: '0' }],
+    items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discountType: 'percentage',
     discountValue: '0',
     taxRate: '0',
@@ -112,7 +112,7 @@ function InvoicesPageInner() {
     onSuccess: () => {
       toast.success('Invoice created successfully');
       setShowModal(false);
-      setForm({ title: '', contactId: '', issueDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '', items: [{ description: '', quantity: '1', unitPrice: '0' }], discountType: 'percentage', discountValue: '0', taxRate: '0' });
+      setForm({ title: '', contactId: '', issueDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discountType: 'percentage', discountValue: '0', taxRate: '0' });
       queryClient.invalidateQueries({ queryKey: INVOICES_QUERY });
     },
     onError: (err) => toast.error(err instanceof Error && err.message ? err.message : 'Failed to create invoice'),
@@ -125,11 +125,11 @@ function InvoicesPageInner() {
     createInvoice.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { description: '', quantity: '1', unitPrice: '0' } as { description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
-    items[idx] = { ...items[idx], [field]: value } as { description: string; quantity: string; unitPrice: string };
+    items[idx] = { ...items[idx], [field]: value } as { rowId: string; description: string; quantity: string; unitPrice: string };
     setForm({ ...form, items });
   };
 
@@ -386,7 +386,7 @@ function InvoicesPageInner() {
               <div>
                 <label className="block text-sm font-medium mb-2">Line Items</label>
                 {form.items.map((item, idx) => (
-                  <div key={idx} className="flex flex-col sm:flex-row gap-2 mb-2">
+                  <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
                     <input type="text" placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">
