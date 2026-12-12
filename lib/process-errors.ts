@@ -10,7 +10,8 @@ let activeContext = 'process';
  * re-running instrumentation, a future entrypoint registering twice — must
  * not stack duplicate alert+exit paths. Name-based detection also survives
  * HMR module reloads, where a fresh module instance would defeat a
- * module-level boolean.
+ * module-level boolean. Registration sites: instrumentation.ts (app),
+ * worker.ts, scripts/cron-scheduler.ts — every long-lived process.
  */
 function nucrmUncaughtExceptionHandler(err: Error): void {
   logger.error(`[${activeContext}] UNCAUGHT EXCEPTION — shutting down`, {
