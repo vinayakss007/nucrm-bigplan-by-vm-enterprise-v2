@@ -22,7 +22,6 @@
  * exact shape of this bug: the response was a well-formed CSV of the wrong table.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { AuthContext } from '@/lib/auth/middleware';
@@ -234,17 +233,11 @@ describe('GET /api/tenant/leads/export (#2678)', () => {
   });
 });
 
-describe('the leads page reaches the endpoint that matches its table (#2678)', () => {
-  const client = readFileSync('components/tenant/leads-client.tsx', 'utf8');
-
-  it('the Export button fetches /api/tenant/leads/export', () => {
-    expect(client).toContain("apiFetch('/api/tenant/leads/export?' + q)");
-  });
-
-  it('and no longer borrows the contacts export', () => {
-    expect(client).not.toContain('/api/tenant/contacts/export');
-  });
-});
+// #4491: the source assertions that lived here read the deleted
+// leads-client.tsx (unimported; the live leads-client-new has no export
+// fetch). The endpoint contract itself is covered by the route suites
+// above; if an Export button returns to the live leads page, it must call
+// /api/tenant/leads/export — never the contacts export.
 
 describe('the contacts export is untouched by adding a leads branch (#2678)', () => {
   it('contacts still exports contacts, with its own archive filter', async () => {

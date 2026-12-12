@@ -8,8 +8,6 @@
  * with a visible focus ring and an accessible name naming the field. Mouse
  * click behaviour is unchanged (pinned by inline-edit-rollback-4119).
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InlineEdit } from '@/components/ui/inline-edit';
@@ -66,11 +64,9 @@ describe('#4393: InlineEdit read mode is keyboard operable', () => {
   });
 });
 
-describe('#4393: contacts table passes field names to InlineEdit', () => {
-  const src = readFileSync(join(process.cwd(), 'components', 'tenant', 'contacts-data-table.tsx'), 'utf8');
-
-  it('names the email and phone inline editors', () => {
-    expect(src).toContain('label="email"');
-    expect(src).toContain('label="phone"');
-  });
-});
+// #4491: the contacts-table source assertions that lived here targeted
+// components/tenant/contacts-data-table.tsx — deleted as unimported (the
+// live contacts table in contacts-client.tsx has no InlineEdit at all; the
+// #4485 label fix landed in that dead copy). If inline edit ever returns to
+// the live table, its editors must pass label="email"/"phone" again — the
+// component-level tests above pin the accessible-name contract either way.
