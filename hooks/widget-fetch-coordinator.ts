@@ -37,6 +37,8 @@ let pending: Waiter[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 const inflight = new Map<string, Promise<WidgetFetchResult>>();
 
+// Deadline on both paths: a wedged endpoint must reject its waiters into
+// their error states instead of leaving every coalesced widget pending.
 async function fetchDirect(item: Waiter): Promise<void> {
   try {
     const res = await fetch(item.path, { credentials: 'include', signal: AbortSignal.timeout(30_000) });
