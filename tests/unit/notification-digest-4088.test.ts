@@ -61,4 +61,10 @@ describe('notification digest (#4088)', () => {
     expect(route).toContain('refuseIfCronLockHeld');
     expect(route).toContain('result.success');
   });
+
+  it('fails the run when a tenant sweep failed, not only when an email was rejected', () => {
+    const route = readFileSync('app/api/cron/notification-digest/route.ts', 'utf8');
+    expect(route).toContain('const ok = sweep.failed.length === 0 && emailsRejected === 0;');
+    expect(route).toContain('{ status: ok ? 200 : 502 }');
+  });
 });
