@@ -352,6 +352,26 @@ the context the policies already read, and `npm run db:count -- <table>` prints
 both contexts and says which one it got (#3280). An operator SQL snippet that
 does neither is filtered, and a filtered `0` looks exactly like an empty table.
 
+### The backup role (#4379) - provisioned by `scripts/provision-backup-role.sql`
+
+`pg_dump` runs `SET row_security = off`, honoured only for superuser/BYPASSRLS
+roles, while every tenant table is FORCE ROW LEVEL SECURITY — so the dump runs
+as the dedicated `nucrm_backup` role (`BACKUP_DATABASE_URL`), never as the app
+role. It differs from `nucrm_ops` where dumping requires it: USAGE + SELECT on
+the `drizzle` schema too (pg_dump locks `drizzle.__drizzle_migrations` first and
+aborts with "permission denied for schema drizzle" without it — proven by the
+scratch drill that produced this script), `CREATEDB` (the restore drill creates
+its scratch database as this role), and no read-only session default
+(`pg_restore` into that scratch database must write). It is still SELECT-only —
+no INSERT/UPDATE/DELETE anywhere, including `backup_records`, whose rows the
+application role writes (`lib/backups/backup-service.ts`). Provision and verify
+by asking the database, not by re-reading the script:
+
+```bash
+NUCRM_BACKUP_PASSWORD=… npm run db:provision-backup-role
+npm run backup:verify   # checksum + restore drill as this role (#3255)
+```
+
 ### Fail-closed startup check
 
 `scripts/preflight.ts` now includes a `db:rls` check that inspects the
