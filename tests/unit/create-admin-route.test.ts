@@ -148,7 +148,7 @@ describe('POST /api/setup/create-admin body validation (#1072)', () => {
     // Body passed validation, so the route advanced to the DB guard which 403s.
     expect(mockDbSelect).toHaveBeenCalledTimes(1);
     expect(res.status).toBe(403);
-    expect(json.error).toContain('already exists');
+    expect(json.error.message).toContain('already exists');
   });
 
   it('#4510: losing the first-admin race 403s at the in-lock re-check, before any insert', async () => {
@@ -164,6 +164,6 @@ describe('POST /api/setup/create-admin body validation (#1072)', () => {
     });
     expect(mockDbSelect).toHaveBeenCalledTimes(2);
     expect(res.status).toBe(403);
-    expect(json.error).toContain('already exists');
+    expect(json.error.message).toContain('already exists');
   });
 });
