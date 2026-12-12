@@ -92,7 +92,7 @@ function AcceptInviteContent() {
     <div className="min-h-dvh flex items-center justify-center p-4">
       <div className="text-center space-y-4">
         <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-950/30 flex items-center justify-center mx-auto"><AlertTriangle className="w-7 h-7 text-red-500" /></div>
-        <h2 className="text-xl font-bold">Invitation Invalid</h2>
+        <h1 className="text-xl font-bold">Invitation Invalid</h1>
         <p className="text-muted-foreground">{view.message}</p>
         <a href="/auth/login" className="inline-flex items-center px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-medium hover:bg-violet-700">Go to Login</a>
       </div>

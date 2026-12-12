@@ -10,10 +10,11 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import {
-  FileEdit, Plus, Save, X, Sparkles, Loader2, Trash2, Eye, RefreshCw,
+  FileEdit, Plus, Save, Sparkles, Loader2, Trash2, Eye, RefreshCw,
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Template = {
   id: string | null;
@@ -332,17 +333,11 @@ function Editor({ template, busy, onClose, onSave }: { template: Template; busy:
   const isNew = !draft.id;
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/50 flex items-stretch sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
-      <div
-        className="bg-card sm:rounded-2xl border border-border shadow-xl w-full max-w-2xl flex flex-col h-full sm:h-[85vh]"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border">
-          <h2 className="text-lg font-bold">{isNew ? 'New template' : `Edit ${draft.name}`}</h2>
-          <button onClick={onClose} className="p-1 rounded hover:bg-accent" aria-label="Close">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-2xl h-full sm:h-[85vh] flex flex-col p-0 gap-0">
+        <DialogHeader className="px-5 py-3 border-b">
+          <DialogTitle className="text-lg font-bold">{isNew ? 'New template' : `Edit ${draft.name}`}</DialogTitle>
+        </DialogHeader>
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Name">
@@ -410,8 +405,8 @@ function Editor({ template, busy, onClose, onSave }: { template: Template; busy:
             {isNew ? 'Create template' : 'Save changes'}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

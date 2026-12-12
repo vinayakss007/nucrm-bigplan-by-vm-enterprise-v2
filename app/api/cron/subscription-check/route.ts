@@ -11,6 +11,7 @@ import { db } from '@/drizzle/db';
 import { tenants, subscriptions, billingEvents } from '@/drizzle/schema';
 import { eq, and, lt, ne, or, sql, inArray } from 'drizzle-orm';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { logger } from '@/lib/logger';
 
 
 /**
@@ -150,7 +151,7 @@ async function cronRouteHandler(request: Request) {
       }
     });
 
-    console.log(`[subscription-check] Scanned ${scanned}, downgraded ${downgraded}, failed ${failed}`);
+    logger.info(`[subscription-check] Scanned ${scanned}, downgraded ${downgraded}, failed ${failed}`);
 
     return NextResponse.json({
       // `ok` follows the same contract as the other swept crons (sla-check,

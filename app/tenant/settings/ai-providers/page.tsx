@@ -100,8 +100,10 @@ export default function AIProvidersPage() {
     try {
       const params = new URLSearchParams({ provider: providerId });
       if (cfg.base_url) params.set('base_url', cfg.base_url);
-      if (cfg.api_key) params.set('api_key', cfg.api_key);
-      const result = await fetchJsonSafe<{ models?: ModelEntry[]; error?: string }>(`/api/tenant/ai/models?${params}`);
+      const result = await fetchJsonSafe<{ models?: ModelEntry[]; error?: string }>(
+        `/api/tenant/ai/models?${params}`,
+        cfg.api_key ? { headers: { 'X-API-Key': cfg.api_key } } : undefined,
+      );
       if (result.status === 'ok') {
         setModelCache(prev => ({ ...prev, [providerId]: result.data.models ?? [] }));
         if (typeof result.data.error === 'string') setModelError(prev => ({ ...prev, [providerId]: result.data.error ?? null }));

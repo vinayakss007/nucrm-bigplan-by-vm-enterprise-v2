@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { apiFetch } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface OfferData {
   offer: {
@@ -425,15 +426,14 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div
-        className="bg-card rounded-2xl border border-border shadow-xl w-full max-w-md p-5 space-y-3"
-        onClick={e => e.stopPropagation()}
-      >
-        <h2 className="text-lg font-bold">{title}</h2>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-md p-5 gap-0 space-y-3">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-bold">{title}</DialogTitle>
+        </DialogHeader>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

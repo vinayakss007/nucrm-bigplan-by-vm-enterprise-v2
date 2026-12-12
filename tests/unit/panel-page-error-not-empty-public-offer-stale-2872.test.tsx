@@ -223,7 +223,10 @@ describe('the public offer page — a refresh that was refused keeps the offer',
     const view = await refusedRefresh();
     fireEvent.click(exactly('Accept offer'));
     await waitFor(() => expect(screen.queryByText('Confirm acceptance')).toBeTruthy());
-    const inputs = Array.from(view.container.querySelectorAll('input')) as HTMLInputElement[];
+    // #4488: the accept modal is a Radix Dialog — content portals to <body>,
+    // so query inside the dialog element rather than the render container.
+    const dialog = document.querySelector('[role="dialog"]');
+    const inputs = Array.from(dialog?.querySelectorAll('input') ?? []) as HTMLInputElement[];
     expect(inputs).toHaveLength(2);
     fireEvent.change(inputs[0], { target: { value: 'ada@example.com' } });
     fireEvent.change(inputs[1], { target: { value: 'Ada Byron' } });

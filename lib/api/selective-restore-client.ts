@@ -15,7 +15,11 @@
  * keeps it out of the tenant-egress guard, which scans server-side fetches.
  */
 export async function fetchRestoreJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  // Deadline by default; caller signal wins, and an init carrying an upload
+  // body (FormData/Blob) is exempt — its duration is the user's link.
+  const isUpload = (typeof FormData !== 'undefined' && init?.body instanceof FormData)
+    || (typeof Blob !== 'undefined' && init?.body instanceof Blob);
+  const res = await fetch(url, isUpload ? init : { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) });
   const body = await res.json().catch(() => ({}));
   const record = body && typeof body === 'object' ? body as Record<string, unknown> : {};
   const err = record.error;

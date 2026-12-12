@@ -10,11 +10,11 @@ import { useDebounce } from '@/lib/react/optimizations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import Link from 'next/link';
-import { Building2, Plus, Search, X, LogIn, Trash2, Loader2, Crown, Mail,
+import { Building2, Plus, Search, X, LogIn, Loader2, Crown, Mail,
   DollarSign, Shield, RefreshCw, Edit, Save, Zap, Sliders } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
-import { confirmThen, ConfirmDialog, ConfirmWithInput } from '@/components/ui/confirm-dialog';
+import { confirmThen, ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import TenantFeaturesPanel from '@/components/superadmin/tenant-features-panel';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
@@ -195,7 +195,7 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
                               className={"flex-1 px-2 py-1 rounded border text-[11px] focus:outline-none focus:border-violet-500 " + (hasOverride ? 'border-violet-500/50 bg-violet-500/10 text-white' : 'border-white/10 bg-white/5 text-white/60')}
                             />
                             {hasOverride && (
-                              <button onClick={()=>setOverrides(p=>({...p,[key]:''}))} className="text-[9px] text-white/30 hover:text-red-400 shrink-0" title="Remove override">✕</button>
+                              <button onClick={()=>setOverrides(p=>({...p,[key]:''}))} aria-label="Remove feature override" className="text-[9px] text-white/30 hover:text-red-400 shrink-0" title="Remove override">✕</button>
                             )}
                           </div>
                         );
@@ -265,7 +265,6 @@ export default function SuperAdminTenantsPage() {
   const [impersonating, setImpersonating] = useState<string|null>(null);
   const [form, setForm]           = useState({name:'',plan_id:'free',status:'trialing',billing_email:'',primary_color:'#7c3aed',owner_email:'',owner_name:'',owner_password:'',trial_days:'14',billing_type:'trial'});
   const [suspendTarget, setSuspendTarget] = useState<{id: string; name: string} | null>(null);
-  const [deleteTarget, setDeleteTarget]   = useState<{id: string; name: string} | null>(null);
   const [extendTarget, setExtendTarget]   = useState<{id: string; name: string} | null>(null);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-muted/30 text-sm text-foreground placeholder-muted-foreground focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500";
   const lbl = "block text-xs font-medium text-muted-foreground mb-1";
@@ -319,14 +318,6 @@ export default function SuperAdminTenantsPage() {
     },
     onSuccess: () => invalidateTenants(),
   });
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      // #3408: a refused delete no longer invalidates the list as if it landed.
-      return fetchJsonOrThrow('/api/superadmin/tenants',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,hard_delete:true})});
-    },
-    onSuccess: () => invalidateTenants(),
-  });
-
   const suspend   = async (id:string,name:string) => {
     setSuspendTarget({id, name});
   };
@@ -361,21 +352,10 @@ export default function SuperAdminTenantsPage() {
       onError: (e: Error) => toast.error(e.message || 'Failed to extend trial'),
     });
   };
-  const hardDelete = async (id:string,name:string) => {
-    if(id===meInfo?.ownTenantId){toast.error("Can't delete your own org");return;}
-    setDeleteTarget({id, name});
-  };
   const executeSuspend = async () => {
     if (!suspendTarget) return;
     patchMutation.mutate({ id: suspendTarget.id, status: 'suspended' }, {
       onSuccess: () => toast.success('Suspended'),
-      onError: (e: Error) => toast.error(e.message || 'Failed'),
-    });
-  };
-  const executeDelete = async () => {
-    if (!deleteTarget) return;
-    deleteMutation.mutate(deleteTarget.id, {
-      onSuccess: () => toast.success('Deleted'),
       onError: (e: Error) => toast.error(e.message || 'Failed'),
     });
   };
@@ -394,7 +374,7 @@ export default function SuperAdminTenantsPage() {
       } catch (err) {
         toast.error(err instanceof Error ? err.message : 'Failed to impersonate');
       } finally { setImpersonating(null); }
-    });
+    }, 'danger_only', 'View CRM');
   };
   const copyEmail = (email: string | undefined) => { if (email) { navigator.clipboard.writeText(email); toast.success('Copied!'); } };
 
@@ -418,16 +398,6 @@ export default function SuperAdminTenantsPage() {
         confirmLabel="Suspend"
         variant="danger"
         onConfirm={executeSuspend}
-      />
-
-      <ConfirmWithInput
-        open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        title={`Delete "${deleteTarget?.name}"?`}
-        message="This will permanently delete the organization and ALL its data. This action cannot be undone."
-        confirmLabel="Permanently Delete"
-        confirmText={deleteTarget?.name || ''}
-        onConfirm={executeDelete}
       />
 
       {/* Themed extend-trial prompt (#1114): replaces native prompt() */}
@@ -609,11 +579,6 @@ export default function SuperAdminTenantsPage() {
                         <button onClick={()=>suspend(t.id,t.name)} className="px-2 py-1 rounded-lg border border-red-300/20 dark:border-red-500/20 text-[10px] text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors">Suspend</button>
                       ):(
                         <button onClick={()=>activate(t.id)} className="px-2 py-1 rounded-lg border border-emerald-300/20 dark:border-emerald-500/20 text-[10px] text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors">Activate</button>
-                      )}
-                      {!isOwnOrg&&(
-                        <button onClick={()=>hardDelete(t.id,t.name)} title="Delete permanently" className="p-1 rounded-lg text-muted-foreground/30 hover:text-red-500 hover:bg-red-500/10 transition-colors">
-                          <Trash2 className="w-3.5 h-3.5"/>
-                        </button>
                       )}
                     </div>
                   </td>

@@ -13,6 +13,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { Mail, TrendingUp, Users, Clock, Pause, Play, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface WarmupConfig {
   id: string;
@@ -321,13 +322,11 @@ export default function WarmupDashboardPage() {
       )}
 
       {/* Setup modal */}
-      {showSetup && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-card rounded-2xl border border-border max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Setup Email Warmup</h2>
-              <button onClick={() => setShowSetup(false)} className="text-muted-foreground hover:text-foreground">✕</button>
-            </div>
+      <Dialog open={showSetup} onOpenChange={(open) => { if (!open) setShowSetup(false); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-6 gap-0">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-bold">Setup Email Warmup</DialogTitle>
+            </DialogHeader>
             <form onSubmit={submitSetup} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -364,7 +363,7 @@ export default function WarmupDashboardPage() {
                       <input value={p.email} onChange={e => updateParticipant(i, 'email', e.target.value)} className={cn(inp, 'flex-1')} placeholder="participant@email.com" />
                       <input value={p.name} onChange={e => updateParticipant(i, 'name', e.target.value)} className={cn(inp, 'w-32')} placeholder="Name" />
                       {form.participants.length > 1 && (
-                        <button type="button" onClick={() => removeParticipant(i)} className="text-muted-foreground hover:text-red-500 px-2">✕</button>
+                        <button type="button" onClick={() => removeParticipant(i)} aria-label={`Remove participant ${p.email || i + 1}`} className="text-muted-foreground hover:text-red-500 px-2">✕</button>
                       )}
                     </div>
                   ))}
@@ -378,9 +377,8 @@ export default function WarmupDashboardPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

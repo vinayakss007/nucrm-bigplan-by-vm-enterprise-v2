@@ -8,12 +8,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowLeft, Clock, Eye, ThumbsUp, ThumbsDown, Edit, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Clock, Eye, ThumbsUp, ThumbsDown, Edit, Trash2 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { logError } from '@/lib/errors-client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface KBArticle { id: string; title?: string; content?: string; excerpt?: string; categoryId?: string; status?: string; helpful?: number; notHelpful?: number; categoryName?: string; createdAt?: string; views?: number }
 
@@ -174,13 +175,11 @@ function EditArticleModal({ article, onClose, onSaved }: { article: KBArticle; o
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl animate-scale-in max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-card z-10">
-          <h2 className="font-semibold">Edit Article</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
-        </div>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+        <DialogHeader className="sticky top-0 bg-card border-b border-border p-5 z-10">
+          <DialogTitle className="font-semibold">Edit Article</DialogTitle>
+        </DialogHeader>
         <form onSubmit={save} className="p-5 space-y-4">
           <div>
             <label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
@@ -217,7 +216,7 @@ function EditArticleModal({ article, onClose, onSaved }: { article: KBArticle; o
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
