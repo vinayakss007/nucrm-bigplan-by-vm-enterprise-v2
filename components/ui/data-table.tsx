@@ -7,6 +7,7 @@
 
 import * as React from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
+import { clientLogError } from "@/lib/client-logger"
 // #2208 — react-table v9 moved the feature map into ColumnDef's first type
 // parameter and renamed useReactTable/get*RowModel to useTable/create*RowModel.
 // v9 ships the v8 surface as a supported compatibility layer, so this file
@@ -283,7 +284,7 @@ const handleBulkAction = async (action: BulkAction) => {
       onSelectAllMatching?.(false)
       setBulkActionInput(prev => { const next = { ...prev }; delete next[action.id]; delete next[`${action.id}:text`]; return next; })
     } catch (error) {
-      console.error(`Bulk action "${action.label}" failed:`, error)
+      clientLogError('data-table:bulk-action', error, { action: action.label }) // #4495: was bare console.error
     }
   }
 
