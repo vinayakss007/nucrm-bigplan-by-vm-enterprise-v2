@@ -70,6 +70,26 @@ describe('registerProcessErrorHandlers', () => {
     expect(processExitSpy).toHaveBeenCalledWith(1);
   });
 
+  it('stays alive on a benign client abort (abortIncoming)', async () => {
+    let uncaughtExceptionHandler: (err: unknown) => void;
+    processOnSpy.mockImplementation((event, handler) => {
+      if (event === 'uncaughtException') {
+        uncaughtExceptionHandler = handler;
+      }
+      return process;
+    });
+
+    registerProcessErrorHandlers('test-context');
+
+    const abort = new Error('aborted');
+    abort.stack = 'Error: aborted\n    at abortIncoming (node:_http_server:838:17)\n    at socketOnClose (node:_http_server:832:3)';
+    uncaughtExceptionHandler(abort);
+
+    expect(sendCriticalErrorAlert).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(processExitSpy).not.toHaveBeenCalled();
+  });
+
   it('should handle unhandledRejection with an Error object', async () => {
     let unhandledRejectionHandler: (err: unknown) => void;
     processOnSpy.mockImplementation((event, handler) => {

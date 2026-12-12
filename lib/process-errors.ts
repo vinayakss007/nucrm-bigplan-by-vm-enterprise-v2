@@ -13,7 +13,28 @@ let activeContext = 'process';
  * module-level boolean. Registration sites: instrumentation.ts (app),
  * worker.ts, scripts/cron-scheduler.ts — every long-lived process.
  */
+/**
+ * A client disconnecting mid-request surfaces in the Next.js server as an
+ * uncaught `Error: aborted` from abortIncoming (node:_http_server) — routine
+ * browser/Playwright socket churn, not a dying process. Shutting down on it
+ * took the whole server down (E2E ERR_CONNECTION_REFUSED for every page
+ * after the first aborted goto). Log it and stay alive; Next.js has already
+ * torn the request down.
+ */
+function isBenignClientAbort(err: Error): boolean {
+  return err.message === 'aborted'
+    && typeof err.stack === 'string'
+    && err.stack.includes('abortIncoming');
+}
+
 function nucrmUncaughtExceptionHandler(err: Error): void {
+  if (isBenignClientAbort(err)) {
+    logger.error(`[${activeContext}] client aborted request (benign, staying alive)`, {
+      message: err.message,
+      stack: err.stack,
+    });
+    return;
+  }
   logger.error(`[${activeContext}] UNCAUGHT EXCEPTION — shutting down`, {
     message: err.message,
     stack: err.stack,
