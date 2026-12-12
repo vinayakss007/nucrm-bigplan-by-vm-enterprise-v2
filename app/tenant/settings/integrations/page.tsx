@@ -123,7 +123,7 @@ function IntegrationModal({ type, onSaved, onClose }: {
       <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 className="font-semibold flex items-center gap-2"><type.icon className="w-4 h-4 text-muted-foreground"/> Connect {type.label}</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={onClose} aria-label={`Close connect ${type.label} dialog`} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <p className="text-xs text-muted-foreground bg-muted/30 rounded-lg p-2">{INTEGRATION_TYPES.find(t=>t.id===type.id)?.desc}</p>

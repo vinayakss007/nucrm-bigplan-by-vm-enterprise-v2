@@ -363,7 +363,7 @@ export default function WarmupDashboardPage() {
                       <input value={p.email} onChange={e => updateParticipant(i, 'email', e.target.value)} className={cn(inp, 'flex-1')} placeholder="participant@email.com" />
                       <input value={p.name} onChange={e => updateParticipant(i, 'name', e.target.value)} className={cn(inp, 'w-32')} placeholder="Name" />
                       {form.participants.length > 1 && (
-                        <button type="button" onClick={() => removeParticipant(i)} className="text-muted-foreground hover:text-red-500 px-2">✕</button>
+                        <button type="button" onClick={() => removeParticipant(i)} aria-label={`Remove participant ${p.email || i + 1}`} className="text-muted-foreground hover:text-red-500 px-2">✕</button>
                       )}
                     </div>
                   ))}
