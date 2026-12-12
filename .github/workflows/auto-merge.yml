@@ -17,6 +17,15 @@ name: Auto-merge
 # `main`, never from a PR branch. There is deliberately no checkout step:
 # no PR code is ever fetched or executed here. Hold a PR with a draft or
 # the `no-auto-merge` label.
+#
+# Fallback (observed 2026-12-12): GitHub rejects enablePullRequestAutoMerge
+# while main has no protection/ruleset ("Protected branch rules not
+# configured"), which left this workflow red on every green PR and merging
+# nothing. On exactly that error it falls back to a direct squash merge via
+# the REST API pinned to the head SHA verified green in the loop above —
+# the merge refuses if the head moved, so the verified-green gate is
+# unchanged; only the mechanism differs while the #4464 admin ruleset is
+# pending. Once the ruleset exists, --auto succeeds and the fallback is inert.
 on:
   workflow_run:
     workflows: ["CI"]
@@ -172,9 +181,28 @@ jobs:
                 exit 0
               fi
               echo "All required checks green for #$PR ($SHA) - enabling squash auto-merge."
-              gh pr merge "$PR" --auto --squash
-              echo "Auto-merge enabled for #$PR."
-              exit 0
+              ENABLE_ERR="$RUNNER_TEMP/enable-err.txt"
+              if gh pr merge "$PR" --auto --squash 2>"$ENABLE_ERR"; then
+                echo "Auto-merge enabled for #$PR."
+                exit 0
+              fi
+              # Observed 2026-12-12: with no branch protection/ruleset on main
+              # (the #4464 admin step), enablePullRequestAutoMerge rejects with
+              # "Protected branch rules not configured for this branch" — the
+              # enabler then went red on every green PR and merged nothing.
+              # Fall back to a direct squash merge pinned to the SHA this
+              # workflow just verified green: the REST merge refuses (409) if
+              # the head moved since verification, so the green gate this
+              # workflow exists to provide is preserved without protection.
+              if grep -qi "Protected branch rules not configured" "$ENABLE_ERR"; then
+                echo "::warning::auto-merge unavailable for #$PR (no branch protection/ruleset on main; #4464 admin step pending) - falling back to SHA-pinned squash merge at verified-green $SHA."
+                gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge" -f sha="$SHA" -f merge_method=squash \
+                  || abort "SHA-pinned squash merge failed for #$PR at $SHA"
+                echo "Merged #$PR at verified-green SHA $SHA via enabler fallback."
+                exit 0
+              fi
+              cat "$ENABLE_ERR" >&2
+              fail "enabling auto-merge failed for #$PR"
             fi
             echo "Attempt $attempt: not green yet:$DETAIL"
             sleep 20
