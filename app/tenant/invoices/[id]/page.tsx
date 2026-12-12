@@ -287,22 +287,22 @@ export default function InvoiceDetailPage() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Subtotal</label>
-              <input type="number" step="0.01" value={form.subtotal || ''} onChange={(e) => setForm({ ...form, subtotal: e.target.value })}
+              <input type="number" min="0" step="0.01" value={form.subtotal || ''} onChange={(e) => setForm({ ...form, subtotal: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Discount Amount</label>
-              <input type="number" step="0.01" value={form.discountAmount || ''} onChange={(e) => setForm({ ...form, discountAmount: e.target.value })}
+              <input type="number" min="0" step="0.01" value={form.discountAmount || ''} onChange={(e) => setForm({ ...form, discountAmount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Tax Amount</label>
-              <input type="number" step="0.01" value={form.taxAmount || ''} onChange={(e) => setForm({ ...form, taxAmount: e.target.value })}
+              <input type="number" min="0" step="0.01" value={form.taxAmount || ''} onChange={(e) => setForm({ ...form, taxAmount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Total Amount</label>
-              <input type="number" step="0.01" value={form.totalAmount || ''} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
+              <input type="number" min="0" step="0.01" value={form.totalAmount || ''} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             {/* #2226: amountPaid/balanceDue are derived from the payment ledger

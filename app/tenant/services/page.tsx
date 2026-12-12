@@ -463,28 +463,28 @@ export default function ServicesPage() {
                 {form.pricingType === 'fixed' && (
                   <div>
                     <label className="block text-sm font-medium mb-1">Unit Price</label>
-                    <input type="number" step="0.01" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
+                    <input type="number" min="0" step="0.01" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                   </div>
                 )}
                 {form.pricingType === 'hourly' && (
                   <div>
                     <label className="block text-sm font-medium mb-1">Hourly Rate</label>
-                    <input type="number" step="0.01" value={form.hourlyRate} onChange={(e) => setForm({ ...form, hourlyRate: e.target.value })}
+                    <input type="number" min="0" step="0.01" value={form.hourlyRate} onChange={(e) => setForm({ ...form, hourlyRate: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                   </div>
                 )}
                 {form.pricingType === 'monthly' && (
                   <div>
                     <label className="block text-sm font-medium mb-1">Monthly Price</label>
-                    <input type="number" step="0.01" value={form.monthlyPrice} onChange={(e) => setForm({ ...form, monthlyPrice: e.target.value })}
+                    <input type="number" min="0" step="0.01" value={form.monthlyPrice} onChange={(e) => setForm({ ...form, monthlyPrice: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                   </div>
                 )}
                 {form.pricingType === 'yearly' && (
                   <div>
                     <label className="block text-sm font-medium mb-1">Yearly Price</label>
-                    <input type="number" step="0.01" value={form.yearlyPrice} onChange={(e) => setForm({ ...form, yearlyPrice: e.target.value })}
+                    <input type="number" min="0" step="0.01" value={form.yearlyPrice} onChange={(e) => setForm({ ...form, yearlyPrice: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                   </div>
                 )}
@@ -492,12 +492,12 @@ export default function ServicesPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-1">Duration (minutes)</label>
-                  <input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })}
+                  <input type="number" min="0" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Tax Rate (%)</label>
-                  <input type="number" step="0.01" value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
+                  <input type="number" min="0" step="0.01" value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                 </div>
               </div>
