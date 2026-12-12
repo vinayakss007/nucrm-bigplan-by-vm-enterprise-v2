@@ -1168,7 +1168,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
   job is to authorise `pg_restore --clean` (a replace-live-data operation) was decorative. It only
   looked harmless because PP-031 made the route answer 404 for every id — fixing the read would
   have shipped a live, unconfirmed data replacement. The POST now returns 400 unless
-  `confirm_restore` is `true`, matching `selective-restore/execute/route.ts:52`. No UI ever called
+  `confirm_restore` is `true`, matching `selective-restore/execute/route.ts:53` (re-pinned 2026-12-12 from :52 — #4511 logger import above it). No UI ever called
   this endpoint (the Restore page posts to selective-restore), so the guard cannot break a flow.
 - **Full-panel gate after the fix:** `43 GET route(s) · 0 5xx · 2 4xx · 17 200-but-empty`. Both
   4xx are now correct answers — the `409` above, and `templates/[id]` probed with `id=random`
@@ -3056,7 +3056,7 @@ tests/unit/tenant-restore-atomic-2225.test.ts tests/unit/restore` → **8 files 
   (super-admin-only guard, and the restore detached with `runTenantRestore(...).catch(…)`),
   `drizzle/db.ts:59-89 (re-pinned 2026-10-15 from `:55-90`: #2623 shed the `any` suppressions inside the Proxy block)` (a bare `db.transaction()` re-applies only tenant and user, per PP-027),
   `lib/restore/restore-executor.ts:171,214,437,493`,
-  `app/api/superadmin/selective-restore/execute/route.ts:128,153`.
+  `app/api/superadmin/selective-restore/execute/route.ts:129,154` (re-pinned 2026-12-12 from :128/:153 — #4511 logger import above it).
 
 ## PP-056 — 🔧 `/tmp` is a 3.9 GB tmpfs and vitest leaves a ~22 MB temp dir behind on **every** run: 88 of them held **1.9 GB** and filled it, after which `npx vitest run` exited 1 with no `Test Files`/`Tests` line at all — a scratch-space outage is indistinguishable from a red suite _(S3 · Host + tooling)_
 
