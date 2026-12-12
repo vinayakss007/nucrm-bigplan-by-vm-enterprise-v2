@@ -12,7 +12,13 @@ export async function register() {
     // cron scheduler already register these — the app process was the odd
     // one out and fell back to Node defaults (no alert fan-out, no
     // error_logs row) for anything that escaped a handler. Idempotent.
-    const { registerProcessErrorHandlers } = await import("./lib/process-errors");
+    // turbopackIgnore: process-errors' module graph (critical-error alert ->
+    // email/telegram/pager) is Node-only; bundling it into the edge
+    // instrumentation graph fails Ecmascript compilation and the dev server
+    // never starts (Playwright ERR_CONNECTION_REFUSED on every page). This
+    // import only executes under NEXT_RUNTIME=nodejs; keep it unbundled,
+    // the same escape lib/secrets-file.ts uses for fs paths.
+    const { registerProcessErrorHandlers } = await import(/*turbopackIgnore: true*/ "./lib/process-errors");
     registerProcessErrorHandlers("next-server");
 
     await import("./sentry.server.config");
