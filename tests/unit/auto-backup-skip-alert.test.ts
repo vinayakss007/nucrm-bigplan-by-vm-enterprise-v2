@@ -135,6 +135,7 @@ describe('cron/auto-backup skip alerting (#2127)', () => {
     const body = await res.json();
 
     expect(body.scheduled.skipped).toBe(0);
+    expect(body.ok).toBe(true);
     expect(sendAlertEmailMock).not.toHaveBeenCalled();
     expect(exportAllMock).toHaveBeenCalledTimes(1);
   });
@@ -176,6 +177,9 @@ describe('cron/auto-backup skip alerting (#2127)', () => {
 
     expect(attempted).toBe(3);
     expect(body.scheduled.errors).toBe(1);
+    // The run continues past the failure, but it did not fully succeed: the
+    // ledger/schedulers read this flag, not the nested count.
+    expect(body.ok).toBe(false);
     expect(body.scheduled.failedTenants).toEqual(['t2']);
     // The doomed schedule must not stay due forever.
     expect(executed.some((t) => t.includes('UPDATE backup_schedules SET last_run_at'))).toBe(true);
