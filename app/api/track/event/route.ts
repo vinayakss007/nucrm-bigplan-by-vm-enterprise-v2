@@ -100,7 +100,7 @@ async function resolveIdentity(): Promise<{ userId: string | null; tenantId: str
 export async function POST(req: NextRequest) {
   // Per-IP rate limit — generous enough for normal page-view volume, tight
   // enough to blunt abuse of an unauthenticated endpoint.
-  const limited = checkPublicRateLimit(req, { max: 120, windowMs: 60_000, prefix: 'track-event' });
+  const limited = await checkPublicRateLimit(req, { max: 120, windowMs: 60_000, prefix: 'track-event' });
   if (limited) return limited;
 
   const parsed = await safeJson(req);

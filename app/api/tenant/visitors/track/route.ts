@@ -38,7 +38,7 @@ function sanitizeTrackingField(value: unknown, maxLen = 2048): string {
 export async function POST(req: NextRequest) {
   try {
     // Rate limit public endpoint
-    const rateLimited = checkPublicRateLimit(req, { max: 100, windowMs: 60_000, prefix: 'visitor-track' });
+    const rateLimited = await checkPublicRateLimit(req, { max: 100, windowMs: 60_000, prefix: 'visitor-track' });
     if (rateLimited) return rateLimited;
 
     const apiKey = req.headers.get('x-api-key');

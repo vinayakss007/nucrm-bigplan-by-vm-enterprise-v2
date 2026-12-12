@@ -31,7 +31,7 @@ type EsignWebhookBody = {
 export async function POST(req: NextRequest) {
   try {
     // Rate limit public endpoint
-    const rateLimited = checkPublicRateLimit(req, { max: 100, windowMs: 60_000, prefix: 'esign-webhook' });
+    const rateLimited = await checkPublicRateLimit(req, { max: 100, windowMs: 60_000, prefix: 'esign-webhook' });
     if (rateLimited) return rateLimited;
     // #4503: read the RAW body once and verify the HMAC over those bytes.
     // Providers sign what they sent; HMAC over re-serialized JSON (the old

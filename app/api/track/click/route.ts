@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
   // per IP to stop analytics inflation, but ALWAYS perform the redirect below so
   // a real recipient's link never breaks — a suppressed write just avoids
   // over-counting one click.
-  const rateLimited = checkPublicRateLimit(req, { max: 60, windowMs: 60_000, prefix: 'track-click' });
+  const rateLimited = await checkPublicRateLimit(req, { max: 60, windowMs: 60_000, prefix: 'track-click' });
 
   // Explicit row type: `as typeof row` used to be used here, but inside this
   // scope `row` is control-flow-narrowed to `null`, so that cast made the row
