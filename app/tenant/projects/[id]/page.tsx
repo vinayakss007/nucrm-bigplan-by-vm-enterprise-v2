@@ -108,7 +108,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
   };
 
   return (
-    <ProjectDetailClient
+    <ProjectDetailClient key={id}
       project={{
         id: project.id,
         name: project.name,

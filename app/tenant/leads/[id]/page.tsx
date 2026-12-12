@@ -157,7 +157,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
   const leadWithCreator = { ...lead, created_by_name: creator?.fullName ?? null };
 
   return (
-    <LeadDetailClient
+    <LeadDetailClient key={id}
       lead={stripNulls(leadWithCreator) as unknown as Lead}
       activities={activities as unknown as Activity[]}
       relatedContacts={relatedContacts.map(c => stripNulls(c) as unknown as RelatedContact)}
