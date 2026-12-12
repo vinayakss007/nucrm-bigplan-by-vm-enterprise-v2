@@ -85,6 +85,18 @@ export async function POST(request: NextRequest) {
     // it never could before: under RLS that count was always 0, so the
     // "only one super admin" guard silently allowed an unlimited number.
     const result = await withSecurityContext(async (tx) => {
+      // #4510: serialize first-admin creation. The count above is a fast-path
+      // pre-check only — two concurrent POSTs could both observe zero and both
+      // insert. The advisory lock is transaction-scoped, so the re-check below
+      // (inside the lock) is the authoritative one: the loser blocks here until
+      // the winner commits, then sees the row and returns null → 403.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('nucrm_setup_first_admin'))`);
+      const [lockedExisting] = await tx
+        .select({ count: count() })
+        .from(users)
+        .where(eq(users.isSuperAdmin, true));
+      if ((lockedExisting?.count ?? 0) > 0) return null;
+
       // 1. Create super admin user
       // #2459: `.returning()` is `RETURNING *`, and `users` is 36 columns
       // (drizzle/schema/core.ts:66) whose credentials it therefore pulls —
@@ -242,6 +254,12 @@ export async function POST(request: NextRequest) {
 
       return { u, t, token };
     });
+
+    if (!result) {
+      // Lost the first-admin race above (#4510): another request created the
+      // platform super admin between the pre-check and the lock.
+      return NextResponse.json({ error: 'Platform Super Admin already exists. Only one is allowed.' }, { status: 403 });
+    }
 
     const { u: user, t: tenant, token } = result;
     await setSessionCookie(token);
