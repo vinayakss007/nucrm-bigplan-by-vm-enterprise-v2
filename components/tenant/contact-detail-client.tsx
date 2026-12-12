@@ -160,10 +160,17 @@ function QuickAddDeal({ contactId, _companies, onAdded }: {
   const [saving, setSaving] = useState(false);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
   const save = async (e: React.FormEvent) => {
-    e.preventDefault(); setSaving(true);
+    e.preventDefault();
+    // #4493: never silently turn an invalid amount into a $0 deal (was Number(form.value)||0).
+    const parsedValue = form.value.trim() === '' ? 0 : Number(form.value);
+    if (!Number.isFinite(parsedValue) || parsedValue < 0) {
+      toast.error('Enter a valid deal value (0 or more).');
+      return;
+    }
+    setSaving(true);
     try {
       const data = await fetchJsonOrThrow<{ data: ContactDeal }>('/api/tenant/deals', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, contact_id: contactId, value: Number(form.value)||0 }),
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, contact_id: contactId, value: parsedValue }),
       });
       toast.success('Deal created'); setOpen(false); setForm({ title:'', value:'', stage:'lead', close_date:'' }); onAdded(data.data);
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to create deal'); }
@@ -178,7 +185,7 @@ function QuickAddDeal({ contactId, _companies, onAdded }: {
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
           <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Deal title..." className={inp} autoFocus />
           <div className="grid grid-cols-2 gap-2">
-            <input type="number" value={form.value} onChange={e=>setForm(f=>({...f,value:e.target.value}))} placeholder="Value ($)" className={inp} />
+            <input type="number" min="0" step="any" value={form.value} onChange={e=>setForm(f=>({...f,value:e.target.value}))} placeholder="Value ($)" className={inp} />
             <select value={form.stage} onChange={e=>setForm(f=>({...f,stage:e.target.value}))} className={inp}>
               {['lead','qualified','proposal','negotiation','won','lost'].map(s => <option key={s} className="capitalize">{s}</option>)}
             </select>
