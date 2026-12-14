@@ -7,6 +7,7 @@
 
 import Link from 'next/link';
 import { Home, ArrowLeft } from 'lucide-react';
+import { goBackOr } from '@/lib/utils';
 
 export default function TenantNotFound() {
   return (
@@ -18,7 +19,7 @@ export default function TenantNotFound() {
         <Link href="/tenant/dashboard" className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors">
           <Home className="w-4 h-4" />Dashboard
         </Link>
-        <button onClick={() => window.history.back()} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border hover:bg-accent text-sm font-medium transition-colors">
+        <button onClick={() => goBackOr('/tenant/dashboard')} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border hover:bg-accent text-sm font-medium transition-colors">
           <ArrowLeft className="w-4 h-4" />Go back
         </button>
       </div>

@@ -5,11 +5,10 @@
  */
 'use client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Zap, Home, ArrowLeft } from 'lucide-react';
+import { goBackOr } from '@/lib/utils';
 
 export default function NotFound() {
-  const router = useRouter();
   return (
     <div className="min-h-dvh bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
       <div className="text-center max-w-md">
@@ -28,7 +27,7 @@ export default function NotFound() {
           <Link href="/tenant/dashboard" className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors shadow-lg shadow-violet-500/20">
             <Home className="w-4 h-4" />Go to Dashboard
           </Link>
-          <button onClick={() => router.back()} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border hover:bg-accent text-sm font-medium transition-colors">
+          <button onClick={() => goBackOr('/tenant/dashboard')} className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-border hover:bg-accent text-sm font-medium transition-colors">
             <ArrowLeft className="w-4 h-4" />Go back
           </button>
         </div>

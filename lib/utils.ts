@@ -158,3 +158,23 @@ export function isoToLocalInput(iso: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+// ── Navigation ────────────────────────────────────────────────
+/**
+ * What a Back control should do (#4701).
+ *
+ * `history.back()` on the first entry of a tab does nothing, so a detail page
+ * opened from a shared link or a fresh tab leaves the user stuck. The guidance
+ * is to keep Back's browser semantics when there is somewhere to go, and use a
+ * known parent route when there is not.
+ */
+export function backTarget(historyLength: number): 'back' | 'fallback' {
+  return historyLength > 1 ? 'back' : 'fallback';
+}
+
+/** Go back when there is an earlier entry; otherwise navigate to the parent. */
+export function goBackOr(fallback: string): void {
+  if (typeof window === 'undefined') return;
+  if (backTarget(window.history.length) === 'back') window.history.back();
+  else window.location.assign(fallback);
+}
