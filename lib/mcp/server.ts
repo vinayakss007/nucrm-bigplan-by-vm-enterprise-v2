@@ -21,6 +21,7 @@ import { requireApiKeyScope } from '@/lib/auth/api-key';
 import { requirePerm, type AuthContext } from '@/lib/auth/middleware';
 import { withTenantContext } from '@/lib/db/rls';
 import { uuidIdSchema } from '@/lib/validation/uuid';
+import { registerAiTools } from './ai-tools';
 
 const MAX_LIST_LIMIT = 50;
 const DEFAULT_LIST_LIMIT = 20;
@@ -89,6 +90,24 @@ export const MCP_TOOL_CATALOG: McpToolSummary[] = [
     permission: 'tasks.create',
     apiScope: 'tasks:write',
     sampleArgs: { title: 'Follow up with lead', priority: 'medium' },
+  },
+  {
+    name: 'crm_ai_summarize',
+    title: 'AI Summarize Record',
+    description: 'Summarize a contact or deal with the workspace AI; deterministic fallback when AI is unavailable.',
+    readOnly: true,
+    permission: 'ai.use',
+    apiScope: 'ai:use',
+    sampleArgs: { entity_type: 'contact', entity_id: '00000000-0000-4000-8000-000000000000' },
+  },
+  {
+    name: 'crm_ai_draft',
+    title: 'AI Draft Message',
+    description: 'Draft a follow-up message for a contact with the workspace AI; deterministic fallback when AI is unavailable.',
+    readOnly: true,
+    permission: 'ai.use',
+    apiScope: 'ai:use',
+    sampleArgs: { purpose: 'follow up after a demo', tone: 'professional' },
   },
 ];
 
@@ -409,6 +428,9 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
       }
     },
   );
+
+  // AI tools live in their own module to stay under the file-size ratchet.
+  registerAiTools(server, ctx);
 
   return server;
 }

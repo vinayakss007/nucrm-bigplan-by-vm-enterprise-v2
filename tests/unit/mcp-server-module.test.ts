@@ -39,6 +39,17 @@ vi.mock('@/lib/errors-server', () => ({
   logError: vi.fn(async () => undefined),
 }));
 
+// #4720: the AI tools call the gateway; a fake keeps the test hermetic and
+// lets each case choose success or a gateway refusal.
+vi.mock('@/lib/ai/gateway', () => ({
+  chat: vi.fn(),
+  GatewayError: class GatewayError extends Error {
+    code = 'all_providers_failed';
+  },
+}));
+
+import { chat } from '@/lib/ai/gateway';
+
 import { ModuleRegistry } from '@/lib/modules/registry';
 import { GET, POST, DELETE } from '@/app/api/v1/mcp/route';
 
@@ -126,6 +137,9 @@ describe('Built-in MCP Server & mcp-server module', () => {
       'crm_deals_list',
       'crm_tasks_list',
       'crm_task_create',
+      // #4720 — AI tools registered from lib/mcp/ai-tools.ts.
+      'crm_ai_summarize',
+      'crm_ai_draft',
     ]);
   });
 
@@ -181,5 +195,71 @@ describe('Built-in MCP Server & mcp-server module', () => {
     const req = new NextRequest('http://localhost/api/v1/mcp', { method: 'DELETE' });
     const res = await DELETE(req);
     expect(res.status).toBe(405);
+  });
+
+  // ── #4720: AI tools ─────────────────────────────────────────────────
+  const CONTACT = '33333333-3333-4333-8333-333333333333';
+
+  function mockContactRead() {
+    const limit = vi.fn(async () => [{
+      id: CONTACT, firstName: 'Ada', lastName: 'Lovelace', email: 'ada@corp.test',
+      companyName: 'Analytical', jobTitle: 'CTO', leadStatus: 'qualified', lifecycleStage: 'lead',
+    }]);
+    const where = vi.fn(() => ({ limit }));
+    const from = vi.fn(() => ({ where }));
+    mockTx.select.mockReturnValue({ from });
+  }
+
+  async function callTool(name: string, args: Record<string, unknown>) {
+    const req = new NextRequest('http://localhost/api/v1/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', Accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }),
+    });
+    const res = await POST(req);
+    const body = await res.json();
+    return body.result as { content: [{ text: string }]; isError?: boolean };
+  }
+
+  it('crm_ai_summarize returns the model summary when AI answers', async () => {
+    mockContactRead();
+    vi.mocked(chat).mockResolvedValue({
+      text: 'Ada is a qualified CTO at Analytical; follow up with a demo.',
+      provider: 'subq', model: 'subq-savant-1.4', tokensIn: 10, tokensOut: 5, latencyMs: 1, fallbacksUsed: 0, activityId: null,
+    });
+    const result = await callTool('crm_ai_summarize', { entity_type: 'contact', entity_id: CONTACT });
+    const parsed = JSON.parse(result.content[0]!.text);
+    expect(parsed).toMatchObject({ ai: true, summary: expect.stringContaining('qualified CTO') });
+    expect(vi.mocked(chat).mock.calls[0]![0]).toMatchObject({ action: 'summarize' });
+  });
+
+  it('crm_ai_summarize answers the deterministic fallback when the gateway refuses', async () => {
+    mockContactRead();
+    const { GatewayError } = await import('@/lib/ai/gateway');
+    vi.mocked(chat).mockRejectedValue(new GatewayError('all_providers_failed', 'no provider'));
+    const result = await callTool('crm_ai_summarize', { entity_type: 'contact', entity_id: CONTACT });
+    const parsed = JSON.parse(result.content[0]!.text);
+    expect(parsed.ai).toBe(false);
+    expect(parsed.summary).toContain('Ada Lovelace');
+    expect(parsed.summary).toContain('qualified');
+  });
+
+  it('crm_ai_draft answers the deterministic template when the gateway refuses', async () => {
+    mockContactRead();
+    const { GatewayError } = await import('@/lib/ai/gateway');
+    vi.mocked(chat).mockRejectedValue(new GatewayError('no_provider_enabled', 'none'));
+    const result = await callTool('crm_ai_draft', { purpose: 'pricing follow-up', contact_id: CONTACT });
+    const parsed = JSON.parse(result.content[0]!.text);
+    expect(parsed.ai).toBe(false);
+    expect(parsed.draft).toContain('Hi Ada Lovelace');
+    expect(parsed.draft).toContain('pricing follow-up');
+  });
+
+  it('refuses the AI tools without ai.use', async () => {
+    mockRequireAuth.mockResolvedValue(makeAuthCtx({ isAdmin: false, roleSlug: 'viewer', permissions: {} }));
+    const result = await callTool('crm_ai_summarize', { entity_type: 'contact', entity_id: CONTACT });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain('ai.use');
+    expect(vi.mocked(chat)).not.toHaveBeenCalled();
   });
 });
