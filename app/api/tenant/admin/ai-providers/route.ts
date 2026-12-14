@@ -40,7 +40,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 /** Named providers with built-in defaults. Any other key in the config is a custom provider. */
-const NAMED_PROVIDERS = ['openai', 'anthropic', 'groq', 'ollama', 'opencode'];
+const NAMED_PROVIDERS = ['openai', 'anthropic', 'groq', 'ollama', 'opencode', 'subq'];
 
 interface IncomingProvider {
   enabled?: boolean;
@@ -65,6 +65,7 @@ const DEFAULTS: Record<string, {
   groq:      { enabled: false, default_model: 'llama-3.1-70b-versatile',  temperature: 0.4, max_tokens: 1024, fallback_priority: 3 },
   ollama:    { enabled: false, default_model: 'llama3.1:8b',              temperature: 0.4, max_tokens: 1024, fallback_priority: 4, base_url: 'http://localhost:11434' },
   opencode:  { enabled: false, default_model: 'deepseek-v4-flash-free',   temperature: 0.4, max_tokens: 1024, fallback_priority: 5, base_url: 'https://opencode.ai/zen' },
+  subq:      { enabled: false, default_model: 'subq-savant-1.4',          temperature: 1,   max_tokens: 1024, fallback_priority: 7, base_url: 'https://api.subq.ai' },
 };
 
 export const GET = withApiRoute(async (req: NextRequest) => {

@@ -37,6 +37,7 @@ const DEFAULT_BASE_URLS: Record<string, string> = {
   ollama: 'http://localhost:11434',
   opencode: 'https://opencode.ai/zen',
   deepseek: 'https://api.deepseek.com',
+  subq: 'https://api.subq.ai',
 };
 
 export const GET = withApiRoute(async (req: NextRequest) => {

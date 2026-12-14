@@ -15,6 +15,11 @@ describe('OpenAI-compatible chat completion URLs', () => {
     ['https://api.example.com/v4', 'https://api.example.com/v4/chat/completions'],
     ['https://api.z.ai/api/paas/v4', 'https://api.z.ai/api/paas/v4/chat/completions'],
     ['https://api.example.com/v1/chat/completions', 'https://api.example.com/v1/chat/completions'],
+    // A base URL copied from the Responses API docs still resolves to chat
+    // completions, which is the only shape the gateway speaks.
+    ['https://api.subq.ai/v1/responses', 'https://api.subq.ai/v1/chat/completions'],
+    ['https://api.subq.ai/v1/responses/', 'https://api.subq.ai/v1/chat/completions'],
+    ['https://api.example.com/responses', 'https://api.example.com/v1/chat/completions'],
   ])('%s → %s', (input, expected) => {
     expect(openAIChatCompletionsUrl(input)).toBe(expected);
   });
@@ -28,6 +33,7 @@ describe('OpenAI-compatible models URLs', () => {
     ['https://api.z.ai/api/paas/v4', 'https://api.z.ai/api/paas/v4/models'],
     ['https://api.example.com/v1/models', 'https://api.example.com/v1/models'],
     ['https://api.example.com/v1/chat/completions', 'https://api.example.com/v1/models'],
+    ['https://api.subq.ai/v1/responses', 'https://api.subq.ai/v1/models'],
   ])('%s → %s', (input, expected) => {
     expect(openAIModelsUrl(input)).toBe(expected);
   });
