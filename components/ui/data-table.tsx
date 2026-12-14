@@ -75,6 +75,9 @@ export interface DataTableProps<TData extends RowData, TValue> {
   onPageSizeChange?: (size: number) => void
   globalFilter?: string
   onGlobalFilterChange?: (filter: string) => void
+  /** Debounce for onGlobalFilterChange, in ms. Server-backed tables should not
+   *  fire a request per keystroke. Defaults to 300; pass 0 for instant. */
+  searchDebounceMs?: number
   enableRowSelection?: boolean
   onRowSelectionChange?: (selection: RowSelectionState) => void
   enableBulkActions?: boolean
@@ -131,6 +134,7 @@ export function DataTable<TData extends RowData, TValue>({
   onPageSizeChange,
   globalFilter: externalGlobalFilter,
   onGlobalFilterChange,
+  searchDebounceMs = 300,
   enableRowSelection = false,
   onRowSelectionChange,
   enableBulkActions = false,
@@ -156,6 +160,12 @@ export function DataTable<TData extends RowData, TValue>({
   const [internalPageSize, setInternalPageSize] = React.useState(pageSize)
   const [bulkActionInput, setBulkActionInput] = React.useState<Record<string, string>>({})
   const [activeBulkAction, setActiveBulkAction] = React.useState<string | null>(null)
+  const searchDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Drop a pending debounced search on unmount (e.g. navigating away).
+  React.useEffect(() => () => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+  }, [])
 
   const pageIndex = externalPageIndex ?? internalPageIndex
   const currentPageSize = onPageSizeChange ? pageSize : internalPageSize
@@ -351,13 +361,22 @@ const handleBulkAction = async (action: BulkAction) => {
                   onChange={(e) => {
                     const value = e.target.value
                     setGlobalFilter(value)
-                    onGlobalFilterChange?.(value)
+                    if (!onGlobalFilterChange) return
+                    // Server-backed tables: one request after typing settles,
+                    // not one per keystroke (which flashed the skeleton).
+                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+                    if (searchDebounceMs <= 0) {
+                      onGlobalFilterChange(value)
+                    } else {
+                      searchDebounceRef.current = setTimeout(() => onGlobalFilterChange(value), searchDebounceMs)
+                    }
                   }}
                   className="pl-9"
                 />
                 {globalFilter && (
                   <button
                     onClick={() => {
+                      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
                       setGlobalFilter("")
                       onGlobalFilterChange?.("")
                     }}
