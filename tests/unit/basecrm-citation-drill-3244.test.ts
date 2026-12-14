@@ -436,7 +436,7 @@ describe('#3244 follow-up — the reset-list count 02 quotes is the count the co
   // the inline `pool.on('release')` reset at `pool.ts:241` and the
   // `RESET_TENANT_GUCS_SQL` string at `request-connection.ts:105`.
   const POOL_RESET: [string, number] = ['lib/db/pool.ts', 241];
-  const RC_RESET: [string, number] = ['lib/db/request-connection.ts', 105];
+  const RC_RESET: [string, number] = ['lib/db/request-connection.ts', 119];
   const configsAt = ([file, line]: [string, number]) =>
     (read(file)[line - 1].match(/set_config\(/g) ?? []).length;
 

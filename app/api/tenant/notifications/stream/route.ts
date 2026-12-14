@@ -7,7 +7,8 @@ import { NextRequest } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { requireAuth } from '@/lib/auth/middleware';
 import { requireFeatureFlag } from '@/lib/feature-flags';
-import { db } from '@/drizzle/db';
+import { withTenantDb } from '@/lib/db';
+import { withoutPinnedConnection } from '@/lib/db/request-connection';
 import { notifications } from '@/drizzle/schema';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -39,16 +40,24 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
         const sendUnread = async () => {
           try {
-            const [row] = await db.select({
-              count: sql<number>`COUNT(*)::int`,
-            })
-            .from(notifications)
-            .where(and(
-              eq(notifications.tenantId, tid),
-              eq(notifications.userId, uid),
-              isNull(notifications.readAt),
-              isNull(notifications.deletedAt),
-            ));
+            // This callback outlives the request: the interval keeps the
+            // request's AsyncLocalStorage pin in its context, but that client
+            // was released when the handler returned. Exit the pin and open a
+            // fresh tenant transaction for every tick so the read runs on a
+            // connection this stream actually owns (RLS GUCs set with SET
+            // LOCAL). Running through the stale pin queried a released client
+            // and contributed to pool exhaustion / connection timeouts.
+            const [row] = await withoutPinnedConnection(() =>
+              withTenantDb(tid, uid, (tx) => tx.select({
+                count: sql<number>`COUNT(*)::int`,
+              })
+              .from(notifications)
+              .where(and(
+                eq(notifications.tenantId, tid),
+                eq(notifications.userId, uid),
+                isNull(notifications.readAt),
+                isNull(notifications.deletedAt),
+              ))));
 
             const data = JSON.stringify({ type: 'unread', count: row?.count ?? 0 });
             controller.enqueue(encoder.encode(`data: ${data}\n\n`));
