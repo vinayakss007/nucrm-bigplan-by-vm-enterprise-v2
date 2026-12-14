@@ -248,29 +248,29 @@ export default function AssignmentRulesPage() {
             </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-                <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Round Robin for Leads" />
+                <label htmlFor="asg-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+                <input id="asg-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Round Robin for Leads" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
-                  <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className={inp}>
+                  <label htmlFor="asg-type" className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
+                  <select id="asg-type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className={inp}>
                     {RULE_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Entity Type</label>
-                  <select value={form.entityType} onChange={e => setForm(f => ({ ...f, entityType: e.target.value }))} className={inp}>
+                  <label htmlFor="asg-entity-type" className="block text-xs font-medium text-muted-foreground mb-1">Entity Type</label>
+                  <select id="asg-entity-type" value={form.entityType} onChange={e => setForm(f => ({ ...f, entityType: e.target.value }))} className={inp}>
                     {ENTITY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
-                <input type="number" min={0} value={form.priority} onChange={e => setForm(f => ({ ...f, priority: Number(e.target.value) }))} className={inp} />
+                <label htmlFor="asg-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
+                <input id="asg-priority" type="number" min={0} value={form.priority} onChange={e => setForm(f => ({ ...f, priority: Number(e.target.value) }))} className={inp} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Assign to team</label>
+                <label htmlFor="asg-assign-to-team" className="block text-xs font-medium text-muted-foreground mb-1">Assign to team</label>
                 {teamsStale && (
                   <InlineErrorState
                     className="mb-1.5"
@@ -284,7 +284,7 @@ export default function AssignmentRulesPage() {
                     onRetry={refetchTeams}
                   />
                 ) : (
-                  <select value={form.teamId} onChange={e => setForm(f => ({ ...f, teamId: e.target.value }))} className={inp}>
+                  <select id="asg-assign-to-team" value={form.teamId} onChange={e => setForm(f => ({ ...f, teamId: e.target.value }))} className={inp}>
                     <option value="">— Choose a team —</option>
                     {teams.map(t => (
                       <option key={t.id} value={t.id}>{t.name}{typeof t.memberCount === 'number' ? ` (${t.memberCount})` : ''}</option>

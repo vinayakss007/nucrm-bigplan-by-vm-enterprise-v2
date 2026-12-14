@@ -298,8 +298,8 @@ export default function LeadScoringRulesPage() {
             </DialogHeader>
             <div className="p-6 space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Factor description</label>
-                <input
+                <label htmlFor="ls-factor-description" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Factor description</label>
+                <input id="ls-factor-description"
                   autoFocus
                   value={editing.factor || ''}
                   onChange={e => setEditing(prev => ({ ...prev!, factor: e.target.value }))}
@@ -308,8 +308,8 @@ export default function LeadScoringRulesPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Weight (Points)</label>
-                <input
+                <label htmlFor="ls-weight-points" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Weight (Points)</label>
+                <input id="ls-weight-points"
                   type="number"
                   value={editing.weight ?? 0}
                   onChange={e => setEditing(prev => ({ ...prev!, weight: parseInt(e.target.value) || 0 }))}
@@ -318,8 +318,8 @@ export default function LeadScoringRulesPage() {
                 <p className="text-[10px] text-muted-foreground italic">Positive for boosters, negative for disqualifiers.</p>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Condition (Optional)</label>
-                <input
+                <label htmlFor="ls-condition-optional" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Condition (Optional)</label>
+                <input id="ls-condition-optional"
                   value={editing.condition ?? ''}
                   onChange={e => setEditing(prev => ({ ...prev!, condition: e.target.value }))}
                   placeholder="e.g. metadata.has_linkedin == true"
@@ -329,8 +329,8 @@ export default function LeadScoringRulesPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Sort Order</label>
-                  <input
+                  <label htmlFor="ls-sort-order" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Sort Order</label>
+                  <input id="ls-sort-order"
                     type="number"
                     value={editing.sortOrder ?? 0}
                     onChange={e => setEditing(prev => ({ ...prev!, sortOrder: parseInt(e.target.value) || 0 }))}
