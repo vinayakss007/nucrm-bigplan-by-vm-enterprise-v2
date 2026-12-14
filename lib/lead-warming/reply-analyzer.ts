@@ -115,7 +115,11 @@ export async function analyzeReply(input: AnalyzeReplyInput): Promise<ReplyAnaly
     const response = await chat({
       tenantId: input.tenantId,
       userId: input.userId || null,
-      action: 'lead_warming_reply_analysis',
+      // #4688: 'lead_warming_reply_analysis' is not in the pinned
+      // chk_ai_activity_action vocabulary, so the activity insert was rejected
+      // and this feature's AI usage never reached the log or billing counters.
+      // The call classifies intent and sentiment; reuse the allowed action.
+      action: 'sentiment_analysis',
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: userPrompt }],
       max_tokens: 512,
