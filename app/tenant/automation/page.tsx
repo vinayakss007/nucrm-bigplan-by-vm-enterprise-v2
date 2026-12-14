@@ -15,25 +15,14 @@ import { cn, formatRelativeTime } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import AiAutomationPrompt from '@/components/tenant/automation/ai-automation-prompt';
+import {
+  AUTOMATION_TRIGGER_LABELS as TRIGGER_LABELS,
+  AUTOMATION_ACTION_LABELS as ACTION_LABELS,
+  AUTOMATION_TRIGGER_EVENTS,
+  AUTOMATION_ACTION_TYPES,
+} from '@/lib/automation/vocabulary';
 
-const TRIGGER_LABELS: Record<string,string> = {
-  'contact.created':'Contact Created', 'contact.updated':'Contact Updated',
-  'lead.created':'Lead Created',
-  'contact.status_changed':'Contact Status Changed',
-  'deal.created':'Deal Created', 'deal.stage_changed':'Deal Stage Changed',
-  'deal.won':'Deal Won', 'deal.lost':'Deal Lost',
-  'task.created':'Task Created', 'task.completed':'Task Completed',
-  'task.overdue':'Task Overdue', 'form.submitted':'Form Submitted',
-  'tag.added':'Tag Added', 'schedule.daily':'Daily Schedule',
-  'schedule.weekly':'Weekly Schedule',
-};
-const ACTION_LABELS: Record<string,string> = {
-  'send_email':'Send Email', 'send_whatsapp':'Send WhatsApp', 'send_sms':'Send SMS',
-  'create_task':'Create Task', 'create_deal':'Create Deal', 'update_contact':'Update Contact',
-  'assign_contact':'Assign Contact', 'add_tag':'Add Tag', 'remove_tag':'Remove Tag',
-  'send_notification':'Send Notification', 'fire_webhook':'Fire Webhook', 'wait':'Wait (delay)',
-  'enroll_sequence':'Enroll in Sequence',
-};
 const TRIGGER_ICONS: Record<string, LucideIcon> = {
   'contact.created': Users, 'deal.created': TrendingUp, 'deal.won': TrendingUp,
   'task.completed': Calendar, 'schedule.daily': Calendar, 'form.submitted': Mail,
@@ -272,6 +261,13 @@ export default function AutomationPage() {
             <button type="button" onClick={() => setShowCreate(false)} aria-label="Close create automation form"><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={createCustom} className="space-y-4">
+            <AiAutomationPrompt onPlan={(plan) => setForm((f) => ({
+              ...f,
+              name: plan.name || f.name,
+              description: plan.description || f.description,
+              trigger_type: plan.trigger_type,
+              actions: plan.actions,
+            }))} />
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
                 <label htmlFor="auto-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
@@ -280,13 +276,13 @@ export default function AutomationPage() {
               <div>
                 <label htmlFor="auto-trigger" className="block text-xs font-medium text-muted-foreground mb-1">Trigger *</label>
                 <select id="auto-trigger" value={form.trigger_type} onChange={e => setForm(f => ({...f, trigger_type: e.target.value}))} className={inp}>
-                  {Object.entries(TRIGGER_LABELS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+                  {AUTOMATION_TRIGGER_EVENTS.map(k => <option key={k} value={k}>{TRIGGER_LABELS[k] ?? k}</option>)}
                 </select>
               </div>
               <div>
                 <label htmlFor="auto-action" className="block text-xs font-medium text-muted-foreground mb-1">Action *</label>
                 <select id="auto-action" value={form.actions[0]?.type} onChange={e => setForm(f => ({...f, actions:[{ type:e.target.value, config:{title:'',body:'',subject:'',tag:''} }]}))} className={inp}>
-                  {Object.entries(ACTION_LABELS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+                  {AUTOMATION_ACTION_TYPES.map(k => <option key={k} value={k}>{ACTION_LABELS[k] ?? k}</option>)}
                 </select>
               </div>
               {form.actions[0]?.type === 'send_notification' && (
