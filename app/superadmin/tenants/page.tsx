@@ -5,7 +5,7 @@
  */
 'use client';
 import { useHydratedNow } from '@/hooks/use-hydrated-now';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { useDebounce } from '@/lib/react/optimizations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -15,6 +15,7 @@ import { Building2, Plus, Search, X, LogIn, Loader2, Crown, Mail,
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { confirmThen, ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import TenantFeaturesPanel from '@/components/superadmin/tenant-features-panel';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
@@ -121,12 +122,20 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
     } finally { setSaving(false); }
   };
 
+  // #4488: dialog semantics + focus trap + Escape, the roles-page trio.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.85)'}}>
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{background:'hsl(222,28%,9%)'}}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-lg rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{background:'hsl(222,28%,9%)'}}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
-          <p className="text-sm font-bold text-white">{tenant.name}</p>
-          <button onClick={onClose} aria-label="Close tenant editor" className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
+          <p id={titleId} className="text-sm font-bold text-white">{tenant.name}</p>
+          <button onClick={close} aria-label="Close tenant editor" className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
         </div>
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -700,15 +709,22 @@ function ModulesModal({ tenant, onClose, _onSaved }: ModulesModalProps) {
     analytics: 'bg-orange-500/15 text-orange-400',
   };
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.85)' }}>
-      <div className="w-full max-w-2xl rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{ background: 'hsl(222,28%,9%)' }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-2xl rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{ background: 'hsl(222,28%,9%)' }}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10 sticky top-0 z-10" style={{ background: 'hsl(222,28%,9%)' }}>
           <div>
-            <p className="text-sm font-bold text-white">{tenant.name} — Modules</p>
+            <p id={titleId} className="text-sm font-bold text-white">{tenant.name} — Modules</p>
             <p className="text-xs text-white/40">Plan: <span className="capitalize font-semibold">{modulesQuery.error ? 'unknown — read failed' : plan}</span></p>
           </div>
-          <button onClick={onClose} aria-label="Close modules dialog" className="text-white/30 hover:text-white"><X className="w-4 h-4" /></button>
+          <button onClick={close} aria-label="Close modules dialog" className="text-white/30 hover:text-white"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-4 space-y-2">
           {loading ? (

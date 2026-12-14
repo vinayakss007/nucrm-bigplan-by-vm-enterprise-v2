@@ -4,10 +4,11 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Search, X, ChevronRight, Menu, ArrowLeft } from 'lucide-react';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { cn } from '@/lib/utils';
 import { SCOPES, findCurrent, visibleForRole } from './settings-config';
 import { useSettingsIdentity } from './settings-identity';
@@ -24,6 +25,14 @@ export default function SettingsMobilePicker() {
   const { isAdmin, failed: adminCheckFailed } = useSettingsIdentity();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  // #4488: the sheet is a dialog on small screens — trap focus, close on Escape,
+  // restore focus to the trigger.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetTitleId = useId();
+  const restoreSheetFocus = useFocusRestore(sheetRef);
+  const closeSheet = useCallback(() => { setOpen(false); restoreSheetFocus(); }, [restoreSheetFocus]);
+  useEscapeKey(closeSheet, open);
+  useFocusTrap(sheetRef, open);
 
   // Close sheet on route change
   useEffect(() => { setOpen(false); }, [pathname]);
@@ -78,15 +87,15 @@ export default function SettingsMobilePicker() {
 
       {/* Sheet */}
       {open && (
-        <div className="fixed inset-0 z-[60] lg:hidden bg-background/95 backdrop-blur animate-in fade-in duration-150">
+        <div ref={sheetRef} role="dialog" aria-modal="true" aria-labelledby={sheetTitleId} className="fixed inset-0 z-[60] lg:hidden bg-background/95 backdrop-blur animate-in fade-in duration-150">
           <div className="h-full flex flex-col">
             {/* Header */}
             <div className="flex items-center gap-2 px-3 h-14 border-b border-border shrink-0">
-              <button onClick={() => setOpen(false)} aria-label="Close"
+              <button onClick={closeSheet} aria-label="Close"
                 className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground">
                 <ArrowLeft className="w-4 h-4" />
               </button>
-              <h2 className="text-sm font-bold flex-1">Settings</h2>
+              <h2 id={sheetTitleId} className="text-sm font-bold flex-1">Settings</h2>
               {q && (
                 <span className="text-[10px] text-muted-foreground tabular-nums">
                   {totalMatches} match{totalMatches === 1 ? '' : 'es'}

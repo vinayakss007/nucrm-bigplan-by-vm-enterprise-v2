@@ -4,12 +4,13 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useId, useCallback } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import { CreditCard, Plus, Edit, X, Save, Loader2, Users, Zap, Crown, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import PlanOfferingsPanel from '@/components/superadmin/plan-offerings-panel';
 
@@ -57,6 +58,13 @@ function PlanForm({ plan, onSave, onClose }: PlanFormProps) {
     features: plan?.features || [], sort_order: plan?.sort_order || 99,
   });
   const [saving, setSaving] = useState(false);
+  // #4488: dialog semantics + focus trap + Escape.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
   const inp = "w-full px-3 py-2 rounded-lg border border-white/10 bg-white/5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-violet-500";
 
   const toggleFeature = (feat: string) => setF(p => ({
@@ -79,10 +87,10 @@ function PlanForm({ plan, onSave, onClose }: PlanFormProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.8)'}}>
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl" style={{background:'hsl(222,28%,9%)'}}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl" style={{background:'hsl(222,28%,9%)'}}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
-          <p className="text-sm font-bold text-white">{plan ? 'Edit Plan' : 'Create Plan'}</p>
-          <button onClick={onClose} aria-label="Close plan editor" className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
+          <p id={titleId} className="text-sm font-bold text-white">{plan ? 'Edit Plan' : 'Create Plan'}</p>
+          <button onClick={close} aria-label="Close plan editor" className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
         </div>
         <form onSubmit={save} className="p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

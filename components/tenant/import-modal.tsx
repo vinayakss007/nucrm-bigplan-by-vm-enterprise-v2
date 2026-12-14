@@ -4,9 +4,10 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useRef } from 'react';
+import { useState, useRef, useId, useCallback } from 'react';
 import { X, Upload, Download, CheckCircle, AlertTriangle, Loader2, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 
@@ -31,6 +32,14 @@ interface ImportResult {
 }
 
 export default function ImportModal({ onDone, onClose }: Props) {
+  // #4488: dialog semantics + focus trap + Escape (roles-page trio).
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
   const [step, setStep] = useState<Step>('upload');
   const [csvText, setCsvText] = useState('');
   const [preview, setPreview] = useState<Record<string, string>[]>([]);
@@ -105,18 +114,19 @@ export default function ImportModal({ onDone, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.5)' }}>
-      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+      {/* #4488: dialog semantics + focus trap + Escape */}
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
           <div>
-            <h2 className="font-bold text-base">Import Contacts</h2>
+            <h2 id={titleId} className="font-bold text-base">Import Contacts</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {step === 'upload' && 'Upload a CSV file to import contacts'}
               {step === 'preview' && `${totalLines} rows detected — review before importing`}
               {step === 'result' && 'Import complete'}
             </p>
           </div>
-          <button onClick={onClose} aria-label="Close import dialog" className="p-1.5 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+          <button onClick={close} aria-label="Close import dialog" className="p-1.5 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
             <X className="w-5 h-5" />
           </button>
         </div>
