@@ -113,7 +113,7 @@ const startTime = Date.now();
 const emailWorker = new Worker(
   'send-email',
   async (job) => {
-    const { to, subject, body, html, tenantId: _tenantId } = job.data;
+    const { to, subject, body, html, contactId } = job.data;
     // Redact PII in logs
     const maskedEmail = redactEmail(to);
     logger.info(`[Email Worker] Processing job: ${job.id} - Sending email to ${maskedEmail}`);
@@ -125,6 +125,7 @@ const emailWorker = new Worker(
         subject,
         html: html || body,
         text: body,
+        contactId,
       });
 
       // #2998: sendEmail resolves with {success:false} on provider rejection

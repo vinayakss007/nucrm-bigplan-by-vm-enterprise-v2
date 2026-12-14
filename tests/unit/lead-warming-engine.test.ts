@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
 
 vi.mock('@/drizzle/db', () => {
   function makeChain(handleTransaction?: boolean): Record<string, unknown> {
@@ -41,7 +42,7 @@ vi.mock('@/lib/queue', () => ({
 }));
 
 // Must import after mocks
-const { SYSTEM_FESTIVALS, processLeadWarming, seedSystemEvents, resetMonthlyCounters } = await import('@/lib/lead-warming/engine');
+const { SYSTEM_FESTIVALS, processLeadWarming, seedSystemEvents, resetMonthlyCounters, unsubscribeUrl } = await import('@/lib/lead-warming/engine');
 
 describe('lead-warming engine', () => {
   beforeEach(() => {
@@ -132,6 +133,38 @@ describe('lead-warming engine', () => {
   describe('resetMonthlyCounters', () => {
     it('returns the reset row count without error (#3048)', async () => {
       await expect(resetMonthlyCounters()).resolves.toBe(0);
+    });
+  });
+
+  describe('unsubscribeUrl (#4662)', () => {
+    const saved = {
+      unsubscribe: process.env.UNSUBSCRIBE_SECRET,
+      nextauth: process.env.NEXTAUTH_SECRET,
+    };
+
+    afterEach(() => {
+      for (const [key, value] of [
+        ['UNSUBSCRIBE_SECRET', saved.unsubscribe],
+        ['NEXTAUTH_SECRET', saved.nextauth],
+      ] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+
+    it('builds a signed link, never the {{UNSUBSCRIBE_URL}} placeholder', () => {
+      process.env.UNSUBSCRIBE_SECRET = 'test-unsubscribe-secret';
+      const url = unsubscribeUrl('contact-1');
+      expect(url).toBeTruthy();
+      expect(url).not.toContain('{{');
+      expect(url).toContain('/api/unsubscribe?contact=contact-1&token=');
+      expect(url).toContain(generateUnsubscribeToken('contact-1'));
+    });
+
+    it('returns null when no secret is configured (caller falls back to reply-to-unsubscribe)', () => {
+      delete process.env.UNSUBSCRIBE_SECRET;
+      delete process.env.NEXTAUTH_SECRET;
+      expect(unsubscribeUrl('contact-1')).toBeNull();
     });
   });
 });
