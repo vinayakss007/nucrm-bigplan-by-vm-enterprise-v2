@@ -183,7 +183,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
           type: 'task_assigned',
           title: `Task completed: ${row.title}`,
           entity_type: 'task',
-          link: `/tenant/tasks`,
+          link: `/tenant/tasks/${row.id}`,
         }).catch((err) => logError({ error: err, context: 'tenant/tasks/:id async side-effect' }));
       }
       fireWebhooks(ctx.tenantId, 'task.completed', { id }).catch((err) => logError({ error: err, context: 'tenant/tasks/:id fireWebhooks task.completed' }));
