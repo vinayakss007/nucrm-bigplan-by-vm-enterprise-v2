@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { formatDate } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -213,7 +214,7 @@ export default function ProductsPage() {
                     </td>
                     <td className="px-4 py-3 text-sm font-semibold">${parseFloat(product.base_price || '0').toFixed(2)}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">
-                      {product.created_at ? new Date(product.created_at).toLocaleDateString() : '—'}
+                      {product.created_at ? formatDate(product.created_at) : '—'}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">

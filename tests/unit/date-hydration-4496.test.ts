@@ -16,10 +16,18 @@ const DATE_FILES = [
   'app/tenant/orders/page.tsx',
   'app/tenant/subscriptions/[id]/page.tsx',
   'app/tenant/subscriptions/page.tsx',
+  // batch 2 (#4496 remainder): invoices (the originally named site), products, segments, documents, follow-ups, offers
+  'app/tenant/invoices/page.tsx',
+  'app/tenant/invoices/[id]/page.tsx',
+  'app/tenant/products/page.tsx',
+  'app/tenant/segments/page.tsx',
+  'app/tenant/documents/page.tsx',
+  'app/tenant/follow-ups/page.tsx',
+  'app/tenant/offers/page.tsx',
 ];
 
 describe('deterministic date rendering (#4496)', () => {
-  it('contract/quote/order/subscription pages use the shared formatDate', () => {
+  it('swept list/detail pages use the shared formatDate', () => {
     for (const file of DATE_FILES) {
       const src = read(file);
       expect(src, `${file} lost its formatDate import`).toContain('formatDate');

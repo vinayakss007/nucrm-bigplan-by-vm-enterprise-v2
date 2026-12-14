@@ -12,7 +12,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Plus, Search, Eye, Download, FileText, X } from 'lucide-react';
-import { cn, apiFetch } from '@/lib/utils';
+import { cn, apiFetch, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { invoicePayload } from '@/lib/billing/create-payloads';
@@ -291,7 +291,7 @@ function InvoicesPageInner() {
                     <td className="px-4 py-3 font-mono text-xs">{invoice.invoiceNumber}</td>
                     <td className="px-4 py-3 text-xs">{getContactName(invoice.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{invoice.title || '-'}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{new Date(invoice.issueDate).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(invoice.issueDate)}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(invoice.totalAmount).toFixed(2)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[invoice.status] || 'bg-muted text-muted-foreground'}`}>
