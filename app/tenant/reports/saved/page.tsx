@@ -135,7 +135,7 @@ export default function SavedReportsPage() {
 
       {reports.length > 0 && (
         <div className="flex gap-3">
-          <input
+          <input aria-label="Search reports"
             type="text"
             placeholder="Search reports..."
             value={search}

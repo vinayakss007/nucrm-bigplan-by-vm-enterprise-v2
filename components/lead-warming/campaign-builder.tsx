@@ -246,7 +246,7 @@ function BasicsStep({ data, update }: { data: CampaignData; update: <K extends k
       </div>
       <div>
         <h3 className="text-sm font-bold mb-1">Description <span className="text-muted-foreground font-normal">(optional)</span></h3>
-        <textarea
+        <textarea aria-label="What is this campaign about?"
           className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           placeholder="What is this campaign about?"
           value={data.description}

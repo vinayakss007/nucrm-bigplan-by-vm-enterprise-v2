@@ -114,14 +114,14 @@ export default function SegmentsPage() {
       {showCreate && (
         <div className="border rounded-lg p-4 space-y-3 bg-card">
           <h2 className="font-semibold">Create Segment</h2>
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="Segment name *" value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
+          <input aria-label="Segment name *" className="w-full border rounded px-3 py-2 bg-background" placeholder="Segment name *" value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
           <select className="w-full border rounded px-3 py-2 bg-background" value={form.entity_type} onChange={e => setForm({...form, entity_type: e.target.value})}>
             <option value="contacts">Contacts</option>
             <option value="companies">Companies</option>
             <option value="leads">Leads</option>
             <option value="deals">Deals</option>
           </select>
-          <textarea className="w-full border rounded px-3 py-2 bg-background font-mono text-sm" placeholder='Filters (JSON, e.g. {"status": "active"})' value={form.filters} onChange={e => setForm({...form, filters: e.target.value})} />
+          <textarea aria-label="Filters (JSON)" className="w-full border rounded px-3 py-2 bg-background font-mono text-sm" placeholder='Filters (JSON, e.g. {"status": "active"})' value={form.filters} onChange={e => setForm({...form, filters: e.target.value})} />
           <div className="flex gap-2">
             <Button onClick={handleCreate}>Create</Button>
             <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>

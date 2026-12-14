@@ -212,7 +212,7 @@ export default function TicketsPage() {
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
+          <input aria-label="Search tickets by subject or customer"
             type="text"
             placeholder="Search tickets by subject or customer..."
             value={search}

@@ -194,14 +194,14 @@ export default function MeetingsPage() {
       {showForm && (
         <div className="border rounded-lg p-4 space-y-3 bg-card">
           <h2 className="font-semibold">{editingId ? 'Edit Meeting' : 'Create Meeting'}</h2>
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="Title *" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-          <textarea className="w-full border rounded px-3 py-2 bg-background" placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+          <input aria-label="Title *" className="w-full border rounded px-3 py-2 bg-background" placeholder="Title *" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+          <textarea aria-label="Description" className="w-full border rounded px-3 py-2 bg-background" placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
             <div><label htmlFor="meetings-start" className="text-xs text-muted-foreground">Start *</label><input id="meetings-start" type="datetime-local" className="w-full border rounded px-3 py-2 bg-background" value={form.start_time} onChange={e => setForm({ ...form, start_time: e.target.value })} /></div>
             <div><label htmlFor="meetings-end" className="text-xs text-muted-foreground">End</label><input id="meetings-end" type="datetime-local" className="w-full border rounded px-3 py-2 bg-background" value={form.end_time} onChange={e => setForm({ ...form, end_time: e.target.value })} /></div>
           </div>
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="Location" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="Meeting URL" value={form.meeting_url} onChange={e => setForm({ ...form, meeting_url: e.target.value })} />
+          <input aria-label="Location" className="w-full border rounded px-3 py-2 bg-background" placeholder="Location" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
+          <input aria-label="Meeting URL" className="w-full border rounded px-3 py-2 bg-background" placeholder="Meeting URL" value={form.meeting_url} onChange={e => setForm({ ...form, meeting_url: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
             <select className="w-full border rounded px-3 py-2 bg-background" value={form.contact_id} onChange={e => setForm({ ...form, contact_id: e.target.value })}>
               <option value="">Contact (optional)</option>

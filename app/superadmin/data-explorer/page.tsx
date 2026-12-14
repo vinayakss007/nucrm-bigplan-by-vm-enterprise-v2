@@ -344,7 +344,7 @@ export default function SuperAdminDataExplorer() {
           {/* Search Input */}
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-            <input
+            <input aria-label="Search across ALL tenants — name, email, phone, company"
               type="text"
               placeholder="Search across ALL tenants — name, email, phone, company…"
               value={query}
@@ -370,7 +370,7 @@ export default function SuperAdminDataExplorer() {
           </select>
 
           {/* Tenant Filter */}
-          <input
+          <input aria-label="Filter by tenant ID (optional)"
             type="text"
             placeholder="Filter by tenant ID (optional)"
             value={tenantFilter}

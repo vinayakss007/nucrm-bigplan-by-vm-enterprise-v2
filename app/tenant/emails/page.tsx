@@ -93,9 +93,9 @@ export default function EmailsPage() {
       {showCompose && (
         <div className="border rounded-lg p-4 space-y-3 bg-card">
           <h2 className="font-semibold">Compose Email</h2>
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="To (email) *" value={form.to} onChange={e => setForm({...form, to: e.target.value})} />
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="Subject *" value={form.subject} onChange={e => setForm({...form, subject: e.target.value})} />
-          <textarea className="w-full border rounded px-3 py-2 bg-background min-h-[120px]" placeholder="Body" value={form.body} onChange={e => setForm({...form, body: e.target.value})} />
+          <input aria-label="To (email) *" className="w-full border rounded px-3 py-2 bg-background" placeholder="To (email) *" value={form.to} onChange={e => setForm({...form, to: e.target.value})} />
+          <input aria-label="Subject *" className="w-full border rounded px-3 py-2 bg-background" placeholder="Subject *" value={form.subject} onChange={e => setForm({...form, subject: e.target.value})} />
+          <textarea aria-label="Body" className="w-full border rounded px-3 py-2 bg-background min-h-[120px]" placeholder="Body" value={form.body} onChange={e => setForm({...form, body: e.target.value})} />
           <div className="flex gap-2">
             <Button onClick={handleSend} disabled={sending}><Send className="w-4 h-4 mr-2" />{sending ? 'Sending...' : 'Send'}</Button>
             <Button variant="outline" onClick={() => setShowCompose(false)}>Cancel</Button>

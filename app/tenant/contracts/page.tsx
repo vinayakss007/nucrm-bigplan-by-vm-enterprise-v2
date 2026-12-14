@@ -193,7 +193,7 @@ function ContractsPageInner() {
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input type="text" placeholder="Search contracts..." value={search} onChange={(e) => setSearch(e.target.value)}
+          <input aria-label="Search contracts" type="text" placeholder="Search contracts..." value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" />
         </div>
         <div className="flex gap-2">

@@ -301,7 +301,7 @@ export default function AIProvidersPage() {
                           )}
                           {showDropdown && filteredModels.length > 0 && (
                             <div className="absolute z-50 top-full left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-lg border border-border bg-popover shadow-lg">
-                              <input
+                              <input aria-label="Search models"
                                 className="w-full px-3 py-1.5 text-xs border-b border-border bg-transparent focus:outline-none"
                                 placeholder="Search models..."
                                 value={search}

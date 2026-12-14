@@ -708,7 +708,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
             <DialogTitle>Add Note</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <textarea
+            <textarea aria-label="Write your note"
               className={inp}
               rows={4}
               placeholder="Write your note..."
