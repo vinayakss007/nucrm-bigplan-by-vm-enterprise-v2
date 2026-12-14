@@ -84,8 +84,8 @@ export function InlineContactCreate({ onCreated }: InlineContactCreateProps) {
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">First Name *</label>
-              <input
+              <label htmlFor="icd-first-name" className="block text-xs font-medium text-muted-foreground mb-1">First Name *</label>
+              <input id="icd-first-name"
                 value={form.first_name}
                 onChange={(e) => setForm(f => ({ ...f, first_name: e.target.value }))}
                 required
@@ -94,8 +94,8 @@ export function InlineContactCreate({ onCreated }: InlineContactCreateProps) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Last Name</label>
-              <input
+              <label htmlFor="icd-last-name" className="block text-xs font-medium text-muted-foreground mb-1">Last Name</label>
+              <input id="icd-last-name"
                 value={form.last_name}
                 onChange={(e) => setForm(f => ({ ...f, last_name: e.target.value }))}
                 className={inp}
@@ -103,8 +103,8 @@ export function InlineContactCreate({ onCreated }: InlineContactCreateProps) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Email</label>
-              <input
+              <label htmlFor="icd-email" className="block text-xs font-medium text-muted-foreground mb-1">Email</label>
+              <input id="icd-email"
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm(f => ({ ...f, email: e.target.value }))}
@@ -182,8 +182,8 @@ export function InlineCompanyCreate({ onCreated }: InlineCompanyCreateProps) {
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Company Name *</label>
-              <input
+              <label htmlFor="icd-company-name" className="block text-xs font-medium text-muted-foreground mb-1">Company Name *</label>
+              <input id="icd-company-name"
                 value={form.name}
                 onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))}
                 required
@@ -192,8 +192,8 @@ export function InlineCompanyCreate({ onCreated }: InlineCompanyCreateProps) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Website</label>
-              <input
+              <label htmlFor="icd-website" className="block text-xs font-medium text-muted-foreground mb-1">Website</label>
+              <input id="icd-website"
                 type="url"
                 value={form.website}
                 onChange={(e) => setForm(f => ({ ...f, website: e.target.value }))}

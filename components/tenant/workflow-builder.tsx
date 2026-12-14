@@ -702,8 +702,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                 return (
                   <>
                     <div>
-                      <label className="block text-xs font-medium text-muted-foreground mb-1">Label</label>
-                      <input
+                      <label htmlFor="wf-label" className="block text-xs font-medium text-muted-foreground mb-1">Label</label>
+                      <input id="wf-label"
                         value={node.data.label}
                         onChange={e => setNodes(nds => nds.map(n =>
                           n.id === selectedNode ? { ...n, data: { ...n.data, label: e.target.value } } : n
@@ -715,8 +715,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                     {node.data.nodeType === 'action_send_email' && (
                       <>
                         <div>
-                          <label className="block text-xs font-medium text-muted-foreground mb-1">Subject</label>
-                          <input
+                          <label htmlFor="wf-subject" className="block text-xs font-medium text-muted-foreground mb-1">Subject</label>
+                          <input id="wf-subject"
                             value={cfg?.subject || ''}
                             onChange={e => setNodes(nds => nds.map(n =>
                               n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, subject: e.target.value } } } : n
@@ -726,8 +726,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-muted-foreground mb-1">Body</label>
-                          <textarea
+                          <label htmlFor="wf-body" className="block text-xs font-medium text-muted-foreground mb-1">Body</label>
+                          <textarea id="wf-body"
                             value={cfg?.body || ''}
                             onChange={e => setNodes(nds => nds.map(n =>
                               n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, body: e.target.value } } } : n
@@ -743,8 +743,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                     {node.data.nodeType === 'action_create_task' && (
                       <>
                         <div>
-                          <label className="block text-xs font-medium text-muted-foreground mb-1">Task Title</label>
-                          <input
+                          <label htmlFor="wf-task-title" className="block text-xs font-medium text-muted-foreground mb-1">Task Title</label>
+                          <input id="wf-task-title"
                             value={cfg?.title || ''}
                             onChange={e => setNodes(nds => nds.map(n =>
                               n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, title: e.target.value } } } : n
@@ -754,8 +754,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
-                          <select
+                          <label htmlFor="wf-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
+                          <select id="wf-priority"
                             value={cfg?.priority || 'medium'}
                             onChange={e => setNodes(nds => nds.map(n =>
                               n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, priority: e.target.value } } } : n
@@ -774,8 +774,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                     {node.data.nodeType === 'action_send_notification' && (
                       <>
                         <div>
-                          <label className="block text-xs font-medium text-muted-foreground mb-1">Title</label>
-                          <input
+                          <label htmlFor="wf-title" className="block text-xs font-medium text-muted-foreground mb-1">Title</label>
+                          <input id="wf-title"
                             value={cfg?.title || ''}
                             onChange={e => setNodes(nds => nds.map(n =>
                               n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, title: e.target.value } } } : n
@@ -784,8 +784,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-muted-foreground mb-1">Body</label>
-                          <textarea
+                          <label htmlFor="wf-body-2" className="block text-xs font-medium text-muted-foreground mb-1">Body</label>
+                          <textarea id="wf-body-2"
                             value={cfg?.body || ''}
                             onChange={e => setNodes(nds => nds.map(n =>
                               n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, body: e.target.value } } } : n
@@ -799,8 +799,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
 
                     {node.data.nodeType === 'action_add_tag' && (
                       <div>
-                        <label className="block text-xs font-medium text-muted-foreground mb-1">Tag Name</label>
-                        <input
+                        <label htmlFor="wf-tag-name" className="block text-xs font-medium text-muted-foreground mb-1">Tag Name</label>
+                        <input id="wf-tag-name"
                           value={cfg?.tag || ''}
                           onChange={e => setNodes(nds => nds.map(n =>
                             n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, tag: e.target.value } } } : n
@@ -813,8 +813,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
 
                     {node.data.nodeType === 'action_fire_webhook' && (
                       <div>
-                        <label className="block text-xs font-medium text-muted-foreground mb-1">Webhook URL</label>
-                        <input
+                        <label htmlFor="wf-webhook-url" className="block text-xs font-medium text-muted-foreground mb-1">Webhook URL</label>
+                        <input id="wf-webhook-url"
                           value={cfg?.url || ''}
                           onChange={e => setNodes(nds => nds.map(n =>
                             n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, url: e.target.value } } } : n
@@ -827,8 +827,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
 
                     {node.data.nodeType === 'wait' && (
                       <div>
-                        <label className="block text-xs font-medium text-muted-foreground mb-1">Wait (seconds)</label>
-                        <input
+                        <label htmlFor="wf-wait-seconds" className="block text-xs font-medium text-muted-foreground mb-1">Wait (seconds)</label>
+                        <input id="wf-wait-seconds"
                           type="number"
                           value={cfg?.seconds || 60}
                           onChange={e => setNodes(nds => nds.map(n =>

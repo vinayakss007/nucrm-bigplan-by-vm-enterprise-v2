@@ -217,16 +217,18 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
       {/* Basic Info */}
       <div className="admin-card p-5 space-y-4">
         <div>
-          <label className="block text-sm font-medium mb-1.5">Sequence Name *</label>
+          <label htmlFor="seq-name" className="block text-sm font-medium mb-1.5">Sequence Name *</label>
           <Input
+            id="seq-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g., New Lead Outreach"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1.5">Description</label>
+          <label htmlFor="seq-description" className="block text-sm font-medium mb-1.5">Description</label>
           <Input
+            id="seq-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Describe the purpose of this sequence"
@@ -402,13 +404,13 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
           {/* Delay Settings */}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (days)</label>
-              <Input type="number" min="0" value={step.delay_days || 0}
+              <label htmlFor={`seq-wait-days-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (days)</label>
+              <Input id={`seq-wait-days-${id}`} type="number" min="0" value={step.delay_days || 0}
                 onChange={(e) => onUpdate({ delay_days: parseInt(e.target.value) || 0 })} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (hours)</label>
-              <Input type="number" min="0" max="23" value={step.delay_hours || 0}
+              <label htmlFor={`seq-wait-hours-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (hours)</label>
+              <Input id={`seq-wait-hours-${id}`} type="number" min="0" max="23" value={step.delay_hours || 0}
                 onChange={(e) => onUpdate({ delay_hours: parseInt(e.target.value) || 0 })} />
             </div>
           </div>
@@ -417,12 +419,12 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
           {step.type === 'email' && (
             <>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Subject *</label>
+                <label htmlFor="seq-subject" className="block text-xs font-medium text-muted-foreground mb-1.5">Subject *</label>
                 <Input value={step.subject || ''} onChange={(e) => onUpdate({ subject: e.target.value })} placeholder="Email subject line" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Body</label>
-                <textarea value={step.body || ''} onChange={(e) => onUpdate({ body: e.target.value })}
+                <label htmlFor="seq-body" className="block text-xs font-medium text-muted-foreground mb-1.5">Body</label>
+                <textarea id="seq-body" id="seq-subject" value={step.body || ''} onChange={(e) => onUpdate({ body: e.target.value })}
                   placeholder="Email body (supports {{first_name}}, {{company}}, etc.)"
                   className="w-full min-h-[200px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
               </div>
@@ -434,12 +436,12 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
           {step.type === 'task' && (
             <>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Task Title *</label>
+                <label htmlFor="seq-task-title" className="block text-xs font-medium text-muted-foreground mb-1.5">Task Title *</label>
                 <Input value={step.task_title || ''} onChange={(e) => onUpdate({ task_title: e.target.value })} placeholder="e.g., Follow up call" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Description</label>
-                <textarea value={step.task_description || ''} onChange={(e) => onUpdate({ task_description: e.target.value })}
+                <label htmlFor="seq-description" className="block text-xs font-medium text-muted-foreground mb-1.5">Description</label>
+                <textarea id="seq-description" id="seq-task-title" value={step.task_description || ''} onChange={(e) => onUpdate({ task_description: e.target.value })}
                   placeholder="Task details"
                   className="w-full min-h-[100px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
               </div>
