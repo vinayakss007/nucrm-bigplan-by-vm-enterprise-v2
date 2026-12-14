@@ -420,11 +420,11 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
             <>
               <div>
                 <label htmlFor="seq-subject" className="block text-xs font-medium text-muted-foreground mb-1.5">Subject *</label>
-                <Input value={step.subject || ''} onChange={(e) => onUpdate({ subject: e.target.value })} placeholder="Email subject line" />
+                <Input id="seq-subject" value={step.subject || ''} onChange={(e) => onUpdate({ subject: e.target.value })} placeholder="Email subject line" />
               </div>
               <div>
                 <label htmlFor="seq-body" className="block text-xs font-medium text-muted-foreground mb-1.5">Body</label>
-                <textarea id="seq-body" id="seq-subject" value={step.body || ''} onChange={(e) => onUpdate({ body: e.target.value })}
+                <textarea id="seq-body" value={step.body || ''} onChange={(e) => onUpdate({ body: e.target.value })}
                   placeholder="Email body (supports {{first_name}}, {{company}}, etc.)"
                   className="w-full min-h-[200px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
               </div>
@@ -437,11 +437,11 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
             <>
               <div>
                 <label htmlFor="seq-task-title" className="block text-xs font-medium text-muted-foreground mb-1.5">Task Title *</label>
-                <Input value={step.task_title || ''} onChange={(e) => onUpdate({ task_title: e.target.value })} placeholder="e.g., Follow up call" />
+                <Input id="seq-task-title" value={step.task_title || ''} onChange={(e) => onUpdate({ task_title: e.target.value })} placeholder="e.g., Follow up call" />
               </div>
               <div>
-                <label htmlFor="seq-description" className="block text-xs font-medium text-muted-foreground mb-1.5">Description</label>
-                <textarea id="seq-description" id="seq-task-title" value={step.task_description || ''} onChange={(e) => onUpdate({ task_description: e.target.value })}
+                <label htmlFor={`seq-task-description-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Description</label>
+                <textarea id={`seq-task-description-${id}`} value={step.task_description || ''} onChange={(e) => onUpdate({ task_description: e.target.value })}
                   placeholder="Task details"
                   className="w-full min-h-[100px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
               </div>
