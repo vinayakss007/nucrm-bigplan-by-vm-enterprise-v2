@@ -10,7 +10,7 @@ import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { Webhook, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2, Clock, Loader2, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTimeShort } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 
 interface WebhookLog {
@@ -234,7 +234,7 @@ export default function WebhookLogsPage() {
                         {log.errorMessage || "-"}
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(log.deliveredAt || log.createdAt).toLocaleString()}
+                        {formatDateTimeShort(log.deliveredAt || log.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-right">
                         {(log.status === "failed" || log.status === "dead_letter") && (

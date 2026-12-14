@@ -250,11 +250,11 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
 
             {/* Date range */}
             <div>
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+              <label htmlFor="advanced-searc-date-range" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
                 <Calendar className="w-3 h-3" /> Date Range
               </label>
               <div className="flex gap-2">
-                <input
+                <input id="advanced-searc-date-range"
                   type="date"
                   value={filters.dateFrom ?? ''}
                   onChange={e => handleDateChange('dateFrom', e.target.value)}
@@ -272,18 +272,19 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
             {/* Value range (deals only) */}
             {type === 'deals' && (
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                <label htmlFor="advanced-searc-deal-value" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
                   <DollarSign className="w-3 h-3" /> Deal Value
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <input id="advanced-searc-deal-value"
+                    aria-label="Deal value minimum"
                     type="number"
                     placeholder="Min"
                     value={filters.valueMin ?? ''}
                     onChange={e => handleValueChange('valueMin', e.target.value)}
                     className="flex-1 px-2 py-1.5 text-xs border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-violet-500 bg-background"
                   />
-                  <input
+                  <input aria-label="Deal value maximum"
                     type="number"
                     placeholder="Max"
                     value={filters.valueMax ?? ''}

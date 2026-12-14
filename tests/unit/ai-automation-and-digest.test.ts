@@ -43,6 +43,17 @@ describe('weekly AI digest cron', () => {
     expect(route).not.toContain('ok: true,');
   });
 
+  // #4655: the digest notified `app.current_user` read back under
+  // NO_USER_SENTINEL — the sentinel by construction, whose notifications insert
+  // fails the users FK, so no digest could ever be delivered.
+  it('notifies the acting member the sweep resolved, never the sentinel', () => {
+    expect(route).toContain('async (tenantId, userId) =>');
+    expect(route).toContain('withTenantContext(\n        tenantId, userId');
+    expect(route).not.toContain('NO_USER_SENTINEL');
+    expect(route).not.toContain("current_setting('app.current_user'");
+    expect(read('lib/cron/tenant-scope.ts')).toContain('await body(tenant.tenantId, actingUserId)');
+  });
+
   it('reuses an allowed activity action and an in-app notification', () => {
     expect(route).toContain("action: 'summarize'");
     expect(route).toContain('createNotification(');

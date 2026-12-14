@@ -130,19 +130,19 @@ export default function APIKeysPage() {
       {showForm && (
         <form onSubmit={create} className="admin-card p-5 space-y-4">
           <h3 className="font-semibold text-sm">New API Key</h3>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Key Name *</label><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required placeholder="e.g. Zapier Integration" className={inp} autoFocus /></div>
+          <div><label htmlFor="api-keys-key-name" className="block text-xs font-medium text-muted-foreground mb-1">Key Name *</label><input id="api-keys-key-name" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required placeholder="e.g. Zapier Integration" className={inp} autoFocus /></div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-2">Permissions</label>
-            <div className="flex flex-wrap gap-2">
+            <span id="api-keys-permissions" className="block text-xs font-medium text-muted-foreground mb-2">Permissions</span>
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="api-keys-permissions">
               {SCOPES.map(s=>(
-                <button key={s} type="button" onClick={()=>toggleScope(s)}
+                <button key={s} type="button" aria-pressed={form.scopes.includes(s)} onClick={()=>toggleScope(s)}
                   className={cn('px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors',form.scopes.includes(s)?'bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-400 border-violet-300 dark:border-violet-700':'border-border text-muted-foreground hover:bg-accent')}>
                   {s}
                 </button>
               ))}
             </div>
           </div>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Expires After (days, optional)</label><input type="number" value={form.expires_days} onChange={e=>setForm(f=>({...f,expires_days:e.target.value}))} placeholder="Never" className={inp} min="1" /></div>
+          <div><label htmlFor="api-keys-expires-after-days-optional" className="block text-xs font-medium text-muted-foreground mb-1">Expires After (days, optional)</label><input id="api-keys-expires-after-days-optional" type="number" value={form.expires_days} onChange={e=>setForm(f=>({...f,expires_days:e.target.value}))} placeholder="Never" className={inp} min="1" /></div>
           <div className="flex gap-2">
             <button type="submit" disabled={creating} className="flex-1 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 transition-colors">{creating?'Creating...':'Create Key'}</button>
             <button type="button" onClick={()=>setShowForm(false)} className="flex-1 py-2 rounded-xl border border-border text-sm hover:bg-accent transition-colors">Cancel</button>

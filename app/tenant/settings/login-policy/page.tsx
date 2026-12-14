@@ -332,7 +332,7 @@ export default function LoginPolicyPage() {
         )}
 
         <div className="flex gap-2">
-          <input className={inp} placeholder="e.g. 203.0.113.0/24" value={newIp}
+          <input aria-label="Allowed IP or CIDR" className={inp} placeholder="e.g. 203.0.113.0/24" value={newIp}
             onChange={e => setNewIp(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addIp())} />
           <button type="button" onClick={addIp}
@@ -461,9 +461,9 @@ function DomainList({ label, hint, domains, newValue, setNewValue, onAdd, onRemo
 }) {
   return (
     <div>
-      <label className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
+      <label htmlFor="login-policy-label" className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
       <div className="flex gap-2">
-        <input className={inp} placeholder="e.g. acme.com" value={newValue}
+        <input id="login-policy-label" className={inp} placeholder="e.g. acme.com" value={newValue}
           onChange={e => setNewValue(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), onAdd())} />
         <button type="button" onClick={onAdd}

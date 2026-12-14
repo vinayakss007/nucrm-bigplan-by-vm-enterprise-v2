@@ -202,8 +202,8 @@ export default function TenantDetailPage() {
           {editing ? (
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-muted-foreground">Status</label>
-                <select
+                <label htmlFor="id-status" className="text-xs text-muted-foreground">Status</label>
+                <select id="id-status"
                   value={form.status}
                   onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
                   className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-transparent text-sm"
@@ -214,8 +214,8 @@ export default function TenantDetailPage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">Plan</label>
-                <select
+                <label htmlFor="id-plan" className="text-xs text-muted-foreground">Plan</label>
+                <select id="id-plan"
                   value={form.plan_id}
                   onChange={e => setForm(f => ({ ...f, plan_id: e.target.value }))}
                   className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-transparent text-sm"

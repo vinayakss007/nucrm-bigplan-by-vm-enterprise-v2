@@ -303,7 +303,7 @@ export default function LocalizationPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
           <input type="date" className={inp} value={newHoliday.date}
             onChange={e => setNewHoliday(p => ({ ...p, date: e.target.value }))} />
-          <input className={cn(inp, 'md:col-span-1')} placeholder="Holiday name (e.g. Independence Day)"
+          <input aria-label="Holiday name (e.g. Independence Day)" className={cn(inp, 'md:col-span-1')} placeholder="Holiday name (e.g. Independence Day)"
             value={newHoliday.name}
             onChange={e => setNewHoliday(p => ({ ...p, name: e.target.value }))}
             onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addHoliday())} />

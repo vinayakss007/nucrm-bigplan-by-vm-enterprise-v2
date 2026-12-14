@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Puzzle, Plus, Trash2, X, Loader2, ToggleLeft, ToggleRight, Zap, TestTube, Copy, ChevronDown, ChevronUp, Clock, Activity } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTimeShort } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
@@ -220,7 +220,7 @@ export default function PluginsPage() {
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {plugin.lastUsedAt && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" />{new Date(plugin.lastUsedAt).toLocaleDateString()}</span>
+                      <span className="text-xs text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" />{formatDateTimeShort(plugin.lastUsedAt)}</span>
                     )}
                     <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium',
                       plugin.status === 'active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400' :
@@ -291,7 +291,7 @@ export default function PluginsPage() {
                                   <td className="py-1 pr-3"><span className="font-mono">{log.method}</span></td>
                                   <td className="py-1 pr-3"><span className={log.success ? 'text-emerald-600' : 'text-red-600'}>{log.responseStatus ?? 'ERR'}</span></td>
                                   <td className="py-1 pr-3">{log.durationMs}ms</td>
-                                  <td className="py-1 text-muted-foreground">{new Date(log.createdAt).toLocaleTimeString()}</td>
+                                  <td className="py-1 text-muted-foreground">{formatDateTimeShort(log.createdAt)}</td>
                                 </tr>
                               ))}
                             </tbody>

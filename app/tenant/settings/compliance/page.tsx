@@ -6,6 +6,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatDateTimeShort } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -369,10 +370,10 @@ export default function ComplianceSettingsPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-sm text-muted-foreground">
-                            {new Date(r.createdAt).toLocaleString()}
+                            {formatDateTimeShort(r.createdAt)}
                           </td>
                           <td className="px-4 py-3 text-sm text-muted-foreground">
-                            {r.completedAt ? new Date(r.completedAt).toLocaleString() : "-"}
+                            {r.completedAt ? formatDateTimeShort(r.completedAt) : "-"}
                           </td>
                         </tr>
                       ))}
@@ -447,7 +448,7 @@ export default function ComplianceSettingsPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-sm text-muted-foreground">
-                            {new Date(r.createdAt).toLocaleString()}
+                            {formatDateTimeShort(r.createdAt)}
                           </td>
                         </tr>
                       ))}

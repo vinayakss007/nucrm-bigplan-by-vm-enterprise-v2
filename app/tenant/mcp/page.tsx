@@ -310,8 +310,8 @@ export default function TenantMcpPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-muted-foreground mb-1">JSON Arguments</label>
-            <textarea
+            <label htmlFor="mcp-json-arguments" className="block text-[11px] font-medium text-muted-foreground mb-1">JSON Arguments</label>
+            <textarea id="mcp-json-arguments"
               value={argsText}
               onChange={(e) => setArgsText(e.target.value)}
               rows={5}

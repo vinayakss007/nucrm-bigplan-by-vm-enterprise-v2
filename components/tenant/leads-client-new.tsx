@@ -184,7 +184,7 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
             <div className="relative" ref={contactDropdownRef}>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground"/>
-                <input
+                <input aria-label="Search contacts by name, email, or company"
                   ref={contactInputRef}
                   className="w-full pl-9 pr-8 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50 transition-shadow"
                   placeholder="Search contacts by name, email, or company..."

@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { isoToLocalInput, localInputToIso } from '@/lib/utils';
+import { isoToLocalInput, localInputToIso, formatDateTimeShort } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
@@ -194,14 +194,14 @@ export default function MeetingsPage() {
       {showForm && (
         <div className="border rounded-lg p-4 space-y-3 bg-card">
           <h2 className="font-semibold">{editingId ? 'Edit Meeting' : 'Create Meeting'}</h2>
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="Title *" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-          <textarea className="w-full border rounded px-3 py-2 bg-background" placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+          <input aria-label="Title *" className="w-full border rounded px-3 py-2 bg-background" placeholder="Title *" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+          <textarea aria-label="Description" className="w-full border rounded px-3 py-2 bg-background" placeholder="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="text-xs text-muted-foreground">Start *</label><input type="datetime-local" className="w-full border rounded px-3 py-2 bg-background" value={form.start_time} onChange={e => setForm({ ...form, start_time: e.target.value })} /></div>
-            <div><label className="text-xs text-muted-foreground">End</label><input type="datetime-local" className="w-full border rounded px-3 py-2 bg-background" value={form.end_time} onChange={e => setForm({ ...form, end_time: e.target.value })} /></div>
+            <div><label htmlFor="meetings-start" className="text-xs text-muted-foreground">Start *</label><input id="meetings-start" type="datetime-local" className="w-full border rounded px-3 py-2 bg-background" value={form.start_time} onChange={e => setForm({ ...form, start_time: e.target.value })} /></div>
+            <div><label htmlFor="meetings-end" className="text-xs text-muted-foreground">End</label><input id="meetings-end" type="datetime-local" className="w-full border rounded px-3 py-2 bg-background" value={form.end_time} onChange={e => setForm({ ...form, end_time: e.target.value })} /></div>
           </div>
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="Location" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
-          <input className="w-full border rounded px-3 py-2 bg-background" placeholder="Meeting URL" value={form.meeting_url} onChange={e => setForm({ ...form, meeting_url: e.target.value })} />
+          <input aria-label="Location" className="w-full border rounded px-3 py-2 bg-background" placeholder="Location" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
+          <input aria-label="Meeting URL" className="w-full border rounded px-3 py-2 bg-background" placeholder="Meeting URL" value={form.meeting_url} onChange={e => setForm({ ...form, meeting_url: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
             <select className="w-full border rounded px-3 py-2 bg-background" value={form.contact_id} onChange={e => setForm({ ...form, contact_id: e.target.value })}>
               <option value="">Contact (optional)</option>
@@ -254,7 +254,7 @@ export default function MeetingsPage() {
                   {m.contact_name && <span className="text-xs text-muted-foreground">{m.contact_name}</span>}
                 </div>
                 <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
-                  {m.start_time && <span>{new Date(m.start_time).toLocaleString()}</span>}
+                  {m.start_time && <span>{formatDateTimeShort(m.start_time)}</span>}
                   {m.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{m.location}</span>}
                   {m.meeting_url && <a href={m.meeting_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-blue-600 hover:underline"><LinkIcon className="w-3 h-3" />Join</a>}
                 </div>

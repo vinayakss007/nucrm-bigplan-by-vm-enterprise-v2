@@ -183,7 +183,11 @@ export async function processLeadWarming(): Promise<WarmingResult> {
         sql`${leadWarmingEvents.eventDay} - ${leadWarmingEvents.sendDaysBefore} = ${todayDay}`,
       ));
 
-    const allTodayEvents = [...todayEvents, ...upcomingEvents];
+    // #4670: an event with send_days_before = 0 (the column default) matches
+    // BOTH windows — "on the day" and "N days before" are the same day — so the
+    // naive concat processed it twice and every contact received two messages.
+    // One entry per event id.
+    const allTodayEvents = [...new Map([...todayEvents, ...upcomingEvents].map(e => [e.id, e])).values()];
 
     if (allTodayEvents.length === 0) {
       // No events today, check for birthday campaigns
@@ -539,7 +543,11 @@ Rules:
     const response = await chat({
       tenantId: campaign.tenantId,
       userId: null,
-      action: 'lead_warming_message_gen',
+      // #4670: 'lead_warming_message_gen' is not in the pinned
+      // chk_ai_activity_action vocabulary, so the activity insert was rejected
+      // and warming AI usage never appeared in the log or billing counters.
+      // Message generation is a draft; reuse that allowed action.
+      action: 'draft',
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
       max_tokens: 256,

@@ -38,6 +38,10 @@ export async function scheduleAutomations(payload: TriggerPayload): Promise<void
       context: 'automation/schedule enqueue failed; evaluating inline off-pin',
       tenantId: payload.tenantId,
     });
+    // Inline fallback runs the rule engine only. The worker path also runs
+    // event-triggered workflows (lib/automation/dispatch.ts); pulling the whole
+    // workflow executor into the anonymous request graph for a no-Redis
+    // fallback is not worth the surface it adds.
     await evaluateAutomations(payload);
   }
 }

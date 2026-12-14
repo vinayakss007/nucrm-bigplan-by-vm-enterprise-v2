@@ -371,8 +371,8 @@ function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
           {!role && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Role Name</label>
-                <input
+                <label htmlFor="roles-role-name" className="block text-xs font-medium text-muted-foreground mb-1">Role Name</label>
+                <input id="roles-role-name"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
@@ -381,8 +381,8 @@ function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-                <input
+                <label htmlFor="roles-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+                <input id="roles-description"
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"

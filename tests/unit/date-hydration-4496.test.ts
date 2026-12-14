@@ -26,12 +26,34 @@ const DATE_FILES = [
   'app/tenant/offers/page.tsx',
 ];
 
+// batch 3 (#4496 remainder): datetime renders via the shared en-US-pinned helper
+const DATETIME_FILES = [
+  'app/tenant/settings/webhooks/dlq/page.tsx',
+  'app/tenant/settings/webhooks/logs/page.tsx',
+  'app/tenant/settings/email/warmup/page.tsx',
+  'app/tenant/settings/compliance/page.tsx',
+  'app/tenant/settings/usage/page.tsx',
+  'app/tenant/analytics/email/page.tsx',
+  'app/tenant/emails/page.tsx',
+  'app/tenant/offers/[id]/page.tsx',
+  'app/tenant/meetings/page.tsx',
+  'app/tenant/plugins/page.tsx',
+];
+
 describe('deterministic date rendering (#4496)', () => {
   it('swept list/detail pages use the shared formatDate', () => {
     for (const file of DATE_FILES) {
       const src = read(file);
       expect(src, `${file} lost its formatDate import`).toContain('formatDate');
       expect(src, `${file} still renders a bare toLocaleDateString()`).not.toContain('.toLocaleDateString()');
+    }
+  });
+
+  it('datetime pages use the shared formatDateTimeShort', () => {
+    for (const file of DATETIME_FILES) {
+      const src = read(file);
+      expect(src, `${file} lost its formatDateTimeShort import`).toContain('formatDateTimeShort');
+      expect(src, `${file} still renders a bare toLocaleString() on a Date`).not.toMatch(/new Date\([^)]*\)\.toLocale(String|TimeString)\(\)/);
     }
   });
 

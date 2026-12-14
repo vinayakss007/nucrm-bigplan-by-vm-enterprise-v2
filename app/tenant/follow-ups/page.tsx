@@ -309,8 +309,8 @@ export default function FollowUpsPage() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <label className="text-sm font-medium text-foreground block mb-1">Title *</label>
-              <input
+              <label htmlFor="follow-ups-title" className="text-sm font-medium text-foreground block mb-1">Title *</label>
+              <input id="follow-ups-title"
                 value={createForm.title}
                 onChange={(e) => setCreateForm(f => ({ ...f, title: e.target.value }))}
                 placeholder="e.g. Follow up on proposal"
@@ -318,8 +318,8 @@ export default function FollowUpsPage() {
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-foreground block mb-1">Description</label>
-              <textarea
+              <label htmlFor="follow-ups-description" className="text-sm font-medium text-foreground block mb-1">Description</label>
+              <textarea id="follow-ups-description"
                 value={createForm.description}
                 onChange={(e) => setCreateForm(f => ({ ...f, description: e.target.value }))}
                 placeholder="Optional details"
@@ -328,8 +328,8 @@ export default function FollowUpsPage() {
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-foreground block mb-1">Due Date</label>
-              <input
+              <label htmlFor="follow-ups-due-date" className="text-sm font-medium text-foreground block mb-1">Due Date</label>
+              <input id="follow-ups-due-date"
                 type="date"
                 value={createForm.dueDate}
                 onChange={(e) => setCreateForm(f => ({ ...f, dueDate: e.target.value }))}

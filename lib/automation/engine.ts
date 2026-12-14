@@ -39,11 +39,10 @@ import { runAiDraft } from './ai-draft-action';
 import type { AutomationCondition, AutomationAction } from './types';
 
 export type TriggerEvent =
-  | 'contact.created' | 'contact.updated'
-  | 'lead.created'
-  | 'deal.created'    | 'deal.updated' | 'deal.stage_changed' | 'deal.won' | 'deal.lost'
-  | 'task.created'    | 'task.completed'
-  | 'ticket.created'
+  | 'contact.created' | 'contact.updated' | 'lead.created'
+  | 'deal.created' | 'deal.updated' | 'deal.stage_changed' | 'deal.won' | 'deal.lost'
+  | 'task.created' | 'task.completed'
+  | 'ticket.created' | 'meeting.created' | 'form.submitted'
   | 'invoice.created' | 'invoice.paid';
 
 export interface TriggerPayload {

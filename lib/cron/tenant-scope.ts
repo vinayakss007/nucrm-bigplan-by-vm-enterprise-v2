@@ -155,7 +155,7 @@ type SweepTenant = { tenantId: string; userId: string };
 async function sweepWorkerTenants(
   context: string,
   tenants: SweepTenant[],
-  body: (tenantId: string) => Promise<void>,
+  body: (tenantId: string, userId: string) => Promise<void>,
   sweep: CronTenantSweep,
 ): Promise<void> {
   await withPinnedConnection(async () => {
@@ -173,7 +173,9 @@ async function sweepWorkerTenants(
         if (actingUserId !== tenant.userId) {
           await setTenantContext(tenant.tenantId, actingUserId);
         }
-        await body(tenant.tenantId);
+        // The resolved member, not the guess: a body that notifies or bills a
+        // user must address someone who exists and belongs to this tenant.
+        await body(tenant.tenantId, actingUserId);
         sweep.visited++;
       } catch (err) {
         void logError({ error: err, context: `${context} tenant=${tenant.tenantId}` });
@@ -195,7 +197,7 @@ async function sweepWorkerTenants(
 
 export async function sweepTenants(
   context: string,
-  body: (tenantId: string) => Promise<void>,
+  body: (tenantId: string, userId: string) => Promise<void>,
 ): Promise<CronTenantSweep> {
   const sweep: CronTenantSweep = { visited: 0, skipped: [], failed: [] };
 

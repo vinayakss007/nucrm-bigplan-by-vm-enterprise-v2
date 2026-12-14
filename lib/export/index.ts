@@ -6,7 +6,7 @@
 import { withTenantDb } from '@/lib/db';
 import { NO_USER_SENTINEL } from '@/lib/db/rls';
 import { contacts, companies, deals, tasks, leads } from '@/drizzle/schema';
-import { eq, and, isNull, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { eq, and, isNull, ilike, or, sql, inArray, type SQL } from 'drizzle-orm';
 import { addJob } from '@/lib/queue';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { notArchived } from '@/lib/api/deals-archive-filter';
@@ -21,6 +21,11 @@ export interface ExportOptions {
  
  
   filters?: Record<string, string | undefined>;
+  /**
+   * #4636 — export an explicit selection (the bulk "Export" action) instead of
+   * a filter. Applied by the entity query alongside `scope` and the tombstone.
+   */
+  ids?: string[];
   callbackUrl?: string;
   /**
    * #2677 — the row narrowing the caller's own list route applies, passed in by
@@ -101,7 +106,7 @@ export function escapeIlikeWildcards(input: string): string {
  * Generates CSV string for a given entity type and tenant
  */
 export async function generateExportData(opts: Omit<ExportOptions, 'callbackUrl'>): Promise<string> {
-  const { tenantId, entityType, filters = {}, scope } = opts;
+  const { tenantId, entityType, filters = {}, scope, ids } = opts;
   
  
  
@@ -143,6 +148,8 @@ export async function generateExportData(opts: Omit<ExportOptions, 'callbackUrl'
           ilike(contacts.lastName, `%${escapeLike(q)}%`),
           ilike(contacts.email, `%${escapeLike(q)}%`)
         ) : undefined,
+        // #4636: an explicit selection narrows the same query the filters do.
+        ids?.length ? inArray(contacts.id, ids) : undefined,
         scope
       ))
       // #H2: fetch at most MAX_EXPORT_ROWS + 1 so we can detect (and reject)

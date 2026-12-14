@@ -246,7 +246,7 @@ function BasicsStep({ data, update }: { data: CampaignData; update: <K extends k
       </div>
       <div>
         <h3 className="text-sm font-bold mb-1">Description <span className="text-muted-foreground font-normal">(optional)</span></h3>
-        <textarea
+        <textarea aria-label="What is this campaign about?"
           className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           placeholder="What is this campaign about?"
           value={data.description}
@@ -414,8 +414,9 @@ function ScheduleStep({ data, update }: { data: CampaignData; update: <K extends
       <h3 className="text-sm font-bold">Rate Limiting</h3>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Max messages/contact/month</label>
+          <label htmlFor="lw-max-per-contact" className="text-xs text-muted-foreground mb-1 block">Max messages/contact/month</label>
           <Input
+            id="lw-max-per-contact"
             type="number"
             min={1}
             max={20}
@@ -424,8 +425,9 @@ function ScheduleStep({ data, update }: { data: CampaignData; update: <K extends
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Cooldown between messages (days)</label>
+          <label htmlFor="lw-cooldown-days" className="text-xs text-muted-foreground mb-1 block">Cooldown between messages (days)</label>
           <Input
+            id="lw-cooldown-days"
             type="number"
             min={1}
             max={90}

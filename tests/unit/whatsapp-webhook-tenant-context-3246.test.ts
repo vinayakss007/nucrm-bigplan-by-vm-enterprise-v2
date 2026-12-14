@@ -205,7 +205,10 @@ describe('the lookup runs before the tenant is known, and the work after', () =>
       'BEGIN', 'ctx:current_tenant+current_user:local',
       'select:contacts', 'select:whatsapp_messages', 'select:whatsapp_conversations',
       'update:whatsapp_conversations:contactId,lastMessageAt,messageCount',
-      'insert:whatsapp_messages', 'insert:activities',
+      'insert:whatsapp_messages',
+      // A reply is the client's turn: the drip is paused before the reply is logged.
+      'update:sequence_enrollments:status,updatedAt',
+      'insert:activities',
     ]);
     const [claim, adopt] = contexts();
     expect(claim!.params).toEqual([GUC, PHONE]);

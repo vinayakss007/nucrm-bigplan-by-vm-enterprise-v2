@@ -761,6 +761,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
               ) : (
                 <input
                   autoFocus
+                  aria-label={'placeholder' in bulkPrompt && bulkPrompt.placeholder ? bulkPrompt.placeholder : 'Bulk action value'}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
                   placeholder={'placeholder' in bulkPrompt ? bulkPrompt.placeholder : ''}
                   value={bulkInput}

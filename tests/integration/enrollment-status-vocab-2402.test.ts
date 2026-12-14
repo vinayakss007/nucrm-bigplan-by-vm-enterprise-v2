@@ -306,8 +306,10 @@ d('#2402 sequence_enrollments.status admits every value the code writes', () => 
     }
 
     // Sanity: the scan actually found the four paths from the issue, so this
-    // test cannot pass by matching nothing.
-    expect([...writers.keys()].sort()).toEqual(['cancelled', 'completed']);
+    // test cannot pass by matching nothing. `paused` is the reply-stop write
+    // (lib/replies/stop-on-reply.ts): a client answer parks the drip instead
+    // of cancelling it, and the live constraint already admits the value.
+    expect([...writers.keys()].sort()).toEqual(['cancelled', 'completed', 'paused']);
     const cancelledBy = [...writers.get('cancelled')!].sort();
     // #2392 moved the un-enroll route's write into the shared helper, so the
     // list is the two remaining direct writers plus that helper. It is a move,
