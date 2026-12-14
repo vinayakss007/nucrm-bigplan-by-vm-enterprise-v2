@@ -196,8 +196,7 @@ async function callOpenAILike(
   const body = {
     model,
     max_tokens,
-    // Omitted (not clamped) for providers that reject a non-default value:
-    // sending 1 would silently override a call site's determinism intent.
+    // Omitted for providers that reject a non-default value (SubQ: only 1).
     ...(temperature !== undefined ? { temperature } : {}),
     messages: [
       ...(system ? [{ role: 'system' as const, content: system }] : []),
@@ -221,6 +220,8 @@ async function callOpenAILike(
       { status: res.status });
   }
   const data = await res.json();
+  // #4702: empty content cut by 'length' is exhausted reasoning, not an answer.
+  if (!data.choices?.[0]?.message?.content && data.choices?.[0]?.finish_reason === 'length') throw new GatewayError('all_providers_failed', 'reasoning exhausted max_tokens before any answer', { status: 502 });
   return {
     text: data.choices?.[0]?.message?.content ?? '',
     tokensIn: data.usage?.prompt_tokens ?? 0,
@@ -314,9 +315,7 @@ async function callProvider(
   const model = req.model ?? modelOverride ?? cfg.default_model;
   const max_tokens = req.max_tokens ?? cfg.max_tokens;
   const temperature = req.temperature ?? cfg.temperature;
-  // SubQ refuses any temperature but 1, including the per-request overrides
-  // call sites pass for determinism (sentiment 0.1, summarize 0.3). Omitting
-  // the field lets the provider apply its own default instead of a 400.
+  // SubQ refuses any temperature but 1 (even call-site overrides); omit it.
   const openAiTemperature = provider === 'subq' ? undefined : temperature;
 
   // Known providers with special API handling
