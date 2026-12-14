@@ -16,6 +16,9 @@ import { escapeCSV } from '@/lib/export';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { withTenantDb } from '@/lib/db';
+import { withoutPinnedConnection } from '@/lib/db/request-connection';
+import type { DbClient } from '@/drizzle/db';
 
 /**
  * Structural view of the per-entity select builders: enough for the two
@@ -76,7 +79,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // #1987: build the query instead of eagerly loading up to 10k rows into
     // memory for the JSON path; the CSV path still materializes (it streams
     // row-by-row into the response but reads in one round-trip).
-    let query: ExportQuery | null = null;
+    // A builder, not a bound query: the JSON path executes chunks from the
+    // stream's pull() after the request's pinned connection is released (#4686),
+    // so each chunk must be rebuildable against a fresh tenant transaction.
+    let buildQuery: ((client: DbClient) => ExportQuery) | null = null;
 
     const tenantFilter = (table: { tenantId: PgColumn; deletedAt?: PgColumn }, scope?: SQL | undefined) =>
       and(
@@ -100,7 +106,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // omitted.
     switch (entity) {
       case 'contacts':
-        query = db.select({
+        buildQuery = (client) => client.select({
           id: contacts.id,
           firstName: contacts.firstName,
           lastName: contacts.lastName,
@@ -127,7 +133,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         )));
         break;
       case 'companies':
-        query = db.select({
+        buildQuery = (client) => client.select({
           id: companies.id,
           name: companies.name,
           domain: companies.domain,
@@ -145,7 +151,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         }).from(companies).where(tenantFilter(companies));
         break;
       case 'deals':
-        query = db.select({
+        buildQuery = (client) => client.select({
           id: deals.id,
           title: deals.title,
           amount: deals.amount,
@@ -163,7 +169,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         )));
         break;
       case 'leads':
-        query = db.select({
+        buildQuery = (client) => client.select({
           id: leads.id,
           firstName: leads.firstName,
           lastName: leads.lastName,
@@ -186,7 +192,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         }).from(leads).where(tenantFilter(leads, ownerScope(ctx, 'leads.view_all', leads)));
         break;
       case 'tasks':
-        query = db.select({
+        buildQuery = (client) => client.select({
           id: tasks.id,
           title: tasks.title,
           description: tasks.description,
@@ -205,7 +211,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         }).from(tasks).where(tenantFilter(tasks, ownerScope(ctx, 'tasks.view_all', tasks)));
         break;
       case 'activities':
-        query = db.select({
+        buildQuery = (client) => client.select({
           id: activities.id,
           entityType: activities.entityType,
           entityId: activities.entityId,
@@ -228,7 +234,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         'Content-Disposition': `attachment; filename="${entity}-export.csv"`,
       };
 
-      const data = await query!.orderBy(sql`id`).limit(10000);
+      const data = await buildQuery!(db).orderBy(sql`id`).limit(10000);
 
       if (data.length === 0) {
         return new NextResponse('', { status: 200, headers: csvHeaders });
@@ -285,10 +291,16 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             controller.enqueue(encoder.encode('{"data":['));
             headerSent = true;
           }
-          const rows = await query!
-            .orderBy(sql`id`)
-            .limit(CHUNK_SIZE)
-            .offset(offset);
+          // #4686: pull() runs after withApiRoute released the request's
+          // pinned client, and this stream inherited that dead pin. Exit it
+          // and read each chunk in a fresh tenant transaction (SET LOCAL
+          // GUCs) so the query runs on a connection this stream owns.
+          const rows = await withoutPinnedConnection(() =>
+            withTenantDb(ctx.tenantId, ctx.userId, (tx) =>
+              buildQuery!(tx)
+                .orderBy(sql`id`)
+                .limit(CHUNK_SIZE)
+                .offset(offset)));
           for (const row of rows) {
             controller.enqueue(encoder.encode(`${total > 0 ? ',' : ''}${JSON.stringify(row)}`));
             total++;
