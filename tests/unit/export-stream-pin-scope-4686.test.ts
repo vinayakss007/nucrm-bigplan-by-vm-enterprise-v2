@@ -27,6 +27,8 @@ describe('tenant export stream does not query through a released pin', () => {
   });
 
   it('keeps the in-handler CSV read on the pinned client', () => {
+    // The CSV branch materializes rows before returning, so the pin is still
+    // valid there; only the JSON stream outlives the handler.
     expect(src).toContain('const query = buildQuery(db);');
   });
 });
