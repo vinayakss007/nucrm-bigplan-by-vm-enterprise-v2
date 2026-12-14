@@ -42,7 +42,8 @@ vi.mock('@/lib/queue', () => ({
 }));
 
 // Must import after mocks
-const { SYSTEM_FESTIVALS, processLeadWarming, seedSystemEvents, resetMonthlyCounters, unsubscribeUrl } = await import('@/lib/lead-warming/engine');
+const { SYSTEM_FESTIVALS, processLeadWarming, seedSystemEvents, resetMonthlyCounters } = await import('@/lib/lead-warming/engine');
+const { unsubscribeUrl } = await import('@/lib/lead-warming/email-template');
 
 describe('lead-warming engine', () => {
   beforeEach(() => {
