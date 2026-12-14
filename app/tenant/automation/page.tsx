@@ -49,8 +49,11 @@ interface AutomationWorkflow {
   run_count?: number;
   // custom fields
   is_active?: boolean;
+  isActive?: boolean;
   success_count?: number | null;
+  successCount?: number | null;
   last_run_at?: string | null;
+  lastRunAt?: string | null;
   last_error?: string | null;
   actions?: { type?: string | null; config?: Record<string, string> }[];
 }
@@ -74,7 +77,7 @@ type Tab = 'prebuilt' | 'custom';
 const WORKFLOWS_QUERY = ['tenant', 'automation', 'workflows'] as const;
 const AUTOMATIONS_QUERY = ['tenant', 'automations'] as const;
 
-interface PrebuiltRow { workflow_id?: string; enabled?: boolean; run_count?: number; last_run_at?: string }
+interface PrebuiltRow { workflow_id?: string; workflowId?: string; enabled?: boolean; run_count?: number; runCount?: number; last_run_at?: string; lastRunAt?: string }
 
 export default function AutomationPage() {
   const queryClient = useQueryClient();
@@ -103,11 +106,20 @@ export default function AutomationPage() {
   const prebuilts: AutomationWorkflow[] = useMemo(() => {
     const rows = pbData?.data ?? [];
     return PREBUILT.map(p => {
-      const db = rows.find(d => d.workflow_id === p.id);
-      return { ...p, enabled: db?.enabled ?? false, run_count: db?.run_count ?? 0, last_run_at: db?.last_run_at };
+      const db = rows.find(d => (d.workflowId ?? d.workflow_id) === p.id);
+      return { ...p, enabled: db?.enabled ?? false, run_count: db?.runCount ?? db?.run_count ?? 0, last_run_at: db?.lastRunAt ?? db?.last_run_at };
     });
   }, [pbData]);
-  const customs: AutomationWorkflow[] = useMemo(() => cuData?.data ?? [], [cuData]);
+  // The list API returns camelCase columns; the page renders snake_case.
+  const customs: AutomationWorkflow[] = useMemo(
+    () => (cuData?.data ?? []).map(a => ({
+      ...a,
+      is_active: a.isActive ?? a.is_active ?? false,
+      success_count: a.successCount ?? a.success_count ?? 0,
+      last_run_at: a.lastRunAt ?? a.last_run_at ?? null,
+    })),
+    [cuData],
+  );
 
   const togglePrebuiltMutation = useMutation({
     mutationFn: async ({ id, current }: { id: string; current: boolean }) => {
