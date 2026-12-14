@@ -10,8 +10,8 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { onboardingStepSchema } from '@/lib/api/schemas';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { onboardingProgress, pipelines, dealStages, deals } from '@/drizzle/schema';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { onboardingProgress, pipelines, dealStages, deals, contacts, integrations, tenantMembers, users } from '@/drizzle/schema';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { installTemplateModules } from '@/lib/modules/auto-install';
 import { resolveTemplate } from '@/lib/templates/resolve';
 import { applyTemplate } from '@/lib/templates/apply-template';
@@ -19,6 +19,10 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { buildGettingStartedState } from '@/lib/onboarding/getting-started';
+
+/** Integration types that count as "a mailbox is connected" for the checklist. */
+const MAILBOX_INTEGRATION_TYPES = ['google', 'outlook', 'smtp', 'email', 'brevo', 'resend', 'sendgrid', 'mailgun'];
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -35,13 +39,48 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const stepsDone = progress.filter(p => p.isCompleted).map(p => p.stepName);
     const isCompleted = stepsDone.includes('onboarding_complete') || stepsDone.includes('completed') || progress.some(p => p.stepName === 'all' && p.isCompleted);
 
+    // Facts the checklist proves from real workspace data (#4711). A step is
+    // done when one of these says so, or when the user recorded it explicitly.
+    const [contactCount] = await db.select({ n: sql<number>`count(*)::int` })
+      .from(contacts)
+      .where(and(eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)));
+    const [dealCount] = await db.select({ n: sql<number>`count(*)::int` })
+      .from(deals)
+      .where(and(eq(deals.tenantId, ctx.tenantId), isNull(deals.deletedAt)));
+    const [memberCount] = await db.select({ n: sql<number>`count(*)::int` })
+      .from(tenantMembers)
+      .where(and(eq(tenantMembers.tenantId, ctx.tenantId), eq(tenantMembers.status, 'active')));
+    const mailbox = await db.query.integrations.findFirst({
+      where: and(
+        eq(integrations.tenantId, ctx.tenantId),
+        eq(integrations.isActive, true),
+        inArray(integrations.type, MAILBOX_INTEGRATION_TYPES),
+      ),
+      columns: { id: true },
+    });
+    const [me] = await db.select({ fullName: users.fullName })
+      .from(users)
+      .where(eq(users.id, ctx.userId))
+      .limit(1);
+
+    const gettingStarted = buildGettingStartedState({
+      profileComplete: Boolean(me?.fullName?.trim()),
+      contacts: contactCount?.n ?? 0,
+      deals: dealCount?.n ?? 0,
+      mailboxConnected: Boolean(mailbox),
+      teammates: memberCount?.n ?? 0,
+    }, new Set(stepsDone));
+
     return NextResponse.json({ 
       steps_done: stepsDone, 
-      completed: isCompleted 
+      completed: isCompleted,
+      getting_started: gettingStarted,
     });
   } catch (err) {
     void logError({ error: err, context: 'onboarding GET' });
-    return NextResponse.json({ steps_done: [], completed: false });
+    // A refused progress read is a failure, not "nothing done yet": the card
+    // must say so instead of rendering an empty checklist (#4711).
+    return NextResponse.json({ error: 'Failed to load onboarding progress' }, { status: 500 });
   }
 });
 
