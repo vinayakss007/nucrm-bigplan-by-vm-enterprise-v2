@@ -131,39 +131,39 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-white/50 mb-1">Plan</label>
-              <select value={f.plan_id} onChange={e=>setF(p=>({...p,plan_id:e.target.value}))} className={inp}>
+              <label htmlFor="sa-t-plan" className="block text-xs text-white/50 mb-1">Plan</label>
+              <select id="sa-t-plan" value={f.plan_id} onChange={e=>setF(p=>({...p,plan_id:e.target.value}))} className={inp}>
                 {PLANS.map(p=><option key={p} value={p} className="bg-slate-900 capitalize">{p}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Status</label>
-              <select value={f.status} onChange={e=>setF(p=>({...p,status:e.target.value}))} className={inp}>
+              <label htmlFor="sa-t-status" className="block text-xs text-white/50 mb-1">Status</label>
+              <select id="sa-t-status" value={f.status} onChange={e=>setF(p=>({...p,status:e.target.value}))} className={inp}>
                 {STATUSES.map(s=><option key={s} value={s} className="bg-slate-900 capitalize">{s}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Billing Type</label>
-              <select value={f.billing_type} onChange={e=>setF(p=>({...p,billing_type:e.target.value}))} className={inp}>
+              <label htmlFor="sa-t-billing-type" className="block text-xs text-white/50 mb-1">Billing Type</label>
+              <select id="sa-t-billing-type" value={f.billing_type} onChange={e=>setF(p=>({...p,billing_type:e.target.value}))} className={inp}>
                 {BILLING_TYPES.map(b=><option key={b} value={b} className="bg-slate-900 capitalize">{b}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Billing Email</label>
-              <input value={f.billing_email} onChange={e=>setF(p=>({...p,billing_email:e.target.value}))} className={inp} placeholder="billing@..."/>
+              <label htmlFor="sa-t-billing-email" className="block text-xs text-white/50 mb-1">Billing Email</label>
+              <input id="sa-t-billing-email" value={f.billing_email} onChange={e=>setF(p=>({...p,billing_email:e.target.value}))} className={inp} placeholder="billing@..."/>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Trial Ends</label>
-              <input type="date" value={f.trial_ends_at} onChange={e=>setF(p=>({...p,trial_ends_at:e.target.value}))} className={inp}/>
+              <label htmlFor="sa-t-trial-ends" className="block text-xs text-white/50 mb-1">Trial Ends</label>
+              <input id="sa-t-trial-ends" type="date" value={f.trial_ends_at} onChange={e=>setF(p=>({...p,trial_ends_at:e.target.value}))} className={inp}/>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Manual Paid Until</label>
-              <input type="date" value={f.manual_paid_until} onChange={e=>setF(p=>({...p,manual_paid_until:e.target.value}))} className={inp}/>
+              <label htmlFor="sa-t-manual-paid-until" className="block text-xs text-white/50 mb-1">Manual Paid Until</label>
+              <input id="sa-t-manual-paid-until" type="date" value={f.manual_paid_until} onChange={e=>setF(p=>({...p,manual_paid_until:e.target.value}))} className={inp}/>
             </div>
           </div>
           <div>
-            <label className="block text-xs text-white/50 mb-1">Admin Notes (private)</label>
-            <textarea value={f.admin_notes} onChange={e=>setF(p=>({...p,admin_notes:e.target.value}))} rows={3} className={inp+' resize-none'} placeholder="Payment history, special arrangements, contact notes..."/>
+            <label htmlFor="sa-t-admin-notes-private" className="block text-xs text-white/50 mb-1">Admin Notes (private)</label>
+            <textarea id="sa-t-admin-notes-private" value={f.admin_notes} onChange={e=>setF(p=>({...p,admin_notes:e.target.value}))} rows={3} className={inp+' resize-none'} placeholder="Payment history, special arrangements, contact notes..."/>
           </div>
 
           {/* Limit Overrides */}
@@ -185,8 +185,9 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
                         const hasOverride = overrides[key] !== '';
                         return (
                           <div key={key} className="flex items-center gap-2">
-                            <label className="text-[10px] text-white/40 w-24 shrink-0 text-right">{label}</label>
+                            <label htmlFor={`sa-limit-${key}`} className="text-[10px] text-white/40 w-24 shrink-0 text-right">{label}</label>
                             <input
+                              id={`sa-limit-${key}`}
                               type="number"
                               value={overrides[key] ?? ''}
                               onChange={e=>setOverrides(p=>({...p,[key]:e.target.value}))}
@@ -450,19 +451,19 @@ export default function SuperAdminTenantsPage() {
           <div className="flex items-center justify-between"><p className="text-sm font-semibold text-foreground">New Organization</p><button onClick={()=>setShowCreate(false)} aria-label="Close new organization dialog" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4"/></button></div>
           <form onSubmit={create} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2"><label className={lbl}>Organization Name *</label><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp} placeholder="Acme Corp" autoFocus/></div>
-              <div><label className={lbl}>Plan</label><select value={form.plan_id} onChange={e=>setForm(f=>({...f,plan_id:e.target.value}))} className={inp}>{PLANS.map(p=><option key={p} value={p} className="bg-card capitalize">{p}</option>)}</select></div>
-              <div><label className={lbl}>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))} className={inp}>{STATUSES.map(s=><option key={s} value={s} className="bg-card capitalize">{s}</option>)}</select></div>
-              <div><label className={lbl}>Billing Type</label><select value={form.billing_type} onChange={e=>setForm(f=>({...f,billing_type:e.target.value}))} className={inp}>{BILLING_TYPES.map(b=><option key={b} value={b} className="bg-card capitalize">{b}</option>)}</select></div>
-              <div><label className={lbl}>Trial Days</label><input type="number" value={form.trial_days} onChange={e=>setForm(f=>({...f,trial_days:e.target.value}))} className={inp} min="0"/></div>
-              <div><label className={lbl}>Billing Email</label><input type="email" value={form.billing_email} onChange={e=>setForm(f=>({...f,billing_email:e.target.value}))} className={inp} placeholder="billing@..."/></div>
+              <div className="sm:col-span-2"><label htmlFor="sa-t-organization-name" className={lbl}>Organization Name *</label><input id="sa-t-organization-name" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp} placeholder="Acme Corp" autoFocus/></div>
+              <div><label htmlFor="sa-t-plan-2" className={lbl}>Plan</label><select id="sa-t-plan-2" value={form.plan_id} onChange={e=>setForm(f=>({...f,plan_id:e.target.value}))} className={inp}>{PLANS.map(p=><option key={p} value={p} className="bg-card capitalize">{p}</option>)}</select></div>
+              <div><label htmlFor="sa-t-status-2" className={lbl}>Status</label><select id="sa-t-status-2" value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))} className={inp}>{STATUSES.map(s=><option key={s} value={s} className="bg-card capitalize">{s}</option>)}</select></div>
+              <div><label htmlFor="sa-t-billing-type-2" className={lbl}>Billing Type</label><select id="sa-t-billing-type-2" value={form.billing_type} onChange={e=>setForm(f=>({...f,billing_type:e.target.value}))} className={inp}>{BILLING_TYPES.map(b=><option key={b} value={b} className="bg-card capitalize">{b}</option>)}</select></div>
+              <div><label htmlFor="sa-t-trial-days" className={lbl}>Trial Days</label><input id="sa-t-trial-days" type="number" value={form.trial_days} onChange={e=>setForm(f=>({...f,trial_days:e.target.value}))} className={inp} min="0"/></div>
+              <div><label htmlFor="sa-t-billing-email-2" className={lbl}>Billing Email</label><input id="sa-t-billing-email-2" type="email" value={form.billing_email} onChange={e=>setForm(f=>({...f,billing_email:e.target.value}))} className={inp} placeholder="billing@..."/></div>
             </div>
             <div className="border-t border-border pt-3">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Owner Account (optional — login credentials)</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div><label className={lbl}>Owner Email</label><input type="email" value={form.owner_email} onChange={e=>setForm(f=>({...f,owner_email:e.target.value}))} className={inp} placeholder="admin@acme.com"/></div>
-                <div><label className={lbl}>Owner Name</label><input value={form.owner_name} onChange={e=>setForm(f=>({...f,owner_name:e.target.value}))} className={inp} placeholder="Jane Smith"/></div>
-                <div><label className={lbl}>Password</label><input type="password" value={form.owner_password} onChange={e=>setForm(f=>({...f,owner_password:e.target.value}))} className={inp} placeholder="Auto-generated if empty"/></div>
+                <div><label htmlFor="sa-t-owner-email" className={lbl}>Owner Email</label><input id="sa-t-owner-email" type="email" value={form.owner_email} onChange={e=>setForm(f=>({...f,owner_email:e.target.value}))} className={inp} placeholder="admin@acme.com"/></div>
+                <div><label htmlFor="sa-t-owner-name" className={lbl}>Owner Name</label><input id="sa-t-owner-name" value={form.owner_name} onChange={e=>setForm(f=>({...f,owner_name:e.target.value}))} className={inp} placeholder="Jane Smith"/></div>
+                <div><label htmlFor="sa-t-password" className={lbl}>Password</label><input id="sa-t-password" type="password" value={form.owner_password} onChange={e=>setForm(f=>({...f,owner_password:e.target.value}))} className={inp} placeholder="Auto-generated if empty"/></div>
               </div>
             </div>
             <div className="flex gap-2 justify-end">
