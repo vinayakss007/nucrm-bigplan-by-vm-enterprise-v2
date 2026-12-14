@@ -215,8 +215,8 @@ export default function PipelinesPage() {
           <form onSubmit={handleCreatePipeline} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-                <input
+                <label htmlFor="pipe-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+                <input id="pipe-name"
                   value={createForm.name}
                   onChange={e => setCreateForm(f => ({ ...f, name: e.target.value }))}
                   required
@@ -226,8 +226,8 @@ export default function PipelinesPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-                <input
+                <label htmlFor="pipe-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+                <input id="pipe-description"
                   value={createForm.description}
                   onChange={e => setCreateForm(f => ({ ...f, description: e.target.value }))}
                   className={inp}
@@ -235,8 +235,8 @@ export default function PipelinesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
-                <select
+                <label htmlFor="pipe-type" className="block text-xs font-medium text-muted-foreground mb-1">Type</label>
+                <select id="pipe-type"
                   value={createForm.type}
                   onChange={e => setCreateForm(f => ({ ...f, type: e.target.value as PipelineType }))}
                   className={inp}
@@ -247,9 +247,13 @@ export default function PipelinesPage() {
                 </select>
               </div>
               <div className="flex items-center gap-3 pt-5">
-                <label className="text-xs font-medium text-muted-foreground">Active</label>
+                <label htmlFor="pipe-active" className="text-xs font-medium text-muted-foreground">Active</label>
                 <button
+                  id="pipe-active"
                   type="button"
+                  role="switch"
+                  aria-checked={createForm.is_active}
+                  aria-label="Active"
                   onClick={() => setCreateForm(f => ({ ...f, is_active: !f.is_active }))}
                   className={cn(
                     'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
@@ -413,8 +417,8 @@ export default function PipelinesPage() {
                         <p className="text-xs font-semibold">Add New Stage</p>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <div>
-                            <label className="block text-xs text-muted-foreground mb-1">Name *</label>
-                            <input
+                            <label htmlFor="pipe-name-2" className="block text-xs text-muted-foreground mb-1">Name *</label>
+                            <input id="pipe-name-2"
                               value={stageForm.name}
                               onChange={e => setStageForm(f => ({ ...f, name: e.target.value }))}
                               required
@@ -424,8 +428,8 @@ export default function PipelinesPage() {
                             />
                           </div>
                           <div>
-                            <label className="block text-xs text-muted-foreground mb-1">Order</label>
-                            <input
+                            <label htmlFor="pipe-order" className="block text-xs text-muted-foreground mb-1">Order</label>
+                            <input id="pipe-order"
                               type="number"
                               min={0}
                               value={stageForm.order}
@@ -434,9 +438,9 @@ export default function PipelinesPage() {
                             />
                           </div>
                           <div>
-                            <label className="block text-xs text-muted-foreground mb-1">Color</label>
+                            <label htmlFor="pipe-color" className="block text-xs text-muted-foreground mb-1">Color</label>
                             <div className="flex items-center gap-2">
-                              <input
+                              <input id="pipe-color"
                                 type="color"
                                 value={stageForm.color}
                                 onChange={e => setStageForm(f => ({ ...f, color: e.target.value }))}
