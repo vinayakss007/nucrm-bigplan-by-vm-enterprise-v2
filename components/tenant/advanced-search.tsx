@@ -277,13 +277,14 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
                 </label>
                 <div className="flex gap-2">
                   <input id="advanced-searc-deal-value"
+                    aria-label="Deal value minimum"
                     type="number"
                     placeholder="Min"
                     value={filters.valueMin ?? ''}
                     onChange={e => handleValueChange('valueMin', e.target.value)}
                     className="flex-1 px-2 py-1.5 text-xs border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-violet-500 bg-background"
                   />
-                  <input
+                  <input aria-label="Deal value maximum"
                     type="number"
                     placeholder="Max"
                     value={filters.valueMax ?? ''}

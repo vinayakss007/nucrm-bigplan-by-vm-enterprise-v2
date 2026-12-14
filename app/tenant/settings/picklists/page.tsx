@@ -281,13 +281,13 @@ export default function PicklistsPage() {
                 />
               </div>
 
-              <input
+              <input aria-label="Display label"
                 placeholder="Display label"
                 value={entry.label}
                 onChange={e => updateEntry(activeCat, idx, { label: e.target.value })}
                 className="flex-1 min-w-0 px-2 py-1 rounded text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-violet-500"
               />
-              <input
+              <input aria-label="value_slug (auto)"
                 placeholder="value_slug (auto)"
                 value={entry.value}
                 onChange={e => updateEntry(activeCat, idx, { value: e.target.value.replace(/[^a-z0-9_]/gi, '_').toLowerCase().slice(0, 60) })}

@@ -332,7 +332,7 @@ export default function LoginPolicyPage() {
         )}
 
         <div className="flex gap-2">
-          <input className={inp} placeholder="e.g. 203.0.113.0/24" value={newIp}
+          <input aria-label="Allowed IP or CIDR" className={inp} placeholder="e.g. 203.0.113.0/24" value={newIp}
             onChange={e => setNewIp(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addIp())} />
           <button type="button" onClick={addIp}
