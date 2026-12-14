@@ -16,6 +16,8 @@ import { escapeCSV } from '@/lib/export';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { withoutPinnedConnection } from '@/lib/db/request-connection';
+import { withTenantDb } from '@/lib/db';
 
 /**
  * Structural view of the per-entity select builders: enough for the two
@@ -76,7 +78,6 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // #1987: build the query instead of eagerly loading up to 10k rows into
     // memory for the JSON path; the CSV path still materializes (it streams
     // row-by-row into the response but reads in one round-trip).
-    let query: ExportQuery | null = null;
 
     const tenantFilter = (table: { tenantId: PgColumn; deletedAt?: PgColumn }, scope?: SQL | undefined) =>
       and(
@@ -98,129 +99,130 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // rows, transferring hundreds of MB). These are the fields a user actually
     // wants in an export; heavy jsonb and internal columns are intentionally
     // omitted.
-    switch (entity) {
-      case 'contacts':
-        query = db.select({
-          id: contacts.id,
-          firstName: contacts.firstName,
-          lastName: contacts.lastName,
-          email: contacts.email,
-          phone: contacts.phone,
-          mobilePhone: contacts.mobilePhone,
-          jobTitle: contacts.jobTitle,
-          department: contacts.department,
-          companyId: contacts.companyId,
-          assignedTo: contacts.assignedTo,
-          leadSource: contacts.leadSource,
-          leadStatus: contacts.leadStatus,
-          lifecycleStage: contacts.lifecycleStage,
-          score: contacts.score,
-          city: contacts.city,
-          state: contacts.state,
-          country: contacts.country,
-          isCustomer: contacts.isCustomer,
-          createdAt: contacts.createdAt,
-          updatedAt: contacts.updatedAt,
-        }).from(contacts).where(tenantFilter(contacts, and(
-          ownerScope(ctx, 'contacts.view_all', contacts),
-          eq(contacts.isArchived, false),
-        )));
-        break;
-      case 'companies':
-        query = db.select({
-          id: companies.id,
-          name: companies.name,
-          domain: companies.domain,
-          industry: companies.industry,
-          companySize: companies.companySize,
-          annualRevenue: companies.annualRevenue,
-          website: companies.website,
-          phone: companies.phone,
-          city: companies.city,
-          state: companies.state,
-          country: companies.country,
-          isCustomer: companies.isCustomer,
-          createdAt: companies.createdAt,
-          updatedAt: companies.updatedAt,
-        }).from(companies).where(tenantFilter(companies));
-        break;
-      case 'deals':
-        query = db.select({
-          id: deals.id,
-          title: deals.title,
-          amount: deals.amount,
-          stageId: deals.stageId,
-          pipelineId: deals.pipelineId,
-          contactId: deals.contactId,
-          companyId: deals.companyId,
-          assignedTo: deals.assignedTo,
-          closeDate: deals.closeDate,
-          createdAt: deals.createdAt,
-          updatedAt: deals.updatedAt,
-        }).from(deals).where(tenantFilter(deals, and(
-          ownerScope(ctx, 'deals.view_all', deals),
-          notArchived(),
-        )));
-        break;
-      case 'leads':
-        query = db.select({
-          id: leads.id,
-          firstName: leads.firstName,
-          lastName: leads.lastName,
-          email: leads.email,
-          phone: leads.phone,
-          companyName: leads.companyName,
-          title: leads.title,
-          source: leads.source,
-          leadStatus: leads.leadStatus,
-          score: leads.score,
-          value: leads.value,
-          assignedTo: leads.assignedTo,
-          lifecycleStage: leads.lifecycleStage,
-          city: leads.city,
-          state: leads.state,
-          country: leads.country,
-          isConverted: leads.isConverted,
-          createdAt: leads.createdAt,
-          updatedAt: leads.updatedAt,
-        }).from(leads).where(tenantFilter(leads, ownerScope(ctx, 'leads.view_all', leads)));
-        break;
-      case 'tasks':
-        query = db.select({
-          id: tasks.id,
-          title: tasks.title,
-          description: tasks.description,
-          priority: tasks.priority,
-          status: tasks.status,
-          dueDate: tasks.dueDate,
-          completed: tasks.completed,
-          completedAt: tasks.completedAt,
-          assignedTo: tasks.assignedTo,
-          contactId: tasks.contactId,
-          dealId: tasks.dealId,
-          companyId: tasks.companyId,
-          leadId: tasks.leadId,
-          createdAt: tasks.createdAt,
-          updatedAt: tasks.updatedAt,
-        }).from(tasks).where(tenantFilter(tasks, ownerScope(ctx, 'tasks.view_all', tasks)));
-        break;
-      case 'activities':
-        query = db.select({
-          id: activities.id,
-          entityType: activities.entityType,
-          entityId: activities.entityId,
-          eventType: activities.eventType,
-          action: activities.action,
-          description: activities.description,
-          userId: activities.userId,
-          contactId: activities.contactId,
-          dealId: activities.dealId,
-          companyId: activities.companyId,
-          leadId: activities.leadId,
-          createdAt: activities.createdAt,
-        }).from(activities).where(eq(activities.tenantId, ctx.tenantId));
-        break;
-    }
+    const buildQuery = (client: typeof db): ExportQuery => {
+      switch (entity) {
+        case 'contacts':
+          return client.select({
+            id: contacts.id,
+            firstName: contacts.firstName,
+            lastName: contacts.lastName,
+            email: contacts.email,
+            phone: contacts.phone,
+            mobilePhone: contacts.mobilePhone,
+            jobTitle: contacts.jobTitle,
+            department: contacts.department,
+            companyId: contacts.companyId,
+            assignedTo: contacts.assignedTo,
+            leadSource: contacts.leadSource,
+            leadStatus: contacts.leadStatus,
+            lifecycleStage: contacts.lifecycleStage,
+            score: contacts.score,
+            city: contacts.city,
+            state: contacts.state,
+            country: contacts.country,
+            isCustomer: contacts.isCustomer,
+            createdAt: contacts.createdAt,
+            updatedAt: contacts.updatedAt,
+          }).from(contacts).where(tenantFilter(contacts, and(
+            ownerScope(ctx, 'contacts.view_all', contacts),
+            eq(contacts.isArchived, false),
+          )));
+        case 'companies':
+          return client.select({
+            id: companies.id,
+            name: companies.name,
+            domain: companies.domain,
+            industry: companies.industry,
+            companySize: companies.companySize,
+            annualRevenue: companies.annualRevenue,
+            website: companies.website,
+            phone: companies.phone,
+            city: companies.city,
+            state: companies.state,
+            country: companies.country,
+            isCustomer: companies.isCustomer,
+            createdAt: companies.createdAt,
+            updatedAt: companies.updatedAt,
+          }).from(companies).where(tenantFilter(companies));
+        case 'deals':
+          return client.select({
+            id: deals.id,
+            title: deals.title,
+            amount: deals.amount,
+            stageId: deals.stageId,
+            pipelineId: deals.pipelineId,
+            contactId: deals.contactId,
+            companyId: deals.companyId,
+            assignedTo: deals.assignedTo,
+            closeDate: deals.closeDate,
+            createdAt: deals.createdAt,
+            updatedAt: deals.updatedAt,
+          }).from(deals).where(tenantFilter(deals, and(
+            ownerScope(ctx, 'deals.view_all', deals),
+            notArchived(),
+          )));
+        case 'leads':
+          return client.select({
+            id: leads.id,
+            firstName: leads.firstName,
+            lastName: leads.lastName,
+            email: leads.email,
+            phone: leads.phone,
+            companyName: leads.companyName,
+            title: leads.title,
+            source: leads.source,
+            leadStatus: leads.leadStatus,
+            score: leads.score,
+            value: leads.value,
+            assignedTo: leads.assignedTo,
+            lifecycleStage: leads.lifecycleStage,
+            city: leads.city,
+            state: leads.state,
+            country: leads.country,
+            isConverted: leads.isConverted,
+            createdAt: leads.createdAt,
+            updatedAt: leads.updatedAt,
+          }).from(leads).where(tenantFilter(leads, ownerScope(ctx, 'leads.view_all', leads)));
+        case 'tasks':
+          return client.select({
+            id: tasks.id,
+            title: tasks.title,
+            description: tasks.description,
+            priority: tasks.priority,
+            status: tasks.status,
+            dueDate: tasks.dueDate,
+            completed: tasks.completed,
+            completedAt: tasks.completedAt,
+            assignedTo: tasks.assignedTo,
+            contactId: tasks.contactId,
+            dealId: tasks.dealId,
+            companyId: tasks.companyId,
+            leadId: tasks.leadId,
+            createdAt: tasks.createdAt,
+            updatedAt: tasks.updatedAt,
+          }).from(tasks).where(tenantFilter(tasks, ownerScope(ctx, 'tasks.view_all', tasks)));
+        case 'activities':
+          return client.select({
+            id: activities.id,
+            entityType: activities.entityType,
+            entityId: activities.entityId,
+            eventType: activities.eventType,
+            action: activities.action,
+            description: activities.description,
+            userId: activities.userId,
+            contactId: activities.contactId,
+            dealId: activities.dealId,
+            companyId: activities.companyId,
+            leadId: activities.leadId,
+            createdAt: activities.createdAt,
+          }).from(activities).where(eq(activities.tenantId, ctx.tenantId));
+      }
+      // entity was validated against validEntities above.
+      throw new Error(`unhandled entity ${entity}`);
+    };
+
+    // The CSV path reads inside the handler, so the pinned client is valid.
+    const query = buildQuery(db);
 
     if (format === 'csv') {
       const csvHeaders = {
@@ -285,10 +287,18 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             controller.enqueue(encoder.encode('{"data":['));
             headerSent = true;
           }
-          const rows = await query!
-            .orderBy(sql`id`)
-            .limit(CHUNK_SIZE)
-            .offset(offset);
+          // #4686: pull() runs after the handler returned and the pinned client
+          // was released, but this stream was created inside the pinned scope,
+          // so its callbacks inherit that AsyncLocalStorage pin. A query object
+          // is bound to the client it was built from, so wrapping the existing
+          // one is not enough: exit the pin and rebuild the query on a fresh
+          // tenant transaction (RLS GUCs set with SET LOCAL) per chunk.
+          const rows = await withoutPinnedConnection(() =>
+            withTenantDb(ctx.tenantId, ctx.userId, async (tx) =>
+              buildQuery(tx as unknown as typeof db)
+                .orderBy(sql`id`)
+                .limit(CHUNK_SIZE)
+                .offset(offset)));
           for (const row of rows) {
             controller.enqueue(encoder.encode(`${total > 0 ? ',' : ''}${JSON.stringify(row)}`));
             total++;

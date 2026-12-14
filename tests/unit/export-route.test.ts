@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // to run the callback directly (matches tests/unit/auth-middleware-require-auth.test.ts).
 vi.mock('@/lib/db/request-connection', () => ({
   withPinnedConnection: <T>(fn: () => Promise<T>): Promise<T> => fn(),
+  // #4686: the export JSON stream re-enters a fresh tenant scope per pull.
+  withoutPinnedConnection: <T>(fn: () => T): T => fn(),
   getPinnedClient: () => undefined,
 }));
 
@@ -44,24 +46,28 @@ describe('POST /api/tenant/export route - F6 ergonomics & streaming', () => {
   });
 
   function mockDbRows(rows: unknown[]) {
-    vi.doMock('@/drizzle/db', () => ({
-      db: {
-        select: vi.fn().mockReturnValue({
-          from: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({
-              // #1987: the CSV/JSON paths defer execution and page the query
-              // via orderBy(...).limit(...).offset(...), so the builder stub
-              // must expose orderBy before resolving.
-              orderBy: vi.fn().mockReturnValue({
-                limit: vi.fn().mockReturnValue({
-                  offset: vi.fn().mockResolvedValue(rows),
-                  then: (resolve: (v: unknown[]) => void) => resolve(rows),
-                }),
+    const client = {
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            // #1987: the CSV/JSON paths defer execution and page the query
+            // via orderBy(...).limit(...).offset(...), so the builder stub
+            // must expose orderBy before resolving.
+            orderBy: vi.fn().mockReturnValue({
+              limit: vi.fn().mockReturnValue({
+                offset: vi.fn().mockResolvedValue(rows),
+                then: (resolve: (v: unknown[]) => void) => resolve(rows),
               }),
             }),
           }),
         }),
-      },
+      }),
+    };
+    vi.doMock('@/drizzle/db', () => ({ db: client }));
+    // #4686: each stream pull opens a fresh tenant scope; hand it the same
+    // stub client so the rebuilt query resolves like the pinned one.
+    vi.doMock('@/lib/db', () => ({
+      withTenantDb: (_tenantId: string, _userId: string, fn: (db: unknown) => Promise<unknown>) => fn(client),
     }));
   }
 
