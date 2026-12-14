@@ -47,19 +47,22 @@ describe('ContactTimeline', () => {
     expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
   });
 
-  it('queries all five sources for the given contact', async () => {
+  it('queries the four live sources for the given contact', async () => {
     mockEndpoints({});
     render(<ContactTimeline contactId="c1" />);
 
     await waitFor(() => {
-      expect(globalThis.fetch).toHaveBeenCalledTimes(5);
+      expect(globalThis.fetch).toHaveBeenCalledTimes(4);
     });
     const called = (globalThis.fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map(
       (c) => c[0]
     );
-    for (const path of ['activities', 'calls', 'meetings', 'tasks', 'deals']) {
+    for (const path of ['activities', 'tasks', 'deals']) {
       expect(called.some((u) => u.includes(`/api/tenant/${path}?contact_id=c1`))).toBe(true);
     }
+    // Calls and meetings come through the conversation projection now, not as
+    // two more round trips (#4626).
+    expect(called.some((u) => u.includes('/api/tenant/contacts/c1/conversation?limit=20'))).toBe(true);
   });
 
   it('reports an empty timeline', async () => {
@@ -86,10 +89,12 @@ describe('ContactTimeline', () => {
   it('merges every source into one stream', async () => {
     mockEndpoints({
       activities: [{ id: 'a1', action: 'Note added', created_at: '2026-01-01T00:00:00Z' }],
-      calls: [{ id: 'c1', direction: 'inbound', duration: 120, created_at: '2026-01-02T00:00:00Z' }],
-      meetings: [{ id: 'm1', title: 'Kickoff', created_at: '2026-01-03T00:00:00Z' }],
       tasks: [{ id: 't1', title: 'Follow up', status: 'open', created_at: '2026-01-04T00:00:00Z' }],
       deals: [{ id: 'd1', title: 'Renewal', amount: 5000, created_at: '2026-01-05T00:00:00Z' }],
+      conversation: [
+        { id: 'c1', source: 'call', channel: 'call', direction: 'inbound', body: 'inbound call (120s)', occurredAt: '2026-01-02T00:00:00Z' },
+        { id: 'm1', source: 'meeting', channel: 'meeting', direction: 'outbound', body: 'Kickoff', occurredAt: '2026-01-03T00:00:00Z' },
+      ],
     });
     render(<ContactTimeline contactId="c1" />);
 
@@ -145,10 +150,28 @@ describe('ContactTimeline', () => {
     await waitFor(() => expect(screen.getByText('Imported')).toBeTruthy());
   });
 
+  it('renders the unified conversation stream with direction and intent', async () => {
+    mockEndpoints({
+      conversation: [
+        {
+          id: 'm1', source: 'lead_warming_reply', channel: 'whatsapp', direction: 'inbound',
+          subject: null, body: 'Yes, send the pricing', status: null,
+          occurredAt: '2026-02-01T00:00:00Z', intent: 'interested',
+        },
+      ],
+    });
+    render(<ContactTimeline contactId="c1" />);
+
+    await waitFor(() => expect(screen.getByText('Yes, send the pricing')).toBeTruthy());
+    expect(screen.getByText('Conversations')).toBeTruthy();
+    expect(screen.getByText('inbound')).toBeTruthy();
+    expect(screen.getByText('interested')).toBeTruthy();
+  });
+
   it('treats a failed endpoint as empty instead of breaking the timeline', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(((url: string) =>
       Promise.resolve(
-        url.includes('calls')
+        url.includes('tasks')
           ? { ok: false, json: async () => ({}) }
           : { ok: true, json: async () => ({ data: [{ id: 'a1', action: 'Survived', created_at: '2026-01-01T00:00:00Z' }] }) }
       )) as unknown as typeof fetch);

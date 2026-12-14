@@ -227,6 +227,7 @@
         "app/api/tenant/compliance/gdpr/route.ts",
         "app/api/tenant/compliance/retention/route.ts",
         "app/api/tenant/compliance/soc2/route.ts",
+        "app/api/tenant/contacts/[id]/conversation/route.ts",
         "app/api/tenant/contacts/[id]/enrich/route.ts",
         "app/api/tenant/contacts/[id]/enroll/route.ts",
         "app/api/tenant/contacts/[id]/leads/route.ts",
