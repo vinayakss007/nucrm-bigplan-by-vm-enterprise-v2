@@ -209,8 +209,8 @@ function FormBuilderInner() {
                   
                   <div className="grid grid-cols-12 gap-4">
                     <div className="col-span-12 md:col-span-5">
-                      <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1">Label</label>
-                      <input 
+                      <label htmlFor="fb-label" className="block text-[10px] font-bold text-muted-foreground uppercase mb-1">Label</label>
+                      <input id="fb-label" 
                         value={field.label}
                         onChange={(e) => updateField(field.id, { label: e.target.value })}
                         required
@@ -225,8 +225,10 @@ function FormBuilderInner() {
                       </div>
                     </div>
                     <div className="col-span-6 md:col-span-2">
-                      <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1">Required</label>
+                      <span className="block text-[10px] font-bold text-muted-foreground uppercase mb-1" aria-hidden="true">Required</span>
                       <button 
+                        aria-label={`Required field: ${field.label || field.type}`}
+                        aria-pressed={field.required}
                         onClick={() => updateField(field.id, { required: !field.required })}
                         className={cn("w-full py-2 rounded-lg text-xs font-bold transition-all", field.required ? "bg-violet-100 text-violet-700" : "bg-muted text-muted-foreground")}
                       >
@@ -261,25 +263,25 @@ function FormBuilderInner() {
                 <h3 className="text-lg font-bold mb-4">Form Settings</h3>
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium mb-1.5">Success Message</label>
-                    <textarea 
+                    <label htmlFor="fb-success-message" className="block text-sm font-medium mb-1.5">Success Message</label>
+                    <textarea id="fb-success-message" 
                       value={settings.success_message}
                       onChange={(e) => setSettings({ ...settings, success_message: e.target.value })}
                       className="w-full bg-muted/50 border border-border focus:border-violet-500 px-3 py-2 rounded-xl text-sm min-h-[100px] transition-all"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1.5">Submit Button Text</label>
-                    <input 
+                    <label htmlFor="fb-submit-button-text" className="block text-sm font-medium mb-1.5">Submit Button Text</label>
+                    <input id="fb-submit-button-text" 
                       value={settings.submit_button_text}
                       onChange={(e) => setSettings({ ...settings, submit_button_text: e.target.value })}
                       className="w-full bg-muted/50 border border-border focus:border-violet-500 px-3 py-2 rounded-xl text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1.5">Theme Color</label>
+                    <label htmlFor="fb-theme-color" className="block text-sm font-medium mb-1.5">Theme Color</label>
                     <div className="flex gap-2">
-                      <input 
+                      <input id="fb-theme-color" 
                         type="color"
                         value={settings.theme_color}
                         onChange={(e) => setSettings({ ...settings, theme_color: e.target.value })}

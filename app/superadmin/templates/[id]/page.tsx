@@ -327,8 +327,8 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
         <h2 className="text-sm font-semibold text-white">Basic Information</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="text-xs text-white/40 mb-1 block">Name</label>
-            <input
+            <label htmlFor="tpl-name" className="text-xs text-white/40 mb-1 block">Name</label>
+            <input id="tpl-name"
               type="text"
               value={template.name}
               onChange={(e) => update({ name: e.target.value })}
@@ -336,8 +336,8 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
             />
           </div>
           <div>
-            <label className="text-xs text-white/40 mb-1 block">Icon</label>
-            <input
+            <label htmlFor="tpl-icon" className="text-xs text-white/40 mb-1 block">Icon</label>
+            <input id="tpl-icon"
               type="text"
               value={template.icon}
               onChange={(e) => update({ icon: e.target.value })}
@@ -345,8 +345,8 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
             />
           </div>
           <div className="md:col-span-2">
-            <label className="text-xs text-white/40 mb-1 block">Description</label>
-            <textarea
+            <label htmlFor="tpl-description" className="text-xs text-white/40 mb-1 block">Description</label>
+            <textarea id="tpl-description"
               value={template.description}
               onChange={(e) => update({ description: e.target.value })}
               rows={2}
@@ -354,8 +354,8 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
             />
           </div>
           <div>
-            <label className="text-xs text-white/40 mb-1 block">Status</label>
-            <select
+            <label htmlFor="tpl-status" className="text-xs text-white/40 mb-1 block">Status</label>
+            <select id="tpl-status"
               value={template.status}
               onChange={(e) => update({ status: e.target.value })}
               className="w-full px-3 py-2 rounded-lg border border-white/10 bg-white/5 text-white text-sm focus:outline-none focus:ring-1 focus:ring-violet-500"
@@ -534,8 +534,8 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-[10px] text-white/40 mb-0.5 block">Trigger</label>
-                    <select
+                    <label htmlFor={`tpl-trigger-${idx}`} className="text-[10px] text-white/40 mb-0.5 block">Trigger</label>
+                    <select id={`tpl-trigger-${idx}`}
                       value={auto.trigger}
                       onChange={(e) => updateAutomation(idx, { trigger: e.target.value })}
                       className="w-full px-2 py-1.5 rounded-md border border-white/10 bg-white/5 text-white text-xs focus:outline-none"
@@ -544,8 +544,8 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] text-white/40 mb-0.5 block">Action</label>
-                    <select
+                    <label htmlFor={`tpl-action-${idx}`} className="text-[10px] text-white/40 mb-0.5 block">Action</label>
+                    <select id={`tpl-action-${idx}`}
                       value={auto.action}
                       onChange={(e) => updateAutomation(idx, { action: e.target.value })}
                       className="w-full px-2 py-1.5 rounded-md border border-white/10 bg-white/5 text-white text-xs focus:outline-none"
