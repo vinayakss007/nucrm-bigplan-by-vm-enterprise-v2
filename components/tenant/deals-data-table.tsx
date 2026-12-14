@@ -453,8 +453,8 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
           <h3 className="font-semibold">New Deal</h3>
           <form onSubmit={addDeal} className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-sm font-bold text-foreground/80 mb-1">Title *</label>
-              <input
+              <label htmlFor="ddt-title" className="block text-sm font-bold text-foreground/80 mb-1">Title *</label>
+              <input id="ddt-title"
                 value={form.title}
                 onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
                 required
@@ -463,8 +463,8 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-foreground/80 mb-1">Value *</label>
-              <input
+              <label htmlFor="ddt-value" className="block text-sm font-bold text-foreground/80 mb-1">Value *</label>
+              <input id="ddt-value"
                 type="number"
                 value={form.amount}
                 onChange={(e) => setForm(f => ({ ...f, amount: e.target.value }))}
@@ -474,8 +474,8 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-foreground/80 mb-1">Stage</label>
-              <select
+              <label htmlFor="ddt-stage" className="block text-sm font-bold text-foreground/80 mb-1">Stage</label>
+              <select id="ddt-stage"
                 value={form.stage_name}
                 onChange={(e) => setForm(f => ({ ...f, stage_name: e.target.value }))}
                 className={inp}
@@ -484,8 +484,8 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
               </select>
             </div>
             <div>
-              <label className="block text-sm font-bold text-foreground/80 mb-1">Close Date</label>
-              <input
+              <label htmlFor="ddt-close-date" className="block text-sm font-bold text-foreground/80 mb-1">Close Date</label>
+              <input id="ddt-close-date"
                 type="date"
                 value={form.close_date}
                 onChange={(e) => setForm(f => ({ ...f, close_date: e.target.value }))}
@@ -493,9 +493,9 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
               />
             </div>
             <div>
-              <label className="block text-sm font-bold text-foreground/80 mb-1">Contact</label>
+              <label htmlFor="ddt-contact" className="block text-sm font-bold text-foreground/80 mb-1">Contact</label>
               <div className="flex items-center gap-1">
-                <select
+                <select id="ddt-contact"
                   value={form.contact_id}
                   onChange={(e) => setForm(f => ({ ...f, contact_id: e.target.value }))}
                   className={inp + " flex-1"}
@@ -514,9 +514,9 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
               </div>
             </div>
             <div>
-              <label className="block text-sm font-bold text-foreground/80 mb-1">Company</label>
+              <label htmlFor="ddt-company" className="block text-sm font-bold text-foreground/80 mb-1">Company</label>
               <div className="flex items-center gap-1">
-                <select
+                <select id="ddt-company"
                   value={form.company_id}
                   onChange={(e) => setForm(f => ({ ...f, company_id: e.target.value }))}
                   className={inp + " flex-1"}
@@ -535,8 +535,8 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
               </div>
             </div>
             <div>
-              <label className="block text-sm font-bold text-foreground/80 mb-1">Assigned To</label>
-              <select
+              <label htmlFor="ddt-assigned-to" className="block text-sm font-bold text-foreground/80 mb-1">Assigned To</label>
+              <select id="ddt-assigned-to"
                 value={form.assigned_to}
                 onChange={(e) => setForm(f => ({ ...f, assigned_to: e.target.value }))}
                 className={inp}
@@ -548,8 +548,8 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
               </select>
             </div>
             <div className="col-span-2">
-              <label className="block text-sm font-bold text-foreground/80 mb-1">Description</label>
-              <textarea
+              <label htmlFor="ddt-description" className="block text-sm font-bold text-foreground/80 mb-1">Description</label>
+              <textarea id="ddt-description"
                 value={form.description}
                 onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
                 className={inp}

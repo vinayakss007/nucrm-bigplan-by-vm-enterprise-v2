@@ -450,8 +450,8 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
           <h3 className="font-semibold">New Task</h3>
           <form onSubmit={addTask} className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
-              <input
+              <label htmlFor="tdt-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
+              <input id="tdt-title"
                 value={form.title}
                 onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
                 required
@@ -460,8 +460,8 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-              <textarea
+              <label htmlFor="tdt-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+              <textarea id="tdt-description"
                 value={form.description}
                 onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
                 className={inp}
@@ -470,8 +470,8 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
-              <select
+              <label htmlFor="tdt-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
+              <select id="tdt-priority"
                 value={form.priority}
                 onChange={(e) => setForm(f => ({ ...f, priority: e.target.value }))}
                 className={inp}
@@ -482,8 +482,8 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Due Date</label>
-              <input
+              <label htmlFor="tdt-due-date" className="block text-xs font-medium text-muted-foreground mb-1">Due Date</label>
+              <input id="tdt-due-date"
                 type="date"
                 value={form.due_date}
                 onChange={(e) => setForm(f => ({ ...f, due_date: e.target.value }))}
@@ -491,8 +491,8 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Contact</label>
-              <select
+              <label htmlFor="tdt-contact" className="block text-xs font-medium text-muted-foreground mb-1">Contact</label>
+              <select id="tdt-contact"
                 value={form.contact_id}
                 onChange={(e) => setForm(f => ({ ...f, contact_id: e.target.value }))}
                 className={inp}
@@ -504,8 +504,8 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Deal</label>
-              <select
+              <label htmlFor="tdt-deal" className="block text-xs font-medium text-muted-foreground mb-1">Deal</label>
+              <select id="tdt-deal"
                 value={form.deal_id}
                 onChange={(e) => setForm(f => ({ ...f, deal_id: e.target.value }))}
                 className={inp}
@@ -517,8 +517,8 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Assigned To</label>
-              <select
+              <label htmlFor="tdt-assigned-to" className="block text-xs font-medium text-muted-foreground mb-1">Assigned To</label>
+              <select id="tdt-assigned-to"
                 value={form.assigned_to}
                 onChange={(e) => setForm(f => ({ ...f, assigned_to: e.target.value }))}
                 className={inp}
