@@ -463,7 +463,7 @@ export default function QuoteDetailPage() {
             await fetchJsonOrThrow(`/api/tenant/offers/${id}/send`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email }),
+              body: JSON.stringify({ to_email: email }),
             });
             toast.success(`Quote sent to ${email}`);
             invalidate();
