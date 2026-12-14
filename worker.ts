@@ -113,7 +113,7 @@ const startTime = Date.now();
 const emailWorker = new Worker(
   'send-email',
   async (job) => {
-    const { to, subject, body, html, contactId } = job.data;
+    const { to, subject, body, html, contactId, tenantId, warmingMessageId } = job.data;
     // Redact PII in logs
     const maskedEmail = redactEmail(to);
     logger.info(`[Email Worker] Processing job: ${job.id} - Sending email to ${maskedEmail}`);
@@ -137,12 +137,38 @@ const emailWorker = new Worker(
       }
 
       logger.info(`[Email Worker] Email sent successfully to ${maskedEmail}`);
+      // Report delivery onto the lead-warming row. Bookkeeping failures are
+      // logged, never thrown: a throw here would retry (and re-send) an email
+      // that already went out.
+      if (warmingMessageId && tenantId) {
+        try {
+          await withTenantContext(tenantId, NO_USER_SENTINEL, (tx) =>
+            tx.update(leadWarmingMessages)
+              .set({ status: 'sent', sentAt: new Date() })
+              .where(eq(leadWarmingMessages.id, warmingMessageId)));
+        } catch (statusErr) {
+          logger.error('[Email Worker] Could not mark warming message sent', { error: errorText(statusErr) });
+        }
+      }
       // #1288: the job return value is persisted in Redis (BullMQ completed
       // set). Never store the raw recipient address there — return the masked
       // form so PII does not sit in Redis.
       return { sent: true, to: maskedEmail, messageId: result?.messageId };
     } catch (error) {
       logger.error(`[Email Worker] Failed to send email to ${maskedEmail}:`, { error: errorText(error) });
+      // Last attempt only: mark the warming row failed so it does not sit in
+      // 'queued' forever. Earlier attempts stay queued for the BullMQ retry.
+      const maxAttempts = job.opts.attempts ?? 1;
+      if (warmingMessageId && tenantId && job.attemptsMade + 1 >= maxAttempts) {
+        try {
+          await withTenantContext(tenantId, NO_USER_SENTINEL, (tx) =>
+            tx.update(leadWarmingMessages)
+              .set({ status: 'failed', errorMessage: errorText(error).slice(0, 500) })
+              .where(eq(leadWarmingMessages.id, warmingMessageId)));
+        } catch (statusErr) {
+          logger.error('[Email Worker] Could not mark warming message failed', { error: errorText(statusErr) });
+        }
+      }
       throw error;
     }
   },

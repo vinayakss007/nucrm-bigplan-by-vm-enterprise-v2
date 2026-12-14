@@ -339,22 +339,12 @@ async function sendWarmingMessage(
     : getDefaultMessage(contact, event);
 
   if (channel === 'email' && contact.email) {
-    // Queue email via worker. contactId adds RFC 8058 List-Unsubscribe
-    // headers, and the body gets a signed unsubscribe link (never the old
-    // literal {{UNSUBSCRIBE_URL}} placeholder).
-    const unsubscribeLink = unsubscribeUrl(contact.id);
-    await addJob('send-email', {
-      to: contact.email,
-      subject: message.subject,
-      body: message.body,
-      html: wrapInEmailTemplate(message.body, unsubscribeLink),
-      tenantId: campaign.tenantId,
-      contactId: unsubscribeLink ? contact.id : undefined,
-    });
-
-    // Record message + schedule + stats atomically
-    await db.transaction(async (tx) => {
-      await tx.insert(leadWarmingMessages).values({
+    // Record message + schedule + stats atomically BEFORE enqueueing, so the
+    // worker can report delivery back onto the row. The old order enqueued
+    // first and never updated the row afterwards: every message stayed
+    // 'queued' even after the email went out (dashboard showed sent: 0).
+    const [recorded] = await db.transaction(async (tx) => {
+      const inserted = await tx.insert(leadWarmingMessages).values({
         tenantId: campaign.tenantId,
         campaignId: campaign.id,
         contactId: contact.id,
@@ -367,13 +357,46 @@ async function sendWarmingMessage(
         status: 'queued',
         eventName: event.name,
         personalizedFor: event.name,
-      });
+      }).returning({ id: leadWarmingMessages.id });
 
       await upsertWarmingSchedule(tx, campaign, contact);
       await tx.update(leadWarmingCampaigns)
         .set({ totalSent: sql`${leadWarmingCampaigns.totalSent} + 1`, updatedAt: new Date() })
         .where(eq(leadWarmingCampaigns.id, campaign.id));
+
+      return inserted;
     });
+
+    try {
+      // Queue email via worker. contactId adds RFC 8058 List-Unsubscribe
+      // headers, and the body gets a signed unsubscribe link (never the old
+      // literal {{UNSUBSCRIBE_URL}} placeholder); the id lets the worker mark
+      // this row sent/failed.
+      const unsubscribeLink = unsubscribeUrl(contact.id);
+      await addJob('send-email', {
+        to: contact.email,
+        subject: message.subject,
+        body: message.body,
+        html: wrapInEmailTemplate(message.body, unsubscribeLink),
+        tenantId: campaign.tenantId,
+        contactId: unsubscribeLink ? contact.id : undefined,
+        warmingMessageId: recorded?.id,
+      });
+    } catch (queueErr) {
+      if (recorded) {
+        await db.update(leadWarmingMessages)
+          .set({
+            status: 'failed',
+            errorMessage: `Queue unavailable: ${queueErr instanceof Error ? queueErr.message : String(queueErr)}`.slice(0, 500),
+          })
+          .where(eq(leadWarmingMessages.id, recorded.id))
+          .catch((updateErr) => logger.error('[lead-warming] Could not mark message failed', {
+            messageId: recorded.id,
+            error: updateErr instanceof Error ? updateErr.message : String(updateErr),
+          }));
+      }
+      throw queueErr;
+    }
 
     result.messagesQueued++;
   } else if (channel === 'whatsapp' && contact.phone) {
