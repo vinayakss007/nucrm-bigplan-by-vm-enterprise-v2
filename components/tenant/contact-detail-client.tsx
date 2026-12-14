@@ -178,8 +178,8 @@ function QuickAddMeeting({ contactId, onAdded }: {
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
           <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Meeting title..." className={inp} autoFocus />
           <div className="grid grid-cols-2 gap-2">
-            <div><label className="block text-[10px] text-muted-foreground mb-0.5">Start</label><input type="datetime-local" value={form.start_time} onChange={e=>setForm(f=>({...f,start_time:e.target.value}))} required className={inp} /></div>
-            <div><label className="block text-[10px] text-muted-foreground mb-0.5">End</label><input type="datetime-local" value={form.end_time} onChange={e=>setForm(f=>({...f,end_time:e.target.value}))} className={inp} /></div>
+            <div><label htmlFor="cdc-start" className="block text-[10px] text-muted-foreground mb-0.5">Start</label><input id="cdc-start" type="datetime-local" value={form.start_time} onChange={e=>setForm(f=>({...f,start_time:e.target.value}))} required className={inp} /></div>
+            <div><label htmlFor="cdc-end" className="block text-[10px] text-muted-foreground mb-0.5">End</label><input id="cdc-end" type="datetime-local" value={form.end_time} onChange={e=>setForm(f=>({...f,end_time:e.target.value}))} className={inp} /></div>
           </div>
           <input value={form.location} onChange={e=>setForm(f=>({...f,location:e.target.value}))} placeholder="Location (optional)" className={inp} />
           <input value={form.meeting_url} onChange={e=>setForm(f=>({...f,meeting_url:e.target.value}))} placeholder="Meeting URL (Zoom/Meet)" className={inp} />
@@ -460,31 +460,31 @@ export default function ContactDetailClient({
                 ['lead_source','Lead Source'],
               ].map(([f, lbl]) => (
                 <div key={f}>
-                  <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">{lbl}</label>
-                   <input value={String(editForm[f as string] ?? '')} onChange={e => {  setEditForm((prev) => ({ ...prev, [f as string]: e.target.value }))}} className={inp} />
+                  <label htmlFor={`cdc-edit-${f}`} className="block text-[10px] font-medium text-muted-foreground mb-0.5">{lbl}</label>
+                   <input id={`cdc-edit-${f}`} value={String(editForm[f as string] ?? '')} onChange={e => {  setEditForm((prev) => ({ ...prev, [f as string]: e.target.value }))}} className={inp} />
                 </div>
               ))}
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">Tags (comma separated)</label>
-                <input value={editForm.tags || ''} onChange={e => {  setEditForm((prev) => ({ ...prev, tags: e.target.value }))}} className={inp} />
+                <label htmlFor="cdc-tags-comma-separated" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Tags (comma separated)</label>
+                <input id="cdc-tags-comma-separated" value={editForm.tags || ''} onChange={e => {  setEditForm((prev) => ({ ...prev, tags: e.target.value }))}} className={inp} />
               </div>
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">Company</label>
-                <select value={editForm.company_id||''} onChange={e => {  setEditForm((p) => ({...p, company_id: e.target.value||null}))}} className={inp}>
+                <label htmlFor="cdc-company" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Company</label>
+                <select id="cdc-company" value={editForm.company_id||''} onChange={e => {  setEditForm((p) => ({...p, company_id: e.target.value||null}))}} className={inp}>
                   <option value="">No company</option>
                   {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">Assigned To</label>
-                <select value={editForm.assigned_to||''} onChange={e => {  setEditForm((p) => ({...p, assigned_to: e.target.value||null}))}} className={inp}>
+                <label htmlFor="cdc-assigned-to" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Assigned To</label>
+                <select id="cdc-assigned-to" value={editForm.assigned_to||''} onChange={e => {  setEditForm((p) => ({...p, assigned_to: e.target.value||null}))}} className={inp}>
                   <option value="">Unassigned</option>
             {teamMembers.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">Notes</label>
-                <textarea value={editForm.notes||''} onChange={e => {  setEditForm((p) => ({...p, notes: e.target.value}))}} rows={3} className={inp+' resize-none'} />
+                <label htmlFor="cdc-notes" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Notes</label>
+                <textarea id="cdc-notes" value={editForm.notes||''} onChange={e => {  setEditForm((p) => ({...p, notes: e.target.value}))}} rows={3} className={inp+' resize-none'} />
               </div>
               <div className="flex gap-2 pt-1">
                 <button onClick={saveEdit} disabled={savingEdit} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 disabled:opacity-50 transition-colors">
