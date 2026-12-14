@@ -722,4 +722,83 @@ describe('Calendar Sync Service', () => {
       expect(result).toBe('created-ext-id');
     });
   });
+
+  describe('calendar mirroring helpers (#4638)', () => {
+    /** Answer consecutive select chains with the given result sets. */
+    function queueSelects(results: unknown[][]) {
+      let i = 0;
+      mockSelect.mockImplementation(() => ({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockImplementation(async () => results[i++] ?? []),
+          }),
+        }),
+      }));
+    }
+
+    function updateChain() {
+      const where = vi.fn().mockResolvedValue([]);
+      const set = vi.fn().mockReturnValue({ where });
+      mockUpdate.mockReturnValue({ set });
+      return { set, where };
+    }
+
+    const googleIntegration = {
+      id: 'int-1', tenantId: 'tenant-1', type: 'google', isActive: true,
+      config: {
+        accessToken: 'valid-token', refreshToken: 'refresh-token',
+        expiresAt: new Date(Date.now() + 3600000).toISOString(), calendarId: 'primary',
+      },
+    };
+
+    it('finds the connected provider by reusing the integration lookup', async () => {
+      setupDbChain([]);
+      const { getConnectedCalendarProvider } = await import('@/lib/calendar-sync/service');
+      await expect(getConnectedCalendarProvider('tenant-1')).resolves.toBeNull();
+      // Both providers were asked before answering "none".
+      expect(mockSelect).toHaveBeenCalledTimes(2);
+    });
+
+    it('pushes a meeting to the connected provider', async () => {
+      const meeting = {
+        id: 'meeting-1', tenantId: 'tenant-1', title: 'Client Call',
+        description: null, startTime: new Date('2026-01-20T14:00:00Z'),
+        endTime: new Date('2026-01-20T15:00:00Z'), location: null,
+        meetingUrl: null, externalId: null,
+      };
+      // 1: provider lookup, 2: push's own integration read, 3: the meeting.
+      queueSelects([[googleIntegration], [googleIntegration], [meeting]]);
+      mockGoogleProvider.createEvent.mockResolvedValue('ext-1');
+      const { set } = updateChain();
+
+      const { syncMeetingToCalendar } = await import('@/lib/calendar-sync/service');
+      await expect(syncMeetingToCalendar('tenant-1', 'meeting-1')).resolves.toBe(true);
+
+      expect(mockGoogleProvider.createEvent).toHaveBeenCalled();
+      expect(set).toHaveBeenCalledWith(expect.objectContaining({ externalId: 'ext-1', syncProvider: 'google' }));
+    });
+
+    it('deletes the external event and clears the sync columns', async () => {
+      const outlookIntegration = { ...googleIntegration, type: 'outlook' };
+      queueSelects([[{ externalId: 'ext-9', syncProvider: 'outlook' }], [outlookIntegration]]);
+      mockOutlookProvider.deleteEvent.mockResolvedValue(undefined);
+      const { set } = updateChain();
+
+      const { removeMeetingFromCalendar } = await import('@/lib/calendar-sync/service');
+      await expect(removeMeetingFromCalendar('tenant-1', 'meeting-9')).resolves.toBe(true);
+
+      expect(mockOutlookProvider.deleteEvent).toHaveBeenCalledWith('valid-token', 'ext-9');
+      expect(set).toHaveBeenCalledWith(expect.objectContaining({ externalId: null, syncProvider: null }));
+    });
+
+    it('does nothing for a meeting that was never pushed', async () => {
+      queueSelects([[{ externalId: null, syncProvider: null }]]);
+
+      const { removeMeetingFromCalendar } = await import('@/lib/calendar-sync/service');
+      await expect(removeMeetingFromCalendar('tenant-1', 'meeting-9')).resolves.toBe(false);
+
+      expect(mockGoogleProvider.deleteEvent).not.toHaveBeenCalled();
+      expect(mockOutlookProvider.deleteEvent).not.toHaveBeenCalled();
+    });
+  });
 });
