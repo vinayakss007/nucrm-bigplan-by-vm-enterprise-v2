@@ -19,6 +19,7 @@
  */
 
 import { db } from '@/drizzle/db';
+import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { contacts, companies } from '@/drizzle/schema';
 import {
   leadWarmingEvents,
@@ -384,16 +385,17 @@ async function sendWarmingMessage(
       });
     } catch (queueErr) {
       if (recorded) {
-        await db.update(leadWarmingMessages)
-          .set({
-            status: 'failed',
-            errorMessage: `Queue unavailable: ${queueErr instanceof Error ? queueErr.message : String(queueErr)}`.slice(0, 500),
-          })
-          .where(eq(leadWarmingMessages.id, recorded.id))
-          .catch((updateErr) => logger.error('[lead-warming] Could not mark message failed', {
-            messageId: recorded.id,
-            error: updateErr instanceof Error ? updateErr.message : String(updateErr),
-          }));
+        await withTenantContext(campaign.tenantId, NO_USER_SENTINEL, (tx) =>
+          tx.update(leadWarmingMessages)
+            .set({
+              status: 'failed',
+              errorMessage: `Queue unavailable: ${queueErr instanceof Error ? queueErr.message : String(queueErr)}`.slice(0, 500),
+            })
+            .where(eq(leadWarmingMessages.id, recorded.id))
+        ).catch((updateErr) => logger.error('[lead-warming] Could not mark message failed', {
+          messageId: recorded.id,
+          error: updateErr instanceof Error ? updateErr.message : String(updateErr),
+        }));
       }
       throw queueErr;
     }

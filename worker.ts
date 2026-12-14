@@ -158,7 +158,7 @@ const emailWorker = new Worker(
       logger.error(`[Email Worker] Failed to send email to ${maskedEmail}:`, { error: errorText(error) });
       // Last attempt only: mark the warming row failed so it does not sit in
       // 'queued' forever. Earlier attempts stay queued for the BullMQ retry.
-      const maxAttempts = job.opts.attempts ?? 1;
+      const maxAttempts = job.opts?.attempts ?? 1;
       if (warmingMessageId && tenantId && job.attemptsMade + 1 >= maxAttempts) {
         try {
           await withTenantContext(tenantId, NO_USER_SENTINEL, (tx) =>
