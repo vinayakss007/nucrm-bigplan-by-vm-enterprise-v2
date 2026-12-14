@@ -134,3 +134,22 @@ describe('deals CSV export — honors field_permissions (#2614)', () => {
     expect(csv).toBeDefined();
   });
 });
+
+describe('#2614 follow-up: a camelCase alias of a restricted field', () => {
+  it('is cleared exactly like its snake_case twin', async () => {
+    const { stripRowForRead } = await import('@/lib/rbac/enforce');
+    const restricted = stripRowForRead(
+      'deals',
+      new Map([['stage_id', 'none'], ['amount', 'none']]) as never,
+      {
+        title: 'Alpha',
+        stage_id: 's1', stage: 'Won', stage_name: 'Won', stageName: 'Won', stageId: 's1',
+        amount: 1, value: 1,
+      },
+    );
+    expect(restricted.title).toBe('Alpha');
+    for (const key of ['stage_id', 'stage', 'stage_name', 'stageName', 'stageId', 'amount', 'value']) {
+      expect(restricted[key], key).toBeUndefined();
+    }
+  });
+});

@@ -139,4 +139,30 @@ describe('SubQ provider', () => {
     await chatFn(request({ temperature: 0.2 }));
     expect(sentBody()).toMatchObject({ temperature: 0.2 });
   });
+
+  // #4702: reasoning can consume the whole budget before any content exists.
+  // Returning '' reported that as success and callers stored an empty answer.
+  it('fails instead of returning empty text when the budget was exhausted by reasoning', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: null }, finish_reason: 'length' }],
+        usage: { prompt_tokens: 50, completion_tokens: 256 },
+        model: 'subq-savant-1.4',
+      }),
+    });
+    await expect(chatFn(request({ max_tokens: 256 }))).rejects.toMatchObject({ code: 'all_providers_failed' });
+  });
+
+  it('keeps returning partial text when a truncated answer did produce content', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: 'Hello! I am' }, finish_reason: 'length' }],
+        usage: { prompt_tokens: 50, completion_tokens: 10 },
+        model: 'subq-savant-1.4',
+      }),
+    });
+    await expect(chatFn(request({ max_tokens: 10 }))).resolves.toMatchObject({ text: 'Hello! I am' });
+  });
 });

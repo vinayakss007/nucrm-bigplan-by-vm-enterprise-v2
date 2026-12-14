@@ -15,7 +15,7 @@ import {
   FileText, ShoppingCart, FileSignature, RefreshCw, DollarSign,
 } from 'lucide-react';
 import { loadPanelList } from './contact-detail-panel-loader';
-import { cn, formatCurrency, formatDateTimeShort, formatDate, formatRelativeTime, localInputToIso } from '@/lib/utils';
+import { cn, formatCurrency, formatDateTimeShort, formatDate, formatRelativeTime, localInputToIso, goBackOr } from '@/lib/utils';
 import { getScoreTier, getScoreTierConfig } from '@/lib/scoring';
 import ContactTimeline from '@/components/tenant/contact-timeline';
 import { CallLogger, CallLogList } from '@/components/tenant/call-logger';
@@ -359,7 +359,7 @@ export default function ContactDetailClient({
     <div className="max-w-7xl space-y-0 animate-fade-in">
       {/* ── Header ── */}
       <div className="flex items-center gap-4 mb-5">
-        <button onClick={() => window.history.back()} aria-label="Go back" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+        <button onClick={() => goBackOr('/tenant/contacts')} aria-label="Go back" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-500 flex items-center justify-center text-white text-lg font-bold shrink-0">

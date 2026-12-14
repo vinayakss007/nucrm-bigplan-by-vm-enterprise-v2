@@ -22,6 +22,15 @@ describe('contract-shape detection (#3773)', () => {
     expect([...keys].sort()).toEqual(['data', 'meta', 'total']);
   });
 
+  it('counts shorthand properties as declared keys, but not bare values (#4513)', () => {
+    const src = `NextResponse.json({ data: backups, backups }); NextResponse.json({ schedules });`;
+    const keys = responseKeys(src);
+    // `backups` is declared by shorthand AND is the value of data; the value
+    // position alone would not count, but the shorthand does. `data` is a key.
+    expect([...keys].sort()).toEqual(['backups', 'data', 'schedules']);
+    expect(responseKeys('NextResponse.json({ data: someVar })').has('someVar')).toBe(false);
+  });
+
   it('resolves API URLs to route files, including dynamic segments', () => {
     expect(routeForUrl('/api/tenant/contacts?limit=20', ROUTES)).toBe('app/api/tenant/contacts/route.ts');
     expect(routeForUrl('/api/tenant/tickets/tkt-1', ROUTES)).toBe('app/api/tenant/tickets/[id]/route.ts');
@@ -43,6 +52,12 @@ describe('contract-shape detection (#3773)', () => {
       const other = useApiQuery(['a', 'b', 'c'], '/api/tenant/tickets');
     `;
     expect([...apiUrls(src)].sort()).toEqual(['/api/tenant/me', '/api/tenant/tickets']);
+  });
+
+  it('does not read a property across a line break (#4513)', () => {
+    // `data.` at end of line followed by `const` is two statements, not data.const
+    expect([...readKeys('data\n  const tenant = 1;', new Set(['data']))]).toEqual([]);
+    expect([...readKeys('data?.contacts', new Set(['data']))]).toEqual(['contacts']);
   });
 
   it('reads only property accesses on the query result variables', () => {

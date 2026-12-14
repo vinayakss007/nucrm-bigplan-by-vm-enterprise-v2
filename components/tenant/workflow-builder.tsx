@@ -526,6 +526,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
           <input
             value={workflowName}
             onChange={e => setWorkflowName(e.target.value)}
+            aria-label="Workflow name"
             className="text-lg font-bold bg-transparent focus:outline-none focus:ring-2 focus:ring-violet-500 rounded px-2 py-1"
             placeholder="Workflow name"
           />

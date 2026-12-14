@@ -24,7 +24,7 @@ interface ActivityItem {
 }
 
 // API responses vary ({data} | {activities} | []); normalize.
-interface ActivitiesResponse { data?: ActivityItem[]; activities?: ActivityItem[] }
+interface ActivitiesResponse { data?: ActivityItem[] }
 
 export default function ActivitiesPage() {
   const [offset, setOffset] = useState(0);
@@ -45,7 +45,7 @@ export default function ActivitiesPage() {
   );
   const activities: ActivityItem[] = Array.isArray(data)
     ? data
-    : data?.data ?? data?.activities ?? [];
+    : data?.data ?? [];
 
   // #2872: `error` alone could not tell "this read never answered" from "this read
   // answered and then refused", and TanStack Query keeps `data` through the second —

@@ -36,7 +36,7 @@ interface ContactOption { id: string; first_name?: string | null; last_name?: st
 interface DealOption { id: string; title?: string | null }
 
 // API list responses vary across endpoints ({data} | {meetings} | []); normalize.
-interface MeetingsResponse { data?: Meeting[]; meetings?: Meeting[] }
+interface MeetingsResponse { data?: Meeting[] }
 
 const MEETINGS_KEY = ['tenant', 'meetings'] as const;
 
@@ -59,7 +59,7 @@ export default function MeetingsPage() {
     MEETINGS_KEY,
     '/api/tenant/meetings',
   );
-  const meetings: Meeting[] = Array.isArray(data) ? data : data?.data ?? data?.meetings ?? [];
+  const meetings: Meeting[] = Array.isArray(data) ? data : data?.data ?? [];
 
   // Picker data: linking by UUID was the only option before (#4639).
   const contactsQuery = useApiQuery<{ data?: ContactOption[] }>(

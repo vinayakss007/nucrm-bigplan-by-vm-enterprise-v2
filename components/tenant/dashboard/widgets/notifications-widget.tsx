@@ -75,7 +75,7 @@ export default function NotificationsWidget({ data }: WidgetProps) {
                   {notif.body && (
                     <p className="text-xs text-muted-foreground truncate mt-0.5">{notif.body}</p>
                   )}
-                  <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     {formatRelativeTime(notif.createdAt)}
                   </p>
                 </div>
