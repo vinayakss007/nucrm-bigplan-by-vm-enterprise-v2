@@ -23,7 +23,7 @@ const ROOT = join(import.meta.dirname!, '../../..');
 const ALLOWED_ACTIONS = new Set([
   'draft', 'lead_scoring', 'predict_deal', 'enrich_contact', 'suggest_followup',
   'summarize', 'insights', 'email_draft', 'auto_followup', 'score_lead',
-  'sentiment_analysis',
+  'sentiment_analysis', 'search_parse',
 ]);
 
 function* walk(dir: string): Generator<string> {

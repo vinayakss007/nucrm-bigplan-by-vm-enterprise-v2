@@ -4,7 +4,7 @@
     "",
     "drizzle/migrations/0050_data_validation_checks.sql pinned text vocabularies as",
     "CHECK constraints. Code kept growing and the constraints did not, so writes",
-    "started failing with 23514 — SILENTLY where the caller swallows the error",
+    "started failing with 23514 \u2014 SILENTLY where the caller swallows the error",
     "(createNotification returns false, logActivity caught to console.warn) and",
     "LOUDLY where a route propagates it. Three live examples this file now covers:",
     "chk_notifications_type (4 allowed vs 20 written: the notifications table held",
@@ -12,11 +12,11 @@
     "chk_ai_activity_action (6 allowed vs 5 more written: ai_activity also held zero",
     "rows), and chk_announcements_type (a user-visible 500).",
     "",
-    "required — every value must exist in the DB CHECK. A missing value is the bug:",
+    "required \u2014 every value must exist in the DB CHECK. A missing value is the bug:",
     "  the write is rejected, and 3 of 4 call sites so far swallowed it.",
-    "legacy   — the DB allows it and no current writer produces it. Rows may already",
+    "legacy   \u2014 the DB allows it and no current writer produces it. Rows may already",
     "  carry it, so it must never be removed from the constraint without a data check.",
-    "declaredIn — files that must literally contain each required value, so this",
+    "declaredIn \u2014 files that must literally contain each required value, so this",
     "  registry cannot drift from the code it claims to describe.",
     "",
     "Anything the DB allows that appears in neither list is reported as a warning,",
@@ -29,7 +29,9 @@
       "table": "notifications",
       "column": "type",
       "migration": "0101_notifications_type_allows_app_vocabulary",
-      "declaredIn": ["lib/notifications.ts"],
+      "declaredIn": [
+        "lib/notifications.ts"
+      ],
       "required": [
         "info",
         "task_assigned",
@@ -59,7 +61,7 @@
       "constraint": "chk_ai_activity_action",
       "table": "ai_activity",
       "column": "action",
-      "migration": "0102_ai_activity_action_allows_app_vocabulary",
+      "migration": "0155_ai_activity_action_search_parse",
       "declaredIn": [],
       "required": [
         "draft",
@@ -70,19 +72,44 @@
         "email_draft",
         "auto_followup",
         "score_lead",
-        "sentiment_analysis"
+        "sentiment_analysis",
+        "search_parse"
       ],
-      "legacy": ["enrich_contact", "summarize"],
+      "legacy": [
+        "enrich_contact",
+        "summarize"
+      ],
       "writers": {
-        "draft": ["app/api/tenant/ai/route.ts"],
-        "lead_scoring": ["app/api/tenant/ai/route.ts"],
-        "predict_deal": ["app/api/tenant/ai/route.ts"],
-        "suggest_followup": ["app/api/tenant/ai/route.ts"],
-        "insights": ["app/api/tenant/ai/insights/route.ts"],
-        "email_draft": ["app/api/tenant/ai/email-draft/route.ts"],
-        "auto_followup": ["lib/ai/auto-followup.ts"],
-        "score_lead": ["lib/ai/scoring.ts"],
-        "sentiment_analysis": ["lib/ai/sentiment.ts"]
+        "draft": [
+          "app/api/tenant/ai/route.ts"
+        ],
+        "lead_scoring": [
+          "app/api/tenant/ai/route.ts"
+        ],
+        "predict_deal": [
+          "app/api/tenant/ai/route.ts"
+        ],
+        "suggest_followup": [
+          "app/api/tenant/ai/route.ts"
+        ],
+        "insights": [
+          "app/api/tenant/ai/insights/route.ts"
+        ],
+        "email_draft": [
+          "app/api/tenant/ai/email-draft/route.ts"
+        ],
+        "auto_followup": [
+          "lib/ai/auto-followup.ts"
+        ],
+        "score_lead": [
+          "lib/ai/scoring.ts"
+        ],
+        "sentiment_analysis": [
+          "lib/ai/sentiment.ts"
+        ],
+        "search_parse": [
+          "app/api/tenant/search/ai/route.ts"
+        ]
       }
     },
     {
@@ -92,18 +119,33 @@
       "column": "type",
       "migration": "0103_scheduled_reports_type_allows_exported_entities",
       "declaredIn": [],
-      "required": ["deals", "tasks", "companies"],
-      "legacy": ["pipeline", "revenue", "contacts", "performance"],
+      "required": [
+        "deals",
+        "tasks",
+        "companies"
+      ],
+      "legacy": [
+        "pipeline",
+        "revenue",
+        "contacts",
+        "performance"
+      ],
       "writers": {
-        "deals": ["app/api/cron/scheduled-report-delivery/route.ts"],
-        "tasks": ["app/api/cron/scheduled-report-delivery/route.ts"],
-        "companies": ["app/api/cron/scheduled-report-delivery/route.ts"]
+        "deals": [
+          "app/api/cron/scheduled-report-delivery/route.ts"
+        ],
+        "tasks": [
+          "app/api/cron/scheduled-report-delivery/route.ts"
+        ],
+        "companies": [
+          "app/api/cron/scheduled-report-delivery/route.ts"
+        ]
       },
       "note": [
         "'leads' and 'summary' are deliberately NOT added. They are accepted by the",
         "free-text create route (app/api/tenant/reports/scheduled/route.ts validates",
         "type as z.string().max(50)) and exportEntityFor() silently maps them onto the",
-        "contacts export — so a 'leads' report emails a contacts CSV. Adding them would",
+        "contacts export \u2014 so a 'leads' report emails a contacts CSV. Adding them would",
         "bless that. The default branch now throws instead; whether to support them",
         "properly is a separate decision."
       ]
@@ -125,16 +167,34 @@
         "openai",
         "sendgrid"
       ],
-      "legacy": ["zoom"],
+      "legacy": [
+        "zoom"
+      ],
       "writers": {
-        "google": ["lib/calendar-sync/google.ts"],
-        "outlook": ["lib/calendar-sync/outlook.ts"],
-        "slack": ["lib/integrations/providers/slack.ts"],
-        "webhook": ["app/api/tenant/webhooks/route.ts"],
-        "sms": ["lib/automation/engine.ts"],
-        "mailgun": ["lib/integrations/providers/mailgun.ts"],
-        "openai": ["lib/integrations/providers/openai.ts"],
-        "sendgrid": ["lib/integrations/providers/sendgrid.ts"]
+        "google": [
+          "lib/calendar-sync/google.ts"
+        ],
+        "outlook": [
+          "lib/calendar-sync/outlook.ts"
+        ],
+        "slack": [
+          "lib/integrations/providers/slack.ts"
+        ],
+        "webhook": [
+          "app/api/tenant/webhooks/route.ts"
+        ],
+        "sms": [
+          "lib/automation/engine.ts"
+        ],
+        "mailgun": [
+          "lib/integrations/providers/mailgun.ts"
+        ],
+        "openai": [
+          "lib/integrations/providers/openai.ts"
+        ],
+        "sendgrid": [
+          "lib/integrations/providers/sendgrid.ts"
+        ]
       }
     },
     {
@@ -143,11 +203,23 @@
       "table": "sequence_enrollments",
       "column": "status",
       "migration": "0120_sequence_enrollments_cancelled_status",
-      "declaredIn": ["drizzle/schema/marketing.ts"],
-      "required": ["active", "completed", "cancelled"],
-      "legacy": ["paused", "unsubscribed", "error"],
+      "declaredIn": [
+        "drizzle/schema/marketing.ts"
+      ],
+      "required": [
+        "active",
+        "completed",
+        "cancelled"
+      ],
+      "legacy": [
+        "paused",
+        "unsubscribed",
+        "error"
+      ],
       "writers": {
-        "active": ["app/api/tenant/contacts/[id]/enroll/route.ts"],
+        "active": [
+          "app/api/tenant/contacts/[id]/enroll/route.ts"
+        ],
         "completed": [
           "lib/cron/sequence-steps.ts",
           "app/api/cron/process-sequences/route.ts"
@@ -162,7 +234,7 @@
         "0050 froze this as ('active','completed','paused','unsubscribed','error') and",
         "the app has always written a sixth value. 'cancelled' is what one-click",
         "unsubscribe, hard-bounce DNC, soft-bounce escalation and the un-enroll button",
-        "all set, so every one of those four paths threw 23514 — and because three of",
+        "all set, so every one of those four paths threw 23514 \u2014 and because three of",
         "them run inside db.transaction, the contacts.do_not_contact write in the same",
         "transaction rolled back with it: the CRM kept mailing people who opted out.",
         "#2392 moved the un-enroll route's write (and added the contact/sequence",
@@ -180,22 +252,34 @@
       "column": "step_type",
       "migration": null,
       "declaredIn": [],
-      "required": ["email", "task", "delay"],
-      "legacy": ["whatsapp"],
+      "required": [
+        "email",
+        "task",
+        "delay"
+      ],
+      "legacy": [
+        "whatsapp"
+      ],
       "writers": {
-        "email": ["lib/api/schemas/automation.ts"],
-        "task": ["lib/api/schemas/automation.ts"],
-        "delay": ["lib/api/schemas/automation.ts"]
+        "email": [
+          "lib/api/schemas/automation.ts"
+        ],
+        "task": [
+          "lib/api/schemas/automation.ts"
+        ],
+        "delay": [
+          "lib/api/schemas/automation.ts"
+        ]
       },
       "note": [
-        "No migration: the DB was always right. The bug was in code — the zod schema",
+        "No migration: the DB was always right. The bug was in code \u2014 the zod schema",
         "and the builder offered 'wait', which the constraint never allowed, so every",
         "sequence with a wait step failed on insert. Fixed in lib/api/schemas.ts,",
         "lib/api/schemas/automation.ts and components/tenant/sequence-builder.tsx.",
         "#2819 then removed the schemas.ts copy, so automation.ts is the one place",
         "the vocabulary is declared and lib/api/schemas.ts is not a citable writer.",
         "'call' and 'ab_test' are still offered by the builder UI and still rejected",
-        "by zod — reported, not fixed."
+        "by zod \u2014 reported, not fixed."
       ]
     },
     {
@@ -204,8 +288,15 @@
       "table": "announcements",
       "column": "type",
       "migration": null,
-      "declaredIn": ["lib/api/schemas/superadmin.ts"],
-      "required": ["info", "warning", "update", "feature"],
+      "declaredIn": [
+        "lib/api/schemas/superadmin.ts"
+      ],
+      "required": [
+        "info",
+        "warning",
+        "update",
+        "feature"
+      ],
       "legacy": [],
       "writers": {},
       "note": [
@@ -220,20 +311,34 @@
       "column": "status",
       "migration": "0106_sequence_step_logs_allows_sending",
       "declaredIn": [],
-      "required": ["pending", "sending", "sent", "skipped", "failed"],
-      "legacy": ["cancelled"],
+      "required": [
+        "pending",
+        "sending",
+        "sent",
+        "skipped",
+        "failed"
+      ],
+      "legacy": [
+        "cancelled"
+      ],
       "writers": {
         "pending": [
           "app/api/cron/process-sequences/route.ts",
           "lib/cron/sequence-steps.ts"
         ],
-        "sending": ["app/api/cron/process-sequences/route.ts"],
+        "sending": [
+          "app/api/cron/process-sequences/route.ts"
+        ],
         "sent": [
           "app/api/cron/process-sequences/route.ts",
           "lib/cron/sequence-steps.ts"
         ],
-        "skipped": ["app/api/cron/process-sequences/route.ts"],
-        "failed": ["lib/cron/sequence-steps.ts"]
+        "skipped": [
+          "app/api/cron/process-sequences/route.ts"
+        ],
+        "failed": [
+          "lib/cron/sequence-steps.ts"
+        ]
       },
       "note": [
         "'sending' is the durable claim of the #2223 outbox flow in the",
@@ -249,7 +354,9 @@
       "table": "invoices",
       "column": "status",
       "migration": "0112_invoice_status_vocab",
-      "declaredIn": ["lib/api/schemas/billing.ts"],
+      "declaredIn": [
+        "lib/api/schemas/billing.ts"
+      ],
       "required": [
         "draft",
         "sent",
@@ -267,22 +374,35 @@
           "app/api/tenant/invoices/route.ts",
           "lib/billing/payments.ts"
         ],
-        "sent": ["lib/billing/payments.ts"],
-        "paid": ["lib/billing/payments.ts"],
-        "overdue": ["app/api/tenant/dashboard/widgets/invoices/route.ts"],
-        "cancelled": ["app/api/tenant/invoices/[id]/route.ts"],
-        "partially_paid": ["lib/billing/payments.ts"],
-        "void": ["lib/billing/payments.ts", "app/api/webhooks/payu/route.ts"]
+        "sent": [
+          "lib/billing/payments.ts"
+        ],
+        "paid": [
+          "lib/billing/payments.ts"
+        ],
+        "overdue": [
+          "app/api/tenant/dashboard/widgets/invoices/route.ts"
+        ],
+        "cancelled": [
+          "app/api/tenant/invoices/[id]/route.ts"
+        ],
+        "partially_paid": [
+          "lib/billing/payments.ts"
+        ],
+        "void": [
+          "lib/billing/payments.ts",
+          "app/api/webhooks/payu/route.ts"
+        ]
       },
       "note": [
-        "#2258: required is exactly INVOICE_STATUSES (declaredIn) — the DB must",
+        "#2258: required is exactly INVOICE_STATUSES (declaredIn) \u2014 the DB must",
         "accept every value the API accepts, and the API must accept every value",
         "the DB stores. 'void' was a real product state blocked by the CHECK",
         "(payments + PayU webhook both refuse to pay a void invoice); migration",
         "0112 widened the constraint. 'written_off'/'pending' were DB-legal but",
         "absent from zod, so existing rows were unaddressable via the API; they",
         "were added to INVOICE_STATUSES instead of removed from the DB. ",
-        "'refunded' — the other zod-only value — was NOT blessed: no code ever",
+        "'refunded' \u2014 the other zod-only value \u2014 was NOT blessed: no code ever",
         "wrote or read invoice status 'refunded' (refunds are ledger entries that",
         "preserve the invoice status, lib/billing/payments.ts:58-59), it read as",
         "a copy-paste from the orders vocabulary, and no row could already carry",
@@ -300,7 +420,12 @@
         "lib/api/schemas/automation.ts",
         "lib/automation/workflow-trigger.ts"
       ],
-      "required": ["manual", "schedule", "event", "webhook"],
+      "required": [
+        "manual",
+        "schedule",
+        "event",
+        "webhook"
+      ],
       "legacy": [],
       "writers": {},
       "note": [
@@ -314,7 +439,7 @@
         "DECIDED (#2806, owner picked option (a)): trigger_type is the kind and",
         "the event name lives in trigger_config as { entity, event }. The builder",
         "(components/tenant/workflow-builder.tsx) picks kind + event from",
-        "lib/automation/workflow-trigger.ts — the nine dotted values it used to",
+        "lib/automation/workflow-trigger.ts \u2014 the nine dotted values it used to",
         "post as trigger_type are now trigger_config.event, so saving a workflow",
         "from the UI reaches the insert. PATCH /api/tenant/workflows/[id] maps",
         "trigger_type through the same set. This entry, the enum, the shared",
