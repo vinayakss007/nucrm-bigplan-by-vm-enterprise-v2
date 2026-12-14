@@ -12,6 +12,22 @@ import { contacts } from '@/drizzle/schema';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { enforceFieldRead } from '@/lib/rbac/enforce';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { uuidIdSchema } from '@/lib/validation/uuid';
+import { z } from 'zod';
+
+/** The bulk action posts the selected contact ids (#4636). */
+const bulkExportSchema = z.object({
+  ids: z.array(uuidIdSchema).min(1, 'ids is required').max(1000, 'Export at most 1000 contacts at a time'),
+});
+
+const csvResponse = (csv: string) => new NextResponse(csv, {
+  status: 200,
+  headers: {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="contacts_${new Date().toISOString().split('T')[0]}.csv"`,
+  },
+});
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -39,13 +55,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       project: (data) => enforceFieldRead(ctx, 'contacts', data),
     });
 
-    return new NextResponse(csv, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="contacts_${new Date().toISOString().split('T')[0]}.csv"`,
-      },
-    });
+    return csvResponse(csv);
  
  
   } catch (err) {
@@ -56,6 +66,40 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: err.message }, { status: 413 });
     }
     await logError({ error: err, context: 'tenant/contacts export GET', requestMethod: 'GET' });
+    return apiError(err);
+  }
+});
+
+/**
+ * POST /api/tenant/contacts/export
+ * Export an explicit selection of contacts (the bulk action in the list UI).
+ * Same permission, owner scope and field-read projection as GET.
+ */
+export const POST = withApiRoute(async (request: NextRequest) => {
+  try {
+    const ctx = await requireAuth(request);
+    if (ctx instanceof NextResponse) return ctx;
+    const deny = requirePerm(ctx, 'contacts.export' as string);
+    if (deny) return deny;
+
+    const parsed = validateBody(bulkExportSchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+
+    const csv = await generateExportData({
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      entityType: 'contacts',
+      ids: parsed.data.ids,
+      scope: ownerScope(ctx, 'contacts.view_all', contacts),
+      project: (data) => enforceFieldRead(ctx, 'contacts', data),
+    });
+
+    return csvResponse(csv);
+  } catch (err) {
+    if (err instanceof ExportLimitError) {
+      return NextResponse.json({ error: err.message }, { status: 413 });
+    }
+    await logError({ error: err, context: 'tenant/contacts export POST', requestMethod: 'POST' });
     return apiError(err);
   }
 });
