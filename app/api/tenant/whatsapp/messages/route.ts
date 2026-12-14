@@ -5,7 +5,8 @@
  */
 /**
  * GET /api/tenant/whatsapp/messages?contact_id=xxx
- * List WhatsApp messages for a specific contact
+ * GET /api/tenant/whatsapp/messages?conversation_id=xxx
+ * List WhatsApp messages for a specific contact or one inbox conversation.
  */
 import { apiError } from '@/lib/api-error';
 import { NextRequest, NextResponse } from 'next/server';
@@ -23,10 +24,11 @@ export const GET = withApiRoute(async (req: NextRequest) => {
 
     const { searchParams } = new URL(req.url);
     const contactId = searchParams.get('contact_id');
+    const conversationId = searchParams.get('conversation_id');
     const { limit } = parseLimitOffset(searchParams, { defaultLimit: 100, maxLimit: 200 });
 
-    if (!contactId) {
-      return NextResponse.json({ error: 'contact_id is required' }, { status: 400 });
+    if (!contactId && !conversationId) {
+      return NextResponse.json({ error: 'contact_id or conversation_id is required' }, { status: 400 });
     }
 
     // Join with conversations to filter by contact_id
@@ -47,8 +49,10 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     .from(whatsappMessages)
     .innerJoin(whatsappConversations, eq(whatsappMessages.conversationId, whatsappConversations.id))
     .where(and(
-      eq(whatsappConversations.contactId, contactId),
-      eq(whatsappMessages.tenantId, ctx.tenantId)
+      eq(whatsappMessages.tenantId, ctx.tenantId),
+      conversationId
+        ? eq(whatsappMessages.conversationId, conversationId)
+        : eq(whatsappConversations.contactId, contactId!),
     ))
     .orderBy(asc(whatsappMessages.createdAt))
     .limit(limit);
