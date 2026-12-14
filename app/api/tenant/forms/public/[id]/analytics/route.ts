@@ -10,7 +10,8 @@ import { isEntityId } from '@/lib/id';
 import { withFormLookupContext } from '@/lib/db/form-capture-context';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { z } from 'zod';
 import { logError } from '@/lib/errors-server';
 import { apiFail, apiOk } from '@/lib/api/api-envelope';
 
@@ -41,18 +42,15 @@ export const POST = async (req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     }
 
-    let body: { type?: unknown };
+    let raw: unknown;
     try {
-      body = await readJsonBody(req);
+      raw = await readJsonBody(req);
     } catch {
       return NextResponse.json(apiFail('VALIDATION_INVALID_JSON', 'Invalid JSON in request body'), { status: 400 });
     }
-    if (body?.type !== 'view' && body?.type !== 'submit') {
-      return NextResponse.json(
-        apiFail('VALIDATION_FAILED', "type must be 'view' or 'submit'"),
-        { status: 400 },
-      );
-    }
+    const validated = validateBody(z.object({ type: z.enum(['view', 'submit']) }), raw);
+    if (validated instanceof NextResponse) return validated;
+    const { type } = validated.data;
 
     const [form] = await withFormLookupContext(id, tx => tx
       .select({
@@ -79,7 +77,7 @@ export const POST = async (req: NextRequest, { params }: { params: Promise<{ id:
     }
 
     let counted = false;
-    if (body.type === 'view') {
+    if (type === 'view') {
       await withTenantContext(form.tenantId, NO_USER_SENTINEL, tx => tx
         .update(forms)
         .set({ viewsCount: sql`${forms.viewsCount} + 1` })

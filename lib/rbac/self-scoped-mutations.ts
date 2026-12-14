@@ -23,6 +23,9 @@ export const SELF_SCOPED_MUTATIONS: ReadonlySet<string> = new Set([
   'dashboard/layout',
   'field-sales/checkin',
   'field-sales/checkout',
+  // #4598: anonymous embed analytics — no session to gate; the form resolves
+  // through the SELECT-only lookup context and the write is tenant-scoped.
+  'forms/public/[id]/analytics',
   'notification-prefs',
   'notifications',
   'notifications/matrix',
