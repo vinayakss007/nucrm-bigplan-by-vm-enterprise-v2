@@ -14,7 +14,7 @@ import {
   ArrowLeft, Activity, FileText, MessageSquare, BarChart3, Award,
   Copy, ExternalLink, Plus
 } from 'lucide-react';
-import { cn, formatDate, formatCurrency, apiFetch } from '@/lib/utils';
+import { cn, formatDate, formatCurrency, apiFetch, goBackOr } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/sanitize';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
 import { Button } from '@/components/ui/button';
@@ -265,7 +265,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
       {/* Header */}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-4">
-          <Button variant="outline" size="sm" onClick={() => router.back()}>
+          <Button variant="outline" size="sm" onClick={() => goBackOr('/tenant/leads')}>
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back
           </Button>
