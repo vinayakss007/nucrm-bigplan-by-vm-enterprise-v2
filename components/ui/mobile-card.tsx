@@ -35,9 +35,17 @@ interface MobileCardProps {
 export function MobileCard({ title, subtitle, avatar, badge, fields, actions, onClick, className }: MobileCardProps) {
   return (
     <div
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      } : undefined}
       className={cn(
         'bg-card border border-border rounded-xl p-4 active:bg-accent/50 transition-colors',
-        onClick && 'cursor-pointer',
+        onClick && 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500',
         className
       )}
       onClick={onClick}

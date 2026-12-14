@@ -253,7 +253,7 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="min-h-11 min-w-11 p-0">
+              <Button variant="ghost" aria-label={`Actions for ${deal.title}`} className="min-h-11 min-w-11 p-0">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

@@ -243,7 +243,7 @@ export default function TicketDetailPage() {
               </button>
             );
           })}
-          <button onClick={deleteTicket} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600 transition-colors">
+          <button onClick={deleteTicket} aria-label="Delete ticket" className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600 transition-colors">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
