@@ -433,6 +433,7 @@
         "app/api/tenant/webhooks/logs/route.ts",
         "app/api/tenant/webhooks/retry/route.ts",
         "app/api/tenant/webhooks/route.ts",
+        "app/api/tenant/whatsapp/conversations/route.ts",
         "app/api/tenant/whatsapp/messages/route.ts",
         "app/api/tenant/whatsapp/send/route.ts",
         "app/api/tenant/whatsapp/templates/route.ts",

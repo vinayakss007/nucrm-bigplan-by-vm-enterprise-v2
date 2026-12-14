@@ -8,7 +8,7 @@ import {
   BarChart3, Calendar, FileBarChart,
   UserCheck, Trash2, Zap, Book,
   LifeBuoy, FileText, ShoppingCart, FileSignature, RefreshCw, Library,
-  Database, Upload, Workflow, Mail, MessageSquare,
+  Database, Upload, Workflow, Mail, MessageSquare, MessageCircle,
   Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -84,6 +84,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href:'/tenant/tickets', label:'Helpdesk',  icon:LifeBuoy,        keywords:'support tickets cases', module:'service-helpdesk' },
       { href:'/tenant/kb',      label:'Knowledge', icon:Library,         keywords:'docs articles', module:'service-helpdesk' },
       { href:'/tenant/chat',    label:'Live Chat', icon:MessageSquare,   keywords:'inbox messaging', module:'service-helpdesk' },
+      { href:'/tenant/whatsapp', label:'WhatsApp', icon:MessageCircle,  keywords:'whatsapp inbox messages conversations' },
       { href:'/tenant/sms',     label:'SMS',       icon:MessageSquare,   keywords:'text messages', module:'service-helpdesk' },
     ],
   },
