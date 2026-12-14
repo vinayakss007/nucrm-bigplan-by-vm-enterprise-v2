@@ -91,14 +91,22 @@ export default function BillingPage() {
   const plansStale = Boolean(plansError) && Boolean(plansData);
   const plansReason = plansError?.message || 'no response from the server';
 
-  // Not data fetching — the ?upgraded query-param success toast (kept as-is).
+  // Not data fetching — the ?upgraded query param only means the browser came
+  // back from checkout; it is not proof the payment succeeded. Wait for the
+  // workspace read and report the plan that actually loaded.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('upgraded')) {
-      toast.success('Payment successful! Your plan has been upgraded.');
-      window.history.replaceState({}, '', '/tenant/settings/billing');
+    if (!params.get('upgraded')) return;
+    if (!wsData && !wsError) return;
+    if (workspaceFailed) {
+      toast.error('Returned from checkout, but your plan could not be read.');
+    } else if (workspaceStale) {
+      toast('Returned from checkout. Plan details may be out of date.');
+    } else if (workspace) {
+      toast(`Returned from checkout. Current plan: ${workspace.plan_id}.`);
     }
-  }, []);
+    window.history.replaceState({}, '', '/tenant/settings/billing');
+  }, [wsData, wsError, workspace, workspaceFailed, workspaceStale]);
 
   // #1328: checkout/portal are fire-and-forget navigations (not cached reads).
   // Kept as mutations only for the isPending busy state — no cache to invalidate.
