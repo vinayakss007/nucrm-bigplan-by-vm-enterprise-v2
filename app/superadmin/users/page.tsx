@@ -86,12 +86,12 @@ function EditUserDialog({ user, onSave, onClose }: { user: UserData; onSave: () 
         </div>
         <form onSubmit={save} className="p-6 space-y-4">
           <div>
-            <label htmlFor="sau-email" className={lbl}>Email</label>
+            <span className={lbl}>Email</span>
             <p className="text-sm text-muted-foreground">{user.email}</p>
           </div>
           <div>
             <label htmlFor="sau-full-name" className={lbl}>Full Name</label>
-            <input id="sau-email" id="sau-full-name" value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} className={inp} placeholder="Full name" />
+            <input id="sau-full-name" value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} className={inp} placeholder="Full name" />
           </div>
           <div>
             <label htmlFor="sau-role" className={lbl}>Role</label>
