@@ -320,6 +320,16 @@ export async function POST(req: NextRequest) {
         ...formData 
       }).catch(err => void logError({ error: err, context: 'forms/submit fire-webhooks', tenantId: form.tenantId, level: 'warning' }));
 
+      // WORKFLOW-C: `form.submitted` was in the workflow vocabulary but nothing
+      // dispatched it, so a workflow on that trigger never ran (#4624).
+      const { scheduleAutomations } = await import('@/lib/automation/schedule');
+      scheduleAutomations({
+        tenantId: form.tenantId,
+        event: 'form.submitted',
+        data: { form_id: form.id, form_name: form.name, contact_id: contactId, ...formData },
+        contactId,
+      }).catch(err => void logError({ error: err, context: 'forms/submit scheduleAutomations form.submitted', tenantId: form.tenantId, level: 'warning' }));
+
       // Notify owner
       if (form.owner_id) {
         await createNotification({

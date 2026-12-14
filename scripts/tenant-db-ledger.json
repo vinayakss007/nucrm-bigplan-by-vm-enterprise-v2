@@ -592,6 +592,7 @@
       "reason": "Automation executor walks workflows for one tenant and binds the context once per run before evaluating nodes.",
       "filedAs": "#3405",
       "files": [
+        "lib/automation/dispatch.ts",
         "lib/automation/engine.ts",
         "lib/automation/stage-change-hooks.ts",
         "lib/automation/workflow-executor.ts",
