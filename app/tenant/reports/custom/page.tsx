@@ -10,7 +10,7 @@ const PAGE_SIZE = 50; // pagination: 50 per page instead of 500-row DOM pass
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { FilePlus, Play, Save, Trash2, Download, Plus, X, Filter, Columns } from 'lucide-react';
+import { FilePlus, Play, Save, Trash2, Download, Plus, X, Filter, Columns, Sparkles, Loader2 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import { csvRow } from '@/lib/csv';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -26,6 +26,7 @@ import {
   type ReportFilterRow,
   type StoredFilters,
 } from '@/lib/reports/report-filters';
+import type { AiReportPlan } from '@/lib/reports/ai-plan';
 
 // The column list is the API's, not a copy kept in sync by hand: the pickers
 // used to offer deals.value, companies.size and tasks.completed while the
@@ -81,6 +82,9 @@ export default function CustomReportBuilder() {
   const [page, setPage] = useState(0);
   const [reportName, setReportName] = useState('');
   const [showSaved, setShowSaved] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState<string | null>(null);
 
   const currentType = REPORT_TYPES.find(r => r.id === reportType)!;
 
@@ -223,6 +227,34 @@ export default function CustomReportBuilder() {
   const safePage = Math.min(page, pageCount - 1);
   const pageRows = results.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
+  // #4691: the model fills this form; the deterministic runner still executes it.
+  const askAi = async () => {
+    const q = aiPrompt.trim();
+    if (!q) return;
+    setAiBusy(true);
+    try {
+      const res = await fetchJsonOrThrow<{ data: AiReportPlan }>('/api/tenant/reports/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q }),
+      });
+      const plan = res.data;
+      if (plan.ai) {
+        setReportType(plan.type);
+        setSelectedColumns(plan.columns);
+        setFilters(plan.filters);
+        setReportName(plan.name);
+        setAiNote(`AI plan applied: ${plan.type} · ${plan.columns.length} columns · ${plan.filters.length} filters`);
+      } else {
+        setAiNote('AI is unavailable right now — your current setup is unchanged.');
+      }
+    } catch (e) {
+      setAiNote(e instanceof Error ? e.message : 'AI report failed');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
@@ -235,6 +267,25 @@ export default function CustomReportBuilder() {
           className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border hover:bg-accent text-xs font-medium transition-colors">
           <Save className="w-3.5 h-3.5" />Saved Reports ({failed ? '—' : savedReports.length})
         </button>
+      </div>
+
+      {/* Natural-language report (#4691) */}
+      <div className="admin-card p-3 flex flex-wrap items-center gap-2">
+        <Sparkles className="w-4 h-4 text-violet-500 shrink-0" />
+        <input
+          value={aiPrompt}
+          onChange={(e) => setAiPrompt(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void askAi(); } }}
+          placeholder="Describe the report: won deals this quarter, contacts by country…"
+          aria-label="Describe the report"
+          className="flex-1 min-w-[220px] px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+        />
+        <button onClick={() => { void askAi(); }} disabled={aiBusy || !aiPrompt.trim()}
+          className="px-3 py-2 rounded-lg bg-violet-600 text-white text-xs font-medium disabled:opacity-50 inline-flex items-center gap-1.5">
+          {aiBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+          {aiBusy ? 'Thinking…' : 'Build with AI'}
+        </button>
+        {aiNote && <span className="text-xs text-muted-foreground w-full">{aiNote}</span>}
       </div>
 
       {showSaved && (
