@@ -219,8 +219,8 @@ export default function BulkTransferPage() {
           </select>
           {teams.length > 0 && (
             <div className="mt-3">
-              <label className="text-xs font-medium text-muted-foreground">Also tag with team (optional)</label>
-              <select
+              <label htmlFor="bulk-transfer-also-tag-with-team-optional" className="text-xs font-medium text-muted-foreground">Also tag with team (optional)</label>
+              <select id="bulk-transfer-also-tag-with-team-optional"
                 className={inp}
                 value={toTeam}
                 onChange={e => setToTeam(e.target.value)}

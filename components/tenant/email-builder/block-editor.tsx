@@ -41,14 +41,14 @@ const inp = "w-full px-2.5 py-1.5 rounded-lg border border-border bg-transparent
 const lbl = "text-[10px] font-semibold text-muted-foreground uppercase tracking-wider";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div><label className={lbl + ' mb-1 block'}>{label}</label>{children}</div>;
+  return <div><label htmlFor="block-editor-label" className={lbl + ' mb-1 block'}>{label}</label>{children}</div>;
 }
 
 function HeadingEditor({ content, update }: { content: HeadingContent; update: (p: Partial<HeadingContent>) => void }) {
   return (
     <>
       <Field label="Text">
-        <input value={content.text} onChange={e => update({ text: e.target.value })} className={inp} />
+        <input id="block-editor-label" value={content.text} onChange={e => update({ text: e.target.value })} className={inp} />
       </Field>
       <Field label="Level">
         <select value={content.level} onChange={e => update({ level: Number(e.target.value) as 1 | 2 | 3 })} className={inp}>

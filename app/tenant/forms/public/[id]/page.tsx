@@ -178,13 +178,13 @@ export default function PublicFormPage() {
             const fid = getFieldIdentity(field) ?? `field_${index}`;
             return (
             <div key={index}>
-              <label className="block text-sm font-medium mb-1">
+              <label htmlFor={`form-field-${fid}`} className="block text-sm font-medium mb-1">
                 {field.label}
                 {field.required && <span className="text-red-500 ml-1">*</span>}
               </label>
               
               {field.type === 'textarea' ? (
-                <textarea
+                <textarea id={`form-field-${fid}`}
                   value={String(values[fid] || '')}
                   onChange={e => updateValue(fid, e.target.value)}
                   className={inp}
@@ -193,6 +193,7 @@ export default function PublicFormPage() {
                 />
               ) : field.type === 'select' ? (
                 <select
+                  id={`form-field-${fid}`}
                   value={String(values[fid] || '')}
                   onChange={e => updateValue(fid, e.target.value)}
                   className={inp}
@@ -206,6 +207,7 @@ export default function PublicFormPage() {
               ) : field.type === 'checkbox' ? (
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
+                    id={`form-field-${fid}`}
                     type="checkbox"
                     checked={Boolean(values[fid])}
                     onChange={e => updateValue(fid, e.target.checked)}
@@ -216,6 +218,7 @@ export default function PublicFormPage() {
                 </label>
               ) : (
                 <input
+                  id={`form-field-${fid}`}
                   type={field.type || 'text'}
                   value={String(values[fid] || '')}
                   onChange={e => updateValue(fid, e.target.value)}

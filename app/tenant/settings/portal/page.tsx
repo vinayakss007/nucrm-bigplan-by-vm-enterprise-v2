@@ -303,8 +303,8 @@ export default function PortalSettingsPage() {
             <h3 className="font-bold">Add Client</h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">Name</label>
-                <input
+                <label htmlFor="portal-name" className="block text-xs text-muted-foreground mb-1">Name</label>
+                <input id="portal-name"
                   value={newClient.name}
                   onChange={e => setNewClient({ ...newClient, name: e.target.value })}
                   className={inp}
@@ -312,8 +312,8 @@ export default function PortalSettingsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs text-muted-foreground mb-1">Email</label>
-                <input
+                <label htmlFor="portal-email" className="block text-xs text-muted-foreground mb-1">Email</label>
+                <input id="portal-email"
                   type="email"
                   value={newClient.email}
                   onChange={e => setNewClient({ ...newClient, email: e.target.value })}

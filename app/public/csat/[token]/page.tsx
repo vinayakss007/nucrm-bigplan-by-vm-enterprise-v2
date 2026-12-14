@@ -177,8 +177,8 @@ export default function CSATResponsePage() {
         )}
 
         <div className="mb-6">
-          <label className="block text-sm font-medium text-muted-foreground mb-1">Optional comment</label>
-          <textarea
+          <label htmlFor="token-optional-comment" className="block text-sm font-medium text-muted-foreground mb-1">Optional comment</label>
+          <textarea id="token-optional-comment"
             value={comment}
             onChange={e => setComment(e.target.value)}
             placeholder="Tell us more about your experience..."

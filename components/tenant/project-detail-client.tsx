@@ -390,8 +390,8 @@ export default function ProjectDetailClient({
         {showMilestoneForm && (
           <form onSubmit={addMilestone} className="flex items-end gap-2 mb-4 p-3 rounded-lg bg-muted/50 border border-border">
             <div className="flex-1">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Title</label>
-              <input
+              <label htmlFor="project-detail-title" className="block text-xs font-medium text-muted-foreground mb-1">Title</label>
+              <input id="project-detail-title"
                 value={milestoneTitle}
                 onChange={(e) => setMilestoneTitle(e.target.value)}
                 placeholder="Milestone title"
@@ -400,8 +400,8 @@ export default function ProjectDetailClient({
               />
             </div>
             <div className="w-40">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Due Date</label>
-              <input
+              <label htmlFor="project-detail-due-date" className="block text-xs font-medium text-muted-foreground mb-1">Due Date</label>
+              <input id="project-detail-due-date"
                 type="date"
                 value={milestoneDueDate}
                 onChange={(e) => setMilestoneDueDate(e.target.value)}

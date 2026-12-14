@@ -250,11 +250,11 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
 
             {/* Date range */}
             <div>
-              <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+              <label htmlFor="advanced-searc-date-range" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
                 <Calendar className="w-3 h-3" /> Date Range
               </label>
               <div className="flex gap-2">
-                <input
+                <input id="advanced-searc-date-range"
                   type="date"
                   value={filters.dateFrom ?? ''}
                   onChange={e => handleDateChange('dateFrom', e.target.value)}
@@ -272,11 +272,11 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
             {/* Value range (deals only) */}
             {type === 'deals' && (
               <div>
-                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                <label htmlFor="advanced-searc-deal-value" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
                   <DollarSign className="w-3 h-3" /> Deal Value
                 </label>
                 <div className="flex gap-2">
-                  <input
+                  <input id="advanced-searc-deal-value"
                     type="number"
                     placeholder="Min"
                     value={filters.valueMin ?? ''}

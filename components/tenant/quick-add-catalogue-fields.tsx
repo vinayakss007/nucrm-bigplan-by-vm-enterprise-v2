@@ -90,8 +90,8 @@ export default function QuickAddCatalogueFields({
         </div>
       )}
       <div>
-        <label className={labelClassName}>Product</label>
-        <select className={inputClassName} value={productId} onChange={e => onProductChange(e.target.value)}>
+        <label htmlFor="quick-add-cata-product" className={labelClassName}>Product</label>
+        <select id="quick-add-cata-product" className={inputClassName} value={productId} onChange={e => onProductChange(e.target.value)}>
           <option value="">{catalogError.products ? 'Products unavailable — see error above' : 'No product'}</option>
           {products.map(p => (
             <option key={p.id} value={p.id}>{p.name}{p.price ? ` — ${formatPrice(p.price)}` : ''}</option>
@@ -99,8 +99,8 @@ export default function QuickAddCatalogueFields({
         </select>
       </div>
       <div>
-        <label className={labelClassName}>Service</label>
-        <select className={inputClassName} value={serviceId} onChange={e => onServiceChange(e.target.value)}>
+        <label htmlFor="quick-add-cata-service" className={labelClassName}>Service</label>
+        <select id="quick-add-cata-service" className={inputClassName} value={serviceId} onChange={e => onServiceChange(e.target.value)}>
           <option value="">{catalogError.services ? 'Services unavailable — see error above' : 'No service'}</option>
           {services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>

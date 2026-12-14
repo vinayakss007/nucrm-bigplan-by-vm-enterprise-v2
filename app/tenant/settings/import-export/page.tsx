@@ -319,8 +319,8 @@ function ImportExportInner() {
           {step === 'upload' && (
             <div className="rounded-xl border border-border bg-card p-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">Entity Type</label>
-                <select value={entityType} onChange={e => { setEntityType(e.target.value); }} className={inp}>
+                <label htmlFor="import-export-entity-type" className="block text-xs font-semibold text-muted-foreground mb-1">Entity Type</label>
+                <select id="import-export-entity-type" value={entityType} onChange={e => { setEntityType(e.target.value); }} className={inp}>
                   {ENTITY_TYPES.map(e => <option key={e.key} value={e.key}>{e.label}</option>)}
                 </select>
               </div>
@@ -471,8 +471,8 @@ function ImportExportInner() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Entity Type</label>
-            <select value={entityType} onChange={e => setEntityType(e.target.value)} className={inp}>
+            <label htmlFor="import-export-entity-type-2" className="block text-xs font-semibold text-muted-foreground mb-1">Entity Type</label>
+            <select id="import-export-entity-type-2" value={entityType} onChange={e => setEntityType(e.target.value)} className={inp}>
               {ENTITY_TYPES.map(e => <option key={e.key} value={e.key}>{e.label}</option>)}
             </select>
           </div>

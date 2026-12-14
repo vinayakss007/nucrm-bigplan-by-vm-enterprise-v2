@@ -310,17 +310,17 @@ export default function ModulesPage() {
                   <div className="space-y-3">
                     {selected.settings_schema.map((field) => (
                       <div key={field.key}>
-                        <label className="block text-xs font-medium text-muted-foreground mb-1">
+                        <label htmlFor={`modules-cfg-${field.key}`} className="block text-xs font-medium text-muted-foreground mb-1">
                           {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
                         </label>
                         {field.type === 'select' ? (
-                          <select value={settingsForm[field.key] ?? ''} onChange={e => setSettingsForm(p => ({...p, [field.key]: e.target.value}))}
+                          <select id={`modules-cfg-${field.key}`} value={settingsForm[field.key] ?? ''} onChange={e => setSettingsForm(p => ({...p, [field.key]: e.target.value}))}
                             className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500">
                             <option value="">Select...</option>
                             {field.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                           </select>
                         ) : (
-                          <input type={field.type === 'password' ? 'password' : 'text'}
+                          <input id={`modules-cfg-${field.key}`} type={field.type === 'password' ? 'password' : 'text'}
                             value={settingsForm[field.key] ?? ''}
                             onChange={e => setSettingsForm(p => ({...p, [field.key]: e.target.value}))}
                             placeholder={field.placeholder ?? ''}

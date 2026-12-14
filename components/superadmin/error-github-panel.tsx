@@ -171,8 +171,8 @@ export function GitHubReportingBar({
       {configOpen && (
         <form onSubmit={saveConfig} className="pt-2 border-t border-border/60 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <div className="sm:col-span-2">
-            <label className="block text-[10px] font-medium text-muted-foreground mb-1">Target Repository (owner/repo)</label>
-            <input
+            <label htmlFor="error-github-p-target-repository-owner-repo" className="block text-[10px] font-medium text-muted-foreground mb-1">Target Repository (owner/repo)</label>
+            <input id="error-github-p-target-repository-owner-repo"
               value={repo}
               onChange={(e) => setRepo(e.target.value)}
               placeholder="owner/repo"
@@ -180,8 +180,8 @@ export function GitHubReportingBar({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-medium text-muted-foreground mb-1">Auto-File Min Level</label>
-            <select
+            <label htmlFor="error-github-p-auto-file-min-level" className="block text-[10px] font-medium text-muted-foreground mb-1">Auto-File Min Level</label>
+            <select id="error-github-p-auto-file-min-level"
               value={minLevel}
               onChange={(e) => setMinLevel(e.target.value as 'warning' | 'error' | 'fatal')}
               className="w-full px-3 py-1.5 rounded-lg border border-border bg-muted/30 text-xs text-foreground focus:outline-none focus:border-violet-500"

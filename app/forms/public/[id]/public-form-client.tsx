@@ -145,12 +145,12 @@ export default function PublicFormClient({ form }: { form: FormProps }) {
         const fid = getFieldIdentity(field) || `field_${index}`;
         return (
         <div key={field.id ?? fid}>
-          <label className="block text-sm font-semibold mb-1.5">
+          <label htmlFor={`public-form-field-${fid}`} className="block text-sm font-semibold mb-1.5">
             {field.label} {field.required && <span className="text-red-500">*</span>}
           </label>
           
           {field.type === 'textarea' ? (
-            <textarea
+            <textarea id={`public-form-field-${fid}`}
               required={field.required}
               placeholder={field.placeholder}
               value={formData[fid] || ''}
@@ -159,6 +159,7 @@ export default function PublicFormClient({ form }: { form: FormProps }) {
             />
           ) : field.type === 'select' ? (
             <select
+              id={`public-form-field-${fid}`}
               required={field.required}
               value={formData[fid] || ''}
               onChange={(e) => handleChange(fid, e.target.value)}
@@ -171,6 +172,7 @@ export default function PublicFormClient({ form }: { form: FormProps }) {
             </select>
           ) : (
             <input
+              id={`public-form-field-${fid}`}
               type={field.type}
               required={field.required}
               placeholder={field.placeholder}
