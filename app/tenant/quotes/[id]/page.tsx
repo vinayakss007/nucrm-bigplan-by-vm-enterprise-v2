@@ -295,44 +295,44 @@ export default function QuoteDetailPage() {
         <div className="admin-card p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Title</label>
-              <input type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
+              <label htmlFor="qt-title" className="block text-sm font-medium mb-1">Title</label>
+              <input id="qt-title" type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Expires At</label>
-              <input type="date" value={form.expiresAt ? form.expiresAt.split('T')[0] : ''} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+              <label htmlFor="qt-expires-at" className="block text-sm font-medium mb-1">Expires At</label>
+              <input id="qt-expires-at" type="date" value={form.expiresAt ? form.expiresAt.split('T')[0] : ''} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Subtotal</label>
-              <input type="number" step="0.01" value={form.subtotal || ''} onChange={(e) => setForm({ ...form, subtotal: e.target.value })}
+              <label htmlFor="qt-subtotal" className="block text-sm font-medium mb-1">Subtotal</label>
+              <input id="qt-subtotal" type="number" step="0.01" value={form.subtotal || ''} onChange={(e) => setForm({ ...form, subtotal: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Discount</label>
-              <input type="number" step="0.01" value={form.discount || ''} onChange={(e) => setForm({ ...form, discount: e.target.value })}
+              <label htmlFor="qt-discount" className="block text-sm font-medium mb-1">Discount</label>
+              <input id="qt-discount" type="number" step="0.01" value={form.discount || ''} onChange={(e) => setForm({ ...form, discount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Tax</label>
-              <input type="number" step="0.01" value={form.tax || ''} onChange={(e) => setForm({ ...form, tax: e.target.value })}
+              <label htmlFor="qt-tax" className="block text-sm font-medium mb-1">Tax</label>
+              <input id="qt-tax" type="number" step="0.01" value={form.tax || ''} onChange={(e) => setForm({ ...form, tax: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Total Amount</label>
-              <input type="number" step="0.01" value={form.totalAmount || ''} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
+              <label htmlFor="qt-total-amount" className="block text-sm font-medium mb-1">Total Amount</label>
+              <input id="qt-total-amount" type="number" step="0.01" value={form.totalAmount || ''} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Terms</label>
-            <textarea value={form.terms || ''} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={4}
+            <label htmlFor="qt-terms" className="block text-sm font-medium mb-1">Terms</label>
+            <textarea id="qt-terms" value={form.terms || ''} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={4}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Notes</label>
-            <textarea value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
+            <label htmlFor="qt-notes" className="block text-sm font-medium mb-1">Notes</label>
+            <textarea id="qt-notes" value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div className="flex gap-2 pt-2">
