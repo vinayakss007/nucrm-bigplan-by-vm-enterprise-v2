@@ -57,6 +57,8 @@ interface ExecuteWorkflowOptions {
   contactId?: string;
   dealId?: string;
   inputData?: Record<string, unknown>;
+  /** Dry run: evaluate the graph and log intended steps without side effects. */
+  test?: boolean;
 }
 
 /**
@@ -64,7 +66,8 @@ interface ExecuteWorkflowOptions {
  * All mutations are wrapped in a single transaction for atomicity.
  */
 export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<string> {
-  const { tenantId, userId, workflowId, contactId, dealId, inputData = {} } = options;
+  const { tenantId, userId, workflowId, contactId, dealId, inputData = {}, test = false } = options;
+  const dryRun = test || inputData.test === true;
 
   // Load workflow
   const [workflow] = await db
@@ -169,7 +172,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
       }
 
       // Execute starting from trigger
-      await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures);
+      await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures, dryRun);
 
       // A run whose actions were all rejected by the provider, or that threw on
       // every node, used to be written as 'completed' — indistinguishable from a
@@ -210,7 +213,8 @@ async function executeNode(
   userId: string | undefined,
   ctx: Record<string, unknown>,
   visited: Set<string>,
-  actionFailures: string[]
+  actionFailures: string[],
+  dryRun: boolean
 ): Promise<void> {
   // Cycle detection: skip nodes already visited in this execution path.
   // NOTE: The visited Set serves as both cycle prevention AND deduplication.
@@ -274,13 +278,15 @@ async function executeNode(
         await dbOrTx.insert(workflowExecutionLogs).values({
           workflowExecutionId: executionId,
           tenantId,
-          message: capped
-            ? `Wait step: ${duration} ${unit} exceeds 60s cap — waiting 60s instead`
-            : `Wait step: waiting ${effectiveDelayMs / 1000}s`,
+          message: dryRun
+            ? `[test] Would wait ${capped ? '60s (capped)' : `${effectiveDelayMs / 1000}s`}`
+            : capped
+              ? `Wait step: ${duration} ${unit} exceeds 60s cap — waiting 60s instead`
+              : `Wait step: waiting ${effectiveDelayMs / 1000}s`,
           level: capped ? 'warn' : 'info',
           stepName: 'wait',
         });
-        await new Promise(r => setTimeout(r, effectiveDelayMs));
+        if (!dryRun) await new Promise(r => setTimeout(r, effectiveDelayMs));
       }
       break;
     }
@@ -289,7 +295,7 @@ async function executeNode(
       // Action nodes: action_send_email, action_create_task, etc.
       if (node.type.startsWith('action_')) {
         const actionType = node.type.replace('action_', '');
-        await executeActionNode(dbOrTx, actionType, node.data, executionId, tenantId, userId, ctx, actionFailures);
+        await executeActionNode(dbOrTx, actionType, node.data, executionId, tenantId, userId, ctx, actionFailures, dryRun);
       }
       break;
     }
@@ -298,7 +304,7 @@ async function executeNode(
   // Proceed to children
   const childEdges = children.get(nodeId) || [];
   for (const edge of childEdges) {
-    await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures);
+    await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures, dryRun);
   }
 }
 
@@ -310,7 +316,8 @@ async function executeActionNode(
   tenantId: string,
   userId: string | undefined,
   ctx: Record<string, unknown>,
-  actionFailures: string[]
+  actionFailures: string[],
+  dryRun: boolean
 ): Promise<void> {
   const actionLog = {
     executionId,
@@ -321,6 +328,19 @@ async function executeActionNode(
   };
 
   try {
+    if (dryRun) {
+      // Test runs must be safe: log what WOULD happen and never call the email
+      // provider, the webhook URL or the database writers.
+      actionLog.status = 'skipped';
+      await dbOrTx.insert(workflowExecutionLogs).values({
+        workflowExecutionId: executionId,
+        tenantId,
+        message: `[test] Would run ${actionType} with ${JSON.stringify(data)}`,
+        level: 'info',
+        stepName: actionType,
+      });
+      return;
+    }
     switch (actionType) {
       case 'send_email': {
         const to = (data.to as string) || (ctx.email as string);
@@ -356,10 +376,23 @@ async function executeActionNode(
       case 'update_contact': {
         const contactId = ctx.contact_id as string;
         if (!contactId) break;
+        // Same allowlist as the rules engine (lib/automation/engine.ts): a
+        // workflow must not be able to clear doNotContact/unsubscribed or
+        // rewrite an owner by naming the column. Both spellings are accepted
+        // and written as the Drizzle property name.
+        const allowedFields: Record<string, string> = {
+          lead_status: 'leadStatus', leadStatus: 'leadStatus',
+          lifecycle_stage: 'lifecycleStage', lifecycleStage: 'lifecycleStage',
+          assigned_to: 'assignedTo', assignedTo: 'assignedTo',
+          score: 'score', tags: 'tags',
+        };
         const updates: Record<string, unknown> = { updatedAt: new Date() };
-        if (data.field && data.value) {
-          updates[data.field as string] = data.value;
+        if (typeof data.field !== 'string' || !data.field) break;
+        const column = allowedFields[data.field];
+        if (!column) {
+          throw new Error(`Field "${data.field}" is not updatable by a workflow`);
         }
+        updates[column] = data.value;
         await dbOrTx.update(contacts).set(updates)
           .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
         break;

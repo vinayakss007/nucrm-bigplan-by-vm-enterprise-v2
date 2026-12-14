@@ -298,7 +298,9 @@ describe('action: db-mutating branches', () => {
       [edge('trg', 'a')],
     );
     await run({ contactId: 'c-1', inputData: {} });
-    const upd = harness.updates.find((u) => u.set.lead_status === 'qualified');
+    // The executor writes the Drizzle property name (leadStatus), not the
+    // database column name (lead_status).
+    const upd = harness.updates.find((u) => u.set.leadStatus === 'qualified');
     expect(upd).toBeTruthy();
     expect(upd!.set.updatedAt).toBeInstanceOf(Date);
   });
@@ -536,5 +538,37 @@ describe('saved builder graph (customer onboarding lifecycle)', () => {
     const mail = sendEmail.mock.calls[0]![0] as { subject: string };
     expect(mail.subject).toBe('Welcome Bo');
     expect(harness.inserts.some((i) => i.values.title === 'Onboard Bo')).toBe(true);
+  });
+
+  it('test mode logs the intended steps instead of sending or writing', async () => {
+    queueWorkflow(onboardingNodes, onboardingEdges);
+
+    await run({ userId: 'u-1', test: true, inputData: { first_name: 'Ada', email: 'ada@example.com' } });
+
+    // No real side effects…
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(harness.inserts.some((i) => i.values.title === 'Onboard Ada')).toBe(false);
+    // …but the run says what it would have done, and completes.
+    expect(harness.inserts.some((i) => i.values.status === 'skipped')).toBe(true);
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+  });
+
+  it('evaluates a condition configured in the builder', async () => {
+    const graph = () => [
+      builderNode('trigger-1', 'trigger', 50),
+      builderNode('cond-1', 'condition', 230, { field: 'score', operator: 'greater_than', value: '10' }),
+      builderNode('email-1', 'action_send_email', 410, { subject: 'Hot lead', body: 'Score high' }),
+    ];
+    const wiring = [edge('trigger-1', 'cond-1'), edge('cond-1', 'email-1')];
+
+    queueWorkflow(graph(), wiring);
+    await run({ inputData: { score: 25, email: 'x@y.com' } });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+    harness = makeHarness();
+    queueWorkflow(graph(), wiring);
+    await run({ inputData: { score: 3, email: 'x@y.com' } });
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });

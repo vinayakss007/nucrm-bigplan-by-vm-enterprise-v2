@@ -855,6 +855,47 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                       </div>
                     )}
 
+                    {node.data.nodeType === 'condition' && (
+                      <>
+                        <div>
+                          <label htmlFor="wf-cond-field" className="block text-xs font-medium text-muted-foreground mb-1">Field</label>
+                          <input id="wf-cond-field"
+                            value={String(cfg?.field ?? '')}
+                            onChange={e => setNodes(nds => nds.map(n =>
+                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, field: e.target.value } } } : n
+                            ))}
+                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                            placeholder="e.g. score"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="wf-cond-operator" className="block text-xs font-medium text-muted-foreground mb-1">Operator</label>
+                          <select id="wf-cond-operator"
+                            value={String(cfg?.operator ?? 'equals')}
+                            onChange={e => setNodes(nds => nds.map(n =>
+                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, operator: e.target.value } } } : n
+                            ))}
+                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                          >
+                            {['equals', 'not_equals', 'contains', 'not_contains', 'greater_than', 'less_than', 'is_empty', 'is_not_empty'].map(op => (
+                              <option key={op} value={op}>{op.replace(/_/g, ' ')}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="wf-cond-value" className="block text-xs font-medium text-muted-foreground mb-1">Value</label>
+                          <input id="wf-cond-value"
+                            value={String(cfg?.value ?? '')}
+                            onChange={e => setNodes(nds => nds.map(n =>
+                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, value: e.target.value } } } : n
+                            ))}
+                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                            disabled={cfg?.operator === 'is_empty' || cfg?.operator === 'is_not_empty'}
+                          />
+                        </div>
+                      </>
+                    )}
+
                     <div className="pt-2">
                       <p className="text-xs text-muted-foreground">
                         Variables: <code className="bg-muted px-1 rounded">{'{{first_name}}'}</code>{' '}
