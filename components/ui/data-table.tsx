@@ -229,6 +229,11 @@ export function DataTable<TData extends RowData, TValue>({
       },
     },
     manualPagination,
+    // When the parent owns the search (onGlobalFilterChange), the server has
+    // already filtered the page. Re-running the filter client-side can hide
+    // every returned row, because the searchable accessor keys do not always
+    // exist on the row objects (e.g. deals' contact_name vs first_name).
+    manualFiltering: !!onGlobalFilterChange,
     rowCount: total ?? data.length,
     enableRowSelection,
     enableMultiRowSelection: enableRowSelection,
