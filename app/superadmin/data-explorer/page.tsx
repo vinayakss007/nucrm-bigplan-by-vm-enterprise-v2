@@ -674,20 +674,20 @@ export default function SuperAdminDataExplorer() {
             </DialogHeader>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-gray-500 uppercase">Table</label>
+                <span className="text-xs text-gray-500 uppercase">Table</span>
                 <p className="text-sm text-white font-mono bg-gray-800 px-3 py-1.5 rounded">{editTarget.table}</p>
               </div>
               <div>
-                <label className="text-xs text-gray-500 uppercase">ID</label>
+                <span className="text-xs text-gray-500 uppercase">ID</span>
                 <p className="text-xs text-gray-400 font-mono bg-gray-800 px-3 py-1.5 rounded">{editTarget.id}</p>
               </div>
               <div>
-                <label className="text-xs text-gray-500 uppercase">Field</label>
+                <span className="text-xs text-gray-500 uppercase">Field</span>
                 <p className="text-sm text-white font-mono bg-gray-800 px-3 py-1.5 rounded">{editTarget.field}</p>
               </div>
               <div>
-                <label className="text-xs text-gray-500 uppercase">New Value</label>
-                <input
+                <label htmlFor="dex-new-value" className="text-xs text-gray-500 uppercase">New Value</label>
+                <input id="dex-new-value"
                   type="text"
                    value={String(editTarget.value ?? '')}
                   onChange={(e) => setEditTarget({ ...editTarget, value: e.target.value })}

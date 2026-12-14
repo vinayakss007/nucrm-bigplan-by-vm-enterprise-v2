@@ -122,13 +122,13 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
           <div>
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><User className="w-3.5 h-3.5"/>Identity</p>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={lbl}>First Name *</label><input required className={inp} value={form.first_name} onChange={e=>setForm(p=>({...p,first_name:e.target.value}))}/></div>
-              <div><label className={lbl}>Last Name</label><input className={inp} value={form.last_name} onChange={e=>setForm(p=>({...p,last_name:e.target.value}))}/></div>
-              <div><label className={lbl}>Email</label><input type="email" className={inp} value={form.email} onChange={e=>setForm(p=>({...p,email:e.target.value}))}/></div>
-              <div><label className={lbl}>Phone</label><input type="tel" className={inp} value={form.phone} onChange={e=>setForm(p=>({...p,phone:e.target.value}))}/></div>
-              <div><label className={lbl}>Job Title</label><input className={inp} placeholder="e.g. Marketing Director" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))}/></div>
-              <div><label className={lbl}>Company</label>
-                <select className={inp} value={form.company_id} onChange={e=>setForm(p=>({...p,company_id:e.target.value}))}>
+              <div><label htmlFor="cc-first-name" className={lbl}>First Name *</label><input id="cc-first-name" required className={inp} value={form.first_name} onChange={e=>setForm(p=>({...p,first_name:e.target.value}))}/></div>
+              <div><label htmlFor="cc-last-name" className={lbl}>Last Name</label><input id="cc-last-name" className={inp} value={form.last_name} onChange={e=>setForm(p=>({...p,last_name:e.target.value}))}/></div>
+              <div><label htmlFor="cc-email" className={lbl}>Email</label><input id="cc-email" type="email" className={inp} value={form.email} onChange={e=>setForm(p=>({...p,email:e.target.value}))}/></div>
+              <div><label htmlFor="cc-phone" className={lbl}>Phone</label><input id="cc-phone" type="tel" className={inp} value={form.phone} onChange={e=>setForm(p=>({...p,phone:e.target.value}))}/></div>
+              <div><label htmlFor="cc-job-title" className={lbl}>Job Title</label><input id="cc-job-title" className={inp} placeholder="e.g. Marketing Director" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))}/></div>
+              <div><label htmlFor="cc-company" className={lbl}>Company</label>
+                <select id="cc-company" className={inp} value={form.company_id} onChange={e=>setForm(p=>({...p,company_id:e.target.value}))}>
                   <option value="">No company</option>
                   {companies.map((c)=><option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
@@ -138,20 +138,20 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
           <div className="border-t border-border/50 pt-4">
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><Tag className="w-3.5 h-3.5"/>Classification</p>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={lbl}>Status</label>
-                <select className={inp} value={form.lead_status} onChange={e=>setForm(p=>({...p,lead_status:e.target.value}))}>
+              <div><label htmlFor="cc-status" className={lbl}>Status</label>
+                <select id="cc-status" className={inp} value={form.lead_status} onChange={e=>setForm(p=>({...p,lead_status:e.target.value}))}>
                   {Object.entries(STATUS_CONFIG).map(([v,c])=><option key={v} value={v}>{c.label}</option>)}
                 </select>
               </div>
-              <div><label className={lbl}>Lead Source</label>
-                <select className={inp} value={form.lead_source} onChange={e=>setForm(p=>({...p,lead_source:e.target.value}))}>
+              <div><label htmlFor="cc-lead-source" className={lbl}>Lead Source</label>
+                <select id="cc-lead-source" className={inp} value={form.lead_source} onChange={e=>setForm(p=>({...p,lead_source:e.target.value}))}>
                   <option value="">Unknown</option>
                   {Object.entries(SOURCE_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
               <div className="col-span-2">
-                <label className={lbl}>Tags (comma separated)</label>
-                <input className={inp} placeholder="e.g. vip, conference-2024" value={form.tags} onChange={e=>setForm(p=>({...p,tags:e.target.value}))}/>
+                <label htmlFor="cc-tags-comma-separated" className={lbl}>Tags (comma separated)</label>
+                <input id="cc-tags-comma-separated" className={inp} placeholder="e.g. vip, conference-2024" value={form.tags} onChange={e=>setForm(p=>({...p,tags:e.target.value}))}/>
               </div>
             </div>
           </div>
