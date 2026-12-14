@@ -189,37 +189,37 @@ export default function SubscriptionsPage() {
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Name *</label>
-                  <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required
+                  <label htmlFor="subl-name" className="block text-sm font-medium mb-1">Name *</label>
+                  <input id="subl-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Plan Name</label>
-                  <input type="text" value={form.planName} onChange={(e) => setForm({ ...form, planName: e.target.value })}
-                    className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Start Date *</label>
-                  <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required
-                    className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Period End</label>
-                  <input type="date" value={form.currentPeriodEnd} onChange={(e) => setForm({ ...form, currentPeriodEnd: e.target.value })}
+                  <label htmlFor="subl-plan-name" className="block text-sm font-medium mb-1">Plan Name</label>
+                  <input id="subl-plan-name" type="text" value={form.planName} onChange={(e) => setForm({ ...form, planName: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Amount *</label>
-                  <input type="number" step="0.01" min="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required
+                  <label htmlFor="subl-start-date" className="block text-sm font-medium mb-1">Start Date *</label>
+                  <input id="subl-start-date" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Frequency *</label>
-                  <select value={form.billingFrequency} onChange={(e) => setForm({ ...form, billingFrequency: e.target.value })}
+                  <label htmlFor="subl-period-end" className="block text-sm font-medium mb-1">Period End</label>
+                  <input id="subl-period-end" type="date" value={form.currentPeriodEnd} onChange={(e) => setForm({ ...form, currentPeriodEnd: e.target.value })}
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="subl-amount" className="block text-sm font-medium mb-1">Amount *</label>
+                  <input id="subl-amount" type="number" step="0.01" min="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
+                </div>
+                <div>
+                  <label htmlFor="subl-frequency" className="block text-sm font-medium mb-1">Frequency *</label>
+                  <select id="subl-frequency" value={form.billingFrequency} onChange={(e) => setForm({ ...form, billingFrequency: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                     <option value="monthly">Monthly</option>
                     <option value="yearly">Yearly</option>
@@ -227,9 +227,9 @@ export default function SubscriptionsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <input type="checkbox" checked={form.autoRenew} onChange={(e) => setForm({ ...form, autoRenew: e.target.checked })}
+                <input id="subl-auto-renew" type="checkbox" checked={form.autoRenew} onChange={(e) => setForm({ ...form, autoRenew: e.target.checked })}
                   className="w-4 h-4" />
-                <label className="text-sm">Auto-renew enabled</label>
+                <label htmlFor="subl-auto-renew" className="text-sm">Auto-renew enabled</label>
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="flex-1 px-4 py-2 border border-border rounded-lg text-sm font-medium hover:bg-accent">Cancel</button>
