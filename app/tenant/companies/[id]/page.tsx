@@ -13,6 +13,8 @@ import { formatDate, formatCurrency } from '@/lib/utils';
 import { ArrowLeft, Globe, Phone, Building2, Users, TrendingUp } from 'lucide-react';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
+import CompanyDetailActions from '@/components/tenant/company-detail-actions';
+import { can } from '@/lib/auth/middleware';
 
 export default async function CompanyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return withTenantScope(async () => {
@@ -137,6 +139,20 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           <h1 className="text-xl font-bold">{company.name}</h1>
           {company.industry && <p className="text-sm text-muted-foreground">{company.industry}{company.size && ` · ${company.size} employees`}</p>}
         </div>
+        <CompanyDetailActions
+          company={{
+            id: company.id,
+            name: company.name ?? '',
+            industry: company.industry,
+            size: company.size,
+            website: company.website,
+            phone: company.phone,
+            address: company.address,
+            notes: company.notes,
+          }}
+          canEdit={can(ctx, 'companies.edit')}
+          canDelete={can(ctx, 'companies.delete')}
+        />
       </div>
 
       {/* Stats */}
