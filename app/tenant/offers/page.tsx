@@ -138,7 +138,7 @@ export default function OffersListPage() {
           Refresh
         </button>
         <Link
-          href="/tenant/quotes/new"
+          href="/tenant/quotes"
           className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium transition-colors"
         >
           <Plus className="w-3.5 h-3.5" />
