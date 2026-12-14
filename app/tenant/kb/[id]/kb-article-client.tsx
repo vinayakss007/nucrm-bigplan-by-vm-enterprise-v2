@@ -182,19 +182,19 @@ function EditArticleModal({ article, onClose, onSaved }: { article: KBArticle; o
         </DialogHeader>
         <form onSubmit={save} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
-            <input required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} />
+            <label htmlFor="kba-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
+            <input id="kba-title" required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
-              <select value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))} className={inp}>
+              <label htmlFor="kba-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
+              <select id="kba-category" value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))} className={inp}>
                 <option value="">Uncategorized</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Status</label>
-              <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value }))} className={inp}>
+              <label htmlFor="kba-status" className="block text-xs font-medium text-muted-foreground mb-1">Status</label>
+              <select id="kba-status" value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value }))} className={inp}>
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
                 <option value="archived">Archived</option>
@@ -202,12 +202,12 @@ function EditArticleModal({ article, onClose, onSaved }: { article: KBArticle; o
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Excerpt</label>
-            <input value={form.excerpt} onChange={e => setForm(p => ({ ...p, excerpt: e.target.value }))} className={inp} placeholder="Brief summary" />
+            <label htmlFor="kba-excerpt" className="block text-xs font-medium text-muted-foreground mb-1">Excerpt</label>
+            <input id="kba-excerpt" value={form.excerpt} onChange={e => setForm(p => ({ ...p, excerpt: e.target.value }))} className={inp} placeholder="Brief summary" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Content *</label>
-            <textarea rows={12} required value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} className={`${inp} font-mono text-xs`} placeholder="Markdown supported..." />
+            <label htmlFor="kba-content" className="block text-xs font-medium text-muted-foreground mb-1">Content *</label>
+            <textarea id="kba-content" rows={12} required value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} className={`${inp} font-mono text-xs`} placeholder="Markdown supported..." />
           </div>
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>

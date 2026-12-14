@@ -273,13 +273,13 @@ function CreateArticleModal({
         </div>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
-            <input required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} placeholder="Article title" />
+            <label htmlFor="kbl-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
+            <input id="kbl-title" required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} placeholder="Article title" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
-              <select value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))} className={inp}>
+              <label htmlFor="kbl-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
+              <select id="kbl-category" value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))} className={inp}>
                 <option value="">Uncategorized</option>
                 {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -295,20 +295,20 @@ function CreateArticleModal({
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Status</label>
-              <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value }))} className={inp}>
+              <label htmlFor="kbl-status" className="block text-xs font-medium text-muted-foreground mb-1">Status</label>
+              <select id="kbl-status" value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value }))} className={inp}>
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Excerpt</label>
-            <input value={form.excerpt} onChange={e => setForm(p => ({ ...p, excerpt: e.target.value }))} className={inp} placeholder="Brief summary for listings" />
+            <label htmlFor="kbl-excerpt" className="block text-xs font-medium text-muted-foreground mb-1">Excerpt</label>
+            <input id="kbl-excerpt" value={form.excerpt} onChange={e => setForm(p => ({ ...p, excerpt: e.target.value }))} className={inp} placeholder="Brief summary for listings" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Content *</label>
-            <textarea rows={12} required value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} className={`${inp} font-mono text-xs`} placeholder="Write article content here...&#10;Supports Markdown" />
+            <label htmlFor="kbl-content" className="block text-xs font-medium text-muted-foreground mb-1">Content *</label>
+            <textarea id="kbl-content" rows={12} required value={form.content} onChange={e => setForm(p => ({ ...p, content: e.target.value }))} className={`${inp} font-mono text-xs`} placeholder="Write article content here...&#10;Supports Markdown" />
           </div>
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
