@@ -65,6 +65,7 @@ interface WorkflowResponse {
   triggerType: string;
   triggerConfig?: WorkflowConfig | null;
   nodes?: unknown[];
+  edges?: unknown[];
   actions?: WorkflowActionRow[];
 }
 
@@ -272,6 +273,9 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         // Load nodes from JSONB or create from actions
         if (wf.nodes && Array.isArray(wf.nodes) && wf.nodes.length > 0) {
           setNodes(wf.nodes as CustomNode[])
+          // Reload the canvas wiring too; without it a saved multi-step graph
+          // opened as disconnected nodes and the next save dropped the edges.
+          setEdges(Array.isArray(wf.edges) ? (wf.edges as Edge[]) : [])
         } else if (wf.actions && wf.actions.length > 0) {
           // Convert actions to nodes
           const actionNodes: CustomNode[] = wf.actions.map((action: WorkflowActionRow, i: number) => ({
@@ -299,6 +303,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         } else {
           const triggerNode = makeTriggerNode(triggerDescription(wf.triggerType, triggerEventFromConfig(wf.triggerConfig)))
           setNodes([triggerNode])
+          setEdges([])
         }
       } catch (err: unknown) {
         toast.error(errorMessage(err, 'Failed to load workflow'))
@@ -419,6 +424,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         trigger_type: string;
         trigger_config?: { entity: string; event: string };
         nodes: CustomNode[];
+        edges: { id: string; source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }[];
         actions?: typeof actions;
       } = {
         name: workflowName.trim(),
@@ -426,6 +432,16 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         trigger_type: triggerType,
         ...(triggerType === 'event' ? { trigger_config: { entity: triggerEntity, event: triggerEventName } } : {}),
         nodes: nodes.map(n => ({ ...n, data: { ...n.data } })),
+        // Without the edges the saved graph is just a pile of nodes: the
+        // executor's adjacency map is built from them and can only reach the
+        // trigger. ReactFlow's styling fields are dropped, topology is kept.
+        edges: edges.map(e => ({
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          sourceHandle: e.sourceHandle ?? null,
+          targetHandle: e.targetHandle ?? null,
+        })),
       }
 
       if (actions.length > 0) {
