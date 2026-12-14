@@ -124,32 +124,32 @@ export default function AnnouncementsPage() {
           <p className="text-sm font-semibold text-white">New Announcement</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-white/50 mb-1">Title *</label>
-              <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required className={inp} placeholder="Scheduled maintenance window"/>
+              <label htmlFor="ann-title" className="block text-xs font-medium text-white/50 mb-1">Title *</label>
+              <input id="ann-title" value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required className={inp} placeholder="Scheduled maintenance window"/>
             </div>
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-white/50 mb-1">Message</label>
-              <textarea value={form.content} onChange={e=>setForm(f=>({...f,content:e.target.value}))} rows={3} className={inp+' resize-none'} placeholder="Detailed message for your tenants..."/>
+              <label htmlFor="ann-message" className="block text-xs font-medium text-white/50 mb-1">Message</label>
+              <textarea id="ann-message" value={form.content} onChange={e=>setForm(f=>({...f,content:e.target.value}))} rows={3} className={inp+' resize-none'} placeholder="Detailed message for your tenants..."/>
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1">Type</label>
-              <select value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} className={inp}>
+              <label htmlFor="ann-type" className="block text-xs font-medium text-white/50 mb-1">Type</label>
+              <select id="ann-type" value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} className={inp}>
                 {Object.keys(TYPE_CFG).map(t=><option key={t} value={t} className="bg-slate-900 capitalize">{t}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1">Target</label>
-              <select value={form.target} onChange={e=>setForm(f=>({...f,target:e.target.value}))} className={inp}>
+              <label htmlFor="ann-target" className="block text-xs font-medium text-white/50 mb-1">Target</label>
+              <select id="ann-target" value={form.target} onChange={e=>setForm(f=>({...f,target:e.target.value}))} className={inp}>
                 {TARGET_LABELS.map(([t,label])=><option key={t} value={t} className="bg-slate-900">{label}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1">Expires At (optional)</label>
-              <input type="datetime-local" value={form.ends_at} onChange={e=>setForm(f=>({...f,ends_at:e.target.value}))} className={inp}/>
+              <label htmlFor="ann-expires-at-optional" className="block text-xs font-medium text-white/50 mb-1">Expires At (optional)</label>
+              <input id="ann-expires-at-optional" type="datetime-local" value={form.ends_at} onChange={e=>setForm(f=>({...f,ends_at:e.target.value}))} className={inp}/>
             </div>
             <div className="flex items-center gap-2 mt-5">
-              <input type="checkbox" checked={form.is_active} onChange={e=>setForm(f=>({...f,is_active:e.target.checked}))} className="accent-violet-500 w-4 h-4"/>
-              <label className="text-xs text-white/60">Active immediately</label>
+              <input id="ann-active" type="checkbox" checked={form.is_active} onChange={e=>setForm(f=>({...f,is_active:e.target.checked}))} className="accent-violet-500 w-4 h-4"/>
+              <label htmlFor="ann-active" className="text-xs text-white/60">Active immediately</label>
             </div>
           </div>
           <div className="flex gap-2 justify-end pt-2 border-t border-white/10">
