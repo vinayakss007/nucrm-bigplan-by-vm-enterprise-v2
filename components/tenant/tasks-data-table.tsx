@@ -6,6 +6,7 @@
 "use client"
 
 import { useState, useCallback, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
 import { useOpenCreateParam } from '@/hooks/use-open-create-param'
 import { useEntityBulkOptions } from '@/hooks/use-entity-bulk-options'
 import { Plus, MoreHorizontal, Edit, Trash2, CheckCircle, AlertTriangle, Columns, UserPlus, Flag, Calendar as CalendarIcon, RotateCcw, Archive } from 'lucide-react'
@@ -61,6 +62,7 @@ interface Props {
 }
 
 export default function TasksDataTable({ initialTasks, contacts, deals, teamMembers, permissions }: Props) {
+  const router = useRouter()
   const [tasks, setTasks] = useState(initialTasks)
   const [total, setTotal] = useState(initialTasks.length)
   const [loading, setLoading] = useState(false)
@@ -267,7 +269,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
                 <CheckCircle className="mr-2 h-4 w-4" />
                 Mark {task.completed ? 'Incomplete' : 'Complete'}
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push(`/tenant/tasks/${task.id}`)}>
                 <Edit className="mr-2 h-4 w-4" />
                 Edit
               </DropdownMenuItem>
@@ -286,7 +288,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
         )
       },
     },
-  ], [deleteEntity, today])
+  ], [deleteEntity, today, router])
 
   // ── Bulk actions ──────────────────────────────────────────
   const { customFields, segments, optionErrors, retry: retryOptions } = useEntityBulkOptions('task')

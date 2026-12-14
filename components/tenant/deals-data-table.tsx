@@ -258,7 +258,7 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => router.push(`/tenant/deals?deal=${deal.id}`)}>
+              <DropdownMenuItem onClick={() => router.push(`/tenant/deals/${deal.id}`)}>
                 <Edit className="mr-2 h-4 w-4" />
                 Edit
               </DropdownMenuItem>
