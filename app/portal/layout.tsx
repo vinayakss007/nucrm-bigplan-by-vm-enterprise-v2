@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <div className="min-h-screen bg-background">
+      <div className="min-h-dvh bg-background">
         <PortalHeader />
         {/* The root layout renders the SkipLink (#1842) on every page, and it
             navigates to `#main-content`. Without the id the link answers with a

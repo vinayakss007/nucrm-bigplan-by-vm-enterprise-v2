@@ -59,8 +59,8 @@ export default function SentimentPage() {
 
       {/* Input */}
       <div className="rounded-xl border border-border bg-card p-4 space-y-3">
-        <label className="text-sm font-semibold">Text to analyze</label>
-        <textarea
+        <label htmlFor="sentiment-text-to-analyze" className="text-sm font-semibold">Text to analyze</label>
+        <textarea id="sentiment-text-to-analyze"
           value={text}
           onChange={e => setText(e.target.value)}
           placeholder="Paste an email reply, customer feedback, meeting notes, or any text..."

@@ -26,7 +26,7 @@ export default function GlobalError({
     <html lang="en">
       <body style={{ margin: 0, colorScheme: 'light dark' }}>
         <div style={{ 
-          minHeight: '100vh', 
+          minHeight: '100dvh', 
           display: 'flex', 
           alignItems: 'center', 
           justifyContent: 'center', 

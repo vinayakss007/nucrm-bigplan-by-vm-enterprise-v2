@@ -4,18 +4,11 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 /**
- * Automation Execution Engine
- *
- * Evaluates active automation rules against trigger events and executes
- * matching actions. Called when key CRM events occur (contact.created,
- * deal.won, etc.).
- *
- * Supports trigger types:
- *   contact.created | contact.updated
- *   deal.created    | deal.updated | deal.stage_changed | deal.won | deal.lost
- *   task.created    | task.completed
- *   ticket.created
- *   invoice.created | invoice.paid
+ * Automation Execution Engine — evaluates active rules against trigger
+ * events and executes matching actions on key CRM events (contact.created,
+ * deal.won, etc.). Triggers: contact.created|updated, deal.created|updated|
+ * stage_changed|won|lost, task.created|completed, ticket.created,
+ * invoice.created|paid.
  */
 
 import { logError } from '@/lib/errors-server';
@@ -39,15 +32,17 @@ import { eq, and, sql, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
+import { withFreshTenantPin } from '@/lib/db/rls';
+import { getTenantCarrier } from '@/lib/db/tenant-carrier';
 import { interpolate, interpolateHtml } from './workflow-values';
 import { runAiDraft } from './ai-draft-action';
 import type { AutomationCondition, AutomationAction } from './types';
 
 export type TriggerEvent =
-  | 'contact.created' | 'contact.updated'
-  | 'deal.created'    | 'deal.updated' | 'deal.stage_changed' | 'deal.won' | 'deal.lost'
-  | 'task.created'    | 'task.completed'
-  | 'ticket.created'
+  | 'contact.created' | 'contact.updated' | 'lead.created'
+  | 'deal.created' | 'deal.updated' | 'deal.stage_changed' | 'deal.won' | 'deal.lost'
+  | 'task.created' | 'task.completed'
+  | 'ticket.created' | 'meeting.created' | 'form.submitted'
   | 'invoice.created' | 'invoice.paid';
 
 export interface TriggerPayload {
@@ -65,6 +60,10 @@ export interface TriggerPayload {
  * Each automation's actions + audit log are wrapped in a transaction for atomicity.
  */
 export async function evaluateAutomations(payload: TriggerPayload): Promise<void> {
+  // #4055: off the caller's pin, on a fresh tenant-pinned client (also supplies the tenant context in the BullMQ worker).
+  await withFreshTenantPin(payload.tenantId, payload.userId ?? getTenantCarrier()?.userId, () => evaluateAutomationsInner(payload));
+}
+async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> {
   try {
     const activeAutomations = await db.query.automations.findMany({
       where: and(
@@ -352,11 +351,11 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       const accessToken = configObj?.access_token;
 
       if (!phoneNumberId || !accessToken) {
-        console.warn(`[automation] WhatsApp not configured for tenant ${payload.tenantId} — skipping send_whatsapp`);
+        actionFailures.push('send_whatsapp: WhatsApp integration is not configured for this workspace');
         return;
       }
       try {
-        await safeFetch(`https://graph.facebook.com/v17.0/${phoneNumberId}/messages`, {
+        const res = await safeFetch(`https://graph.facebook.com/v17.0/${phoneNumberId}/messages`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${accessToken}`,
@@ -374,10 +373,13 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
           }),
           signal: AbortSignal.timeout(10_000),
         });
- 
- 
+        if (!res.ok) {
+          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+          actionFailures.push(`send_whatsapp: Meta returned HTTP ${res.status}${errText ? ` — ${errText.slice(0, 200)}` : ''}`);
+        }
       } catch (err) {
         captureError(err, 'automation:whatsapp-send');
+        actionFailures.push(`send_whatsapp: ${err instanceof Error ? err.message : 'WhatsApp send failed'}`);
       }
       break;
     }

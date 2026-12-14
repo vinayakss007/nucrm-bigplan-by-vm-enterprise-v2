@@ -12,6 +12,7 @@
  */
 import { useEffect, useState } from 'react';
 import { logError } from '@/lib/errors-client';
+import { apiFetch } from '@/lib/utils';
 
 export interface HealthCheck {
   service: string;
@@ -39,7 +40,7 @@ export interface ActivityItem {
 type PanelResult<T> = { data: T; failed: boolean };
 
 /**
- * #3408: `fetch(...).then(r => r.json()).catch(() => ({}))` collapsed a 500, a
+ * #3408: a bare request whose rejection was swallowed into `{}` collapsed a 500, a
  * failure envelope and a network error into the same empty object; the health
  * panel then computed `[].every(...) === true` and reported "ALL UP" while the
  * health API was down. One helper for all four panels keeps the failure
@@ -47,7 +48,7 @@ type PanelResult<T> = { data: T; failed: boolean };
  */
 async function loadPanel<T>(url: string, signal: AbortSignal, fallback: T): Promise<PanelResult<T>> {
   try {
-    const res = await fetch(url, { signal });
+    const res = await apiFetch(url, { signal });
     if (!res.ok) throw new Error(`${url} answered HTTP ${res.status}`);
     const body = await res.json();
     if (body && typeof body === 'object') {

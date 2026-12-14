@@ -10,6 +10,15 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// #4055: fireWebhooks pins a fresh client — mock the pool it checks out from.
+const mockPoolClient = {
+  query: vi.fn(async () => ({ rows: [] })),
+  release: vi.fn(),
+};
+vi.mock('@/lib/db/pool', () => ({
+  getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
+}));
+
 // Unit tests exercise business logic, not network egress policy — bypass the
 // SSRF guard (it has its own dedicated test suite) so stubbed fetch is reached.
 vi.mock('@/lib/security/ssrf', async (importOriginal) => {

@@ -19,6 +19,7 @@ import {
   guardConnectionRole,
   resetRoleGuardStatus,
   getRoleGuardStatus,
+  isStrictRoleGuard,
   RLS_ROLE_GUARD_ENV,
   type RoleGuardDeps,
 } from '@/lib/db/role-privilege-guard';
@@ -170,5 +171,38 @@ describe('guardConnectionRole — the invariant is enforced at boot (#2306)', ()
       runQuery as unknown as { mock: { calls: Array<[string]> } }
     ).mock.calls.map((c) => c[0]);
     expect(sqls).toEqual([ROLE_PRIVILEGE_SQL, TENANT_TABLE_OWNERSHIP_SQL]);
+  });
+});
+
+describe('#4501 strict mode + readiness gate', () => {
+  it('isStrictRoleGuard is true only for the exact string "strict"', () => {
+    expect(isStrictRoleGuard({ [RLS_ROLE_GUARD_ENV]: 'strict' } as NodeJS.ProcessEnv)).toBe(true);
+    for (const v of ['false', 'true', 'STRICT', ' strict', '']) {
+      expect(isStrictRoleGuard({ [RLS_ROLE_GUARD_ENV]: v } as NodeJS.ProcessEnv), v).toBe(false);
+    }
+    expect(isStrictRoleGuard({} as NodeJS.ProcessEnv)).toBe(false);
+  });
+
+  it('strict mode does not change the guard contract: still returns, never throws', async () => {
+    const h = harness({ runQuery: dbReturning({ rolname: 'postgres', rolsuper: true, rolbypassrls: false }) });
+    await expect(
+      guardConnectionRole({ ...h.deps, env: { ...LIVE_ENV, [RLS_ROLE_GUARD_ENV]: 'strict' } }),
+    ).resolves.toMatchObject({ state: 'violation' });
+  });
+
+  it('/api/system/ready refuses traffic on a proven role violation (#4501)', async () => {
+    const h = harness({ runQuery: dbReturning({ rolname: 'postgres', rolsuper: true, rolbypassrls: false }) });
+    await guardConnectionRole(h.deps);
+    expect(getRoleGuardStatus()?.state).toBe('violation');
+
+    const { GET } = await import('@/app/api/system/ready/route');
+    const req = {
+      headers: new Headers(),
+      nextUrl: new URL('http://localhost:3000/api/system/ready'),
+    } as unknown as import('next/server').NextRequest;
+
+    const res = await GET(req);
+    expect(res.status).toBe(503);
+    await expect(res.json()).resolves.toEqual({ ready: false, reason: 'rls_role_violation' });
   });
 });

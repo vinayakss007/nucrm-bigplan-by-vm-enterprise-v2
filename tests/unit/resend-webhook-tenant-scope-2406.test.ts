@@ -144,8 +144,9 @@ beforeEach(() => {
   h.selectRows = [];
   mockRateLimit.mockResolvedValue(null);
   // Signature verification is #1430's own suite; a set secret here would 401
-  // every request before attribution was reached.
+  // every request before attribution was reached. #4505: bypass = explicit flag.
   delete process.env.RESEND_WEBHOOK_SECRET;
+  process.env.ALLOW_INSECURE_WEBHOOKS = 'true';
 });
 
 describe('attribution happens before any write (#2406)', () => {

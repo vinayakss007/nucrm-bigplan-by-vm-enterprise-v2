@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { ArrowLeft, Edit2, Trash2, Save, X, FileText, Send, CheckCircle, XCircle, Calendar, ShoppingCart, Download, Mail, Receipt } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -295,44 +295,44 @@ export default function QuoteDetailPage() {
         <div className="admin-card p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Title</label>
-              <input type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
+              <label htmlFor="qt-title" className="block text-sm font-medium mb-1">Title</label>
+              <input id="qt-title" type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Expires At</label>
-              <input type="date" value={form.expiresAt ? form.expiresAt.split('T')[0] : ''} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+              <label htmlFor="qt-expires-at" className="block text-sm font-medium mb-1">Expires At</label>
+              <input id="qt-expires-at" type="date" value={form.expiresAt ? form.expiresAt.split('T')[0] : ''} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Subtotal</label>
-              <input type="number" step="0.01" value={form.subtotal || ''} onChange={(e) => setForm({ ...form, subtotal: e.target.value })}
+              <label htmlFor="qt-subtotal" className="block text-sm font-medium mb-1">Subtotal</label>
+              <input id="qt-subtotal" type="number" step="0.01" value={form.subtotal || ''} onChange={(e) => setForm({ ...form, subtotal: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Discount</label>
-              <input type="number" step="0.01" value={form.discount || ''} onChange={(e) => setForm({ ...form, discount: e.target.value })}
+              <label htmlFor="qt-discount" className="block text-sm font-medium mb-1">Discount</label>
+              <input id="qt-discount" type="number" step="0.01" value={form.discount || ''} onChange={(e) => setForm({ ...form, discount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Tax</label>
-              <input type="number" step="0.01" value={form.tax || ''} onChange={(e) => setForm({ ...form, tax: e.target.value })}
+              <label htmlFor="qt-tax" className="block text-sm font-medium mb-1">Tax</label>
+              <input id="qt-tax" type="number" step="0.01" value={form.tax || ''} onChange={(e) => setForm({ ...form, tax: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Total Amount</label>
-              <input type="number" step="0.01" value={form.totalAmount || ''} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
+              <label htmlFor="qt-total-amount" className="block text-sm font-medium mb-1">Total Amount</label>
+              <input id="qt-total-amount" type="number" step="0.01" value={form.totalAmount || ''} onChange={(e) => setForm({ ...form, totalAmount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Terms</label>
-            <textarea value={form.terms || ''} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={4}
+            <label htmlFor="qt-terms" className="block text-sm font-medium mb-1">Terms</label>
+            <textarea id="qt-terms" value={form.terms || ''} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={4}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Notes</label>
-            <textarea value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
+            <label htmlFor="qt-notes" className="block text-sm font-medium mb-1">Notes</label>
+            <textarea id="qt-notes" value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div className="flex gap-2 pt-2">
@@ -352,28 +352,28 @@ export default function QuoteDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Created</p>
-                <p className="text-sm font-medium">{new Date(quote.createdAt).toLocaleDateString()}</p>
+                <p className="text-sm font-medium">{formatDate(quote.createdAt)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Valid Until</p>
-                <p className="text-sm font-medium">{quote.expiresAt ? new Date(quote.expiresAt).toLocaleDateString() : '-'}</p>
+                <p className="text-sm font-medium">{quote.expiresAt ? formatDate(quote.expiresAt) : '-'}</p>
               </div>
               {quote.sentAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">Sent At</p>
-                  <p className="text-sm font-medium">{new Date(quote.sentAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium">{formatDate(quote.sentAt)}</p>
                 </div>
               )}
               {quote.acceptedAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">Accepted At</p>
-                  <p className="text-sm font-medium text-green-600">{new Date(quote.acceptedAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium text-green-600">{formatDate(quote.acceptedAt)}</p>
                 </div>
               )}
               {quote.declinedAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">Declined At</p>
-                  <p className="text-sm font-medium text-red-600">{new Date(quote.declinedAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium text-red-600">{formatDate(quote.declinedAt)}</p>
                 </div>
               )}
             </div>

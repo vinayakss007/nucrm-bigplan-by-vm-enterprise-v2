@@ -107,6 +107,14 @@ vi.mock('@/lib/critical-error-alert', () => ({
   sendCriticalErrorAlert: vi.fn(async () => undefined),
 }));
 vi.mock('@/lib/webhooks', () => ({ fireWebhooks: vi.fn(async () => undefined) }));
+// The route dispatches through scheduleAutomations; mocking the scheduler
+// records the payload synchronously instead of racing the real queue's
+// reject→inline-fallback path (which made this test flake under CI load).
+vi.mock('@/lib/automation/schedule', () => ({
+  scheduleAutomations: vi.fn(async (payload: Record<string, unknown>) => {
+    harness.automationPayloads.push(payload);
+  }),
+}));
 vi.mock('@/lib/automation/engine', () => ({
   evaluateAutomations: vi.fn(async (payload: Record<string, unknown>) => {
     harness.automationPayloads.push(payload);

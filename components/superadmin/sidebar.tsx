@@ -7,6 +7,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { clientLogWarn } from '@/lib/client-logger';
 import { useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard, Building2, Users, CreditCard, BarChart3,
@@ -99,13 +100,13 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
       const s = localStorage.getItem(SECTION_KEY);
       if (s) setOpenSections({ ...DEFAULT_OPEN_SECTIONS, ...JSON.parse(s) });
       else setOpenSections({ ...DEFAULT_OPEN_SECTIONS });
-    } catch { /* Fallback to default on corrupted storage data */
+    } catch (e) { clientLogWarn('superadmin-sidebar:sections-read', 'persisted sections unreadable, defaults kept', e);
       setOpenSections({ ...DEFAULT_OPEN_SECTIONS });
     }
     try {
       const q = sessionStorage.getItem(SEARCH_KEY);
       if (q) setQuery(q);
-    } catch { /* Fallback to default on corrupted storage data */ }
+    } catch (e) { clientLogWarn('superadmin-sidebar:search-read', 'persisted search unreadable', e); }
   }, []);
 
   // Persist filter
@@ -129,7 +130,7 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
   const toggleSection = (id: string) => {
     const next = { ...openSections, [id]: !openSections[id] };
     setOpenSections(next);
-    try { localStorage.setItem(SECTION_KEY, JSON.stringify(next)); } catch { /* Fallback to default on corrupted storage data */ }
+    try { localStorage.setItem(SECTION_KEY, JSON.stringify(next)); } catch (e) { clientLogWarn('superadmin-sidebar:sections-write', 'sections persist failed', e); }
   };
 
   const logout = async () => {

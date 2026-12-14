@@ -174,7 +174,7 @@ describe('#3374 the deploy template cannot be used as the setup key', () => {
       const { json } = await postSetup({ ...BOOTSTRAP, setup_key: PLACEHOLDER });
       // 403 with an unreadable reason sends people to the firewall, not to the
       // env file. The message names the variable and must not echo its value.
-      expect(json.error).toMatch(/SETUP_KEY/);
+      expect(json.error.message).toMatch(/SETUP_KEY/);
       expect(JSON.stringify(json)).not.toMatch(/<<<|>>>/);
     });
 
@@ -203,7 +203,7 @@ describe('#3374 the deploy template cannot be used as the setup key', () => {
       const bad = await postSetup({ ...BOOTSTRAP, setup_key: 'not-the-real-key' });
       expect(bad.status).toBe(403);
       expect(bad.wrote).toBe(0);
-      expect(bad.json.error, 'the wrong-key message stays the wrong-key message')
+      expect(bad.json.error.message, 'the wrong-key message stays the wrong-key message')
         .not.toMatch(/SETUP_KEY is/);
     });
 
@@ -213,7 +213,7 @@ describe('#3374 the deploy template cannot be used as the setup key', () => {
       const { status, wrote, json } = await postSetup({ ...BOOTSTRAP, setup_key: REAL_KEY });
       expect(status).toBe(403);
       expect(wrote).toBe(0);
-      expect(json.error).toMatch(/SETUP_KEY/);
+      expect(json.error.message).toMatch(/SETUP_KEY/);
     });
 
     it('still refuses an unset SETUP_KEY in production (#1254, unchanged)', async () => {
@@ -230,7 +230,7 @@ describe('#3374 the deploy template cannot be used as the setup key', () => {
       existingCount = 1;
       const { status, json } = await postSetup({ ...BOOTSTRAP });
       expect(status).toBe(403);
-      expect(json.error).toContain('already exists');
+      expect(json.error.message).toContain('already exists');
     });
   });
 

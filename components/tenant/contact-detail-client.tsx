@@ -15,7 +15,7 @@ import {
   FileText, ShoppingCart, FileSignature, RefreshCw, DollarSign,
 } from 'lucide-react';
 import { loadPanelList } from './contact-detail-panel-loader';
-import { cn, formatCurrency, formatDateTimeShort, formatDate, formatRelativeTime } from '@/lib/utils';
+import { cn, formatCurrency, formatDateTimeShort, formatDate, formatRelativeTime, localInputToIso } from '@/lib/utils';
 import { getScoreTier, getScoreTierConfig } from '@/lib/scoring';
 import ContactTimeline from '@/components/tenant/contact-timeline';
 import { CallLogger, CallLogList } from '@/components/tenant/call-logger';
@@ -28,6 +28,7 @@ import type {
   ActivityRow, BillingDoc, CallLogRow, ContactDeal, ContactDetailData,
   ContactLeadRow, ContactTask, FollowUpRow, HistoryEntry, TicketRow,
 } from './contact-detail-types';
+import { QuickAddDeal } from './quick-add-deal';
 
 // ── Types ─────────────────────────────────────────────────────
 interface ContactFormState {
@@ -150,51 +151,6 @@ function QuickAddTask({ contactId, _contactName, teamMembers, onAdded }: {
   );
 }
 
-// ── QuickAdd: Deal inline ──────────────────────────────────────
-function QuickAddDeal({ contactId, _companies, onAdded }: {
-  contactId: string;
-  _companies: Pick<Company, 'id' | 'name'>[];
-  onAdded: (deal: ContactDeal) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ title:'', value:'', stage:'lead', close_date:'' });
-  const [saving, setSaving] = useState(false);
-  const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault(); setSaving(true);
-    try {
-      const data = await fetchJsonOrThrow<{ data: ContactDeal }>('/api/tenant/deals', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, contact_id: contactId, value: Number(form.value)||0 }),
-      });
-      toast.success('Deal created'); setOpen(false); setForm({ title:'', value:'', stage:'lead', close_date:'' }); onAdded(data.data);
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to create deal'); }
-    setSaving(false);
-  };
-  return (
-    <div>
-      <button onClick={() => setOpen(o => !o)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-violet-600 transition-colors py-1">
-        <Plus className="w-3.5 h-3.5" />Add Deal
-      </button>
-      {open && (
-        <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
-          <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Deal title..." className={inp} autoFocus />
-          <div className="grid grid-cols-2 gap-2">
-            <input type="number" value={form.value} onChange={e=>setForm(f=>({...f,value:e.target.value}))} placeholder="Value ($)" className={inp} />
-            <select value={form.stage} onChange={e=>setForm(f=>({...f,stage:e.target.value}))} className={inp}>
-              {['lead','qualified','proposal','negotiation','won','lost'].map(s => <option key={s} className="capitalize">{s}</option>)}
-            </select>
-          </div>
-          <input type="date" value={form.close_date} onChange={e=>setForm(f=>({...f,close_date:e.target.value}))} className={inp} placeholder="Close date" />
-          <div className="flex gap-2">
-            <button type="submit" disabled={saving} className="flex-1 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50 transition-colors">{saving?'Saving...':'Create Deal'}</button>
-            <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 rounded-lg border border-border hover:bg-accent text-xs transition-colors">Cancel</button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
 // ── QuickAdd: Meeting inline ───────────────────────────────────
 function QuickAddMeeting({ contactId, onAdded }: {
   contactId: string;
@@ -208,7 +164,7 @@ function QuickAddMeeting({ contactId, onAdded }: {
     e.preventDefault(); setSaving(true);
     try {
       const data = await fetchJsonOrThrow<{ data: { id: string; title: string } }>('/api/tenant/meetings', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, contact_id: contactId }),
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, start_time: localInputToIso(form.start_time), end_time: localInputToIso(form.end_time), contact_id: contactId }),
       });
       toast.success('Meeting scheduled'); setOpen(false); onAdded(data.data);
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to schedule meeting'); }
@@ -223,8 +179,8 @@ function QuickAddMeeting({ contactId, onAdded }: {
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
           <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Meeting title..." className={inp} autoFocus />
           <div className="grid grid-cols-2 gap-2">
-            <div><label className="block text-[10px] text-muted-foreground mb-0.5">Start</label><input type="datetime-local" value={form.start_time} onChange={e=>setForm(f=>({...f,start_time:e.target.value}))} required className={inp} /></div>
-            <div><label className="block text-[10px] text-muted-foreground mb-0.5">End</label><input type="datetime-local" value={form.end_time} onChange={e=>setForm(f=>({...f,end_time:e.target.value}))} className={inp} /></div>
+            <div><label htmlFor="cdc-start" className="block text-[10px] text-muted-foreground mb-0.5">Start</label><input id="cdc-start" type="datetime-local" value={form.start_time} onChange={e=>setForm(f=>({...f,start_time:e.target.value}))} required className={inp} /></div>
+            <div><label htmlFor="cdc-end" className="block text-[10px] text-muted-foreground mb-0.5">End</label><input id="cdc-end" type="datetime-local" value={form.end_time} onChange={e=>setForm(f=>({...f,end_time:e.target.value}))} className={inp} /></div>
           </div>
           <input value={form.location} onChange={e=>setForm(f=>({...f,location:e.target.value}))} placeholder="Location (optional)" className={inp} />
           <input value={form.meeting_url} onChange={e=>setForm(f=>({...f,meeting_url:e.target.value}))} placeholder="Meeting URL (Zoom/Meet)" className={inp} />
@@ -403,7 +359,7 @@ export default function ContactDetailClient({
     <div className="max-w-7xl space-y-0 animate-fade-in">
       {/* ── Header ── */}
       <div className="flex items-center gap-4 mb-5">
-        <button onClick={() => window.history.back()} className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+        <button onClick={() => window.history.back()} aria-label="Go back" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-500 flex items-center justify-center text-white text-lg font-bold shrink-0">
@@ -466,7 +422,7 @@ export default function ContactDetailClient({
               tags: Array.isArray(contact.tags) ? contact.tags.join(', ') : ''
             }); 
           }}
-            className={cn('p-2 rounded-lg transition-colors shrink-0', editing ? 'bg-violet-600 text-white' : 'hover:bg-accent text-muted-foreground')}>
+            aria-label={editing ? 'Cancel editing contact' : 'Edit contact'} aria-pressed={editing} className={cn('p-2 rounded-lg transition-colors shrink-0', editing ? 'bg-violet-600 text-white' : 'hover:bg-accent text-muted-foreground')}>
             <Edit className="w-4 h-4" />
           </button>
         )}
@@ -499,7 +455,7 @@ export default function ContactDetailClient({
             <div className="admin-card p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold">Edit Contact</p>
-                <button onClick={() => setEditing(false)} className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
+                <button onClick={() => setEditing(false)} aria-label="Close edit contact" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
               </div>
               {[
                 ['first_name','First Name *'], ['last_name','Last Name'],
@@ -509,31 +465,31 @@ export default function ContactDetailClient({
                 ['lead_source','Lead Source'],
               ].map(([f, lbl]) => (
                 <div key={f}>
-                  <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">{lbl}</label>
-                   <input value={String(editForm[f as string] ?? '')} onChange={e => {  setEditForm((prev) => ({ ...prev, [f as string]: e.target.value }))}} className={inp} />
+                  <label htmlFor={`cdc-edit-${f}`} className="block text-[10px] font-medium text-muted-foreground mb-0.5">{lbl}</label>
+                   <input id={`cdc-edit-${f}`} value={String(editForm[f as string] ?? '')} onChange={e => {  setEditForm((prev) => ({ ...prev, [f as string]: e.target.value }))}} className={inp} />
                 </div>
               ))}
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">Tags (comma separated)</label>
-                <input value={editForm.tags || ''} onChange={e => {  setEditForm((prev) => ({ ...prev, tags: e.target.value }))}} className={inp} />
+                <label htmlFor="cdc-tags-comma-separated" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Tags (comma separated)</label>
+                <input id="cdc-tags-comma-separated" value={editForm.tags || ''} onChange={e => {  setEditForm((prev) => ({ ...prev, tags: e.target.value }))}} className={inp} />
               </div>
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">Company</label>
-                <select value={editForm.company_id||''} onChange={e => {  setEditForm((p) => ({...p, company_id: e.target.value||null}))}} className={inp}>
+                <label htmlFor="cdc-company" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Company</label>
+                <select id="cdc-company" value={editForm.company_id||''} onChange={e => {  setEditForm((p) => ({...p, company_id: e.target.value||null}))}} className={inp}>
                   <option value="">No company</option>
                   {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">Assigned To</label>
-                <select value={editForm.assigned_to||''} onChange={e => {  setEditForm((p) => ({...p, assigned_to: e.target.value||null}))}} className={inp}>
+                <label htmlFor="cdc-assigned-to" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Assigned To</label>
+                <select id="cdc-assigned-to" value={editForm.assigned_to||''} onChange={e => {  setEditForm((p) => ({...p, assigned_to: e.target.value||null}))}} className={inp}>
                   <option value="">Unassigned</option>
             {teamMembers.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-medium text-muted-foreground mb-0.5">Notes</label>
-                <textarea value={editForm.notes||''} onChange={e => {  setEditForm((p) => ({...p, notes: e.target.value}))}} rows={3} className={inp+' resize-none'} />
+                <label htmlFor="cdc-notes" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Notes</label>
+                <textarea id="cdc-notes" value={editForm.notes||''} onChange={e => {  setEditForm((p) => ({...p, notes: e.target.value}))}} rows={3} className={inp+' resize-none'} />
               </div>
               <div className="flex gap-2 pt-1">
                 <button onClick={saveEdit} disabled={savingEdit} className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 disabled:opacity-50 transition-colors">
@@ -700,7 +656,7 @@ export default function ContactDetailClient({
                           </div>
                           {/* Delete button — only own notes */}
                           {isOwn && !['contact_created'].includes(a.type) && !a.id?.startsWith('tmp_') && (
-                            <button onClick={() => deleteNote(a.id)}
+                            <button onClick={() => deleteNote(a.id)} aria-label="Delete note"
                               className="max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 w-6 h-6 flex items-center justify-center rounded text-muted-foreground hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all shrink-0 mt-1">
                               <Trash2 className="w-3 h-3" />
                             </button>

@@ -1,5 +1,43 @@
 # Migration chain: current state and required repair
 
+> **Re-measured (2026-12-12, at main = 653c4329d) — Option A of #2538 has landed, and
+> the blocks below this one are the pre-fix record, kept for audit. Read this block
+> for the current state; read the rest for how it got here.**
+>
+> - The decision (#2538; plan `docs/planning/MIGRATION-CHAIN-OPTION-A-PLAN.md`) was
+>   Option A, not the squash specified below: no applied migration file was rewritten
+>   (their SHA-256s are load-bearing for every replay path), and the verifier's
+>   engine was swapped instead (#3824).
+> - `db:verify-chain` no longer uses drizzle's native `migrate()`. It replays the
+>   journal through the same engine as `db:bootstrap` (`planMigrations` +
+>   `runFreshReplay` in `scripts/migrate-fresh.ts`), tolerating only "already exists"
+>   on an empty build — measured on PostgreSQL 16 (2026-11-25, verifier header).
+>   The `KNOWN TO FAIL TODAY` header the 2026-10-10 block below quotes at
+>   `scripts/verify-migration-chain.ts:19-20` no longer exists.
+> - "It applies" is no longer the only question: the verifier runs the
+>   schema-equality screen (`db:drift-check` — columns, types, nullability, RLS)
+>   against the chain-built database in the same invocation (#3826). That is the
+>   PP-067 lesson recorded below, now gated instead of remembered.
+> - CI proves it on every PR: the `Migration chain + schema equality (#2538)` job
+>   (`.github/workflows/ci.yml`, postgres:16-alpine scratch) replays the chain,
+>   screens equality, then runs a negative control that must turn the gate red
+>   (`scripts/schema-gate-negative-control.ts`) (#3827). The job is in the
+>   required-checks list `.github/workflows/auto-merge.yml` verifies before it
+>   enables auto-merge.
+> - Manifest measured today: 155 journal entries (last idx 154), 155 up-files and
+>   **155 `.down.sql` files** — the 0036 down-path gap recorded below is closed
+>   (`0036_backup_records_checksum.down.sql` exists), and down coverage has its own
+>   CI job (#3284). `guard:chain` verbatim today: `155 up-file(s) · 155 journal
+entries · 53 defect(s), 53 baselined` — no _new_ defects; the baselined 53 are
+>   the old lineages' record, still visible rather than silently excused.
+> - The wrong-file caution below stands, and can now be retired with the fix it
+>   diagnosed: the snapshot lineage is `0002_flat_sir_ram` (idx 2); `0037` is
+>   `0037_tenant_isolation_hardening`. Every `0037_flat_sir_ram` below is the
+>   2026-08-29 name as then journalled, left exactly as written.
+> - Not claimed here: the Phase 0 owner backup drill is tracked in #3828, not
+>   measured by this note, and nothing below was re-run against a live database.
+>   For sequencing: `v0.9.2` was tagged 2026-11-28 and the tree is at 0.9.4 (#3833).
+
 > **Re-measured (2026-10-10, at main = 90955843) — the 2026-10-03 correction below is
 > now itself partly historical, and it is worth being precise about which parts.** Both
 > defects it names are repaired:

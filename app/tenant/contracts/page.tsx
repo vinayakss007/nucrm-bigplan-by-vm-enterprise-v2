@@ -10,11 +10,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams } from 'next/navigation';
-import { Plus, Search, FileText, X, Calendar, DollarSign, User, Loader2, Clock } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Plus, Search, FileText, Calendar, DollarSign, User, Loader2, Clock } from 'lucide-react';
+import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 import { CONTRACT_TYPES, CONTRACT_TYPE_LABELS } from '@/lib/api/schemas/billing';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Contract {
@@ -192,7 +193,7 @@ function ContractsPageInner() {
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input type="text" placeholder="Search contracts..." value={search} onChange={(e) => setSearch(e.target.value)}
+          <input aria-label="Search contracts" type="text" placeholder="Search contracts..." value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" />
         </div>
         <div className="flex gap-2">
@@ -264,26 +265,24 @@ function ContractsPageInner() {
                 <span className={`px-2 py-1 text-[10px] rounded-full font-medium shrink-0 ml-2 ${statusColors[contract.status]}`}>{contract.status}</span>
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground mb-2">
-                <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {new Date(contract.startDate).toLocaleDateString()}</span>
+                <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {formatDate(contract.startDate)}</span>
                 {contract.totalValue && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3 shrink-0" /> ${parseFloat(contract.totalValue).toFixed(2)}</span>}
               </div>
-              {contract.endDate && <p className="text-xs text-muted-foreground">Expires: {new Date(contract.endDate).toLocaleDateString()}</p>}
+              {contract.endDate && <p className="text-xs text-muted-foreground">Expires: {formatDate(contract.endDate)}</p>}
             </div>
           ))}
         </div>
       )}
 
       {/* Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-scale-in">
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-base sm:text-lg font-semibold">New Contract</h2>
-              <button onClick={() => setShowModal(false)} className="p-1 hover:bg-accent rounded"><X className="w-5 h-5" /></button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) setShowModal(false); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="p-4 border-b">
+              <DialogTitle className="text-base sm:text-lg">New Contract</DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Contact</label>
+                <label htmlFor="ctl-contact" className="block text-sm font-medium mb-1">Contact</label>
                 {contactsFailed ? (
                   <InlineErrorState message={`Failed to load contacts, so there is nobody to pick from: ${contactsReason}. That is not the same as the tenant having no contacts saved.`} onRetry={refetchContacts} />
                 ) : (
@@ -291,7 +290,7 @@ function ContractsPageInner() {
                     {contactsStale && (
                       <InlineErrorState className="mb-1.5" message={`Could not refresh the contacts, so the names below are the last read: ${contactsReason}`} onRetry={refetchContacts} />
                     )}
-                    <select value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
+                    <select id="ctl-contact" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                       <option value="">Select contact...</option>
                       {contacts.map(c => (
@@ -305,39 +304,39 @@ function ContractsPageInner() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Title *</label>
-                <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required
+                <label htmlFor="ctl-title" className="block text-sm font-medium mb-1">Title *</label>
+                <input id="ctl-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Type</label>
-                  <select value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })}
+                  <label htmlFor="ctl-type" className="block text-sm font-medium mb-1">Type</label>
+                  <select id="ctl-type" value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                     {CONTRACT_TYPES.map(t => <option key={t} value={t}>{CONTRACT_TYPE_LABELS[t]}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Total Value</label>
-                  <input type="number" step="0.01" value={form.totalValue} onChange={(e) => setForm({ ...form, totalValue: e.target.value })}
+                  <label htmlFor="ctl-total-value" className="block text-sm font-medium mb-1">Total Value</label>
+                  <input id="ctl-total-value" type="number" step="0.01" value={form.totalValue} onChange={(e) => setForm({ ...form, totalValue: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Start Date *</label>
-                  <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required
+                  <label htmlFor="ctl-start-date" className="block text-sm font-medium mb-1">Start Date *</label>
+                  <input id="ctl-start-date" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">End Date</label>
-                  <input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                  <label htmlFor="ctl-end-date" className="block text-sm font-medium mb-1">End Date</label>
+                  <input id="ctl-end-date" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Terms</label>
-                <textarea value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={3}
+                <label htmlFor="ctl-terms" className="block text-sm font-medium mb-1">Terms</label>
+                <textarea id="ctl-terms" value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={3}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
               <div className="flex gap-2 pt-2">
@@ -345,9 +344,8 @@ function ContractsPageInner() {
                 <button type="submit" className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700">Create</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

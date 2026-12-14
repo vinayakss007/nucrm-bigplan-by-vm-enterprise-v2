@@ -15,7 +15,7 @@ import { createNotification } from '@/lib/notifications';
 import { apiError } from '@/lib/api-error';
 import { apiFail } from '@/lib/api/api-envelope';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
-import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
+import { withTenantContext } from '@/lib/db/rls';
 
 const WINDOW_DAYS = 7;
 const LOCK_SECONDS = 7 * 24 * 60 * 60;
@@ -39,9 +39,14 @@ async function cronRouteHandler(request: NextRequest) {
     let tenantsWithActivity = 0;
     let notificationsSent = 0;
 
-    const sweep = await sweepTenants('cron/ai-weekly-digest', async (tenantId) => {
-      const [[runRow], [insightRow], actingResult] = await withTenantContext(
-        tenantId, NO_USER_SENTINEL,
+    // #4655: the recipient is the acting member sweepTenants resolved for this
+    // tenant. This used to run under the all-zero sentinel user and then read
+    // `app.current_user` back as the notification target — the sentinel by
+    // construction, whose insert fails the notifications.user_id → users FK,
+    // so no digest was ever stored and the sweep reported a tenant failure.
+    const sweep = await sweepTenants('cron/ai-weekly-digest', async (tenantId, userId) => {
+      const [[runRow], [insightRow]] = await withTenantContext(
+        tenantId, userId,
         async (tx) => Promise.all([
           tx.select({
             runs: sql<number>`count(*)::int`,
@@ -49,7 +54,6 @@ async function cronRouteHandler(request: NextRequest) {
           }).from(aiActivity).where(and(eq(aiActivity.tenantId, tenantId), gte(aiActivity.createdAt, since))),
           tx.select({ count: sql<number>`count(*)::int` })
             .from(aiInsights).where(and(eq(aiInsights.tenantId, tenantId), gte(aiInsights.createdAt, since))),
-          tx.execute(sql`SELECT current_setting('app.current_user', true) AS user_id`),
         ]),
       );
 
@@ -59,12 +63,6 @@ async function cronRouteHandler(request: NextRequest) {
         insights: insightRow?.count ?? 0,
       };
       if (stats.runs === 0 && stats.insights === 0) return;
-
-      const rows = Array.isArray(actingResult)
-        ? actingResult
-        : (actingResult as { rows?: { user_id?: string }[] }).rows ?? [];
-      const userId = rows[0]?.user_id;
-      if (!userId) return;
 
       let body = digestFallback(stats);
       try {
@@ -95,7 +93,10 @@ async function cronRouteHandler(request: NextRequest) {
     });
 
     return NextResponse.json({
-      ok: true,
+      // A tenant whose sweep threw did not get a digest — reporting ok:true
+      // over tenant_failures>0 is the green-cron-that-did-nothing lie the
+      // other sweep crons already guard against (#51/#58 class).
+      ok: sweep.failed.length === 0,
       tenants_visited: sweep.visited,
       tenants_skipped: sweep.skipped.length,
       tenant_failures: sweep.failed.length,

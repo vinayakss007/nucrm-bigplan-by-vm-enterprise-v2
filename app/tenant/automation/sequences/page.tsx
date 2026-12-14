@@ -30,6 +30,7 @@ const STEP_LABELS: Record<StepAction, string> = {
 
 /** The step as the page holds it: day-granular wait, because that is the input. */
 interface PageStep {
+  rowId?: string; // #4494: client-only stable React key; toWireStep picks named fields only
   delay_days: number;
   action_type: StepAction;
   content: string;
@@ -91,9 +92,9 @@ export default function SequencesPage() {
   const [form, setForm] = useState({
     name:'', description:'',
     steps:[
-      { delay_days:0, action_type:'email', content:'', subject:'', body:'' },
-      { delay_days:3, action_type:'task', content:'Follow up task', subject:'', body:'' },
-      { delay_days:7, action_type:'email', content:'', subject:'', body:'' },
+      { rowId: crypto.randomUUID(), delay_days:0, action_type:'email', content:'', subject:'', body:'' },
+      { rowId: crypto.randomUUID(), delay_days:3, action_type:'task', content:'Follow up task', subject:'', body:'' },
+      { rowId: crypto.randomUUID(), delay_days:7, action_type:'email', content:'', subject:'', body:'' },
     ] as PageStep[],
   });
 
@@ -150,7 +151,7 @@ export default function SequencesPage() {
     });
   };
 
-  const addStep = () => setForm(f => ({...f, steps:[...f.steps, { delay_days:f.steps.length*3, action_type:'email' as StepAction, content:'', subject:'', body:'' }]}));
+  const addStep = () => setForm(f => ({...f, steps:[...f.steps, { rowId: crypto.randomUUID(), delay_days:f.steps.length*3, action_type:'email' as StepAction, content:'', subject:'', body:'' }]}));
   const removeStep = (i: number) => setForm(f => ({...f, steps:f.steps.filter((_,idx) => idx !== i)}));
   const updateStep = (i: number, field: string, val: string|number) =>
     setForm(f => ({...f, steps: f.steps.map((s,idx) => idx === i ? {...s, [field]:val} : s)}));
@@ -180,12 +181,12 @@ export default function SequencesPage() {
           <form onSubmit={create} className="space-y-5">
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Sequence Name *</label>
-                <input value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. New Lead Welcome Sequence" autoFocus />
+                <label htmlFor="aseq-sequence-name" className="block text-xs font-medium text-muted-foreground mb-1">Sequence Name *</label>
+                <input id="aseq-sequence-name" value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. New Lead Welcome Sequence" autoFocus />
               </div>
               <div className="col-span-2">
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-                <input value={form.description} onChange={e => setForm(f => ({...f, description:e.target.value}))} className={inp} placeholder="What this sequence does..." />
+                <label htmlFor="aseq-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+                <input id="aseq-description" value={form.description} onChange={e => setForm(f => ({...f, description:e.target.value}))} className={inp} placeholder="What this sequence does..." />
               </div>
             </div>
 
@@ -199,24 +200,24 @@ export default function SequencesPage() {
               </div>
               <div className="space-y-3">
                 {form.steps.map((step, i) => (
-                  <div key={i} className="flex gap-3 items-start">
+                  <div key={step.rowId ?? i} className="flex gap-3 items-start">
                     <div className="w-7 h-7 rounded-full bg-violet-100 dark:bg-violet-950/40 text-violet-600 text-xs font-bold flex items-center justify-center shrink-0 mt-2">{i+1}</div>
                     <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[10px] font-medium text-muted-foreground mb-1">Wait (days)</label>
-                        <input type="number" min="0" value={step.delay_days} onChange={e => updateStep(i, 'delay_days', parseInt(e.target.value)||0)} className={inp} />
+                        <label htmlFor="aseq-wait-days" className="block text-[10px] font-medium text-muted-foreground mb-1">Wait (days)</label>
+                        <input id="aseq-wait-days" type="number" min="0" value={step.delay_days} onChange={e => updateStep(i, 'delay_days', parseInt(e.target.value)||0)} className={inp} />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-medium text-muted-foreground mb-1">Action</label>
-                        <select value={step.action_type} onChange={e => updateStep(i, 'action_type', e.target.value as StepAction)} className={inp}>
+                        <label htmlFor="aseq-action" className="block text-[10px] font-medium text-muted-foreground mb-1">Action</label>
+                        <select id="aseq-action" value={step.action_type} onChange={e => updateStep(i, 'action_type', e.target.value as StepAction)} className={inp}>
                           {STEP_ACTIONS.map(a => <option key={a} value={a}>{STEP_LABELS[a]}</option>)}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10px] font-medium text-muted-foreground mb-1">
+                        <label htmlFor="aseq-step-action-type-email-email-subject-step-ac" className="block text-[10px] font-medium text-muted-foreground mb-1">
                           {step.action_type === 'email' ? 'Email Subject' : step.action_type === 'delay' ? '—' : 'Task Title'}
                         </label>
-                        <input value={step.action_type === 'email' ? step.subject : step.content}
+                        <input id="aseq-step-action-type-email-email-subject-step-ac" value={step.action_type === 'email' ? step.subject : step.content}
                           onChange={e => updateStep(i, step.action_type === 'email' ? 'subject' : 'content', e.target.value)}
                           className={inp} placeholder={step.action_type === 'delay' ? 'No content needed' : step.action_type === 'email' ? 'Subject line...' : 'What the assignee has to do...'}
                           disabled={step.action_type === 'delay'} />

@@ -11,8 +11,9 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { Mail, TrendingUp, Users, Clock, Pause, Play, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTimeShort } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface WarmupConfig {
   id: string;
@@ -270,7 +271,7 @@ export default function WarmupDashboardPage() {
               </div>
               <div>
                 <p className="text-muted-foreground">Last Warmup</p>
-                <p className="font-medium">{config.lastWarmupAt ? new Date(config.lastWarmupAt).toLocaleString() : 'Never'}</p>
+                <p className="font-medium">{config.lastWarmupAt ? formatDateTimeShort(config.lastWarmupAt) : 'Never'}</p>
               </div>
               <div>
                 <p className="text-muted-foreground">Total Replies</p>
@@ -321,50 +322,48 @@ export default function WarmupDashboardPage() {
       )}
 
       {/* Setup modal */}
-      {showSetup && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-card rounded-2xl border border-border max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Setup Email Warmup</h2>
-              <button onClick={() => setShowSetup(false)} className="text-muted-foreground hover:text-foreground">✕</button>
-            </div>
+      <Dialog open={showSetup} onOpenChange={(open) => { if (!open) setShowSetup(false); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-6 gap-0">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-bold">Setup Email Warmup</DialogTitle>
+            </DialogHeader>
             <form onSubmit={submitSetup} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">From Email *</label>
-                  <input type="email" value={form.from_email} onChange={e => setForm(f => ({ ...f, from_email: e.target.value }))} required className={inp} placeholder="you@domain.com" />
+                  <label htmlFor="wu-from-email" className="block text-xs font-medium text-muted-foreground mb-1">From Email *</label>
+                  <input id="wu-from-email" type="email" value={form.from_email} onChange={e => setForm(f => ({ ...f, from_email: e.target.value }))} required className={inp} placeholder="you@domain.com" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">From Name</label>
-                  <input value={form.from_name} onChange={e => setForm(f => ({ ...f, from_name: e.target.value }))} className={inp} placeholder="Your Name" />
+                  <label htmlFor="wu-from-name" className="block text-xs font-medium text-muted-foreground mb-1">From Name</label>
+                  <input id="wu-from-name" value={form.from_name} onChange={e => setForm(f => ({ ...f, from_name: e.target.value }))} className={inp} placeholder="Your Name" />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Start Limit</label>
-                  <input type="number" min={1} value={form.daily_limit_start} onChange={e => setForm(f => ({ ...f, daily_limit_start: Number(e.target.value) }))} className={inp} />
+                  <label htmlFor="wu-start-limit" className="block text-xs font-medium text-muted-foreground mb-1">Start Limit</label>
+                  <input id="wu-start-limit" type="number" min={1} value={form.daily_limit_start} onChange={e => setForm(f => ({ ...f, daily_limit_start: Number(e.target.value) }))} className={inp} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Max Limit</label>
-                  <input type="number" min={1} value={form.daily_limit_max} onChange={e => setForm(f => ({ ...f, daily_limit_max: Number(e.target.value) }))} className={inp} />
+                  <label htmlFor="wu-max-limit" className="block text-xs font-medium text-muted-foreground mb-1">Max Limit</label>
+                  <input id="wu-max-limit" type="number" min={1} value={form.daily_limit_max} onChange={e => setForm(f => ({ ...f, daily_limit_max: Number(e.target.value) }))} className={inp} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Ramp Days</label>
-                  <input type="number" min={1} value={form.ramp_up_days} onChange={e => setForm(f => ({ ...f, ramp_up_days: Number(e.target.value) }))} className={inp} />
+                  <label htmlFor="wu-ramp-days" className="block text-xs font-medium text-muted-foreground mb-1">Ramp Days</label>
+                  <input id="wu-ramp-days" type="number" min={1} value={form.ramp_up_days} onChange={e => setForm(f => ({ ...f, ramp_up_days: Number(e.target.value) }))} className={inp} />
                 </div>
               </div>
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-medium text-muted-foreground">Pool Participants</label>
+                  <span id="wu-participants" className="text-xs font-medium text-muted-foreground">Pool Participants</span>
                   <button type="button" onClick={addParticipant} className="text-xs text-violet-600 hover:text-violet-700">+ Add</button>
                 </div>
                 <div className="space-y-2">
                   {form.participants.map((p, i) => (
-                    <div key={i} className="flex gap-2">
-                      <input value={p.email} onChange={e => updateParticipant(i, 'email', e.target.value)} className={cn(inp, 'flex-1')} placeholder="participant@email.com" />
-                      <input value={p.name} onChange={e => updateParticipant(i, 'name', e.target.value)} className={cn(inp, 'w-32')} placeholder="Name" />
+                    <div key={i} className="flex gap-2" role="group" aria-labelledby="wu-participants">
+                      <input aria-label={`Participant ${i + 1} email`} value={p.email} onChange={e => updateParticipant(i, 'email', e.target.value)} className={cn(inp, 'flex-1')} placeholder="participant@email.com" />
+                      <input aria-label={`Participant ${i + 1} name`} value={p.name} onChange={e => updateParticipant(i, 'name', e.target.value)} className={cn(inp, 'w-32')} placeholder="Name" />
                       {form.participants.length > 1 && (
-                        <button type="button" onClick={() => removeParticipant(i)} className="text-muted-foreground hover:text-red-500 px-2">✕</button>
+                        <button type="button" onClick={() => removeParticipant(i)} aria-label={`Remove participant ${p.email || i + 1}`} className="text-muted-foreground hover:text-red-500 px-2">✕</button>
                       )}
                     </div>
                   ))}
@@ -378,9 +377,8 @@ export default function WarmupDashboardPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

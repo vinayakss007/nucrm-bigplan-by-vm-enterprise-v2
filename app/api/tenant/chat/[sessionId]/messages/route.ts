@@ -6,7 +6,7 @@
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
-import { requireAuth } from '@/lib/auth/middleware';
+import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { requireModule } from '@/lib/modules/gate';
 import { sendMessage, getSessionMessages } from '@/lib/chat';
 import { z } from 'zod';
@@ -51,6 +51,11 @@ export const POST = withApiRoute(async (req: NextRequest,
 
     const moduleGate = await requireModule(ctx.tenantId, 'service-helpdesk', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
+
+    // #4513: replying in a helpdesk session is a tickets.manage action, as on
+    // the tickets routes themselves.
+    const permErr = requirePerm(ctx, 'tickets.manage');
+    if (permErr) return permErr;
 
     const { sessionId } = await params;
     const body = await readJsonBody(req);

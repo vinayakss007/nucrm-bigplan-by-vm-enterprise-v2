@@ -13,7 +13,7 @@
 import { db } from '@/drizzle/db';
 import { signingRequests, signingEvents } from '@/drizzle/schema/esignature';
 import { eq, and } from 'drizzle-orm';
-import { createHmac, randomBytes } from 'crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 
 // ── Types ─────────────────────────────────────────────
 
@@ -142,13 +142,17 @@ export class DocuSignAdapter implements SigningProviderAdapter {
       return false;
     }
 
-    // Compute HMAC-SHA256 and compare
+    // Compute HMAC-SHA256 and compare constant-time (#4503). Callers must
+    // pass the RAW request body string; object payloads are re-serialized
+    // only as a fallback for direct/internal callers.
     const payloadString = typeof payload === 'string' ? payload : JSON.stringify(payload);
     const computed = createHmac('sha256', webhookSecret)
       .update(payloadString)
       .digest('base64');
 
-    return computed === signature;
+    const computedBuf = Buffer.from(computed);
+    const signatureBuf = Buffer.from(signature);
+    return computedBuf.length === signatureBuf.length && timingSafeEqual(computedBuf, signatureBuf);
   }
 }
 
@@ -216,13 +220,15 @@ export class HelloSignAdapter implements SigningProviderAdapter {
       return false;
     }
 
-    // Compute HMAC-SHA256 and compare
+    // Compute HMAC-SHA256 and compare constant-time (#4503; raw-body note above).
     const payloadString = typeof payload === 'string' ? payload : JSON.stringify(payload);
     const computed = createHmac('sha256', webhookSecret)
       .update(payloadString)
       .digest('hex');
 
-    return computed === eventHash;
+    const computedBuf = Buffer.from(computed);
+    const hashBuf = Buffer.from(eventHash);
+    return computedBuf.length === hashBuf.length && timingSafeEqual(computedBuf, hashBuf);
   }
 }
 

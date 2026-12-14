@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
   // DB write per IP, but ALWAYS return the pixel so legitimate email clients
   // (and any shared-NAT recipients) still render correctly — a suppressed write
   // just means one open is not double-counted, never a broken image.
-  const rateLimited = checkPublicRateLimit(req, { max: 60, windowMs: 60_000, prefix: 'track-open' });
+  const rateLimited = await checkPublicRateLimit(req, { max: 60, windowMs: 60_000, prefix: 'track-open' });
 
   if (trackId && !rateLimited) {
     // Record open — fire and forget, never block

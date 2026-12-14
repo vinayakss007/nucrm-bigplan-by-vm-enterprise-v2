@@ -4,15 +4,16 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useId, useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Plug, Trash2, CheckCircle, XCircle, Globe, Mail, Zap, Send, Loader2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, apiFetch } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 
 const INTEGRATION_TYPES = [
   { id:'webhook', label:'Webhook',  icon:Globe, desc:'POST to any URL on CRM events (contact.created, deal.won, etc.)' },
@@ -62,6 +63,14 @@ function IntegrationModal({ type, onSaved, onClose }: {
   onSaved: () => void;
   onClose: () => void;
 }) {
+  // #4488: dialog semantics + focus trap + Escape.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
   const [config, setConfig] = useState<Record<string,string>>({});
   const [name, setName]     = useState(type?.label||'');
   const [saving, setSaving] = useState(false);
@@ -105,7 +114,7 @@ function IntegrationModal({ type, onSaved, onClose }: {
     setTesting(true);
     try {
       const payload = TEST_PAYLOADS[type.id] || { test:true, timestamp: new Date().toISOString() };
-      const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json','X-NuCRM-Test':'true'}, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
+      const res = await apiFetch(url, { method:'POST', headers:{'Content-Type':'application/json','X-NuCRM-Test':'true'}, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
       if (res.ok || (res.status >= 200 && res.status < 300)) {
         toast.success(`Test delivered — HTTP ${res.status}`);
       } else {
@@ -120,18 +129,18 @@ function IntegrationModal({ type, onSaved, onClose }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.6)'}}>
-      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-semibold flex items-center gap-2"><type.icon className="w-4 h-4 text-muted-foreground"/> Connect {type.label}</h2>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <h2 id={titleId} className="font-semibold flex items-center gap-2"><type.icon className="w-4 h-4 text-muted-foreground"/> Connect {type.label}</h2>
+          <button onClick={close} aria-label={`Close connect ${type.label} dialog`} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <p className="text-xs text-muted-foreground bg-muted/30 rounded-lg p-2">{INTEGRATION_TYPES.find(t=>t.id===type.id)?.desc}</p>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Name</label><input value={name} onChange={e=>setName(e.target.value)} required className={inp}/></div>
+          <div><label htmlFor="integrations-name" className="block text-xs font-medium text-muted-foreground mb-1">Name</label><input id="integrations-name" value={name} onChange={e=>setName(e.target.value)} required className={inp}/></div>
           {fields.map(f=>(
             <div key={f.key}>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">{f.label}</label>
-              <input type={f.type||'text'} value={config[f.key]||''} onChange={e=>setConfig(p=>({...p,[f.key]:e.target.value}))} placeholder={f.placeholder} className={inp}/>
+              <label htmlFor={`integrations-${f.key}`} className="block text-xs font-medium text-muted-foreground mb-1">{f.label}</label>
+              <input id={`integrations-${f.key}`} type={f.type||'text'} value={config[f.key]||''} onChange={e=>setConfig(p=>({...p,[f.key]:e.target.value}))} placeholder={f.placeholder} className={inp}/>
             </div>
           ))}
           {(type.id==='webhook'||type.id==='slack'||type.id==='zapier') && (

@@ -8,12 +8,47 @@ import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/drizzle/db';
 import { tasks, tenantMembers, users, contacts, notifications } from '@/drizzle/schema';
-import { eq, and, isNull, sql, inArray, gte, lt } from 'drizzle-orm';
+import { eq, and, isNull, sql, inArray, gte, lt, gt, asc, or } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
 import { createNotification } from '@/lib/notifications';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+
+// Both reminder buckets are drained in ordered keyset pages, never a bare
+// .limit(200): an unordered cap silently drops every task past the cap for
+// the day (the job's own #2224 marker then makes the loss permanent — the
+// tasks that were cut never got a marker, and tomorrow they are in the
+// overdue bucket, again unordered). Keyset on (dueDate, id) makes each page
+// strictly advance, so the sweep always terminates and the counters in the
+// response are true totals, not capped lengths. (#3047 batch doctrine;
+// sla-check.ts is the reference shape.)
+const PAGE_SIZE = 200;
+const MAX_PAGES_PER_BUCKET = 1000; // 200k tasks/tenant/bucket — unreachable; a cursor that cannot advance must fail loudly, not spin.
+
+interface TaskCursor {
+  dueDate: Date;
+  id: string;
+}
+
+function nextCursor<T extends { dueDate: Date | null; id: string }>(batch: readonly T[]): TaskCursor {
+  const last = batch[batch.length - 1];
+  if (!last) {
+    throw new Error('task-reminders: keyset cursor requested on an empty page — aborting tenant sweep');
+  }
+  if (!last.dueDate) {
+    throw new Error('task-reminders: row with NULL dueDate inside the due window — aborting keyset paging for this tenant');
+  }
+  return { dueDate: last.dueDate, id: last.id };
+}
+
+function cursorCond(cursor: TaskCursor | null) {
+  if (!cursor) return undefined;
+  return or(
+    gt(tasks.dueDate, cursor.dueDate),
+    and(eq(tasks.dueDate, cursor.dueDate), gt(tasks.id, cursor.id)),
+  );
+}
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'task-reminders' })) {
@@ -49,8 +84,7 @@ async function cronRouteHandler(request: NextRequest) {
     // body once per tenant — see lib/cron/tenant-scope.ts. `users` is the global
     // identity table (no tenant_id column) and is matched by id, not filtered.
     const sweep = await sweepTenants('cron/task-reminders', async (tenantId) => {
-      // Tasks due TODAY — notify assignees
-      const dueToday = await db.select({
+      const fetchDuePage = (cursor: TaskCursor | null) => db.select({
         id: tasks.id,
         title: tasks.title,
         dueDate: tasks.dueDate,
@@ -77,12 +111,13 @@ async function cronRouteHandler(request: NextRequest) {
         eq(tasks.completed, false),
         isNull(tasks.deletedAt),
         gte(tasks.dueDate, dayStart),
-        lt(tasks.dueDate, nextDayStart)
+        lt(tasks.dueDate, nextDayStart),
+        cursorCond(cursor),
       ))
-      .limit(200);
+      .orderBy(asc(tasks.dueDate), asc(tasks.id))
+      .limit(PAGE_SIZE);
 
-      // Tasks OVERDUE (1-3 days) — remind again
-      const overdue = await db.select({
+      const fetchOverduePage = (cursor: TaskCursor | null) => db.select({
         id: tasks.id,
         title: tasks.title,
         dueDate: tasks.dueDate,
@@ -103,12 +138,16 @@ async function cronRouteHandler(request: NextRequest) {
         eq(tasks.completed, false),
         isNull(tasks.deletedAt),
         gte(tasks.dueDate, threeDaysAgoStart),
-        lt(tasks.dueDate, dayStart)
+        lt(tasks.dueDate, dayStart),
+        cursorCond(cursor),
       ))
-      .limit(200);
+      .orderBy(asc(tasks.dueDate), asc(tasks.id))
+      .limit(PAGE_SIZE);
 
-      dueTodayCount += dueToday.length;
-      overdueCount += overdue.length;
+      const firstDue = await fetchDuePage(null);
+      const firstOverdue = await fetchOverduePage(null);
+      dueTodayCount += firstDue.length;
+      overdueCount += firstOverdue.length;
 
       // #2224 dedupe marker lookup: which (user, type, task) reminders already
       // exist FOR TODAY in this tenant. `createNotification` writes entity_type
@@ -116,7 +155,7 @@ async function cronRouteHandler(request: NextRequest) {
       // existence check needs no schema change. Same task on the next calendar
       // day misses this filter and is reminded again — one reminder per day.
       const remindedKeys = new Set<string>();
-      if (dueToday.length + overdue.length > 0) {
+      if (firstDue.length + firstOverdue.length > 0) {
         const remindedToday = await db.select({
           userId: notifications.userId,
           type: notifications.type,
@@ -135,52 +174,83 @@ async function cronRouteHandler(request: NextRequest) {
         }
       }
 
-      // Send in-app notifications for due today
-      await Promise.allSettled(dueToday.map(async (task) => {
-        const marker = `${task.userId}|task_due|${task.id}`;
-        if (remindedKeys.has(marker)) { alreadyReminded++; return; }
-        // createNotification() reports a failed write by RETURNING FALSE, not by
-        // throwing — after its retry is exhausted it only logs. Counting the
-        // result rather than the attempt is what keeps this response honest: the
-        // chk_notifications_type drift made it say `notified:4` for a run that
-        // inserted zero rows (#58).
-        if (await createNotification({
-          userId: task.userId, tenantId: task.tenantId, type: 'task_due',
-          title: `Task due today: ${task.title}`,
-          body: task.contactFirst ? `Contact: ${task.contactFirst} ${task.contactLast}` : undefined,
-          entity_type: 'task', entity_id: task.id,
-        })) { notified++; remindedKeys.add(marker); } else notifyFailed++;
-      }));
+      type DueRow = (typeof firstDue)[number];
+      type OverdueRow = (typeof firstOverdue)[number];
 
-      // Send in-app notifications + email for overdue
-      await Promise.allSettled(overdue.map(async (task) => {
-        if (!task.dueDate) return;
-        const marker = `${task.userId}|task_overdue|${task.id}`;
-        if (remindedKeys.has(marker)) { alreadyReminded++; return; }
-        const daysOverdue = Math.floor((Date.now() - new Date(task.dueDate).getTime()) / 86400000);
+      const processDue = async (batch: readonly DueRow[]) => {
+        // Send in-app notifications for due today
+        await Promise.allSettled(batch.map(async (task) => {
+          const marker = `${task.userId}|task_due|${task.id}`;
+          if (remindedKeys.has(marker)) { alreadyReminded++; return; }
+          // createNotification() reports a failed write by RETURNING FALSE, not by
+          // throwing — after its retry is exhausted it only logs. Counting the
+          // result rather than the attempt is what keeps this response honest: the
+          // chk_notifications_type drift made it say `notified:4` for a run that
+          // inserted zero rows (#58).
+          if (await createNotification({
+            userId: task.userId, tenantId: task.tenantId, type: 'task_due',
+            title: `Task due today: ${task.title}`,
+            body: task.contactFirst ? `Contact: ${task.contactFirst} ${task.contactLast}` : undefined,
+            entity_type: 'task', entity_id: task.id,
+          })) { notified++; remindedKeys.add(marker); } else notifyFailed++;
+        }));
+      };
 
-        if (daysOverdue === 1 && task.email) {
-          const dueStr = new Date(task.dueDate).toISOString().split('T')[0];
-          const emailResult = await sendEmail({
-            to: task.email,
-            subject: `Overdue task: ${task.title}`,
-            html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px"><h3 style="color:#dc2626">Task overdue: ${task.title}</h3><p style="color:#6b7280">This task was due ${dueStr} and is now overdue.</p><a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Tasks →</a></div>`,
-            text: `Task overdue: ${task.title} (due ${dueStr}). View: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks`,
-          });
-          if (!emailResult.success) {
-            emailFailed++;
-            void logError({ error: new Error(`Task-reminders email rejected: ${emailResult.error ?? 'provider failure'}`), context: 'cron/task-reminders overdue email' });
-            return;
+      const processOverdue = async (batch: readonly OverdueRow[]) => {
+        // Send in-app notifications + email for overdue
+        await Promise.allSettled(batch.map(async (task) => {
+          if (!task.dueDate) return;
+          const marker = `${task.userId}|task_overdue|${task.id}`;
+          if (remindedKeys.has(marker)) { alreadyReminded++; return; }
+          const daysOverdue = Math.floor((Date.now() - new Date(task.dueDate).getTime()) / 86400000);
+
+          if (daysOverdue === 1 && task.email) {
+            const dueStr = new Date(task.dueDate).toISOString().split('T')[0];
+            const emailResult = await sendEmail({
+              to: task.email,
+              subject: `Overdue task: ${task.title}`,
+              html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px"><h3 style="color:#dc2626">Task overdue: ${task.title}</h3><p style="color:#6b7280">This task was due ${dueStr} and is now overdue.</p><a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Tasks →</a></div>`,
+              text: `Task overdue: ${task.title} (due ${dueStr}). View: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks`,
+            });
+            if (!emailResult.success) {
+              emailFailed++;
+              void logError({ error: new Error(`Task-reminders email rejected: ${emailResult.error ?? 'provider failure'}`), context: 'cron/task-reminders overdue email' });
+              return;
+            }
           }
-        }
 
-        const overdueDelivered = await createNotification({
-          userId: task.userId, tenantId: task.tenantId, type: 'task_overdue',
-          title: `Overdue task (${daysOverdue}d): ${task.title}`,
-          entity_type: 'task', entity_id: task.id,
-        });
-        if (overdueDelivered) { notified++; remindedKeys.add(marker); } else notifyFailed++;
-      }));
+          const overdueDelivered = await createNotification({
+            userId: task.userId, tenantId: task.tenantId, type: 'task_overdue',
+            title: `Overdue task (${daysOverdue}d): ${task.title}`,
+            entity_type: 'task', entity_id: task.id,
+          });
+          if (overdueDelivered) { notified++; remindedKeys.add(marker); } else notifyFailed++;
+        }));
+      };
+
+      // Drain both buckets page by page. The first pages were fetched above
+      // (they gate the marker lookup); each full page advances the keyset
+      // cursor to its last row and the next page continues strictly after
+      // it. A short page is the end of the bucket.
+      let dueBatch = firstDue;
+      let dueCursor: TaskCursor | null = null;
+      for (let page = 0; ; page += 1) {
+        if (page > MAX_PAGES_PER_BUCKET) throw new Error(`task-reminders: due-today paging exceeded ${MAX_PAGES_PER_BUCKET} pages for tenant ${tenantId}`);
+        await processDue(dueBatch);
+        if (dueBatch.length < PAGE_SIZE) break;
+        dueCursor = nextCursor(dueBatch);
+        dueBatch = await fetchDuePage(dueCursor);
+        dueTodayCount += dueBatch.length;
+      }
+
+      let overdueBatch = firstOverdue;
+      for (let page = 0; ; page += 1) {
+        if (page > MAX_PAGES_PER_BUCKET) throw new Error(`task-reminders: overdue paging exceeded ${MAX_PAGES_PER_BUCKET} pages for tenant ${tenantId}`);
+        await processOverdue(overdueBatch);
+        if (overdueBatch.length < PAGE_SIZE) break;
+        overdueBatch = await fetchOverduePage(nextCursor(overdueBatch));
+        overdueCount += overdueBatch.length;
+      }
     });
 
     return NextResponse.json({
@@ -203,7 +273,7 @@ async function cronRouteHandler(request: NextRequest) {
     });
 
 
-} catch (err) {
+  } catch (err) {
     void logError({ error: err, context: 'cron/task-reminders' });
     return apiError(err);
   }

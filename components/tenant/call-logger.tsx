@@ -102,20 +102,20 @@ export function CallLogger({ contactId, companyId, teamMembers, onLogged }: {
           <div className="grid grid-cols-2 gap-2">
             <div className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-              <input type="number" placeholder="Duration (sec)" value={form.duration}
+              <input aria-label="Duration (sec)" type="number" placeholder="Duration (sec)" value={form.duration}
                 onChange={e => setForm(f => ({ ...f, duration: e.target.value }))}
                 className="w-full px-2 py-1.5 text-xs border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-violet-500 bg-transparent" />
             </div>
             <div className="flex items-center gap-1.5">
               <PhoneCall className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-              <input placeholder="Phone number" value={form.phone_number}
+              <input aria-label="Phone number" placeholder="Phone number" value={form.phone_number}
                 onChange={e => setForm(f => ({ ...f, phone_number: e.target.value }))}
                 className="w-full px-2 py-1.5 text-xs border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-violet-500 bg-transparent" />
             </div>
           </div>
           <div className="flex items-start gap-1.5">
             <MessageSquare className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-2" />
-            <textarea placeholder="Call notes..." value={form.notes}
+            <textarea aria-label="Call notes" placeholder="Call notes..." value={form.notes}
               onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
               rows={2}
               className="w-full px-2 py-1.5 text-xs border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-violet-500 bg-transparent resize-none" />

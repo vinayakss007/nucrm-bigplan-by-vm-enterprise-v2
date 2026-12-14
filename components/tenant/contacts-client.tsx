@@ -14,7 +14,7 @@ import {
   CheckCircle, XCircle, Archive, Globe, Edit, UserPlus,
   CircleDot,
 } from 'lucide-react';
-import { cn, formatDate, getInitials, toSnakeCase } from '@/lib/utils';
+import { cn, formatDate, getInitials, toSnakeCase, apiFetch } from '@/lib/utils';
 import { getScoreTier, getScoreTierConfig } from '@/lib/scoring';
 import ImportModal from './import-modal';
 import Pagination from './pagination';
@@ -81,7 +81,7 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
     e.preventDefault(); setSaving(true); setDupWarning(null);
     const tagsArray = form.tags ? form.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
     try {
-      const res = await fetch('/api/tenant/contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...form, tags: tagsArray })});
+      const res = await apiFetch('/api/tenant/contacts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...form, tags: tagsArray })});
       const data = await res.json().catch(() => ({}) as Record<string, unknown>);
       if (!res.ok) {
         if (data.is_duplicate) { setDupWarning({id:data.duplicate_id as string}); return; }
@@ -122,13 +122,13 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
           <div>
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><User className="w-3.5 h-3.5"/>Identity</p>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={lbl}>First Name *</label><input required className={inp} value={form.first_name} onChange={e=>setForm(p=>({...p,first_name:e.target.value}))}/></div>
-              <div><label className={lbl}>Last Name</label><input className={inp} value={form.last_name} onChange={e=>setForm(p=>({...p,last_name:e.target.value}))}/></div>
-              <div><label className={lbl}>Email</label><input type="email" className={inp} value={form.email} onChange={e=>setForm(p=>({...p,email:e.target.value}))}/></div>
-              <div><label className={lbl}>Phone</label><input type="tel" className={inp} value={form.phone} onChange={e=>setForm(p=>({...p,phone:e.target.value}))}/></div>
-              <div><label className={lbl}>Job Title</label><input className={inp} placeholder="e.g. Marketing Director" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))}/></div>
-              <div><label className={lbl}>Company</label>
-                <select className={inp} value={form.company_id} onChange={e=>setForm(p=>({...p,company_id:e.target.value}))}>
+              <div><label htmlFor="cc-first-name" className={lbl}>First Name *</label><input id="cc-first-name" required className={inp} value={form.first_name} onChange={e=>setForm(p=>({...p,first_name:e.target.value}))}/></div>
+              <div><label htmlFor="cc-last-name" className={lbl}>Last Name</label><input id="cc-last-name" className={inp} value={form.last_name} onChange={e=>setForm(p=>({...p,last_name:e.target.value}))}/></div>
+              <div><label htmlFor="cc-email" className={lbl}>Email</label><input id="cc-email" type="email" className={inp} value={form.email} onChange={e=>setForm(p=>({...p,email:e.target.value}))}/></div>
+              <div><label htmlFor="cc-phone" className={lbl}>Phone</label><input id="cc-phone" type="tel" className={inp} value={form.phone} onChange={e=>setForm(p=>({...p,phone:e.target.value}))}/></div>
+              <div><label htmlFor="cc-job-title" className={lbl}>Job Title</label><input id="cc-job-title" className={inp} placeholder="e.g. Marketing Director" value={form.title} onChange={e=>setForm(p=>({...p,title:e.target.value}))}/></div>
+              <div><label htmlFor="cc-company" className={lbl}>Company</label>
+                <select id="cc-company" className={inp} value={form.company_id} onChange={e=>setForm(p=>({...p,company_id:e.target.value}))}>
                   <option value="">No company</option>
                   {companies.map((c)=><option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
@@ -138,20 +138,20 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
           <div className="border-t border-border/50 pt-4">
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><Tag className="w-3.5 h-3.5"/>Classification</p>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className={lbl}>Status</label>
-                <select className={inp} value={form.lead_status} onChange={e=>setForm(p=>({...p,lead_status:e.target.value}))}>
+              <div><label htmlFor="cc-status" className={lbl}>Status</label>
+                <select id="cc-status" className={inp} value={form.lead_status} onChange={e=>setForm(p=>({...p,lead_status:e.target.value}))}>
                   {Object.entries(STATUS_CONFIG).map(([v,c])=><option key={v} value={v}>{c.label}</option>)}
                 </select>
               </div>
-              <div><label className={lbl}>Lead Source</label>
-                <select className={inp} value={form.lead_source} onChange={e=>setForm(p=>({...p,lead_source:e.target.value}))}>
+              <div><label htmlFor="cc-lead-source" className={lbl}>Lead Source</label>
+                <select id="cc-lead-source" className={inp} value={form.lead_source} onChange={e=>setForm(p=>({...p,lead_source:e.target.value}))}>
                   <option value="">Unknown</option>
                   {Object.entries(SOURCE_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
               <div className="col-span-2">
-                <label className={lbl}>Tags (comma separated)</label>
-                <input className={inp} placeholder="e.g. vip, conference-2024" value={form.tags} onChange={e=>setForm(p=>({...p,tags:e.target.value}))}/>
+                <label htmlFor="cc-tags-comma-separated" className={lbl}>Tags (comma separated)</label>
+                <input id="cc-tags-comma-separated" className={inp} placeholder="e.g. vip, conference-2024" value={form.tags} onChange={e=>setForm(p=>({...p,tags:e.target.value}))}/>
               </div>
             </div>
           </div>
@@ -265,7 +265,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
     setExporting(true);
     const q = new URLSearchParams();
     if (search) q.set('q', search);
-    const res = await fetch('/api/tenant/contacts/export?'+q);
+    const res = await apiFetch('/api/tenant/contacts/export?'+q);
     if (!res.ok) { toast.error('Nothing to export'); setExporting(false); return; }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -344,7 +344,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
     if (ids.length === 0) return;
     setBulkBusy(true);
     try {
-      const res = await fetch('/api/tenant/contacts/export', {
+      const res = await apiFetch('/api/tenant/contacts/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids }),
@@ -554,7 +554,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                     <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">{formatDate(c['created_at'])}</td>
                     {/* Actions */}
                     <td className="px-4 py-3" onClick={e=>e.stopPropagation()}>
-                      <div className="flex items-center gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
                         {permissions.canDelete&&(
                           <button aria-label={`Delete contact ${c['first_name'] ?? ''} ${c['last_name'] ?? ''}`.trim()} onClick={()=>deleteContact(c['id'],`${c['first_name']} ${c['last_name']}`)} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-muted-foreground hover:text-red-500 transition-colors">
                             <X className="w-3.5 h-3.5"/>
@@ -594,9 +594,9 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                 ...(permissions.canDelete ? [{ label:'Delete', icon:<Trash2 className="w-5 h-5"/>, color:'text-white', bg:'bg-red-500', onClick:async()=>deleteContact(c['id'],`${c['first_name']} ${c['last_name']}`) }] : []),
               ]}
             >
-              <div
-                className="bg-card border border-border rounded-xl p-4 active:bg-accent/50 transition-colors"
-                onClick={()=>router.push(`/tenant/contacts/${c['id']}`)}
+              <div role="button" tabIndex={0} aria-label={`View contact ${c['first_name'] ?? ''} ${c['last_name'] ?? ''}`.trim()}
+                className="bg-card border border-border rounded-xl p-4 active:bg-accent/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                onClick={()=>router.push(`/tenant/contacts/${c['id']}`)} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();router.push(`/tenant/contacts/${c['id']}`);}}}
               >
                 <div className="flex items-start gap-3">
                   <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white text-sm font-bold shadow-sm shrink-0">
@@ -761,6 +761,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
               ) : (
                 <input
                   autoFocus
+                  aria-label={'placeholder' in bulkPrompt && bulkPrompt.placeholder ? bulkPrompt.placeholder : 'Bulk action value'}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
                   placeholder={'placeholder' in bulkPrompt ? bulkPrompt.placeholder : ''}
                   value={bulkInput}

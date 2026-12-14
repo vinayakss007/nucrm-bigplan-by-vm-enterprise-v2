@@ -24,7 +24,7 @@ async function cronRouteHandler(request: NextRequest) {
   const refusal = await refuseIfCronLockHeld('cron:trial-check', 3600);
   if (refusal) return refusal;
   try {
-    let expired=0, warned=0, emailsRejected=0;
+    let expired=0, warned=0, emailsRejected=0, markerFailures=0;
 
     // 1. Expire trials that ended
     //
@@ -166,10 +166,12 @@ async function cronRouteHandler(request: NextRequest) {
         entityType: 'tenant',
         entityId: t.id,
         action: 'trial_warning'
-      })).catch((err) => logError({ error: err, context: 'trial-check:dedup-insert' }));
+      })).catch((err) => { markerFailures++; return logError({ error: err, context: 'trial-check:dedup-insert' }); });
     }
 
-    return NextResponse.json({ ok: emailsRejected === 0, expired, warned, emails_rejected: emailsRejected });
+    // A failed marker means the tenant is re-warned next run (duplicate
+    // email) — logged, but it is still failed work: count it in ok.
+    return NextResponse.json({ ok: emailsRejected === 0 && markerFailures === 0, expired, warned, emails_rejected: emailsRejected, marker_failures: markerFailures });
  
   } catch (err) { 
     void logError({ error: err, context: 'cron/trial-check' });

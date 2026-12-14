@@ -24,8 +24,10 @@ interface RelatedRecord {
   relation: string;
   entityType: string;
   entityId: string;
-  label: string;
+  label?: string;
 }
+
+const recordLabel = (r: RelatedRecord) => r.label || `${r.entityType} ${r.entityId.slice(0, 8)}`;
 
 const LINKABLE = [
   { type: 'lead', label: 'Lead', href: (id: string) => `/tenant/leads/${id}` },
@@ -49,8 +51,11 @@ export default function ProjectRelatedPanel({ projectId }: { projectId: string }
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
+    // The generic record-links API already lists both ends of a link for any
+    // linkable entity; a project-specific twin route was never implemented
+    // and would have been a second source of truth (#4635).
     const result = await fetchJsonSafe<{ data?: RelatedRecord[] }>(
-      `/api/tenant/projects/${projectId}/related`, { signal });
+      `/api/tenant/record-links?entityType=project&entityId=${projectId}`, { signal });
     if (result.status === 'aborted') return;
     if (result.status === 'ok') {
       setRecords(result.data.data ?? []);
@@ -76,10 +81,10 @@ export default function ProjectRelatedPanel({ projectId }: { projectId: string }
     if (!entityId.trim()) return;
     setBusy(true);
     try {
-      await fetchJsonOrThrow(`/api/tenant/projects/${projectId}/related`, {
+      await fetchJsonOrThrow('/api/tenant/record-links', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ entityType, entityId: entityId.trim() }),
+        body: JSON.stringify({ fromType: 'project', fromId: projectId, toType: entityType, toId: entityId.trim() }),
       });
       toast.success('Linked');
       setEntityId('');
@@ -95,7 +100,7 @@ export default function ProjectRelatedPanel({ projectId }: { projectId: string }
   async function removeLink(linkId: string) {
     await confirmThen('Unlink this record from the project?', async () => {
       try {
-        await fetchJsonOrThrow(`/api/tenant/projects/${projectId}/related?linkId=${encodeURIComponent(linkId)}`, { method: 'DELETE' });
+        await fetchJsonOrThrow(`/api/tenant/record-links?id=${encodeURIComponent(linkId)}`, { method: 'DELETE' });
         setRecords((prev) => prev.filter((r) => r.linkId !== linkId));
       } catch (err) {
         toast.error(err instanceof Error ? err.message : 'Failed to unlink');
@@ -156,11 +161,11 @@ export default function ProjectRelatedPanel({ projectId }: { projectId: string }
                   return (
                     <li key={r.linkId} className="flex items-center justify-between text-sm py-1">
                       {href ? (
-                        <Link href={href} className="text-primary hover:underline truncate">{r.label}</Link>
+                        <Link href={href} className="text-primary hover:underline truncate">{recordLabel(r)}</Link>
                       ) : (
-                        <span className="truncate">{r.label}</span>
+                        <span className="truncate">{recordLabel(r)}</span>
                       )}
-                      <button onClick={() => removeLink(r.linkId)} aria-label={`Unlink ${r.label}`} className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0">
+                      <button onClick={() => removeLink(r.linkId)} aria-label={`Unlink ${recordLabel(r)}`} className="p-1 rounded hover:bg-destructive/10 text-destructive shrink-0">
                         <X className="w-4 h-4" />
                       </button>
                     </li>

@@ -95,8 +95,31 @@ export function toSnakeCase<T>(obj: T): T {
 }
 
 export function getCsrfToken(): string | null {
+  // Client modules are still SSR-prerendered by Next.js; outside a DOM there
+  // is no cookie to read (and no token to send), so this must not throw.
+  if (typeof document === 'undefined') return null;
   const match = document.cookie.match(/(?:^|;\s*)nucrm_csrf_token=([^;]+)/);
   return match ? match[1] ?? null : null;
+}
+
+/**
+ * Give a client fetch a deadline unless the caller already carries a signal
+ * or is uploading a body whose duration is the user's, not the network's.
+ *
+ * A hung API call otherwise hangs forever: panels keep spinners, submit
+ * locks never release, and the failure states the UI built for errors are
+ * never reached because no error ever arrives. 30s is far beyond any JSON
+ * round-trip this app makes and far below "stuck". FormData/Blob bodies are
+ * exempt — a large upload on a slow link must not be aborted by a policy
+ * meant for JSON calls; callers doing those pass their own signal if they
+ * want one. A timeout abort surfaces as a `TimeoutError`, which callers'
+ * existing error handling already renders as a failure state.
+ */
+export function withDefaultTimeoutSignal(options: RequestInit): RequestInit {
+  if (options.signal) return options;
+  if (typeof FormData !== 'undefined' && options.body instanceof FormData) return options;
+  if (typeof Blob !== 'undefined' && options.body instanceof Blob) return options;
+  return { ...options, signal: AbortSignal.timeout(30_000) };
 }
 
 export async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
@@ -105,5 +128,33 @@ export async function apiFetch(url: string, options: RequestInit = {}): Promise<
     const token = getCsrfToken();
     if (token) headers.set('X-CSRF-Token', token);
   }
-  return fetch(url, { ...options, headers });
+  return fetch(url, withDefaultTimeoutSignal({ ...options, headers }));
+}
+
+/**
+ * `<input type="datetime-local">` values (`2026-12-12T10:30`, no timezone) to
+ * the strict ISO form the API schemas require (`z.string().datetime()`).
+ *
+ * Sending the raw input value always failed validation — the input can
+ * never produce the offset/Z suffix `.datetime()` demands — so meeting
+ * creation from the UI 400'd on every submit. `new Date(value)` parses the
+ * input as LOCAL wall time (the value has no offset), and toISOString()
+ * converts that instant to UTC — the wall time the user picked is the
+ * wall time they meant. Empty/invalid input maps to undefined so required
+ * fields fail schema validation with a readable error instead of "Invalid
+ * Date" reaching the wire.
+ */
+export function localInputToIso(value: string): string | undefined {
+  if (!value) return undefined;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+/** Inverse of localInputToIso for refilling a datetime-local input from a stored ISO instant. */
+export function isoToLocalInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

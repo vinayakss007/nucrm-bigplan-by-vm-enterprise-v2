@@ -134,8 +134,8 @@ export default function TeamsClient({ initialTeams, people }: Props) {
 
       {creating && (
         <form onSubmit={createTeam} className="admin-card p-4 space-y-3">
-          <input className="w-full px-3 py-2 rounded-lg border border-border bg-card" placeholder="Team name (e.g., Sales)" value={name} onChange={(e) => setName(e.target.value)} required />
-          <input className="w-full px-3 py-2 rounded-lg border border-border bg-card" placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <input aria-label="Team name (e.g., Sales)" className="w-full px-3 py-2 rounded-lg border border-border bg-card" placeholder="Team name (e.g., Sales)" value={name} onChange={(e) => setName(e.target.value)} required />
+          <input aria-label="Description (optional)" className="w-full px-3 py-2 rounded-lg border border-border bg-card" placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
           <select aria-label="Team manager" className="w-full px-3 py-2 rounded-lg border border-border bg-card" value={managerId} onChange={(e) => setManagerId(e.target.value)}>
             <option value="">No manager</option>
             {people.map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}

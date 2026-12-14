@@ -160,12 +160,12 @@ function CreateCategoryModal({ onClose, onCreated }: { onClose: () => void; onCr
         </div>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-            <input required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className={inp} placeholder="e.g. Getting Started" />
+            <label htmlFor="categories-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+            <input id="categories-name" required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className={inp} placeholder="e.g. Getting Started" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-            <input value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className={inp} placeholder="Optional description" />
+            <label htmlFor="categories-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+            <input id="categories-description" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className={inp} placeholder="Optional description" />
           </div>
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>

@@ -212,7 +212,7 @@ export default function TicketsPage() {
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input
+          <input aria-label="Search tickets by subject or customer"
             type="text"
             placeholder="Search tickets by subject or customer..."
             value={search}
@@ -450,13 +450,13 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
         </div>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Subject *</label>
-            <input required value={form.subject} onChange={e => setForm(p => ({ ...p, subject: e.target.value }))} className={inp} placeholder="Brief description of the issue" />
+            <label htmlFor="tk-subject" className="block text-xs font-medium text-muted-foreground mb-1">Subject *</label>
+            <input id="tk-subject" required value={form.subject} onChange={e => setForm(p => ({ ...p, subject: e.target.value }))} className={inp} placeholder="Brief description of the issue" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
-              <select value={form.priority} onChange={e => setForm(p => ({ ...p, priority: e.target.value }))} className={inp}>
+              <label htmlFor="tk-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
+              <select id="tk-priority" value={form.priority} onChange={e => setForm(p => ({ ...p, priority: e.target.value }))} className={inp}>
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
                 <option value="high">High</option>
@@ -464,8 +464,8 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
-              <select value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))} className={inp}>
+              <label htmlFor="tk-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
+              <select id="tk-category" value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))} className={inp}>
                 <option value="bug">Bug Report</option>
                 <option value="feature">Feature Request</option>
                 <option value="billing">Billing</option>
@@ -475,8 +475,8 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-            <textarea rows={4} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} className={inp} placeholder="Describe the issue in detail..." />
+            <label htmlFor="tk-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+            <textarea id="tk-description" rows={4} value={form.body} onChange={e => setForm(p => ({ ...p, body: e.target.value }))} className={inp} placeholder="Describe the issue in detail..." />
           </div>
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>

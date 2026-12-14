@@ -63,6 +63,11 @@ class MockEmailService implements EmailService {
         host,
         port,
         secure: false,
+        // Same bounds as the production SMTP transporter (lib/email/service.ts):
+        // nodemailer's defaults can hold a send for up to 10 minutes.
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 30_000,
         auth: {
           user,
           pass,

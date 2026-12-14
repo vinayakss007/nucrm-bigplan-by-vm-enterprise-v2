@@ -112,16 +112,6 @@
       "reason": "Pre-existing drift on current origin/main (not introduced by this change): cited line content moved; not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers is a #2416 docs follow-up."
     },
     {
-      "cite": "lib/automation/engine.ts:103",
-      "regLines": [304, 424, 4542],
-      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
-    },
-    {
-      "cite": "lib/automation/engine.ts:107",
-      "regLines": [1547],
-      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
-    },
-    {
       "cite": "lib/data-integrity.ts:141",
       "regLines": [5115],
       "reason": "Pre-existing drift on current origin/main (not introduced by this change): cited line content moved; not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers is a #2416 docs follow-up."

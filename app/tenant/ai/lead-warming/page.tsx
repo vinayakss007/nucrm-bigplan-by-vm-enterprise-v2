@@ -236,7 +236,7 @@ export default function LeadWarmingPage() {
               onRetry={refetchCampaigns}
             />
           ) : campaigns.length === 0 ? (
-            <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground text-sm">
+            <div className="rounded-xl border border-border bg-card p-6 sm:p-8 text-center text-muted-foreground text-sm">
               No campaigns yet. Create your first warming campaign to start sending personalized messages.
             </div>
           ) : (
@@ -331,7 +331,7 @@ export default function LeadWarmingPage() {
                 onRetry={refetchReplies}
               />
             ) : filtered.length === 0 ? (
-              <div className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground text-sm">
+              <div className="rounded-xl border border-border bg-card p-6 sm:p-8 text-center text-muted-foreground text-sm">
                 {filter === 'all'
                   ? 'No replies found. Lead warming replies will appear here once campaigns start receiving responses.'
                   : `No replies classified as “${(INTENT_CONFIG[filter] ?? INTENT_CONFIG.unknown!).label}”. That is the filter, not the inbox — every reply this month is under All.`}

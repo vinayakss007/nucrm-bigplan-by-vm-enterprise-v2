@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { clientLogWarn } from '@/lib/client-logger';
 
 const CONSENT_KEY = 'nucrm_cookie_consent';
 
@@ -36,8 +37,9 @@ export function CookieConsent() {
   const record = (value: 'all' | 'essential') => {
     try {
       localStorage.setItem(CONSENT_KEY, value);
-    } catch {
-      // Nothing to do if storage is blocked; the choice simply isn't remembered.
+    } catch (e) {
+      // Storage blocked: the choice simply isn't remembered (still hide the banner).
+      clientLogWarn('cookie-consent:store', 'consent choice could not be stored', e);
     }
     setVisible(false);
   };

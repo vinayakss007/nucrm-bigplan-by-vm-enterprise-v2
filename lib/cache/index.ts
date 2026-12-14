@@ -24,6 +24,7 @@
  */
 
 import { Redis } from 'ioredis';
+import { logger } from '@/lib/logger';
 import { waitForRedisReady } from './redis-ready';
 
 // -------------------------------------------------------------------
@@ -47,7 +48,7 @@ function recordRedisSuccess(): void {
   if (redisCircuitOpen) {
     redisCircuitOpen = false;
     redisCircuitOpenedAt = 0;
-    console.log('[Cache] Redis circuit breaker closed - Redis is healthy again');
+    logger.info('[Cache] Redis circuit breaker closed - Redis is healthy again');
   }
 }
 
@@ -56,7 +57,7 @@ function recordRedisFailure(): void {
   if (consecutiveRedisFailures >= CIRCUIT_BREAKER_THRESHOLD && !redisCircuitOpen) {
     redisCircuitOpen = true;
     redisCircuitOpenedAt = Date.now();
-    console.error(
+    logger.error(
       `[Cache] Redis circuit breaker OPEN after ${consecutiveRedisFailures} consecutive failures. ` +
       `Falling back to memory cache for ${CIRCUIT_BREAKER_COOLDOWN_MS / 1000}s.`,
     );
@@ -104,7 +105,7 @@ function getRedisClient(): Redis | null {
 
     if (!redisUrl) {
       // Fallback to in-memory cache if Redis not available
-      console.warn('[Cache] Redis not configured, using in-memory cache');
+      logger.warn('[Cache] Redis not configured, using in-memory cache');
       return null;
     }
 
@@ -122,11 +123,11 @@ function getRedisClient(): Redis | null {
     });
 
     redis.on('error', (err) => {
-      console.error('[Cache] Redis error:', err.message);
+      logger.error('[Cache] Redis error:', { error: err.message });
     });
 
     redis.on('connect', () => {
-      console.log('[Cache] Redis connected');
+      logger.info('[Cache] Redis connected');
       redisPermanentlyDisconnected = false;
       recordRedisSuccess();
       // Clear the reconnect timer since we successfully connected
@@ -152,7 +153,7 @@ function startReconnectTimer(): void {
     const redisUrl = process.env['REDIS_URL'];
     if (!redisUrl) return;
 
-    console.log('[Cache] Attempting Redis reconnection...');
+    logger.info('[Cache] Attempting Redis reconnection...');
     // Destroy old client and create a new one
     if (redis) {
       redis.disconnect();
@@ -218,7 +219,7 @@ export async function set(
       await redis.setex(`nucrm:${key}`, ttlSeconds, JSON.stringify(value));
       recordRedisSuccess();
     } catch (error) {
-      console.error('[Cache] Set error:', error);
+      logger.error('[Cache] Set error:', { error: error });
       recordRedisFailure();
       // Fall through to memory cache
       evictIfNecessary();
@@ -251,7 +252,7 @@ export async function get<T = unknown>(key: string): Promise<T | null> {
       recordRedisSuccess();
       return value ? JSON.parse(value) : null;
     } catch (error) {
-      console.error('[Cache] Get error:', error);
+      logger.error('[Cache] Get error:', { error: error });
       recordRedisFailure();
       // Fall through to memory cache
       const item = memoryCache.get(`nucrm:${key}`);
@@ -334,7 +335,7 @@ export async function acquireLock(key: string, ttlSeconds: number = LOCK_TTL): P
     recordRedisSuccess();
     return result === 'OK' ? { acquired: true, value } : { acquired: false, value, reason: 'held' };
   } catch (e) {
-    console.error('[Cache] acquireLock failed', e);
+    logger.error('[Cache] acquireLock failed', { error: e });
     recordRedisFailure();
     return refuseUnavailable();
   }
@@ -497,7 +498,7 @@ export async function del(key: string): Promise<void> {
     try {
       await redis.del(`nucrm:${key}`);
     } catch (error) {
-      console.error('[Cache] Delete error:', error);
+      logger.error('[Cache] Delete error:', { error: error });
     }
   } else {
     memoryCache.delete(`nucrm:${key}`);
@@ -527,7 +528,7 @@ export async function delByPattern(pattern: string): Promise<void> {
         }
       } while (cursor !== '0');
     } catch (error) {
-      console.error('[Cache] Delete pattern error:', error);
+      logger.error('[Cache] Delete pattern error:', { error: error });
     }
   } else {
     // Fallback: clear matching entries from memory cache
@@ -551,7 +552,7 @@ export async function exists(key: string): Promise<boolean> {
       const result = await redis.exists(`nucrm:${key}`);
       return result === 1;
     } catch (error) {
-      console.error('[Cache] Exists error:', error);
+      logger.error('[Cache] Exists error:', { error: error });
       return false;
     }
   } else {
@@ -573,7 +574,7 @@ export async function incr(key: string, ttlSeconds?: number): Promise<number> {
       }
       return result;
     } catch (error) {
-      console.error('[Cache] Increment error:', error);
+      logger.error('[Cache] Increment error:', { error: error });
       return 0;
     }
   } else {
@@ -640,7 +641,7 @@ export const rateLimit = {
           reset: Date.now() + (ttl * 1000),
         };
       } catch (error) {
-        console.error('[Cache] Rate limit error:', error);
+        logger.error('[Cache] Rate limit error:', { error: error });
         return { allowed: true, remaining: max, reset: Date.now() };
       }
     } else {
@@ -683,7 +684,7 @@ export async function health(): Promise<{ status: string; latency?: number }> {
       latency,
     };
   } catch {
-    console.error('[cache] Redis ping failed');
+    logger.error('[cache] Redis ping failed');
     return { status: 'unhealthy', latency: 0 };
   }
 }

@@ -301,9 +301,9 @@ describe('errors', () => {
       const { logError } = await import('@/lib/errors');
       logError({ error: new Error('test error'), context: 'test-context' });
 
+      // #4511: structured logger emits one JSON line via console.error.
       expect(console.error).toHaveBeenCalledWith(
-        '[logError] test-context',
-        expect.any(Error)
+        expect.stringContaining('"msg":"[logError] test-context"'),
       );
     });
 
@@ -312,8 +312,10 @@ describe('errors', () => {
       logError({ error: 'string error' });
 
       expect(console.error).toHaveBeenCalledWith(
-        '[logError] ',
-        'string error'
+        expect.stringContaining('"msg":"[logError] "'),
+      );
+      expect(console.error).toHaveBeenCalledWith(
+        expect.stringContaining('"error":"string error"'),
       );
     });
 
@@ -322,8 +324,7 @@ describe('errors', () => {
       logError({ error: new Error('err'), context: 'ctx', userId: 'u1', requestId: 'r1' });
 
       expect(console.error).toHaveBeenCalledWith(
-        '[logError] ctx',
-        expect.any(Error)
+        expect.stringContaining('"msg":"[logError] ctx"'),
       );
     });
   });

@@ -28,6 +28,14 @@ const captureError = vi.fn();
 const logError = vi.fn();
 const integrationsFindFirst = vi.fn().mockResolvedValue(undefined);
 const automationsFindMany = vi.fn().mockResolvedValue([]);
+// #4055: evaluateAutomations pins a fresh client — mock the pool.
+const mockPoolClient = {
+  query: vi.fn(async () => ({ rows: [] })),
+  release: vi.fn(),
+};
+vi.mock('@/lib/db/pool', () => ({
+  getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
+}));
 
 vi.mock('@/lib/email/service', () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: (...a: unknown[]) => createNotification(...a) }));
@@ -363,6 +371,19 @@ describe('send_whatsapp', () => {
     integrationsFindFirst.mockResolvedValue(undefined);
     await fire({ type: 'send_whatsapp', config: {} }, { phone: '+15550000000' });
     expect(safeFetch).not.toHaveBeenCalled();
+  });
+
+  it('records a failed run when WhatsApp is not configured', async () => {
+    integrationsFindFirst.mockResolvedValue(undefined);
+    await fire({ type: 'send_whatsapp', config: { template_name: 'welcome' } }, { phone: '+15550000000' });
+    expect(inserted().some((i) => i.values.status === 'failed' && /WhatsApp integration is not configured/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('records a failed run when Meta returns a non-2xx response', async () => {
+    integrationsFindFirst.mockResolvedValue({ config: { phone_number_id: 'pn-1', access_token: 'tok-1' } });
+    safeFetch.mockResolvedValueOnce({ ok: false, status: 400, text: async () => 'unknown template' });
+    await fire({ type: 'send_whatsapp', config: { template_name: 'nope' } }, { phone: '+15550000000' });
+    expect(inserted().some((i) => i.values.status === 'failed' && /send_whatsapp: Meta returned HTTP 400/.test(String(i.values.errorMessage)))).toBe(true);
   });
 
   it('skips when there is no recipient phone', async () => {

@@ -92,9 +92,12 @@ function LoginInner() {
     const urlTenant = searchParams.get('tenant_id');
     if (urlEmail && urlToken && urlTenant && !autoLoggedInRef.current) {
       autoLoggedInRef.current = true;
+      // #4496: strip the credentials from the URL immediately — the token must
+      // not linger in the address bar or browsing history while login runs.
+      router.replace('/portal/login', { scroll: false });
       loginMutation.mutate({ email: urlEmail, token: urlToken, tenantId: urlTenant });
     }
-  }, [searchParams, loginMutation]);
+  }, [searchParams, loginMutation, router]);
 
   const fail = (msg: string) => { loginMutation.reset(); setLocalError(msg); };
 
@@ -117,7 +120,7 @@ function LoginInner() {
   const inp = "w-full px-3 py-2.5 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 transition-all";
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <div className="w-12 h-12 rounded-2xl bg-violet-600 flex items-center justify-center text-white text-lg font-bold mx-auto mb-4">N</div>
@@ -191,7 +194,7 @@ function LoginInner() {
 
 export default function PortalLoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-background flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>}>
+    <Suspense fallback={<div className="min-h-dvh bg-background flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>}>
       <LoginInner />
     </Suspense>
   );

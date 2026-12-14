@@ -220,7 +220,8 @@ describe('Cache Module - Extended', () => {
         const lock = await acquireLock('test:lock', 10);
 
         expect(lock).toEqual(refused(setting));
-        expect(console.error).toHaveBeenCalledWith('[Cache] acquireLock failed', error);
+        // #4511: structured logger emits one JSON line (msg + error meta) via console.error.
+        expect(console.error).toHaveBeenCalledWith(expect.stringContaining('"msg":"[Cache] acquireLock failed"'));
         expect(_getCircuitState().failures).toBe(1);
         await releaseLock('test:lock', lock.value);
         await refreshLock('test:lock', lock.value, 10);

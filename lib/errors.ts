@@ -23,6 +23,7 @@ import { ErrorCode, InvalidJsonBodyError, type ApiError } from '@/lib/errors-sha
 import { clientErrorFromDbCode, currentHttpMethod } from '@/lib/api/db-client-error';
 import { apiFail } from '@/lib/api/api-envelope';
 import { ConcurrencyError, InvalidExpectedUpdatedAtError } from '@/lib/concurrency';
+import { logger } from '@/lib/logger';
 
 export { ErrorCode, type ApiError } from '@/lib/errors-shared';
 export type { ErrorLevel } from '@/lib/errors-shared';
@@ -131,7 +132,7 @@ export class EmailError extends AppError {
 }
 
 export async function logError(opts: { error: unknown; context?: string; [key: string]: unknown }): Promise<void> {
-  console.error(`[logError] ${opts.context ?? ''}`, opts.error);
+  logger.error(`[logError] ${opts.context ?? ''}`, { error: opts.error instanceof Error ? opts.error.message : String(opts.error) }); // #4511
 }
 
 export async function withErrorLogging<T>(fn: () => Promise<T>, context: string, metadata?: Record<string, unknown>): Promise<T | null> {

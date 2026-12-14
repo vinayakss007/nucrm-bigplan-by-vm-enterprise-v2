@@ -19,6 +19,7 @@ import { uploadBackupArtifact, purgeExpiredBackups, resolveRetentionDays } from 
 import { isS3Configured, describeS3ConfigGap } from '@/lib/storage/s3-config';
 import { classifyBackupError, backupFailure, BACKUP_ERROR_CODES, type ClassifiedBackupError } from '@/lib/backups/backup-error';
 import { resolveBackupDir } from '@/lib/backups/paths';
+import { logger } from '@/lib/logger';
 
 /**
  * The failure path of this job, in one place.
@@ -182,7 +183,7 @@ async function cronRouteHandler(request: NextRequest) {
         try {
           const purged = await purgeExpiredBackups(retention);
           if (purged.deleted > 0) {
-            console.log(`[backup] purged ${purged.deleted} expired object(s) from ${purged.bucket}`);
+            logger.info(`[backup] purged ${purged.deleted} expired object(s) from ${purged.bucket}`);
           }
         } catch (purgeErr) {
           // Retention is best-effort: a purge failure must not make a
@@ -264,7 +265,7 @@ async function cronRouteHandler(request: NextRequest) {
       }
     }
 
-    console.log(
+    logger.info(
       `[backup] completed: ${filename} (${(sizeBytes / 1024 / 1024).toFixed(1)}MB, ` +
       `${durationMs}ms, storage=${storageType}, offsite=${!offsiteError})`
     );

@@ -244,16 +244,16 @@ export default function WebhooksPage() {
           </div>
           <form onSubmit={create} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-              <input value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. Zapier Integration" autoFocus />
+              <label htmlFor="wh-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+              <input id="wh-name" value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. Zapier Integration" autoFocus />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Endpoint URL *</label>
-              <input type="url" value={form.url} onChange={e => setForm(f => ({...f, url:e.target.value}))} required className={inp} placeholder="https://hooks.zapier.com/..." />
+              <label htmlFor="wh-endpoint-url" className="block text-xs font-medium text-muted-foreground mb-1">Endpoint URL *</label>
+              <input id="wh-endpoint-url" type="url" value={form.url} onChange={e => setForm(f => ({...f, url:e.target.value}))} required className={inp} placeholder="https://hooks.zapier.com/..." />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Events to listen to</label>
-              <div className="space-y-3">
+              <span id="wh-events-create" className="block text-xs font-medium text-muted-foreground mb-1">Events to listen to</span>
+              <div className="space-y-3" role="group" aria-labelledby="wh-events-create">
                 {WEBHOOK_EVENT_GROUPS.map(group => (
                   <div key={group.label}>
                     <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{group.label}</p>
@@ -296,16 +296,16 @@ export default function WebhooksPage() {
           </div>
           <form onSubmit={edit} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-              <input value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. Zapier Integration" autoFocus />
+              <label htmlFor="wh-name-2" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+              <input id="wh-name-2" value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. Zapier Integration" autoFocus />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Endpoint URL *</label>
-              <input type="url" value={form.url} onChange={e => setForm(f => ({...f, url:e.target.value}))} required className={inp} placeholder="https://hooks.zapier.com/..." />
+              <label htmlFor="wh-endpoint-url-2" className="block text-xs font-medium text-muted-foreground mb-1">Endpoint URL *</label>
+              <input id="wh-endpoint-url-2" type="url" value={form.url} onChange={e => setForm(f => ({...f, url:e.target.value}))} required className={inp} placeholder="https://hooks.zapier.com/..." />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Events to listen to</label>
-              <div className="space-y-3">
+              <span id="wh-events-edit" className="block text-xs font-medium text-muted-foreground mb-1">Events to listen to</span>
+              <div className="space-y-3" role="group" aria-labelledby="wh-events-edit">
                 {WEBHOOK_EVENT_GROUPS.map(group => (
                   <div key={group.label}>
                     <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{group.label}</p>

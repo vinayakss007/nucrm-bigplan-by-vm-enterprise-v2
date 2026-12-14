@@ -26,6 +26,13 @@
  *     logged via `console.error`, pushed to the existing critical-alert fan-out
  *     (Telegram / PagerDuty / webhook — `lib/critical-error-alert.ts`), and
  *     surfaced through `getRoleGuardStatus()` for the health/metrics path.
+ *   - #4501: a violation also fails readiness (`/api/system/ready` → 503,
+ *     mirroring the pool-mode gate), so a misconfigured role cannot quietly
+ *     take traffic behind a load balancer. Operators who have provisioned
+ *     the dedicated app role can go further with `RLS_ROLE_GUARD=strict`:
+ *     instrumentation then exits the process on violation at boot
+ *     (`isStrictRoleGuard`). The guard itself still never throws — the exit
+ *     decision stays at the boot site.
  *   - Never logs the connection string. Messages are run through
  *     `redactConnectionString()` because a `pg` driver error can echo the URL.
  */
@@ -40,6 +47,17 @@ import { query } from './client';
 
 /** Env flag that turns the startup guard off — only the exact string `'false'`. */
 export const RLS_ROLE_GUARD_ENV = 'RLS_ROLE_GUARD';
+
+/**
+ * #4501: strict mode — `RLS_ROLE_GUARD=strict` makes instrumentation exit the
+ * process when the guard returns a violation. Opt-in only: flipping the
+ * default while a deployment still connects as a superuser would brick it,
+ * so operators enable this after provisioning the dedicated app role
+ * (scripts/provision-app-role.mjs). Exact string match, like `'false'`.
+ */
+export function isStrictRoleGuard(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[RLS_ROLE_GUARD_ENV] === 'strict';
+}
 
 export type RoleGuardStatus =
   | { state: 'disabled'; detail: string }

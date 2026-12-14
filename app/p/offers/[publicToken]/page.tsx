@@ -14,6 +14,8 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { useQuery } from '@tanstack/react-query';
 import { ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { apiFetch } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface OfferData {
   offer: {
@@ -69,7 +71,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
     enabled: !!publicToken,
     retry: false,
     queryFn: async () => {
-      const res = await fetch(`/api/public/offers/${publicToken}`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/public/offers/${publicToken}`, { cache: 'no-store' });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new ApiQueryError(body.error ?? `Unable to load offer (${res.status})`, res.status, body);
@@ -128,7 +130,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+      <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
       </div>
     );
@@ -138,7 +140,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
   if (!data) {
     if (isExpired || isNotFound) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
+        <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
           <div className="max-w-md w-full text-center space-y-3">
             <div className="w-16 h-16 mx-auto rounded-full bg-amber-100 dark:bg-amber-950/40 flex items-center justify-center">
               {isExpired ? <Clock className="w-7 h-7 text-amber-600" /> : <AlertCircle className="w-7 h-7 text-amber-600" />}
@@ -161,7 +163,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
     // empty — said nothing about the offer, and this query does not retry itself. A buyer has no
     // other way to ask, so this screen has to carry the asking.
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
+      <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
         <div className="max-w-md w-full space-y-3">
           <h1 className="text-xl font-bold text-center">The offer is not on your screen yet</h1>
           <InlineErrorState
@@ -178,7 +180,7 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
   const finalStatus = submittedStatus ?? (offer.status === 'accepted' ? 'accepted' : offer.status === 'declined' ? 'declined' : null);
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+    <div className="min-h-dvh bg-zinc-50 dark:bg-zinc-950">
       {/* Header bar */}
       <header
         className="border-b border-border bg-card"
@@ -424,15 +426,14 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
-      <div
-        className="bg-card rounded-2xl border border-border shadow-xl w-full max-w-md p-5 space-y-3"
-        onClick={e => e.stopPropagation()}
-      >
-        <h2 className="text-lg font-bold">{title}</h2>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-md p-5 gap-0 space-y-3">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-bold">{title}</DialogTitle>
+        </DialogHeader>
         {children}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

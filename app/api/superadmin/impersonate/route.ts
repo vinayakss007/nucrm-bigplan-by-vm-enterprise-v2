@@ -107,19 +107,16 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const sessionExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const targetToken = await createToken(targetUserId, 1);
     const targetTokenHash = await hashToken(targetToken);
-    // The admin's own credential, parked in a second cookie so the session can
-    // be handed back when impersonation ends. It is the session this request
-    // already authenticated with, not a freshly minted one: a new `sessions` row
-    // per impersonation would be a super-admin credential that outlives the
-    // browser copy it was given to and can never be revoked from the panel.
-    const adminToken = request.cookies.get('nucrm_session')?.value;
-    if (!adminToken) {
-      return NextResponse.json(
-        { error: 'Impersonation needs a cookie session to restore afterwards' },
-        { status: 400 },
-      );
-    }
-    const adminTokenHash = await hashToken(adminToken);
+    // #4509: park a DEDICATED restore credential — minted for this
+    // impersonation, 1-day JWT bound to its own revocable `sessions` row
+    // (inserted in the transaction below) — never the admin's live 30-day
+    // session token, whose JWT outlives the parked cookie's Max-Age if the
+    // value ever leaks. The admin's real session row is left untouched;
+    // this browser simply stops holding its value (the session cookie is
+    // overwritten with the target token next). The restore row dies with a
+    // successor record (prior-retirement below) or at its 24h expiry.
+    const restoreToken = await createToken(ctx.userId, 1);
+    const adminTokenHash = await hashToken(restoreToken);
 
     let sessionId: string | undefined;
 
@@ -152,12 +149,15 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           .update(impersonationSessions)
           .set({ endedAt: new Date(), updatedAt: new Date() })
           .where(and(eq(impersonationSessions.id, prior.id), isNull(impersonationSessions.endedAt)));
-        // Only the impersonated (target) session is retired. The parked admin
-        // credential is the caller's own login session, shared by every
-        // impersonation — deleting it would log the admin out mid-request.
+        // The prior impersonated session is retired with its record. #4509:
+        // its dedicated restore credential dies too — it was minted for that
+        // record alone, unlike the shared login session the old design parked.
         const priorNotes = parseImpersonationNotes(prior.notes);
         if (typeof priorNotes.tokenHash === 'string' && priorNotes.tokenHash.length > 0) {
           await tx.delete(sessions).where(eq(sessions.tokenHash, priorNotes.tokenHash));
+        }
+        if (typeof priorNotes.adminTokenHash === 'string' && priorNotes.adminTokenHash.length > 0) {
+          await tx.delete(sessions).where(eq(sessions.tokenHash, priorNotes.adminTokenHash));
         }
       } else {
         const [existingMember] = await tx
@@ -224,11 +224,19 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         .returning({ id: impersonationSessions.id });
       sessionId = impRow?.id;
 
-      // Only the impersonated identity needs a new session row; the admin's own
-      // session is already in `sessions` — it is what authenticated this request.
+      // The impersonated identity's session row, plus (#4509) the restore
+      // credential's own row: 24h expiry matching its JWT, revocable by hash
+      // (retired with a successor record above, or by expiry).
       await tx.insert(sessions).values({
         userId: targetUserId,
         tokenHash: targetTokenHash,
+        expiresAt: sessionExpiry,
+        ipAddress: clientIp,
+        userAgent,
+      });
+      await tx.insert(sessions).values({
+        userId: ctx.userId,
+        tokenHash: adminTokenHash,
         expiresAt: sessionExpiry,
         ipAddress: clientIp,
         userAgent,
@@ -254,7 +262,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       expiresAt,
     });
 
-    await setImpersonationTokenCookie(adminToken, 1);
+    await setImpersonationTokenCookie(restoreToken, 1);
     await setSessionCookie(targetToken, 1);
 
     await logSuperAdminAction({

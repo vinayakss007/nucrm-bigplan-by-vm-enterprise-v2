@@ -7,7 +7,7 @@
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { Users, Building2, Briefcase, CheckSquare, MessageSquare, Mail, TrendingUp, TrendingDown, Activity } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTimeShort } from '@/lib/utils';
 
 interface UsageData {
   thisMonth: {
@@ -151,7 +151,7 @@ export default function UsageDashboardPage() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm truncate">{item.description || `${item.entityType} — ${item.eventType}`}</p>
                       <p className="text-xs text-muted-foreground">
-                        {item.entityType} · {new Date(item.createdAt).toLocaleString()}
+                        {item.entityType} · {formatDateTimeShort(item.createdAt)}
                       </p>
                     </div>
                   </div>

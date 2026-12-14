@@ -8,10 +8,11 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plus, Shield, X, Loader2, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Plus, Shield, Loader2, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
 
@@ -300,37 +301,35 @@ export default function SlaPage() {
       )}
 
       {/* Create/Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">{editing ? 'Edit Policy' : 'New SLA Policy'}</h3>
-              <button onClick={() => setShowModal(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) setShowModal(false); }}>
+        <DialogContent className="max-w-lg p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold text-lg">{editing ? 'Edit Policy' : 'New SLA Policy'}</DialogTitle>
+            </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-                <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Critical Response SLA" />
+                <label htmlFor="sla-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+                <input id="sla-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Critical Response SLA" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Priority *</label>
-                <select value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))} className={inp}>
+                <label htmlFor="sla-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority *</label>
+                <select id="sla-priority" value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))} className={inp}>
                   {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Response Time (min)</label>
-                  <input type="number" min={1} max={525600} value={form.responseTimeMinutes} onChange={e => setForm(f => ({ ...f, responseTimeMinutes: Number(e.target.value) }))} className={inp} />
+                  <label htmlFor="sla-response-time-min" className="block text-xs font-medium text-muted-foreground mb-1">Response Time (min)</label>
+                  <input id="sla-response-time-min" type="number" min={1} max={525600} value={form.responseTimeMinutes} onChange={e => setForm(f => ({ ...f, responseTimeMinutes: Number(e.target.value) }))} className={inp} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Resolution Time (min)</label>
-                  <input type="number" min={1} max={525600} value={form.resolutionTimeMinutes} onChange={e => setForm(f => ({ ...f, resolutionTimeMinutes: Number(e.target.value) }))} className={inp} />
+                  <label htmlFor="sla-resolution-time-min" className="block text-xs font-medium text-muted-foreground mb-1">Resolution Time (min)</label>
+                  <input id="sla-resolution-time-min" type="number" min={1} max={525600} value={form.resolutionTimeMinutes} onChange={e => setForm(f => ({ ...f, resolutionTimeMinutes: Number(e.target.value) }))} className={inp} />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Escalation Rules (JSON)</label>
-                <textarea rows={4} value={form.escalationRules} onChange={e => setForm(f => ({ ...f, escalationRules: e.target.value }))} className={cn(inp, 'font-mono text-xs')} placeholder="[]" />
+                <label htmlFor="sla-escalation-rules-json" className="block text-xs font-medium text-muted-foreground mb-1">Escalation Rules (JSON)</label>
+                <textarea id="sla-escalation-rules-json" rows={4} value={form.escalationRules} onChange={e => setForm(f => ({ ...f, escalationRules: e.target.value }))} className={cn(inp, 'font-mono text-xs')} placeholder="[]" />
               </div>
               <div className="flex gap-2 justify-end pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
@@ -341,9 +340,8 @@ export default function SlaPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

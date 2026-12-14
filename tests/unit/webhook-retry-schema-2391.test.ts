@@ -299,9 +299,10 @@ describe('a retry that fails', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.status).toBe('failed');
-    expect(body.data.error).toMatch(/ECONNREFUSED/);
+    expect(body.data.error).toBe('Delivery failed (transport error)'); // #4504: generic in the response...
 
     const set = stmts('update', webhookQueue)[0].set as Record<string, unknown>;
+    expect((set.errorMessage as string)).toMatch(/ECONNREFUSED/); // ...raw transport detail persisted server-side
     expect(set).toMatchObject({ status: 'failed', attempt: 2, responseStatus: null });
     expect((set.nextRetryAt as Date).getTime()).toBeGreaterThan(Date.now() - 1000);
   });

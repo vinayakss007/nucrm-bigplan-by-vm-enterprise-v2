@@ -9,6 +9,7 @@ import { projects, users, tenantMembers } from '@/drizzle/schema';
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import ProjectsDataTable from '@/components/tenant/projects-data-table';
 import { withTenantScope } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 export default async function ProjectsPage() {
   return withTenantScope(async () => {
@@ -19,8 +20,8 @@ export default async function ProjectsPage() {
     canDelete: can(ctx, 'projects.delete'),
   };
 
-  const [projectsData, teamMembers] = await Promise.all([
-    db.select({
+  const [projectsData, teamMembers] = await runParallelReads([
+    () => db.select({
       id: projects.id,
       name: projects.name,
       description: projects.description,
@@ -42,7 +43,7 @@ export default async function ProjectsPage() {
     .orderBy(desc(projects.createdAt))
     .limit(20),
 
-    db
+    () => db
       .select({
         user_id: tenantMembers.userId,
         full_name: users.fullName,

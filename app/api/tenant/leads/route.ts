@@ -399,7 +399,6 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         .returning();
 
       if (!inserted) throw new Error('Failed to create lead');
-
       // WF-03: run the auto-assignment engine only when the caller did not pick
       // an assignee. resolveAssignee never throws — a null result means "no rule
       // decided", and the creator (already set above) stands.
@@ -484,6 +483,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     fireWebhooks(ctx.tenantId, 'lead.created', { id: newLead.id, email: v.email }).catch((err) => logError({ error: err, context: 'tenant/leads fireWebhooks lead.created' }));
+
+    const { scheduleLeadCreatedAutomation } = await import('@/lib/automation/lead-created');
+    scheduleLeadCreatedAutomation({ tenantId: ctx.tenantId, userId: ctx.userId, lead: newLead })
+      .catch((err) => logError({ error: err, context: 'tenant/leads scheduleAutomations lead.created' }));
 
     // #2597 A2: project the created lead through the read restrictions.
     const [created] = newLead ? await enforceFieldRead(ctx, 'leads', [newLead]) : [newLead];

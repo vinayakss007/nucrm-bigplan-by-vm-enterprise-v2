@@ -56,8 +56,9 @@ vi.mock('@/lib/cron/tenant-scope', () => ({
 
 // Records every condition node the route attaches to a SELECT (from / join /
 // where) so tenant filters can be asserted without a live connection.
-type SelectCall = { nodes: Array<{ kind: string; cond: unknown }>; rows: unknown[]; fromTable: string; limit?: number };
+type SelectCall = { nodes: Array<{ kind: string; cond: unknown }>; rows: unknown[]; fromTable: string; limit?: number; ordered?: boolean };
 const selectCalls: SelectCall[] = [];
+const pageCounters: Record<string, number> = {};
 let dueTodayRows: unknown[] = [];
 let overdueRows: unknown[] = [];
 // Rows the #2224 dedupe marker lookup returns: notifications already created
@@ -87,6 +88,7 @@ vi.mock('@/drizzle/db', () => ({
         return chain;
       };
       chain.limit = (n: number) => { call.limit = n; return chain; };
+      chain.orderBy = () => { call.ordered = true; return chain; };
       chain.where = (cond: unknown) => {
         call.nodes.push({ kind: 'where', cond });
         return chain;
@@ -96,8 +98,25 @@ vi.mock('@/drizzle/db', () => ({
           call.rows = remindedRows;
         } else {
           // dueToday query leftJoins contacts; the overdue query does not.
-          const base = sawLeftJoin ? dueTodayRows : overdueRows;
-          call.rows = base.map((r) => ({ ...(r as Record<string, unknown>), tenantId: currentSweepTenant }));
+          const base = [...(sawLeftJoin ? dueTodayRows : overdueRows)] as Array<Record<string, unknown>>;
+          // Keyset contract, emulated by page position: the route's first
+          // query per bucket carries no cursor predicate (3 bound values:
+          // tenant + window bounds); each later query carries one. Serve
+          // successive slices of the (dueDate, id)-sorted rows per bucket,
+          // resetting on a cursor-less query so multi-run tests stay honest.
+          base.sort((a, b) => {
+            const da = (a.dueDate as Date).getTime();
+            const db = (b.dueDate as Date).getTime();
+            return da !== db ? da - db : String(a.id).localeCompare(String(b.id));
+          });
+          const bucket = `${String(currentSweepTenant)}|${sawLeftJoin ? 'due' : 'overdue'}`;
+          const vals = boundValues(call.nodes.find((n) => n.kind === 'where')?.cond);
+          if (vals.length <= 3) pageCounters[bucket] = 0;
+          const pageIdx = pageCounters[bucket] ?? 0;
+          pageCounters[bucket] = pageIdx + 1;
+          const size = call.limit ?? base.length;
+          call.rows = base.slice(pageIdx * size, pageIdx * size + size)
+            .map((r) => ({ ...r, tenantId: currentSweepTenant }));
         }
         return Promise.resolve(call.rows).then(onFulfilled, onRejected);
       };
@@ -141,6 +160,20 @@ function referencedColumns(node: unknown, out: string[] = [], depth = 0): string
   }
   if (Array.isArray(rec['queryChunks'])) referencedColumns(rec['queryChunks'], out, depth + 1);
   if (rec['encoder']) referencedColumns(rec['encoder'], out, depth + 1);
+  return out;
+}
+
+/** Bound param values of a Drizzle condition, in order (cursor extraction). */
+function boundValues(node: unknown, out: unknown[] = [], depth = 0): unknown[] {
+  if (depth > 12 || node === null || typeof node !== 'object') return out;
+  if (node instanceof Date) { out.push(node); return out; }
+  if (Array.isArray(node)) {
+    for (const n of node) boundValues(n, out, depth + 1);
+    return out;
+  }
+  const rec = node as Record<string, unknown>;
+  if ('value' in rec && (rec.value instanceof Date || typeof rec.value === 'string')) out.push(rec.value);
+  if (Array.isArray(rec.queryChunks)) boundValues(rec.queryChunks, out, depth + 1);
   return out;
 }
 
@@ -190,7 +223,39 @@ describe('POST /api/cron/task-reminders', () => {
     await runCron();
     const taskQueries = selectCalls.filter(c => c.fromTable === 'tasks');
     expect(taskQueries).toHaveLength(2);
-    for (const query of taskQueries) expect(query.limit).toBe(200);
+    for (const query of taskQueries) {
+      expect(query.limit).toBe(200);
+      // Ordered keyset paging (#3047): an unordered .limit(200) cap silently
+      // dropped every task past the cap; taskQueries[0] here is a short
+      // first page, so length 2 also proves no extra page was fetched.
+      expect(query.ordered).toBe(true);
+    }
+  });
+
+  it('drains a bucket larger than one page instead of silently capping at 200', async () => {
+    const base = new Date();
+    dueTodayRows = Array.from({ length: 250 }, (_, i) => makeRow({
+      id: `due-${String(i).padStart(4, '0')}`,
+      dueDate: new Date(base.getTime() + i * 1000),
+    }));
+    overdueRows = [];
+
+    const res = await runCron();
+
+    expect(res.body).toMatchObject({ ok: true, due_today: 250, notified: 250, notify_failed: 0 });
+    expect(mockCreateNotification).toHaveBeenCalledTimes(250);
+    // The due-today query is the one carrying the contacts leftJoin.
+    const dueQueries = selectCalls.filter(
+      c => c.fromTable === 'tasks' && c.nodes.some((n) => n.kind === 'leftJoin'),
+    );
+    // 200 + 50: the second page exists only because the loop followed the
+    // keyset cursor past the first (full) page — its predicate binds the
+    // first page's last row (due-0199) as the cursor.
+    expect(dueQueries).toHaveLength(2);
+    expect(dueQueries[1].rows).toHaveLength(50);
+    // Page 2 begins exactly where page 1 stopped — the keyset advanced.
+    expect(dueQueries[1].rows[0]).toMatchObject({ id: 'due-0200' });
+    expect(dueQueries[0].rows[199]).toMatchObject({ id: 'due-0199' });
   });
 
   it('runs the due/overdue work inside a per-tenant sweep and reports the counters', async () => {

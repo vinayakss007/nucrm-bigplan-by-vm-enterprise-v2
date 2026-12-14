@@ -127,7 +127,7 @@ export default function DevelopmentDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
+      <div className="min-h-dvh bg-gray-900 text-white flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white mx-auto"></div>
           <p className="mt-4 text-lg">Loading dashboard...</p>
@@ -137,7 +137,7 @@ export default function DevelopmentDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white p-4 sm:p-8">
+    <div className="min-h-dvh bg-gray-900 text-white p-4 sm:p-8">
       {/* Super Admin Banner */}
       <div className="bg-gradient-to-r from-purple-900 to-blue-900 border-b-2 border-yellow-500 rounded-lg p-4 mb-8">
         <div className="max-w-7xl mx-auto flex justify-between items-center">

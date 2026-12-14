@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function ApiDocsPage() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-dvh bg-background">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         <header className="mb-8 sm:mb-12">
           <h1 className="text-2xl sm:text-3xl font-bold mb-2">NuCRM API Documentation</h1>
@@ -121,7 +121,7 @@ export default function ApiDocsPage() {
               Download the full OpenAPI 3.1 specification for use with Swagger UI, Postman, or other tools:
             </p>
             <a
-              href="/api/openapi.yaml"
+              href="/api/openapi"
               className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition-colors"
             >
               Download OpenAPI Spec

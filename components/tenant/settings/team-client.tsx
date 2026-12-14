@@ -128,8 +128,8 @@ function RemoveMemberModal({ member, members, onConfirm, onClose }: {
               {(member.task_count??0) > 0 && <span>{member.task_count??0} open tasks</span>}
             </div>
             <div>
-              <label className="block text-xs font-medium text-amber-700 dark:text-amber-400 mb-1">Reassign data to</label>
-              <select value={reassignTo} onChange={e=>setReassignTo(e.target.value)}
+              <label htmlFor="team-reassign-data-to" className="block text-xs font-medium text-amber-700 dark:text-amber-400 mb-1">Reassign data to</label>
+              <select id="team-reassign-data-to" value={reassignTo} onChange={e=>setReassignTo(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-white dark:bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
                 <option value="">Reassign to me (admin)</option>
                 {otherMembers.map((m: TeamMember) => <option key={m.user_id} value={m.user_id}>{m.full_name||m.email} ({m.role_slug})</option>)}
@@ -146,8 +146,8 @@ function RemoveMemberModal({ member, members, onConfirm, onClose }: {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Reason (optional)</label>
-          <input value={reason} onChange={e=>setReason(e.target.value)} placeholder="e.g. Left company, role change..." className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
+          <label htmlFor="team-reason-optional" className="block text-xs font-medium text-muted-foreground mb-1">Reason (optional)</label>
+          <input id="team-reason-optional" value={reason} onChange={e=>setReason(e.target.value)} placeholder="e.g. Left company, role change..." className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
         </div>
 
         <div className="flex gap-2 pt-1">
@@ -335,8 +335,8 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
 
           <div className="grid grid-cols-2 gap-4 pt-1">
             <div className="col-span-2 sm:col-span-1">
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Email Address *</label>
-              <input type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)}
+              <label htmlFor="team-email-address" className="block text-xs font-medium text-muted-foreground mb-1.5">Email Address *</label>
+              <input id="team-email-address" type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)}
                 onBlur={() => mode === 'invite'
                   ? inviteTouch('email') && inviteValidate('email', inviteEmail)
                   : directTouch('email') && directValidate('email', inviteEmail)}
@@ -355,8 +355,8 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
               )}
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Role</label>
-              <select value={inviteRole} onChange={e=>setInviteRole(e.target.value)} className={inp}>
+              <label htmlFor="team-role" className="block text-xs font-medium text-muted-foreground mb-1.5">Role</label>
+              <select id="team-role" value={inviteRole} onChange={e=>setInviteRole(e.target.value)} className={inp}>
                 {roles.filter((r: TeamRole)=>r.slug!=='admin').map((r: TeamRole)=>(
                   <option key={r.id} value={r.slug}>{r.name}</option>
                 ))}
@@ -366,8 +366,8 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
             {mode === 'direct' && (
               <>
                 <div className="col-span-2 sm:col-span-1 animate-in slide-in-from-left-1 duration-200">
-                  <label className="block text-xs font-medium text-muted-foreground mb-1.5">Full Name *</label>
-                  <input type="text" value={fullName} onChange={e=>setFullName(e.target.value)}
+                  <label htmlFor="team-full-name" className="block text-xs font-medium text-muted-foreground mb-1.5">Full Name *</label>
+                  <input id="team-full-name" type="text" value={fullName} onChange={e=>setFullName(e.target.value)}
                     onBlur={() => directTouch('full_name') && directValidate('full_name', fullName)}
                     required placeholder="John Doe"
                     aria-invalid={!!directErrors.full_name}
@@ -378,8 +378,8 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
                   )}
                 </div>
                 <div className="col-span-2 sm:col-span-1 animate-in slide-in-from-right-1 duration-200">
-                  <label className="block text-xs font-medium text-muted-foreground mb-1.5">Password *</label>
-                  <input type="password" value={password} onChange={e=>setPassword(e.target.value)}
+                  <label htmlFor="team-password" className="block text-xs font-medium text-muted-foreground mb-1.5">Password *</label>
+                  <input id="team-password" type="password" value={password} onChange={e=>setPassword(e.target.value)}
                     onBlur={() => directTouch('password') && directValidate('password', password)}
                     required placeholder="••••••••"
                     aria-invalid={!!directErrors.password}

@@ -11,7 +11,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import Link from 'next/link';
 import { ListChecks, Calendar, AlertCircle, Plus, CheckCircle, Trash2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
@@ -207,7 +207,7 @@ export default function FollowUpsPage() {
       )}
 
       {!loading && !error && data.length === 0 && (
-        <div className="admin-card p-8 text-center">
+        <div className="admin-card p-6 sm:p-8 text-center">
           <ListChecks className="w-8 h-8 text-muted-foreground/40 mx-auto mb-3" />
           <p className="text-sm font-medium text-muted-foreground">No follow-ups found</p>
           <p className="text-xs text-muted-foreground/60 mt-1">
@@ -231,7 +231,7 @@ export default function FollowUpsPage() {
                       {fu.dueDate && (
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
-                          {new Date(fu.dueDate).toLocaleDateString()}
+                          {formatDate(fu.dueDate)}
                         </span>
                       )}
                       {fu.contactName && <span>{fu.contactName}</span>}
@@ -309,8 +309,8 @@ export default function FollowUpsPage() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <label className="text-sm font-medium text-foreground block mb-1">Title *</label>
-              <input
+              <label htmlFor="follow-ups-title" className="text-sm font-medium text-foreground block mb-1">Title *</label>
+              <input id="follow-ups-title"
                 value={createForm.title}
                 onChange={(e) => setCreateForm(f => ({ ...f, title: e.target.value }))}
                 placeholder="e.g. Follow up on proposal"
@@ -318,8 +318,8 @@ export default function FollowUpsPage() {
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-foreground block mb-1">Description</label>
-              <textarea
+              <label htmlFor="follow-ups-description" className="text-sm font-medium text-foreground block mb-1">Description</label>
+              <textarea id="follow-ups-description"
                 value={createForm.description}
                 onChange={(e) => setCreateForm(f => ({ ...f, description: e.target.value }))}
                 placeholder="Optional details"
@@ -328,8 +328,8 @@ export default function FollowUpsPage() {
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-foreground block mb-1">Due Date</label>
-              <input
+              <label htmlFor="follow-ups-due-date" className="text-sm font-medium text-foreground block mb-1">Due Date</label>
+              <input id="follow-ups-due-date"
                 type="date"
                 value={createForm.dueDate}
                 onChange={(e) => setCreateForm(f => ({ ...f, dueDate: e.target.value }))}

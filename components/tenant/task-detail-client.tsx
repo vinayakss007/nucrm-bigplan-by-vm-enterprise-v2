@@ -285,25 +285,25 @@ export default function TaskDetailClient({ task, permissions, _tenantId, _userId
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className={lbl}>Title *</label>
-              <input className={inp} value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} required />
+              <label htmlFor="td-title" className={lbl}>Title *</label>
+              <input id="td-title" className={inp} value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} required />
             </div>
             <div>
-              <label className={lbl}>Description</label>
-              <textarea className={inp} rows={3} value={editForm.description} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} />
+              <label htmlFor="td-description" className={lbl}>Description</label>
+              <textarea id="td-description" className={inp} rows={3} value={editForm.description} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className={lbl}>Priority</label>
-                <select className={inp} value={editForm.priority} onChange={e => setEditForm(f => ({ ...f, priority: e.target.value }))}>
+                <label htmlFor="td-priority" className={lbl}>Priority</label>
+                <select id="td-priority" className={inp} value={editForm.priority} onChange={e => setEditForm(f => ({ ...f, priority: e.target.value }))}>
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
                   <option value="high">High</option>
                 </select>
               </div>
               <div>
-                <label className={lbl}>Status</label>
-                <select className={inp} value={editForm.status} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))}>
+                <label htmlFor="td-status" className={lbl}>Status</label>
+                <select id="td-status" className={inp} value={editForm.status} onChange={e => setEditForm(f => ({ ...f, status: e.target.value }))}>
                   <option value="pending">Pending</option>
                   <option value="in_progress">In Progress</option>
                   <option value="completed">Completed</option>
@@ -311,8 +311,8 @@ export default function TaskDetailClient({ task, permissions, _tenantId, _userId
                 </select>
               </div>
               <div>
-                <label className={lbl}>Due Date</label>
-                <input type="date" className={inp} value={editForm.due_date} onChange={e => setEditForm(f => ({ ...f, due_date: e.target.value }))} />
+                <label htmlFor="td-due-date" className={lbl}>Due Date</label>
+                <input id="td-due-date" type="date" className={inp} value={editForm.due_date} onChange={e => setEditForm(f => ({ ...f, due_date: e.target.value }))} />
               </div>
             </div>
           </div>

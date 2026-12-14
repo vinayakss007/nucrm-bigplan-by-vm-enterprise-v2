@@ -9,12 +9,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import {
-  Target, Plus, Save, X, Loader2, Trash2, Edit2, RefreshCw, Play,
+  Target, Plus, Save, Loader2, Trash2, Edit2, RefreshCw, Play,
   CheckCircle2, HelpCircle, Sparkles
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Rule = {
   id: string;
@@ -290,16 +291,15 @@ export default function LeadScoringRulesPage() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setEditing(null)}>
-          <div className="bg-card border border-border rounded-2xl shadow-xl w-full max-w-md animate-in zoom-in-95" onClick={e => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h2 className="font-bold text-lg">{editing.id ? 'Edit rule' : 'New scoring rule'}</h2>
-              <button onClick={() => setEditing(null)} className="p-1 rounded-lg hover:bg-accent"><X className="w-5 h-5" /></button>
-            </div>
+        <Dialog open={!!editing} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+          <DialogContent className="max-w-md p-0 gap-0">
+            <DialogHeader className="px-6 py-4 border-b">
+              <DialogTitle className="font-bold text-lg">{editing.id ? 'Edit rule' : 'New scoring rule'}</DialogTitle>
+            </DialogHeader>
             <div className="p-6 space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Factor description</label>
-                <input
+                <label htmlFor="ls-factor-description" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Factor description</label>
+                <input id="ls-factor-description"
                   autoFocus
                   value={editing.factor || ''}
                   onChange={e => setEditing(prev => ({ ...prev!, factor: e.target.value }))}
@@ -308,8 +308,8 @@ export default function LeadScoringRulesPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Weight (Points)</label>
-                <input
+                <label htmlFor="ls-weight-points" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Weight (Points)</label>
+                <input id="ls-weight-points"
                   type="number"
                   value={editing.weight ?? 0}
                   onChange={e => setEditing(prev => ({ ...prev!, weight: parseInt(e.target.value) || 0 }))}
@@ -318,8 +318,8 @@ export default function LeadScoringRulesPage() {
                 <p className="text-[10px] text-muted-foreground italic">Positive for boosters, negative for disqualifiers.</p>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Condition (Optional)</label>
-                <input
+                <label htmlFor="ls-condition-optional" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Condition (Optional)</label>
+                <input id="ls-condition-optional"
                   value={editing.condition ?? ''}
                   onChange={e => setEditing(prev => ({ ...prev!, condition: e.target.value }))}
                   placeholder="e.g. metadata.has_linkedin == true"
@@ -329,8 +329,8 @@ export default function LeadScoringRulesPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Sort Order</label>
-                  <input
+                  <label htmlFor="ls-sort-order" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Sort Order</label>
+                  <input id="ls-sort-order"
                     type="number"
                     value={editing.sortOrder ?? 0}
                     onChange={e => setEditing(prev => ({ ...prev!, sortOrder: parseInt(e.target.value) || 0 }))}
@@ -359,8 +359,8 @@ export default function LeadScoringRulesPage() {
                 Save rule
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

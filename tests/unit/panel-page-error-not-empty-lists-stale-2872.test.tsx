@@ -69,11 +69,10 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
 }));
 
 import SegmentsPage from '@/app/tenant/segments/page';
-import IndustriesPage from '@/app/tenant/industries/page';
 import ActivitiesPage from '@/app/tenant/activities/page';
 
 const SEGMENTS = '/api/tenant/segments';
-const INDUSTRIES = '/api/tenant/industry-templates';
+const _INDUSTRIES = '/api/tenant/industry-templates';
 const PAGE_1 = '/api/tenant/activities?limit=50&offset=0';
 const PAGE_2 = '/api/tenant/activities?limit=50&offset=50';
 
@@ -83,7 +82,7 @@ const segmentRows = {
     { id: 'sg-2', name: 'Tier 1 Accounts', entity_type: 'companies', created_at: '2026-09-11T00:00:00Z' },
   ],
 };
-const templateRows = {
+const _templateRows = {
   data: [
     { id: 'it-1', name: 'Property Brokerage', description: 'Fields, pipelines and automations for brokerage teams.', icon: '🏠', modules: ['contacts', 'deals'], custom_fields: [], pipelines: [], automations: [] },
     { id: 'it-2', name: 'Gym Operations', description: 'Class scheduling and member renewals out of the box.', icon: '🏋️', modules: ['members'], custom_fields: [], pipelines: [], automations: [] },
@@ -186,48 +185,6 @@ describe('segments: a refused reload keeps the roster (#2872)', () => {
   });
 });
 
-describe('industries: a refused reload keeps the catalogue (#2872)', () => {
-  beforeEach(() => { registry.byUrl = {}; vi.clearAllMocks(); });
-  afterEach(cleanup);
-
-  it('keeps both templates and their Apply buttons under a last-read caveat', () => {
-    const result = staleRead(templateRows);
-    registry.byUrl = { [INDUSTRIES]: result };
-    wrapped(<IndustriesPage />);
-    expect(screen.getByText('Property Brokerage')).toBeTruthy();
-    expect(screen.getByText('Gym Operations')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /apply template/i })).toHaveLength(2);
-    expect(alerts()).toContain('the templates below are the last read');
-    expect(alerts()).toContain('Request failed (504)');
-    expect(claimsOutsideAlerts(/Failed to load industry templates/)).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
-    expect(result.refetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('an unread catalogue is still an outage, and never "No templates available."', () => {
-    registry.byUrl = { [INDUSTRIES]: outage('Request failed (500)') };
-    wrapped(<IndustriesPage />);
-    expect(screen.queryByText('Property Brokerage')).toBeNull();
-    expect(claimsOutsideAlerts(/No templates available/)).toEqual([]);
-    expect(alerts()).toContain('Failed to load industry templates: Request failed (500)');
-    expect(alerts()).not.toContain('Could not refresh');
-  });
-
-  it('a read that answers "there are none" still says so, with no alert', () => {
-    registry.byUrl = { [INDUSTRIES]: ok({ data: [] }) };
-    wrapped(<IndustriesPage />);
-    expect(screen.getByText('No templates available.')).toBeTruthy();
-    expect(alerts()).toBe('');
-  });
-
-  it('says nothing about freshness when the read answers', () => {
-    registry.byUrl = { [INDUSTRIES]: ok(templateRows) };
-    wrapped(<IndustriesPage />);
-    expect(screen.getByText('Property Brokerage')).toBeTruthy();
-    expect(alerts()).toBe('');
-  });
-});
-
 describe('activities: a refused reload keeps the log, and page 2 says which rows it is', () => {
   beforeEach(() => { registry.byUrl = {}; vi.clearAllMocks(); });
   afterEach(cleanup);
@@ -297,7 +254,6 @@ describe('the ratchet this slice is measured by (#2872)', () => {
   const ROOT = process.cwd();
   const FILES = [
     'app/tenant/segments/page.tsx',
-    'app/tenant/industries/page.tsx',
     'app/tenant/activities/page.tsx',
   ];
 
@@ -373,7 +329,7 @@ describe('the ratchet this slice is measured by (#2872)', () => {
       const lines = readFileSync(join(ROOT, f), 'utf8').split('\n').length - 1;
       expect(lines, `${f} crossed MAX_LINES`).toBeLessThanOrEqual(500);
     }
-    const res = spawnSync('node', ['scripts/check-file-size.mjs', '--only', 'app/tenant/activities/page.tsx', 'app/tenant/industries/page.tsx', 'app/tenant/segments/page.tsx'], { cwd: ROOT, encoding: 'utf8' });
+    const res = spawnSync('node', ['scripts/check-file-size.mjs', '--only', 'app/tenant/activities/page.tsx', 'app/tenant/segments/page.tsx'], { cwd: ROOT, encoding: 'utf8' });
     expect(res.status, res.stdout + res.stderr).toBe(0);
   });
 });

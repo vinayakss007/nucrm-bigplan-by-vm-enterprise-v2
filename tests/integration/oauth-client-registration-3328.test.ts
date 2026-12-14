@@ -44,7 +44,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Pool } from 'pg';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as appSchema from '../../drizzle/schema';
@@ -452,7 +452,7 @@ d('an OAuth client registered through the settings route completes an authorizat
 
     const rows = await tokenRows(clientId);
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.access_token).toBe(traded.body.access_token);
+    expect(rows[0]!.access_token).toBe(createHash('sha256').update(String(traded.body.access_token)).digest('hex')); // #4498: stored row holds the digest
     expect(rows[0]!.user_id).toBe(ADMIN_A);
 
     // The code is spent: a second exchange of the same credential is refused and mints

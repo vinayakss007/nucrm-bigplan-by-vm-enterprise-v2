@@ -83,7 +83,7 @@ describe('DashboardClient', () => {
     abortSpy.mockRestore();
   });
 
-  it('refetches without an AbortSignal when restored via pageshow', async () => {
+  it('refetches with a fresh signal when restored via pageshow', async () => {
     render(<DashboardClient tenantId="t1" userId="u1" planName="pro" isAdmin={false} />);
     await waitFor(() => {
       expect(globalThis.fetch).toHaveBeenCalledTimes(2);
@@ -94,10 +94,14 @@ describe('DashboardClient', () => {
     Object.defineProperty(pageshowEvent, 'persisted', { value: true });
     window.dispatchEvent(pageshowEvent);
 
+    // The pageshow refetch must not reuse the mount-time controller's
+    // (possibly aborted) signal. fetchJsonSafe now supplies a fresh
+    // deadline signal when the caller passes none — still not the stale
+    // controller, and bounded besides.
     await waitFor(() => {
       expect(globalThis.fetch).toHaveBeenCalledWith(
         '/api/tenant/dashboard/layout',
-        expect.objectContaining({ signal: undefined })
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       );
     });
   });

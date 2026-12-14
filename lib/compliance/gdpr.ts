@@ -13,6 +13,7 @@
 
 import { db } from '@/drizzle/db';
 import { sql } from 'drizzle-orm';
+import { runParallelReads } from '@/lib/db/request-connection';
 
 type GDPRDataCategory = Record<string, unknown>[];
 
@@ -62,7 +63,9 @@ export async function exportTenantData(tenantId: string): Promise<GDPRExportData
     files: [],
   };
 
-  // Export all categories in parallel (was 8 sequential queries)
+  // Export all categories in parallel (was 8 sequential queries). #4055:
+  // thunks on worker clients — under the pinned request connection a bare
+  // Promise.all serialized all 8 reads on one client.
   const queries = [
     { key: 'contacts' as const, sql: sql`SELECT id, first_name, last_name, email, phone, company_id, metadata, created_at FROM contacts WHERE tenant_id = ${tenantId} AND deleted_at IS NULL` },
     { key: 'companies' as const, sql: sql`SELECT id, name, domain, industry, size, metadata, created_at FROM companies WHERE tenant_id = ${tenantId} AND deleted_at IS NULL` },
@@ -74,8 +77,8 @@ export async function exportTenantData(tenantId: string): Promise<GDPRExportData
     { key: 'files' as const, sql: sql`SELECT id, filename, mime_type, size, entity_type, entity_id, created_at FROM file_uploads WHERE tenant_id = ${tenantId} AND deleted_at IS NULL` },
   ];
 
-  const results = await Promise.all(
-    queries.map(q =>
+  const results = await runParallelReads(
+    queries.map(q => () =>
       db.execute(q.sql)
         .then(r => ({ key: q.key, rows: r.rows, failed: false as boolean }))
         .catch(() => ({ key: q.key, rows: [], failed: true as boolean }))

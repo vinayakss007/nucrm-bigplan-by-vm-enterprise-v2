@@ -14,6 +14,7 @@
  */
 
 import { getPool } from '@/lib/db/pool';
+import { logger } from '@/lib/logger';
 
 // -------------------------------------------------------------------
 // Types
@@ -133,7 +134,7 @@ export function registerShutdownHandlers(options: ShutdownOptions = {}): void {
         if (exitProcess) process.exit(0);
       })
       .catch((err) => {
-        console.error('[GracefulShutdown] Shutdown failed:', err);
+        logger.error('[GracefulShutdown] Shutdown failed:', { error: err });
         if (exitProcess) process.exit(1);
       });
   };
@@ -154,7 +155,7 @@ export async function initiateShutdown(options: ShutdownOptions = {}): Promise<v
   const { drainTimeoutMs = 30_000, onShutdownStart, onShutdownComplete } = options;
   const endPool = options.endPool !== false;
 
-  console.log('[GracefulShutdown] Shutdown initiated. Stopping new requests...');
+  logger.info('[GracefulShutdown] Shutdown initiated. Stopping new requests...');
   onShutdownStart?.();
 
   shutdownPromise = (async () => {
@@ -164,13 +165,13 @@ export async function initiateShutdown(options: ShutdownOptions = {}): Promise<v
     // copy of the truth (PP-029); waiting here would just stack a second,
     // less-informed drain on top and add latency to the stop for no benefit.
     if (!endPool) {
-      console.log(
+      logger.info(
         `[GracefulShutdown] ${inFlightCount} in-flight request(s) counted here; ` +
           `the Next.js server owns the drain and the exit.`
       );
     } else {
       const deadline = Date.now() + drainTimeoutMs;
-      console.log(
+      logger.info(
         `[GracefulShutdown] Waiting for ${inFlightCount} in-flight request(s) to complete (timeout: ${drainTimeoutMs}ms)...`
       );
 
@@ -179,12 +180,12 @@ export async function initiateShutdown(options: ShutdownOptions = {}): Promise<v
       }
 
       if (inFlightCount > 0) {
-        console.warn(
+        logger.warn(
           `[GracefulShutdown] Timed out waiting for ${inFlightCount} in-flight request(s). ` +
             `Leaving the pool open — work this module cannot see is still running.`
         );
       } else {
-        console.log('[GracefulShutdown] All in-flight requests completed.');
+        logger.info('[GracefulShutdown] All in-flight requests completed.');
       }
     }
 
@@ -197,10 +198,10 @@ export async function initiateShutdown(options: ShutdownOptions = {}): Promise<v
       const Sentry = await import('@sentry/nextjs').catch(() => null);
       if (Sentry?.flush) {
         const flushed = await Sentry.flush(2_000);
-        if (!flushed) console.warn('[GracefulShutdown] Sentry flush timed out; buffered events may be lost.');
+        if (!flushed) logger.warn('[GracefulShutdown] Sentry flush timed out; buffered events may be lost.');
       }
     } catch (err) {
-      console.warn('[GracefulShutdown] Sentry flush failed:', err);
+      logger.warn('[GracefulShutdown] Sentry flush failed:', { error: err instanceof Error ? err.message : String(err) });
     }
 
     // Drain the connection pool — but only if this process is ours to close.
@@ -214,22 +215,22 @@ export async function initiateShutdown(options: ShutdownOptions = {}): Promise<v
     // nothing — the sockets close with the process and Postgres/PgBouncer reap
     // the backends.
     if (!endPool) {
-      console.log('[GracefulShutdown] Leaving the connection pool open — the exiting process owns it.');
+      logger.info('[GracefulShutdown] Leaving the connection pool open — the exiting process owns it.');
     } else if (inFlightCount > 0) {
-      console.warn(
+      logger.warn(
         `[GracefulShutdown] Skipped pool.end() with ${inFlightCount} request(s) still in flight.`
       );
     } else {
       try {
         const pool = getPool();
         await pool.end();
-        console.log('[GracefulShutdown] Connection pool drained.');
+        logger.info('[GracefulShutdown] Connection pool drained.');
       } catch (err) {
-        console.error('[GracefulShutdown] Error draining pool:', err);
+        logger.error('[GracefulShutdown] Error draining pool:', { error: err });
       }
     }
 
-    console.log('[GracefulShutdown] Shutdown complete.');
+    logger.info('[GracefulShutdown] Shutdown complete.');
     onShutdownComplete?.();
   })();
 

@@ -28,6 +28,7 @@
  */
 
 import { logger } from '@/lib/logger';
+import { redactEmail } from '@/lib/logger/pii';
 import { get, incr } from '@/lib/cache';
 
 /**
@@ -187,12 +188,12 @@ async function getBestProvider(emailType: string): Promise<string | null> {
 
     // Check limits
     if (sentToday >= config.dailyLimit) {
-      console.log(`[EmailRouter] ${config.name} daily limit reached (${sentToday}/${config.dailyLimit})`);
+      logger.info(`[EmailRouter] ${config.name} daily limit reached (${sentToday}/${config.dailyLimit})`);
       continue;
     }
 
     if (sentThisMonth >= config.monthlyLimit) {
-      console.log(`[EmailRouter] ${config.name} monthly limit reached (${sentThisMonth}/${config.monthlyLimit})`);
+      logger.info(`[EmailRouter] ${config.name} monthly limit reached (${sentThisMonth}/${config.monthlyLimit})`);
       continue;
     }
 
@@ -346,7 +347,7 @@ export async function sendSmartEmail(options: SendOptions) {
   const emailType = options.type || 'transactional';
   const depth = options._depth || 0;
   
-  console.log(`[EmailRouter] Sending ${emailType} email to ${options.to}`);
+  logger.info(`[EmailRouter] Sending ${emailType} email to ${redactEmail(options.to)}`); // #4511: was raw console.log with the address
 
   // Get best available provider
   const providerKey = await getBestProvider(emailType);
@@ -356,14 +357,14 @@ export async function sendSmartEmail(options: SendOptions) {
     logger.error('[EmailRouter] No provider available', { reason: error });
     
     // Fallback: Log email for later sending
-    console.log('[EmailRouter] Queuing email for later delivery...');
+    logger.info('[EmailRouter] Queuing email for later delivery...');
     // Queue via DB job (bg worker picks up)
     
     throw new Error(error);
   }
 
   const provider = PROVIDERS[providerKey as keyof typeof PROVIDERS];
-  console.log(`[EmailRouter] Using provider: ${provider.name}`);
+  logger.info(`[EmailRouter] Using provider: ${provider.name}`);
 
   try {
     // Send via selected provider
@@ -379,7 +380,7 @@ export async function sendSmartEmail(options: SendOptions) {
     }
 
     await updateUsage(providerKey, true);
-    console.log(`[EmailRouter] ✓ Email sent via ${provider.name}`);
+    logger.info(`[EmailRouter] ✓ Email sent via ${provider.name}`);
     
     return { success: true, provider: provider.name, result };
     
@@ -392,7 +393,7 @@ export async function sendSmartEmail(options: SendOptions) {
 
     // Try fallback providers for critical emails
     if (emailType === 'critical') {
-      console.log('[EmailRouter] Trying fallback providers...');
+      logger.info('[EmailRouter] Trying fallback providers...');
       
       // Depth guard: never chain more than MAX_FALLBACK_HOPS fallbacks,
       // otherwise a misbehaving provider set could recurse forever.
@@ -403,7 +404,7 @@ export async function sendSmartEmail(options: SendOptions) {
       // Try next available provider
       const fallback = await getBestProvider(emailType);
       if (fallback && fallback !== providerKey) {
-        console.log(`[EmailRouter] Falling back to ${PROVIDERS[fallback as keyof typeof PROVIDERS].name}`);
+        logger.info(`[EmailRouter] Falling back to ${PROVIDERS[fallback as keyof typeof PROVIDERS].name}`);
         return sendSmartEmail({ ...options, type: emailType, _depth: depth + 1 });
       }
     }
@@ -430,7 +431,7 @@ export function resetDailyCounters() {
   usage.forEach((stats) => {
     stats.sentToday = 0;
   });
-  console.log('[EmailRouter] Daily counters reset');
+  logger.info('[EmailRouter] Daily counters reset');
 }
 
 /**
@@ -440,5 +441,5 @@ export function resetMonthlyCounters() {
   usage.forEach((stats) => {
     stats.sentThisMonth = 0;
   });
-  console.log('[EmailRouter] Monthly counters reset');
+  logger.info('[EmailRouter] Monthly counters reset');
 }

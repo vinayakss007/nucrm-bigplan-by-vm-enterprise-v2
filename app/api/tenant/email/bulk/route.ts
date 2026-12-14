@@ -15,6 +15,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
+import { logger } from '@/lib/logger';
 
 const MAX_EMAILS = 50;
 
@@ -108,7 +109,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       recipients,
     }, { attempts: 1 });
 
-    console.log(`[email bulk] Queued ${recipients.length} emails for tenant ${ctx.tenantId} ` +
+    logger.info(`[email bulk] Queued ${recipients.length} emails for tenant ${ctx.tenantId} ` +
       `(skipped_unsubscribed=${skippedUnsubscribed}, template=${template_id})`);
 
     await logAudit({

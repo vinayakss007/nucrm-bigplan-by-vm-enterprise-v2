@@ -8,8 +8,8 @@ import {
   BarChart3, Calendar, FileBarChart,
   UserCheck, Trash2, Zap, Book,
   LifeBuoy, FileText, ShoppingCart, FileSignature, RefreshCw, Library,
-  Database, Upload, Workflow, Mail, MessageSquare,
-  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug,
+  Database, Upload, Workflow, Mail, MessageSquare, MessageCircle,
+  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug, Phone,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -52,6 +52,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href:'/tenant/meetings',  label:'Meetings',   icon:Video,           keywords:'meetings calls video conference' },
       { href:'/tenant/follow-ups', label:'Follow-Ups', icon:ListChecks, keywords:'follow up missed overdue reminders' },
       { href:'/tenant/activities', label:'Activities', icon:Activity,       keywords:'activity timeline history log' },
+      { href:'/tenant/calls',     label:'Calls',      icon:Phone,           keywords:'call log recording notes' },
       { href:'/tenant/emails',    label:'Emails',     icon:Mail,            keywords:'email compose send inbox' },
       { href:'/tenant/segments',  label:'Segments',   icon:PieChart,        keywords:'segment audience filter group targeting' },
     ],
@@ -60,6 +61,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'intelligence', label: 'Intelligence', defaultOpen: true,
     items: [
       { href:'/tenant/ai',           label:'AI Hub',         icon:Sparkles,     keywords:'ai artificial intelligence draft scoring at-risk summarize', module:'ai-assistant' },
+      { href:'/tenant/ai/lead-warming', label:'Lead Warming', icon:Send,        keywords:'warming nurture campaigns festival birthday', module:'ai-assistant' },
       { href:'/tenant/ai/draft',     label:'Auto-Draft',     icon:Mail,         keywords:'ai draft email follow-up reply', module:'ai-assistant' },
       { href:'/tenant/ai/lead-scoring', label:'Lead Scoring', icon:Trophy,      keywords:'ai score leads ranking next-best-action', module:'ai-assistant' },
       { href:'/tenant/ai/at-risk',   label:'At-Risk Deals',  icon:Zap,          keywords:'ai stalled deal risk pipeline', module:'ai-assistant' },
@@ -75,6 +77,9 @@ export const NAV_SECTIONS: NavSection[] = [
       { href:'/tenant/contracts',     label:'Contracts',     icon:FileSignature, keywords:'agreements legal' },
       { href:'/tenant/invoices',      label:'Invoices',      icon:FileText,      keywords:'billing receipts' },
       { href:'/tenant/subscriptions', label:'Subscriptions', icon:RefreshCw,     keywords:'recurring mrr' },
+      { href:'/tenant/products',     label:'Products',      icon:Boxes,         keywords:'catalog sku price book' },
+      { href:'/tenant/documents',    label:'Documents',     icon:FileText,      keywords:'files folders templates' },
+      { href:'/tenant/esignature',   label:'E-Signature',   icon:FileSignature, keywords:'signing requests envelope' },
       { href:'/tenant/services',      label:'Services',      icon:Wrench,        keywords:'offerings' },
     ],
   },
@@ -84,6 +89,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href:'/tenant/tickets', label:'Helpdesk',  icon:LifeBuoy,        keywords:'support tickets cases', module:'service-helpdesk' },
       { href:'/tenant/kb',      label:'Knowledge', icon:Library,         keywords:'docs articles', module:'service-helpdesk' },
       { href:'/tenant/chat',    label:'Live Chat', icon:MessageSquare,   keywords:'inbox messaging', module:'service-helpdesk' },
+      { href:'/tenant/whatsapp', label:'WhatsApp', icon:MessageCircle,  keywords:'whatsapp inbox messages conversations' },
       { href:'/tenant/sms',     label:'SMS',       icon:MessageSquare,   keywords:'text messages', module:'service-helpdesk' },
     ],
   },
@@ -101,6 +107,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href:'/tenant/reports',       label:'Reports',      icon:FileBarChart, perm:'reports.view', keywords:'dashboards charts' },
       { href:'/tenant/analytics',     label:'Analytics',    icon:BarChart3,    perm:'reports.view', keywords:'metrics insights', module:'analytics-pro' },
+      { href:'/tenant/visitors',      label:'Visitors',     icon:Activity,     keywords:'website traffic page views' },
       { href:'/tenant/leaderboards',  label:'Leaderboards', icon:Trophy,       keywords:'gamification ranking' },
     ],
   },
@@ -118,6 +125,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'developer', label: 'Developer',
     items: [
       { href:'/tenant/modules',              label:'Modules',         icon:Boxes, keywords:'features toggles' },
+      { href:'/tenant/integrations',          label:'Plugin Engine',   icon:Plug,  keywords:'integrations connect api key service', adminOnly:true },
       { href:'/tenant/mcp',                  label:'MCP Server',      icon:Plug,  keywords:'mcp model context protocol ai agent claude cursor', module:'mcp-server' },
       { href:'/tenant/plugins',              label:'Plugins',         icon:Sparkles, keywords:'extensions' },
       { href:'/tenant/settings/webhooks',    label:'Webhooks',        icon:Zap,   keywords:'events callbacks', adminOnly:true },

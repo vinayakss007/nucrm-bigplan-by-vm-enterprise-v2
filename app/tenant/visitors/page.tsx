@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import { Users, Eye, UserCheck, UserX, BarChart3, ArrowUpDown } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
@@ -23,12 +23,21 @@ interface Visitor {
 type SortField = 'score' | 'lastSeenAt';
 type FilterType = 'all' | 'identified' | 'anonymous';
 
+interface VisitorStats { total: number; identified: number; anonymous: number; avgScore: number }
+
+const PAGE_SIZE = 50;
+
 export default function VisitorsPage() {
   const [filter, setFilter] = useState<FilterType>('all');
   const [minScore, setMinScore] = useState('');
   const [maxScore, setMaxScore] = useState('');
   const [sortBy, setSortBy] = useState<SortField>('lastSeenAt');
   const [sortDesc, setSortDesc] = useState(true);
+  const [page, setPage] = useState(0);
+
+  // #4499: rows are paginated + sorted server-side now (the visitors table
+  // grows via anonymous tracking); any view change restarts at the first page.
+  useEffect(() => { setPage(0); }, [filter, minScore, maxScore, sortBy, sortDesc]);
 
   // #1328: list via TanStack Query (was raw fetch + useEffect). Server-side
   // filter/score params are part of the key so each view refetches and caches.
@@ -36,11 +45,17 @@ export default function VisitorsPage() {
   if (filter !== 'all') params.set('filter', filter);
   if (minScore) params.set('min_score', minScore);
   if (maxScore) params.set('max_score', maxScore);
-  const { data, isLoading: loading, error, refetch } = useApiQuery<{ data?: Visitor[] }>(
-    ['tenant', 'visitors', { filter, minScore, maxScore }],
+  params.set('limit', String(PAGE_SIZE));
+  params.set('offset', String(page * PAGE_SIZE));
+  params.set('sort', sortBy);
+  params.set('order', sortDesc ? 'desc' : 'asc');
+  const { data, isLoading: loading, error, refetch } = useApiQuery<{ data?: Visitor[]; total?: number; stats?: VisitorStats }>(
+    ['tenant', 'visitors', { filter, minScore, maxScore, page, sortBy, sortDesc }],
     `/api/tenant/visitors?${params}`,
   );
   const visitors: Visitor[] = data?.data ?? [];
+  const totalVisitors = data?.total ?? visitors.length;
+  const totalPages = Math.max(1, Math.ceil(totalVisitors / PAGE_SIZE));
   // #2829: the load-failure toast sat in the render body — it re-fired on every
   // render, and the page went on printing "No visitors found" below four stat cards that
   // were all counting the empty fallback of a read that never answered.
@@ -48,19 +63,17 @@ export default function VisitorsPage() {
   const stale = Boolean(error) && Boolean(data);
   const reason = error?.message || 'no response from the server';
 
-  const sorted = [...visitors].sort((a, b) => {
-    if (sortBy === 'score') return sortDesc ? b.score - a.score : a.score - b.score;
-    const dA = new Date(a.lastSeenAt).getTime();
-    const dB = new Date(b.lastSeenAt).getTime();
-    return sortDesc ? dB - dA : dA - dB;
-  });
+  // #4499: ordering happens in SQL now; the fetched page is already sorted.
+  const sorted = visitors;
 
   const toggleSort = (field: SortField) => {
     if (sortBy === field) setSortDesc(!sortDesc);
     else { setSortBy(field); setSortDesc(true); }
   };
 
-  const stats = {
+  // Server aggregates over the filtered set; fall back to counting the
+  // fetched page when an older/cached response carries no stats block.
+  const stats: VisitorStats = data?.stats ?? {
     total: visitors.length,
     identified: visitors.filter(v => v.identifiedContactId).length,
     anonymous: visitors.filter(v => !v.identifiedContactId).length,
@@ -216,6 +229,22 @@ export default function VisitorsPage() {
               ))}
             </tbody>
           </table>
+          </div>
+          {/* #4499: server-side pager over the paginated visitors read */}
+          <div className="flex items-center justify-between px-4 py-3 border-t border-border text-xs text-muted-foreground">
+            <span aria-live="polite">
+              Page {page + 1} of {totalPages} — {totalVisitors.toLocaleString()} visitors
+            </span>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page <= 0 || loading}
+                className="px-3 py-1.5 rounded-lg border border-border hover:bg-accent disabled:opacity-50 disabled:pointer-events-none transition-colors" aria-label="Previous page">
+                Previous
+              </button>
+              <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1 || loading}
+                className="px-3 py-1.5 rounded-lg border border-border hover:bg-accent disabled:opacity-50 disabled:pointer-events-none transition-colors" aria-label="Next page">
+                Next
+              </button>
+            </div>
           </div>
         </div>
       )}

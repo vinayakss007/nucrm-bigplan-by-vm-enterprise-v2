@@ -143,7 +143,8 @@ function openRuleBuilder() {
 }
 /** The builder's own container, so a retry can be attributed to the read it belongs to. */
 const builder = () => {
-  const el = document.querySelector('div.fixed.inset-0');
+  // #4488: the builder is a Radix Dialog now — its content is the [role="dialog"] element.
+  const el = document.querySelector('[role="dialog"]');
   expect(el, 'the rule builder did not open').not.toBeNull();
   return el as HTMLElement;
 };
@@ -188,7 +189,10 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
     registry.byUrl = { [RULES]: result, [TEAMS]: teams };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
-    const retries = screen.getAllByRole('button', { name: /try again/i });
+    // eslint-disable-next-line no-console
+    // #4488: Radix aria-hides the background while the dialog is open, so the
+    // page-level caveat retry is only in the tree with hidden:true.
+    const retries = screen.getAllByRole('button', { name: /try again/i, hidden: true });
     expect(retries).toHaveLength(2);
     fireEvent.click(retries[0]);
     expect(result.refetch).toHaveBeenCalledTimes(1);

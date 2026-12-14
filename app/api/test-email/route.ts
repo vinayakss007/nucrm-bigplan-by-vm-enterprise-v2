@@ -5,12 +5,14 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
+import { redactEmail } from '@/lib/logger/pii';
 import { sendEmail } from '@/lib/email/service';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { requireAuth } from '@/lib/auth/middleware';
 import { valueIsUnfilledTemplateToken } from '@/lib/env';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { logger } from '@/lib/logger';
 
 /** Constant-time string comparison to prevent timing attacks */
 function timingSafeEqual(a: string, b: string): boolean {
@@ -82,7 +84,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Email address required' }, { status: 400 });
     }
     
-    console.log('[TestEmail] Sending test email to:', to);
+    logger.info('[TestEmail] Sending test email', { to: redactEmail(to) }); // #4511: masked, was raw console.log
     
     const result = await sendEmail({
       to,

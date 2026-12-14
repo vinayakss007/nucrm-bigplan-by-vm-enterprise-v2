@@ -19,7 +19,11 @@ describe('#3408: fetchRestoreJson fails closed', () => {
   it('returns a normal payload with the request init preserved', async () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(resp({ backups: [] }));
     await expect(fetchRestoreJson('/api/x', { method: 'POST' })).resolves.toEqual({ backups: [] });
-    expect(spy.mock.calls[0]?.[1]).toEqual({ method: 'POST' });
+    // Caller init preserved, plus the default deadline signal.
+    expect(spy.mock.calls[0]?.[1]).toEqual(expect.objectContaining({
+      method: 'POST',
+      signal: expect.any(AbortSignal),
+    }));
   });
 
   it('throws on a non-2xx response with the server message', async () => {

@@ -242,7 +242,10 @@ describe('chat: a session list nobody can see is not a queue nobody is in (#2829
     render_(<ChatPage />);
     fireEvent.click(screen.getByText('Ravi Sharma'));
     await waitFor(() => expect(screen.getByText('Is anyone available?')).toBeTruthy());
-    expect(fetchMock).toHaveBeenCalledWith(THREAD, {});
+    expect(fetchMock).toHaveBeenCalledWith(
+      THREAD,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('No messages yet')).toBeNull();
   });

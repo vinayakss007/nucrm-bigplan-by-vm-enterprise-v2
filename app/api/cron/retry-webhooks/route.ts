@@ -36,13 +36,17 @@ const cronRouteHandler = withApiRoute(async (req: NextRequest) => {
 
     // Purge dead letter queue entries older than 30 days
     let purged = 0;
+    let purgeFailed = false;
     try {
       purged = await purgeOldDLQEntries(30);
     } catch (purgeErr) {
+      // A failed purge is failed work: surface it in the response instead of
+      // letting dlqPurged:0 read as "nothing was old enough to purge".
+      purgeFailed = true;
       void logError({ error: purgeErr, context: 'cron/retry-webhooks DLQ purge', level: 'warning' });
     }
 
-    return NextResponse.json({ ok: true, retried, retiredDeleted: retired, dlqPurged: purged });
+    return NextResponse.json({ ok: !purgeFailed, retried, retiredDeleted: retired, dlqPurged: purged, dlqPurgeFailed: purgeFailed });
   } catch (err) {
     void logError({ error: err, context: 'cron/retry-webhooks' });
     return NextResponse.json({ error: 'Failed to retry webhooks' }, { status: 500 });

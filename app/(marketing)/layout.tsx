@@ -61,7 +61,7 @@ export const metadata: Metadata = {
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mk-root relative min-h-screen overflow-x-hidden">
+    <div className="mk-root relative min-h-dvh overflow-x-hidden">
       {/* Painted behind everything so overscroll and short pages keep the
           graphite canvas instead of falling through to plain black. */}
       <div className="fixed inset-0 -z-50 bg-[#171511]" aria-hidden />

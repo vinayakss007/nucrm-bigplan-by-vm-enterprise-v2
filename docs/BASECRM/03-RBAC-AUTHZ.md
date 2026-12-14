@@ -60,7 +60,7 @@ that made field_permissions a no-op on leads/contacts/companies/tasks until
      tenantless-write guard is the application's, not the policy's. Claiming RLS
      covers it would be the false alarm #3186 is about.
 - **GUCs are session-local.** `withTenantContext(tenant,user,tx)`
-  (`lib/db/rls.ts:120`) runs `SELECT set_config('app.current_tenant', $1, true)`
+  (`lib/db/rls.ts:154`, re-pinned 2026-12-11 from :120 — #4055) runs `SELECT set_config('app.current_tenant', $1, true)`
   (is_local=true → dies at COMMIT/ROLLBACK). Cleared on pool checkout/return
   (`lib/db/pool.ts:241` inline on release; in `lib/db/request-connection.ts` the
   `RESET_TENANT_GUCS_SQL` constant at `:103`, issued at the checkout/return call
@@ -159,7 +159,7 @@ tokens. 0135 narrowed every `*_auth_lookup` arm to also require
 same shape for `token_hash` / `code`). A pre-auth read of these three tables **must
 name the credential it is matching** — the same shape `app.portal_lookup_token` /
 `app.form_lookup_id` already had. `app.token_credential` therefore appears in BOTH
-reset lists (`pool.ts:241`, `request-connection.ts:103`), cleared to `''` so no
+reset lists (`pool.ts:241`, `request-connection.ts:104`), cleared to `''` so no
 real hash ever equals it.
 
 **The corollary trap — SELECT gates UPDATE, and filters RETURNING.** A row-level

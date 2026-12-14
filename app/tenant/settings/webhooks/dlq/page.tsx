@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { formatDateTimeShort } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { AlertTriangle, RotateCcw, Trash2, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
@@ -155,7 +156,7 @@ export default function WebhookDLQPage() {
                     </pre>
                   )}
                   <p className="text-xs text-muted-foreground mt-2">
-                    Created: {new Date(entry.createdAt).toLocaleString()}
+                    Created: {formatDateTimeShort(entry.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

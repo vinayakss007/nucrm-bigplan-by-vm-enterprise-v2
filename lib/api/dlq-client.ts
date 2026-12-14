@@ -9,11 +9,13 @@
  * `{succeeded:0, failed:0}` and was reported as "No entry found". Throw on a
  * failed request instead, so the mutation takes its error path.
  */
+
 export async function postDlqAction<T>(body: Record<string, unknown>): Promise<T> {
   const res = await fetch('/api/tenant/webhooks/dlq', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
   });
   const d = await res.json().catch(() => ({}));
   const record = d && typeof d === 'object' ? d as Record<string, unknown> : {};

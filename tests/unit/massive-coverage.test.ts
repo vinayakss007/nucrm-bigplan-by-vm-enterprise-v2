@@ -346,6 +346,15 @@ describe('webhooks - comprehensive', () => {
         update: vi.fn().mockReturnValue(mockChain),
       },
     }));
+    // #4055: fireWebhooks pins a fresh client — mock the pool.
+    vi.doMock('@/lib/db/pool', () => ({
+      getPool: vi.fn(() => ({
+        connect: vi.fn(async () => ({
+          query: vi.fn(async () => ({ rows: [] })),
+          release: vi.fn(),
+        })),
+      })),
+    }));
   });
 
   describe('fireWebhooks', () => {

@@ -14,6 +14,7 @@ import { clientLogError } from '@/lib/client-logger';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -148,8 +149,9 @@ export function CampaignBuilder({ onCreated, onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-card rounded-2xl border border-border shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
+        <DialogTitle className="sr-only">Create lead warming campaign</DialogTitle>
         {/* Step indicators */}
         <div className="flex items-center gap-1 px-6 pt-5 pb-3">
           {STEPS.map((s, i) => {
@@ -224,8 +226,8 @@ export function CampaignBuilder({ onCreated, onClose }: Props) {
             )}
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -244,7 +246,7 @@ function BasicsStep({ data, update }: { data: CampaignData; update: <K extends k
       </div>
       <div>
         <h3 className="text-sm font-bold mb-1">Description <span className="text-muted-foreground font-normal">(optional)</span></h3>
-        <textarea
+        <textarea aria-label="What is this campaign about?"
           className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           placeholder="What is this campaign about?"
           value={data.description}
@@ -412,8 +414,9 @@ function ScheduleStep({ data, update }: { data: CampaignData; update: <K extends
       <h3 className="text-sm font-bold">Rate Limiting</h3>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Max messages/contact/month</label>
+          <label htmlFor="lw-max-per-contact" className="text-xs text-muted-foreground mb-1 block">Max messages/contact/month</label>
           <Input
+            id="lw-max-per-contact"
             type="number"
             min={1}
             max={20}
@@ -422,8 +425,9 @@ function ScheduleStep({ data, update }: { data: CampaignData; update: <K extends
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Cooldown between messages (days)</label>
+          <label htmlFor="lw-cooldown-days" className="text-xs text-muted-foreground mb-1 block">Cooldown between messages (days)</label>
           <Input
+            id="lw-cooldown-days"
             type="number"
             min={1}
             max={90}

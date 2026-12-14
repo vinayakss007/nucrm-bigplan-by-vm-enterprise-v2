@@ -8,11 +8,12 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plus, Zap, X, Loader2, Trash2 } from 'lucide-react';
+import { Plus, Zap, Loader2, Trash2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const RULE_TYPES = ['round_robin', 'territory', 'skill_based', 'weighted'] as const;
 const ENTITY_TYPES = ['lead', 'deal', 'ticket', 'task'] as const;
@@ -240,38 +241,36 @@ export default function AssignmentRulesPage() {
       )}
 
       {/* Create/Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">{editing ? 'Edit Rule' : 'New Assignment Rule'}</h3>
-              <button onClick={() => setShowModal(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) setShowModal(false); }}>
+        <DialogContent className="max-w-lg p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold text-lg">{editing ? 'Edit Rule' : 'New Assignment Rule'}</DialogTitle>
+            </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-                <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Round Robin for Leads" />
+                <label htmlFor="asg-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+                <input id="asg-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Round Robin for Leads" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
-                  <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className={inp}>
+                  <label htmlFor="asg-type" className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
+                  <select id="asg-type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className={inp}>
                     {RULE_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Entity Type</label>
-                  <select value={form.entityType} onChange={e => setForm(f => ({ ...f, entityType: e.target.value }))} className={inp}>
+                  <label htmlFor="asg-entity-type" className="block text-xs font-medium text-muted-foreground mb-1">Entity Type</label>
+                  <select id="asg-entity-type" value={form.entityType} onChange={e => setForm(f => ({ ...f, entityType: e.target.value }))} className={inp}>
                     {ENTITY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
-                <input type="number" min={0} value={form.priority} onChange={e => setForm(f => ({ ...f, priority: Number(e.target.value) }))} className={inp} />
+                <label htmlFor="asg-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
+                <input id="asg-priority" type="number" min={0} value={form.priority} onChange={e => setForm(f => ({ ...f, priority: Number(e.target.value) }))} className={inp} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Assign to team</label>
+                <label htmlFor="asg-assign-to-team" className="block text-xs font-medium text-muted-foreground mb-1">Assign to team</label>
                 {teamsStale && (
                   <InlineErrorState
                     className="mb-1.5"
@@ -285,7 +284,7 @@ export default function AssignmentRulesPage() {
                     onRetry={refetchTeams}
                   />
                 ) : (
-                  <select value={form.teamId} onChange={e => setForm(f => ({ ...f, teamId: e.target.value }))} className={inp}>
+                  <select id="asg-assign-to-team" value={form.teamId} onChange={e => setForm(f => ({ ...f, teamId: e.target.value }))} className={inp}>
                     <option value="">— Choose a team —</option>
                     {teams.map(t => (
                       <option key={t.id} value={t.id}>{t.name}{typeof t.memberCount === 'number' ? ` (${t.memberCount})` : ''}</option>
@@ -310,9 +309,8 @@ export default function AssignmentRulesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

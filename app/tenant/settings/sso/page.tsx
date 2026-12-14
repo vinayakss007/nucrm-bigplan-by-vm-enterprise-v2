@@ -208,8 +208,8 @@ export default function SSOSettingsPage() {
       <form onSubmit={handleSave} className="space-y-6">
         {/* Provider Type */}
         <div>
-          <label className="block text-sm font-medium text-muted-foreground">Provider Type</label>
-          <select
+          <label htmlFor="sso-provider-type" className="block text-sm font-medium text-muted-foreground">Provider Type</label>
+          <select id="sso-provider-type"
             value={providerType}
             onChange={e => setProviderType(e.target.value as 'saml' | 'oidc')}
             className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-violet-500 focus:ring-violet-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
@@ -221,8 +221,8 @@ export default function SSOSettingsPage() {
 
         {/* Display Name */}
         <div>
-          <label className="block text-sm font-medium text-muted-foreground">Display Name</label>
-          <input
+          <label htmlFor="sso-display-name" className="block text-sm font-medium text-muted-foreground">Display Name</label>
+          <input id="sso-display-name"
             type="text"
             value={form.name}
             onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
@@ -235,8 +235,8 @@ export default function SSOSettingsPage() {
         {providerType === 'saml' && (
           <>
             <div>
-              <label className="block text-sm font-medium text-muted-foreground">Entity ID</label>
-              <input
+              <label htmlFor="sso-entity-id" className="block text-sm font-medium text-muted-foreground">Entity ID</label>
+              <input id="sso-entity-id"
                 type="text"
                 value={form.entityId}
                 onChange={e => setForm(f => ({ ...f, entityId: e.target.value }))}
@@ -245,8 +245,8 @@ export default function SSOSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-muted-foreground">SSO URL</label>
-              <input
+              <label htmlFor="sso-sso-url" className="block text-sm font-medium text-muted-foreground">SSO URL</label>
+              <input id="sso-sso-url"
                 type="url"
                 value={form.ssoUrl}
                 onChange={e => setForm(f => ({ ...f, ssoUrl: e.target.value }))}
@@ -255,8 +255,8 @@ export default function SSOSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-muted-foreground">X.509 Certificate</label>
-              <textarea
+              <label htmlFor="sso-x-509-certificate" className="block text-sm font-medium text-muted-foreground">X.509 Certificate</label>
+              <textarea id="sso-x-509-certificate"
                 value={form.certificate}
                 onChange={e => setForm(f => ({ ...f, certificate: e.target.value }))}
                 rows={4}
@@ -272,8 +272,8 @@ export default function SSOSettingsPage() {
           <>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-muted-foreground">Client ID</label>
-                <input
+                <label htmlFor="sso-client-id" className="block text-sm font-medium text-muted-foreground">Client ID</label>
+                <input id="sso-client-id"
                   type="text"
                   value={form.clientId}
                   onChange={e => setForm(f => ({ ...f, clientId: e.target.value }))}
@@ -281,8 +281,8 @@ export default function SSOSettingsPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-muted-foreground">Client Secret</label>
-                <input
+                <label htmlFor="sso-client-secret" className="block text-sm font-medium text-muted-foreground">Client Secret</label>
+                <input id="sso-client-secret"
                   type="password"
                   value={form.clientSecret}
                   onChange={e => setForm(f => ({ ...f, clientSecret: e.target.value }))}
@@ -296,8 +296,8 @@ export default function SSOSettingsPage() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-muted-foreground">Issuer URL</label>
-              <input
+              <label htmlFor="sso-issuer-url" className="block text-sm font-medium text-muted-foreground">Issuer URL</label>
+              <input id="sso-issuer-url"
                 type="url"
                 value={form.issuer}
                 onChange={e => setForm(f => ({ ...f, issuer: e.target.value }))}
@@ -306,8 +306,8 @@ export default function SSOSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-muted-foreground">Authorization Endpoint</label>
-              <input
+              <label htmlFor="sso-authorization-endpoint" className="block text-sm font-medium text-muted-foreground">Authorization Endpoint</label>
+              <input id="sso-authorization-endpoint"
                 type="url"
                 value={form.authorizationEndpoint}
                 onChange={e => setForm(f => ({ ...f, authorizationEndpoint: e.target.value }))}
@@ -315,8 +315,8 @@ export default function SSOSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-muted-foreground">Token Endpoint</label>
-              <input
+              <label htmlFor="sso-token-endpoint" className="block text-sm font-medium text-muted-foreground">Token Endpoint</label>
+              <input id="sso-token-endpoint"
                 type="url"
                 value={form.tokenEndpoint}
                 onChange={e => setForm(f => ({ ...f, tokenEndpoint: e.target.value }))}
@@ -324,8 +324,8 @@ export default function SSOSettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-muted-foreground">Redirect URI</label>
-              <input
+              <label htmlFor="sso-redirect-uri" className="block text-sm font-medium text-muted-foreground">Redirect URI</label>
+              <input id="sso-redirect-uri"
                 type="url"
                 value={form.redirectUri}
                 onChange={e => setForm(f => ({ ...f, redirectUri: e.target.value }))}

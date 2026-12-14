@@ -64,7 +64,7 @@ export default async function TaskDetailPage({ params }: PageProps) {
   };
 
   return (
-    <TaskDetailClient
+    <TaskDetailClient key={id}
       task={task}
       permissions={permissions}
       tenantId={ctx.tenantId}

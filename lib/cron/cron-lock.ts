@@ -58,6 +58,7 @@
 import { NextResponse } from 'next/server';
 import { acquireLock } from '@/lib/cache';
 import { registerCronRun } from './health';
+import { cronBodyOkFlag } from './body-ok';
 
 /** Machine-readable reason carried by every refused cron lock (#2539). */
 export const CRON_LOCK_REFUSED_REASON = 'lock-held';
@@ -198,12 +199,21 @@ export function instrumentCronRun<R extends Request, C>(
       return response;
     }
     const status = response.status;
-    const ok = status >= 200 && status < 400;
-    if (!ok) {
+    const httpOk = status >= 200 && status < 400;
+    if (!httpOk) {
       const detail = await describeFailure(response, status);
       persistCronRun(jobName, startedAt, false, detail);
     } else {
-      persistCronRun(jobName, startedAt, true, null);
+      // Sweep routes answer 200 with { ok: false } when a tenant failed —
+      // status alone would ledger those runs as successes. Clone-read the
+      // body (the caller still owns the original) and let an explicit
+      // boolean ok:false override the status; no flag → status governs.
+      const bodyText = await response.clone().text().catch(() => '');
+      if (cronBodyOkFlag(bodyText) === false) {
+        persistCronRun(jobName, startedAt, false, `body ok:false (HTTP ${status}): ${bodyText.slice(0, 200)}`);
+      } else {
+        persistCronRun(jobName, startedAt, true, null);
+      }
     }
     return response;
   };

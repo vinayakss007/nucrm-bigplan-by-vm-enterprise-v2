@@ -6,6 +6,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatDate } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -250,7 +251,7 @@ export default function DocumentsPage() {
           setDragOver(false);
           handleUpload(e.dataTransfer.files);
         }}
-        className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
+        className={`border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-colors ${
           dragOver ? 'border-primary bg-primary/5' : 'border-border'
         }`}
       >
@@ -291,7 +292,7 @@ export default function DocumentsPage() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{doc.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {formatSize(doc.sizeBytes)} &middot; {new Date(doc.createdAt).toLocaleDateString()}
+                    {formatSize(doc.sizeBytes)} &middot; {formatDate(doc.createdAt)}
                   </p>
                 </div>
                 <button

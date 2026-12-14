@@ -11,6 +11,8 @@ import { eq, and, lte, asc, isNull, sql } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
 import { addJob } from '@/lib/queue';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
+import { withFreshTenantPin } from '@/lib/db/rls';
+import { getTenantCarrier } from '@/lib/db/tenant-carrier';
 
 /**
  * Get retry delay using exponential backoff.
@@ -63,8 +65,23 @@ export type WebhookEvent =
 export async function fireWebhooks(
   tenantId: string,
   event: WebhookEvent,
- 
- 
+  data: Record<string, unknown>
+) {
+  // #4055: the fan-out (integrations SELECT + delivery INSERT + Redis
+  // enqueues) runs on its own pinned client with this tenant's GUCs, not the
+  // caller's request pin — detached callers no longer serialize behind it or
+  // hold the response at scope-exit drain. HTTP delivery itself is already
+  // the BullMQ `webhooks` worker (#4060). Awaited callers keep their
+  // await-completion semantics: this promise still settles when the fan-out
+  // has persisted and enqueued.
+  return withFreshTenantPin(tenantId, getTenantCarrier()?.userId, () =>
+    fireWebhooksInner(tenantId, event, data),
+  );
+}
+
+async function fireWebhooksInner(
+  tenantId: string,
+  event: WebhookEvent,
   data: Record<string, unknown>
 ) {
   try {

@@ -12,9 +12,10 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Plus, Search, FileText, X, Send, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import { quotePayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Quote {
@@ -62,10 +63,24 @@ function QuotesPageInner() {
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');
   const [page, setPage] = useState(0);
+  // #4490: per-row send lock — a double-click used to email the customer twice.
+  const [sendingQuoteId, setSendingQuoteId] = useState<string | null>(null);
+  const handleSendQuote = async (quoteId: string) => {
+    if (sendingQuoteId) return;
+    setSendingQuoteId(quoteId);
+    try {
+      await fetchJsonOrThrow(`/api/tenant/offers/${quoteId}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      toast.success('Quote sent');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to send quote');
+    } finally {
+      setSendingQuoteId(null);
+    }
+  };
   const pageSize = 25;
   const [form, setForm] = useState({
     title: '', contactId: initialContactId, dealId: '', expiresAt: '',
-    notes: '', terms: '', items: [{ description: '', quantity: '1', unitPrice: '0' }],
+    notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discount: '0', tax: '0',
   });
 
@@ -107,7 +122,7 @@ function QuotesPageInner() {
     onSuccess: () => {
       toast.success('Quote created');
       setShowModal(false);
-      setForm({ title: '', contactId: '', dealId: '', expiresAt: '', notes: '', terms: '', items: [{ description: '', quantity: '1', unitPrice: '0' }], discount: '0', tax: '0' });
+      setForm({ title: '', contactId: '', dealId: '', expiresAt: '', notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discount: '0', tax: '0' });
       queryClient.invalidateQueries({ queryKey: QUOTES_QUERY });
     },
     onError: (e: Error) => toast.error(e.message || 'Failed to create quote'),
@@ -118,11 +133,11 @@ function QuotesPageInner() {
     createQuote.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { description: '', quantity: '1', unitPrice: '0' } as { description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
-    items[idx] = { ...items[idx], [field]: value } as { description: string; quantity: string; unitPrice: string };
+    items[idx] = { ...items[idx], [field]: value } as { rowId: string; description: string; quantity: string; unitPrice: string };
     setForm({ ...form, items });
   };
 
@@ -199,7 +214,7 @@ function QuotesPageInner() {
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input type="text" placeholder="Search quotes..." value={search} onChange={(e) => setSearch(e.target.value)}
+          <input aria-label="Search quotes" type="text" placeholder="Search quotes..." value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" />
         </div>
         <div className="flex gap-2">
@@ -283,14 +298,14 @@ function QuotesPageInner() {
                     <td className="px-4 py-3 text-xs">{getContactName(quote.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{quote.title}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(quote.totalAmount || '0').toFixed(2)}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{quote.expiresAt ? new Date(quote.expiresAt).toLocaleDateString() : '-'}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{quote.expiresAt ? formatDate(quote.expiresAt) : '-'}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[quote.status] || 'bg-muted text-muted-foreground'}`}>{quote.status}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
                         <button onClick={() => router.push(`/tenant/quotes/${quote.id}`)} className="p-1.5 hover:bg-accent rounded transition-colors" title="View" aria-label="View quote"><FileText className="w-3.5 h-3.5" /></button>
-                        <button onClick={async () => { try { await fetchJsonOrThrow(`/api/tenant/offers/${quote.id}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); toast.success('Quote sent'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed to send quote'); } }} className="p-1.5 hover:bg-accent rounded transition-colors" title="Send" aria-label="Send quote"><Send className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => void handleSendQuote(quote.id)} disabled={sendingQuoteId !== null} aria-busy={sendingQuoteId === quote.id} className="p-1.5 hover:bg-accent rounded transition-colors disabled:opacity-50 disabled:pointer-events-none" title="Send" aria-label="Send quote"><Send className="w-3.5 h-3.5" /></button>
                       </div>
                     </td>
                   </tr>
@@ -326,16 +341,14 @@ function QuotesPageInner() {
       )}
 
       {/* Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-scale-in">
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-base sm:text-lg font-semibold">Create Quote</h2>
-              <button onClick={() => setShowModal(false)} className="p-1 hover:bg-accent rounded"><X className="w-5 h-5" /></button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) setShowModal(false); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="p-4 border-b">
+              <DialogTitle className="text-base sm:text-lg">Create Quote</DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Contact</label>
+                <label htmlFor="qtl-contact" className="block text-sm font-medium mb-1">Contact</label>
                 {contactsFailed ? (
                   <InlineErrorState message={`Failed to load contacts, so there is nobody to pick from: ${contactsReason}. That is not the same as the tenant having no contacts saved.`} onRetry={refetchContacts} />
                 ) : (
@@ -343,7 +356,7 @@ function QuotesPageInner() {
                     {contactsStale && (
                       <InlineErrorState className="mb-1.5" message={`Could not refresh the contacts, so the names below are the last read: ${contactsReason}`} onRetry={refetchContacts} />
                     )}
-                    <select value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
+                    <select id="qtl-contact" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                       <option value="">Select contact...</option>
                       {contacts.map(c => (
@@ -358,29 +371,29 @@ function QuotesPageInner() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Title *</label>
-                  <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required
+                  <label htmlFor="qtl-title" className="block text-sm font-medium mb-1">Title *</label>
+                  <input id="qtl-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Expires At</label>
-                  <input type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+                  <label htmlFor="qtl-expires-at" className="block text-sm font-medium mb-1">Expires At</label>
+                  <input id="qtl-expires-at" type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium mb-2">Line Items</label>
+              <div role="group" aria-labelledby="qtl-line-items">
+                <span className="block text-sm font-medium mb-2" id="qtl-line-items">Line Items</span>
                 {form.items.map((item, idx) => (
-                  <div key={idx} className="flex flex-col sm:flex-row gap-2 mb-2">
-                    <input type="text" placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                  <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
+                    <input type="text" aria-label={`Line item ${idx + 1} description`} placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">
-                      <input type="number" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                      <input type="number" aria-label={`Line item ${idx + 1} quantity`} min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
                         className="w-20 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <input type="number" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
+                      <input type="number" aria-label={`Line item ${idx + 1} price`} min="0" step="any" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
                         className="w-24 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <button type="button" onClick={() => removeItem(idx)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
+                      <button type="button" onClick={() => removeItem(idx)} aria-label={`Remove line item ${idx + 1}`} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
                     </div>
                   </div>
                 ))}
@@ -389,20 +402,20 @@ function QuotesPageInner() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Discount ($)</label>
-                  <input type="number" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })}
+                  <label htmlFor="qtl-discount" className="block text-sm font-medium mb-1">Discount ($)</label>
+                  <input id="qtl-discount" type="number" min="0" step="any" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Tax ($)</label>
-                  <input type="number" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })}
+                  <label htmlFor="qtl-tax" className="block text-sm font-medium mb-1">Tax ($)</label>
+                  <input id="qtl-tax" type="number" min="0" step="any" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Terms</label>
-                <textarea value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={2}
+                <label htmlFor="qtl-terms" className="block text-sm font-medium mb-1">Terms</label>
+                <textarea id="qtl-terms" value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={2}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
 
@@ -411,9 +424,8 @@ function QuotesPageInner() {
                 <button type="submit" disabled={createQuote.isPending} className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700 disabled:opacity-60 disabled:cursor-not-allowed">{createQuote.isPending ? 'Creating…' : 'Create Quote'}</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

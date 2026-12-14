@@ -10,12 +10,13 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import Link from 'next/link';
 import {
-  ArrowLeft, Send, Copy, Check, X, Eye, CheckCircle2, XCircle, Clock,
+  ArrowLeft, Send, Copy, Check, Eye, CheckCircle2, XCircle, Clock,
   AlertCircle, Mail, Calendar, Loader2, ExternalLink, Ban,
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTimeShort } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Quote {
   id: string;
@@ -99,10 +100,18 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
 
   const sendMutation = useMutation({
     mutationFn: async () => {
+      // expires_at comes from datetime-local (no timezone); the server parses
+      // it with new Date() in ITS timezone (UTC), which shifts the instant
+      // by the user's offset — and for UTC-negative users makes near-term
+      // expiries read as "in the past". Convert the local wall time here.
+      const expiresAt = sendForm.expires_at ? new Date(sendForm.expires_at) : null;
       await fetchJsonOrThrow(`/api/tenant/offers/${id}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sendForm),
+        body: JSON.stringify({
+          ...sendForm,
+          expires_at: expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt.toISOString() : undefined,
+        }),
       });
     },
     onSuccess: () => { setShowSendModal(false); invalidate(); },
@@ -316,7 +325,7 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
             <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Accepted</p>
             <p className="text-xs text-emerald-700/70 dark:text-emerald-300/70 mt-1">
               {acceptedByEmail ? `By ${acceptedByEmail} ` : ''}
-              {quote.acceptedAt ? `on ${new Date(quote.acceptedAt).toLocaleString()}` : ''}
+              {quote.acceptedAt ? `on ${formatDateTimeShort(quote.acceptedAt)}` : ''}
             </p>
           </div>
         </div>
@@ -327,7 +336,7 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
           <div className="flex-1">
             <p className="text-sm font-semibold text-red-700 dark:text-red-300">Declined</p>
             <p className="text-xs text-red-700/70 dark:text-red-300/70 mt-1">
-              {quote.declinedAt ? `On ${new Date(quote.declinedAt).toLocaleString()}` : ''}
+              {quote.declinedAt ? `On ${formatDateTimeShort(quote.declinedAt)}` : ''}
               {declineReason ? ` — ${declineReason}` : ''}
             </p>
           </div>
@@ -388,32 +397,23 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-card p-4 space-y-3 text-sm">
             <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Lifecycle</h2>
-            <Field icon={Calendar} label="Created"  value={new Date(quote.createdAt).toLocaleString()} />
-            <Field icon={Send}     label="Sent"     value={quote.sentAt ? new Date(quote.sentAt).toLocaleString() : '—'} />
+            <Field icon={Calendar} label="Created"  value={formatDateTimeShort(quote.createdAt)} />
+            <Field icon={Send}     label="Sent"     value={quote.sentAt ? formatDateTimeShort(quote.sentAt) : '—'} />
             <Field icon={Eye}      label="Views"    value={viewedCount === null ? '—' : String(viewedCount)} />
-            <Field icon={CheckCircle2} label="Accepted" value={quote.acceptedAt ? new Date(quote.acceptedAt).toLocaleString() : '—'} />
-            <Field icon={XCircle}  label="Declined" value={quote.declinedAt ? new Date(quote.declinedAt).toLocaleString() : '—'} />
-            <Field icon={Clock}    label="Expires"  value={quote.expiresAt ? new Date(quote.expiresAt).toLocaleString() : '—'} />
+            <Field icon={CheckCircle2} label="Accepted" value={quote.acceptedAt ? formatDateTimeShort(quote.acceptedAt) : '—'} />
+            <Field icon={XCircle}  label="Declined" value={quote.declinedAt ? formatDateTimeShort(quote.declinedAt) : '—'} />
+            <Field icon={Clock}    label="Expires"  value={quote.expiresAt ? formatDateTimeShort(quote.expiresAt) : '—'} />
           </div>
         </div>
       </div>
 
       {/* Send modal */}
       {showSendModal && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4"
-          onClick={() => setShowSendModal(false)}
-        >
-          <div
-            className="bg-card rounded-2xl border border-border shadow-xl w-full max-w-md p-5 space-y-3"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Send offer to buyer</h2>
-              <button onClick={() => setShowSendModal(false)} className="p-1 rounded hover:bg-accent" aria-label="Close">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+        <Dialog open={showSendModal} onOpenChange={(open) => { if (!open) setShowSendModal(false); }}>
+          <DialogContent className="max-w-md p-5 gap-0">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-bold">Send offer to buyer</DialogTitle>
+            </DialogHeader>
             <label className="block text-sm">
               <span className="block text-xs font-semibold text-muted-foreground mb-1">Buyer email</span>
               <input
@@ -458,8 +458,8 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
                 Send offer
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

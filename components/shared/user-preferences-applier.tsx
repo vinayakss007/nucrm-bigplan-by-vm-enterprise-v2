@@ -14,6 +14,7 @@
 import { useEffect } from 'react';
 import { useTheme } from 'next-themes';
 import { fetchJsonSafe } from '@/lib/fetch-json';
+import { clientLogWarn } from '@/lib/client-logger';
 
 const _KEYS = ['theme', 'font_size', 'ui_density', 'accent_color', 'reduce_motion', 'high_contrast', 'sidebar_default'] as const;
 
@@ -46,7 +47,7 @@ function applyToHtml(prefs: UserPrefs, setTheme?: (theme: string) => void) {
       const wantCollapsed = prefs.sidebar_default === 'collapsed';
       localStorage.setItem('sidebar_collapsed', String(wantCollapsed));
     }
-  } catch { /* Fallback to default on corrupted storage data */ }
+  } catch (e) { clientLogWarn('user-preferences:sidebar-storage', 'storage write failed, default kept', e); }
 }
 
 async function fetchAndApply(signal?: AbortSignal, setTheme?: (theme: string) => void) {
@@ -55,8 +56,8 @@ async function fetchAndApply(signal?: AbortSignal, setTheme?: (theme: string) =>
     if (result.status !== 'ok' || signal?.aborted) return;
     applyToHtml(result.data.preferences ?? {}, setTheme);
     // Cache a tiny copy so reload feels instant before the next fetch
-    try { sessionStorage.setItem('nucrm.prefs.cache', JSON.stringify(result.data.preferences ?? {})); } catch { /* Fallback to default on corrupted storage data */ }
-  } catch { /* Fallback to default on corrupted storage data */ }
+    try { sessionStorage.setItem('nucrm.prefs.cache', JSON.stringify(result.data.preferences ?? {})); } catch (e) { clientLogWarn('user-preferences:cache-write', 'prefs cache write failed', e); }
+  } catch (e) { clientLogWarn('user-preferences:fetch-apply', 'preferences fetch/apply failed', e); }
 }
 
 export default function UserPreferencesApplier() {
@@ -66,7 +67,7 @@ export default function UserPreferencesApplier() {
     try {
       const cached = sessionStorage.getItem('nucrm.prefs.cache');
       if (cached) applyToHtml(JSON.parse(cached), setTheme);
-    } catch { /* Fallback to default on corrupted storage data */ }
+    } catch (e) { clientLogWarn('user-preferences:cache-read', 'cached preferences unreadable, defaults kept', e); }
 
     const controller = new AbortController();
     fetchAndApply(controller.signal, setTheme);

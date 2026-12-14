@@ -5,16 +5,17 @@
  */
 'use client';
 import { useHydratedNow } from '@/hooks/use-hydrated-now';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { useDebounce } from '@/lib/react/optimizations';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import Link from 'next/link';
-import { Building2, Plus, Search, X, LogIn, Trash2, Loader2, Crown, Mail,
+import { Building2, Plus, Search, X, LogIn, Loader2, Crown, Mail,
   DollarSign, Shield, RefreshCw, Edit, Save, Zap, Sliders } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
-import { confirmThen, ConfirmDialog, ConfirmWithInput } from '@/components/ui/confirm-dialog';
+import { confirmThen, ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import TenantFeaturesPanel from '@/components/superadmin/tenant-features-panel';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
@@ -121,49 +122,57 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
     } finally { setSaving(false); }
   };
 
+  // #4488: dialog semantics + focus trap + Escape, the roles-page trio.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.85)'}}>
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{background:'hsl(222,28%,9%)'}}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-lg rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{background:'hsl(222,28%,9%)'}}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
-          <p className="text-sm font-bold text-white">{tenant.name}</p>
-          <button onClick={onClose} className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
+          <p id={titleId} className="text-sm font-bold text-white">{tenant.name}</p>
+          <button onClick={close} aria-label="Close tenant editor" className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
         </div>
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-white/50 mb-1">Plan</label>
-              <select value={f.plan_id} onChange={e=>setF(p=>({...p,plan_id:e.target.value}))} className={inp}>
+              <label htmlFor="sa-t-plan" className="block text-xs text-white/50 mb-1">Plan</label>
+              <select id="sa-t-plan" value={f.plan_id} onChange={e=>setF(p=>({...p,plan_id:e.target.value}))} className={inp}>
                 {PLANS.map(p=><option key={p} value={p} className="bg-slate-900 capitalize">{p}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Status</label>
-              <select value={f.status} onChange={e=>setF(p=>({...p,status:e.target.value}))} className={inp}>
+              <label htmlFor="sa-t-status" className="block text-xs text-white/50 mb-1">Status</label>
+              <select id="sa-t-status" value={f.status} onChange={e=>setF(p=>({...p,status:e.target.value}))} className={inp}>
                 {STATUSES.map(s=><option key={s} value={s} className="bg-slate-900 capitalize">{s}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Billing Type</label>
-              <select value={f.billing_type} onChange={e=>setF(p=>({...p,billing_type:e.target.value}))} className={inp}>
+              <label htmlFor="sa-t-billing-type" className="block text-xs text-white/50 mb-1">Billing Type</label>
+              <select id="sa-t-billing-type" value={f.billing_type} onChange={e=>setF(p=>({...p,billing_type:e.target.value}))} className={inp}>
                 {BILLING_TYPES.map(b=><option key={b} value={b} className="bg-slate-900 capitalize">{b}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Billing Email</label>
-              <input value={f.billing_email} onChange={e=>setF(p=>({...p,billing_email:e.target.value}))} className={inp} placeholder="billing@..."/>
+              <label htmlFor="sa-t-billing-email" className="block text-xs text-white/50 mb-1">Billing Email</label>
+              <input id="sa-t-billing-email" value={f.billing_email} onChange={e=>setF(p=>({...p,billing_email:e.target.value}))} className={inp} placeholder="billing@..."/>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Trial Ends</label>
-              <input type="date" value={f.trial_ends_at} onChange={e=>setF(p=>({...p,trial_ends_at:e.target.value}))} className={inp}/>
+              <label htmlFor="sa-t-trial-ends" className="block text-xs text-white/50 mb-1">Trial Ends</label>
+              <input id="sa-t-trial-ends" type="date" value={f.trial_ends_at} onChange={e=>setF(p=>({...p,trial_ends_at:e.target.value}))} className={inp}/>
             </div>
             <div>
-              <label className="block text-xs text-white/50 mb-1">Manual Paid Until</label>
-              <input type="date" value={f.manual_paid_until} onChange={e=>setF(p=>({...p,manual_paid_until:e.target.value}))} className={inp}/>
+              <label htmlFor="sa-t-manual-paid-until" className="block text-xs text-white/50 mb-1">Manual Paid Until</label>
+              <input id="sa-t-manual-paid-until" type="date" value={f.manual_paid_until} onChange={e=>setF(p=>({...p,manual_paid_until:e.target.value}))} className={inp}/>
             </div>
           </div>
           <div>
-            <label className="block text-xs text-white/50 mb-1">Admin Notes (private)</label>
-            <textarea value={f.admin_notes} onChange={e=>setF(p=>({...p,admin_notes:e.target.value}))} rows={3} className={inp+' resize-none'} placeholder="Payment history, special arrangements, contact notes..."/>
+            <label htmlFor="sa-t-admin-notes-private" className="block text-xs text-white/50 mb-1">Admin Notes (private)</label>
+            <textarea id="sa-t-admin-notes-private" value={f.admin_notes} onChange={e=>setF(p=>({...p,admin_notes:e.target.value}))} rows={3} className={inp+' resize-none'} placeholder="Payment history, special arrangements, contact notes..."/>
           </div>
 
           {/* Limit Overrides */}
@@ -185,8 +194,9 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
                         const hasOverride = overrides[key] !== '';
                         return (
                           <div key={key} className="flex items-center gap-2">
-                            <label className="text-[10px] text-white/40 w-24 shrink-0 text-right">{label}</label>
+                            <label htmlFor={`sa-limit-${key}`} className="text-[10px] text-white/40 w-24 shrink-0 text-right">{label}</label>
                             <input
+                              id={`sa-limit-${key}`}
                               type="number"
                               value={overrides[key] ?? ''}
                               onChange={e=>setOverrides(p=>({...p,[key]:e.target.value}))}
@@ -195,7 +205,7 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
                               className={"flex-1 px-2 py-1 rounded border text-[11px] focus:outline-none focus:border-violet-500 " + (hasOverride ? 'border-violet-500/50 bg-violet-500/10 text-white' : 'border-white/10 bg-white/5 text-white/60')}
                             />
                             {hasOverride && (
-                              <button onClick={()=>setOverrides(p=>({...p,[key]:''}))} className="text-[9px] text-white/30 hover:text-red-400 shrink-0" title="Remove override">✕</button>
+                              <button onClick={()=>setOverrides(p=>({...p,[key]:''}))} aria-label="Remove feature override" className="text-[9px] text-white/30 hover:text-red-400 shrink-0" title="Remove override">✕</button>
                             )}
                           </div>
                         );
@@ -265,7 +275,6 @@ export default function SuperAdminTenantsPage() {
   const [impersonating, setImpersonating] = useState<string|null>(null);
   const [form, setForm]           = useState({name:'',plan_id:'free',status:'trialing',billing_email:'',primary_color:'#7c3aed',owner_email:'',owner_name:'',owner_password:'',trial_days:'14',billing_type:'trial'});
   const [suspendTarget, setSuspendTarget] = useState<{id: string; name: string} | null>(null);
-  const [deleteTarget, setDeleteTarget]   = useState<{id: string; name: string} | null>(null);
   const [extendTarget, setExtendTarget]   = useState<{id: string; name: string} | null>(null);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-muted/30 text-sm text-foreground placeholder-muted-foreground focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500";
   const lbl = "block text-xs font-medium text-muted-foreground mb-1";
@@ -319,14 +328,6 @@ export default function SuperAdminTenantsPage() {
     },
     onSuccess: () => invalidateTenants(),
   });
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      // #3408: a refused delete no longer invalidates the list as if it landed.
-      return fetchJsonOrThrow('/api/superadmin/tenants',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,hard_delete:true})});
-    },
-    onSuccess: () => invalidateTenants(),
-  });
-
   const suspend   = async (id:string,name:string) => {
     setSuspendTarget({id, name});
   };
@@ -361,21 +362,10 @@ export default function SuperAdminTenantsPage() {
       onError: (e: Error) => toast.error(e.message || 'Failed to extend trial'),
     });
   };
-  const hardDelete = async (id:string,name:string) => {
-    if(id===meInfo?.ownTenantId){toast.error("Can't delete your own org");return;}
-    setDeleteTarget({id, name});
-  };
   const executeSuspend = async () => {
     if (!suspendTarget) return;
     patchMutation.mutate({ id: suspendTarget.id, status: 'suspended' }, {
       onSuccess: () => toast.success('Suspended'),
-      onError: (e: Error) => toast.error(e.message || 'Failed'),
-    });
-  };
-  const executeDelete = async () => {
-    if (!deleteTarget) return;
-    deleteMutation.mutate(deleteTarget.id, {
-      onSuccess: () => toast.success('Deleted'),
       onError: (e: Error) => toast.error(e.message || 'Failed'),
     });
   };
@@ -394,7 +384,7 @@ export default function SuperAdminTenantsPage() {
       } catch (err) {
         toast.error(err instanceof Error ? err.message : 'Failed to impersonate');
       } finally { setImpersonating(null); }
-    });
+    }, 'danger_only', 'View CRM');
   };
   const copyEmail = (email: string | undefined) => { if (email) { navigator.clipboard.writeText(email); toast.success('Copied!'); } };
 
@@ -420,16 +410,6 @@ export default function SuperAdminTenantsPage() {
         onConfirm={executeSuspend}
       />
 
-      <ConfirmWithInput
-        open={!!deleteTarget}
-        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
-        title={`Delete "${deleteTarget?.name}"?`}
-        message="This will permanently delete the organization and ALL its data. This action cannot be undone."
-        confirmLabel="Permanently Delete"
-        confirmText={deleteTarget?.name || ''}
-        onConfirm={executeDelete}
-      />
-
       {/* Themed extend-trial prompt (#1114): replaces native prompt() */}
       <PromptDialog
         open={!!extendTarget}
@@ -453,7 +433,7 @@ export default function SuperAdminTenantsPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => tenantsQuery.refetch()} className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground transition-colors"><RefreshCw className="w-4 h-4"/></button>
+          <button onClick={() => tenantsQuery.refetch()} aria-label="Refresh tenants" className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground transition-colors"><RefreshCw className="w-4 h-4"/></button>
           <button onClick={()=>setShowCreate(s=>!s)} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold transition-colors"><Plus className="w-4 h-4"/>New Organization</button>
         </div>
       </div>
@@ -477,22 +457,22 @@ export default function SuperAdminTenantsPage() {
       {/* Create form */}
       {showCreate && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
-          <div className="flex items-center justify-between"><p className="text-sm font-semibold text-foreground">New Organization</p><button onClick={()=>setShowCreate(false)} className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4"/></button></div>
+          <div className="flex items-center justify-between"><p className="text-sm font-semibold text-foreground">New Organization</p><button onClick={()=>setShowCreate(false)} aria-label="Close new organization dialog" className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4"/></button></div>
           <form onSubmit={create} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2"><label className={lbl}>Organization Name *</label><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp} placeholder="Acme Corp" autoFocus/></div>
-              <div><label className={lbl}>Plan</label><select value={form.plan_id} onChange={e=>setForm(f=>({...f,plan_id:e.target.value}))} className={inp}>{PLANS.map(p=><option key={p} value={p} className="bg-card capitalize">{p}</option>)}</select></div>
-              <div><label className={lbl}>Status</label><select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))} className={inp}>{STATUSES.map(s=><option key={s} value={s} className="bg-card capitalize">{s}</option>)}</select></div>
-              <div><label className={lbl}>Billing Type</label><select value={form.billing_type} onChange={e=>setForm(f=>({...f,billing_type:e.target.value}))} className={inp}>{BILLING_TYPES.map(b=><option key={b} value={b} className="bg-card capitalize">{b}</option>)}</select></div>
-              <div><label className={lbl}>Trial Days</label><input type="number" value={form.trial_days} onChange={e=>setForm(f=>({...f,trial_days:e.target.value}))} className={inp} min="0"/></div>
-              <div><label className={lbl}>Billing Email</label><input type="email" value={form.billing_email} onChange={e=>setForm(f=>({...f,billing_email:e.target.value}))} className={inp} placeholder="billing@..."/></div>
+              <div className="sm:col-span-2"><label htmlFor="sa-t-organization-name" className={lbl}>Organization Name *</label><input id="sa-t-organization-name" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp} placeholder="Acme Corp" autoFocus/></div>
+              <div><label htmlFor="sa-t-plan-2" className={lbl}>Plan</label><select id="sa-t-plan-2" value={form.plan_id} onChange={e=>setForm(f=>({...f,plan_id:e.target.value}))} className={inp}>{PLANS.map(p=><option key={p} value={p} className="bg-card capitalize">{p}</option>)}</select></div>
+              <div><label htmlFor="sa-t-status-2" className={lbl}>Status</label><select id="sa-t-status-2" value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))} className={inp}>{STATUSES.map(s=><option key={s} value={s} className="bg-card capitalize">{s}</option>)}</select></div>
+              <div><label htmlFor="sa-t-billing-type-2" className={lbl}>Billing Type</label><select id="sa-t-billing-type-2" value={form.billing_type} onChange={e=>setForm(f=>({...f,billing_type:e.target.value}))} className={inp}>{BILLING_TYPES.map(b=><option key={b} value={b} className="bg-card capitalize">{b}</option>)}</select></div>
+              <div><label htmlFor="sa-t-trial-days" className={lbl}>Trial Days</label><input id="sa-t-trial-days" type="number" value={form.trial_days} onChange={e=>setForm(f=>({...f,trial_days:e.target.value}))} className={inp} min="0"/></div>
+              <div><label htmlFor="sa-t-billing-email-2" className={lbl}>Billing Email</label><input id="sa-t-billing-email-2" type="email" value={form.billing_email} onChange={e=>setForm(f=>({...f,billing_email:e.target.value}))} className={inp} placeholder="billing@..."/></div>
             </div>
             <div className="border-t border-border pt-3">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Owner Account (optional — login credentials)</p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div><label className={lbl}>Owner Email</label><input type="email" value={form.owner_email} onChange={e=>setForm(f=>({...f,owner_email:e.target.value}))} className={inp} placeholder="admin@acme.com"/></div>
-                <div><label className={lbl}>Owner Name</label><input value={form.owner_name} onChange={e=>setForm(f=>({...f,owner_name:e.target.value}))} className={inp} placeholder="Jane Smith"/></div>
-                <div><label className={lbl}>Password</label><input type="password" value={form.owner_password} onChange={e=>setForm(f=>({...f,owner_password:e.target.value}))} className={inp} placeholder="Auto-generated if empty"/></div>
+                <div><label htmlFor="sa-t-owner-email" className={lbl}>Owner Email</label><input id="sa-t-owner-email" type="email" value={form.owner_email} onChange={e=>setForm(f=>({...f,owner_email:e.target.value}))} className={inp} placeholder="admin@acme.com"/></div>
+                <div><label htmlFor="sa-t-owner-name" className={lbl}>Owner Name</label><input id="sa-t-owner-name" value={form.owner_name} onChange={e=>setForm(f=>({...f,owner_name:e.target.value}))} className={inp} placeholder="Jane Smith"/></div>
+                <div><label htmlFor="sa-t-password" className={lbl}>Password</label><input id="sa-t-password" type="password" value={form.owner_password} onChange={e=>setForm(f=>({...f,owner_password:e.target.value}))} className={inp} placeholder="Auto-generated if empty"/></div>
               </div>
             </div>
             <div className="flex gap-2 justify-end">
@@ -609,11 +589,6 @@ export default function SuperAdminTenantsPage() {
                         <button onClick={()=>suspend(t.id,t.name)} className="px-2 py-1 rounded-lg border border-red-300/20 dark:border-red-500/20 text-[10px] text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors">Suspend</button>
                       ):(
                         <button onClick={()=>activate(t.id)} className="px-2 py-1 rounded-lg border border-emerald-300/20 dark:border-emerald-500/20 text-[10px] text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-colors">Activate</button>
-                      )}
-                      {!isOwnOrg&&(
-                        <button onClick={()=>hardDelete(t.id,t.name)} title="Delete permanently" className="p-1 rounded-lg text-muted-foreground/30 hover:text-red-500 hover:bg-red-500/10 transition-colors">
-                          <Trash2 className="w-3.5 h-3.5"/>
-                        </button>
                       )}
                     </div>
                   </td>
@@ -734,15 +709,22 @@ function ModulesModal({ tenant, onClose, _onSaved }: ModulesModalProps) {
     analytics: 'bg-orange-500/15 text-orange-400',
   };
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.85)' }}>
-      <div className="w-full max-w-2xl rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{ background: 'hsl(222,28%,9%)' }}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-2xl rounded-2xl border border-white/10 shadow-2xl overflow-y-auto max-h-[90vh]" style={{ background: 'hsl(222,28%,9%)' }}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10 sticky top-0 z-10" style={{ background: 'hsl(222,28%,9%)' }}>
           <div>
-            <p className="text-sm font-bold text-white">{tenant.name} — Modules</p>
+            <p id={titleId} className="text-sm font-bold text-white">{tenant.name} — Modules</p>
             <p className="text-xs text-white/40">Plan: <span className="capitalize font-semibold">{modulesQuery.error ? 'unknown — read failed' : plan}</span></p>
           </div>
-          <button onClick={onClose} className="text-white/30 hover:text-white"><X className="w-4 h-4" /></button>
+          <button onClick={close} aria-label="Close modules dialog" className="text-white/30 hover:text-white"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-4 space-y-2">
           {loading ? (

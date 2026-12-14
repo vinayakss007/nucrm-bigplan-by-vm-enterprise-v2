@@ -205,7 +205,10 @@ describe('the lookup runs before the tenant is known, and the work after', () =>
       'BEGIN', 'ctx:current_tenant+current_user:local',
       'select:contacts', 'select:whatsapp_messages', 'select:whatsapp_conversations',
       'update:whatsapp_conversations:contactId,lastMessageAt,messageCount',
-      'insert:whatsapp_messages', 'insert:activities',
+      'insert:whatsapp_messages',
+      // A reply is the client's turn: the drip is paused before the reply is logged.
+      'update:sequence_enrollments:status,updatedAt',
+      'insert:activities',
     ]);
     const [claim, adopt] = contexts();
     expect(claim!.params).toEqual([GUC, PHONE]);
@@ -400,7 +403,7 @@ describe('the guard knows the helper and counts the file', async () => {
     // 120 once #3312 pinned the ten lib/ files an anonymous route calls; 121 once
     // #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`;
     // 124 once #3409 added the reconcile-counters cron route.
-    expect(guard.MIN_SCANNED_FILES).toBe(128);
+    expect(guard.MIN_SCANNED_FILES).toBe(132); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route
   });
 
   it('counts the processor and finds nothing unbound in it', async () => {

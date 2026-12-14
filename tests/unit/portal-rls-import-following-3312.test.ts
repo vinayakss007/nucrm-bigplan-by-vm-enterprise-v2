@@ -115,7 +115,7 @@ describe('#3312 the real derived walk', () => {
     }
   });
 
-  it('walks the re-pinned floor and holds 197 newly visible reads in the counted deferral', async () => {
+  it('walks the re-pinned floor and holds 213 newly visible reads in the counted deferral', async () => {
     const derived = await deriveTargets(ROOT);
     const res = await run(derived, ROOT, {
       tables: repoTables,
@@ -134,7 +134,7 @@ describe('#3312 the real derived walk', () => {
     expect(verifyDeferral(LIB_IMPORT_DEFERRAL)).toBeNull();
     expect(LIB_IMPORT_DEFERRAL.deferredTo).toBe('#3312');
     expect(LIB_IMPORT_DEFERRAL.why).toContain('#3312');
-    expect(LIB_IMPORT_DEFERRAL.maxFindings).toBe(197);
+    expect(LIB_IMPORT_DEFERRAL.maxFindings).toBe(214); // #4507: +16; #4661: +1 for the buy-signal owner resolver
   });
 
   it('fails closed when a new unbound read joins the deferred surface', async () => {

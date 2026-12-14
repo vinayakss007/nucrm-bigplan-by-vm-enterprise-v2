@@ -143,7 +143,7 @@ export default function TenantDetailPage() {
         <Link href="/superadmin/tenants" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-4 h-4" /> Back to Tenants
         </Link>
-        <div className="admin-card p-8 text-center">
+        <div className="admin-card p-6 sm:p-8 text-center">
           <p className="text-muted-foreground">Tenant not found</p>
         </div>
       </div>
@@ -168,7 +168,7 @@ export default function TenantDetailPage() {
             <Building2 className="w-5 h-5 text-violet-500" />
             {tenant.name}
           </h1>
-          {tenant.slug && <p className="text-sm text-muted-foreground">Slug: {tenant.slug}</p>}
+          {tenant.slug && <p className="text-sm text-muted-foreground break-words">Slug: {tenant.slug}</p>}
         </div>
         <div className="flex gap-2 shrink-0">
           <Link
@@ -202,8 +202,8 @@ export default function TenantDetailPage() {
           {editing ? (
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-muted-foreground">Status</label>
-                <select
+                <label htmlFor="id-status" className="text-xs text-muted-foreground">Status</label>
+                <select id="id-status"
                   value={form.status}
                   onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
                   className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-transparent text-sm"
@@ -214,8 +214,8 @@ export default function TenantDetailPage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">Plan</label>
-                <select
+                <label htmlFor="id-plan" className="text-xs text-muted-foreground">Plan</label>
+                <select id="id-plan"
                   value={form.plan_id}
                   onChange={e => setForm(f => ({ ...f, plan_id: e.target.value }))}
                   className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-transparent text-sm"

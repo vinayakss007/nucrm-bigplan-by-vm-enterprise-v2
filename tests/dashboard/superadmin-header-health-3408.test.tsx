@@ -56,7 +56,9 @@ describe('#3408: superadmin header health badge', () => {
   it('a refused sign-out does not navigate as if it succeeded', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resp({ error: 'session unchanged' }, false, 500)));
     mount(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    // #4393: the profile button's accessible name is its visible label (WCAG
+    // Label-in-Name) — the old aria-label="Account menu" override was dropped.
+    fireEvent.click(screen.getByRole('button', { name: /Admin Super Admin/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('session unchanged'));
     expect(push).not.toHaveBeenCalledWith('/auth/login');

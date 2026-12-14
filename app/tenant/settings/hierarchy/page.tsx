@@ -263,18 +263,18 @@ function AddRelationshipModal({
             </div>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Child Tenant ID *</label>
-                <input value={form.childTenantId} onChange={e => setForm(f => ({ ...f, childTenantId: e.target.value }))} required className={inp} placeholder="e.g. tenant_abc123" />
+                <label htmlFor="hier-child-tenant-id" className="block text-xs font-medium text-muted-foreground mb-1">Child Tenant ID *</label>
+                <input id="hier-child-tenant-id" value={form.childTenantId} onChange={e => setForm(f => ({ ...f, childTenantId: e.target.value }))} required className={inp} placeholder="e.g. tenant_abc123" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Relationship Type</label>
-                <select value={form.relationship} onChange={e => setForm(f => ({ ...f, relationship: e.target.value }))} className={inp}>
+                <label htmlFor="hier-relationship-type" className="block text-xs font-medium text-muted-foreground mb-1">Relationship Type</label>
+                <select id="hier-relationship-type" value={form.relationship} onChange={e => setForm(f => ({ ...f, relationship: e.target.value }))} className={inp}>
                   {RELATIONSHIP_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-3">Permissions</label>
-                <div className="grid grid-cols-2 gap-2">
+                <span id="hier-permissions-label" className="block text-xs font-medium text-muted-foreground mb-3">Permissions</span>
+                <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="hier-permissions-label">
                   {AVAILABLE_PERMISSIONS.map(perm => (
                     <label key={perm} className={cn('flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm',
                       form.permissions.includes(perm) ? 'border-violet-300 bg-violet-50 dark:border-violet-700 dark:bg-violet-950/20' : 'border-border hover:bg-accent')}>

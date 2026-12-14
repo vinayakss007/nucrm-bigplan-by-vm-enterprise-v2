@@ -14,6 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchRestoreJson } from '@/lib/api/selective-restore-client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { apiFetch } from '@/lib/utils';
 import {
   Database,
   Upload,
@@ -294,7 +295,7 @@ export default function SelectiveRestorePage() {
     setRestoreProgress({ step: 'starting', status: 'running', message: 'Initializing restore...' });
 
     try {
-      const res = await fetch('/api/superadmin/selective-restore/execute', {
+      const res = await apiFetch('/api/superadmin/selective-restore/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -509,9 +510,9 @@ export default function SelectiveRestorePage() {
       {step === 'upload' && (
         <div className="space-y-6">
           {/* Upload Area */}
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-gray-700 hover:border-blue-500 rounded-xl p-6 sm:p-12 text-center cursor-pointer transition-colors bg-gray-900/50"
+          <div role="button" tabIndex={0} aria-label="Upload SQL backup file" onClick={(e) => { if (e.target !== fileInputRef.current) fileInputRef.current?.click(); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
+            className="border-2 border-dashed border-gray-700 hover:border-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl p-6 sm:p-12 text-center cursor-pointer transition-colors bg-gray-900/50"
           >
             <input
               ref={fileInputRef}
@@ -579,8 +580,7 @@ export default function SelectiveRestorePage() {
                           Preview
                         </button>
                       )}
-                      <button
-                        onClick={() => handleDeleteBackup(backup.id)}
+                      <button onClick={() => handleDeleteBackup(backup.id)} aria-label="Delete backup"
                         className="p-1.5 hover:bg-red-900/50 rounded-lg text-gray-500 hover:text-red-400"
                       >
                         <Trash2 className="w-4 h-4" />

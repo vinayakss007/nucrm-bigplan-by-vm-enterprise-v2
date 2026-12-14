@@ -10,6 +10,7 @@ import { clientLogError } from '@/lib/client-logger';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 import { csvRow } from '@/lib/csv';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Search,
   Trash2,
@@ -24,7 +25,6 @@ import {
   Briefcase,
   Loader2,
   CheckCircle,
-  X,
   Copy,
   ArrowUpDown,
   BarChart3,
@@ -344,7 +344,7 @@ export default function SuperAdminDataExplorer() {
           {/* Search Input */}
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-            <input
+            <input aria-label="Search across ALL tenants — name, email, phone, company"
               type="text"
               placeholder="Search across ALL tenants — name, email, phone, company…"
               value={query}
@@ -370,7 +370,7 @@ export default function SuperAdminDataExplorer() {
           </select>
 
           {/* Tenant Filter */}
-          <input
+          <input aria-label="Filter by tenant ID (optional)"
             type="text"
             placeholder="Filter by tenant ID (optional)"
             value={tenantFilter}
@@ -471,7 +471,7 @@ export default function SuperAdminDataExplorer() {
                   <td className="px-4 py-3 text-sm font-medium text-white">{item.first_name} {item.last_name}</td>
                   <td className="px-4 py-3 text-sm text-gray-300 flex items-center gap-1">
                     {item.email}
-                    <button onClick={() => copyToClipboard(item.email)} className="p-0.5 hover:bg-gray-700 rounded">
+                    <button onClick={() => copyToClipboard(item.email)} aria-label={`Copy email ${item.email}`} className="p-0.5 hover:bg-gray-700 rounded">
                       <Copy className="w-3 h-3 text-gray-500" />
                     </button>
                   </td>
@@ -618,7 +618,7 @@ export default function SuperAdminDataExplorer() {
                 <>
                   <td className="px-4 py-3 text-sm text-gray-300 flex items-center gap-1">
                     {item.email}
-                    <button onClick={() => copyToClipboard(item.email)} className="p-0.5 hover:bg-gray-700 rounded">
+                    <button onClick={() => copyToClipboard(item.email)} aria-label={`Copy email ${item.email}`} className="p-0.5 hover:bg-gray-700 rounded">
                       <Copy className="w-3 h-3 text-gray-500" />
                     </button>
                   </td>
@@ -664,33 +664,30 @@ export default function SuperAdminDataExplorer() {
 
       {/* Edit Modal */}
       {showEditModal && editTarget && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-w-md space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+        <Dialog open={showEditModal && !!editTarget} onOpenChange={(open) => { if (!open) { setShowEditModal(false); setEditTarget(null); } }}>
+          <DialogContent className="bg-gray-900 border-gray-700 max-w-md p-6 gap-0 space-y-4">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-white flex items-center gap-2">
                 <Edit2 className="w-5 h-5 text-blue-400" />
                 Edit Record
-              </h3>
-              <button onClick={() => setShowEditModal(false)} className="p-1 hover:bg-gray-800 rounded">
-                <X className="w-5 h-5 text-gray-400" />
-              </button>
-            </div>
+              </DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-gray-500 uppercase">Table</label>
+                <span className="text-xs text-gray-500 uppercase">Table</span>
                 <p className="text-sm text-white font-mono bg-gray-800 px-3 py-1.5 rounded">{editTarget.table}</p>
               </div>
               <div>
-                <label className="text-xs text-gray-500 uppercase">ID</label>
+                <span className="text-xs text-gray-500 uppercase">ID</span>
                 <p className="text-xs text-gray-400 font-mono bg-gray-800 px-3 py-1.5 rounded">{editTarget.id}</p>
               </div>
               <div>
-                <label className="text-xs text-gray-500 uppercase">Field</label>
+                <span className="text-xs text-gray-500 uppercase">Field</span>
                 <p className="text-sm text-white font-mono bg-gray-800 px-3 py-1.5 rounded">{editTarget.field}</p>
               </div>
               <div>
-                <label className="text-xs text-gray-500 uppercase">New Value</label>
-                <input
+                <label htmlFor="dex-new-value" className="text-xs text-gray-500 uppercase">New Value</label>
+                <input id="dex-new-value"
                   type="text"
                    value={String(editTarget.value ?? '')}
                   onChange={(e) => setEditTarget({ ...editTarget, value: e.target.value })}
@@ -706,8 +703,8 @@ export default function SuperAdminDataExplorer() {
                 Save Changes
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

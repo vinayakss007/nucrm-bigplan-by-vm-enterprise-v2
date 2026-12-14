@@ -19,7 +19,7 @@ import { useCaptureError } from '@/lib/capture-error';
 export default function MarketingError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useCaptureError(error, 'marketing error');
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-slate-950 text-white">
+    <div className="min-h-dvh flex items-center justify-center p-4 bg-slate-950 text-white">
       <div className="text-center max-w-md">
         <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-6">
           <AlertTriangle className="w-8 h-8 text-red-400" />

@@ -13,6 +13,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { useQuery } from '@tanstack/react-query';
 import { ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { apiFetch, formatDateTimeShort } from '@/lib/utils';
 
 interface SignData {
   signer: { name: string; email: string };
@@ -34,7 +35,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
     enabled: !!token,
     retry: false,
     queryFn: async () => {
-      const res = await fetch(`/api/public/sign/${token}`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/public/sign/${token}`, { cache: 'no-store' });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new ApiQueryError(body.error ?? `Unable to load document (${res.status})`, res.status, body);
@@ -73,7 +74,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
+      <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950">
         <Loader2 className="w-6 h-6 animate-spin text-zinc-400" />
       </div>
     );
@@ -83,7 +84,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
   if (!data) {
     if (isNotFound) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
+        <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
           <div className="max-w-md w-full text-center space-y-3">
             <div className="w-16 h-16 mx-auto rounded-full bg-amber-100 dark:bg-amber-950/40 flex items-center justify-center">
               <AlertCircle className="w-7 h-7 text-amber-600" />
@@ -102,7 +103,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
     // said anything about the document, and this query does not retry itself. Nothing is on screen
     // to sign, so nothing here invites a signature.
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
+      <div className="min-h-dvh flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 p-4">
         <div className="max-w-md w-full space-y-3">
           <h1 className="text-xl font-bold text-center">The document is not on your screen yet</h1>
           <InlineErrorState
@@ -123,7 +124,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
   const canConfirm = typedName.trim().length >= 2;
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+    <div className="min-h-dvh bg-zinc-50 dark:bg-zinc-950">
       <header
         className="border-b border-border bg-card"
         style={seller.primary_color ? { borderTopColor: seller.primary_color, borderTopWidth: 4 } : undefined}
@@ -256,7 +257,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
                     <span className="text-muted-foreground"> — {ev.signerEmail}</span>
                   </span>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {new Date(ev.eventAt).toLocaleString()}
+                    {formatDateTimeShort(ev.eventAt)}
                   </span>
                 </li>
               ))}

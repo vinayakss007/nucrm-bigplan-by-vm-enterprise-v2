@@ -204,7 +204,7 @@ export default function CompaniesDataTable({ initialCompanies, permissions, _ten
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="min-h-11 min-w-11 p-0">
+              <Button variant="ghost" aria-label={`Actions for ${company.name}`} className="min-h-11 min-w-11 p-0">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -372,8 +372,8 @@ export default function CompaniesDataTable({ initialCompanies, permissions, _ten
           <h3 className="font-semibold">New Company</h3>
           <form onSubmit={addCompany} className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-              <input
+              <label htmlFor="cdt-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+              <input id="cdt-name"
                 value={form.name}
                 onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))}
                 required
@@ -382,8 +382,8 @@ export default function CompaniesDataTable({ initialCompanies, permissions, _ten
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Industry</label>
-              <input
+              <label htmlFor="cdt-industry" className="block text-xs font-medium text-muted-foreground mb-1">Industry</label>
+              <input id="cdt-industry"
                 value={form.industry}
                 onChange={(e) => setForm(f => ({ ...f, industry: e.target.value }))}
                 className={inp}
@@ -391,8 +391,8 @@ export default function CompaniesDataTable({ initialCompanies, permissions, _ten
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Website</label>
-              <input
+              <label htmlFor="cdt-website" className="block text-xs font-medium text-muted-foreground mb-1">Website</label>
+              <input id="cdt-website"
                 value={form.website}
                 onChange={(e) => setForm(f => ({ ...f, website: e.target.value }))}
                 className={inp}
@@ -400,8 +400,8 @@ export default function CompaniesDataTable({ initialCompanies, permissions, _ten
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Phone</label>
-              <input
+              <label htmlFor="cdt-phone" className="block text-xs font-medium text-muted-foreground mb-1">Phone</label>
+              <input id="cdt-phone"
                 value={form.phone}
                 onChange={(e) => setForm(f => ({ ...f, phone: e.target.value }))}
                 className={inp}
@@ -409,8 +409,8 @@ export default function CompaniesDataTable({ initialCompanies, permissions, _ten
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Country</label>
-              <input
+              <label htmlFor="cdt-country" className="block text-xs font-medium text-muted-foreground mb-1">Country</label>
+              <input id="cdt-country"
                 value={form.country}
                 onChange={(e) => setForm(f => ({ ...f, country: e.target.value }))}
                 className={inp}

@@ -4,9 +4,10 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, useId } from 'react';
 import { X, Save, Loader2, Check, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 
@@ -28,6 +29,14 @@ interface PlanOfferingsPanelProps {
 }
 
 export default function PlanOfferingsPanel({ planId, planName, onClose }: PlanOfferingsPanelProps) {
+  // #4488: dialog semantics + focus trap + Escape (roles-page trio).
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
   const [offerings, setOfferings] = useState<PlanOffering[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -95,16 +104,17 @@ export default function PlanOfferingsPanel({ planId, planName, onClose }: PlanOf
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.8)' }}>
-      <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'hsl(222,28%,9%)' }}>
+      {/* #4488: dialog semantics + focus trap + Escape */}
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl" style={{ background: 'hsl(222,28%,9%)' }}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
           <div className="flex items-center gap-3">
             <Package className="w-5 h-5 text-violet-400" />
             <div>
-              <p className="text-sm font-bold text-white">Module Offerings</p>
+              <p id={titleId} className="text-sm font-bold text-white">Module Offerings</p>
               <p className="text-xs text-white/30">{planName} plan</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-white/30 hover:text-white">
+          <button onClick={close} aria-label="Close module offerings dialog" className="text-white/30 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>

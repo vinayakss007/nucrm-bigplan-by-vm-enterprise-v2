@@ -35,16 +35,19 @@ function trackActivity() {
 // Ping the keep-alive endpoint
 async function pingDatabase() {
   try {
+    // Deadline: pings fire from an interval that does not await them, so an
+    // unbounded fetch against a wedged API would pile up hung requests.
     const response = await fetch('/api/keepalive', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
+      signal: AbortSignal.timeout(30_000),
     });
     
     if (response.ok) {
-      console.log('[KeepAlive] ✓ Database connection warmed');
+      logger.info('[KeepAlive] ✓ Database connection warmed');
     } else {
-      console.warn('[KeepAlive] ⚠ Keep-alive returned non-OK status');
+      logger.warn('[KeepAlive] ⚠ Keep-alive returned non-OK status');
     }
   } catch (err) {
     logger.error('[KeepAlive] Keep-alive failed', { error: err instanceof Error ? err.message : String(err) });
@@ -73,22 +76,22 @@ export function startNeonKeepAlive(options?: {
   
   // Skip if not using Neon
   if (!isEnabled) {
-    console.log('[KeepAlive] ℹ️ Not using Neon database - keep-alive disabled');
-    console.log('[KeepAlive] ℹ️ Traditional PostgreSQL detected - no keep-alive needed');
+    logger.info('[KeepAlive] ℹ️ Not using Neon database - keep-alive disabled');
+    logger.info('[KeepAlive] ℹ️ Traditional PostgreSQL detected - no keep-alive needed');
     return;
   }
 
   if (keepAliveInterval) {
-    console.log('[KeepAlive] ℹ️ Already running');
+    logger.info('[KeepAlive] ℹ️ Already running');
     return;
   }
 
   const checkInterval = options?.checkInterval || 2 * 60 * 1000; // 2 min
   const idleThreshold = options?.idleThreshold || 10 * 60 * 1000; // 10 min
 
-  console.log(`[KeepAlive] ✅ Neon detected - Starting traffic-based keep-alive...`);
-  console.log(`[KeepAlive] Will ping after ${idleThreshold / 60000} min of idle time`);
-  console.log(`[KeepAlive] Check interval: ${checkInterval / 60000} min`);
+  logger.info(`[KeepAlive] ✅ Neon detected - Starting traffic-based keep-alive...`);
+  logger.info(`[KeepAlive] Will ping after ${idleThreshold / 60000} min of idle time`);
+  logger.info(`[KeepAlive] Check interval: ${checkInterval / 60000} min`);
   
   // Track user activity
   if (typeof window !== 'undefined') {
@@ -113,7 +116,7 @@ export function startNeonKeepAlive(options?: {
   keepAliveInterval = setInterval(() => {
     // Don't ping if user is actively using the app
     if (shouldPing(idleThreshold)) {
-      console.log('[KeepAlive] No activity for 10 min, warming up database...');
+      logger.info('[KeepAlive] No activity for 10 min, warming up database...');
       pingDatabase();
     }
   }, checkInterval);
@@ -140,7 +143,7 @@ export function stopNeonKeepAlive() {
   }
   
   isEnabled = false;
-  console.log('[KeepAlive] Stopped');
+  logger.info('[KeepAlive] Stopped');
 }
 
 /**

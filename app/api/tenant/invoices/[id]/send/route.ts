@@ -108,7 +108,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       });
     } catch (err) {
       void logError({ error: err, context: 'invoices/send email', tenantId: ctx.tenantId, level: 'warning' });
-      emailResult = { success: false, error: err instanceof Error ? err.message : 'Email send failed' };
+      emailResult = { success: false, error: 'Email send failed' }; // #4504: raw err.message goes to logError above only, never to the client
     }
 
     // Delivery failed → keep the invoice in its current status and answer a
@@ -128,7 +128,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
           error: 'Email delivery failed — the invoice was NOT marked as sent. Please retry.',
           ok: false,
           status: invoice.status,
-          email: emailResult,
+          email: { ...emailResult, error: 'Email delivery failed' }, // #4504: provider error text stays in the audit row/log above, not the response
         },
         { status: 502 },
       );

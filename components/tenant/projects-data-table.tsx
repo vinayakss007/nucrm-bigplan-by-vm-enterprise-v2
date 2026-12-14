@@ -321,8 +321,8 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
   const formContent = (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-        <input
+        <label htmlFor="pdt-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+        <input id="pdt-name"
           value={form.name}
           onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))}
           required
@@ -331,8 +331,8 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
         />
       </div>
       <div>
-        <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-        <textarea
+        <label htmlFor="pdt-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+        <textarea id="pdt-description"
           value={form.description}
           onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
           className={inp}
@@ -342,8 +342,8 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Status</label>
-          <select
+          <label htmlFor="pdt-status" className="block text-xs font-medium text-muted-foreground mb-1">Status</label>
+          <select id="pdt-status"
             value={form.status}
             onChange={(e) => setForm(f => ({ ...f, status: e.target.value }))}
             className={inp}
@@ -354,8 +354,8 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Owner</label>
-          <select
+          <label htmlFor="pdt-owner" className="block text-xs font-medium text-muted-foreground mb-1">Owner</label>
+          <select id="pdt-owner"
             value={form.owner_id}
             onChange={(e) => setForm(f => ({ ...f, owner_id: e.target.value }))}
             className={inp}
@@ -369,8 +369,8 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Start Date</label>
-          <input
+          <label htmlFor="pdt-start-date" className="block text-xs font-medium text-muted-foreground mb-1">Start Date</label>
+          <input id="pdt-start-date"
             type="date"
             value={form.start_date}
             onChange={(e) => setForm(f => ({ ...f, start_date: e.target.value }))}
@@ -378,8 +378,8 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">End Date</label>
-          <input
+          <label htmlFor="pdt-end-date" className="block text-xs font-medium text-muted-foreground mb-1">End Date</label>
+          <input id="pdt-end-date"
             type="date"
             value={form.end_date}
             onChange={(e) => setForm(f => ({ ...f, end_date: e.target.value }))}

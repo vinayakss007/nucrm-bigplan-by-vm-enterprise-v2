@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { ArrowLeft, Edit2, Save, X, Calendar, DollarSign, CreditCard, RefreshCw, Pause, Play } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 interface Subscription {
@@ -260,36 +260,36 @@ export default function SubscriptionDetailPage() {
         <div className="admin-card p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Name</label>
-              <input type="text" value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })}
+              <label htmlFor="sub-name" className="block text-sm font-medium mb-1">Name</label>
+              <input id="sub-name" type="text" value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Plan Name</label>
-              <input type="text" value={form.planName || ''} onChange={(e) => setForm({ ...form, planName: e.target.value })}
+              <label htmlFor="sub-plan-name" className="block text-sm font-medium mb-1">Plan Name</label>
+              <input id="sub-plan-name" type="text" value={form.planName || ''} onChange={(e) => setForm({ ...form, planName: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Amount</label>
-              <input type="number" step="0.01" value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              <label htmlFor="sub-amount" className="block text-sm font-medium mb-1">Amount</label>
+              <input id="sub-amount" type="number" step="0.01" value={form.amount || ''} onChange={(e) => setForm({ ...form, amount: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Billing Frequency</label>
-              <select value={form.billingFrequency || ''} onChange={(e) => setForm({ ...form, billingFrequency: e.target.value })}
+              <label htmlFor="sub-billing-frequency" className="block text-sm font-medium mb-1">Billing Frequency</label>
+              <select id="sub-billing-frequency" value={form.billingFrequency || ''} onChange={(e) => setForm({ ...form, billingFrequency: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                 <option value="monthly">Monthly</option>
                 <option value="yearly">Yearly</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Period End</label>
-              <input type="date" value={form.currentPeriodEnd || ''} onChange={(e) => setForm({ ...form, currentPeriodEnd: e.target.value })}
+              <label htmlFor="sub-period-end" className="block text-sm font-medium mb-1">Period End</label>
+              <input id="sub-period-end" type="date" value={form.currentPeriodEnd || ''} onChange={(e) => setForm({ ...form, currentPeriodEnd: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div className="flex items-center gap-2 pt-6">
-              <input type="checkbox" checked={form.autoRenew ?? false} onChange={(e) => setForm({ ...form, autoRenew: e.target.checked })} className="w-4 h-4" />
-              <label className="text-sm">Auto-renew</label>
+              <input id="sub-auto-renew" type="checkbox" checked={form.autoRenew ?? false} onChange={(e) => setForm({ ...form, autoRenew: e.target.checked })} className="w-4 h-4" />
+              <label htmlFor="sub-auto-renew" className="text-sm">Auto-renew</label>
             </div>
           </div>
           <div className="flex gap-2 pt-2">
@@ -310,11 +310,11 @@ export default function SubscriptionDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Start Date</p>
-              <p className="text-sm font-medium">{new Date(subscription.startDate).toLocaleDateString()}</p>
+              <p className="text-sm font-medium">{formatDate(subscription.startDate)}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Period End</p>
-              <p className="text-sm font-medium">{subscription.currentPeriodEnd ? new Date(subscription.currentPeriodEnd).toLocaleDateString() : '-'}</p>
+              <p className="text-sm font-medium">{subscription.currentPeriodEnd ? formatDate(subscription.currentPeriodEnd) : '-'}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Currency</p>
@@ -326,18 +326,18 @@ export default function SubscriptionDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1">Created</p>
-              <p className="text-sm font-medium">{new Date(subscription.createdAt).toLocaleDateString()}</p>
+              <p className="text-sm font-medium">{formatDate(subscription.createdAt)}</p>
             </div>
             {subscription.trialEndDate && (
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Trial Ends</p>
-                <p className="text-sm font-medium">{new Date(subscription.trialEndDate).toLocaleDateString()}</p>
+                <p className="text-sm font-medium">{formatDate(subscription.trialEndDate)}</p>
               </div>
             )}
             {subscription.cancelledAt && (
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Cancelled At</p>
-                <p className="text-sm font-medium text-red-600">{new Date(subscription.cancelledAt).toLocaleDateString()}</p>
+                <p className="text-sm font-medium text-red-600">{formatDate(subscription.cancelledAt)}</p>
               </div>
             )}
           </div>

@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Crown, ChevronDown, X, Menu, Search,
-  Star, Filter, Settings, Command,
+  Star, Filter, Settings, Command, Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/lib/i18n/provider';
@@ -18,6 +18,10 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useModules } from '@/lib/modules/client-gate';
 import type { TenantInfo, ProfileInfo } from './types';
 import { NAV_SECTIONS, SETTINGS_QUICK, type NavItem } from './sidebar-nav';
+import { navLockReason, NAV_LOCK_TEXT, type NavLockReason } from '@/lib/navigation/lock';
+
+/** A nav entry plus why it cannot be used, if it cannot (#4619). */
+type SidebarItem = NavItem & { locked?: NavLockReason };
 
 interface Props {
   tenant:TenantInfo; profile:ProfileInfo; roleSlug:string;
@@ -212,13 +216,21 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
     void persistSidebarPrefs({ pinned: next });
   }, [persistSidebarPrefs, pinned]);
 
-  const hasPerm = useCallback((item: NavItem) => {
-    if (item.adminOnly && !isAdmin) return false;
-    if (hiddenItems.includes(item.href)) return false;
-    if (item.module && !hasModule(item.module)) return false;
-    if (!item.perm) return true;
-    return isAdmin || permissions?.['all'] || permissions?.[item.perm];
-  }, [isAdmin, hiddenItems, permissions, hasModule]);
+  // #4619: a missing module/permission no longer deletes the item. It stays
+  // visible, locked, with the reason, so the feature can be discovered and the
+  // fix (enable the module, ask an admin) is one click away.
+  const isShown = useCallback((item: NavItem) => !hiddenItems.includes(item.href), [hiddenItems]);
+
+  const lockReason = useCallback((item: NavItem): NavLockReason | null =>
+    navLockReason(item, { hasModule, isAdmin, permissions }), [hasModule, isAdmin, permissions]);
+
+  const withLock = useCallback((item: NavItem): SidebarItem => ({
+    ...item,
+    locked: lockReason(item) ?? undefined,
+  }), [lockReason]);
+
+  const matchesQuery = useCallback((item: NavItem, query: string) =>
+    !query || item.label.toLowerCase().includes(query) || (item.keywords ?? '').toLowerCase().includes(query), []);
 
   const isActive = (href: string, exact?: boolean) =>
     exact ? pathname === href : href !== '/tenant/dashboard' && pathname.startsWith(href);
@@ -231,21 +243,22 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
   const visibleSections = useMemo(() =>
     NAV_SECTIONS.map(sec => ({
       ...sec,
-      items: sec.items.filter(i => hasPerm(i) && (!q || i.label.toLowerCase().includes(q) || (i.keywords ?? '').toLowerCase().includes(q))),
+      items: sec.items.filter(i => isShown(i) && matchesQuery(i, q)).map(withLock),
     })).filter(sec => sec.items.length > 0)
-  , [q, hasPerm]);
+  , [q, isShown, matchesQuery, withLock]);
 
   // ── Resolve pinned items ────────────────────────────────────
   const pinnedItems = useMemo(() => {
     const all = NAV_SECTIONS.flatMap(s => s.items);
     return pinned
       .map(href => all.find(i => i.href === href))
-      .filter((i): i is NavItem => !!(i && hasPerm(i) && (!q || i.label.toLowerCase().includes(q) || (i.keywords ?? '').toLowerCase().includes(q))));
-  }, [pinned, q, hasPerm]);
+      .filter((i): i is NavItem => !!(i && isShown(i) && matchesQuery(i, q)))
+      .map(withLock);
+  }, [pinned, q, isShown, matchesQuery, withLock]);
 
   // ── Collapsed mini sidebar ──────────────────────────────────
   if (collapsed) {
-    const flatTop = NAV_SECTIONS[0]?.items.filter(i => hasPerm(i)) ?? [];
+    const flatTop = NAV_SECTIONS[0]?.items.filter(i => isShown(i) && !lockReason(i)) ?? [];
     return (
       <aside className="tenant-sidebar w-[3.25rem] shrink-0 h-full flex flex-col items-center py-3 gap-1 transition-colors duration-200 overflow-hidden border-r border-border">
         <button onClick={onToggle} aria-label="Expand sidebar" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors mb-1">
@@ -271,8 +284,37 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
     );
   }
 
-  const navItem = (item: NavItem) => {
-    const { href, label, icon: Icon, shortcut, exact } = item;
+  const navItem = (item: SidebarItem) => {
+    const { href, label, icon: Icon, shortcut, exact, locked } = item;
+
+    // A locked entry keeps its place (and its reason) instead of disappearing.
+    // Module locks lead to the Modules page; permission/admin locks are inert.
+    if (locked) {
+      const reason = NAV_LOCK_TEXT[locked];
+      const shared = 'flex items-center gap-2.5 px-2.5 py-2.5 md:py-1.5 rounded-lg text-[15px] font-extrabold text-muted-foreground';
+      if (locked === 'module') {
+        return (
+          <div key={href} className="group relative flex items-stretch">
+            <Link prefetch={false} href="/tenant/modules" onClick={onMobileClose}
+              title={reason} aria-label={`${label} (locked: ${reason})`}
+              className={cn(shared, 'flex-1 hover:bg-accent transition-colors')}>
+              <Icon className="w-5 h-5 shrink-0" />
+              <span className="flex-1 truncate">{t(LABEL_KEYS[label] ?? label)}</span>
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+            </Link>
+          </div>
+        );
+      }
+      return (
+        <div key={href} aria-disabled="true" title={reason}
+          className={cn(shared, 'cursor-not-allowed')}>
+          <Icon className="w-5 h-5 shrink-0" />
+          <span className="flex-1 truncate">{t(LABEL_KEYS[label] ?? label)}</span>
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+        </div>
+      );
+    }
+
     const active = exact ? isExact(href) : isActive(href);
     const isPinned = pinned.includes(href);
     return (

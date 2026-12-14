@@ -17,6 +17,7 @@ import { executeSelectiveRestore, validateTenant, createPreRestoreSnapshot } fro
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { logger } from '@/lib/logger';
 
 
 const executeRestoreSchema = z.object({
@@ -66,7 +67,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // Log restore filter if user-specific
     if (user_id || contact_id) {
-      console.log(`[Selective Restore] User-specific restore: user_id=${user_id}, contact_id=${contact_id}`);
+      logger.info(`[Selective Restore] User-specific restore: user_id=${user_id}, contact_id=${contact_id}`);
     }
 
     // Get backup file

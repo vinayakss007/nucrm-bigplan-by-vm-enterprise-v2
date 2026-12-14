@@ -22,6 +22,15 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { integrations } from '@/drizzle/schema';
 import { webhookQueue } from '@/drizzle/schema/support';
 
+// #4055: fireWebhooks pins a fresh client — mock the pool it checks out from.
+const mockPoolClient = {
+  query: vi.fn(async () => ({ rows: [] })),
+  release: vi.fn(),
+};
+vi.mock('@/lib/db/pool', () => ({
+  getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
+}));
+
 // Loosely-typed alias for the Drizzle builder-chain doubles below.
 type Loose = unknown;
 

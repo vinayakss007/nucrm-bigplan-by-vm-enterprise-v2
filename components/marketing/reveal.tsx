@@ -209,6 +209,8 @@ export function MagneticButton({
     (e: React.MouseEvent<HTMLElement>) => {
       const el = ref.current;
       if (!el) return;
+      // Reduced-motion users get no pointer-driven movement (as in Reveal above).
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const rect = el.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -295,6 +297,8 @@ export function TiltCard({
     (e: React.MouseEvent<HTMLDivElement>) => {
       const el = ref.current;
       if (!el) return;
+      // Reduced-motion users get no pointer-driven tilt (as in Reveal above).
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const rect = el.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width;
       const y = (e.clientY - rect.top) / rect.height;

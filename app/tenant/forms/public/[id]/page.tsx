@@ -79,7 +79,7 @@ export default function PublicFormPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-dvh flex items-center justify-center">
         <div className="text-center space-y-4">
           <Loader2 className="w-8 h-8 animate-spin mx-auto text-violet-600" />
           <p className="text-muted-foreground">Loading form...</p>
@@ -96,7 +96,7 @@ export default function PublicFormPage() {
     // again cannot un-delete a form or activate a tenant.
     if (isNotFound) {
       return (
-        <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="min-h-dvh flex items-center justify-center p-4">
           <div className="text-center space-y-4 max-w-md p-6">
             <AlertCircle className="w-12 h-12 mx-auto text-red-500" />
             <h1 className="text-xl font-bold">Form Not Found</h1>
@@ -108,7 +108,7 @@ export default function PublicFormPage() {
 
     if (isUnavailable) {
       return (
-        <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="min-h-dvh flex items-center justify-center p-4">
           <div className="text-center space-y-4 max-w-md p-6">
             <AlertCircle className="w-12 h-12 mx-auto text-amber-500" />
             <h1 className="text-xl font-bold">This form is temporarily unavailable</h1>
@@ -125,7 +125,7 @@ export default function PublicFormPage() {
     // form. No field, no submit button: a stranger must not spend answers on a form definition
     // that never arrived, and they have no other way to ask, so this screen carries the asking.
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="min-h-dvh flex items-center justify-center p-4">
         <div className="max-w-md w-full space-y-3">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center mx-auto">
             <FileText className="w-6 h-6 text-white" />
@@ -142,7 +142,7 @@ export default function PublicFormPage() {
 
   if (submitted) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="min-h-dvh flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-card border border-border rounded-2xl p-5 sm:p-8 text-center space-y-4">
           <CheckCircle className="w-16 h-16 mx-auto text-emerald-500" />
           <h1 className="text-2xl font-bold">{form.settings?.success_message || 'Thank you!'}</h1>
@@ -153,7 +153,7 @@ export default function PublicFormPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
       <div className="max-w-lg w-full bg-card border border-border rounded-2xl shadow-xl p-4 sm:p-6 space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">
@@ -178,13 +178,13 @@ export default function PublicFormPage() {
             const fid = getFieldIdentity(field) ?? `field_${index}`;
             return (
             <div key={index}>
-              <label className="block text-sm font-medium mb-1">
+              <label htmlFor={`form-field-${fid}`} className="block text-sm font-medium mb-1">
                 {field.label}
                 {field.required && <span className="text-red-500 ml-1">*</span>}
               </label>
               
               {field.type === 'textarea' ? (
-                <textarea
+                <textarea id={`form-field-${fid}`}
                   value={String(values[fid] || '')}
                   onChange={e => updateValue(fid, e.target.value)}
                   className={inp}
@@ -193,6 +193,7 @@ export default function PublicFormPage() {
                 />
               ) : field.type === 'select' ? (
                 <select
+                  id={`form-field-${fid}`}
                   value={String(values[fid] || '')}
                   onChange={e => updateValue(fid, e.target.value)}
                   className={inp}
@@ -206,6 +207,7 @@ export default function PublicFormPage() {
               ) : field.type === 'checkbox' ? (
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
+                    id={`form-field-${fid}`}
                     type="checkbox"
                     checked={Boolean(values[fid])}
                     onChange={e => updateValue(fid, e.target.checked)}
@@ -216,6 +218,7 @@ export default function PublicFormPage() {
                 </label>
               ) : (
                 <input
+                  id={`form-field-${fid}`}
                   type={field.type || 'text'}
                   value={String(values[fid] || '')}
                   onChange={e => updateValue(fid, e.target.value)}

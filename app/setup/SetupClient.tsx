@@ -62,7 +62,7 @@ export default function SetupClient() {
   };
 
   if (done) return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4">
+    <div className="min-h-dvh flex flex-col items-center justify-center p-4">
       <div className="text-center space-y-4">
         <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/30 flex items-center justify-center mx-auto">
           <CheckCircle className="w-8 h-8 text-emerald-600" />
@@ -75,7 +75,7 @@ export default function SetupClient() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex flex-col items-center justify-start py-8 px-4">
+    <div className="min-h-dvh bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex flex-col items-center justify-start py-8 px-4">
       <div className="w-full max-w-lg">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-3 mb-3">
@@ -104,27 +104,27 @@ export default function SetupClient() {
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Admin Account</p>
               <div className="space-y-3">
                 <div>
-                  <label className="block text-sm font-medium mb-1.5">Full Name *</label>
-                  <input value={form.full_name} onChange={e => setForm(f => ({...f, full_name: e.target.value}))} required placeholder="Jane Smith" className={inp} />
+                  <label htmlFor="setup-full-name" className="block text-sm font-medium mb-1.5">Full Name *</label>
+                  <input id="setup-full-name" autoComplete="name" value={form.full_name} onChange={e => setForm(f => ({...f, full_name: e.target.value}))} required placeholder="Jane Smith" className={inp} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1.5">Email Address *</label>
-                  <input type="email" value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} required placeholder="admin@yourcompany.com" className={inp} />
+                  <label htmlFor="setup-email" className="block text-sm font-medium mb-1.5">Email Address *</label>
+                  <input id="setup-email" autoComplete="email" type="email" value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} required placeholder="admin@yourcompany.com" className={inp} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-sm font-medium mb-1.5">Password *</label>
+                    <label htmlFor="setup-password" className="block text-sm font-medium mb-1.5">Password *</label>
                     <div className="relative">
-                      <input type={showPass ? 'text' : 'password'} value={form.password} onChange={e => setForm(f => ({...f, password: e.target.value}))} required minLength={12} placeholder="Min 12 chars, 1 uppercase, 1 number, 1 special" className={inp + ' pr-10'} />
-                      <button type="button" onClick={() => setShowPass(s => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                      <input id="setup-password" autoComplete="new-password" type={showPass ? 'text' : 'password'} value={form.password} onChange={e => setForm(f => ({...f, password: e.target.value}))} required minLength={12} placeholder="Min 12 chars, 1 uppercase, 1 number, 1 special" className={inp + ' pr-10'} />
+                      <button type="button" aria-label={showPass ? 'Hide password' : 'Show password'} onClick={() => setShowPass(s => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1.5">12+ chars, 1 uppercase, 1 number, 1 special</p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1.5">Confirm Password *</label>
-                    <input type={showPass ? 'text' : 'password'} value={form.confirm} onChange={e => setForm(f => ({...f, confirm: e.target.value}))} required placeholder="Repeat password" className={inp} />
+                    <label htmlFor="setup-confirm-password" className="block text-sm font-medium mb-1.5">Confirm Password *</label>
+                    <input id="setup-confirm-password" autoComplete="new-password" type={showPass ? 'text' : 'password'} value={form.confirm} onChange={e => setForm(f => ({...f, confirm: e.target.value}))} required placeholder="Repeat password" className={inp} />
                   </div>
                 </div>
               </div>
@@ -133,14 +133,14 @@ export default function SetupClient() {
             <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Workspace</p>
               <div>
-                <label className="block text-sm font-medium mb-1.5">Company / Workspace Name *</label>
-                <input value={form.workspace_name} onChange={e => setForm(f => ({...f, workspace_name: e.target.value}))} required placeholder="Acme Corp" className={inp} />
+                <label htmlFor="setup-workspace" className="block text-sm font-medium mb-1.5">Company / Workspace Name *</label>
+                <input id="setup-workspace" autoComplete="organization" value={form.workspace_name} onChange={e => setForm(f => ({...f, workspace_name: e.target.value}))} required placeholder="Acme Corp" className={inp} />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1.5">Setup Key</label>
-              <input type="password" value={form.setup_key} onChange={e => setForm(f => ({...f, setup_key: e.target.value}))} placeholder="From SETUP_KEY env var" className={inp} />
+              <label htmlFor="setup-key" className="block text-sm font-medium mb-1.5">Setup Key</label>
+              <input id="setup-key" type="password" value={form.setup_key} onChange={e => setForm(f => ({...f, setup_key: e.target.value}))} placeholder="From SETUP_KEY env var" className={inp} />
               <p className="text-xs text-muted-foreground mt-1">Set in <code className="font-mono">.env.local</code> as <code className="font-mono">SETUP_KEY</code></p>
             </div>
 

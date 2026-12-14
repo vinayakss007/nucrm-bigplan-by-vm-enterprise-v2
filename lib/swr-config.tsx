@@ -13,7 +13,7 @@ export interface FetchError extends Error {
 }
 
 export const defaultFetcher = async (url: string) => {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) {
     const err = new Error('An error occurred while fetching the data.') as FetchError;
     const body = await res.json().catch(() => ({}));

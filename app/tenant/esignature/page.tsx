@@ -7,11 +7,12 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
-import { FileSignature, Plus, X, Loader2, Trash2, UserPlus } from 'lucide-react';
+import { FileSignature, Plus, Loader2, Trash2, UserPlus } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface SigningRequest {
   id: string;
@@ -238,22 +239,20 @@ export default function EsignaturePage() {
       )}
 
       {/* Create Modal */}
-      {showCreate && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg mx-4 shadow-xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-lg">New Signing Request</h3>
-              <button onClick={() => setShowCreate(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
-            </div>
+      <Dialog open={showCreate} onOpenChange={(open) => { if (!open) setShowCreate(false); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold text-lg">New Signing Request</DialogTitle>
+            </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Document ID *</label>
-                <input value={form.documentId} onChange={e => setForm(f => ({ ...f, documentId: e.target.value }))} required className={inp} placeholder="Enter document ID" />
+                <label htmlFor="esig-document-id" className="block text-xs font-medium text-muted-foreground mb-1">Document ID *</label>
+                <input id="esig-document-id" value={form.documentId} onChange={e => setForm(f => ({ ...f, documentId: e.target.value }))} required className={inp} placeholder="Enter document ID" />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Provider *</label>
-                <select value={form.provider} onChange={e => setForm(f => ({ ...f, provider: e.target.value }))} className={inp}>
+                <label htmlFor="esig-provider" className="block text-xs font-medium text-muted-foreground mb-1">Provider *</label>
+                <select id="esig-provider" value={form.provider} onChange={e => setForm(f => ({ ...f, provider: e.target.value }))} className={inp}>
                   {PROVIDERS.map(p => (
                     <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
                   ))}
@@ -262,21 +261,21 @@ export default function EsignaturePage() {
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-medium text-muted-foreground">Signers *</label>
+                  <span id="esig-signers" className="text-xs font-medium text-muted-foreground">Signers *</span>
                   <button type="button" onClick={addSigner}
                     className="flex items-center gap-1 text-xs text-violet-600 hover:text-violet-700 font-medium">
                     <UserPlus className="w-3 h-3" />Add Signer
                   </button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2" role="group" aria-labelledby="esig-signers">
                   {form.signers.map((s, idx) => (
                     <div key={idx} className="flex gap-2 items-center">
-                      <input value={s.name} onChange={e => updateSigner(idx, 'name', e.target.value)}
+                      <input aria-label={`Signer ${idx + 1} name`} value={s.name} onChange={e => updateSigner(idx, 'name', e.target.value)}
                         required className={inp} placeholder="Name" />
-                      <input value={s.email} onChange={e => updateSigner(idx, 'email', e.target.value)}
+                      <input aria-label={`Signer ${idx + 1} email`} value={s.email} onChange={e => updateSigner(idx, 'email', e.target.value)}
                         required type="email" className={inp} placeholder="Email" />
                       {form.signers.length > 1 && (
-                        <button type="button" onClick={() => removeSigner(idx)} className="text-muted-foreground hover:text-red-500 shrink-0">
+                        <button type="button" onClick={() => removeSigner(idx)} aria-label={`Remove signer ${idx + 1}`} className="text-muted-foreground hover:text-red-500 shrink-0">
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
@@ -294,9 +293,8 @@ export default function EsignaturePage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

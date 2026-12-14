@@ -145,7 +145,7 @@ export default function ConversionFunnelPage() {
           onRetry={refetch}
         />
       ) : stages.length === 0 ? (
-        <div className="admin-card p-8 text-center text-sm text-muted-foreground">
+        <div className="admin-card p-6 sm:p-8 text-center text-sm text-muted-foreground">
           No deals for this period yet.
         </div>
       ) : (

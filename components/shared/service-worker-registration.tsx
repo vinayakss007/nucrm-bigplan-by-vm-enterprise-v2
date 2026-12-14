@@ -5,6 +5,7 @@
  */
 'use client';
 import { useEffect } from 'react';
+import { clientLogWarn } from '@/lib/client-logger';
 
 export function ServiceWorkerRegistration() {
   useEffect(() => {
@@ -12,7 +13,7 @@ export function ServiceWorkerRegistration() {
       const handler = () => {
         navigator.serviceWorker.register('/sw.js', { scope: '/' })
           .catch(err => {
-            console.error('[PWA] SW registration failed:', err);
+            clientLogWarn('service-worker:register', 'SW registration failed', err); // #4495: non-fatal, was bare console.error
           });
       };
       window.addEventListener('load', handler);

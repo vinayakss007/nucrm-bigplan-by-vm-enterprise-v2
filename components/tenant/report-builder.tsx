@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback, type ComponentProps } from 'react';
 import { BarChart3, PieChart, TrendingUp, Download, Loader2, Play, Calendar } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, apiFetch } from '@/lib/utils';
 import { clientLogError } from '@/lib/client-logger';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -76,7 +76,7 @@ export default function ReportBuilder() {
   useEffect(() => {
     const abort = new AbortController();
     setConfigLoading(true); setConfigError(null);
-    fetch('/api/tenant/reports/builder', { credentials: 'include', signal: abort.signal })
+    apiFetch('/api/tenant/reports/builder', { credentials: 'include', signal: abort.signal })
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`the catalogue read answered ${r.status}`)))
       .then(d => {
         if (abort.signal.aborted) return;
@@ -188,10 +188,10 @@ export default function ReportBuilder() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Entity */}
           <div>
-            <label className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+            <label htmlFor="report-builder-data-source" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
               Data Source
             </label>
-            <select
+            <select id="report-builder-data-source"
               value={selectedEntity}
               onChange={e => setSelectedEntity(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/20"
@@ -204,10 +204,10 @@ export default function ReportBuilder() {
 
           {/* Metric */}
           <div>
-            <label className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+            <label htmlFor="report-builder-metric" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
               Metric
             </label>
-            <select
+            <select id="report-builder-metric"
               value={selectedMetricField ? `${selectedMetric}:${selectedMetricField}` : selectedMetric}
               onChange={e => {
                 const [m, f] = e.target.value.split(':');
@@ -226,10 +226,10 @@ export default function ReportBuilder() {
 
           {/* Group By */}
           <div>
-            <label className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+            <label htmlFor="report-builder-group-by" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
               Group By
             </label>
-            <select
+            <select id="report-builder-group-by"
               value={selectedGroupBy}
               onChange={e => setSelectedGroupBy(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/20"

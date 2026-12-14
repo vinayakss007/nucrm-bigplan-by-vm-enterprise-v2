@@ -86,12 +86,13 @@ import MeetingsPage from '@/app/tenant/meetings/page';
 import VisitorsPage from '@/app/tenant/visitors/page';
 
 const NOW = '2026-10-01T00:00:00Z';
-// `visitors` builds its query string with URLSearchParams and no default params, so the
-// URL it asks for really does end in `?`.
+// #4499: `visitors` always sends limit/offset/sort/order (server-side paging), so the
+// default-view URL carries them; the identified variant adds the filter first.
 const URLS = {
   meetings: '/api/tenant/meetings',
-  visitors: '/api/tenant/visitors?',
-  visitorsIdentified: '/api/tenant/visitors?filter=identified',
+  visitors: '/api/tenant/visitors?limit=50&offset=0&sort=lastSeenAt&order=desc',
+  visitorsIdentified: '/api/tenant/visitors?filter=identified&limit=50&offset=0&sort=lastSeenAt&order=desc',
+  visitorsByScore: '/api/tenant/visitors?limit=50&offset=0&sort=score&order=desc', // #4499 sorting is server-side now
 };
 
 const ok = (data: unknown): QueryResult => ({ data, error: null, isLoading: false, refetch: vi.fn() });
@@ -318,7 +319,7 @@ describe('visitors: a filtered miss stays a filtered miss (#2829)', () => {
   });
 
   it('keeps sorting usable on a read that answered', () => {
-    registry.byUrl = { [URLS.visitors]: ok(visitorRows) };
+    registry.byUrl = { [URLS.visitors]: ok(visitorRows), [URLS.visitorsByScore]: ok(visitorRows) };
     wrapped(<VisitorsPage />);
     fireEvent.click(screen.getByRole('button', { name: /sort by score/i }));
     expect(screen.getByText('fp-9f2c41')).toBeTruthy();

@@ -150,6 +150,7 @@ export const AI_PROVIDER_PRESETS: Record<string, { label: string; defaultModel: 
   ollama:    { label: 'Ollama',    defaultModel: 'llama3.1:8b',              site: 'ollama.com',           note: 'Self-hosted; data never leaves your machine.', base_url: 'http://localhost:11434' },
   opencode:  { label: 'OpenCode',  defaultModel: 'deepseek-v4-flash-free',   site: 'opencode.ai',          note: 'Platform-provided AI; 48+ models including free tiers. Bring your own key.', base_url: 'https://opencode.ai/zen' },
   deepseek:  { label: 'DeepSeek',  defaultModel: 'deepseek-chat',            site: 'platform.deepseek.com', note: 'Cost-effective reasoning model; great for analysis and scoring.', base_url: 'https://api.deepseek.com' },
+  subq:      { label: 'SubQ',      defaultModel: 'subq-savant-1.4',          site: 'subq.ai',              note: 'SubQ Savant reasoning models; OpenAI-compatible chat completions.', base_url: 'https://api.subq.ai' },
 };
 
 /**

@@ -12,6 +12,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { requireAuth } from '@/lib/auth/middleware';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { hashTokenCredential } from '@/lib/auth/token-hash';
 
 /**
  * #3324: `oauth_clients.redirect_uris` is one `text` column, so the comparison this route used to
@@ -93,7 +94,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     await db.insert(oauthCodes).values({
       clientId: client.id,
       userId: ctx.userId,
-      code,
+      code: hashTokenCredential(code), // #4498: digests at rest; the raw code still goes to the client below
       redirectUri,
       scope,
       expiresAt,

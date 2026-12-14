@@ -10,6 +10,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { timingSafeEqual } from 'crypto';
 import { logError } from '@/lib/errors-server';
 import { withOAuthClientLookupContext, withTokenIssueContext, type RlsTransaction } from '@/lib/db/rls';
+import { hashTokenCredential } from '@/lib/auth/token-hash';
 
 export async function POST(request: NextRequest) {
   try {
@@ -93,18 +94,19 @@ export async function POST(request: NextRequest) {
       // a DELETE has no WITH CHECK, only the USING that decides which rows are visible
       // to be deleted. The `client_id` predicate stays in the query: the arms admit the
       // credential's row, and this still refuses to revoke a token another client minted.
+      const tokenHash = hashTokenCredential(token); // #4498: columns hold digests; GUC + WHERE bind the digest
       const byRefresh = (tx: RlsTransaction) =>
         tx
           .delete(oauthTokens)
           .where(and(
-            eq(oauthTokens.refreshToken, token),
+            eq(oauthTokens.refreshToken, tokenHash),
             eq(oauthTokens.clientId, client.id)
           ));
       const byAccess = (tx: RlsTransaction) =>
         tx
           .delete(oauthTokens)
           .where(and(
-            eq(oauthTokens.accessToken, token),
+            eq(oauthTokens.accessToken, tokenHash),
             eq(oauthTokens.clientId, client.id)
           ));
 
@@ -116,7 +118,7 @@ export async function POST(request: NextRequest) {
             : [byRefresh(tx), byAccess(tx)];
         const results = await Promise.all(claims);
         return results.reduce((won, result) => won + (result.rowCount || 0), 0);
-      }, { credential: token });
+      }, { credential: tokenHash });
     }
 
     return NextResponse.json({ 

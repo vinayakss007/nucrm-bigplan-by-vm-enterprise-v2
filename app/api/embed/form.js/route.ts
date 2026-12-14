@@ -57,8 +57,15 @@ const WIDGET_JS = `
     return 'Submission failed';
   }
 
+  // Deadline for widget fetches: a hung endpoint must surface the load /
+  // submit error states instead of leaving a blank form or a stuck Submit
+  // button forever on a customer's page. Guarded for older browsers.
+  function deadlineSignal(ms) {
+    return (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined;
+  }
+
   function fetchForm() {
-    return fetch(BASE + '/api/tenant/forms/public/' + FORM_ID)
+    return fetch(BASE + '/api/tenant/forms/public/' + FORM_ID, { signal: deadlineSignal(15000) })
       .then(function(r) {
         if (r.ok === false) {
           // The public form route answers 404 for missing/unpublished forms,
@@ -81,7 +88,8 @@ const WIDGET_JS = `
     return fetch(BASE + '/api/tenant/forms/public/' + FORM_ID + '/analytics', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'view' })
+      body: JSON.stringify({ type: 'view' }),
+      signal: deadlineSignal(15000)
     }).catch(function(err) {
       console.error('[NuCRM] Form analytics view tracking failed:', err);
     });
@@ -91,7 +99,8 @@ const WIDGET_JS = `
     return fetch(BASE + '/api/tenant/forms/public/' + FORM_ID + '/analytics', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'submit' })
+      body: JSON.stringify({ type: 'submit' }),
+      signal: deadlineSignal(15000)
     }).catch(function(err) {
       console.error('[NuCRM] Form analytics submit tracking failed:', err);
     });
@@ -187,7 +196,8 @@ const WIDGET_JS = `
       fetch(BASE + '/api/forms/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ form_id: FORM_ID, data: data })
+        body: JSON.stringify({ form_id: FORM_ID, data: data }),
+        signal: deadlineSignal(30000)
       })
       .then(function(r) { return r.json(); })
       .then(function(res) {

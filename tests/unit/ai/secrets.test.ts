@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockDbFindFirst = vi.fn(() => Promise.resolve(null));
 const mockDbSelectResolve = vi.fn(() => Promise.resolve([]));
+const mockUpdateReturning = vi.fn(async () => [] as Array<{ id: string; keyPrefix: string | null }>);
+const mockUpdateSet = vi.fn();
 
 vi.mock('@/drizzle/db', () => ({
   db: {
@@ -16,9 +18,14 @@ vi.mock('@/drizzle/db', () => ({
       })),
     })),
     update: vi.fn(() => ({
-      set: vi.fn(() => ({
-        where: vi.fn(() => Promise.resolve()),
-      })),
+      set: vi.fn((values: Record<string, unknown>) => {
+        mockUpdateSet(values);
+        return {
+          where: vi.fn(() => ({
+            returning: mockUpdateReturning,
+          })),
+        };
+      }),
     })),
     insert: vi.fn(() => ({
       values: vi.fn(() => Promise.resolve()),
@@ -59,6 +66,8 @@ describe('AI Secrets Vault', () => {
     mockDbFindFirst.mockReturnValue(Promise.resolve(null));
     mockDbSelectResolve.mockReset();
     mockDbSelectResolve.mockReturnValue(Promise.resolve([]));
+    mockUpdateReturning.mockReset();
+    mockUpdateReturning.mockResolvedValue([]);
     process.env = { ...ORIGINAL_ENV, ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef' };
     mod = await import('@/lib/ai/secrets');
   });
@@ -84,6 +93,18 @@ describe('AI Secrets Vault', () => {
     it('accepts any provider (provider-agnostic)', async () => {
       const result = await mod.setProviderKey('t-1', 'invalid', 'key');
       expect(result.keyPrefix).toBeDefined();
+    });
+
+    it('preserves the stored secret when only non-secret fields are re-saved', async () => {
+      mockUpdateReturning.mockResolvedValueOnce([{ id: 'row-1', keyPrefix: '…old' }]);
+      const { db } = await import('@/drizzle/db');
+
+      const result = await mod.setProviderKey('t-1', 'as', '', { baseUrl: 'https://api.example.com/v1' });
+
+      expect(result.keyPrefix).toBe('…old');
+      expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({ baseUrl: 'https://api.example.com/v1' }));
+      expect(mockUpdateSet.mock.calls[0]![0]).not.toHaveProperty('deletedAt');
+      expect(db.insert).not.toHaveBeenCalled();
     });
 
     it('throws for empty key on cloud providers', async () => {

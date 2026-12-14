@@ -28,6 +28,7 @@ import {
 import { and, eq, or, sql } from 'drizzle-orm';
 import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { withWhatsAppIntegrationLookupContext } from '@/lib/db/whatsapp-integration-context';
+import { pauseSequencesForReply } from '@/lib/replies/stop-on-reply';
 
 interface WhatsAppInboundMessage {
   id: string;
@@ -189,12 +190,15 @@ export async function processWhatsAppPayload(body: WhatsAppWebhookBody) {
 
       // Activity log
       if (contactRow) {
+        // The client answered: pause the remaining automated steps before
+        // recording the reply, so a drip cannot send over a human conversation.
+        const pausedSequences = await pauseSequencesForReply(tx, tenantId, contactRow.id);
         await tx.insert(activities).values({
           tenantId,
           contactId: contactRow.id,
           eventType: 'whatsapp_inbound',
           description: `WhatsApp message from ${from}`,
-          metadata: { message_type: msgType, body: text },
+          metadata: { message_type: msgType, body: text, paused_sequences: pausedSequences },
           entityType: 'contact',
           entityId: contactRow.id,
           action: 'whatsapp_message'

@@ -23,6 +23,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { getTableName } from 'drizzle-orm';
 import type { NextRequest } from 'next/server';
@@ -39,7 +40,7 @@ const FULL_ROWS: Record<string, Record<string, unknown>> = {
   },
   portal_clients: {
     id: 'c1', tenantId: 't1', name: 'Ada', email: 'ada@example.com',
-    accessToken: TOKEN, expiresAt: new Date('2030-01-01'),
+    accessToken: createHash('sha256').update(TOKEN).digest('hex'), expiresAt: new Date('2030-01-01'), // #4498: DB holds the digest; login hashes the presented token
     isActive: true, lastLoginAt: new Date('2026-01-02'),
     createdBy: 'someone-who-should-not-travel', createdAt: new Date('2026-01-01'),
   },

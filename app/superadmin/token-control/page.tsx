@@ -169,7 +169,7 @@ export default function SuperAdminTokenControl() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-900 p-1 rounded-lg w-fit">
+      <div className="flex gap-1 bg-gray-900 p-1 rounded-lg w-fit max-w-full overflow-x-auto">
         {[
           { id: 'budgets' as const, label: 'Budgets', icon: <Coins className="w-4 h-4" /> },
           { id: 'tenants' as const, label: 'Top Spenders', icon: <TrendingUp className="w-4 h-4" /> },
@@ -179,7 +179,7 @@ export default function SuperAdminTokenControl() {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors ${
+            className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors shrink-0 whitespace-nowrap ${
               activeTab === tab.id ? 'bg-yellow-600 text-white' : 'text-gray-400 hover:text-white hover:bg-gray-800'
             }`}
           >

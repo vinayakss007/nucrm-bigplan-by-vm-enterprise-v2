@@ -5,11 +5,14 @@ import { join } from 'node:path';
 const read = (...parts: string[]) => readFileSync(join(process.cwd(), ...parts), 'utf8');
 
 describe('#4113: destructive list actions require confirmation', () => {
+  // #4491: live leads deletion goes through useDeleteWithUndo, which wraps
+  // the server DELETE in confirmThen (dead leads-client.tsx asserted here before).
   it('lead deletion is wrapped in confirmThen', () => {
-    const src = read('components', 'tenant', 'leads-client.tsx');
+    const src = read('components', 'tenant', 'leads-client-new.tsx');
     const block = src.slice(src.indexOf('const deleteLead'), src.indexOf('const toggleSelect'));
-    expect(block).toMatch(/await confirmThen\(/);
-    expect(block).toMatch(/fetchJsonOrThrow\(`\/api\/tenant\/contacts\/\$\{leadId\}`/);
+    expect(block).toMatch(/await deleteEntity\(id,/);
+    const hook = read('lib', 'use-delete-with-undo.tsx');
+    expect(hook).toMatch(/await confirmThen\(confirmMessage,/);
   });
 
   it('project unlink is wrapped in confirmThen', () => {

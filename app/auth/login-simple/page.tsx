@@ -47,7 +47,7 @@ export default function SimpleLogin() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #f5f3ff, #fff)', padding: '20px' }}>
+    <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #f5f3ff, #fff)', padding: '20px' }}>
       <div style={{ background: 'white', padding: '40px', borderRadius: '16px', boxShadow: '0 10px 40px rgba(0,0,0,0.1)', width: '100%', maxWidth: '400px' }}>
         <h1 style={{ textAlign: 'center', color: '#7c3aed', marginBottom: '30px', fontSize: '28px', fontWeight: 'bold' }}>NuCRM</h1>
         

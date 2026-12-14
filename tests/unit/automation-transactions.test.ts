@@ -11,6 +11,14 @@ const mockDb = vi.hoisted(() => ({
   transaction: mockTransaction,
 }));
 
+// #4055: evaluateAutomations pins a fresh client — mock the pool.
+const mockPoolClient = {
+  query: vi.fn(async () => ({ rows: [] })),
+  release: vi.fn(),
+};
+vi.mock('@/lib/db/pool', () => ({
+  getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
+}));
 vi.mock('@/drizzle/db', () => ({ db: mockDb }));
 vi.mock('@/lib/email/service', () => ({ sendEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-1' }) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: vi.fn() }));

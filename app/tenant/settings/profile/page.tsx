@@ -179,10 +179,10 @@ export default function ProfileSettingsPage() {
         </div>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <div className="col-span-2"><label className="block text-xs font-medium text-muted-foreground mb-1">Full Name</label><input value={profile.full_name} onChange={e=>setProfile(p=>({...p,full_name:e.target.value}))} required className={inp}/></div>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Phone</label><input value={profile.phone} onChange={e=>setProfile(p=>({...p,phone:e.target.value}))} className={inp} placeholder="+1 555 0100"/></div>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1"><Clock className="w-3 h-3 inline mr-1"/>Timezone</label>
-            <select value={profile.timezone} onChange={e=>setProfile(p=>({...p,timezone:e.target.value}))} className={inp}>
+          <div className="col-span-2"><label htmlFor="prof-full-name" className="block text-xs font-medium text-muted-foreground mb-1">Full Name</label><input id="prof-full-name" value={profile.full_name} onChange={e=>setProfile(p=>({...p,full_name:e.target.value}))} required className={inp}/></div>
+          <div><label htmlFor="prof-phone" className="block text-xs font-medium text-muted-foreground mb-1">Phone</label><input id="prof-phone" value={profile.phone} onChange={e=>setProfile(p=>({...p,phone:e.target.value}))} className={inp} placeholder="+1 555 0100"/></div>
+          <div><label htmlFor="prof-timezone" className="block text-xs font-medium text-muted-foreground mb-1"><Clock className="w-3 h-3 inline mr-1"/>Timezone</label>
+            <select id="prof-timezone" value={profile.timezone} onChange={e=>setProfile(p=>({...p,timezone:e.target.value}))} className={inp}>
               {TIMEZONES.map(t=><option key={t}>{t}</option>)}
             </select>
           </div>
@@ -197,15 +197,15 @@ export default function ProfileSettingsPage() {
       <form onSubmit={savePassword} className="admin-card p-5 space-y-4">
         <p className="text-sm font-semibold flex items-center gap-2"><Lock className="w-4 h-4"/>Change Password</p>
         <div className="space-y-3">
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Current Password</label>
+          <div><label htmlFor="prof-current-password" className="block text-xs font-medium text-muted-foreground mb-1">Current Password</label>
             <div className="relative">
-              <input type={showPass?'text':'password'} value={password.current} onChange={e=>setPassword(p=>({...p,current:e.target.value}))} required className={inp+' pr-10'} placeholder="Current password"/>
+              <input id="prof-current-password" type={showPass?'text':'password'} value={password.current} onChange={e=>setPassword(p=>({...p,current:e.target.value}))} required className={inp+' pr-10'} placeholder="Current password"/>
               <button type="button" onClick={()=>setShowPass(s=>!s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{showPass?<EyeOff className="w-4 h-4"/>:<Eye className="w-4 h-4"/>}</button>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="block text-xs font-medium text-muted-foreground mb-1">New Password</label><input type={showPass?'text':'password'} value={password.newPass} onChange={e=>setPassword(p=>({...p,newPass:e.target.value}))} required minLength={12} className={inp} placeholder="12+ chars, uppercase, number, special"/></div>
-            <div><label className="block text-xs font-medium text-muted-foreground mb-1">Confirm</label><input type={showPass?'text':'password'} value={password.confirm} onChange={e=>setPassword(p=>({...p,confirm:e.target.value}))} required className={inp} placeholder="Repeat"/></div>
+            <div><label htmlFor="prof-new-password" className="block text-xs font-medium text-muted-foreground mb-1">New Password</label><input id="prof-new-password" type={showPass?'text':'password'} value={password.newPass} onChange={e=>setPassword(p=>({...p,newPass:e.target.value}))} required minLength={12} className={inp} placeholder="12+ chars, uppercase, number, special"/></div>
+            <div><label htmlFor="prof-confirm" className="block text-xs font-medium text-muted-foreground mb-1">Confirm</label><input id="prof-confirm" type={showPass?'text':'password'} value={password.confirm} onChange={e=>setPassword(p=>({...p,confirm:e.target.value}))} required className={inp} placeholder="Repeat"/></div>
           </div>
         </div>
         <button type="submit" disabled={saving==='password'} className="flex items-center gap-2 px-5 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 transition-colors">

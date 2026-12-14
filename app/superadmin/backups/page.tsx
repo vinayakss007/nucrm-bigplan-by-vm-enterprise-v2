@@ -12,6 +12,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { clientLogError } from '@/lib/client-logger';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Clock,
   Calendar,
@@ -21,7 +22,6 @@ import {
   Play,
   CheckCircle,
   AlertTriangle,
-  X,
   Search,
   RotateCcw,
   BarChart3,
@@ -233,7 +233,7 @@ export default function SuperAdminBackups() {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-900 p-1 rounded-lg w-fit">
+      <div className="flex gap-1 bg-gray-900 p-1 rounded-lg w-fit max-w-full overflow-x-auto">
         {[
           { id: 'schedules' as const, label: 'Schedules', icon: <Calendar className="w-4 h-4" /> },
           { id: 'history' as const, label: 'Backup History', icon: <Clock className="w-4 h-4" /> },
@@ -242,7 +242,7 @@ export default function SuperAdminBackups() {
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors ${
+            className={`px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2 transition-colors shrink-0 whitespace-nowrap ${
               activeTab === tab.id
                 ? 'bg-blue-600 text-white'
                 : 'text-gray-400 hover:text-white hover:bg-gray-800'
@@ -352,7 +352,7 @@ export default function SuperAdminBackups() {
               <Clock className="w-5 h-5" />
               Recent Backups
             </h2>
-            <button onClick={() => loadBackups()} className="p-2 hover:bg-gray-800 rounded-lg">
+            <button onClick={() => loadBackups()} aria-label="Refresh backups" className="p-2 hover:bg-gray-800 rounded-lg">
               <RefreshCw className="w-4 h-4 text-gray-400" />
             </button>
           </div>
@@ -429,7 +429,7 @@ export default function SuperAdminBackups() {
             <div className="flex items-center gap-2">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                <input
+                <input aria-label="Search deleted records"
                   type="text"
                   placeholder="Search deleted records…"
                   value={searchQuery}
@@ -437,7 +437,7 @@ export default function SuperAdminBackups() {
                   className="pl-10 pr-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
-              <button onClick={() => loadCriticalData()} className="p-2 hover:bg-gray-800 rounded-lg">
+              <button onClick={() => loadCriticalData()} aria-label="Refresh deleted data" className="p-2 hover:bg-gray-800 rounded-lg">
                 <RefreshCw className="w-4 h-4 text-gray-400" />
               </button>
             </div>
@@ -549,17 +549,14 @@ export default function SuperAdminBackups() {
 
       {/* ── Restore Modal ─────────────────────────────────────────────────── */}
       {showRestoreModal && selectedBackup && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 w-full max-w-2xl max-h-[80vh] overflow-auto space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+        <Dialog open={showRestoreModal && !!selectedBackup} onOpenChange={(open) => { if (!open) { setShowRestoreModal(false); setSelectedBackup(null); } }}>
+          <DialogContent className="bg-gray-900 border-gray-700 max-w-2xl max-h-[80vh] overflow-y-auto p-6 gap-0">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-semibold text-white flex items-center gap-2">
                 <RotateCcw className="w-5 h-5 text-green-400" />
                 Restore Deleted Record
-              </h3>
-              <button onClick={() => { setShowRestoreModal(false); setSelectedBackup(null); }} className="p-1 hover:bg-gray-800 rounded">
-                <X className="w-5 h-5 text-gray-400" />
-              </button>
-            </div>
+              </DialogTitle>
+            </DialogHeader>
 
             {/* Record Info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -602,8 +599,8 @@ export default function SuperAdminBackups() {
                 Restore This Record
               </button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

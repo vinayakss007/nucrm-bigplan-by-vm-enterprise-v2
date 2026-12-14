@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     // Rate limit public endpoint
-    const rateLimited = checkPublicRateLimit(req, { max: 100, windowMs: 60_000, prefix: 'chat-widget' });
+    const rateLimited = await checkPublicRateLimit(req, { max: 100, windowMs: 60_000, prefix: 'chat-widget' });
     if (rateLimited) return rateLimited;
 
     const body = await readJsonBody(req);

@@ -58,7 +58,7 @@ function VerifyEmailContent() {
   }, [status]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
+    <div className="min-h-dvh bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
       <div className="text-center max-w-sm w-full">
         <div className="inline-flex items-center gap-2.5 mb-8">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center">
@@ -78,13 +78,13 @@ function VerifyEmailContent() {
           </>}
           {status === 'success' && <>
             <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-4" aria-hidden="true" />
-            <h2 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Email verified!</h2>
+            <h1 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Email verified!</h1>
             <p className="text-sm text-muted-foreground mb-4">{msg} is now verified.</p>
             <a href="/tenant/dashboard" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Continue to dashboard</a>
           </>}
           {status === 'error' && <>
             <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" aria-hidden="true" />
-            <h2 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Verification failed</h2>
+            <h1 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Verification failed</h1>
             <p className="text-sm text-muted-foreground mb-4">{msg}</p>
             <a href="/auth/login" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Back to Login</a>
           </>}
@@ -97,7 +97,7 @@ function VerifyEmailContent() {
 export default function VerifyEmailPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
+      <div className="min-h-dvh bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
         <div className="text-center">
           <Loader2 className="w-12 h-12 text-violet-600 mx-auto mb-4 animate-spin" />
           <p className="font-semibold">Loading...</p>

@@ -205,7 +205,7 @@ export default function RBACSettingsPage() {
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center dark:border-gray-600">
+            <div className="rounded-lg border border-dashed border-gray-300 p-6 sm:p-8 text-center dark:border-gray-600">
               <p className="text-sm text-muted-foreground">
                 No field permissions configured yet. Field permissions allow you to restrict which fields
                 each role can see or edit.
@@ -270,7 +270,7 @@ export default function RBACSettingsPage() {
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center dark:border-gray-600">
+            <div className="rounded-lg border border-dashed border-gray-300 p-6 sm:p-8 text-center dark:border-gray-600">
               <p className="text-sm text-muted-foreground">
                 No record permissions configured yet. A grant lets one role see one record
                 it would otherwise be restricted from by ownership.
@@ -326,7 +326,7 @@ export default function RBACSettingsPage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-gray-300 p-8 text-center dark:border-gray-600">
+            <div className="rounded-lg border border-dashed border-gray-300 p-6 sm:p-8 text-center dark:border-gray-600">
               <p className="text-sm text-muted-foreground">
                 No approval rules configured yet. Approval rules require specific actions to be
                 approved before they take effect (e.g., deals above a certain value).

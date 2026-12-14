@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Megaphone, Plus, Trash2, Eye, EyeOff } from 'lucide-react';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, localInputToIso } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -64,7 +64,9 @@ export default function AnnouncementsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      await fetchJsonOrThrow('/api/superadmin/announcements',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(form) });
+      // ends_at comes from datetime-local (no timezone); the schema wants
+      // strict ISO or null — an empty string failed .datetime() outright.
+      await fetchJsonOrThrow('/api/superadmin/announcements',{ method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ ...form, ends_at: localInputToIso(form.ends_at) ?? null }) });
     },
     onSuccess: () => {
       toast.success('Announcement created');
@@ -122,32 +124,32 @@ export default function AnnouncementsPage() {
           <p className="text-sm font-semibold text-white">New Announcement</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-white/50 mb-1">Title *</label>
-              <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required className={inp} placeholder="Scheduled maintenance window"/>
+              <label htmlFor="ann-title" className="block text-xs font-medium text-white/50 mb-1">Title *</label>
+              <input id="ann-title" value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required className={inp} placeholder="Scheduled maintenance window"/>
             </div>
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-white/50 mb-1">Message</label>
-              <textarea value={form.content} onChange={e=>setForm(f=>({...f,content:e.target.value}))} rows={3} className={inp+' resize-none'} placeholder="Detailed message for your tenants..."/>
+              <label htmlFor="ann-message" className="block text-xs font-medium text-white/50 mb-1">Message</label>
+              <textarea id="ann-message" value={form.content} onChange={e=>setForm(f=>({...f,content:e.target.value}))} rows={3} className={inp+' resize-none'} placeholder="Detailed message for your tenants..."/>
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1">Type</label>
-              <select value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} className={inp}>
+              <label htmlFor="ann-type" className="block text-xs font-medium text-white/50 mb-1">Type</label>
+              <select id="ann-type" value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))} className={inp}>
                 {Object.keys(TYPE_CFG).map(t=><option key={t} value={t} className="bg-slate-900 capitalize">{t}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1">Target</label>
-              <select value={form.target} onChange={e=>setForm(f=>({...f,target:e.target.value}))} className={inp}>
+              <label htmlFor="ann-target" className="block text-xs font-medium text-white/50 mb-1">Target</label>
+              <select id="ann-target" value={form.target} onChange={e=>setForm(f=>({...f,target:e.target.value}))} className={inp}>
                 {TARGET_LABELS.map(([t,label])=><option key={t} value={t} className="bg-slate-900">{label}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-white/50 mb-1">Expires At (optional)</label>
-              <input type="datetime-local" value={form.ends_at} onChange={e=>setForm(f=>({...f,ends_at:e.target.value}))} className={inp}/>
+              <label htmlFor="ann-expires-at-optional" className="block text-xs font-medium text-white/50 mb-1">Expires At (optional)</label>
+              <input id="ann-expires-at-optional" type="datetime-local" value={form.ends_at} onChange={e=>setForm(f=>({...f,ends_at:e.target.value}))} className={inp}/>
             </div>
             <div className="flex items-center gap-2 mt-5">
-              <input type="checkbox" checked={form.is_active} onChange={e=>setForm(f=>({...f,is_active:e.target.checked}))} className="accent-violet-500 w-4 h-4"/>
-              <label className="text-xs text-white/60">Active immediately</label>
+              <input id="ann-active" type="checkbox" checked={form.is_active} onChange={e=>setForm(f=>({...f,is_active:e.target.checked}))} className="accent-violet-500 w-4 h-4"/>
+              <label htmlFor="ann-active" className="text-xs text-white/60">Active immediately</label>
             </div>
           </div>
           <div className="flex gap-2 justify-end pt-2 border-t border-white/10">
@@ -199,7 +201,7 @@ export default function AnnouncementsPage() {
                       className="p-1.5 rounded-lg hover:bg-white/10 text-white/30 hover:text-white transition-colors">
                       {a.is_active?<EyeOff className="w-3.5 h-3.5"/>:<Eye className="w-3.5 h-3.5"/>}
                     </button>
-                    <button onClick={()=>del(a.id)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-white/20 hover:text-red-400 transition-colors">
+                    <button onClick={()=>del(a.id)} aria-label={`Delete announcement ${a.title}`} className="p-1.5 rounded-lg hover:bg-red-500/10 text-white/20 hover:text-red-400 transition-colors">
                       <Trash2 className="w-3.5 h-3.5"/>
                     </button>
                   </div>

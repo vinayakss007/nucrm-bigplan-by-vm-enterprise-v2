@@ -86,24 +86,24 @@ function EditUserDialog({ user, onSave, onClose }: { user: UserData; onSave: () 
         </div>
         <form onSubmit={save} className="p-6 space-y-4">
           <div>
-            <label className={lbl}>Email</label>
+            <span className={lbl}>Email</span>
             <p className="text-sm text-muted-foreground">{user.email}</p>
           </div>
           <div>
-            <label className={lbl}>Full Name</label>
-            <input value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} className={inp} placeholder="Full name" />
+            <label htmlFor="sau-full-name" className={lbl}>Full Name</label>
+            <input id="sau-full-name" value={form.full_name} onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} className={inp} placeholder="Full name" />
           </div>
           <div>
-            <label className={lbl}>Role</label>
-            <select value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} className={inp}>
+            <label htmlFor="sau-role" className={lbl}>Role</label>
+            <select id="sau-role" value={form.role} onChange={e => setForm(f => ({ ...f, role: e.target.value }))} className={inp}>
               <option value="admin">Admin</option>
               <option value="user">User</option>
               <option value="viewer">Viewer</option>
             </select>
           </div>
           <div>
-            <label className={lbl}>Status</label>
-            <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))} className={inp}>
+            <label htmlFor="sau-status" className={lbl}>Status</label>
+            <select id="sau-status" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))} className={inp}>
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
             </select>
@@ -255,8 +255,8 @@ export default function SuperAdminUsersPage() {
           {meFailed&&<p className="text-xs font-semibold text-amber-700 dark:text-amber-400">The list below is empty because the identity read failed — the page will not guess which account you are not, so there is no transfer target until it recovers.</p>}
           <div className="flex gap-3 items-end">
             <div className="flex-1">
-              <label className={lbl}>Select target user</label>
-              <select value={transferTarget} onChange={e=>setTransferTarget(e.target.value)} className={inp}>
+              <label htmlFor="sau-select-target-user" className={lbl}>Select target user</label>
+              <select id="sau-select-target-user" value={transferTarget} onChange={e=>setTransferTarget(e.target.value)} className={inp}>
                 <option value="">— Choose a user —</option>
                 {transferTargets.map(u => (
                   <option key={u.id} value={u.id} className="bg-card">
@@ -294,9 +294,9 @@ export default function SuperAdminUsersPage() {
             <p className="text-[10px] px-2 py-1 rounded bg-violet-100 dark:bg-violet-950/30 text-violet-600 dark:text-violet-400 font-bold">Regular user only</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label className={lbl}>Email *</label><input type="email" value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))} required className={inp}/></div>
-            <div><label className={lbl}>Full Name</label><input value={form.full_name} onChange={e=>setForm(f=>({...f,full_name:e.target.value}))} className={inp}/></div>
-            <div><label className={lbl}>Password *</label><input type="password" value={form.password} onChange={e=>setForm(f=>({...f,password:e.target.value}))} required minLength={12} placeholder="12+ chars, uppercase, number, special" className={inp}/></div>
+            <div><label htmlFor="sau-email-2" className={lbl}>Email *</label><input id="sau-email-2" type="email" value={form.email} onChange={e=>setForm(f=>({...f,email:e.target.value}))} required className={inp}/></div>
+            <div><label htmlFor="sau-full-name-2" className={lbl}>Full Name</label><input id="sau-full-name-2" value={form.full_name} onChange={e=>setForm(f=>({...f,full_name:e.target.value}))} className={inp}/></div>
+            <div><label htmlFor="sau-password" className={lbl}>Password *</label><input id="sau-password" type="password" value={form.password} onChange={e=>setForm(f=>({...f,password:e.target.value}))} required minLength={12} placeholder="12+ chars, uppercase, number, special" className={inp}/></div>
           </div>
           <div className="flex gap-2 justify-end">
             <button type="button" onClick={()=>setShowCreate(false)} className="px-4 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground transition-colors">Cancel</button>

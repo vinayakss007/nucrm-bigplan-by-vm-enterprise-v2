@@ -229,12 +229,15 @@ describe('sms: the dialog stays usable when only the option list is unread (#286
   it('gives each banner its own retry when both reads refused', () => {
     registry.byUrl = { [SMS]: failed('Request failed (500)'), [TEMPLATES]: failed('Request failed (502)') };
     openPicker();
-    expect(screen.queryAllByRole('alert')).toHaveLength(2);
+    // #4488: Radix aria-hides the page behind the open dialog, so the
+    // page-level message-log banner is only in the tree with hidden:true.
+    const allAlerts = screen.queryAllByRole('alert', { hidden: true });
+    expect(allAlerts).toHaveLength(2);
     const [message, template] = [
-      screen.queryAllByRole('alert').find((el) => /message log/i.test(el.textContent ?? ''))!,
+      allAlerts.find((el) => /message log/i.test(el.textContent ?? ''))!,
       templateAlert(),
     ];
-    fireEvent.click(within(message).getByRole('button', { name: /try again/i }));
+    fireEvent.click(within(message).getByRole('button', { name: /try again/i, hidden: true }));
     fireEvent.click(within(template).getByRole('button', { name: /try again/i }));
     expect(registry.byUrl[SMS].refetch).toHaveBeenCalledTimes(1);
     expect(registry.byUrl[TEMPLATES].refetch).toHaveBeenCalledTimes(1);

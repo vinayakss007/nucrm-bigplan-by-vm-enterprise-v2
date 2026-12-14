@@ -7,6 +7,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Since meetsConditions and interpolate are internal, we test them
 // via the module's behavior.
 
+// #4055: evaluateAutomations pins a fresh client — mock the pool.
+const mockPoolClient = {
+  query: vi.fn(async () => ({ rows: [] })),
+  release: vi.fn(),
+};
+vi.mock('@/lib/db/pool', () => ({
+  getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
+}));
+
 // Mock all external dependencies
 vi.mock('@/drizzle/db', () => ({
   db: {

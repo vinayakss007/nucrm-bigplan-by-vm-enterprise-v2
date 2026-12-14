@@ -18,16 +18,21 @@ describe('invite token transport (#4022)', () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: 'ok' }) });
     vi.stubGlobal('fetch', fetchMock);
     await apiFetcher('/api/auth/invite-details', { 'x-invite-token': 'secret-token' });
-    expect(fetchMock).toHaveBeenCalledWith('/api/auth/invite-details', {
+    // Headers unchanged; apiFetcher now also carries the default deadline
+    // signal (client-fetch-timeout suite pins that policy itself).
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/invite-details', expect.objectContaining({
       headers: { 'x-invite-token': 'secret-token' },
-    });
+      signal: expect.any(AbortSignal),
+    }));
   });
 
   it('keeps the no-header path unchanged for all other callers', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: 'ok' }) });
     vi.stubGlobal('fetch', fetchMock);
     await apiFetcher('/api/tenant/contacts');
-    expect(fetchMock).toHaveBeenCalledWith('/api/tenant/contacts', undefined);
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.headers).toBeUndefined();
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('the invite page no longer puts the token in the API URL', () => {

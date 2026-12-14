@@ -100,8 +100,10 @@ export default function AIProvidersPage() {
     try {
       const params = new URLSearchParams({ provider: providerId });
       if (cfg.base_url) params.set('base_url', cfg.base_url);
-      if (cfg.api_key) params.set('api_key', cfg.api_key);
-      const result = await fetchJsonSafe<{ models?: ModelEntry[]; error?: string }>(`/api/tenant/ai/models?${params}`);
+      const result = await fetchJsonSafe<{ models?: ModelEntry[]; error?: string }>(
+        `/api/tenant/ai/models?${params}`,
+        cfg.api_key ? { headers: { 'X-API-Key': cfg.api_key } } : undefined,
+      );
       if (result.status === 'ok') {
         setModelCache(prev => ({ ...prev, [providerId]: result.data.models ?? [] }));
         if (typeof result.data.error === 'string') setModelError(prev => ({ ...prev, [providerId]: result.data.error ?? null }));
@@ -299,7 +301,7 @@ export default function AIProvidersPage() {
                           )}
                           {showDropdown && filteredModels.length > 0 && (
                             <div className="absolute z-50 top-full left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-lg border border-border bg-popover shadow-lg">
-                              <input
+                              <input aria-label="Search models"
                                 className="w-full px-3 py-1.5 text-xs border-b border-border bg-transparent focus:outline-none"
                                 placeholder="Search models..."
                                 value={search}

@@ -14,6 +14,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { isEntityId } from '@/lib/id';
 import { getFieldIdentity } from '@/lib/forms/field-shape';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
+import { apiFail } from '@/lib/api/api-envelope';
 
 interface FormField {
   // #2287: fields are persisted either with `key` (legacy/builder) or `id`
@@ -170,6 +171,11 @@ export const POST = withApiRoute(async (req: NextRequest,
     if (!owned) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
+
+    // #4513: inflating a form's view/submission counters is a form-admin
+    // action — the same gate as the forms PATCH/DELETE routes. Placed after
+    // the id/ownership checks so those answers do not leak the gate.
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     let body: { type?: string } = {};
     try {

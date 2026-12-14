@@ -3,6 +3,8 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
+import { logger } from '@/lib/logger';
+
 export interface RetryOptions {
   maxRetries?: number;
   initialDelay?: number;
@@ -87,7 +89,7 @@ export async function withExponentialBackoff<T>(
     maxDelay: 30000,
     backoffMultiplier: 2,
     onRetry: (attempt, error) => {
-      console.log(`[Retry] ${context} - Attempt ${attempt} failed:`, error instanceof Error ? error.message : String(error));
+      logger.warn(`[Retry] ${context} - Attempt ${attempt} failed`, { error: error instanceof Error ? error.message : String(error) }); // #4511
     },
   });
 }

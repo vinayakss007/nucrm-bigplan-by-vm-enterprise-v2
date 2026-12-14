@@ -17,6 +17,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { decodeSettingValue } from '@/lib/api/setting-value';
+import { hashTokenCredential } from '@/lib/auth/token-hash';
 
 const PORTAL_CONFIG_KEY = 'portal_config';
 
@@ -102,7 +103,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         tenantId: ctx.tenantId,
         name,
         email,
-        accessToken,
+        accessToken: hashTokenCredential(accessToken), // #4498: digest at rest; raw value returned once below
         expiresAt,
         createdBy: ctx.userId,
       })

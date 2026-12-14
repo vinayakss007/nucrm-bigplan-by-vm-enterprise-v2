@@ -119,10 +119,10 @@ export default function TrashPage() {
       )}
 
       {/* Type filter tabs */}
-      <div className="flex rounded-xl border border-border bg-muted/20 p-1 w-fit gap-0.5">
+      <div className="flex rounded-xl border border-border bg-muted/20 p-1 w-fit max-w-full overflow-x-auto gap-0.5">
         {['all', 'contact', 'deal', 'task', 'company'].map(t => (
           <button key={t} onClick={() => setFilter(t)}
-            className={cn('px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors',
+            className={cn('px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors shrink-0 whitespace-nowrap',
               filter === t ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}>
             {t === 'all'
               ? `All (${failed ? '—' : items.length})`

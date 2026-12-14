@@ -15,6 +15,9 @@ const m = vi.hoisted(() => {
   const leadRow = {
     id: 'lead-new',
     tenantId: 'a1111111-1111-4111-8111-111111111111',
+    contactId: 'contact-1',
+    firstName: 'Ada',
+    lastName: 'L',
     email: '',
     assignedTo: 'member-1',
     tags: [],
@@ -62,6 +65,7 @@ const m = vi.hoisted(() => {
   };
 
   const leadsSentinel = { __table: 'leads' };
+  const scheduleAutomations = vi.fn(async (_payload: unknown) => undefined);
 
   const db = {
     transaction: vi.fn(async (cb: (tx: ReturnType<typeof makeTx>['tx']) => Promise<unknown>) => {
@@ -75,7 +79,7 @@ const m = vi.hoisted(() => {
     }),
   };
 
-  return { state, db, leadsSentinel, leadRow };
+  return { state, db, leadsSentinel, leadRow, scheduleAutomations };
 });
 
 vi.mock('@/drizzle/db', () => ({ db: m.db }));
@@ -123,6 +127,9 @@ vi.mock('@/lib/api/validate', () => ({
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn(async () => undefined) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: vi.fn(async () => undefined) }));
 vi.mock('@/lib/webhooks', () => ({ fireWebhooks: vi.fn(async () => undefined) }));
+vi.mock('@/lib/automation/schedule', () => ({
+  scheduleAutomations: (...args: unknown[]) => m.scheduleAutomations(...args),
+}));
 vi.mock('@/lib/assignment-resolver', () => ({
   resolveAssignee: vi.fn(async () => null),
 }));
@@ -170,6 +177,23 @@ describe('POST /api/tenant/leads — lead_oid collision retry (#2343)', () => {
     const res = await POST(leadRequest());
     expect(res.status).toBe(201);
     expect(m.db.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('schedules lead.created automations with contact-scoped payload aliases', async () => {
+    const res = await POST(leadRequest());
+    expect(res.status).toBe(201);
+    expect(m.scheduleAutomations).toHaveBeenCalledWith(expect.objectContaining({
+      event: 'lead.created',
+      contactId: 'contact-1',
+      data: expect.objectContaining({
+        id: 'lead-new',
+        lead_id: 'lead-new',
+        contact_id: 'contact-1',
+        first_name: 'Ada',
+        last_name: 'L',
+        email: '',
+      }),
+    }));
   });
 
   it('retries the whole tx on idx_leads_tenant_oid 23505 and lands the lead', async () => {

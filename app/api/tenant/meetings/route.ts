@@ -14,6 +14,8 @@ import { meetings, contacts } from '@/drizzle/schema';
 import { eq, and, isNull, gte, lte, sql, asc } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { logError } from '@/lib/errors-server';
+import { syncMeetingToCalendar } from '@/lib/calendar-sync/service';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -141,6 +143,32 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       meetingUrl: v.meeting_url || null,
       status: v.status || 'scheduled',
     }).returning();
+
+    // Mirror the meeting into the connected calendar when there is one. A
+    // calendar failure must never lose the meeting that was just stored.
+    try {
+      await syncMeetingToCalendar(ctx.tenantId, row!.id);
+    } catch (syncErr) {
+      void logError({ error: syncErr, context: 'tenant/meetings POST calendar push', level: 'warning' });
+    }
+
+    // WORKFLOW-C: the meeting.created trigger the builder offers now actually
+    // fires, through the same schedule path the contacts route uses (#4624).
+    const { scheduleAutomations } = await import('@/lib/automation/schedule');
+    scheduleAutomations({
+      tenantId: ctx.tenantId,
+      userId: ctx.userId,
+      event: 'meeting.created',
+      data: {
+        meeting_id: row!.id,
+        title: row!.title,
+        start_time: row!.startTime?.toISOString(),
+        contact_id: row!.contactId,
+        deal_id: row!.dealId,
+      },
+      contactId: row!.contactId ?? undefined,
+      dealId: row!.dealId ?? undefined,
+    }).catch((err) => logError({ error: err, context: 'tenant/meetings scheduleAutomations meeting.created' }));
 
     return NextResponse.json({ data: { id: row!.id, tenantId: row!.tenantId, userId: row!.userId, contact_id: row!.contactId ?? null, deal_id: row!.dealId ?? null, title: row!.title, description: row!.description, start_time: (row!.startTime ?? new Date()).toISOString(), end_time: (row!.endTime ?? new Date()).toISOString(), location: row!.location ?? null, meeting_url: row!.meetingUrl ?? null, status: row!.status, created_at: (row!.createdAt ?? new Date()).toISOString(), updated_at: row!.updatedAt?.toISOString() } }, { status: 201 });
  

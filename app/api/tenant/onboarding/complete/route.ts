@@ -50,8 +50,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // intended product behavior. We surface how many succeeded in the response.
     let modulesInstalled = 0;
 
+    // #4513: installing modules is tenant-wide configuration — the modules
+    // route requires an admin for the same call. A non-admin completing their
+    // own onboarding still records their steps below; installs are skipped.
+    const installable = ctx.isAdmin ? modules : [];
     await Promise.allSettled(
-      modules.map(async (moduleId: string) => {
+      installable.map(async (moduleId: string) => {
         try {
           const result = await ModuleRegistry.install(ctx.tenantId, moduleId, ctx.userId);
           if (result.ok) {

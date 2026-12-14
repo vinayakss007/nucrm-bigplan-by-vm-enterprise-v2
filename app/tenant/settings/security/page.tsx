@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { sanitizeHTML } from '@/lib/sanitize-dompurify';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface PendingDeletion { contacts?: number; companies?: number; deals?: number; tasks?: number; leads?: number; total?: number }
 
@@ -391,28 +392,28 @@ export default function SecuritySettingsPage() {
         {showPasswordForm && (
           <form onSubmit={changePassword} className="space-y-3 pt-3 border-t border-border">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Current Password</label>
+              <label htmlFor="sec-current-password" className="block text-xs font-medium text-muted-foreground mb-1">Current Password</label>
               <div className="relative">
-                <input type={showPasswords.current ? 'text' : 'password'} value={passwords.current} onChange={e => setPasswords(p => ({ ...p, current: e.target.value }))} className={inp} />
-                <button type="button" onClick={() => setShowPasswords(p => ({ ...p, current: !p.current }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <input id="sec-current-password" autoComplete="current-password" type={showPasswords.current ? 'text' : 'password'} value={passwords.current} onChange={e => setPasswords(p => ({ ...p, current: e.target.value }))} className={inp} />
+                <button type="button" aria-label={showPasswords.current ? 'Hide current password' : 'Show current password'} onClick={() => setShowPasswords(p => ({ ...p, current: !p.current }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showPasswords.current ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">New Password</label>
+              <label htmlFor="sec-new-password" className="block text-xs font-medium text-muted-foreground mb-1">New Password</label>
               <div className="relative">
-                <input type={showPasswords.new ? 'text' : 'password'} value={passwords.new} onChange={e => setPasswords(p => ({ ...p, new: e.target.value }))} className={inp} />
-                <button type="button" onClick={() => setShowPasswords(p => ({ ...p, new: !p.new }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <input id="sec-new-password" autoComplete="new-password" type={showPasswords.new ? 'text' : 'password'} value={passwords.new} onChange={e => setPasswords(p => ({ ...p, new: e.target.value }))} className={inp} />
+                <button type="button" aria-label={showPasswords.new ? 'Hide new password' : 'Show new password'} onClick={() => setShowPasswords(p => ({ ...p, new: !p.new }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showPasswords.new ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Confirm New Password</label>
+              <label htmlFor="sec-confirm-password" className="block text-xs font-medium text-muted-foreground mb-1">Confirm New Password</label>
               <div className="relative">
-                <input type={showPasswords.confirm ? 'text' : 'password'} value={passwords.confirm} onChange={e => setPasswords(p => ({ ...p, confirm: e.target.value }))} className={inp} />
-                <button type="button" onClick={() => setShowPasswords(p => ({ ...p, confirm: !p.confirm }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                <input id="sec-confirm-password" autoComplete="new-password" type={showPasswords.confirm ? 'text' : 'password'} value={passwords.confirm} onChange={e => setPasswords(p => ({ ...p, confirm: e.target.value }))} className={inp} />
+                <button type="button" aria-label={showPasswords.confirm ? 'Hide confirm password' : 'Show confirm password'} onClick={() => setShowPasswords(p => ({ ...p, confirm: !p.confirm }))} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showPasswords.confirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
@@ -457,29 +458,26 @@ export default function SecuritySettingsPage() {
       )}
 
       {/* ── Disable 2FA Modal ─────────────────────────────────── */}
-      {showDisable2FA && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowDisable2FA(false)} />
-          <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold flex items-center gap-2">
-                <Shield className="w-5 h-5 text-red-600" />
-                Disable 2FA
-              </h3>
-              <button onClick={() => setShowDisable2FA(false)} className="text-muted-foreground hover:text-foreground">✕</button>
-            </div>
-            <p className="text-sm text-muted-foreground">
+      <Dialog open={showDisable2FA} onOpenChange={(open) => { if (!open) setShowDisable2FA(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-red-600" />
+              Disable 2FA
+            </DialogTitle>
+            <DialogDescription>
               Are you sure you want to disable 2FA? Your account will be less secure.
-            </p>
+            </DialogDescription>
+          </DialogHeader>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Your Password</label>
-                <input type="password" value={disablePassword} onChange={e => setDisablePassword(e.target.value)} className={inp} />
+                <label htmlFor="sec-disable-password" className="block text-xs font-medium text-muted-foreground mb-1">Your Password</label>
+                <input id="sec-disable-password" autoComplete="current-password" type="password" value={disablePassword} onChange={e => setDisablePassword(e.target.value)} className={inp} />
               </div>
               {totpEnabled && (
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Current 2FA Code</label>
-                  <input type="text" maxLength={6} value={disableCode} onChange={e => setDisableCode(e.target.value.replace(/\D/g, ''))} className={inp} placeholder="123456" />
+                  <label htmlFor="sec-disable-code" className="block text-xs font-medium text-muted-foreground mb-1">Current 2FA Code</label>
+                  <input id="sec-disable-code" autoComplete="one-time-code" inputMode="numeric" type="text" maxLength={6} value={disableCode} onChange={e => setDisableCode(e.target.value.replace(/\D/g, ''))} className={inp} placeholder="123456" />
                 </div>
               )}
               <div className="flex gap-2">
@@ -492,25 +490,22 @@ export default function SecuritySettingsPage() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* ── 2FA Setup Modal ───────────────────────────────────── */}
-      {showTotpSetup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowTotpSetup(false)} />
-          <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold flex items-center gap-2">
-                <Shield className="w-5 h-5 text-violet-600" />
-                Enable 2FA
-              </h3>
-              <button onClick={() => setShowTotpSetup(false)} className="text-muted-foreground hover:text-foreground">✕</button>
-            </div>
-            
-            <div className="text-center">
-              <p className="text-sm text-muted-foreground mb-3">Scan this QR code with Google Authenticator or Authy</p>
+      <Dialog open={showTotpSetup} onOpenChange={(open) => { if (!open) setShowTotpSetup(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-violet-600" />
+              Enable 2FA
+            </DialogTitle>
+            <DialogDescription>
+              Scan this QR code with Google Authenticator or Authy
+            </DialogDescription>
+          </DialogHeader>
+          <div className="text-center">
               {totpQrCode && (
                 <div className="bg-white dark:bg-gray-800 p-3 rounded-lg inline-block">
                   {/* SECURITY: QR code is server-generated SVG from qrcode library. 
@@ -536,16 +531,15 @@ export default function SecuritySettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Enter 6-digit code from app</label>
-              <input type="text" maxLength={6} value={totpCode} onChange={e => setTotpCode(e.target.value.replace(/\D/g, ''))} className={inp} placeholder="123456" />
+              <label htmlFor="sec-totp-code" className="block text-xs font-medium text-muted-foreground mb-1">Enter 6-digit code from app</label>
+              <input id="sec-totp-code" autoComplete="one-time-code" inputMode="numeric" type="text" maxLength={6} value={totpCode} onChange={e => setTotpCode(e.target.value.replace(/\D/g, ''))} className={inp} placeholder="123456" />
             </div>
 
             <button onClick={verifyTotpSetup} className="w-full py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
               Verify & Enable
             </button>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* Trash Retention Section */}
       <div className="border-t pt-8 mt-8">

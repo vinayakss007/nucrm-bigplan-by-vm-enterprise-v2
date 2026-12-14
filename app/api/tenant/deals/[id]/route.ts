@@ -271,8 +271,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }).catch((err) => logError({ error: err, context: 'tenant/deals/:id async side-effect' }));
 
       try {
-        const { evaluateAutomations } = await import('@/lib/automation/engine');
-        evaluateAutomations({
+        const { scheduleAutomations } = await import('@/lib/automation/schedule');
+        scheduleAutomations({
           tenantId: ctx.tenantId,
           userId: ctx.userId,
           event: 'deal.stage_changed',
@@ -478,8 +478,8 @@ async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals
 
   // Trigger Automations
   try {
-    const { evaluateAutomations } = await import('@/lib/automation/engine');
-    evaluateAutomations({
+    const { scheduleAutomations } = await import('@/lib/automation/schedule');
+    scheduleAutomations({
       tenantId: ctx.tenantId,
       userId: ctx.userId,
       event: 'deal.won',

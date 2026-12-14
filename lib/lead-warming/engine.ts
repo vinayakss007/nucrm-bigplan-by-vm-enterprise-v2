@@ -43,6 +43,8 @@ import type { SQL } from 'drizzle-orm';
 import { chat } from '@/lib/ai/gateway';
 import { addJob } from '@/lib/queue';
 import { logger } from '@/lib/logger';
+import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
+import { deliverWarmingSms, upsertWarmingSchedule } from './sms-delivery';
 
 // ── Festival Calendar (System Events) ─────────────────────────────────────
 
@@ -182,7 +184,11 @@ export async function processLeadWarming(): Promise<WarmingResult> {
         sql`${leadWarmingEvents.eventDay} - ${leadWarmingEvents.sendDaysBefore} = ${todayDay}`,
       ));
 
-    const allTodayEvents = [...todayEvents, ...upcomingEvents];
+    // #4670: an event with send_days_before = 0 (the column default) matches
+    // BOTH windows — "on the day" and "N days before" are the same day — so the
+    // naive concat processed it twice and every contact received two messages.
+    // One entry per event id.
+    const allTodayEvents = [...new Map([...todayEvents, ...upcomingEvents].map(e => [e.id, e])).values()];
 
     if (allTodayEvents.length === 0) {
       // No events today, check for birthday campaigns
@@ -322,17 +328,10 @@ async function sendWarmingMessage(
     return;
   }
 
-  // #3732: SMS is offered in the builder but has no delivery branch/worker —
-  // it used to fall through both branches and report false success.
-  const deliverable = channels.filter(c => c === 'email' || c === 'whatsapp');
-  if (deliverable.length === 0) {
-    result.skippedContacts++;
-    result.errors.push(`SMS delivery not implemented for contact ${contact.id} (campaign ${campaign.id})`);
-    return;
-  }
-
-  // Pick the best channel (email preferred, then WhatsApp)
-  const channel = deliverable[0]!;
+  // Pick the best channel (email preferred, then WhatsApp, then SMS).
+  // #4507: SMS has a real delivery branch below (sendSMS) — it used to be
+  // filtered out here and reported as an error with nothing sent (#3732).
+  const channel = channels[0]!;
 
   // Generate personalized message
   const message = campaign.aiGenerateMessages
@@ -340,13 +339,17 @@ async function sendWarmingMessage(
     : getDefaultMessage(contact, event);
 
   if (channel === 'email' && contact.email) {
-    // Queue email via worker
+    // Queue email via worker. contactId adds RFC 8058 List-Unsubscribe
+    // headers, and the body gets a signed unsubscribe link (never the old
+    // literal {{UNSUBSCRIBE_URL}} placeholder).
+    const unsubscribeLink = unsubscribeUrl(contact.id);
     await addJob('send-email', {
       to: contact.email,
       subject: message.subject,
       body: message.body,
-      html: wrapInEmailTemplate(message.body, contact),
+      html: wrapInEmailTemplate(message.body, unsubscribeLink),
       tenantId: campaign.tenantId,
+      contactId: unsubscribeLink ? contact.id : undefined,
     });
 
     // Record message + schedule + stats atomically
@@ -409,36 +412,23 @@ async function sendWarmingMessage(
     });
 
     result.messagesQueued++;
-  }
-}
-
-async function upsertWarmingSchedule(
-  tx: typeof db,
-  campaign: { id: string; cooldownDays?: number | null; tenantId: string },
-  contact: { id: string },
-): Promise<void> {
-  const cooldownDays = campaign.cooldownDays || 7;
-  await tx.insert(leadWarmingSchedule)
-    .values({
-      tenantId: campaign.tenantId,
-      contactId: contact.id,
-      campaignId: campaign.id,
-      lastMessageAt: new Date(),
-      nextEligibleAt: new Date(Date.now() + cooldownDays * 86400000),
-      messagesThisMonth: 1,
-      totalMessages: 1,
-    })
-    .onConflictDoUpdate({
-      target: [leadWarmingSchedule.contactId, leadWarmingSchedule.campaignId],
-      targetWhere: sql`${leadWarmingSchedule.deletedAt} IS NULL`,
-      set: {
-        lastMessageAt: new Date(),
-        nextEligibleAt: new Date(Date.now() + cooldownDays * 86400000),
-        messagesThisMonth: sql`${leadWarmingSchedule.messagesThisMonth} + 1`,
-        totalMessages: sql`${leadWarmingSchedule.totalMessages} + 1`,
-        updatedAt: new Date(),
-      },
+  } else if (channel === 'sms' && contact.phone) {
+    // #4507: synchronous sendSMS delivery + warming bookkeeping in sms-delivery
+    // (extracted so this grandfathered file does not grow past its baseline).
+    const sms = await deliverWarmingSms({
+      campaign,
+      contact,
+      event,
+      messageBody: message.body,
+      aiModel: message.model || null,
     });
+    if (!sms.sent) {
+      result.errors.push(`SMS delivery failed for contact ${contact.id} (campaign ${campaign.id}): ${sms.error ?? 'provider failure'}`);
+      return;
+    }
+
+    result.messagesQueued++;
+  }
 }
 
 // ── Birthday Campaigns ────────────────────────────────────────────────────
@@ -558,10 +548,18 @@ Rules:
     const response = await chat({
       tenantId: campaign.tenantId,
       userId: null,
-      action: 'lead_warming_message_gen',
+      // #4670: 'lead_warming_message_gen' is not in the pinned
+      // chk_ai_activity_action vocabulary, so the activity insert was rejected
+      // and warming AI usage never appeared in the log or billing counters.
+      // Message generation is a draft; reuse that allowed action.
+      action: 'draft',
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
-      max_tokens: 256,
+      // #4677: 256 was measured fully consumed by reasoning on a reasoning
+      // model (content null, finish_reason 'length'), after which the caller
+      // silently fell back to the template. 1024 returned valid JSON in the
+      // same measurement; keep headroom because reasoning length varies.
+      max_tokens: 2048,
       temperature: 0.7, // Slightly creative for messages
       entityType: 'lead_warming_message',
       entityId: contact.id,
@@ -614,8 +612,22 @@ function getDefaultMessage(contact: ContactToWarm, event: WarmingEventInput): Ge
 
 // ── Email Template Wrapper ────────────────────────────────────────────────
 
-function wrapInEmailTemplate(body: string, _contact: ContactToWarm): string {
-  const unsubLink = `{{UNSUBSCRIBE_URL}}`;
+/**
+ * HMAC-signed unsubscribe URL for a contact, or null when no unsubscribe
+ * secret is configured (the mail then carries a reply-to-unsubscribe line
+ * instead of a dead link).
+ */
+export function unsubscribeUrl(contactId: string): string | null {
+  try {
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://app.nucrm.io';
+    const token = generateUnsubscribeToken(contactId);
+    return `${appUrl}/api/unsubscribe?contact=${encodeURIComponent(contactId)}&token=${token}`;
+  } catch {
+    return null;
+  }
+}
+
+function wrapInEmailTemplate(body: string, unsubLink: string | null): string {
   return `
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px;">
   <div style="font-size: 15px; line-height: 1.6; color: #1a1a1a;">
@@ -624,7 +636,9 @@ function wrapInEmailTemplate(body: string, _contact: ContactToWarm): string {
   <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 32px 0 16px;">
   <p style="font-size: 11px; color: #9ca3af; text-align: center;">
     You received this because you're a valued connection.
-    <a href="${unsubLink}" style="color: #9ca3af; text-decoration: underline;">Unsubscribe</a>
+    ${unsubLink
+      ? `<a href="${unsubLink}" style="color: #9ca3af; text-decoration: underline;">Unsubscribe</a>`
+      : 'Reply to this email to unsubscribe.'}
   </p>
 </div>`;
 }

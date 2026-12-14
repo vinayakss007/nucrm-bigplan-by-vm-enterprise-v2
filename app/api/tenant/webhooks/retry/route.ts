@@ -153,7 +153,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       if (err instanceof SsrfBlockedError) {
         // Never retryable: the target stays blocked however often we knock.
         await finish({ status: 'dead_letter', errorMessage: `Blocked by SSRF protection: ${err.reason}`, nextRetryAt: null, attempt: nextAttempt });
-        return NextResponse.json({ error: `Blocked by SSRF protection: ${err.reason}`, data: { delivery_id: deliveryId, status: 'dead_letter' } }, { status: 502 });
+        return NextResponse.json({ error: 'Blocked by SSRF protection.', data: { delivery_id: deliveryId, status: 'dead_letter' } }, { status: 502 }); // #4504: err.reason stays in the persisted errorMessage above, not the response
       }
       const state = failureState();
       const message = err instanceof Error ? err.message : String(err);
@@ -162,7 +162,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       // A transport failure is still an answer about the delivery: report the
       // retry as failed (200) rather than as a broken endpoint.
       return NextResponse.json({
-        data: { delivery_id: deliveryId, status: state.status, error: message, retried_at: new Date().toISOString() },
+        data: { delivery_id: deliveryId, status: state.status, error: 'Delivery failed (transport error)', retried_at: new Date().toISOString() }, // #4504: raw transport message stays in the persisted errorMessage, not the response
       });
     }
 

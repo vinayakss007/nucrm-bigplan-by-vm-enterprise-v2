@@ -4,12 +4,13 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useId, useCallback } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import { CreditCard, Plus, Edit, X, Save, Loader2, Users, Zap, Crown, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import PlanOfferingsPanel from '@/components/superadmin/plan-offerings-panel';
 
@@ -57,6 +58,13 @@ function PlanForm({ plan, onSave, onClose }: PlanFormProps) {
     features: plan?.features || [], sort_order: plan?.sort_order || 99,
   });
   const [saving, setSaving] = useState(false);
+  // #4488: dialog semantics + focus trap + Escape.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
   const inp = "w-full px-3 py-2 rounded-lg border border-white/10 bg-white/5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-violet-500";
 
   const toggleFeature = (feat: string) => setF(p => ({
@@ -79,17 +87,17 @@ function PlanForm({ plan, onSave, onClose }: PlanFormProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.8)'}}>
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl" style={{background:'hsl(222,28%,9%)'}}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 shadow-2xl" style={{background:'hsl(222,28%,9%)'}}>
         <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-white/10">
-          <p className="text-sm font-bold text-white">{plan ? 'Edit Plan' : 'Create Plan'}</p>
-          <button onClick={onClose} className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
+          <p id={titleId} className="text-sm font-bold text-white">{plan ? 'Edit Plan' : 'Create Plan'}</p>
+          <button onClick={close} aria-label="Close plan editor" className="text-white/30 hover:text-white"><X className="w-4 h-4"/></button>
         </div>
         <form onSubmit={save} className="p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {!plan && <div><label className="block text-xs font-medium text-white/50 mb-1">Plan ID (unique slug)</label><input value={f.id} onChange={e=>setF(p=>({...p,id:e.target.value.toLowerCase().replace(/\s+/g,'-')}))} required className={inp} placeholder="pro-plus"/></div>}
-            <div className={plan?'col-span-2':''}><label className="block text-xs font-medium text-white/50 mb-1">Display Name</label><input value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))} required className={inp} placeholder="Pro"/></div>
-            <div><label className="block text-xs font-medium text-white/50 mb-1">Monthly Price ($)</label><input type="number" value={f.price_monthly} onChange={e=>setF(p=>({...p,price_monthly:Number(e.target.value)}))} min="0" className={inp}/></div>
-            <div><label className="block text-xs font-medium text-white/50 mb-1">Yearly Price ($)</label><input type="number" value={f.price_yearly} onChange={e=>setF(p=>({...p,price_yearly:Number(e.target.value)}))} min="0" className={inp}/></div>
+            {!plan && <div><label htmlFor="sab-plan-id-unique-slug" className="block text-xs font-medium text-white/50 mb-1">Plan ID (unique slug)</label><input id="sab-plan-id-unique-slug" value={f.id} onChange={e=>setF(p=>({...p,id:e.target.value.toLowerCase().replace(/\s+/g,'-')}))} required className={inp} placeholder="pro-plus"/></div>}
+            <div className={plan?'col-span-2':''}><label htmlFor="sab-display-name" className="block text-xs font-medium text-white/50 mb-1">Display Name</label><input id="sab-display-name" value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))} required className={inp} placeholder="Pro"/></div>
+            <div><label htmlFor="sab-monthly-price" className="block text-xs font-medium text-white/50 mb-1">Monthly Price ($)</label><input id="sab-monthly-price" type="number" value={f.price_monthly} onChange={e=>setF(p=>({...p,price_monthly:Number(e.target.value)}))} min="0" className={inp}/></div>
+            <div><label htmlFor="sab-yearly-price" className="block text-xs font-medium text-white/50 mb-1">Yearly Price ($)</label><input id="sab-yearly-price" type="number" value={f.price_yearly} onChange={e=>setF(p=>({...p,price_yearly:Number(e.target.value)}))} min="0" className={inp}/></div>
           </div>
           <div>
             <p className="text-xs font-semibold text-white/50 uppercase tracking-wide mb-3">Limits <span className="text-white/20 normal-case">(use -1 for unlimited)</span></p>
@@ -99,8 +107,8 @@ function PlanForm({ plan, onSave, onClose }: PlanFormProps) {
                 ['max_automations','Automations'],['max_forms','Forms'],['max_api_calls_day','API Calls/day'],['max_storage_gb','Storage (GB)'],
               ].map(([key,label]) => (
                 <div key={key}>
-                  <label className="block text-xs font-medium text-white/40 mb-1">{label}</label>
-                  <input type="number" value={f[key as keyof typeof f] as number} onChange={e=>setF(p=>({...p,[key as string]:Number(e.target.value)}))} className={inp}/>
+                  <label htmlFor={`sab-limit-${key}`} className="block text-xs font-medium text-white/40 mb-1">{label}</label>
+                  <input id={`sab-limit-${key}`} type="number" value={f[key as keyof typeof f] as number} onChange={e=>setF(p=>({...p,[key as string]:Number(e.target.value)}))} className={inp}/>
                 </div>
               ))}
             </div>
@@ -263,7 +271,7 @@ export default function BillingPage() {
                     <button onClick={()=>setOfferingsPlan(plan)} className="p-1.5 rounded-lg hover:bg-white/10 text-white/30 hover:text-white transition-colors" title="Module Offerings">
                       <Package className="w-3.5 h-3.5"/>
                     </button>
-                    <button onClick={()=>setEditPlan(plan)} className="p-1.5 rounded-lg hover:bg-white/10 text-white/30 hover:text-white transition-colors">
+                    <button onClick={()=>setEditPlan(plan)} aria-label={`Edit plan ${plan.name}`} className="p-1.5 rounded-lg hover:bg-white/10 text-white/30 hover:text-white transition-colors">
                       <Edit className="w-3.5 h-3.5"/>
                     </button>
                   </div>

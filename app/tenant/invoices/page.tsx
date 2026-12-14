@@ -12,10 +12,11 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Plus, Search, Eye, Download, FileText, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, apiFetch, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { invoicePayload } from '@/lib/billing/create-payloads';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Invoice {
@@ -63,7 +64,7 @@ function InvoicesPageInner() {
     issueDate: new Date().toISOString().split('T')[0],
     dueDate: '',
     notes: '',
-    items: [{ description: '', quantity: '1', unitPrice: '0' }],
+    items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discountType: 'percentage',
     discountValue: '0',
     taxRate: '0',
@@ -112,7 +113,7 @@ function InvoicesPageInner() {
     onSuccess: () => {
       toast.success('Invoice created successfully');
       setShowModal(false);
-      setForm({ title: '', contactId: '', issueDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '', items: [{ description: '', quantity: '1', unitPrice: '0' }], discountType: 'percentage', discountValue: '0', taxRate: '0' });
+      setForm({ title: '', contactId: '', issueDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discountType: 'percentage', discountValue: '0', taxRate: '0' });
       queryClient.invalidateQueries({ queryKey: INVOICES_QUERY });
     },
     onError: (err) => toast.error(err instanceof Error && err.message ? err.message : 'Failed to create invoice'),
@@ -125,11 +126,11 @@ function InvoicesPageInner() {
     createInvoice.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { description: '', quantity: '1', unitPrice: '0' } as { description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
-    items[idx] = { ...items[idx], [field]: value } as { description: string; quantity: string; unitPrice: string };
+    items[idx] = { ...items[idx], [field]: value } as { rowId: string; description: string; quantity: string; unitPrice: string };
     setForm({ ...form, items });
   };
 
@@ -207,7 +208,7 @@ function InvoicesPageInner() {
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input type="text" placeholder="Search invoices..." value={search} onChange={(e) => setSearch(e.target.value)}
+          <input aria-label="Search invoices" type="text" placeholder="Search invoices..." value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" />
         </div>
         <div className="flex gap-2">
@@ -290,7 +291,7 @@ function InvoicesPageInner() {
                     <td className="px-4 py-3 font-mono text-xs">{invoice.invoiceNumber}</td>
                     <td className="px-4 py-3 text-xs">{getContactName(invoice.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{invoice.title || '-'}</td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{new Date(invoice.issueDate).toLocaleDateString()}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(invoice.issueDate)}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(invoice.totalAmount).toFixed(2)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[invoice.status] || 'bg-muted text-muted-foreground'}`}>
@@ -300,7 +301,7 @@ function InvoicesPageInner() {
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
                         <button onClick={() => router.push(`/tenant/invoices/${invoice.id}`)} className="p-1.5 hover:bg-accent rounded transition-colors" title="View" aria-label="View invoice"><Eye className="w-3.5 h-3.5" /></button>
-                        <button onClick={async () => { try { const r = await fetch(`/api/tenant/invoices/${invoice.id}/pdf`); if (!r.ok) throw new Error(); const blob = await r.blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `invoice-${invoice.invoiceNumber || invoice.id}.pdf`; a.click(); URL.revokeObjectURL(url); } catch { toast.error('Failed to download PDF'); } }} className="p-1.5 hover:bg-accent rounded transition-colors" title="Download" aria-label="Download invoice"><Download className="w-3.5 h-3.5" /></button>
+                        <button onClick={async () => { try { const r = await apiFetch(`/api/tenant/invoices/${invoice.id}/pdf`); if (!r.ok) throw new Error(); const blob = await r.blob(); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `invoice-${invoice.invoiceNumber || invoice.id}.pdf`; a.click(); URL.revokeObjectURL(url); } catch { toast.error('Failed to download PDF'); } }} className="p-1.5 hover:bg-accent rounded transition-colors" title="Download" aria-label="Download invoice"><Download className="w-3.5 h-3.5" /></button>
                       </div>
                     </td>
                   </tr>
@@ -335,28 +336,26 @@ function InvoicesPageInner() {
         </div>
       )}
 
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-scale-in">
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-base sm:text-lg font-semibold">Create Invoice</h2>
-              <button type="button" onClick={() => setShowModal(false)} aria-label="Close create invoice dialog" className="p-1 hover:bg-accent rounded"><X className="w-5 h-5" /></button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) setShowModal(false); }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="p-4 border-b">
+              <DialogTitle className="text-base sm:text-lg">Create Invoice</DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Title</label>
-                  <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  <label htmlFor="inv-title" className="block text-sm font-medium mb-1">Title</label>
+                  <input id="inv-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Issue Date *</label>
-                  <input type="date" value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} required
+                  <label htmlFor="inv-issue-date" className="block text-sm font-medium mb-1">Issue Date *</label>
+                  <input id="inv-issue-date" type="date" value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Contact</label>
+                <label htmlFor="inv-contact" className="block text-sm font-medium mb-1">Contact</label>
                 {contactsFailed ? (
                   <InlineErrorState message={`Failed to load contacts, so there is nobody to pick from: ${contactsReason}. That is not the same as the tenant having no contacts saved.`} onRetry={refetchContacts} />
                 ) : (
@@ -364,7 +363,7 @@ function InvoicesPageInner() {
                     {contactsStale && (
                       <InlineErrorState className="mb-1.5" message={`Could not refresh the contacts, so the names below are the last read: ${contactsReason}`} onRetry={refetchContacts} />
                     )}
-                    <select value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
+                    <select id="inv-contact" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                       <option value="">Select contact...</option>
                       {contacts.map(c => (
@@ -378,21 +377,21 @@ function InvoicesPageInner() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Due Date</label>
-                <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+                <label htmlFor="inv-due-date" className="block text-sm font-medium mb-1">Due Date</label>
+                <input id="inv-due-date" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
               
-              <div>
-                <label className="block text-sm font-medium mb-2">Line Items</label>
+              <div role="group" aria-labelledby="inv-line-items">
+                <span className="block text-sm font-medium mb-2" id="inv-line-items">Line Items</span>
                 {form.items.map((item, idx) => (
-                  <div key={idx} className="flex flex-col sm:flex-row gap-2 mb-2">
-                    <input type="text" placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                  <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
+                    <input type="text" aria-label={`Line item ${idx + 1} description`} placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">
-                      <input type="number" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                      <input type="number" aria-label={`Line item ${idx + 1} quantity`} min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
                         className="w-20 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <input type="number" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
+                      <input type="number" aria-label={`Line item ${idx + 1} price`} min="0" step="any" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
                         className="w-24 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                       <button type="button" onClick={() => removeItem(idx)} aria-label="Remove line item" className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
                     </div>
@@ -403,28 +402,28 @@ function InvoicesPageInner() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Discount Type</label>
-                  <select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })}
+                  <label htmlFor="inv-discount-type" className="block text-sm font-medium mb-1">Discount Type</label>
+                  <select id="inv-discount-type" value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                     <option value="percentage">Percentage</option>
                     <option value="fixed">Fixed</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Discount Value</label>
-                  <input type="number" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
+                  <label htmlFor="inv-discount-value" className="block text-sm font-medium mb-1">Discount Value</label>
+                  <input id="inv-discount-value" type="number" min="0" step="any" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Tax Rate (%)</label>
-                  <input type="number" value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
+                  <label htmlFor="inv-tax-rate" className="block text-sm font-medium mb-1">Tax Rate (%)</label>
+                  <input id="inv-tax-rate" type="number" min="0" step="any" value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Notes</label>
-                <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2}
+                <label htmlFor="inv-notes" className="block text-sm font-medium mb-1">Notes</label>
+                <textarea id="inv-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
 
@@ -433,9 +432,8 @@ function InvoicesPageInner() {
                 <button type="submit" disabled={createInvoice.isPending} className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed">{createInvoice.isPending ? 'Creating…' : 'Create Invoice'}</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

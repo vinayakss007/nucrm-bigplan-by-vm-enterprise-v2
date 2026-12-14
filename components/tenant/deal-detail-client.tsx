@@ -669,34 +669,34 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <label className={lbl}>Title *</label>
-              <input className={inp} value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} required />
+              <label htmlFor="deal-title" className={lbl}>Title *</label>
+              <input id="deal-title" className={inp} value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} required />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={lbl}>Value</label>
-                <input type="number" className={inp} value={editForm.value} onChange={e => setEditForm(f => ({ ...f, value: e.target.value }))} />
+                <label htmlFor="deal-value" className={lbl}>Value</label>
+                <input id="deal-value" type="number" className={inp} value={editForm.value} onChange={e => setEditForm(f => ({ ...f, value: e.target.value }))} />
               </div>
               <div>
-                <label className={lbl}>Probability %</label>
-                <input type="number" className={inp} value={editForm.probability} onChange={e => setEditForm(f => ({ ...f, probability: e.target.value }))} />
+                <label htmlFor="deal-probability" className={lbl}>Probability %</label>
+                <input id="deal-probability" type="number" className={inp} value={editForm.probability} onChange={e => setEditForm(f => ({ ...f, probability: e.target.value }))} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={lbl}>Stage</label>
-                <select className={inp} value={editForm.stage} onChange={e => setEditForm(f => ({ ...f, stage: e.target.value }))}>
+                <label htmlFor="deal-stage" className={lbl}>Stage</label>
+                <select id="deal-stage" className={inp} value={editForm.stage} onChange={e => setEditForm(f => ({ ...f, stage: e.target.value }))}>
                   {stages.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
                 </select>
               </div>
               <div>
-                <label className={lbl}>Close Date</label>
-                <input type="date" className={inp} value={editForm.close_date} onChange={e => setEditForm(f => ({ ...f, close_date: e.target.value }))} />
+                <label htmlFor="deal-close-date" className={lbl}>Close Date</label>
+                <input id="deal-close-date" type="date" className={inp} value={editForm.close_date} onChange={e => setEditForm(f => ({ ...f, close_date: e.target.value }))} />
               </div>
             </div>
             <div>
-              <label className={lbl}>Description</label>
-              <textarea className={inp} rows={3} value={editForm.description} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} />
+              <label htmlFor="deal-description" className={lbl}>Description</label>
+              <textarea id="deal-description" className={inp} rows={3} value={editForm.description} onChange={e => setEditForm(f => ({ ...f, description: e.target.value }))} />
             </div>
           </div>
           <DialogFooter>
@@ -729,7 +729,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
             <DialogTitle>Add Note</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <textarea
+            <textarea aria-label="Write your note"
               className={inp}
               rows={4}
               placeholder="Write your note..."
@@ -757,8 +757,8 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
               <p className="text-xs text-amber-600">No contact linked to this deal. A contact is required to log a call.</p>
             )}
             <div>
-              <label className={lbl}>Subject</label>
-              <input
+              <label htmlFor="deal-subject" className={lbl}>Subject</label>
+              <input id="deal-subject"
                 className={inp}
                 placeholder="Call subject..."
                 value={callForm.subject}
@@ -766,8 +766,8 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
               />
             </div>
             <div>
-              <label className={lbl}>Notes</label>
-              <textarea
+              <label htmlFor="deal-notes" className={lbl}>Notes</label>
+              <textarea id="deal-notes"
                 className={inp}
                 rows={3}
                 placeholder="Call notes..."

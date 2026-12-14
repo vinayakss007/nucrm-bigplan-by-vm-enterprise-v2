@@ -8,11 +8,12 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { Plus, Search, RefreshCw, X, Calendar, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Plus, Search, RefreshCw, Calendar, Loader2 } from 'lucide-react';
+import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { subscriptionPayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Subscription {
   id: string;
@@ -131,7 +132,7 @@ export default function SubscriptionsPage() {
       {/* Search */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <input type="text" placeholder="Search subscriptions..." value={search} onChange={(e) => setSearch(e.target.value)}
+        <input aria-label="Search subscriptions" type="text" placeholder="Search subscriptions..." value={search} onChange={(e) => setSearch(e.target.value)}
           className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" />
       </div>
 
@@ -171,7 +172,7 @@ export default function SubscriptionsPage() {
               </div>
               <p className="text-xl font-bold text-violet-600 mb-3">${parseFloat(sub.amount).toFixed(2)}<span className="text-xs text-muted-foreground font-normal">/{sub.billingFrequency}</span></p>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {new Date(sub.startDate).toLocaleDateString()}</span>
+                <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {formatDate(sub.startDate)}</span>
                 {sub.autoRenew && <span className="flex items-center gap-1 text-green-600"><RefreshCw className="w-3 h-3 shrink-0" /> Auto-renew</span>}
               </div>
             </div>
@@ -180,47 +181,45 @@ export default function SubscriptionsPage() {
       )}
 
       {/* Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3 sm:p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto animate-scale-in">
-            <div className="flex items-center justify-between p-4 border-b border-border">
-              <h2 className="text-base sm:text-lg font-semibold">New Subscription</h2>
-              <button onClick={() => setShowModal(false)} className="p-1 hover:bg-accent rounded"><X className="w-5 h-5" /></button>
-            </div>
+      <Dialog open={showModal} onOpenChange={(open) => { if (!open) setShowModal(false); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto p-0 gap-0">
+            <DialogHeader className="p-4 border-b">
+              <DialogTitle className="text-base sm:text-lg">New Subscription</DialogTitle>
+            </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Name *</label>
-                  <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required
+                  <label htmlFor="subl-name" className="block text-sm font-medium mb-1">Name *</label>
+                  <input id="subl-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Plan Name</label>
-                  <input type="text" value={form.planName} onChange={(e) => setForm({ ...form, planName: e.target.value })}
-                    className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1">Start Date *</label>
-                  <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required
-                    className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Period End</label>
-                  <input type="date" value={form.currentPeriodEnd} onChange={(e) => setForm({ ...form, currentPeriodEnd: e.target.value })}
+                  <label htmlFor="subl-plan-name" className="block text-sm font-medium mb-1">Plan Name</label>
+                  <input id="subl-plan-name" type="text" value={form.planName} onChange={(e) => setForm({ ...form, planName: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Amount *</label>
-                  <input type="number" step="0.01" min="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required
+                  <label htmlFor="subl-start-date" className="block text-sm font-medium mb-1">Start Date *</label>
+                  <input id="subl-start-date" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Frequency *</label>
-                  <select value={form.billingFrequency} onChange={(e) => setForm({ ...form, billingFrequency: e.target.value })}
+                  <label htmlFor="subl-period-end" className="block text-sm font-medium mb-1">Period End</label>
+                  <input id="subl-period-end" type="date" value={form.currentPeriodEnd} onChange={(e) => setForm({ ...form, currentPeriodEnd: e.target.value })}
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="subl-amount" className="block text-sm font-medium mb-1">Amount *</label>
+                  <input id="subl-amount" type="number" step="0.01" min="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
+                </div>
+                <div>
+                  <label htmlFor="subl-frequency" className="block text-sm font-medium mb-1">Frequency *</label>
+                  <select id="subl-frequency" value={form.billingFrequency} onChange={(e) => setForm({ ...form, billingFrequency: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                     <option value="monthly">Monthly</option>
                     <option value="yearly">Yearly</option>
@@ -228,18 +227,17 @@ export default function SubscriptionsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <input type="checkbox" checked={form.autoRenew} onChange={(e) => setForm({ ...form, autoRenew: e.target.checked })}
+                <input id="subl-auto-renew" type="checkbox" checked={form.autoRenew} onChange={(e) => setForm({ ...form, autoRenew: e.target.checked })}
                   className="w-4 h-4" />
-                <label className="text-sm">Auto-renew enabled</label>
+                <label htmlFor="subl-auto-renew" className="text-sm">Auto-renew enabled</label>
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="flex-1 px-4 py-2 border border-border rounded-lg text-sm font-medium hover:bg-accent">Cancel</button>
                 <button type="submit" className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700">Create</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

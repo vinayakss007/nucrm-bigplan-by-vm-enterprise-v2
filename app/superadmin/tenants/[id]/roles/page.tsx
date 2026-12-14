@@ -10,12 +10,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import Link from 'next/link';
-import { ArrowLeft, Shield, Plus, Edit, Trash2, Save, Lock, ChevronDown, Check, Crown, X, Loader2 } from 'lucide-react';
+import { ArrowLeft, Shield, Plus, Edit, Trash2, Save, Lock, ChevronDown, Check, Crown, Loader2 } from 'lucide-react';
 import { PERMISSIONS, PERMISSION_CATEGORIES } from '@/lib/permissions/definitions';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const DANGER_COLORS: Record<string, string> = { safe: 'text-emerald-500', moderate: 'text-amber-500', danger: 'text-red-500' };
 
@@ -153,7 +154,7 @@ export default function TenantRolesPage() {
         <Link href="/superadmin/tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground inline-flex">
           <ArrowLeft className="w-4 h-4" />
         </Link>
-        <div className="admin-card p-8 text-center space-y-2">
+        <div className="admin-card p-6 sm:p-8 text-center space-y-2">
           <p className="font-semibold">No tenant with this id</p>
           <p className="text-sm text-muted-foreground">
             The organization this page was opened for does not exist, so there is nothing here to manage.
@@ -286,6 +287,7 @@ export default function TenantRolesPage() {
                   {!role.is_system && (
                     <button
                       onClick={() => deleteRole(role.id, role.name)}
+                      aria-label={`Delete role ${role.name}`}
                       className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -345,13 +347,12 @@ function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
   const isSystem = role?.is_system ?? false;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col animate-scale-in">
-        <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 gap-0">
+        <DialogHeader className="p-5 border-b shrink-0">
           <div>
-            <h2 className="font-semibold">{role ? `Edit: ${role.name}` : 'New Role'}</h2>
-            <p className="text-xs text-muted-foreground">{granted}/{PERMISSIONS.length} permissions</p>
+            <DialogTitle className="font-semibold">{role ? `Edit: ${role.name}` : 'New Role'}</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">{granted}/{PERMISSIONS.length} permissions</DialogDescription>
             {/* This form's write is a whole-map replace of one role's permissions
                 ([roleId]/route.ts:80 — `patch.permissions` overwrites the column) built from the
                 row it was opened on, so over a refused refresh the cost is said here, where the
@@ -364,17 +365,14 @@ function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
               </p>
             )}
           </div>
-          <button onClick={onClose} aria-label="Close role editor" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        </DialogHeader>
 
         <div className="flex-1 overflow-y-auto scrollbar-thin p-5 space-y-4">
           {!role && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Role Name</label>
-                <input
+                <label htmlFor="roles-role-name" className="block text-xs font-medium text-muted-foreground mb-1">Role Name</label>
+                <input id="roles-role-name"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
@@ -383,8 +381,8 @@ function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-                <input
+                <label htmlFor="roles-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+                <input id="roles-description"
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
@@ -485,7 +483,7 @@ function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
             {role ? 'Save Changes' : 'Create Role'}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

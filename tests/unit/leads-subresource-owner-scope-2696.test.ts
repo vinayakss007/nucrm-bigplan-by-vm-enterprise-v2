@@ -425,6 +425,18 @@ describe('the assignment trail and the contact\'s Leads tab narrow (#2696)', () 
     for (const read of leadReads()) expect(read.sql).not.toMatch(ownerClause('leads'));
   });
 
+  it('aggregates offer totals with a bound IN list, not a raw ANY array (#4548)', async () => {
+    const res = await call(contactLeadsRoute, 'GET', `/api/tenant/contacts/${CONTACT}/leads`, ctxWith(MANAGER), {
+      params: { id: CONTACT },
+    });
+    expect(res.status, await res.text()).toBe(200);
+    const offerRead = reads.find(r => r.sql.includes('"lead_offers"'));
+    expect(offerRead, `no lead_offers read rendered: ${JSON.stringify(reads.map(r => r.sql))}`).toBeTruthy();
+    expect(offerRead!.sql).toMatch(/"lead_offers"\."lead_id" in \(/i);
+    expect(offerRead!.sql).not.toMatch(/= any\(/i);
+    expect(offerRead!.params).toContain(LEAD);
+  });
+
   it('the tenant and tombstone predicates survive on every read', async () => {
     await call(contactLeadsRoute, 'GET', `/api/tenant/contacts/${CONTACT}/leads`, ctxWith(REP), {
       params: { id: CONTACT },

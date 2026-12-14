@@ -102,7 +102,7 @@ coexisting shapes and the `apiError()` helper (`lib/api-error.ts:37`).
   possible statement set.
 - **Reset on return**: every `app.*` GUC is cleared on connection checkout/return
   (`lib/db/pool.ts:241`, `RESET_TENANT_GUCS_SQL` at
-  `lib/db/request-connection.ts:103` → issued at `:251`) and PgBouncer
+  `lib/db/request-connection.ts:104` → issued at `:251`) and PgBouncer
   runs `server_reset_query='DISCARD ALL'` (`lib/db/rls.ts:10-17`). A leaked GUC
   across tenants is prevented at _three_ layers.
 

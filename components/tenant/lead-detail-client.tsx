@@ -14,7 +14,7 @@ import {
   ArrowLeft, Activity, FileText, MessageSquare, BarChart3, Award,
   Copy, ExternalLink, Plus
 } from 'lucide-react';
-import { cn, formatDate, formatCurrency } from '@/lib/utils';
+import { cn, formatDate, formatCurrency, apiFetch } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/sanitize';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const PIPELINE_CONFIG = {
   new: { label: 'New Lead', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: Star },
@@ -244,7 +245,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
       // #3408: kept raw deliberately — the 409 "already converted" body carries
       // contact_id, which the canonical helpers discard on a failed response.
       // It is pinned in scripts/client-fetch-ledger.json until that helper exists.
-      const res = await fetch(`/api/tenant/leads/${lead.id}/convert`, {
+      const res = await apiFetch(`/api/tenant/leads/${lead.id}/convert`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -726,8 +727,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               <div className="space-y-3 text-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div className="col-span-2">
-                    <label className="text-xs text-muted-foreground block mb-1">Budget</label>
-                    <input
+                    <label htmlFor="lead-budget" className="text-xs text-muted-foreground block mb-1">Budget</label>
+                    <input id="lead-budget"
                       type="number"
                       step="0.01"
                       min="0"
@@ -738,8 +739,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-muted-foreground block mb-1">Currency</label>
-                    <select
+                    <label htmlFor="lead-currency" className="text-xs text-muted-foreground block mb-1">Currency</label>
+                    <select id="lead-currency"
                       className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
                       value={bantDraft.budget_currency}
                       onChange={(e) => setBantDraft((p) => ({ ...p, budget_currency: e.target.value }))}
@@ -754,8 +755,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">Authority Level</label>
-                  <select
+                  <label htmlFor="lead-authority-level" className="text-xs text-muted-foreground block mb-1">Authority Level</label>
+                  <select id="lead-authority-level"
                     className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
                     value={bantDraft.authority_level}
                     onChange={(e) => setBantDraft((p) => ({ ...p, authority_level: e.target.value }))}
@@ -767,8 +768,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">Need / Requirements</label>
-                  <textarea
+                  <label htmlFor="lead-need-requirements" className="text-xs text-muted-foreground block mb-1">Need / Requirements</label>
+                  <textarea id="lead-need-requirements"
                     rows={3}
                     placeholder="What does this client want? What problem are they solving?"
                     className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
@@ -778,8 +779,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-xs text-muted-foreground block mb-1">Timeline</label>
-                    <input
+                    <label htmlFor="lead-timeline" className="text-xs text-muted-foreground block mb-1">Timeline</label>
+                    <input id="lead-timeline"
                       type="text"
                       placeholder="e.g. Q3, Next month, ASAP"
                       className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
@@ -788,8 +789,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-muted-foreground block mb-1">Target date</label>
-                    <input
+                    <label htmlFor="lead-target-date" className="text-xs text-muted-foreground block mb-1">Target date</label>
+                    <input id="lead-target-date"
                       type="date"
                       className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
                       value={bantDraft.timeline_target_date}
@@ -983,19 +984,18 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
 
       {/* Convert dialog */}
       {showConvert && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => !converting && setShowConvert(false)}
-        >
-          <div className="admin-card p-6 w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-semibold flex items-center gap-2 mb-4">
-              <Zap className="w-4 h-4" />
-              Convert lead to contact
-            </h3>
-            <p className="text-xs text-muted-foreground mb-4">
-              This will create a contact from this lead and mark the lead as converted.
-              BANT discovery fields will be carried over automatically.
-            </p>
+        <Dialog open={showConvert} onOpenChange={(open) => { if (!open && !converting) setShowConvert(false); }}>
+          <DialogContent className="admin-card max-w-md p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold flex items-center gap-2">
+                <Zap className="w-4 h-4" />
+                Convert lead to contact
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                This will create a contact from this lead and mark the lead as converted.
+                BANT discovery fields will be carried over automatically.
+              </DialogDescription>
+            </DialogHeader>
             <div className="space-y-4">
               <label className="flex items-center gap-3 cursor-pointer">
                 <input
@@ -1010,10 +1010,10 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               {convertDraft.create_deal && (
                 <div className="space-y-3 pl-7">
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                    <label htmlFor="lead-deal-title-optional" className="text-xs font-semibold text-muted-foreground block mb-1">
                       Deal title <span className="font-normal">(optional)</span>
                     </label>
-                    <input
+                    <input id="lead-deal-title-optional"
                       type="text"
                       className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
                       placeholder="e.g. ACME Corp — Q3 Proposal"
@@ -1023,10 +1023,10 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                    <label htmlFor="lead-deal-value-optional" className="text-xs font-semibold text-muted-foreground block mb-1">
                       Deal value <span className="font-normal">(optional)</span>
                     </label>
-                    <input
+                    <input id="lead-deal-value-optional"
                       type="number"
                       min="0"
                       step="0.01"
@@ -1039,8 +1039,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                   </div>
                   {(pipelinesData.length > 0 || pipelinesError) && (
                     <div>
-                      <label className="text-xs font-semibold text-muted-foreground block mb-1" role={pipelinesError ? 'alert' : undefined}>{pipelinesError ? 'Pipeline options could not be loaded — the default will be used.' : 'Pipeline'}</label>
-                      <select
+                      <label htmlFor="lead-pipelineserror-pipeline-options-could-not-be" className="text-xs font-semibold text-muted-foreground block mb-1" role={pipelinesError ? 'alert' : undefined}>{pipelinesError ? 'Pipeline options could not be loaded — the default will be used.' : 'Pipeline'}</label>
+                      <select id="lead-pipelineserror-pipeline-options-could-not-be"
                         className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm"
                         value={convertDraft.pipeline_id}
                         onChange={(e) => setConvertDraft((p) => ({ ...p, pipeline_id: e.target.value, stage_id: '' }))}
@@ -1056,8 +1056,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                     const stages = selectedPipeline?.stages ?? [];
                     return stages.length > 0 ? (
                       <div>
-                        <label className="text-xs font-semibold text-muted-foreground block mb-1">Stage</label>
-                        <select
+                        <label htmlFor="lead-stage" className="text-xs font-semibold text-muted-foreground block mb-1">Stage</label>
+                        <select id="lead-stage"
                           className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm"
                           value={convertDraft.stage_id}
                           onChange={(e) => setConvertDraft((p) => ({ ...p, stage_id: e.target.value }))}
@@ -1080,34 +1080,30 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                 </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Handoff dialog */}
       {showHandoff && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-          onClick={() => !handoffSaving && setShowHandoff(false)}
-        >
-          <div
-            className="admin-card p-6 w-full max-w-md mx-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-semibold flex items-center gap-2 mb-4">
-              <User className="w-4 h-4" />
-              Hand off lead
-            </h3>
-            <p className="text-xs text-muted-foreground mb-4">
-              Reassign this lead to another team member. The handoff is logged on the contact's
-              activity timeline so the next person sees the full history.
-            </p>
+        <Dialog open={showHandoff} onOpenChange={(open) => { if (!open && !handoffSaving) setShowHandoff(false); }}>
+          <DialogContent className="admin-card max-w-md p-6 gap-0">
+            <DialogHeader className="mb-4">
+              <DialogTitle className="font-semibold flex items-center gap-2">
+                <User className="w-4 h-4" />
+                Hand off lead
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Reassign this lead to another team member. The handoff is logged on the contact's
+                activity timeline so the next person sees the full history.
+              </DialogDescription>
+            </DialogHeader>
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                <label htmlFor="lead-hand-off-to" className="text-xs font-semibold text-muted-foreground block mb-1">
                   Hand off to
                 </label>
-                <select
+                <select id="lead-hand-off-to"
                   className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
                   value={handoffDraft.assigned_to}
                   onChange={(e) => setHandoffDraft((p) => ({ ...p, assigned_to: e.target.value }))}
@@ -1124,10 +1120,10 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                <label htmlFor="lead-reason-handoff-notes-optional-but-recommende" className="text-xs font-semibold text-muted-foreground block mb-1">
                   Reason / handoff notes <span className="font-normal">(optional, but recommended)</span>
                 </label>
-                <textarea
+                <textarea id="lead-reason-handoff-notes-optional-but-recommende"
                   className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
                   rows={3}
                   placeholder="e.g. Handing over for the demo on Tuesday — they're keen on the Pro tier."
@@ -1154,8 +1150,8 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                 </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
       {/* Edit lead dialog */}
       <Dialog open={showEdit} onOpenChange={(open) => { if (!editSaving) setShowEdit(open); }}>

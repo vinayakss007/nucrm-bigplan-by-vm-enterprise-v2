@@ -42,6 +42,10 @@ export class RealtimeSDK {
           'Authorization': `Bearer ${this.apiKey}`,
           'Content-Type': 'application/json',
         },
+        // Bounded: connect() awaits this before opening EventSource, so a
+        // hung ticket endpoint would hang connection setup forever. The
+        // catch below already falls back to the API key.
+        signal: AbortSignal.timeout(10_000),
       });
       if (res.ok) {
         const data = await res.json() as { ticket: string };

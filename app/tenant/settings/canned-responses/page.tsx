@@ -130,23 +130,23 @@ export default function CannedResponsesPage() {
           <form onSubmit={submit} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
-                <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} className={inp}>
+                <label htmlFor="cr-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
+                <select id="cr-category" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} className={inp}>
                   {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Shortcut (optional)</label>
-                <input value={form.shortcut} onChange={e => setForm(f => ({ ...f, shortcut: e.target.value }))} className={inp} placeholder="/thanks" />
+                <label htmlFor="cr-shortcut-optional" className="block text-xs font-medium text-muted-foreground mb-1">Shortcut (optional)</label>
+                <input id="cr-shortcut-optional" value={form.shortcut} onChange={e => setForm(f => ({ ...f, shortcut: e.target.value }))} className={inp} placeholder="/thanks" />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
-              <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required className={inp} placeholder="Thank you reply" />
+              <label htmlFor="cr-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
+              <input id="cr-title" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required className={inp} placeholder="Thank you reply" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Content *</label>
-              <textarea value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} required rows={4} className={inp} placeholder="Hi {{name}}, thank you for contacting us..." />
+              <label htmlFor="cr-content" className="block text-xs font-medium text-muted-foreground mb-1">Content *</label>
+              <textarea id="cr-content" value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} required rows={4} className={inp} placeholder="Hi {{name}}, thank you for contacting us..." />
             </div>
             <div className="flex gap-2 justify-end">
               <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>

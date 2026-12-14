@@ -9,6 +9,7 @@ import { eq, and, gt, isNull } from 'drizzle-orm';
 import { getPortalSession } from '@/lib/portal-session';
 import type { RlsTransaction } from '@/lib/db/rls';
 import { withPortalLookupContext } from '@/lib/db/portal-lookup-context';
+import { hashTokenCredential } from '@/lib/auth/token-hash';
 
 export interface PortalIdentity {
   email: string;
@@ -72,12 +73,13 @@ async function portalExplicitlyDisabled(tenantId: string): Promise<boolean> {
 export async function resolvePortalIdentity(request: NextRequest): Promise<PortalIdentity | null> {
   const token = request.headers.get('x-portal-token');
   if (token) {
-    const portalClient = await withPortalLookupContext({ accessToken: token }, async (tx) => {
+    const tokenHash = hashTokenCredential(token); // #4498: column + 0122 GUC both carry the digest
+    const portalClient = await withPortalLookupContext({ accessToken: tokenHash }, async (tx) => {
       const [row] = await tx
         .select({ email: portalClients.email, tenantId: portalClients.tenantId })
         .from(portalClients)
         .where(and(
-          eq(portalClients.accessToken, token),
+          eq(portalClients.accessToken, tokenHash),
           eq(portalClients.isActive, true),
           gt(portalClients.expiresAt, new Date()),
         ))

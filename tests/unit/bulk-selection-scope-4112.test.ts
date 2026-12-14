@@ -5,16 +5,23 @@ import { join } from 'node:path';
 const read = (...parts: string[]) => readFileSync(join(process.cwd(), ...parts), 'utf8');
 
 describe('#4112: bulk selections belong to the view they were made in', () => {
-  it('tasks clears selection on filter change and derives select-all from membership', () => {
-    const src = read('components', 'tenant', 'tasks-client.tsx');
-    expect(src).toMatch(/setFilter\(t\.id as [^)]+\); setSelected\(new Set\(\)\)/);
-    expect(src).toMatch(/checked=\{filtered\.length > 0 && filtered\.every\(t => selected\.has\(t\.id\)\)\}/);
+  // #4491: tasks-client/leads-client were deleted as unimported. The live
+  // tasks surface is tasks-data-table.tsx on the shared ui/data-table,
+  // whose selection is derived from the FILTERED row model every render —
+  // selection belonging to the view is structural there, not an effect.
+  it('tasks derives selection from the filtered row model (shared data-table)', () => {
+    const src = read('components', 'ui', 'data-table.tsx');
+    expect(src).toMatch(/getFilteredSelectedRowModel\(\)/);
+    expect(src).toMatch(/getIsAllPageRowsSelected\(\)/);
   });
 
-  it('leads clears selection when status or search changes and derives select-all from membership', () => {
-    const src = read('components', 'tenant', 'leads-client.tsx');
-    expect(src).toMatch(/useEffect\(\(\) => \{ setSelectedLeads\(new Set\(\)\); \}, \[activeStatus, search\]\)/);
-    expect(src).toMatch(/checked=\{leads\.length > 0 && leads\.every\(l => selectedLeads\.has\(l\.id\)\)\}/);
+  // Live leads (leads-client-new): every successful load clears the
+  // selection (load() re-runs on status/search change), and select-all is
+  // derived from membership of the current page.
+  it('leads clears selection on load and derives select-all from membership', () => {
+    const src = read('components', 'tenant', 'leads-client-new.tsx');
+    expect(src).toMatch(/setLeads\(Array\.isArray\(result\.data\.data\)[\s\S]{0,300}?setSelectedLeads\(new Set\(\)\)/);
+    expect(src).toMatch(/checked=\{selectedLeads\.size===leads\.length&&leads\.length>0\}/);
   });
 
   it('tickets clears selection on pagination as well as filter/search', () => {

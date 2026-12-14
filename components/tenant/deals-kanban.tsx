@@ -290,8 +290,8 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
           <h3 className="font-semibold">New Deal</h3>
           <form onSubmit={addDeal} className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
-              <input
+              <label htmlFor="dkb-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
+              <input id="dkb-title"
                 value={form.title}
                 onChange={(e) => setForm(f => ({ ...f, title: e.target.value }))}
                 required
@@ -300,8 +300,8 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Amount *</label>
-              <input
+              <label htmlFor="dkb-amount" className="block text-xs font-medium text-muted-foreground mb-1">Amount *</label>
+              <input id="dkb-amount"
                 type="number"
                 value={form.amount}
                 onChange={(e) => setForm(f => ({ ...f, amount: e.target.value }))}
@@ -311,8 +311,8 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Stage</label>
-              <select
+              <label htmlFor="dkb-stage" className="block text-xs font-medium text-muted-foreground mb-1">Stage</label>
+              <select id="dkb-stage"
                 value={form.stage}
                 onChange={(e) => setForm(f => ({ ...f, stage: e.target.value }))}
                 className={inp}
@@ -321,8 +321,8 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Close Date</label>
-              <input
+              <label htmlFor="dkb-close-date" className="block text-xs font-medium text-muted-foreground mb-1">Close Date</label>
+              <input id="dkb-close-date"
                 type="date"
                 value={form.close_date}
                 onChange={(e) => setForm(f => ({ ...f, close_date: e.target.value }))}
@@ -330,9 +330,9 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Contact</label>
+              <label htmlFor="dkb-contact" className="block text-xs font-medium text-muted-foreground mb-1">Contact</label>
               <div className="flex items-center gap-1">
-                <select
+                <select id="dkb-contact"
                   value={form.contact_id}
                   onChange={(e) => setForm(f => ({ ...f, contact_id: e.target.value }))}
                   className={inp + " flex-1"}
@@ -351,9 +351,9 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Company</label>
+              <label htmlFor="dkb-company" className="block text-xs font-medium text-muted-foreground mb-1">Company</label>
               <div className="flex items-center gap-1">
-                <select
+                <select id="dkb-company"
                   value={form.company_id}
                   onChange={(e) => setForm(f => ({ ...f, company_id: e.target.value }))}
                   className={inp + " flex-1"}
@@ -372,8 +372,8 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Assigned To</label>
-              <select
+              <label htmlFor="dkb-assigned-to" className="block text-xs font-medium text-muted-foreground mb-1">Assigned To</label>
+              <select id="dkb-assigned-to"
                 value={form.assigned_to}
                 onChange={(e) => setForm(f => ({ ...f, assigned_to: e.target.value }))}
                 className={inp}
@@ -385,8 +385,8 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
               </select>
             </div>
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-              <textarea
+              <label htmlFor="dkb-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+              <textarea id="dkb-description"
                 value={form.description}
                 onChange={(e) => setForm(f => ({ ...f, description: e.target.value }))}
                 className={inp}
@@ -446,7 +446,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-medium text-sm truncate">{deal.title}</h4>
+                        <button type="button" aria-label={`View deal ${deal.title}`} onClick={(e) => { e.stopPropagation(); router.push(`/tenant/deals/${deal.id}`); }} className="block w-full font-medium text-sm truncate text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">{deal.title}</button>
                         <p className="text-sm font-semibold text-violet-600 dark:text-violet-400 mt-1">
                           {formatCurrency(Number(deal.amount || 0))}
                         </p>
@@ -456,13 +456,13 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                         <button
                           onClick={(e) => { e.stopPropagation(); setShowMobileStagePicker({ dealId: deal.id, dealTitle: deal.title }); }}
                           className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent md:hidden"
-                          aria-label="Change stage"
+                          aria-label={`Change stage for ${deal.title}`}
                         >
                           <MoreHorizontal className="w-4 h-4" />
                         </button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="min-h-11 min-w-11 p-0 md:block hidden">
+                            <Button variant="ghost" aria-label={`Deal actions for ${deal.title}`} className="min-h-11 min-w-11 p-0 md:block hidden">
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -550,7 +550,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
-                        <h4 className="font-medium text-sm truncate">{deal.title}</h4>
+                        <button type="button" aria-label={`View deal ${deal.title}`} onClick={(e) => { e.stopPropagation(); router.push(`/tenant/deals/${deal.id}`); }} className="block w-full font-medium text-sm truncate text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">{deal.title}</button>
                         <p className="text-sm font-semibold text-violet-600 dark:text-violet-400 mt-1">
                           {formatCurrency(Number(deal.amount || 0))}
                         </p>
@@ -559,7 +559,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                         <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-6 w-6 p-0">
+                            <Button variant="ghost" aria-label={`Deal actions for ${deal.title}`} className="h-6 w-6 p-0">
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>

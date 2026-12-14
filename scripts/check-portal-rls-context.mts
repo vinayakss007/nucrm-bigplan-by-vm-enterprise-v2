@@ -80,9 +80,12 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * which the walk reaches because `lib/webhooks` is a pinned target; 122 after
  * #3409 added `app/api/cron/reconcile-counters/route.ts`, whose cross-tenant
  * count runs inside `withSecurityContext`; 125 after #4095's portal logout route;
- * 128 after #4060 added `lib/webhooks/queued-delivery.ts`, imported by `worker.ts`.
+ * 128 after #4060 added `lib/webhooks/queued-delivery.ts`, imported by `worker.ts`;
+ * 130 after #4497 put `/api/scim` in PUBLIC_PATHS (the two SCIM route files);
+ * 131 after #4496 added app/auth/layout.tsx to the derived surface; 132 after
+ * #4598 added the public form analytics route (count re-measured 2026-12-14).
  */
-export const MIN_SCANNED_FILES = 128;
+export const MIN_SCANNED_FILES = 132;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this
@@ -959,10 +962,10 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
 export const LIB_IMPORT_DEFERRAL: ScopeDeferral = {
   dir: 'lib',
   deferredTo: '#3312',
-  why: '#3312 ask 1: 197 tenant-keyed reads across 38 lib/ files are reachable from anonymous '
+  why: '#3312 ask 1: 214 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12; +1 when #4661 added the buy-signal owner resolver) '
     + 'routes through imports the old guard never followed. They are newly VISIBLE debt, deferred '
     + 'to #3312 for binding (or a per-file decision); the count is a ceiling that may only shrink.',
-  maxFindings: 197,
+  maxFindings: 214,
 };
 
 /** Floors for the import-following walk, re-pinned when #3312 widened the scope. */

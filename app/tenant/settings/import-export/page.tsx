@@ -8,7 +8,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Upload, Download, Loader2, AlertTriangle, CheckCircle, X, Database, FileSpreadsheet, ArrowRight, Eye } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, apiFetch } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 
@@ -222,7 +222,7 @@ function ImportExportInner() {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/tenant/export?entity=${entityType}`);
+      const res = await apiFetch(`/api/tenant/export?entity=${entityType}`);
       if (!res.ok) throw new Error('Export failed');
       return res.blob();
     },
@@ -319,15 +319,15 @@ function ImportExportInner() {
           {step === 'upload' && (
             <div className="rounded-xl border border-border bg-card p-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">Entity Type</label>
-                <select value={entityType} onChange={e => { setEntityType(e.target.value); }} className={inp}>
+                <label htmlFor="import-export-entity-type" className="block text-xs font-semibold text-muted-foreground mb-1">Entity Type</label>
+                <select id="import-export-entity-type" value={entityType} onChange={e => { setEntityType(e.target.value); }} className={inp}>
                   {ENTITY_TYPES.map(e => <option key={e.key} value={e.key}>{e.label}</option>)}
                 </select>
               </div>
 
               <div
                 className={cn(
-                  'border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer',
+                  'border-2 border-dashed rounded-xl p-6 sm:p-8 text-center transition-colors cursor-pointer',
                   dragOver ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/20' : 'border-border hover:border-muted-foreground/30'
                 )}
                 onDrop={handleDrop}
@@ -471,8 +471,8 @@ function ImportExportInner() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Entity Type</label>
-            <select value={entityType} onChange={e => setEntityType(e.target.value)} className={inp}>
+            <label htmlFor="import-export-entity-type-2" className="block text-xs font-semibold text-muted-foreground mb-1">Entity Type</label>
+            <select id="import-export-entity-type-2" value={entityType} onChange={e => setEntityType(e.target.value)} className={inp}>
               {ENTITY_TYPES.map(e => <option key={e.key} value={e.key}>{e.label}</option>)}
             </select>
           </div>

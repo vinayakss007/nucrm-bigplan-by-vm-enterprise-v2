@@ -48,6 +48,10 @@ export const WORKFLOW_TRIGGER_EVENTS: readonly WorkflowTriggerEvent[] = [
   { entity: 'task', event: 'created', label: 'Task Created' },
   { entity: 'task', event: 'completed', label: 'Task Completed' },
   { entity: 'form', event: 'submitted', label: 'Form Submitted' },
+  { entity: 'lead', event: 'created', label: 'Lead Created' },
+  { entity: 'ticket', event: 'created', label: 'Ticket Created' },
+  { entity: 'meeting', event: 'created', label: 'Meeting Created' },
+  { entity: 'invoice', event: 'paid', label: 'Invoice Paid' },
 ];
 
 export const DEFAULT_TRIGGER_EVENT = 'contact.created';

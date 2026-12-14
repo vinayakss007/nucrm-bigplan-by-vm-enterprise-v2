@@ -62,7 +62,7 @@ export function ErrorFallback({
     <div
       className={
         fullScreen
-          ? 'min-h-screen flex items-center justify-center p-4'
+          ? 'min-h-dvh flex items-center justify-center p-4'
           : 'flex items-center justify-center h-64 p-8'
       }
       role="alert"

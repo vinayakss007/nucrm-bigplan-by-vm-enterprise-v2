@@ -52,7 +52,7 @@ describe('Cache Module - Set Error Path', () => {
     expect(mockRedis.setex).toHaveBeenCalledWith('nucrm:test-error-key', 60, JSON.stringify({ foo: 'bar' }));
 
     // Assert error was logged
-    expect(console.error).toHaveBeenCalledWith('[Cache] Set error:', expect.any(Error));
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('"msg":"[Cache] Set error:"')) // #4511 structured logger JSON line;
 
     // Assert circuit breaker recorded the failure
     const state = _getCircuitState();

@@ -19,6 +19,7 @@ import toast from 'react-hot-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import type { ProviderDefinition, IntegrationInstance } from '@/lib/integrations/types';
 import { customApiProvider } from '@/lib/integrations/providers/custom';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const ICON_MAP: Record<string, LucideIcon> = {
   Mail, MessageSquare, Brain, Database, Cloud, Plug,
@@ -294,38 +295,36 @@ function AddIntegrationModal({ provider, onClose, onInstalled }: { provider: Pro
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg animate-scale-in">
-        <div className="flex items-center justify-between p-5 border-b border-border">
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-lg p-0 gap-0">
+        <DialogHeader className="p-5 border-b">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-violet-50 dark:bg-violet-950/20 flex items-center justify-center">
               <Plug className="w-4 h-4 text-violet-600" />
             </div>
             <div>
-              <h2 className="font-semibold">Connect {provider.name}</h2>
-              <p className="text-xs text-muted-foreground">{provider.description}</p>
+              <DialogTitle className="font-semibold">Connect {provider.name}</DialogTitle>
+              <DialogDescription>{provider.description}</DialogDescription>
             </div>
           </div>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
-        </div>
+        </DialogHeader>
         <form onSubmit={install} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Integration Name</label>
-            <input required value={label} onChange={e => setLabel(e.target.value)} className={inp} placeholder="My integration" />
+            <label htmlFor="integrations-integration-name" className="block text-xs font-medium text-muted-foreground mb-1">Integration Name</label>
+            <input id="integrations-integration-name" required value={label} onChange={e => setLabel(e.target.value)} className={inp} placeholder="My integration" />
           </div>
           {provider.configFields.map(field => (
             <div key={field.key}>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
+              <label htmlFor={`integrations-cfg-${field.key}`} className="block text-xs font-medium text-muted-foreground mb-1">
                 {field.label} {field.required && '*'}
               </label>
               {field.type === 'select' ? (
-                <select value={config[field.key] || ''} onChange={e => setConfig(p => ({ ...p, [field.key]: e.target.value }))} className={inp} required={field.required}>
+                <select id={`integrations-cfg-${field.key}`} value={config[field.key] || ''} onChange={e => setConfig(p => ({ ...p, [field.key]: e.target.value }))} className={inp} required={field.required}>
                   <option value="">Select...</option>
                   {field.options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               ) : (
-                <input required={field.required} value={config[field.key] || ''}
+                <input id={`integrations-cfg-${field.key}`} required={field.required} value={config[field.key] || ''}
                   onChange={e => setConfig(p => ({ ...p, [field.key]: e.target.value }))}
                   className={inp} placeholder={field.placeholder}
                   type={field.secret ? 'password' : 'text'}
@@ -341,7 +340,7 @@ function AddIntegrationModal({ provider, onClose, onInstalled }: { provider: Pro
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

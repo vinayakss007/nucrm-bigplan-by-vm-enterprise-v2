@@ -281,6 +281,7 @@ export { pgSslConfig };
  * - Automatically injects TLS policy from `lib/db/ssl-config.ts` unless explicitly configured
  * - Sets TCP keepalive defaults (10s initial delay)
  * - Sets allowExitOnIdle: true
+ * - Bounds checkout wait by default (see below)
  * - Attaches basic error logger to prevent uncaught exceptions on idle socket disconnect
  */
 export function createPgPool(options: PoolConfig = {}): Pool {
@@ -288,6 +289,15 @@ export function createPgPool(options: PoolConfig = {}): Pool {
     allowExitOnIdle: true,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
+    // Bounded checkout by default: pg's own connectionTimeoutMillis default
+    // is 0 — wait forever — so a factory pool pointed at an unreachable host
+    // (a wrong scratch URL in backup-verify, a down replica) hangs its
+    // caller instead of failing. Same env + default as the main pool (#2122).
+    // statement_timeout deliberately has NO factory default: backup/restore
+    // pools legitimately run long statements, so bounded-query callers set
+    // it themselves (the read replica does).
+    connectionTimeoutMillis: parseIntEnv(process.env['DATABASE_CONNECTION_TIMEOUT_MS'], 5_000),
+    idleTimeoutMillis: 60_000,
     ...options,
     ssl: options.ssl !== undefined ? options.ssl : pgSslConfig(),
   };

@@ -64,6 +64,7 @@ import { AsyncLocalStorage } from 'async_hooks';
 import { Client, type PoolClient } from 'pg';
 import { getPool } from './pool';
 import { trackClient, releaseClient } from './leak-detector';
+import { getTenantCarrier } from './tenant-carrier';
 
 interface PinnedConnectionStore {
   client: PoolClient;
@@ -218,6 +219,14 @@ export interface PinnedConnectionOptions {
    * Prevents connection exhaustion on unauthenticated / early-rejection requests.
    */
   lazy?: boolean;
+  /**
+   * When true (#4055), acquire a FRESH client even inside an existing pinned
+   * scope (the ALS store is shadowed for this scope only, then restored).
+   * For detached dispatch work that must not serialize on — or drain at —
+   * the request's pinned connection. Default false keeps the one-connection
+   * -per-request reuse above.
+   */
+  force?: boolean;
 }
 
 export async function withPinnedConnection<T>(
@@ -228,7 +237,7 @@ export async function withPinnedConnection<T>(
   // it rather than acquiring a second connection — keeps the "one connection
   // per request" guarantee.
   const existing = getPinnedClient();
-  if (existing) {
+  if (existing && !options?.force) {
     return fn();
   }
 
@@ -325,4 +334,95 @@ export async function withPinnedConnection<T>(
     rawClient.release();
     releaseClient(leakId);
   }
+}
+
+/**
+ * Parallel-read escape hatch (#4055).
+ *
+ * The pin above serializes every query on one client (serializeClientQueries),
+ * so `Promise.all([db.select… ×10])` runs one round trip at a time. That is
+ * load-bearing for writes — the tenant GUC lives on that one connection — so
+ * the pin stays. For READ-ONLY fan-outs this runs thunks across a few
+ * short-lived clients instead, each carrying the same tenant identity
+ * snapshot from the pinned client (carrier first, then the session GUCs), so
+ * RLS admits exactly what the pinned client admits. Tasks MUST be read-only
+ * (no writes); a task's nested withPinnedConnection reuses its worker
+ * client, so even a read transaction via withTenantDb stays correct there,
+ * as it was on the pinned client. Outside a pinned scope the pool-bound db
+ * already runs
+ * queries in parallel, so this degrades to a plain Promise.all with no
+ * extra checkouts. Thunks (not promises) so each query starts inside its
+ * worker's scope, where the db proxy resolves to the worker client.
+ */
+export interface ParallelReadsOptions {
+  /** Worker clients to run concurrently. Default 4, capped at task count. */
+  concurrency?: number;
+}
+
+const SNAPSHOT_GUCS_SQL =
+  "SELECT current_setting('app.current_tenant', true) AS current_tenant, " +
+  "current_setting('app.current_user', true) AS current_user, " +
+  "current_setting('app.is_super_admin', true) AS is_super_admin";
+
+export async function runParallelReads<T extends readonly unknown[]>(
+  tasks: { [K in keyof T]: () => Promise<T[K]> },
+  options?: ParallelReadsOptions,
+): Promise<T> {
+  const fns = tasks as unknown as ReadonlyArray<() => Promise<unknown>>;
+  if (fns.length === 0) return [] as unknown as T;
+  const pinned = getPinnedClient();
+  if (!pinned) return Promise.all(fns.map((t) => t())) as unknown as Promise<T>;
+
+  const carrier = getTenantCarrier();
+  let tenantId = carrier?.tenantId ?? '';
+  let userId = carrier?.userId ?? '';
+  let isSuperAdmin = 'false';
+  try {
+    const res = await pinned.query(SNAPSHOT_GUCS_SQL);
+    const row = (res.rows as Array<Record<string, string>> | undefined)?.[0];
+    if (row) {
+      tenantId ||= row['current_tenant'] ?? '';
+      userId ||= row['current_user'] ?? '';
+      isSuperAdmin = row['is_super_admin'] || 'false';
+    }
+  } catch {
+    // Carrier-only snapshot (or empty fail-closed GUCs) still steps below.
+  }
+
+  const workers = Math.max(1, Math.min(options?.concurrency ?? 4, fns.length));
+  const results: unknown[] = new Array(fns.length);
+  let next = 0;
+  let failed = false;
+
+  const worker = async (): Promise<void> => {
+    const raw = await getPool().connect();
+    const leakId = trackClient(new Error('parallel-read client acquired (#4055)'));
+    try {
+      await raw.query(
+        "SELECT set_config('app.current_tenant', $1, false), set_config('app.current_user', $2, false), set_config('app.is_super_admin', $3, false)",
+        [tenantId, userId, isSuperAdmin],
+      );
+      const client = serializeClientQueries(raw);
+      await pinnedConnectionStorage.run({ client }, async () => {
+        while (!failed) {
+          const i = next++;
+          if (i >= fns.length) return;
+          try {
+            results[i] = await fns[i]!();
+          } catch (err) {
+            failed = true;
+            throw err;
+          }
+        }
+      });
+    } finally {
+      try { await drainClientQueries(raw); } catch { /* best-effort drain */ }
+      try { await raw.query(RESET_TENANT_GUCS_SQL); } catch { /* pool release re-resets */ }
+      raw.release();
+      releaseClient(leakId);
+    }
+  };
+
+  await Promise.all(Array.from({ length: workers }, () => worker()));
+  return results as unknown as T;
 }

@@ -7,6 +7,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { DashboardDataState } from '@/types/dashboard';
 import { fetchWidgetData, onTabVisible } from '@/hooks/widget-fetch-coordinator';
+import { clientLogWarn } from '@/lib/client-logger';
 
 interface UseWidgetDataOptions {
   ttl?: number
@@ -82,7 +83,7 @@ export function useWidgetData<T = unknown>(
           showedCache = true
         }
       }
-    } catch { /* Fallback to default on corrupted storage data */ }
+    } catch (e) { clientLogWarn('use-widget-data:cache-read', 'cached widget payload unreadable', e); }
 
     if (abort.signal.aborted) return
 
@@ -104,7 +105,7 @@ export function useWidgetData<T = unknown>(
         sessionStorage.setItem(cacheKey, JSON.stringify({
           data: payload, timestamp: readAt,
         }))
-      } catch { /* Fallback to default on corrupted storage data */ }
+      } catch (e) { clientLogWarn('use-widget-data:cache-write', 'widget cache write failed', e); }
 
       if (!abort.signal.aborted) {
         setState({

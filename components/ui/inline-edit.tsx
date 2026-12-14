@@ -12,9 +12,11 @@ interface Props {
   type?: 'text' | 'select';
   options?: { value: string; label: string }[];
   className?: string;
+  /** Field name for the read-mode accessible name, e.g. "email" (#4393). */
+  label?: string;
 }
 
-export function InlineEdit({ value, onSave, type = 'text', options, className = '' }: Props) {
+export function InlineEdit({ value, onSave, type = 'text', options, className = '', label }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [error, setError] = useState<string | null>(null);
@@ -46,10 +48,19 @@ export function InlineEdit({ value, onSave, type = 'text', options, className = 
     setEditing(false);
   };
 
+  // #4393: read mode was a mouse-only span onClick, so the contacts-table
+  // email/phone cells were unreachable (and unannounced) by keyboard. It is
+  // now a focusable button (Enter/Space per the #4481/#4483 precedent) with
+  // a visible focus ring and a name that says what editing will change.
+  const startEditing = () => { setDraft(value); setEditing(true); };
+
   if (!editing) {
     return (
-      <span onClick={() => { setDraft(value); setEditing(true); }}
-        className={`cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors ${className}`}>
+      <span role="button" tabIndex={0}
+        aria-label={`Edit ${label ?? 'value'}: ${value || 'empty'}`}
+        onClick={startEditing}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startEditing(); } }}
+        className={`cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${className}`}>
         {value || <span className="text-muted-foreground/40 italic">Empty</span>}
       </span>
     );

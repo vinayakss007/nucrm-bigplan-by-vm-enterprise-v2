@@ -318,6 +318,9 @@ describe('verify-email route names the verification hash on both halves', () => 
 describe('oauth token route names the authorization code', () => {
   const CODE = 'auth-code-value';
   const RT = 'refresh-token-value';
+  // #4498: columns and GUCs carry digests now, never the raw presented value.
+  const CODE_HASH = createHash('sha256').update(CODE).digest('hex');
+  const RT_HASH = createHash('sha256').update(RT).digest('hex');
 
   function tokenPost(fields: Record<string, string>) {
     return new Request('http://localhost/api/auth/oauth/token', {
@@ -335,9 +338,9 @@ describe('oauth token route names the authorization code', () => {
     expect(res.status).toBe(200);
 
     const lookups = contexts().filter((c) => c.helper === 'withAuthLookupContext');
-    expect(lookups[0]!.credential).toBe(CODE);
+    expect(lookups[0]!.credential).toBe(CODE_HASH);
     const claim = contexts().find((c) => c.helper === 'setTokenIssueContext');
-    expect(claim).toMatchObject({ credential: CODE });
+    expect(claim).toMatchObject({ credential: CODE_HASH });
     expect(claim!.retireUser).toBeUndefined();
   });
 
@@ -368,7 +371,7 @@ describe('oauth token route names the authorization code', () => {
     expect((await POST(tokenPost({ grant_type: 'refresh_token', refresh_token: RT }))).status).toBe(200);
 
     const claim = contexts().find((c) => c.helper === 'setTokenIssueContext');
-    expect(claim, 'the rotation DELETE had no token_issue context at all before #3225').toMatchObject({ credential: RT });
+    expect(claim, 'the rotation DELETE had no token_issue context at all before #3225').toMatchObject({ credential: RT_HASH });
     expect(claim!.retireUser).toBeUndefined();
   });
 });
@@ -376,8 +379,8 @@ describe('oauth token route names the authorization code', () => {
 // #3231: `/revoke` is the sibling endpoint, and until this issue it set neither
 // privilege — the client read answered zero rows (401 on a correct secret) and the
 // deletes were silent zero-row writes. The two contexts below are what the route now
-// has to open, in that order, and the credential has to be the string the caller
-// presented rather than anything the route derived from it.
+// has to open, in that order, and the credential is the SHA-256 digest of the
+// presented token (#4498 — columns hold digests; the raw string is never bound).
 describe('oauth revoke route names the client and the token it is retiring', () => {
   const ACCESS = 'access-token-value';
   const REFRESH = 'refresh-token-value';
@@ -416,14 +419,14 @@ describe('oauth revoke route names the client and the token it is retiring', () 
 
     const issue = contexts().filter((c) => c.helper === 'withTokenIssueContext');
     expect(issue).toHaveLength(1);
-    expect(issue[0]!.credential).toBe(value);
+    expect(issue[0]!.credential).toBe(createHash('sha256').update(value).digest('hex')); // #4498 digest
     // A revocation is one row, not a user's whole grant history: the wider by-user
     // slot stays closed here, as it does for the token endpoint's rotation.
     expect(issue[0]!.retireUser).toBeUndefined();
 
     const deletes = opsFor('oauth_tokens', 'delete');
     expect(deletes).toHaveLength(1);
-    expect(deletes[0]!.params).toContain(value);
+    expect(deletes[0]!.params).toContain(createHash('sha256').update(value).digest('hex')); // #4498 digest
   });
 
   it('with no hint, one context covers both deletes and each binds the same presented value', async () => {
@@ -437,7 +440,7 @@ describe('oauth revoke route names the client and the token it is retiring', () 
     expect(contexts().filter((c) => c.helper === 'withTokenIssueContext')).toHaveLength(1);
     const deletes = opsFor('oauth_tokens', 'delete');
     expect(deletes, 'both halves of the no-hint branch ran').toHaveLength(2);
-    for (const d of deletes) expect(d.params).toContain(ACCESS);
+    for (const d of deletes) expect(d.params).toContain(createHash('sha256').update(ACCESS).digest('hex')); // #4498 digest
     expect(new Set(deletes.map((d) => d.sql))).toHaveLength(2);
   });
 

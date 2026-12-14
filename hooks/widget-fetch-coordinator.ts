@@ -39,7 +39,7 @@ const inflight = new Map<string, Promise<WidgetFetchResult>>();
 
 async function fetchDirect(item: Waiter): Promise<void> {
   try {
-    const res = await fetch(item.path, { credentials: 'include' });
+    const res = await fetch(item.path, { credentials: 'include', signal: AbortSignal.timeout(30_000) });
     if (!res.ok) {
       const body = await res.text();
       throw new Error(`HTTP ${res.status}: ${body}`);
@@ -66,7 +66,7 @@ async function flush(): Promise<void> {
   try {
     const res = await fetch(
       `${BATCH_ENDPOINT}?paths=${encodeURIComponent(uniquePaths.join(','))}`,
-      { credentials: 'include' },
+      { credentials: 'include', signal: AbortSignal.timeout(30_000) },
     );
     if (!res.ok) throw new Error(`batch HTTP ${res.status}`);
     const json = await res.json() as {
