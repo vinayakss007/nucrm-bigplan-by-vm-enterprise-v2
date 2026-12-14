@@ -221,8 +221,20 @@ async function callOpenAILike(
       { status: res.status });
   }
   const data = await res.json();
+  const choice = data.choices?.[0];
+  const text = choice?.message?.content ?? '';
+  // #4702: a reasoning model can spend the whole budget before emitting any
+  // content (content null, finish_reason 'length'). Returning '' reported that
+  // as success, and callers stored/displayed an empty answer as if the model
+  // had answered. Fail instead, so the chain can try the next provider and the
+  // caller reaches its explicit error/fallback path.
+  if (!text && choice?.finish_reason === 'length') {
+    throw new GatewayError('all_providers_failed',
+      'response hit max_tokens before emitting content (reasoning budget exhausted)',
+      { status: 502 });
+  }
   return {
-    text: data.choices?.[0]?.message?.content ?? '',
+    text,
     tokensIn: data.usage?.prompt_tokens ?? 0,
     tokensOut: data.usage?.completion_tokens ?? 0,
     model: data.model ?? model,
