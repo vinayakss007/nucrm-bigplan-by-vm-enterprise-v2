@@ -420,19 +420,19 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
       {/* Basic Info */}
       <div className="space-y-4">
         <h3 className="font-semibold text-sm">Basic Info</h3>
-        <div><label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-          <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required className={inp} placeholder="My Custom API" /></div>
-        <div><label className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
-          <input value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className={inp} placeholder="What does this plugin do?" /></div>
-        <div><label className="block text-xs font-medium text-muted-foreground mb-1">Base URL *</label>
-          <input value={form.baseUrl} onChange={(e) => setForm((f) => ({ ...f, baseUrl: e.target.value }))} required className={inp} placeholder="https://api.example.com/v1" /></div>
+        <div><label htmlFor="plug-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+          <input id="plug-name" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} required className={inp} placeholder="My Custom API" /></div>
+        <div><label htmlFor="plug-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label>
+          <input id="plug-description" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className={inp} placeholder="What does this plugin do?" /></div>
+        <div><label htmlFor="plug-base-url" className="block text-xs font-medium text-muted-foreground mb-1">Base URL *</label>
+          <input id="plug-base-url" value={form.baseUrl} onChange={(e) => setForm((f) => ({ ...f, baseUrl: e.target.value }))} required className={inp} placeholder="https://api.example.com/v1" /></div>
       </div>
 
       {/* Authentication */}
       <div className="space-y-4">
         <h3 className="font-semibold text-sm">Authentication</h3>
-        <div><label className="block text-xs font-medium text-muted-foreground mb-1">Auth Type</label>
-          <select value={form.authType} onChange={(e) => setForm((f) => ({ ...f, authType: e.target.value as AuthType, authConfig: {} }))} className={inp}>
+        <div><label htmlFor="plug-auth-type" className="block text-xs font-medium text-muted-foreground mb-1">Auth Type</label>
+          <select id="plug-auth-type" value={form.authType} onChange={(e) => setForm((f) => ({ ...f, authType: e.target.value as AuthType, authConfig: {} }))} className={inp}>
             <option value="none">None</option>
             <option value="bearer">Bearer Token</option>
             <option value="basic">Basic Auth</option>
@@ -441,8 +441,8 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
             <option value="oauth2_client_credentials">OAuth2 Client Credentials</option>
           </select></div>
         {authFields[form.authType].map((field) => (
-          <div key={field.key}><label className="block text-xs font-medium text-muted-foreground mb-1">{field.label}</label>
-            <input type={field.type ?? 'text'} value={form.authConfig[field.key] ?? ''} onChange={(e) => setForm((f) => ({ ...f, authConfig: { ...f.authConfig, [field.key]: e.target.value } }))} className={inp} /></div>
+          <div key={field.key}><label htmlFor={`plug-auth-${field.key}`} className="block text-xs font-medium text-muted-foreground mb-1">{field.label}</label>
+            <input id={`plug-auth-${field.key}`} type={field.type ?? 'text'} value={form.authConfig[field.key] ?? ''} onChange={(e) => setForm((f) => ({ ...f, authConfig: { ...f.authConfig, [field.key]: e.target.value } }))} className={inp} /></div>
         ))}
       </div>
 
@@ -464,12 +464,12 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
           </div>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 border border-dashed border-border rounded-lg">
-          <input value={newAction.name} onChange={(e) => setNewAction((a) => ({ ...a, name: e.target.value }))} className={inp} placeholder="Action name" />
-          <select value={newAction.method} onChange={(e) => setNewAction((a) => ({ ...a, method: e.target.value as PluginAction['method'] }))} className={inp}>
+          <input aria-label="Action name" value={newAction.name} onChange={(e) => setNewAction((a) => ({ ...a, name: e.target.value }))} className={inp} placeholder="Action name" />
+          <select aria-label="Action method" value={newAction.method} onChange={(e) => setNewAction((a) => ({ ...a, method: e.target.value as PluginAction['method'] }))} className={inp}>
             <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
           </select>
-          <input value={newAction.path} onChange={(e) => setNewAction((a) => ({ ...a, path: e.target.value }))} className={inp} placeholder="/path/{{variable}}" />
-          <input value={newAction.bodyTemplate} onChange={(e) => setNewAction((a) => ({ ...a, bodyTemplate: e.target.value }))} className={inp} placeholder='Body template (JSON)' />
+          <input aria-label="Action path" value={newAction.path} onChange={(e) => setNewAction((a) => ({ ...a, path: e.target.value }))} className={inp} placeholder="/path/{{variable}}" />
+          <input aria-label="Action body template" value={newAction.bodyTemplate} onChange={(e) => setNewAction((a) => ({ ...a, bodyTemplate: e.target.value }))} className={inp} placeholder='Body template (JSON)' />
           <button type="button" onClick={addAction} disabled={!newAction.name || !newAction.path} className="col-span-full flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-border text-sm font-medium hover:bg-accent disabled:opacity-50">
             <Plus className="w-3.5 h-3.5" />Add Action
           </button>
@@ -479,8 +479,8 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
       {/* Webhook Secret */}
       <div className="space-y-4">
         <h3 className="font-semibold text-sm">Webhook (optional)</h3>
-        <div><label className="block text-xs font-medium text-muted-foreground mb-1">Webhook Secret</label>
-          <input value={form.webhookSecret} onChange={(e) => setForm((f) => ({ ...f, webhookSecret: e.target.value }))} className={inp} placeholder="Secret for HMAC-SHA256 verification" /></div>
+        <div><label htmlFor="plug-webhook-secret" className="block text-xs font-medium text-muted-foreground mb-1">Webhook Secret</label>
+          <input id="plug-webhook-secret" value={form.webhookSecret} onChange={(e) => setForm((f) => ({ ...f, webhookSecret: e.target.value }))} className={inp} placeholder="Secret for HMAC-SHA256 verification" /></div>
       </div>
 
       {/* Submit */}
