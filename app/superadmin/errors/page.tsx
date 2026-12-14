@@ -204,7 +204,14 @@ export default function ErrorsPage() {
               const isExpanded = expanded === e.id;
               return (
                 <div key={e.id} className="hover:bg-muted/20 transition-colors">
-                  <div className="flex items-start gap-3 px-5 py-3.5 cursor-pointer" onClick={()=>setExpanded(isExpanded?null:e.id)}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    className="flex items-start gap-3 px-5 py-3.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                    onClick={()=>setExpanded(isExpanded?null:e.id)}
+                    onKeyDown={(ev)=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();setExpanded(isExpanded?null:e.id);}}}
+                  >
                     <div className={cn('w-3 h-3 rounded-full mt-1 shrink-0', cfg.dot)} title={cfg.desc}/>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
