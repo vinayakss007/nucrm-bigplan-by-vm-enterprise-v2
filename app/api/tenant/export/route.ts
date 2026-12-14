@@ -295,12 +295,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           // pinned client, and this stream inherited that dead pin. Exit it
           // and read each chunk in a fresh tenant transaction (SET LOCAL
           // GUCs) so the query runs on a connection this stream owns.
-          const rows = await withoutPinnedConnection(() =>
-            withTenantDb(ctx.tenantId, ctx.userId, (tx) =>
-              buildQuery!(tx)
+          const rows: Record<string, unknown>[] = await withoutPinnedConnection(() =>
+            withTenantDb(ctx.tenantId, ctx.userId, async (tx) => {
+              const chunk = buildQuery!(tx)
                 .orderBy(sql`id`)
                 .limit(CHUNK_SIZE)
-                .offset(offset)));
+                .offset(offset);
+              return await chunk as Record<string, unknown>[];
+            }));
           for (const row of rows) {
             controller.enqueue(encoder.encode(`${total > 0 ? ',' : ''}${JSON.stringify(row)}`));
             total++;
