@@ -74,31 +74,21 @@ Format: {"score": number, "reason": "brief explanation", "factors": {"factor_nam
     metadata: { rules_count: rules.length },
   });
 
-  // 5. Parse response
-  
-  
+  // 5. Parse response. A malformed answer is a failure, not a score: pulling
+  // the first number out of prose (a year, "top 50") invented a lead score and
+  // persisted it as the model's judgement.
   let parsed: { score?: number | string; reason?: string; factors?: Record<string, number> };
+  const jsonMatch = resp.text.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    throw new Error(`AI scoring returned no JSON object: ${resp.text.slice(0, 200)}`);
+  }
   try {
-    const jsonMatch = resp.text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      parsed = JSON.parse(jsonMatch[0]);
-    } else {
-      // Try to extract score from plain text
-      const scoreMatch = resp.text.match(/(\d{1,3})/);
-      parsed = {
-        score: scoreMatch ? Math.min(100, parseInt(scoreMatch[1] ?? '50')) : 50,
-        reason: resp.text.slice(0, 500),
-        factors: {},
-      };
-    }
+    parsed = JSON.parse(jsonMatch[0]);
   } catch {
-    // Last resort: extract any number as score
-    const scoreMatch = resp.text.match(/(\d{1,3})/);
-    parsed = {
-      score: scoreMatch ? Math.min(100, parseInt(scoreMatch[1] ?? '50')) : 50,
-      reason: resp.text.slice(0, 500),
-      factors: {},
-    };
+    throw new Error(`AI scoring returned unparseable JSON: ${jsonMatch[0].slice(0, 200)}`);
+  }
+  if (parsed.score === undefined || Number.isNaN(Number(parsed.score))) {
+    throw new Error('AI scoring response has no numeric score');
   }
 
   const finalScore = Math.max(0, Math.min(100, Number(parsed.score) || 0));
