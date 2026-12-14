@@ -84,7 +84,7 @@ export const GET = withApiRoute(async (request: NextRequest,
 
     const { id } = await params;
     if (!(await contactVisible(ctx, id))) {
-      return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Contact not found'), { status: 404 });
     }
 
     const { searchParams } = new URL(request.url);
