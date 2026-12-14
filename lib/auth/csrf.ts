@@ -139,6 +139,11 @@ export function needsCsrfValidation(method: string, path: string, authMethod?: s
   if (path.startsWith('/api/webhooks/')) return false;
   if (path.startsWith('/api/cron/')) return false;
   if (path.startsWith('/api/forms/')) return false;
+  // #4598: the embed widget's anonymous analytics POST lives under the tenant
+  // tree (`/api/tenant/forms/public/<id>/analytics`); like `/api/forms/` it
+  // has no session cookie to validate, and a cross-origin widget cannot
+  // present a double-submit token.
+  if (path.startsWith('/api/tenant/forms/public/')) return false;
   if (path.startsWith('/api/leads/public/')) return false;
   if (path.startsWith('/api/setup/')) return false;
   // #2220: /api/tenant/onboarding* is no longer exempt. The exemption was
