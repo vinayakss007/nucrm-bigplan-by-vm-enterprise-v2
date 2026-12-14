@@ -49,9 +49,12 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
         const [actRes, callRes, meetRes, taskRes, dealRes] = await Promise.all([
           fetchJsonSafe<TimelinePayload>(`/api/tenant/activities?contact_id=${contactId}`, { signal }),
           fetchJsonSafe<TimelinePayload>(`/api/tenant/calls?contact_id=${contactId}`, { signal }),
-          fetchJsonSafe<TimelinePayload>(`/api/tenant/meetings?contact_id=${contactId}`, { signal }),
-          fetchJsonSafe<TimelinePayload>(`/api/tenant/tasks?contact_id=${contactId}`, { signal }),
-          fetchJsonSafe<TimelinePayload>(`/api/tenant/deals?contact_id=${contactId}`, { signal }),
+          // The meetings/tasks/deals routes ignore contact_id, so their rows are
+          // narrowed on the contact below. Without that filter every contact's
+          // timeline listed other customers' records.
+          fetchJsonSafe<TimelinePayload>(`/api/tenant/meetings?limit=500`, { signal }),
+          fetchJsonSafe<TimelinePayload>(`/api/tenant/tasks?contact_id=${contactId}&limit=200`, { signal }),
+          fetchJsonSafe<TimelinePayload>(`/api/tenant/deals?contact_id=${contactId}&limit=200`, { signal }),
         ]);
         if (signal.aborted) return;
         setLoadError([actRes, callRes, meetRes, taskRes, dealRes].some(r => r.status === 'error'));
@@ -70,26 +73,32 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
           created_at: (c.created_at ?? c.createdAt ?? c.start_time) as string,
         }));
 
-        const meetings: TimelineEntry[] = rows(meetRes, 'meetings').map((m) => ({
-          id: m.id as string, type: 'meeting' as const,
-          title: (m.title ?? 'Meeting') as string,
-          description: m.description as string | undefined,
-          created_at: (m.created_at ?? m.createdAt ?? m.start_time) as string,
-        }));
+        const meetings: TimelineEntry[] = rows(meetRes, 'meetings')
+          .filter((m) => (m.contactId ?? m.contact_id) === contactId)
+          .map((m) => ({
+            id: m.id as string, type: 'meeting' as const,
+            title: (m.title ?? 'Meeting') as string,
+            description: m.description as string | undefined,
+            created_at: (m.created_at ?? m.createdAt ?? m.start_time) as string,
+          }));
 
-        const taskEntries: TimelineEntry[] = rows(taskRes, 'tasks').map((t) => ({
-          id: t.id as string, type: 'task' as const,
-          title: (t.title ?? 'Task') as string,
-          description: `Status: ${t.status ?? 'pending'}`,
-          created_at: (t.created_at ?? t.createdAt) as string,
-        }));
+        const taskEntries: TimelineEntry[] = rows(taskRes, 'tasks')
+          .filter((t) => (t.contactId ?? t.contact_id) === contactId)
+          .map((t) => ({
+            id: t.id as string, type: 'task' as const,
+            title: (t.title ?? 'Task') as string,
+            description: `Status: ${t.status ?? 'pending'}`,
+            created_at: (t.created_at ?? t.createdAt) as string,
+          }));
 
-        const dealEntries: TimelineEntry[] = rows(dealRes, 'deals').map((d) => ({
-          id: d.id as string, type: 'deal' as const,
-          title: (d.title ?? 'Deal') as string,
-          description: d.amount ? `$${Number(d.amount).toLocaleString()}` : undefined,
-          created_at: (d.created_at ?? d.createdAt) as string,
-        }));
+        const dealEntries: TimelineEntry[] = rows(dealRes, 'deals')
+          .filter((d) => (d.contactId ?? d.contact_id) === contactId)
+          .map((d) => ({
+            id: d.id as string, type: 'deal' as const,
+            title: (d.title ?? 'Deal') as string,
+            description: d.amount ? `$${Number(d.amount).toLocaleString()}` : undefined,
+            created_at: (d.created_at ?? d.createdAt) as string,
+          }));
 
         const merged = [...activities, ...calls, ...meetings, ...taskEntries, ...dealEntries]
           .filter(e => e.created_at)
