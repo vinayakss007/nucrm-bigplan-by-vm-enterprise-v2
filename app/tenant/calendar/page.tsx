@@ -521,17 +521,17 @@ function MeetingForm({ contacts, editEvent, onSaved, onClose }: {
           <DialogTitle className="font-semibold">{editEvent ? 'Edit Meeting' : 'Schedule Meeting'}</DialogTitle>
         </DialogHeader>
         <form onSubmit={save} className="p-5 space-y-4">
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Title *</label><input required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} placeholder="Discovery call, Demo..." /></div>
+          <div><label htmlFor="cal-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label><input id="cal-title" required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} placeholder="Discovery call, Demo..." /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="block text-xs font-medium text-muted-foreground mb-1">Start *</label><input required type="datetime-local" value={form.start_time} onChange={e => setForm(p => ({ ...p, start_time: e.target.value }))} className={inp} /></div>
-            <div><label className="block text-xs font-medium text-muted-foreground mb-1">End</label><input type="datetime-local" value={form.end_time} onChange={e => setForm(p => ({ ...p, end_time: e.target.value }))} className={inp} /></div>
+            <div><label htmlFor="cal-start" className="block text-xs font-medium text-muted-foreground mb-1">Start *</label><input id="cal-start" required type="datetime-local" value={form.start_time} onChange={e => setForm(p => ({ ...p, start_time: e.target.value }))} className={inp} /></div>
+            <div><label htmlFor="cal-end" className="block text-xs font-medium text-muted-foreground mb-1">End</label><input id="cal-end" type="datetime-local" value={form.end_time} onChange={e => setForm(p => ({ ...p, end_time: e.target.value }))} className={inp} /></div>
           </div>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Contact</label>
-            <select value={form.contact_id} onChange={e => setForm(p => ({ ...p, contact_id: e.target.value }))} className={inp}><option value="">No contact</option>{contacts.map(c => <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>)}</select>
+          <div><label htmlFor="cal-contact" className="block text-xs font-medium text-muted-foreground mb-1">Contact</label>
+            <select id="cal-contact" value={form.contact_id} onChange={e => setForm(p => ({ ...p, contact_id: e.target.value }))} className={inp}><option value="">No contact</option>{contacts.map(c => <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>)}</select>
           </div>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Location</label><input value={form.location} onChange={e => setForm(p => ({ ...p, location: e.target.value }))} className={inp} placeholder="Office, Room 3B..." /></div>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Meeting URL</label><input value={form.meeting_url} onChange={e => setForm(p => ({ ...p, meeting_url: e.target.value }))} className={inp} placeholder="https://meet.google.com/..." /></div>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Description</label><textarea value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className={inp} rows={2} placeholder="Meeting agenda..." /></div>
+          <div><label htmlFor="cal-location" className="block text-xs font-medium text-muted-foreground mb-1">Location</label><input id="cal-location" value={form.location} onChange={e => setForm(p => ({ ...p, location: e.target.value }))} className={inp} placeholder="Office, Room 3B..." /></div>
+          <div><label htmlFor="cal-meeting-url" className="block text-xs font-medium text-muted-foreground mb-1">Meeting URL</label><input id="cal-meeting-url" value={form.meeting_url} onChange={e => setForm(p => ({ ...p, meeting_url: e.target.value }))} className={inp} placeholder="https://meet.google.com/..." /></div>
+          <div><label htmlFor="cal-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label><textarea id="cal-description" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className={inp} rows={2} placeholder="Meeting agenda..." /></div>
           <div className="flex gap-3"><button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button><button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">{saving ? 'Saving...' : 'Schedule'}</button></div>
         </form>
       </DialogContent>
