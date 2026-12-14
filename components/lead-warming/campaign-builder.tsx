@@ -414,8 +414,9 @@ function ScheduleStep({ data, update }: { data: CampaignData; update: <K extends
       <h3 className="text-sm font-bold">Rate Limiting</h3>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Max messages/contact/month</label>
+          <label htmlFor="lw-max-per-contact" className="text-xs text-muted-foreground mb-1 block">Max messages/contact/month</label>
           <Input
+            id="lw-max-per-contact"
             type="number"
             min={1}
             max={20}
@@ -424,8 +425,9 @@ function ScheduleStep({ data, update }: { data: CampaignData; update: <K extends
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Cooldown between messages (days)</label>
+          <label htmlFor="lw-cooldown-days" className="text-xs text-muted-foreground mb-1 block">Cooldown between messages (days)</label>
           <Input
+            id="lw-cooldown-days"
             type="number"
             min={1}
             max={90}
