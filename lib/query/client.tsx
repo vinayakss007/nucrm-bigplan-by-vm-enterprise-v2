@@ -99,8 +99,9 @@ export async function apiFetcher<T = unknown>(url: string, headers?: Record<stri
   const res = await fetch(url, headers ? { headers } : undefined);
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const info = await res.json().catch(() => ({}));
-    throw new ApiQueryError(`Request failed (${res.status})`, res.status, info);
+    // `body` was already consumed above; reading res.json() again always
+    // rejected, so callers lost the server's message and info.
+    throw new ApiQueryError(`Request failed (${res.status})`, res.status, body);
   }
   // A 200 is not proof of success: see failureFromBody above.
   const failure = failureFromBody(body, res.status);
