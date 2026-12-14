@@ -10,7 +10,7 @@ import { requireAuth, requirePerm, can, type AuthContext } from '@/lib/auth/midd
 import { db } from '@/drizzle/db';
 import { activities } from '@/drizzle/schema';
 import { users } from '@/drizzle/schema';
-import { companies, contacts, deals, supportTickets, tasks } from '@/drizzle/schema';
+import { companies, contacts, deals, leads, supportTickets, tasks } from '@/drizzle/schema';
 import { eq, and, desc, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { uuidIdSchema } from '@/lib/validation/uuid';
@@ -26,6 +26,7 @@ const createActivitySchema = z.object({
   description: z.string().min(1, 'description is required'),
   deal_id: uuidIdSchema.optional().nullable(),
   contact_id: uuidIdSchema.optional().nullable(),
+  lead_id: uuidIdSchema.optional().nullable(),
   metadata: z.record(z.string(), z.unknown()).optional().default({}),
   eventType: z.string().optional(),
 });
@@ -34,7 +35,7 @@ const createActivitySchema = z.object({
 type FeedTarget = {
   param: string;
   entityType: string;
-  table: typeof contacts | typeof deals | typeof tasks | typeof companies | typeof supportTickets;
+  table: typeof contacts | typeof deals | typeof tasks | typeof companies | typeof supportTickets | typeof leads;
   /** The `<entity>.view_all` the entity's own routes enforce, or null where there is none. */
   viewAll: string | null;
   /** Set only on the two targets POST can name; null means the target is not postable. */
@@ -60,6 +61,7 @@ type FeedTarget = {
 const FEED_TARGETS: FeedTarget[] = [
   { param: 'contact_id', entityType: 'contact', table: contacts, viewAll: 'contacts.view_all', editPerm: 'contacts.edit' },
   { param: 'deal_id', entityType: 'deal', table: deals, viewAll: 'deals.view_all', editPerm: 'deals.edit' },
+  { param: 'lead_id', entityType: 'lead', table: leads, viewAll: 'leads.view_all', editPerm: 'leads.edit' },
   { param: 'company_id', entityType: 'company', table: companies, viewAll: null, editPerm: null },
   { param: 'task_id', entityType: 'task', table: tasks, viewAll: 'tasks.view_all', editPerm: null },
   { param: 'ticket_id', entityType: 'ticket', table: supportTickets, viewAll: null, editPerm: null },
@@ -185,7 +187,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const raw = await readJsonBody(request);
     const parsed = validateBody(createActivitySchema, raw);
     if (parsed instanceof NextResponse) return parsed;
-    const { type, description, deal_id, contact_id, metadata } = parsed.data;
+    const { type, description, deal_id, contact_id, lead_id, metadata } = parsed.data;
 
     // A timeline entry names a record, so it is written under that record's two
     // rules: the edit right its route asks for, and the row rule that record
@@ -193,8 +195,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // stamped whatever `entity_id` arrived — no existence check (`entityId` has
     // no FK, `activity.ts:17`), no owner rule, no permission — so any signed-in
     // user could forge an entry onto any id in the tenant.
-    const targetType = deal_id ? 'deal' : contact_id ? 'contact' : null;
-    const entityId = deal_id || contact_id || null;
+    const targetType = deal_id ? 'deal' : contact_id ? 'contact' : lead_id ? 'lead' : null;
+    const entityId = deal_id || contact_id || lead_id || null;
     const target = targetType ? FEED_TARGETS.find((t) => t.entityType === targetType) : undefined;
     if (target?.editPerm && entityId) {
       const deny = requirePerm(ctx, target.editPerm);
