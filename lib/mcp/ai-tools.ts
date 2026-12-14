@@ -48,7 +48,6 @@ interface ContactRow {
   firstName: string;
   lastName: string | null;
   email: string | null;
-  companyName: string | null;
   jobTitle: string | null;
   leadStatus: string | null;
   lifecycleStage: string | null;
@@ -62,7 +61,6 @@ async function readContact(ctx: AuthContext, id: string): Promise<ContactRow | u
         firstName: contacts.firstName,
         lastName: contacts.lastName,
         email: contacts.email,
-        companyName: contacts.companyName,
         jobTitle: contacts.jobTitle,
         leadStatus: contacts.leadStatus,
         lifecycleStage: contacts.lifecycleStage,
@@ -106,7 +104,7 @@ async function readDeal(ctx: AuthContext, id: string): Promise<DealRow | undefin
 export function fallbackContactSummary(c: ContactRow): string {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ') || 'Unnamed contact';
   return [
-    `${name}${c.jobTitle ? `, ${c.jobTitle}` : ''}${c.companyName ? ` at ${c.companyName}` : ''}.`,
+    `${name}${c.jobTitle ? `, ${c.jobTitle}` : ''}.`,
     `Email: ${c.email ?? 'none on file'}.`,
     `Lead status: ${c.leadStatus ?? 'unknown'}; lifecycle stage: ${c.lifecycleStage ?? 'unknown'}.`,
   ].join(' ');
