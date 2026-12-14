@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState } from 'react';
+import { useState, useRef, useId, useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -13,6 +13,7 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn, formatDate, apiFetch } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 
 const INTEGRATION_TYPES = [
   { id:'webhook', label:'Webhook',  icon:Globe, desc:'POST to any URL on CRM events (contact.created, deal.won, etc.)' },
@@ -62,6 +63,14 @@ function IntegrationModal({ type, onSaved, onClose }: {
   onSaved: () => void;
   onClose: () => void;
 }) {
+  // #4488: dialog semantics + focus trap + Escape.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
   const [config, setConfig] = useState<Record<string,string>>({});
   const [name, setName]     = useState(type?.label||'');
   const [saving, setSaving] = useState(false);
@@ -120,10 +129,10 @@ function IntegrationModal({ type, onSaved, onClose }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{background:'rgba(0,0,0,0.6)'}}>
-      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="font-semibold flex items-center gap-2"><type.icon className="w-4 h-4 text-muted-foreground"/> Connect {type.label}</h2>
-          <button onClick={onClose} aria-label={`Close connect ${type.label} dialog`} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <h2 id={titleId} className="font-semibold flex items-center gap-2"><type.icon className="w-4 h-4 text-muted-foreground"/> Connect {type.label}</h2>
+          <button onClick={close} aria-label={`Close connect ${type.label} dialog`} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <p className="text-xs text-muted-foreground bg-muted/30 rounded-lg p-2">{INTEGRATION_TYPES.find(t=>t.id===type.id)?.desc}</p>

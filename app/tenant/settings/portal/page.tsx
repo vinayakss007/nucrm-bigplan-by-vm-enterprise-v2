@@ -4,13 +4,14 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useId, useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Globe, Save, Loader2, Plus, Trash2, CheckCircle, Users } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
+import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { cn } from '@/lib/utils';
 import SettingsEmptyState from '@/components/shared/settings-empty-state';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -46,6 +47,13 @@ export default function PortalSettingsPage() {
   const [seeded, setSeeded] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [newClient, setNewClient] = useState({ name: '', email: '' });
+  // #4488: dialog semantics + focus trap + Escape on the Add Client modal.
+  const createDialogRef = useRef<HTMLDivElement>(null);
+  const createTitleId = useId();
+  const restoreCreateFocus = useFocusRestore(createDialogRef);
+  const closeCreate = useCallback(() => { setShowCreate(false); restoreCreateFocus(); }, [restoreCreateFocus]);
+  useEscapeKey(closeCreate);
+  useFocusTrap(createDialogRef);
 
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
@@ -299,8 +307,8 @@ export default function PortalSettingsPage() {
       {/* Create Client Modal */}
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.6)' }}>
-          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
-            <h3 className="font-bold">Add Client</h3>
+          <div ref={createDialogRef} role="dialog" aria-modal="true" aria-labelledby={createTitleId} className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md p-5 space-y-4">
+            <h3 id={createTitleId} className="font-bold">Add Client</h3>
             <div className="space-y-3">
               <div>
                 <label htmlFor="portal-name" className="block text-xs text-muted-foreground mb-1">Name</label>
