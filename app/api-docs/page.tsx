@@ -121,7 +121,7 @@ export default function ApiDocsPage() {
               Download the full OpenAPI 3.1 specification for use with Swagger UI, Postman, or other tools:
             </p>
             <a
-              href="/api/openapi.yaml"
+              href="/api/openapi"
               className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-medium hover:bg-violet-700 transition-colors"
             >
               Download OpenAPI Spec
