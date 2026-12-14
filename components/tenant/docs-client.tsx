@@ -7,6 +7,7 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { Search, Book, FileText, Code, Shield, Rocket, Users, Settings, Zap, HelpCircle, ChevronRight, Menu, X, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -3976,6 +3977,10 @@ export default function DocsClient({ initialDoc: initialDocProp }: { initialDoc?
             </Button>
             <Book className="w-5 h-5 text-violet-600" />
             <h1 className="text-sm font-bold">Documentation</h1>
+            <Link href="/tenant/dashboard" aria-label="Back to app" title="Back to app"
+              className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
           </div>
           <div className="relative w-48">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
@@ -3995,6 +4000,10 @@ export default function DocsClient({ initialDoc: initialDocProp }: { initialDoc?
           <div className="flex items-center gap-2">
             <Book className="w-5 h-5 text-violet-600" />
             <h1 className="text-sm font-bold">Documentation</h1>
+            <Link href="/tenant/dashboard"
+              className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to app
+            </Link>
           </div>
           <div className="relative w-full max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
