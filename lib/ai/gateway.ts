@@ -110,6 +110,10 @@ const PROVIDER_DEFAULTS: Record<string, ProviderConfig> = {
   ollama:    { enabled: false, default_model: 'llama3.1:8b',              temperature: 0.4, max_tokens: 1024, fallback_priority: 4, base_url: 'http://localhost:11434' },
   opencode:  { enabled: false, default_model: 'deepseek-v4-flash-free',   temperature: 0.4, max_tokens: 1024, fallback_priority: 5, base_url: 'https://opencode.ai/zen' },
   deepseek:  { enabled: false, default_model: 'deepseek-chat',            temperature: 0.4, max_tokens: 1024, fallback_priority: 6, base_url: 'https://api.deepseek.com' },
+  // SubQ rejects any temperature but 1 ("Unsupported value: 'temperature'
+  // must be 1"), so the field is omitted for it in callProvider; the shown
+  // value is the provider's own default rather than a knob we control.
+  subq:      { enabled: false, default_model: 'subq-savant-1.4',          temperature: 1,   max_tokens: 1024, fallback_priority: 7, base_url: 'https://api.subq.ai' },
 };
 
 /** Approximate cost per 1K tokens (USD cents × 100 = sub-cent precision). */
@@ -186,12 +190,14 @@ async function callOpenAILike(
   system: string | undefined,
   messages: GatewayMessage[],
   max_tokens: number,
-  temperature: number,
+  temperature: number | undefined,
 ): Promise<ProviderCall> {
   const body = {
     model,
     max_tokens,
-    temperature,
+    // Omitted (not clamped) for providers that reject a non-default value:
+    // sending 1 would silently override a call site's determinism intent.
+    ...(temperature !== undefined ? { temperature } : {}),
     messages: [
       ...(system ? [{ role: 'system' as const, content: system }] : []),
       ...messages,
@@ -306,6 +312,10 @@ async function callProvider(
   const model = req.model ?? modelOverride ?? cfg.default_model;
   const max_tokens = req.max_tokens ?? cfg.max_tokens;
   const temperature = req.temperature ?? cfg.temperature;
+  // SubQ refuses any temperature but 1, including the per-request overrides
+  // call sites pass for determinism (sentiment 0.1, summarize 0.3). Omitting
+  // the field lets the provider apply its own default instead of a 400.
+  const openAiTemperature = provider === 'subq' ? undefined : temperature;
 
   // Known providers with special API handling
   if (provider === 'anthropic') {
@@ -318,7 +328,7 @@ async function callProvider(
 
   // Everything else (openai, groq, opencode, custom, any new provider) → OpenAI-compatible
   const url = baseUrlOverride || cfg.base_url || getDefaultBaseUrl(provider);
-  return callOpenAILike(url, apiKey, model, req.system, req.messages, max_tokens, temperature);
+  return callOpenAILike(url, apiKey, model, req.system, req.messages, max_tokens, openAiTemperature);
 }
 
 /** Fallback base URLs for named providers. Custom providers must supply a base_url. */
@@ -328,6 +338,7 @@ function getDefaultBaseUrl(provider: string): string {
     case 'groq':      return 'https://api.groq.com/openai';
     case 'opencode':  return 'https://opencode.ai/zen';
     case 'deepseek':  return 'https://api.deepseek.com';
+    case 'subq':      return 'https://api.subq.ai';
     default:          return '';  // custom providers must have base_url set
   }
 }
