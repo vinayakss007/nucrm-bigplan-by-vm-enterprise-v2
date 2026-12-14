@@ -189,7 +189,7 @@ export default function AtRiskRulesPage() {
               <div className="p-6 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-sm font-medium flex items-center gap-2">
+                    <label htmlFor="ar-applies-to" className="text-sm font-medium flex items-center gap-2">
                       Applies to
                       <Info className="w-3.5 h-3.5 text-muted-foreground" />
                     </label>
@@ -204,6 +204,7 @@ export default function AtRiskRulesPage() {
                       />
                     )}
                     <select
+                      id="ar-applies-to"
                       value={editing.stageId || ''}
                       onChange={e => setEditing({ ...editing, stageId: e.target.value || null })}
                       className="w-full bg-background border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
@@ -220,8 +221,8 @@ export default function AtRiskRulesPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">Description (Internal)</label>
-                    <input
+                    <label htmlFor="ar-description-internal" className="text-sm font-medium">Description (Internal)</label>
+                    <input id="ar-description-internal"
                       type="text"
                       value={editing.description || ''}
                       onChange={e => setEditing({ ...editing, description: e.target.value })}

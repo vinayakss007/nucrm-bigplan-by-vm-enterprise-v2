@@ -204,8 +204,8 @@ export default function ComplianceSettingsPage() {
             <h3 className="mb-4 text-sm font-medium text-foreground">New Retention Policy</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground">Entity Type</label>
-                <select
+                <label htmlFor="comp-entity-type" className="block text-xs font-medium text-muted-foreground">Entity Type</label>
+                <select id="comp-entity-type"
                   value={newPolicy.entityType}
                   onChange={e => setNewPolicy(p => ({ ...p, entityType: e.target.value }))}
                   className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
@@ -218,8 +218,8 @@ export default function ComplianceSettingsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground">Retention (days)</label>
-                <input
+                <label htmlFor="comp-retention-days" className="block text-xs font-medium text-muted-foreground">Retention (days)</label>
+                <input id="comp-retention-days"
                   type="number"
                   min={1}
                   max={3650}
@@ -229,8 +229,8 @@ export default function ComplianceSettingsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground">Action</label>
-                <select
+                <label htmlFor="comp-action" className="block text-xs font-medium text-muted-foreground">Action</label>
+                <select id="comp-action"
                   value={newPolicy.action}
                   onChange={e => setNewPolicy(p => ({ ...p, action: e.target.value }))}
                   className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"

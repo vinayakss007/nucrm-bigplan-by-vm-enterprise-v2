@@ -246,13 +246,13 @@ export default function EsignaturePage() {
             </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Document ID *</label>
-                <input value={form.documentId} onChange={e => setForm(f => ({ ...f, documentId: e.target.value }))} required className={inp} placeholder="Enter document ID" />
+                <label htmlFor="esig-document-id" className="block text-xs font-medium text-muted-foreground mb-1">Document ID *</label>
+                <input id="esig-document-id" value={form.documentId} onChange={e => setForm(f => ({ ...f, documentId: e.target.value }))} required className={inp} placeholder="Enter document ID" />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Provider *</label>
-                <select value={form.provider} onChange={e => setForm(f => ({ ...f, provider: e.target.value }))} className={inp}>
+                <label htmlFor="esig-provider" className="block text-xs font-medium text-muted-foreground mb-1">Provider *</label>
+                <select id="esig-provider" value={form.provider} onChange={e => setForm(f => ({ ...f, provider: e.target.value }))} className={inp}>
                   {PROVIDERS.map(p => (
                     <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
                   ))}
@@ -261,21 +261,21 @@ export default function EsignaturePage() {
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-medium text-muted-foreground">Signers *</label>
+                  <span id="esig-signers" className="text-xs font-medium text-muted-foreground">Signers *</span>
                   <button type="button" onClick={addSigner}
                     className="flex items-center gap-1 text-xs text-violet-600 hover:text-violet-700 font-medium">
                     <UserPlus className="w-3 h-3" />Add Signer
                   </button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2" role="group" aria-labelledby="esig-signers">
                   {form.signers.map((s, idx) => (
                     <div key={idx} className="flex gap-2 items-center">
-                      <input value={s.name} onChange={e => updateSigner(idx, 'name', e.target.value)}
+                      <input aria-label={`Signer ${idx + 1} name`} value={s.name} onChange={e => updateSigner(idx, 'name', e.target.value)}
                         required className={inp} placeholder="Name" />
-                      <input value={s.email} onChange={e => updateSigner(idx, 'email', e.target.value)}
+                      <input aria-label={`Signer ${idx + 1} email`} value={s.email} onChange={e => updateSigner(idx, 'email', e.target.value)}
                         required type="email" className={inp} placeholder="Email" />
                       {form.signers.length > 1 && (
-                        <button type="button" onClick={() => removeSigner(idx)} className="text-muted-foreground hover:text-red-500 shrink-0">
+                        <button type="button" onClick={() => removeSigner(idx)} aria-label={`Remove signer ${idx + 1}`} className="text-muted-foreground hover:text-red-500 shrink-0">
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}

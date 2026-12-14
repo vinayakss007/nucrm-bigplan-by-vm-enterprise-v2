@@ -283,8 +283,8 @@ export default function SmsPage() {
             </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Phone Number *</label>
-                <input value={form.to} onChange={e => setForm(f => ({ ...f, to: e.target.value }))} required className={inp} placeholder="+1234567890" />
+                <label htmlFor="sms-phone-number" className="block text-xs font-medium text-muted-foreground mb-1">Phone Number *</label>
+                <input id="sms-phone-number" value={form.to} onChange={e => setForm(f => ({ ...f, to: e.target.value }))} required className={inp} placeholder="+1234567890" />
               </div>
 
               <div className="flex items-center gap-3">
@@ -302,7 +302,7 @@ export default function SmsPage() {
 
               {useTemplate ? (
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Template *</label>
+                  <label htmlFor="sms-template" className="block text-xs font-medium text-muted-foreground mb-1">Template *</label>
                   {templatesFailed ? (
                     <InlineErrorState
                       message={`Failed to load the templates, so there is nothing to pick from — which is not the same as having none saved: ${templatesReason}. Switch to Direct Message to send free text, or try again.`}
@@ -317,7 +317,7 @@ export default function SmsPage() {
                           onRetry={refetchTemplates}
                         />
                       )}
-                      <select value={form.templateId} onChange={e => setForm(f => ({ ...f, templateId: e.target.value }))} required className={inp}>
+                      <select id="sms-template" value={form.templateId} onChange={e => setForm(f => ({ ...f, templateId: e.target.value }))} required className={inp}>
                         <option value="">Select a template...</option>
                         {templates.map(t => (
                           <option key={t.id} value={t.id}>{t.name}</option>
@@ -338,8 +338,8 @@ export default function SmsPage() {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Message Body *</label>
-                  <textarea rows={4} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} required className={inp} placeholder="Type your message..." />
+                  <label htmlFor="sms-message-body" className="block text-xs font-medium text-muted-foreground mb-1">Message Body *</label>
+                  <textarea id="sms-message-body" rows={4} value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} required className={inp} placeholder="Type your message..." />
                 </div>
               )}
 

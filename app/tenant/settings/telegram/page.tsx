@@ -216,9 +216,9 @@ export default function TelegramSettingsPage() {
 
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Bot Token</label>
+            <label htmlFor="tg-bot-token" className="text-sm font-medium mb-1.5 block">Bot Token</label>
             <div className="relative">
-              <input
+              <input id="tg-bot-token"
                 type={showToken ? 'text' : 'password'}
                 value={tokenDraft}
                 onChange={e => setTokenDraft(e.target.value)}
@@ -263,8 +263,8 @@ export default function TelegramSettingsPage() {
           </div>
 
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Chat ID</label>
-            <input
+            <label htmlFor="tg-chat-id" className="text-sm font-medium mb-1.5 block">Chat ID</label>
+            <input id="tg-chat-id"
               type="text"
               value={settings.telegram_chat_id}
               onChange={e => setSettings(s => ({ ...s, telegram_chat_id: e.target.value }))}

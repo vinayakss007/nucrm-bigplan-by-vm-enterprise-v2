@@ -187,8 +187,8 @@ export default function OutOfOfficePage() {
       <Section icon={Calendar} title="Date window">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Starts</label>
-            <input
+            <label htmlFor="ooo-starts" className="block text-xs font-medium text-muted-foreground mb-1">Starts</label>
+            <input id="ooo-starts"
               type="date"
               value={ooo.start_date ?? ''}
               onChange={e => setOoo(o => ({ ...o, start_date: e.target.value || null }))}
@@ -198,8 +198,8 @@ export default function OutOfOfficePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Ends</label>
-            <input
+            <label htmlFor="ooo-ends" className="block text-xs font-medium text-muted-foreground mb-1">Ends</label>
+            <input id="ooo-ends"
               type="date"
               value={ooo.end_date ?? ''}
               onChange={e => setOoo(o => ({ ...o, end_date: e.target.value || null }))}
@@ -237,8 +237,8 @@ export default function OutOfOfficePage() {
           />
         )}
         <div>
-          <label className="block text-xs font-medium text-muted-foreground mb-1">Hand work to</label>
-          <select
+          <label htmlFor="ooo-hand-work-to" className="block text-xs font-medium text-muted-foreground mb-1">Hand work to</label>
+          <select id="ooo-hand-work-to"
             className={inp}
             value={ooo.delegate_user_id ?? ''}
             onChange={e => setOoo(o => ({ ...o, delegate_user_id: e.target.value || null }))}
