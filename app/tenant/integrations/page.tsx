@@ -310,21 +310,21 @@ function AddIntegrationModal({ provider, onClose, onInstalled }: { provider: Pro
         </DialogHeader>
         <form onSubmit={install} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Integration Name</label>
-            <input required value={label} onChange={e => setLabel(e.target.value)} className={inp} placeholder="My integration" />
+            <label htmlFor="integrations-integration-name" className="block text-xs font-medium text-muted-foreground mb-1">Integration Name</label>
+            <input id="integrations-integration-name" required value={label} onChange={e => setLabel(e.target.value)} className={inp} placeholder="My integration" />
           </div>
           {provider.configFields.map(field => (
             <div key={field.key}>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
+              <label htmlFor={`integrations-cfg-${field.key}`} className="block text-xs font-medium text-muted-foreground mb-1">
                 {field.label} {field.required && '*'}
               </label>
               {field.type === 'select' ? (
-                <select value={config[field.key] || ''} onChange={e => setConfig(p => ({ ...p, [field.key]: e.target.value }))} className={inp} required={field.required}>
+                <select id={`integrations-cfg-${field.key}`} value={config[field.key] || ''} onChange={e => setConfig(p => ({ ...p, [field.key]: e.target.value }))} className={inp} required={field.required}>
                   <option value="">Select...</option>
                   {field.options?.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               ) : (
-                <input required={field.required} value={config[field.key] || ''}
+                <input id={`integrations-cfg-${field.key}`} required={field.required} value={config[field.key] || ''}
                   onChange={e => setConfig(p => ({ ...p, [field.key]: e.target.value }))}
                   className={inp} placeholder={field.placeholder}
                   type={field.secret ? 'password' : 'text'}

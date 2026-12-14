@@ -223,8 +223,8 @@ export default function FormsPage() {
           <form onSubmit={create} className="space-y-5">
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2">
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Form Name *</label>
-                <input value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. Contact Us Form" autoFocus />
+                <label htmlFor="forms-form-name" className="block text-xs font-medium text-muted-foreground mb-1">Form Name *</label>
+                <input id="forms-form-name" value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. Contact Us Form" autoFocus />
               </div>
             </div>
 

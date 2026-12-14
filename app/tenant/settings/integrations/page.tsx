@@ -127,11 +127,11 @@ function IntegrationModal({ type, onSaved, onClose }: {
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <p className="text-xs text-muted-foreground bg-muted/30 rounded-lg p-2">{INTEGRATION_TYPES.find(t=>t.id===type.id)?.desc}</p>
-          <div><label className="block text-xs font-medium text-muted-foreground mb-1">Name</label><input value={name} onChange={e=>setName(e.target.value)} required className={inp}/></div>
+          <div><label htmlFor="integrations-name" className="block text-xs font-medium text-muted-foreground mb-1">Name</label><input id="integrations-name" value={name} onChange={e=>setName(e.target.value)} required className={inp}/></div>
           {fields.map(f=>(
             <div key={f.key}>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">{f.label}</label>
-              <input type={f.type||'text'} value={config[f.key]||''} onChange={e=>setConfig(p=>({...p,[f.key]:e.target.value}))} placeholder={f.placeholder} className={inp}/>
+              <label htmlFor={`integrations-${f.key}`} className="block text-xs font-medium text-muted-foreground mb-1">{f.label}</label>
+              <input id={`integrations-${f.key}`} type={f.type||'text'} value={config[f.key]||''} onChange={e=>setConfig(p=>({...p,[f.key]:e.target.value}))} placeholder={f.placeholder} className={inp}/>
             </div>
           ))}
           {(type.id==='webhook'||type.id==='slack'||type.id==='zapier') && (

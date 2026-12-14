@@ -204,10 +204,10 @@ export default function SuperAdminRateLimitsPage() {
   const renderLimitField = (ep: RateLimitEndpoint, value: number, onChange: (v: string) => void, isGlobal: boolean) => (
     <div key={ep.key} className="p-3 rounded-lg border border-white/5 bg-white/[0.02]">
       <div className="flex items-center justify-between mb-1">
-        <label className="text-xs font-medium text-white/70">{ep.label}</label>
+        <label htmlFor="rate-limits-ep-label" className="text-xs font-medium text-white/70">{ep.label}</label>
         <span className="text-[10px] text-white/30">{ep.windowLabel}</span>
       </div>
-      <input
+      <input id="rate-limits-ep-label"
         type="number"
         min="0"
         max="1000000"

@@ -397,8 +397,8 @@ export default function TagsManagerPage() {
             ))}
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Target tag (final)</label>
-            <input className={inp} autoFocus value={mergeTarget} onChange={e => setMergeTarget(e.target.value)}
+            <label htmlFor="tags-manager-target-tag-final" className="block text-xs font-medium text-muted-foreground mb-1">Target tag (final)</label>
+            <input id="tags-manager-target-tag-final" className={inp} autoFocus value={mergeTarget} onChange={e => setMergeTarget(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && doMerge()}
               placeholder="e.g. high-value (existing or new)" />
           </div>
