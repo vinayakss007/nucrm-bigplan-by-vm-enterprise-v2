@@ -40,11 +40,18 @@ export const POST = withApiRoute(async (req: NextRequest) => {
 
     const result = await analyzeSentiment(text, ctx.tenantId, ctx.userId);
 
-    if (deal_id) {
+    // Never persist a keyword heuristic as if it were AI sentiment.
+    if (deal_id && result.source === 'ai') {
       await updateDealSentiment(deal_id, ctx.tenantId, result);
     }
 
-    return NextResponse.json({ success: true, data: result });
+    return NextResponse.json({
+      success: true,
+      data: result,
+      ...(result.source === 'rules'
+        ? { warning: 'AI provider unavailable — the heuristic result was not saved to the deal.' }
+        : {}),
+    });
   } catch (err: unknown) {
     void logError({ error: err, context: 'tenant/ai/sentiment POST' });
     return apiError(err);
