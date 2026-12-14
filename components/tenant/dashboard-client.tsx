@@ -6,6 +6,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { WidgetGrid } from '@/components/tenant/dashboard/widget-grid';
+import GettingStartedCard from '@/components/tenant/dashboard/getting-started-card';
 import { getPlanDefaultLayout } from '@/lib/dashboard/layout-defaults';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -126,6 +127,7 @@ export default function DashboardClient({ tenantId, userId, planName, isAdmin }:
         <h1 className="text-2xl font-extrabold tracking-tight">Dashboard</h1>
         <p className="text-sm font-semibold text-foreground/70 capitalize">{planName} plan</p>
       </div>
+      <GettingStartedCard />
       {loadError ? (
         <InlineErrorState
           message={`Could not load dashboard data — this is a failed request, not an empty workspace. (${loadError})`}
