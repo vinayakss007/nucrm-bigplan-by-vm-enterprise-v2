@@ -291,7 +291,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
     // Module locks lead to the Modules page; permission/admin locks are inert.
     if (locked) {
       const reason = NAV_LOCK_TEXT[locked];
-      const shared = 'flex items-center gap-2.5 px-2.5 py-2.5 md:py-1.5 rounded-lg text-[15px] font-extrabold text-muted-foreground/50';
+      const shared = 'flex items-center gap-2.5 px-2.5 py-2.5 md:py-1.5 rounded-lg text-[15px] font-extrabold text-muted-foreground';
       if (locked === 'module') {
         return (
           <div key={href} className="group relative flex items-stretch">
