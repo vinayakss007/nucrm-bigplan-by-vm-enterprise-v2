@@ -288,3 +288,63 @@ export async function pushMeetingToCalendar(
 
   return externalId;
 }
+
+/**
+ * The calendar this workspace has connected, if any.
+ *
+ * Reuses the single-provider lookup instead of a new query: a workspace has at
+ * most one calendar integration in practice, and Google wins when both exist
+ * because that is the order the settings page lists them.
+ */
+export async function getConnectedCalendarProvider(tenantId: string): Promise<'google' | 'outlook' | null> {
+  if (await getIntegrationConfig(tenantId, 'google')) return 'google';
+  if (await getIntegrationConfig(tenantId, 'outlook')) return 'outlook';
+  return null;
+}
+
+/**
+ * Mirror a meeting into the connected calendar.
+ * No-op when no calendar is connected; returns whether a push happened.
+ * Errors are left to the caller so the meeting write itself never fails.
+ */
+export async function syncMeetingToCalendar(tenantId: string, meetingId: string): Promise<boolean> {
+  const providerType = await getConnectedCalendarProvider(tenantId);
+  if (!providerType) return false;
+  await pushMeetingToCalendar(tenantId, meetingId, providerType);
+  return true;
+}
+
+/**
+ * Delete a meeting's external calendar event, if it has one, and clear the
+ * sync columns. No-op for meetings that were never pushed.
+ */
+export async function removeMeetingFromCalendar(tenantId: string, meetingId: string): Promise<boolean> {
+  const [meeting] = await withTenantDb(tenantId, NO_USER_SENTINEL, async (db) =>
+    db
+      .select({ externalId: meetings.externalId, syncProvider: meetings.syncProvider })
+      .from(meetings)
+      .where(and(eq(meetings.id, meetingId), eq(meetings.tenantId, tenantId)))
+      .limit(1));
+
+  if (!meeting?.externalId || !meeting.syncProvider) return false;
+  const providerType = meeting.syncProvider as 'google' | 'outlook';
+  const integration = await getIntegrationConfig(tenantId, providerType);
+  if (!integration) return false;
+
+  const config = integration.config as Record<string, unknown>;
+  let accessToken = config.accessToken as string;
+  if (config.expiresAt && new Date(config.expiresAt as string) < new Date()) {
+    const tokens = await getProvider(providerType).refreshToken(config.refreshToken as string);
+    accessToken = tokens.accessToken;
+  }
+
+  await getProvider(providerType).deleteEvent(accessToken, meeting.externalId);
+
+  await withTenantDb(tenantId, NO_USER_SENTINEL, async (db) =>
+    db
+      .update(meetings)
+      .set({ externalId: null, syncProvider: null, syncDirection: null, syncedAt: null, updatedAt: new Date() })
+      .where(eq(meetings.id, meetingId)));
+
+  return true;
+}

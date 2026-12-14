@@ -15,6 +15,8 @@ import { withConcurrencyGuard } from '@/lib/concurrency';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { logError } from '@/lib/errors-server';
+import { removeMeetingFromCalendar, syncMeetingToCalendar } from '@/lib/calendar-sync/service';
 
 export const GET = withApiRoute(async (_request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -98,6 +100,15 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       existing.updatedAt!,
     );
 
+    // Keep the external event in step: a cancellation removes it, any other
+    // edit pushes the new values. Best effort — the local write already won.
+    try {
+      if (v.status === 'cancelled') await removeMeetingFromCalendar(ctx.tenantId, id);
+      else await syncMeetingToCalendar(ctx.tenantId, id);
+    } catch (syncErr) {
+      void logError({ error: syncErr, context: 'tenant/meetings/[id] PATCH calendar push', level: 'warning' });
+    }
+
     return NextResponse.json({ data: updated });
   } catch (err: unknown) {
     return apiError(err);
@@ -122,6 +133,14 @@ export const DELETE = withApiRoute(async (_request: NextRequest, { params }: { p
       .limit(1);
 
     if (!existing) return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+
+    // Remove the external event while the row is still readable. A calendar
+    // failure must not block deleting the meeting from NuCRM.
+    try {
+      await removeMeetingFromCalendar(ctx.tenantId, id);
+    } catch (syncErr) {
+      void logError({ error: syncErr, context: 'tenant/meetings/[id] DELETE calendar removal', level: 'warning' });
+    }
 
     // #3342 (#3194 doctrine): the read above only proves the row was right a
     // moment ago, and a bare `WHERE id` put tenancy entirely on it — this was
