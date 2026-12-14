@@ -208,6 +208,8 @@ describe('the lookup runs before the tenant is known, and the work after', () =>
       'insert:whatsapp_messages',
       // A reply is the client's turn: the drip is paused before the reply is logged.
       'update:sequence_enrollments:status,updatedAt',
+      // ...and a reply to a recent warming touch is filed for the AI cron (#4622).
+      'select:lead_warming_messages',
       'insert:activities',
     ]);
     const [claim, adopt] = contexts();

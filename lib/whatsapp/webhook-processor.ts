@@ -29,6 +29,7 @@ import { and, eq, or, sql } from 'drizzle-orm';
 import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { withWhatsAppIntegrationLookupContext } from '@/lib/db/whatsapp-integration-context';
 import { pauseSequencesForReply } from '@/lib/replies/stop-on-reply';
+import { recordWarmingReplyFromInbound } from '@/lib/replies/record-warming-reply';
 
 interface WhatsAppInboundMessage {
   id: string;
@@ -193,12 +194,21 @@ export async function processWhatsAppPayload(body: WhatsAppWebhookBody) {
         // The client answered: pause the remaining automated steps before
         // recording the reply, so a drip cannot send over a human conversation.
         const pausedSequences = await pauseSequencesForReply(tx, tenantId, contactRow.id);
+        // If this answers a warming touch, file the raw reply; the existing
+        // lead-warming cron runs the AI analysis outside this transaction.
+        const warmingReplyId = await recordWarmingReplyFromInbound(tx, {
+          tenantId,
+          contactId: contactRow.id,
+          channel: 'whatsapp',
+          content: text || `[${msgType}]`,
+          externalMessageId: msg.id,
+        });
         await tx.insert(activities).values({
           tenantId,
           contactId: contactRow.id,
           eventType: 'whatsapp_inbound',
           description: `WhatsApp message from ${from}`,
-          metadata: { message_type: msgType, body: text, paused_sequences: pausedSequences },
+          metadata: { message_type: msgType, body: text, paused_sequences: pausedSequences, warming_reply_id: warmingReplyId },
           entityType: 'contact',
           entityId: contactRow.id,
           action: 'whatsapp_message'
