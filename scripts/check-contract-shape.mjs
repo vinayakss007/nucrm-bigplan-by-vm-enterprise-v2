@@ -75,8 +75,17 @@ export function responseKeys(src) {
       if (c === '{' || c === '[' || c === '(') depth++;
       else if (c === '}' || c === ']' || c === ')') depth--;
       if (depth === 0) {
-        const km = /^([A-Za-z_$][\w$]*)\s*:/.exec(body.slice(j));
-        if (km) { keys.add(km[1]); j += km[0].length - 1; }
+        const tail = body.slice(j);
+        const km = /^([A-Za-z_$][\w$]*)\s*:/.exec(tail);
+        if (km) { keys.add(km[1]); j += km[0].length - 1; continue; }
+        // Shorthand `{ backups }` declares the key too. Only at a property
+        // start (after the opening brace or a top-level comma), so a bare
+        // identifier that is a VALUE (`{ data: backups }`) is not counted.
+        const prev = body.slice(0, j).replace(/\s+$/, '').slice(-1);
+        if (prev === '' || prev === ',' || prev === '{') {
+          const sm = /^([A-Za-z_$][\w$]*)\s*(?=[,}]|$)/.exec(tail);
+          if (sm) { keys.add(sm[1]); j += sm[0].length - 1; }
+        }
       }
     }
   }
@@ -133,7 +142,9 @@ export function readKeys(src, vars) {
   const keys = new Set();
   for (const v of vars) {
     const prefix = v.includes('.') ? v.replace(/\./g, '\\.') : v;
-    const re = new RegExp(`\\b${prefix}\\s*\\??\\.\\s*([A-Za-z_$][\\w$]*)`, 'g');
+    // Horizontal whitespace only: `data.` at a line end followed by `const` on
+    // the next line is not a property read (#4513).
+    const re = new RegExp(`\\b${prefix}[ \\t]*\\??\\.[ \\t]*([A-Za-z_$][\\w$]*)`, 'g');
     let m;
     while ((m = re.exec(src)) !== null) keys.add(m[1]);
   }
