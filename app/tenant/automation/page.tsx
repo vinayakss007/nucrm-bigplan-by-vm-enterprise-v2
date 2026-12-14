@@ -60,20 +60,10 @@ interface AutomationWorkflow {
   actions?: { type?: string | null; config?: Record<string, string> }[];
 }
 
-// Prebuilt toggle workflows (existing system)
-const PREBUILT: AutomationWorkflow[] = [
-  { id:'welcome-email', name:'Welcome Email', description:'Send welcome email when contact is created',
-    trigger_type:'contact.created', category:'Email', is_prebuilt: true },
-  { id:'task-due-reminder', name:'Task Due Reminder', description:'Remind when task is due today (runs daily 9AM)',
-    trigger_type:'schedule.daily', category:'Notifications', is_prebuilt: true },
-  { id:'deal-stage-change', name:'Deal Stage Alert', description:'Notify team when deal moves to a new stage',
-    trigger_type:'deal.stage_changed', category:'Notifications', is_prebuilt: true },
-  { id:'lead-assigned', name:'Lead Assignment Notice', description:'Notify rep when a lead is assigned to them',
-    trigger_type:'contact.updated', category:'Assignment', is_prebuilt: true },
-  { id:'deal-won-celebration', name:'Deal Won Celebration', description:'Notify team when a deal is marked Won',
-    trigger_type:'deal.won', category:'Email', is_prebuilt: true },
-];
-
+// Prebuilt toggle workflows come from the API (/api/tenant/automation/workflows),
+// which merges lib/automation/workflows.ts with this tenant's enabled flags. The
+// page used to keep its own copy of the catalogue, and its ids drifted from the
+// server's (`lead-assigned` vs `lead-assignment`), so those toggles always 404'd.
 type Tab = 'prebuilt' | 'custom';
 
 const WORKFLOWS_QUERY = ['tenant', 'automation', 'workflows'] as const;
@@ -82,7 +72,21 @@ const SEQUENCES_QUERY = ['tenant', 'sequences'] as const;
 
 interface SequenceOption { id: string; name: string; status?: string | null }
 
-interface PrebuiltRow { workflow_id?: string; workflowId?: string; enabled?: boolean; run_count?: number; runCount?: number; last_run_at?: string; lastRunAt?: string }
+interface PrebuiltRow {
+  id?: string;
+  workflowId?: string;
+  workflow_id?: string;
+  name?: string | null;
+  description?: string | null;
+  trigger?: { type?: string | null } | null;
+  trigger_type?: string | null;
+  category?: string | null;
+  enabled?: boolean;
+  run_count?: number;
+  runCount?: number;
+  last_run_at?: string;
+  lastRunAt?: string;
+}
 
 export default function AutomationPage() {
   const queryClient = useQueryClient();
@@ -114,13 +118,20 @@ export default function AutomationPage() {
   const sequences: SequenceOption[] = seqData?.data ?? [];
   const loading = pbLoading || cuLoading;
 
-  // Merge static PREBUILT config with DB runtime state.
+  // Runtime state from the API, including which prebuilts exist: one source.
   const prebuilts: AutomationWorkflow[] = useMemo(() => {
     const rows = pbData?.data ?? [];
-    return PREBUILT.map(p => {
-      const db = rows.find(d => (d.workflowId ?? d.workflow_id) === p.id);
-      return { ...p, enabled: db?.enabled ?? false, run_count: db?.runCount ?? db?.run_count ?? 0, last_run_at: db?.lastRunAt ?? db?.last_run_at };
-    });
+    return rows.map(w => ({
+      id: w.id ?? w.workflowId ?? w.workflow_id ?? '',
+      name: w.name ?? null,
+      description: w.description ?? null,
+      trigger_type: w.trigger_type ?? w.trigger?.type ?? '',
+      category: w.category ?? null,
+      is_prebuilt: true,
+      enabled: w.enabled ?? false,
+      run_count: w.runCount ?? w.run_count ?? 0,
+      last_run_at: w.lastRunAt ?? w.last_run_at,
+    })).filter(w => w.id);
   }, [pbData]);
   // The list API returns camelCase columns; the page renders snake_case.
   const customs: AutomationWorkflow[] = useMemo(
