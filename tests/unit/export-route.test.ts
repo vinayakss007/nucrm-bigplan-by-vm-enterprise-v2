@@ -6,6 +6,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('@/lib/db/request-connection', () => ({
   withPinnedConnection: <T>(fn: () => Promise<T>): Promise<T> => fn(),
   getPinnedClient: () => undefined,
+  // #4686: streamed pulls exit the request pin before reading.
+  withoutPinnedConnection: <T>(fn: () => T): T => fn(),
 }));
 
 
@@ -123,6 +125,16 @@ describe('POST /api/tenant/export route - F6 ergonomics & streaming', () => {
     beforeEach(() => {
       vi.doMock('@/lib/api/validate', () => ({
         readJsonBody: vi.fn().mockResolvedValue({ entity: 'contacts', format: 'json' }),
+      }));
+
+      // #4686: each streamed chunk reads inside a fresh tenant transaction. In
+      // this harness the transaction is the mocked db itself (GUC setup is the
+      // real thing's job and is covered by integration tests).
+      vi.doMock('@/lib/db', () => ({
+        withTenantDb: async (_tenantId: string, _userId: string, fn: (tx: unknown) => unknown) => {
+          const { db } = await import('@/drizzle/db');
+          return fn(db);
+        },
       }));
     });
 

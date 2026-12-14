@@ -37,6 +37,7 @@ import { deductCredits, isCentralizedProvider, releaseCredits, reserveCredits } 
 import { safeFetch } from '@/lib/security/ssrf';
 import { logActivity } from './activity-log';
 import { openAIChatCompletionsUrl } from './openai-url';
+import { providerErrorDetail } from './provider-error';
 
 export type GatewayMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -203,7 +204,8 @@ async function callOpenAILike(
       ...messages,
     ],
   };
-  const res = await safeFetch(openAIChatCompletionsUrl(baseUrl), {
+  const url = openAIChatCompletionsUrl(baseUrl);
+  const res = await safeFetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -215,7 +217,7 @@ async function callOpenAILike(
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new GatewayError(res.status === 401 || res.status === 403 ? 'no_key_for_provider' : 'all_providers_failed',
-      `${res.status} ${text.slice(0, 200)}`,
+      providerErrorDetail(res.status, text, url),
       { status: res.status });
   }
   const data = await res.json();

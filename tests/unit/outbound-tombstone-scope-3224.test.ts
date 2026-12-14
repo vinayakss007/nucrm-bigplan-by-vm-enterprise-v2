@@ -76,6 +76,8 @@ function setup(rows: Record<string, unknown[][]> = {}) {
     values: () => ({
       onConflictDoUpdate: () => Promise.resolve({ rowCount: 1 }),
       onConflictDoNothing: () => Promise.resolve({ rowCount: 1 }),
+      // engine records the warming message before queueing the send
+      returning: () => Promise.resolve([{ id: 'warming-message-1' }]),
       then: (resolve: (v: unknown) => unknown) => resolve({ rowCount: 1 }),
     }),
   }));

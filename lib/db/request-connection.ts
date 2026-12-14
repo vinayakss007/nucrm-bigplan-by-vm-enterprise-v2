@@ -83,6 +83,20 @@ export function getPinnedClient(): PoolClient | undefined {
 }
 
 /**
+ * Run `fn` outside any inherited pinned-connection scope.
+ *
+ * Long-lived callbacks created inside a request (an SSE stream's setInterval is
+ * the case this exists for) keep the AsyncLocalStorage store of the scope that
+ * created them. The request releases its client when the handler returns, so a
+ * later tick that ran through the inherited store would query a connection the
+ * request no longer owns. Use this for work that outlives the request, then
+ * open a fresh tenant scope (withTenantDb) for any RLS-bound reads.
+ */
+export function withoutPinnedConnection<T>(fn: () => T): T {
+  return pinnedConnectionStorage.exit(fn);
+}
+
+/**
  * SQL that resets the tenant GUCs to empty (fail-closed) on a client. Kept in
  * sync with the pool.on('release') reset in lib/db/pool.ts.
  */

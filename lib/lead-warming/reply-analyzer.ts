@@ -117,7 +117,7 @@ export async function analyzeReply(input: AnalyzeReplyInput): Promise<ReplyAnaly
     const response = await chat({
       tenantId: input.tenantId,
       userId: input.userId || null,
-      action: 'lead_warming_reply_analysis',
+      action: 'sentiment_analysis', // #4688: allowed action; the old literal violated chk_ai_activity_action
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: userPrompt }],
       max_tokens: 512,
