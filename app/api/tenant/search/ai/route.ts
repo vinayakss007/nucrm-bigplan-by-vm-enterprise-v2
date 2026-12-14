@@ -62,7 +62,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       const response = await chat({
         tenantId: ctx.tenantId,
         userId: ctx.userId,
-        action: 'search_parse',
+        // `chk_ai_activity_action` (0102) is the DB vocabulary for this column;
+        // an unlisted literal makes logActivity swallow the row and loses the
+        // billing with it. `insights` is the admitted category this parse
+        // belongs to (#4698).
+        action: 'insights',
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: q }],
         max_tokens: 400,
