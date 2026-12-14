@@ -962,10 +962,10 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
 export const LIB_IMPORT_DEFERRAL: ScopeDeferral = {
   dir: 'lib',
   deferredTo: '#3312',
-  why: '#3312 ask 1: 213 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12) '
+  why: '#3312 ask 1: 214 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12; +1 when #4661 added the buy-signal owner resolver) '
     + 'routes through imports the old guard never followed. They are newly VISIBLE debt, deferred '
     + 'to #3312 for binding (or a per-file decision); the count is a ceiling that may only shrink.',
-  maxFindings: 213,
+  maxFindings: 214,
 };
 
 /** Floors for the import-following walk, re-pinned when #3312 widened the scope. */

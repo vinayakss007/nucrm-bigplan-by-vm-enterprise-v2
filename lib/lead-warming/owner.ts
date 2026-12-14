@@ -31,15 +31,12 @@ export async function resolveReplyOwnerForMessage(input: {
   campaignId: string;
   assignedTo: string | null | undefined;
 }): Promise<string | null> {
-  const [campaignRow] = await db
-    .select({ createdBy: leadWarmingCampaigns.createdBy })
+  // One statement: the campaign fixes the tenant, so join it to the tenant row.
+  const [row] = await db
+    .select({ createdBy: leadWarmingCampaigns.createdBy, ownerId: tenants.ownerId })
     .from(leadWarmingCampaigns)
+    .leftJoin(tenants, eq(tenants.id, leadWarmingCampaigns.tenantId))
     .where(eq(leadWarmingCampaigns.id, input.campaignId))
     .limit(1);
-  const [tenantRow] = await db
-    .select({ ownerId: tenants.ownerId })
-    .from(tenants)
-    .where(eq(tenants.id, input.tenantId))
-    .limit(1);
-  return resolveReplyOwner(input.assignedTo, campaignRow?.createdBy, tenantRow?.ownerId);
+  return resolveReplyOwner(input.assignedTo, row?.createdBy, row?.ownerId);
 }
