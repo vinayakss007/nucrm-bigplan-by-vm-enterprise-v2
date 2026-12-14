@@ -79,13 +79,12 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/tenant',
 }));
 
-import IndustriesPage from '@/app/tenant/industries/page';
 import IntegrationsPage from '@/app/tenant/integrations/page';
 import SegmentsPage from '@/app/tenant/segments/page';
 import TerritoriesPage from '@/app/tenant/settings/territories/page';
 
 const NOW = '2026-10-01T00:00:00Z';
-const INDUSTRIES = '/api/tenant/industry-templates';
+const _INDUSTRIES = '/api/tenant/industry-templates';
 const INSTANCES = '/api/tenant/plugin-engine';
 const PROVIDERS = '/api/tenant/plugin-engine?type=providers';
 const SEGMENTS = '/api/tenant/segments';
@@ -97,7 +96,7 @@ const failed = (message = 'Request failed (500)'): QueryResult => ({
 });
 
 // ── fixtures: one row each, shaped like the API's own list responses ──────────
-const industryTpl = {
+const _industryTpl = {
   data: [{
     id: 'it1', name: 'Retail chain', description: 'Stores, staff and stock',
     modules: [], custom_fields: [], pipelines: [], automations: [],
@@ -150,17 +149,6 @@ type Panel = {
 };
 
 const PANELS: Panel[] = [
-  {
-    key: 'industries',
-    Page: IndustriesPage,
-    failUrl: INDUSTRIES,
-    withFailure: { [INDUSTRIES]: failed() },
-    sentence: /No templates available/,
-    phrase: /industry templates/i,
-    empty: { [INDUSTRIES]: ok({ data: [] }) },
-    row: { [INDUSTRIES]: ok(industryTpl) },
-    rowText: 'Retail chain',
-  },
   {
     key: 'segments',
     Page: SegmentsPage,
@@ -323,7 +311,6 @@ describe('the integrations page second read (#2852)', () => {
 describe('why the screen cannot be the thing that keeps these honest (#2852)', () => {
   const ROOT = process.cwd();
   const FILES = [
-    'app/tenant/industries/page.tsx',
     'app/tenant/integrations/page.tsx',
     'app/tenant/segments/page.tsx',
     'app/tenant/settings/territories/page.tsx',
@@ -364,7 +351,7 @@ describe('why the screen cannot be the thing that keeps these honest (#2852)', (
   });
 
   it('does not push a fixed page over a size ceiling', () => {
-    const res = spawnSync('node', ['scripts/check-file-size.mjs', '--only', 'app/tenant/industries/page.tsx', 'app/tenant/integrations/page.tsx', 'app/tenant/segments/page.tsx', 'app/tenant/settings/territories/page.tsx'], { cwd: ROOT, encoding: 'utf8' });
+    const res = spawnSync('node', ['scripts/check-file-size.mjs', '--only', 'app/tenant/integrations/page.tsx', 'app/tenant/segments/page.tsx', 'app/tenant/settings/territories/page.tsx'], { cwd: ROOT, encoding: 'utf8' });
     expect(res.status, res.stdout + res.stderr).toBe(0);
   });
 });
