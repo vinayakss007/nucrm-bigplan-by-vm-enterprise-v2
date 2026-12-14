@@ -187,12 +187,16 @@ function passes(map: RestrictionMap, key: string, required: number): boolean {
  * though no row was ever configured for the alias spelling.
  */
 function ownerField(entity: string, key: string): string {
+  const normalized = normalize(key);
   const aliases = READ_ALIASES[entity];
-  if (!aliases) return key;
+  if (!aliases) return normalized;
   for (const [field, alts] of Object.entries(aliases)) {
-    if (alts.includes(key)) return field;
+    // Both spellings matter: some aliases are true camelCase synonyms
+    // (`numberOfEmployees`, `leadFirstName`) that normalization cannot bridge,
+    // while `stageName` only reaches `stage_id` through `stage_name`.
+    if (field === key || field === normalized || alts.includes(key) || alts.includes(normalized)) return field;
   }
-  return key;
+  return normalized;
 }
 
 /** Strip read-restricted keys from one already-shaped response row. */

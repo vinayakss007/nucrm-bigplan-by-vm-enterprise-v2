@@ -7,9 +7,6 @@
     "errors",
     "summary"
   ],
-  "app/tenant/activities/page.tsx": [
-    "activities"
-  ],
   "app/tenant/ai/draft/page.tsx": [
     "companies",
     "contacts",
@@ -23,21 +20,12 @@
     "contacts",
     "deals"
   ],
-  "app/tenant/emails/page.tsx": [
-    "emails"
-  ],
   "app/tenant/forms/page.tsx": [
     "submissions"
-  ],
-  "app/tenant/meetings/page.tsx": [
-    "meetings"
   ],
   "app/tenant/quotes/[id]/page.tsx": [
     "invoiceId",
     "invoiceNumber"
-  ],
-  "app/tenant/segments/page.tsx": [
-    "segments"
   ],
   "app/tenant/settings/admin/page.tsx": [
     "plan",

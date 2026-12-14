@@ -27,7 +27,7 @@ interface EmailRecord {
 }
 
 // API list responses vary ({data} | {emails} | []); normalize.
-interface EmailsResponse { data?: EmailRecord[]; emails?: EmailRecord[] }
+interface EmailsResponse { data?: EmailRecord[] }
 
 const EMAILS_QUERY = ['tenant', 'email', 'tracking'] as const;
 
@@ -50,7 +50,7 @@ export default function EmailsPage() {
   );
   const emails: EmailRecord[] = Array.isArray(data)
     ? data
-    : data?.data ?? data?.emails ?? [];
+    : data?.data ?? [];
   // #2872's two halves: a read that never arrived, and a refresh that refused while the
   // rows it was refreshing stayed in the cache. Sending a message invalidates EMAILS_QUERY,
   // so the second is the state the page is in on ordinary use.
