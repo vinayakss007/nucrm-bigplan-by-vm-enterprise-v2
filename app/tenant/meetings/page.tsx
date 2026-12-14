@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { isoToLocalInput, localInputToIso } from '@/lib/utils';
+import { isoToLocalInput, localInputToIso, formatDateTimeShort } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
@@ -254,7 +254,7 @@ export default function MeetingsPage() {
                   {m.contact_name && <span className="text-xs text-muted-foreground">{m.contact_name}</span>}
                 </div>
                 <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
-                  {m.start_time && <span>{new Date(m.start_time).toLocaleString()}</span>}
+                  {m.start_time && <span>{formatDateTimeShort(m.start_time)}</span>}
                   {m.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" />{m.location}</span>}
                   {m.meeting_url && <a href={m.meeting_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-blue-600 hover:underline"><LinkIcon className="w-3 h-3" />Join</a>}
                 </div>

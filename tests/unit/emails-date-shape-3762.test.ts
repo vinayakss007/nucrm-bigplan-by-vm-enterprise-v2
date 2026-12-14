@@ -21,7 +21,7 @@ describe('#3762 emails date shape', () => {
   it('the page renders those fields, so Sent is not "Invalid Date"', () => {
     expect(page).toContain('sentAt?: string;');
     expect(page).toContain('createdAt: string;');
-    expect(page).toContain('new Date(e.sentAt || e.createdAt).toLocaleString()');
+    expect(page).toContain('formatDateTimeShort(e.sentAt || e.createdAt)');
     expect(page).not.toMatch(/e\.(sent_at|created_at)/);
   });
 });

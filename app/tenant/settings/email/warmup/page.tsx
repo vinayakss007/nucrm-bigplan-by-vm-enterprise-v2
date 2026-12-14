@@ -11,7 +11,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { Mail, TrendingUp, Users, Clock, Pause, Play, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTimeShort } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -271,7 +271,7 @@ export default function WarmupDashboardPage() {
               </div>
               <div>
                 <p className="text-muted-foreground">Last Warmup</p>
-                <p className="font-medium">{config.lastWarmupAt ? new Date(config.lastWarmupAt).toLocaleString() : 'Never'}</p>
+                <p className="font-medium">{config.lastWarmupAt ? formatDateTimeShort(config.lastWarmupAt) : 'Never'}</p>
               </div>
               <div>
                 <p className="text-muted-foreground">Total Replies</p>

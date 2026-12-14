@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTimeShort } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Quote {
@@ -325,7 +325,7 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
             <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Accepted</p>
             <p className="text-xs text-emerald-700/70 dark:text-emerald-300/70 mt-1">
               {acceptedByEmail ? `By ${acceptedByEmail} ` : ''}
-              {quote.acceptedAt ? `on ${new Date(quote.acceptedAt).toLocaleString()}` : ''}
+              {quote.acceptedAt ? `on ${formatDateTimeShort(quote.acceptedAt)}` : ''}
             </p>
           </div>
         </div>
@@ -336,7 +336,7 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
           <div className="flex-1">
             <p className="text-sm font-semibold text-red-700 dark:text-red-300">Declined</p>
             <p className="text-xs text-red-700/70 dark:text-red-300/70 mt-1">
-              {quote.declinedAt ? `On ${new Date(quote.declinedAt).toLocaleString()}` : ''}
+              {quote.declinedAt ? `On ${formatDateTimeShort(quote.declinedAt)}` : ''}
               {declineReason ? ` — ${declineReason}` : ''}
             </p>
           </div>
@@ -397,12 +397,12 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-card p-4 space-y-3 text-sm">
             <h2 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Lifecycle</h2>
-            <Field icon={Calendar} label="Created"  value={new Date(quote.createdAt).toLocaleString()} />
-            <Field icon={Send}     label="Sent"     value={quote.sentAt ? new Date(quote.sentAt).toLocaleString() : '—'} />
+            <Field icon={Calendar} label="Created"  value={formatDateTimeShort(quote.createdAt)} />
+            <Field icon={Send}     label="Sent"     value={quote.sentAt ? formatDateTimeShort(quote.sentAt) : '—'} />
             <Field icon={Eye}      label="Views"    value={viewedCount === null ? '—' : String(viewedCount)} />
-            <Field icon={CheckCircle2} label="Accepted" value={quote.acceptedAt ? new Date(quote.acceptedAt).toLocaleString() : '—'} />
-            <Field icon={XCircle}  label="Declined" value={quote.declinedAt ? new Date(quote.declinedAt).toLocaleString() : '—'} />
-            <Field icon={Clock}    label="Expires"  value={quote.expiresAt ? new Date(quote.expiresAt).toLocaleString() : '—'} />
+            <Field icon={CheckCircle2} label="Accepted" value={quote.acceptedAt ? formatDateTimeShort(quote.acceptedAt) : '—'} />
+            <Field icon={XCircle}  label="Declined" value={quote.declinedAt ? formatDateTimeShort(quote.declinedAt) : '—'} />
+            <Field icon={Clock}    label="Expires"  value={quote.expiresAt ? formatDateTimeShort(quote.expiresAt) : '—'} />
           </div>
         </div>
       </div>
