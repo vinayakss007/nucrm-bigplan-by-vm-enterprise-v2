@@ -68,12 +68,14 @@ async function cronRouteHandler(req: NextRequest) {
           dueEnrollmentRows.rows.map(r => (r as Record<string, unknown>).contact_id as string)
         )];
         const contactRows = await tx.execute(contactLookupSql(tenantId, contactIds));
-        const cMap = new Map<string, { email: string | null; doNotContact: boolean }>();
+        const cMap = new Map<string, { email: string | null; doNotContact: boolean; firstName: string | null; lastName: string | null }>();
         for (const cr of contactRows.rows) {
           const c = cr as Record<string, unknown>;
           cMap.set(c.id as string, {
             email: c.email as string | null,
             doNotContact: c.do_not_contact as boolean,
+            firstName: (c.first_name as string | null) ?? null,
+            lastName: (c.last_name as string | null) ?? null,
           });
         }
 

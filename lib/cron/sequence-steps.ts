@@ -28,7 +28,7 @@ export type DueEnrollment = {
   currentStep: number;
   nextStepAt: Date;
   status: string;
-  contact: { email: string | null; doNotContact: boolean } | null;
+  contact: { email: string | null; doNotContact: boolean; firstName: string | null; lastName: string | null } | null;
 };
 
 /**
@@ -193,7 +193,7 @@ export function dueEnrollmentsSql(tenantId: string, limit = 100) {
  */
 export function contactLookupSql(tenantId: string, contactIds: readonly string[]) {
   return sql`
-    SELECT id, email, do_not_contact FROM contacts
+    SELECT id, email, do_not_contact, first_name, last_name FROM contacts
     WHERE tenant_id = ${tenantId}::uuid
       AND deleted_at IS NULL
       AND id IN (${sql.join(contactIds.map(id => sql`${id}::uuid`), sql`, `)})
@@ -287,16 +287,36 @@ export function buildSequenceEmailPayload(enrollment: DueEnrollment, step: Seque
   // that /api/unsubscribe requires and verifies it.
   const unsubToken = generateUnsubscribeToken(enrollment.contactId);
   const unsubLink = `${APP_URL}/api/unsubscribe?contact=${encodeURIComponent(enrollment.contactId)}&seq=${encodeURIComponent(enrollment.sequenceId)}&token=${unsubToken}`;
-  const emailBody = sanitizeHTMLServer(step.body || step.content || '');
+  const emailBody = sanitizeHTMLServer(interpolateContactFields(step.body || step.content || '', enrollment.contact));
+  const subject = interpolateContactFields(step.subject || 'Follow up', enrollment.contact);
   const html = `<div style="font-family:sans-serif;max-width:600px">${emailBody.replace(/\n/g,'<br>')}<br><br><hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0"><p style="font-size:11px;color:#9ca3af">You received this email because you are enrolled in a follow-up sequence. <a href="${unsubLink}" style="color:#9ca3af">Unsubscribe</a></p></div>`;
   return {
     stepId: step.id,
     to: enrollment.contact?.email ?? '',
-    subject: step.subject || 'Follow up',
+    subject,
     html,
     text: emailBody + `\n\nUnsubscribe: ${unsubLink}`,
     bodyText: emailBody,
   };
+}
+
+/**
+ * Replace the {{first_name}} / {{last_name}} / {{email}} placeholders the
+ * sequence builder advertises. Unknown placeholders are left untouched so a
+ * typo stays visible instead of silently rendering empty. The result is
+ * sanitized by the caller, so contact-supplied text cannot inject HTML.
+ */
+export function interpolateContactFields(template: string, contact: DueEnrollment['contact']): string {
+  if (!contact) return template;
+  const values: Record<string, string> = {
+    first_name: contact.firstName ?? '',
+    last_name: contact.lastName ?? '',
+    email: contact.email ?? '',
+  };
+  return template.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (match, rawKey: string) => {
+    const key = rawKey.toLowerCase();
+    return Object.prototype.hasOwnProperty.call(values, key) ? values[key]! : match;
+  });
 }
 
 /**
