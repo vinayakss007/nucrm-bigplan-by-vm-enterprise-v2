@@ -10,22 +10,15 @@ import { useRouter } from 'next/navigation'
 import { clientLogWarn } from '@/lib/client-logger';
 import { Dialog, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@radix-ui/react-dialog'
 import {
-  LayoutDashboard,
-  Users,
   Building2,
   TrendingUp,
   CheckSquare,
   Calendar,
-  FileBarChart,
-  BarChart3,
-  Zap,
   Search,
   Plus,
-  FileText,
   Settings,
   Bell,
   FolderOpen,
-  Trash2,
   Crown,
   Globe,
   Keyboard,
@@ -35,6 +28,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
+import { NAV_SECTIONS } from '@/components/tenant/layout/sidebar-nav'
 
 interface CommandItem {
   id: string
@@ -60,88 +54,20 @@ interface RecentItem {
   timestamp: number
 }
 
-// Navigation items — `href` drives a client-side router.push (#1267)
-const NAVIGATION_ITEMS: CommandItem[] = [
-  {
-    id: 'dashboard',
-    label: 'Dashboard',
-    icon: LayoutDashboard,
-    href: '/tenant/dashboard',
-    category: 'navigation',
-    keywords: ['home', 'overview', 'stats'],
-  },
-  {
-    id: 'contacts',
-    label: 'Contacts',
-    icon: Users,
-    href: '/tenant/contacts',
-    category: 'navigation',
-    keywords: ['people', 'leads', 'customers'],
-  },
-  {
-    id: 'companies',
-    label: 'Companies',
-    icon: Building2,
-    href: '/tenant/companies',
-    category: 'navigation',
-    keywords: ['organizations', 'accounts', 'businesses'],
-  },
-  {
-    id: 'deals',
-    label: 'Deals',
-    icon: TrendingUp,
-    href: '/tenant/deals',
-    category: 'navigation',
-    keywords: ['opportunities', 'pipeline', 'sales'],
-  },
-  {
-    id: 'tasks',
-    label: 'Tasks',
-    icon: CheckSquare,
-    href: '/tenant/tasks',
-    category: 'navigation',
-    keywords: ['todos', 'follow-ups', 'reminders'],
-  },
-  {
-    id: 'calendar',
-    label: 'Calendar',
-    icon: Calendar,
-    href: '/tenant/calendar',
-    category: 'navigation',
-    keywords: ['meetings', 'schedule', 'events'],
-  },
-  {
-    id: 'reports',
-    label: 'Reports',
-    icon: FileBarChart,
-    href: '/tenant/reports',
-    category: 'navigation',
-    keywords: ['analytics', 'data', 'export'],
-  },
-  {
-    id: 'analytics',
-    label: 'Analytics',
-    icon: BarChart3,
-    href: '/tenant/analytics',
-    category: 'navigation',
-    keywords: ['charts', 'graphs', 'metrics'],
-  },
-  {
-    id: 'automation',
-    label: 'Automation',
-    icon: Zap,
-    href: '/tenant/automation',
-    category: 'navigation',
-    keywords: ['workflows', 'triggers', 'actions'],
-  },
-  {
-    id: 'forms',
-    label: 'Forms',
-    icon: FileText,
-    href: '/tenant/forms',
-    category: 'navigation',
-    keywords: ['lead capture', 'landing pages'],
-  },
+// Navigation items are derived from the sidebar registry so the two surfaces
+// cannot drift (#4618). Only header surfaces that have no sidebar entry are
+// listed explicitly.
+export const NAVIGATION_ITEMS: CommandItem[] = [
+  ...NAV_SECTIONS.flatMap((section) =>
+    section.items.map((item): CommandItem => ({
+      id: item.href,
+      label: item.label,
+      icon: item.icon,
+      href: item.href,
+      category: 'navigation',
+      keywords: item.keywords?.split(' ').filter(Boolean),
+    })),
+  ),
   {
     id: 'notifications',
     label: 'Notifications',
@@ -149,22 +75,6 @@ const NAVIGATION_ITEMS: CommandItem[] = [
     href: '/tenant/notifications',
     category: 'navigation',
     keywords: ['alerts', 'messages'],
-  },
-  {
-    id: 'modules',
-    label: 'Modules',
-    icon: Zap,
-    href: '/tenant/modules',
-    category: 'navigation',
-    keywords: ['integrations', 'addons', 'plugins'],
-  },
-  {
-    id: 'trash',
-    label: 'Trash',
-    icon: Trash2,
-    href: '/tenant/trash',
-    category: 'navigation',
-    keywords: ['deleted', 'recycle bin'],
   },
   {
     id: 'settings',
