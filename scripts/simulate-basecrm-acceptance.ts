@@ -540,15 +540,23 @@ async function phase6(): Promise<void> {
     foreignPatch.status === 404 && !String(dbForeign[0]?.title).startsWith('Should Not Land'),
     `HTTP ${foreignPatch.status} · db=${JSON.stringify(dbForeign[0])}`);
 
-  // 4) BULK doctrine: restricted column IS the action -> 403, no write
-  const bulk = await call(rep, '/api/tenant/deals/bulk', {
-    body: { action: 'stage', deal_ids: [S.dealId], payload: { stage_id: S.otherStageId } },
-    withCsrf: true,
-  });
-  const dbAfterBulk = await q(sql`SELECT stage_id FROM deals WHERE id = ${S.dealId}`, { tenant: S.admin.tenantId });
-  check('P6.9 POST /api/tenant/deals/bulk action=stage -> 403 (field_permissions restricts) + stage untouched',
-    bulk.status === 403 && /restricts/i.test(bulk.text) && dbAfterBulk[0]?.stage_id === S.dealStageId,
-    `HTTP ${bulk.status} · ${bulk.text.slice(0, 140)}`);
+  // 4) BULK doctrine: restricted column IS the action -> 403, no write.
+  //    The row must be the rep's own: a foreign id is (correctly) a 404 from
+  //    the ownership scope before the field gate runs.
+  if (S.repDealId) {
+    const repDealBefore = await q(sql`SELECT stage_id FROM deals WHERE id = ${S.repDealId}`, { tenant: S.admin.tenantId });
+    const bulk = await call(rep, '/api/tenant/deals/bulk', {
+      body: { action: 'stage', deal_ids: [S.repDealId], payload: { stage_id: S.otherStageId } },
+      withCsrf: true,
+    });
+    const dbAfterBulk = await q(sql`SELECT stage_id FROM deals WHERE id = ${S.repDealId}`, { tenant: S.admin.tenantId });
+    check('P6.9 POST /api/tenant/deals/bulk action=stage -> 403 (field_permissions restricts) + stage untouched',
+      bulk.status === 403 && /restricts/i.test(bulk.text) && dbAfterBulk[0]?.stage_id === repDealBefore[0]?.stage_id,
+      `HTTP ${bulk.status} · ${bulk.text.slice(0, 140)}`);
+  } else {
+    check('P6.9 POST /api/tenant/deals/bulk action=stage -> 403 (field_permissions restricts) + stage untouched',
+      false, 'no rep-owned deal (P6.6 import failed)');
+  }
 
   // 5) EXPORT projection: restricted columns vanish from the CSV
   const exp = await call(rep, '/api/tenant/deals/export', { method: 'GET' });
@@ -564,6 +572,11 @@ async function phase6(): Promise<void> {
     leadsList.status === 200 && absentFrom(leadRow, ['status', 'lead_status', 'leadStatus']),
     `HTTP ${leadsList.status} · keys=${Object.keys(leadRow).slice(0, 14).join(',')}`);
 
+  // Same ownership rule as the deals bulk: make the lead the rep's before
+  // asking the field gate, or the answer is the (correct) 404.
+  await call(S.admin.client!, `/api/tenant/leads/${S.leadId}`, {
+    method: 'PATCH', body: { assigned_to: S.repA.userId }, withCsrf: true,
+  });
   const leadBulk = await call(rep, '/api/tenant/leads/bulk', {
     body: { action: 'status', lead_ids: [S.leadId], payload: { lead_status: 'qualified' } },
     withCsrf: true,
