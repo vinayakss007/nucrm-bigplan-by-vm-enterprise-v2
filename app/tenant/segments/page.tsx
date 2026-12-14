@@ -26,7 +26,7 @@ interface Segment {
 }
 
 // API list responses vary ({data} | {segments} | []); normalize.
-interface SegmentsResponse { data?: Segment[]; segments?: Segment[] }
+interface SegmentsResponse { data?: Segment[] }
 
 const SEGMENTS_QUERY = ['tenant', 'segments'] as const;
 
@@ -49,7 +49,7 @@ export default function SegmentsPage() {
   );
   const segments: Segment[] = Array.isArray(data)
     ? data
-    : data?.data ?? data?.segments ?? [];
+    : data?.data ?? [];
 
   // #2872: TanStack Query keeps `data` when a revalidation of a read that already
   // succeeded fails, and the list below branched on the bare `error`. Creating or
