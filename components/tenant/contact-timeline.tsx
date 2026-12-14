@@ -6,8 +6,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Activity, Phone, Mail, Video, CheckSquare, TrendingUp } from 'lucide-react';
+import { Activity, Phone, Mail, Video, CheckSquare, TrendingUp, MessageCircle, MessageSquare } from 'lucide-react';
 import { fetchJsonSafe, type FetchJsonResult } from '@/lib/fetch-json';
+import type { ConversationChannel, ConversationEntry } from '@/lib/conversations/merge';
 
 type TimelinePayload = {
   data?: Record<string, unknown>[];
@@ -29,12 +30,20 @@ interface TimelineEntry {
   created_at: string;
 }
 
+const CHANNEL_STYLE: Record<ConversationChannel, { icon: typeof Mail; color: string }> = {
+  email: { icon: Mail, color: 'text-green-500 bg-green-50 dark:bg-green-950/20' },
+  whatsapp: { icon: MessageCircle, color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/20' },
+  sms: { icon: MessageSquare, color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/20' },
+};
+
 /**
  * Unified contact timeline — shows all interactions in one chronological view.
  * Fetches from multiple APIs and merges into a single stream.
  */
 export default function ContactTimeline({ contactId }: { contactId: string }) {
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
+  const [conversation, setConversation] = useState<ConversationEntry[]>([]);
+  const [conversationError, setConversationError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
@@ -46,15 +55,22 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
         // A refused feed used to be rewritten to `{ data: [] }` here, so a
         // partial outage rendered exactly the same "No interactions recorded
         // yet." as a genuinely quiet contact. Read each outcome separately.
-        const [actRes, callRes, meetRes, taskRes, dealRes] = await Promise.all([
+        const [actRes, callRes, meetRes, taskRes, dealRes, convRes] = await Promise.all([
           fetchJsonSafe<TimelinePayload>(`/api/tenant/activities?contact_id=${contactId}`, { signal }),
           fetchJsonSafe<TimelinePayload>(`/api/tenant/calls?contact_id=${contactId}`, { signal }),
           fetchJsonSafe<TimelinePayload>(`/api/tenant/meetings?contact_id=${contactId}`, { signal }),
           fetchJsonSafe<TimelinePayload>(`/api/tenant/tasks?contact_id=${contactId}`, { signal }),
           fetchJsonSafe<TimelinePayload>(`/api/tenant/deals?contact_id=${contactId}`, { signal }),
+          fetchJsonSafe<{ data?: ConversationEntry[] }>(`/api/tenant/contacts/${contactId}/conversation?limit=20`, { signal }),
         ]);
         if (signal.aborted) return;
         setLoadError([actRes, callRes, meetRes, taskRes, dealRes].some(r => r.status === 'error'));
+        const conversationRows = convRes.status === 'ok' ? (convRes.data.data ?? []) : [];
+        // The API promises the shape, but this list is rendered directly: drop
+        // rows without an id or timestamp so a malformed payload cannot crash
+        // the panel or print an Invalid Date.
+        setConversation(Array.isArray(conversationRows) ? conversationRows.filter(m => m && m.id && m.occurredAt) : []);
+        setConversationError(convRes.status === 'error');
 
         const activities: TimelineEntry[] = rows(actRes, 'activities').map((a) => ({
           id: a.id as string, type: 'activity' as const,
@@ -120,14 +136,55 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
 
   if (loading) return <div className="animate-pulse space-y-3">{[1,2,3,4].map(i => <div key={i} className="h-12 bg-muted rounded" />)}</div>;
 
-  if (entries.length === 0) return (
-    <p className={`text-sm py-4 ${loadError ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`} role={loadError ? 'alert' : undefined}>
-      {loadError ? 'Interactions could not be loaded — an empty timeline here would be a lie.' : 'No interactions recorded yet.'}
-    </p>
+  if (entries.length === 0 && conversation.length === 0) return (
+    <div className="space-y-1">
+      <p className={`text-sm py-4 ${loadError ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`} role={loadError ? 'alert' : undefined}>
+        {loadError ? 'Interactions could not be loaded — an empty timeline here would be a lie.' : 'No interactions recorded yet.'}
+      </p>
+      {conversationError && (
+        <p className="text-xs py-1 text-amber-700 dark:text-amber-300" role="alert">Conversations could not be loaded.</p>
+      )}
+    </div>
   );
 
   return (
     <div className="space-y-1">
+      {conversationError && (
+        <p className="text-xs py-1 text-amber-700 dark:text-amber-300" role="alert">
+          Conversations could not be loaded.
+        </p>
+      )}
+      {conversation.length > 0 && (
+        <div className="space-y-1 pb-2 mb-2 border-b border-border">
+          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide px-2.5 pt-1">Conversations</p>
+          {conversation.map(message => {
+            const style = CHANNEL_STYLE[message.channel] ?? CHANNEL_STYLE.email;
+            const Icon = style.icon;
+            return (
+              <div key={`${message.source}-${message.id}`} className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-muted/30 transition-colors">
+                <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 ${style.color}`}>
+                  <Icon className="w-3.5 h-3.5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-medium truncate">{message.subject || message.body || 'Message'}</p>
+                    <span className="text-[10px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{message.direction}</span>
+                    {message.intent && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">{message.intent}</span>
+                    )}
+                  </div>
+                  {message.subject && message.body && <p className="text-xs text-muted-foreground truncate mt-0.5">{message.body}</p>}
+                  {message.aiSummary && <p className="text-xs text-muted-foreground mt-0.5">{message.aiSummary}</p>}
+                  <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                    {new Date(message.occurredAt).toLocaleString()} · {message.channel}
+                    {message.status ? ` · ${message.status}` : ''}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {entries.map(entry => {
         const cfg = typeConfig[entry.type];
         const Icon = cfg.icon;

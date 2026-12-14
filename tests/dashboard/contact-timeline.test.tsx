@@ -47,12 +47,12 @@ describe('ContactTimeline', () => {
     expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
   });
 
-  it('queries all five sources for the given contact', async () => {
+  it('queries all six sources for the given contact', async () => {
     mockEndpoints({});
     render(<ContactTimeline contactId="c1" />);
 
     await waitFor(() => {
-      expect(globalThis.fetch).toHaveBeenCalledTimes(5);
+      expect(globalThis.fetch).toHaveBeenCalledTimes(6);
     });
     const called = (globalThis.fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map(
       (c) => c[0]
@@ -60,6 +60,7 @@ describe('ContactTimeline', () => {
     for (const path of ['activities', 'calls', 'meetings', 'tasks', 'deals']) {
       expect(called.some((u) => u.includes(`/api/tenant/${path}?contact_id=c1`))).toBe(true);
     }
+    expect(called.some((u) => u.includes('/api/tenant/contacts/c1/conversation?limit=20'))).toBe(true);
   });
 
   it('reports an empty timeline', async () => {
@@ -143,6 +144,24 @@ describe('ContactTimeline', () => {
 
     render(<ContactTimeline contactId="c1" />);
     await waitFor(() => expect(screen.getByText('Imported')).toBeTruthy());
+  });
+
+  it('renders the unified conversation stream with direction and intent', async () => {
+    mockEndpoints({
+      conversation: [
+        {
+          id: 'm1', source: 'lead_warming_reply', channel: 'whatsapp', direction: 'inbound',
+          subject: null, body: 'Yes, send the pricing', status: null,
+          occurredAt: '2026-02-01T00:00:00Z', intent: 'interested',
+        },
+      ],
+    });
+    render(<ContactTimeline contactId="c1" />);
+
+    await waitFor(() => expect(screen.getByText('Yes, send the pricing')).toBeTruthy());
+    expect(screen.getByText('Conversations')).toBeTruthy();
+    expect(screen.getByText('inbound')).toBeTruthy();
+    expect(screen.getByText('interested')).toBeTruthy();
   });
 
   it('treats a failed endpoint as empty instead of breaking the timeline', async () => {
