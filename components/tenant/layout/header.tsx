@@ -240,7 +240,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                 {(results?.deals?.length ?? 0) > 0 && <>
                   <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[10px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><TrendingUp className="w-3 h-3"/>Deals</div>
                   {results!.deals!.map((d)=>(
-                    <Link key={d.id} href="/tenant/deals" onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
+                    <Link key={d.id} href={`/tenant/deals/${d.id}`} onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent transition-colors">
                       <TrendingUp className="w-4 h-4 text-amber-500 shrink-0"/>
                       <div className="flex-1 min-w-0"><p className="text-sm truncate">{d.title}</p></div>
@@ -261,7 +261,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                 {(results?.tasks?.length ?? 0) > 0 && <>
                   <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[10px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><CheckSquare className="w-3 h-3"/>Tasks</div>
                   {results!.tasks!.map((t)=>(
-                    <Link key={t.id} href="/tenant/tasks" onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
+                    <Link key={t.id} href={`/tenant/tasks/${t.id}`} onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent transition-colors">
                       <div className={cn('w-2 h-2 rounded-full shrink-0', t.priority==='high' ? 'bg-red-500' : t.priority==='medium' ? 'bg-amber-500' : 'bg-slate-400')} />
                       <p className="text-sm flex-1 truncate">{t.title}</p>

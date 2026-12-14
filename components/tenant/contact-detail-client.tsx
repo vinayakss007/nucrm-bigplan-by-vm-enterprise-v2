@@ -6,6 +6,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   ArrowLeft, Mail, Phone, Globe, Contact, Building2, Edit, Save, Target,
   MessageSquare, PhoneCall, AtSign, Calendar, Briefcase, X, Trash2,
@@ -412,7 +413,11 @@ export default function ContactDetailClient({
           <h1 className="text-xl font-bold truncate">{contact.first_name} {contact.last_name}</h1>
           <div className="flex items-center gap-2 flex-wrap mt-0.5">
             {contact.company_name && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="w-3 h-3" />{contact.company_name}</span>
+              contact.company_id ? (
+                <Link href={`/tenant/companies/${contact.company_id}`} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-violet-600 transition-colors"><Building2 className="w-3 h-3" />{contact.company_name}</Link>
+              ) : (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="w-3 h-3" />{contact.company_name}</span>
+              )
             )}
             {contact.email && (
               <a href={`mailto:${contact.email}`} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-violet-600 transition-colors"><Mail className="w-3 h-3" />{contact.email}</a>
@@ -750,7 +755,9 @@ export default function ContactDetailClient({
                           </div>
                         </button>
                         <div className="flex-1 min-w-0">
-                          <p className={cn('text-sm font-medium', t.completed && 'line-through text-muted-foreground')}>{t.title}</p>
+                          <p className={cn('text-sm font-medium', t.completed && 'line-through text-muted-foreground')}>
+                            <Link href={`/tenant/tasks/${t.id}`} className="hover:underline">{t.title}</Link>
+                          </p>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
                               t.priority==='high' ? 'text-red-600 bg-red-100 dark:bg-red-900/20' :
@@ -786,7 +793,7 @@ export default function ContactDetailClient({
               ) : (
                 <div className="divide-y divide-border">
                   {deals.map((d) => (
-                    <div key={d.id} className="flex items-center gap-4 px-5 py-4 hover:bg-accent/20 transition-colors">
+                    <Link key={d.id} href={`/tenant/deals/${d.id}`} className="flex items-center gap-4 px-5 py-4 hover:bg-accent/20 transition-colors">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold">{d.title}</p>
                         <div className="flex items-center gap-2 mt-0.5">
@@ -798,7 +805,7 @@ export default function ContactDetailClient({
                         <p className="text-base font-bold text-violet-600">{formatCurrency(Number(d.value))}</p>
                         <p className="text-xs text-muted-foreground">{formatRelativeTime(d.created_at)}</p>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                   <div className="px-5 py-3 bg-muted/20 flex items-center justify-between">
                     <span className="text-xs font-semibold text-muted-foreground">Total pipeline</span>

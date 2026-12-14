@@ -159,7 +159,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
           </div>
           <div className="admin-card divide-y divide-border overflow-hidden">
             {groups.deals?.map((d: SearchResultDeal) => (
-              <Link key={d.id} href="/tenant/deals"
+              <Link key={d.id} href={`/tenant/deals/${d.id}`}
                 className="flex items-center gap-3 px-4 py-3 hover:bg-accent/30 transition-colors">
                 <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center shrink-0">
                   <TrendingUp className="w-4 h-4 text-amber-600" />
@@ -218,7 +218,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
             {groups.tasks?.map((t: SearchResultTask) => {
               const overdue = !t.completed && t.due_date && t.due_date < new Date().toLocaleDateString('en-CA');
               return (
-                <Link key={t.id} href="/tenant/tasks"
+                <Link key={t.id} href={`/tenant/tasks/${t.id}`}
                   className="flex items-center gap-3 px-4 py-3 hover:bg-accent/30 transition-colors">
                   <div className={cn('w-2 h-2 rounded-full shrink-0',
                     t.priority==='high' ? 'bg-red-500' : t.priority==='medium' ? 'bg-amber-500' : 'bg-slate-400')} />
