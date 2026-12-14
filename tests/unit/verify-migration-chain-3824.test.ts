@@ -64,8 +64,8 @@ describe('schema-equality gate (#3826)', () => {
 describe('verify-chain journal', () => {
   it('loads every journal entry the verifier must prove', () => {
     const entries = loadJournal();
-    expect(entries.length).toBe(156); // #4498 appended 0153
+    expect(entries.length).toBe(157); // #4660 appended 0154
     expect(entries[0]?.tag).toBe('0000_init');
-    expect(entries.at(-1)?.tag).toBe('0153_hash_credential_tokens'); // #4498 appended 0153
+    expect(entries.at(-1)?.tag).toBe('0154_lead_warming_global_events_read'); // #4660 appended 0154
   });
 });
