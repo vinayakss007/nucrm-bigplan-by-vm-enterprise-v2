@@ -41,7 +41,7 @@ vi.mock('@/lib/queue', () => ({
 }));
 
 // Must import after mocks
-const { SYSTEM_FESTIVALS, processLeadWarming, seedSystemEvents, resetMonthlyCounters } = await import('@/lib/lead-warming/engine');
+const { SYSTEM_FESTIVALS, processLeadWarming, seedSystemEvents, resetMonthlyCounters, mergeTodayEvents } = await import('@/lib/lead-warming/engine');
 
 describe('lead-warming engine', () => {
   beforeEach(() => {
@@ -106,6 +106,26 @@ describe('lead-warming engine', () => {
       expect(names).toContain('Financial Year Start');
       expect(names).toContain('Mid-Year Check-in');
       expect(names).toContain('Year-End Review');
+    });
+  });
+
+  describe('mergeTodayEvents', () => {
+    // A send_days_before=0 event is returned by both the today and the upcoming
+    // query; concatenating them sent every message twice (105 contacts -> 210).
+    it('dedupes an event matched by both queries', () => {
+      const event = { id: 'evt-1', name: 'Diwali' };
+      expect(mergeTodayEvents([event], [event])).toEqual([event]);
+    });
+
+    it('keeps distinct events and prefers the first occurrence', () => {
+      const a = { id: 'evt-1', name: 'first' };
+      const aDup = { id: 'evt-1', name: 'duplicate' };
+      const b = { id: 'evt-2', name: 'second' };
+      expect(mergeTodayEvents([a, b], [aDup])).toEqual([a, b]);
+    });
+
+    it('handles empty inputs', () => {
+      expect(mergeTodayEvents([], [])).toEqual([]);
     });
   });
 

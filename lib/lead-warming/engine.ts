@@ -147,6 +147,19 @@ export interface ContactToWarm {
 // ── Core Engine ───────────────────────────────────────────────────────────
 
 /**
+ * An event with `sendDaysBefore = 0` matches BOTH the "today" and the
+ * "upcoming" query, so concatenating them processed it twice and every
+ * contact got two identical messages. Keep the first row per event id.
+ */
+export function mergeTodayEvents<T extends { id: string }>(today: T[], upcoming: T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const event of [...today, ...upcoming]) {
+    if (!byId.has(event.id)) byId.set(event.id, event);
+  }
+  return Array.from(byId.values());
+}
+
+/**
  * Main entry point: Process all active campaigns and send warming messages
  * for today's events. Called by the cron job daily.
  */
@@ -183,7 +196,7 @@ export async function processLeadWarming(): Promise<WarmingResult> {
         sql`${leadWarmingEvents.eventDay} - ${leadWarmingEvents.sendDaysBefore} = ${todayDay}`,
       ));
 
-    const allTodayEvents = [...todayEvents, ...upcomingEvents];
+    const allTodayEvents = mergeTodayEvents(todayEvents, upcomingEvents);
 
     if (allTodayEvents.length === 0) {
       // No events today, check for birthday campaigns
