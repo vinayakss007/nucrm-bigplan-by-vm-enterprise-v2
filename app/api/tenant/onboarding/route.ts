@@ -19,6 +19,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { buildGettingStartedState } from '@/lib/onboarding/getting-started';
 
 /** Integration types that count as "a mailbox is connected" for the checklist. */
@@ -80,7 +81,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     void logError({ error: err, context: 'onboarding GET' });
     // A refused progress read is a failure, not "nothing done yet": the card
     // must say so instead of rendering an empty checklist (#4711).
-    return NextResponse.json({ error: 'Failed to load onboarding progress' }, { status: 500 });
+    return NextResponse.json(
+      apiFail('ONBOARDING_PROGRESS_FAILED', 'Failed to load onboarding progress'),
+      { status: 500 },
+    );
   }
 });
 
