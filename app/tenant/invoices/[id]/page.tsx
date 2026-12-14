@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { ArrowLeft, Edit2, Trash2, Save, X, FileText, Send, CheckCircle, XCircle, Calendar, Download, Mail, DollarSign } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 
@@ -345,28 +345,28 @@ export default function InvoiceDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Issue Date</p>
-                <p className="text-sm font-medium">{new Date(invoice.issueDate).toLocaleDateString()}</p>
+                <p className="text-sm font-medium">{formatDate(invoice.issueDate)}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><Calendar className="w-3 h-3" /> Due Date</p>
-                <p className="text-sm font-medium">{invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : '-'}</p>
+                <p className="text-sm font-medium">{invoice.dueDate ? formatDate(invoice.dueDate) : '-'}</p>
               </div>
               {invoice.sentAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">Sent At</p>
-                  <p className="text-sm font-medium">{new Date(invoice.sentAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium">{formatDate(invoice.sentAt)}</p>
                 </div>
               )}
               {invoice.paidAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><CheckCircle className="w-3 h-3 text-green-600" /> Paid At</p>
-                  <p className="text-sm font-medium text-green-600">{new Date(invoice.paidAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium text-green-600">{formatDate(invoice.paidAt)}</p>
                 </div>
               )}
               {invoice.cancelledAt && (
                 <div>
                   <p className="text-xs text-muted-foreground mb-1">Cancelled At</p>
-                  <p className="text-sm font-medium text-red-600">{new Date(invoice.cancelledAt).toLocaleDateString()}</p>
+                  <p className="text-sm font-medium text-red-600">{formatDate(invoice.cancelledAt)}</p>
                 </div>
               )}
               {invoice.paymentMethod && (

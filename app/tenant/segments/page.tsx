@@ -6,6 +6,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatDate } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -155,7 +156,7 @@ export default function SegmentsPage() {
                 </div>
                 <div className="text-sm text-muted-foreground mt-1">
                   {s.filter_count !== undefined && <span>{s.filter_count} filter{s.filter_count !== 1 ? 's' : ''}</span>}
-                  <span className="ml-3">Created {new Date(s.created_at).toLocaleDateString()}</span>
+                  <span className="ml-3">Created {formatDate(s.created_at)}</span>
                 </div>
               </div>
               <Button variant="ghost" size="sm" onClick={() => handleDelete(s.id)} className="text-destructive hover:text-destructive">

@@ -13,7 +13,7 @@ import {
   FileText, Send, Eye, CheckCircle2, XCircle, Clock, Search,
   ChevronLeft, ChevronRight, RefreshCw, Plus,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 
 type OfferRow = {
   id: string;
@@ -261,7 +261,7 @@ export default function OffersListPage() {
                     {o.viewed_count ?? 0}
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap hidden lg:table-cell">
-                    {o.expires_at ? new Date(o.expires_at).toLocaleDateString() : '—'}
+                    {o.expires_at ? formatDate(o.expires_at) : '—'}
                   </td>
                 </tr>
               ))}
