@@ -344,18 +344,18 @@ function InvoicesPageInner() {
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Title</label>
-                  <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  <label htmlFor="inv-title" className="block text-sm font-medium mb-1">Title</label>
+                  <input id="inv-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Issue Date *</label>
-                  <input type="date" value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} required
+                  <label htmlFor="inv-issue-date" className="block text-sm font-medium mb-1">Issue Date *</label>
+                  <input id="inv-issue-date" type="date" value={form.issueDate} onChange={(e) => setForm({ ...form, issueDate: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Contact</label>
+                <label htmlFor="inv-contact" className="block text-sm font-medium mb-1">Contact</label>
                 {contactsFailed ? (
                   <InlineErrorState message={`Failed to load contacts, so there is nobody to pick from: ${contactsReason}. That is not the same as the tenant having no contacts saved.`} onRetry={refetchContacts} />
                 ) : (
@@ -363,7 +363,7 @@ function InvoicesPageInner() {
                     {contactsStale && (
                       <InlineErrorState className="mb-1.5" message={`Could not refresh the contacts, so the names below are the last read: ${contactsReason}`} onRetry={refetchContacts} />
                     )}
-                    <select value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
+                    <select id="inv-contact" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                       <option value="">Select contact...</option>
                       {contacts.map(c => (
@@ -377,21 +377,21 @@ function InvoicesPageInner() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Due Date</label>
-                <input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+                <label htmlFor="inv-due-date" className="block text-sm font-medium mb-1">Due Date</label>
+                <input id="inv-due-date" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
               
-              <div>
-                <label className="block text-sm font-medium mb-2">Line Items</label>
+              <div role="group" aria-labelledby="inv-line-items">
+                <span className="block text-sm font-medium mb-2" id="inv-line-items">Line Items</span>
                 {form.items.map((item, idx) => (
                   <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
-                    <input type="text" placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                    <input type="text" aria-label={`Line item ${idx + 1} description`} placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">
-                      <input type="number" min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                      <input type="number" aria-label={`Line item ${idx + 1} quantity`} min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
                         className="w-20 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <input type="number" min="0" step="any" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
+                      <input type="number" aria-label={`Line item ${idx + 1} price`} min="0" step="any" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
                         className="w-24 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                       <button type="button" onClick={() => removeItem(idx)} aria-label="Remove line item" className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
                     </div>
@@ -402,28 +402,28 @@ function InvoicesPageInner() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Discount Type</label>
-                  <select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })}
+                  <label htmlFor="inv-discount-type" className="block text-sm font-medium mb-1">Discount Type</label>
+                  <select id="inv-discount-type" value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                     <option value="percentage">Percentage</option>
                     <option value="fixed">Fixed</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Discount Value</label>
-                  <input type="number" min="0" step="any" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
+                  <label htmlFor="inv-discount-value" className="block text-sm font-medium mb-1">Discount Value</label>
+                  <input id="inv-discount-value" type="number" min="0" step="any" value={form.discountValue} onChange={(e) => setForm({ ...form, discountValue: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Tax Rate (%)</label>
-                  <input type="number" min="0" step="any" value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
+                  <label htmlFor="inv-tax-rate" className="block text-sm font-medium mb-1">Tax Rate (%)</label>
+                  <input id="inv-tax-rate" type="number" min="0" step="any" value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Notes</label>
-                <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2}
+                <label htmlFor="inv-notes" className="block text-sm font-medium mb-1">Notes</label>
+                <textarea id="inv-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
 

@@ -348,7 +348,7 @@ function QuotesPageInner() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Contact</label>
+                <label htmlFor="qtl-contact" className="block text-sm font-medium mb-1">Contact</label>
                 {contactsFailed ? (
                   <InlineErrorState message={`Failed to load contacts, so there is nobody to pick from: ${contactsReason}. That is not the same as the tenant having no contacts saved.`} onRetry={refetchContacts} />
                 ) : (
@@ -356,7 +356,7 @@ function QuotesPageInner() {
                     {contactsStale && (
                       <InlineErrorState className="mb-1.5" message={`Could not refresh the contacts, so the names below are the last read: ${contactsReason}`} onRetry={refetchContacts} />
                     )}
-                    <select value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
+                    <select id="qtl-contact" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                       <option value="">Select contact...</option>
                       {contacts.map(c => (
@@ -371,29 +371,29 @@ function QuotesPageInner() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Title *</label>
-                  <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required
+                  <label htmlFor="qtl-title" className="block text-sm font-medium mb-1">Title *</label>
+                  <input id="qtl-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Expires At</label>
-                  <input type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
+                  <label htmlFor="qtl-expires-at" className="block text-sm font-medium mb-1">Expires At</label>
+                  <input id="qtl-expires-at" type="date" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium mb-2">Line Items</label>
+              <div role="group" aria-labelledby="qtl-line-items">
+                <span className="block text-sm font-medium mb-2" id="qtl-line-items">Line Items</span>
                 {form.items.map((item, idx) => (
                   <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
-                    <input type="text" placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                    <input type="text" aria-label={`Line item ${idx + 1} description`} placeholder="Description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">
-                      <input type="number" min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                      <input type="number" aria-label={`Line item ${idx + 1} quantity`} min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
                         className="w-20 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <input type="number" min="0" step="any" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
+                      <input type="number" aria-label={`Line item ${idx + 1} price`} min="0" step="any" placeholder="Price" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
                         className="w-24 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <button type="button" onClick={() => removeItem(idx)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
+                      <button type="button" onClick={() => removeItem(idx)} aria-label={`Remove line item ${idx + 1}`} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
                     </div>
                   </div>
                 ))}
@@ -402,20 +402,20 @@ function QuotesPageInner() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Discount ($)</label>
-                  <input type="number" min="0" step="any" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })}
+                  <label htmlFor="qtl-discount" className="block text-sm font-medium mb-1">Discount ($)</label>
+                  <input id="qtl-discount" type="number" min="0" step="any" value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Tax ($)</label>
-                  <input type="number" min="0" step="any" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })}
+                  <label htmlFor="qtl-tax" className="block text-sm font-medium mb-1">Tax ($)</label>
+                  <input id="qtl-tax" type="number" min="0" step="any" value={form.tax} onChange={(e) => setForm({ ...form, tax: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Terms</label>
-                <textarea value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={2}
+                <label htmlFor="qtl-terms" className="block text-sm font-medium mb-1">Terms</label>
+                <textarea id="qtl-terms" value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={2}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
 

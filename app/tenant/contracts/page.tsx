@@ -282,7 +282,7 @@ function ContractsPageInner() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Contact</label>
+                <label htmlFor="ctl-contact" className="block text-sm font-medium mb-1">Contact</label>
                 {contactsFailed ? (
                   <InlineErrorState message={`Failed to load contacts, so there is nobody to pick from: ${contactsReason}. That is not the same as the tenant having no contacts saved.`} onRetry={refetchContacts} />
                 ) : (
@@ -290,7 +290,7 @@ function ContractsPageInner() {
                     {contactsStale && (
                       <InlineErrorState className="mb-1.5" message={`Could not refresh the contacts, so the names below are the last read: ${contactsReason}`} onRetry={refetchContacts} />
                     )}
-                    <select value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
+                    <select id="ctl-contact" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                       <option value="">Select contact...</option>
                       {contacts.map(c => (
@@ -304,39 +304,39 @@ function ContractsPageInner() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Title *</label>
-                <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required
+                <label htmlFor="ctl-title" className="block text-sm font-medium mb-1">Title *</label>
+                <input id="ctl-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Type</label>
-                  <select value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })}
+                  <label htmlFor="ctl-type" className="block text-sm font-medium mb-1">Type</label>
+                  <select id="ctl-type" value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                     {CONTRACT_TYPES.map(t => <option key={t} value={t}>{CONTRACT_TYPE_LABELS[t]}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Total Value</label>
-                  <input type="number" step="0.01" value={form.totalValue} onChange={(e) => setForm({ ...form, totalValue: e.target.value })}
+                  <label htmlFor="ctl-total-value" className="block text-sm font-medium mb-1">Total Value</label>
+                  <input id="ctl-total-value" type="number" step="0.01" value={form.totalValue} onChange={(e) => setForm({ ...form, totalValue: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Start Date *</label>
-                  <input type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required
+                  <label htmlFor="ctl-start-date" className="block text-sm font-medium mb-1">Start Date *</label>
+                  <input id="ctl-start-date" type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">End Date</label>
-                  <input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                  <label htmlFor="ctl-end-date" className="block text-sm font-medium mb-1">End Date</label>
+                  <input id="ctl-end-date" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Terms</label>
-                <textarea value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={3}
+                <label htmlFor="ctl-terms" className="block text-sm font-medium mb-1">Terms</label>
+                <textarea id="ctl-terms" value={form.terms} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={3}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
               <div className="flex gap-2 pt-2">
