@@ -542,7 +542,11 @@ Rules:
       action: 'lead_warming_message_gen',
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
-      max_tokens: 256,
+      // #4677: 256 was measured fully consumed by reasoning on a reasoning
+      // model (content null, finish_reason 'length'), after which the caller
+      // silently fell back to the template. 1024 returned valid JSON in the
+      // same measurement; keep headroom because reasoning length varies.
+      max_tokens: 2048,
       temperature: 0.7, // Slightly creative for messages
       entityType: 'lead_warming_message',
       entityId: contact.id,
