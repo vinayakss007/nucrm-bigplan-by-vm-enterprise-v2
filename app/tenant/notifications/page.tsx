@@ -232,6 +232,15 @@ export default function NotificationsPage() {
               const Icon = cfg.icon;
               return (
                 <div key={n.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Open notification: ${n.title ?? 'notification'}`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleClick(n);
+                    }
+                  }}
                   className={cn('flex items-start gap-3 p-4 rounded-xl border transition-all cursor-pointer group',
                     isUnread(n)
                       ? 'border-violet-200 dark:border-violet-800/50 bg-violet-50/50 dark:bg-violet-950/10 hover:border-violet-300'

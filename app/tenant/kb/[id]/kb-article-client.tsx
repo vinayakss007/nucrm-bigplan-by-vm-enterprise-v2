@@ -102,10 +102,10 @@ export default function KBArticlePage() {
           <ArrowLeft className="w-4 h-4" /> Back to KB
         </button>
         <div className="flex items-center gap-1">
-          <button onClick={() => setShowEdit(true)} className="p-2 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={() => setShowEdit(true)} aria-label="Edit article" className="p-2 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors">
             <Edit className="w-4 h-4" />
           </button>
-          <button onClick={deleteArticle} className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600 transition-colors">
+          <button onClick={deleteArticle} aria-label="Delete article" className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600 transition-colors">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
