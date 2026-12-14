@@ -466,3 +466,75 @@ describe('tenant scoping of hydrated context', () => {
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'dee@co.com' }));
   });
 });
+
+// ─── Simulation: the payload the builder actually saves ───────────────────────
+// workflow-builder.tsx wraps every step as { type:'workflowNode', data:{
+// nodeType, config } } and keeps field values under data.config. The executor
+// speaks { type:'trigger' | 'action_*', data:{ flat fields } }. This block runs
+// a real customer-onboarding graph through the real executor in the builder's
+// shape, so the two halves can no longer drift apart unnoticed.
+describe('saved builder graph (customer onboarding lifecycle)', () => {
+  const builderNode = (
+    id: string,
+    nodeType: string,
+    y: number,
+    config: Record<string, unknown> = {},
+  ) => ({
+    id,
+    type: 'workflowNode',
+    position: { x: 400, y },
+    data: { label: nodeType, nodeType, description: '', config },
+  });
+
+  const onboardingNodes = [
+    builderNode('trigger-1', 'trigger', 50),
+    builderNode('email-1', 'action_send_email', 230, {
+      subject: 'Welcome {{first_name}}',
+      body: 'Hi {{first_name}}, thanks for joining.',
+    }),
+    builderNode('wait-1', 'wait', 410, { seconds: 0 }),
+    builderNode('task-1', 'action_create_task', 590, {
+      title: 'Onboard {{first_name}}',
+      priority: 'high',
+    }),
+  ];
+  const onboardingEdges = [
+    edge('trigger-1', 'email-1'),
+    edge('email-1', 'wait-1'),
+    edge('wait-1', 'task-1'),
+  ];
+
+  it('runs every step of a saved builder graph end to end', async () => {
+    queueWorkflow(onboardingNodes, onboardingEdges);
+
+    const id = await run({ userId: 'u-1', inputData: { first_name: 'Ada', email: 'ada@example.com' } });
+
+    expect(id).toBe('exec-1');
+    // The trigger was recognised (the failure this test exists for).
+    expect(harness.updates.find((u) => u.set.errorMessage === 'No trigger node found')).toBeFalsy();
+    // Wait config (seconds) reached the executor as duration/unit.
+    expect(harness.inserts.some((i) => String(i.values.message ?? '').includes('Wait step'))).toBe(false);
+    // Email action ran with the builder's subject/body.
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const mail = sendEmail.mock.calls[0]![0] as { to: string; subject: string; html: string };
+    expect(mail.to).toBe('ada@example.com');
+    expect(mail.subject).toBe('Welcome Ada');
+    expect(mail.html).toContain('Hi Ada');
+    // Task action ran with the builder's title/priority.
+    const task = harness.inserts.find((i) => i.values.title === 'Onboard Ada');
+    expect(task).toBeTruthy();
+    expect(task!.values.priority).toBe('high');
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+  });
+
+  it('still runs a builder graph saved before edges were persisted (linear by canvas order)', async () => {
+    queueWorkflow(onboardingNodes, []);
+
+    await run({ userId: 'u-1', inputData: { first_name: 'Bo', email: 'bo@example.com' } });
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const mail = sendEmail.mock.calls[0]![0] as { subject: string };
+    expect(mail.subject).toBe('Welcome Bo');
+    expect(harness.inserts.some((i) => i.values.title === 'Onboard Bo')).toBe(true);
+  });
+});

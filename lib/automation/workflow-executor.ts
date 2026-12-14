@@ -35,6 +35,7 @@ import {
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { safeFetch } from '@/lib/security/ssrf';
+import { normalizeWorkflowNodes, normalizeWorkflowEdges } from '@/lib/automation/workflow-graph';
 
 interface WorkflowNode {
   id: string;
@@ -119,9 +120,14 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
     }
   }
 
-  // Parse nodes and edges from workflow
-  const nodes = (workflow.nodes as WorkflowNode[]) || [];
-  const edges = (workflow.edges as WorkflowEdge[]) || [];
+  // Parse nodes and edges from workflow, then normalise the builder's saved
+  // shape ({type:'workflowNode', data:{nodeType, config}}) onto the vocabulary
+  // this executor speaks. Executor-shaped graphs pass through unchanged.
+  const nodes = normalizeWorkflowNodes((workflow.nodes as WorkflowNode[]) || []) as WorkflowNode[];
+  const edges = normalizeWorkflowEdges(
+    nodes,
+    (workflow.edges as WorkflowEdge[]) || [],
+  ) as WorkflowEdge[];
 
   // Build adjacency map
   const children = new Map<string, { target: string; handle?: string }[]>();
