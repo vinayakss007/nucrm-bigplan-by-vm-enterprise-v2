@@ -234,35 +234,35 @@ export default function ContractDetailPage() {
         <div className="admin-card p-4 sm:p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Title</label>
-              <input type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
+              <label htmlFor="ct-title" className="block text-sm font-medium mb-1">Title</label>
+              <input id="ct-title" type="text" value={form.title || ''} onChange={(e) => setForm({ ...form, title: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Type</label>
-              <select value={form.contractType || ''} onChange={(e) => setForm({ ...form, contractType: e.target.value })}
+              <label htmlFor="ct-type" className="block text-sm font-medium mb-1">Type</label>
+              <select id="ct-type" value={form.contractType || ''} onChange={(e) => setForm({ ...form, contractType: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                 {CONTRACT_TYPES.map(t => <option key={t} value={t}>{CONTRACT_TYPE_LABELS[t]}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Start Date</label>
-              <input type="date" value={form.startDate || ''} onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+              <label htmlFor="ct-start-date" className="block text-sm font-medium mb-1">Start Date</label>
+              <input id="ct-start-date" type="date" value={form.startDate || ''} onChange={(e) => setForm({ ...form, startDate: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">End Date</label>
-              <input type="date" value={form.endDate || ''} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+              <label htmlFor="ct-end-date" className="block text-sm font-medium mb-1">End Date</label>
+              <input id="ct-end-date" type="date" value={form.endDate || ''} onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Total Value</label>
-              <input type="number" step="0.01" value={form.totalValue || ''} onChange={(e) => setForm({ ...form, totalValue: e.target.value })}
+              <label htmlFor="ct-total-value" className="block text-sm font-medium mb-1">Total Value</label>
+              <input id="ct-total-value" type="number" step="0.01" value={form.totalValue || ''} onChange={(e) => setForm({ ...form, totalValue: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Billing Frequency</label>
-              <select value={form.billingFrequency || ''} onChange={(e) => setForm({ ...form, billingFrequency: e.target.value })}
+              <label htmlFor="ct-billing-frequency" className="block text-sm font-medium mb-1">Billing Frequency</label>
+              <select id="ct-billing-frequency" value={form.billingFrequency || ''} onChange={(e) => setForm({ ...form, billingFrequency: e.target.value })}
                 className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                 <option value="">None</option>
                 <option value="monthly">Monthly</option>
@@ -272,13 +272,13 @@ export default function ContractDetailPage() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Terms</label>
-            <textarea value={form.terms || ''} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={4}
+            <label htmlFor="ct-terms" className="block text-sm font-medium mb-1">Terms</label>
+            <textarea id="ct-terms" value={form.terms || ''} onChange={(e) => setForm({ ...form, terms: e.target.value })} rows={4}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Notes</label>
-            <textarea value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
+            <label htmlFor="ct-notes" className="block text-sm font-medium mb-1">Notes</label>
+            <textarea id="ct-notes" value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3}
               className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
           </div>
           <div className="flex gap-2 pt-2">
