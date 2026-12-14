@@ -7,7 +7,7 @@
 import { useApiQuery } from '@/lib/query/client';
 import { Mail, Eye, MousePointerClick, TrendingUp, BarChart3 } from 'lucide-react';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { cn } from '@/lib/utils';
+import { cn, formatDateTimeShort } from '@/lib/utils';
 
 interface EmailTrackingRaw {
   totalTracked?: number; total?: number; opens?: number; clicks?: number;
@@ -205,7 +205,7 @@ export default function EmailAnalyticsPage() {
                           {ev.link || "-"}
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                          {new Date(ev.timestamp).toLocaleString()}
+                          {formatDateTimeShort(ev.timestamp)}
                         </td>
                       </tr>
                     ))}

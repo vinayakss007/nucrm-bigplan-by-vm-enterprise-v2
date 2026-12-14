@@ -13,7 +13,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { useQuery } from '@tanstack/react-query';
 import { ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { apiFetch } from '@/lib/utils';
+import { apiFetch, formatDateTimeShort } from '@/lib/utils';
 
 interface SignData {
   signer: { name: string; email: string };
@@ -257,7 +257,7 @@ export default function PublicSignPage({ params }: { params: Promise<{ token: st
                     <span className="text-muted-foreground"> — {ev.signerEmail}</span>
                   </span>
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {new Date(ev.eventAt).toLocaleString()}
+                    {formatDateTimeShort(ev.eventAt)}
                   </span>
                 </li>
               ))}

@@ -6,6 +6,7 @@
 'use client';
 
 import { useState } from 'react';
+import { formatDateTimeShort } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -134,7 +135,7 @@ export default function EmailsPage() {
                       {e.opened_at ? 'Opened' : e.status || 'Sent'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground">{new Date(e.sentAt || e.createdAt).toLocaleString()}</td>
+                  <td className="px-4 py-3 text-sm text-muted-foreground">{formatDateTimeShort(e.sentAt || e.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
