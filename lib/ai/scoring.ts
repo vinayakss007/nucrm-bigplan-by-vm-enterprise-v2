@@ -167,6 +167,16 @@ function isProviderConfigState(err: unknown): boolean {
 }
 
 /**
+ * Wall-clock budget for one tenant's batch (#4663).
+ *
+ * Measured on the dev host: each failing lead paid the gateway's full 30s
+ * provider timeout, 20 leads ran sequentially, and the sweep kept a pinned
+ * connection for 95s+. With this budget a batch that is only failing stops
+ * after the first attempt or two; a healthy batch scores as many leads as fit.
+ */
+const SCORING_BATCH_BUDGET_MS = 30_000;
+
+/**
  * Bulk score leads for a tenant.
  */
 export async function bulkScoreLeads(tenantId: string, userId: string, limit: number = 20) {
@@ -184,7 +194,10 @@ export async function bulkScoreLeads(tenantId: string, userId: string, limit: nu
 
   const results = [];
   let firstError: unknown;
+  const startedAt = Date.now();
   for (const lead of toScore) {
+    // Bounded batch: one tenant must never hold a sweep connection for minutes.
+    if (Date.now() - startedAt >= SCORING_BATCH_BUDGET_MS) break;
     try {
       const res = await scoreLead(tenantId, userId, lead.id);
       results.push(res);
@@ -199,6 +212,10 @@ export async function bulkScoreLeads(tenantId: string, userId: string, limit: nu
       // stays in the log.
       if (!isProviderConfigState(err)) {
         await logError({ error: err, context: `ai-scoring: bulkScoreLeads lead=${lead.id}` });
+      } else {
+        // Every remaining lead hits the same missing provider/key: stop instead
+        // of repeating the check (and any provider timeout) per lead.
+        break;
       }
     }
   }
