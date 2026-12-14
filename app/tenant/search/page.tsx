@@ -8,8 +8,10 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ApiQueryError, useApiQuery } from '@/lib/query/client';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Search, Users, TrendingUp, Building2, CheckSquare, Loader2, X, Target } from 'lucide-react';
+import { Search, Users, TrendingUp, Building2, CheckSquare, Loader2, X, Target, Sparkles } from 'lucide-react';
 import { cn, apiFetch } from '@/lib/utils';
+import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import type { AiSearchResult } from '@/lib/search/ai-plan';
 import { AdvancedSearchFilters } from '@/components/tenant/advanced-search';
 import Pagination from '@/components/tenant/pagination';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
@@ -72,6 +74,8 @@ function SearchPageContent() {
   const [filters, setFilters] = useState<SearchFilters>({});
   const [submitted, setSubmitted] = useState<SubmittedSearch | null>(null);
   const [editedAfterApply, setEditedAfterApply] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<NodeJS.Timeout | undefined>(undefined);
 
@@ -188,6 +192,39 @@ function SearchPageContent() {
     setSubmitted((s) => (s ? { ...s, page: Math.max(1, next) } : s));
   };
 
+  // #4692: the model proposes a plan, the existing search executes it. Any
+  // failure keeps the plain query working.
+  const askAi = async () => {
+    const q = query.trim();
+    if (!q) return;
+    setAiBusy(true);
+    try {
+      const res = await fetchJsonOrThrow<{ data: AiSearchResult }>('/api/tenant/search/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q }),
+      });
+      const plan = res.data;
+      setQuery(plan.query);
+      setDebouncedQuery(plan.query);
+      setFilters(plan.filters);
+      setActiveType(plan.type);
+      if (plan.type !== 'all' && (plan.query || Object.keys(plan.filters).length > 0)) {
+        setSubmitted({ type: plan.type, query: plan.query, filters: plan.filters, page: 1 });
+        setEditedAfterApply(false);
+      } else {
+        setSubmitted(null);
+      }
+      setAiNote(plan.ai
+        ? `AI understood${plan.type !== 'all' ? `: ${plan.type}` : ''}${Object.keys(plan.filters).length ? ` · ${Object.keys(plan.filters).join(', ')}` : ''}`
+        : 'AI is unavailable right now — showing a plain search.');
+    } catch (e) {
+      setAiNote(e instanceof Error ? e.message : 'AI search failed — using the plain search.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   // Which rows the page is allowed to speak for: the filtered set once an
   // advanced search has answered, otherwise the typeahead. While the filtered
   // one is in flight or has failed there is no set, and the arms below say so
@@ -237,6 +274,16 @@ function SearchPageContent() {
             <X className="w-4 h-4" />
           </button>
         )}
+      </div>
+
+      {/* Natural-language search (#4692) */}
+      <div className="flex items-center gap-2 -mt-2">
+        <button onClick={() => { void askAi(); }} disabled={aiBusy || !query.trim()}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-accent disabled:opacity-50 transition-colors">
+          {aiBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+          {aiBusy ? 'Thinking…' : 'Ask AI'}
+        </button>
+        {aiNote && <span className="text-xs text-muted-foreground">{aiNote}</span>}
       </div>
 
       {/* Type filter tabs */}
