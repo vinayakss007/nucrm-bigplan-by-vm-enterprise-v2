@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
+import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { generateExportData, ExportLimitError } from '@/lib/export';
 import { contacts } from '@/drizzle/schema';
 import { ownerScope } from '@/lib/api/owner-scope';
@@ -77,6 +78,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
  */
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
+    // #3860: every tenant POST route carries its own limit.
+    const limited = await rateLimitMutating(request, 'contacts', 'post');
+    if (limited) return limited;
+
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     const deny = requirePerm(ctx, 'contacts.export' as string);
