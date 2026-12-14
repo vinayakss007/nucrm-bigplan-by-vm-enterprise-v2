@@ -41,6 +41,7 @@ interface Company {
 
 interface Props {
   initialCompanies: Company[]
+  initialTotal?: number
   permissions: { canCreate: boolean; canEdit: boolean; canDelete: boolean }
   tenantId: string
   userId: string
@@ -49,10 +50,10 @@ interface Props {
   _userId?: string
 }
 
-export default function CompaniesDataTable({ initialCompanies, permissions, _tenantId, _userId, teamMembers = [] }: Props) {
+export default function CompaniesDataTable({ initialCompanies, initialTotal, permissions, _tenantId, _userId, teamMembers = [] }: Props) {
   const router = useRouter()
   const [companies, setCompanies] = useState(initialCompanies)
-  const [total, setTotal] = useState(initialCompanies.length)
+  const [total, setTotal] = useState(initialTotal ?? initialCompanies.length)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)

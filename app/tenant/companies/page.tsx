@@ -43,11 +43,19 @@ export default async function CompaniesPage() {
     .from(companies)
     .where(and(eq(companies.tenantId, ctx.tenantId), isNull(companies.deletedAt)))
     .orderBy(asc(companies.name))
-    .limit(50);
+    // One page, matching the table's default pageSize. It used to fetch 50
+    // while the pager assumed 20, so all 50 rows rendered under a "3 pages" pager.
+    .limit(20);
+
+  const [totalRow] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(companies)
+    .where(and(eq(companies.tenantId, ctx.tenantId), isNull(companies.deletedAt)));
 
   return (
     <CompaniesDataTable
       initialCompanies={companiesList}
+      initialTotal={totalRow?.count ?? companiesList.length}
       permissions={permissions}
       tenantId={ctx.tenantId}
       userId={ctx.userId}
