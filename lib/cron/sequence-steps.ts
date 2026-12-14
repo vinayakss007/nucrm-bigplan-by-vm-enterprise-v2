@@ -418,12 +418,14 @@ export async function finalizeStepLog(
     ));
 
   if (outcome === 'failed') {
-    // If step failed, reschedule it for 1 hour later
+    // Stop the enrollment instead of pushing nextStepAt forward forever. The
+    // old "retry in 1h" left the log 'failed', and the next sweep saw an
+    // existing non-pending log and returned noop: the contact silently stopped
+    // receiving the rest of the sequence with no terminal state to notice.
+    // Email-provider rejections are retried separately (they revert the claim
+    // to pending); this branch is for steps the cron could not run at all.
     await tx.update(sequenceEnrollments)
-      .set({
-        nextStepAt: new Date(Date.now() + 3600000),
-        updatedAt: new Date()
-      })
+      .set({ status: 'error', nextStepAt: null, updatedAt: new Date() })
       .where(and(eq(sequenceEnrollments.id, enrollment.id), eq(sequenceEnrollments.tenantId, tenantId)));
     return false;
   }
