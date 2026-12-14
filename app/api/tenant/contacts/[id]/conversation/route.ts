@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
 import { requireAuth, type AuthContext } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
