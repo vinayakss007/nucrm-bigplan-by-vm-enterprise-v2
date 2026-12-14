@@ -295,18 +295,18 @@ function TerritoryModal({
             </div>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-                <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. North America" />
+                <label htmlFor="ter-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+                <input id="ter-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. North America" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
-                  <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className={inp}>
+                  <label htmlFor="ter-type" className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
+                  <select id="ter-type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className={inp}>
                     {TERRITORY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">Parent</label>
+                  <label htmlFor="ter-parent" className="block text-xs font-medium text-muted-foreground mb-1">Parent</label>
                   {/* The tree this picker reads is the same read the page just failed. Offered empty, it
                       silently files every new territory as a root — "no parent" and "never read" look
                       identical to whoever is typing the name. (#2872) */}
@@ -322,7 +322,7 @@ function TerritoryModal({
                           The refresh failed, so these options are the last read: {reason}
                         </p>
                       )}
-                      <select value={form.parentId} onChange={e => setForm(f => ({ ...f, parentId: e.target.value }))} className={inp}>
+                      <select id="ter-parent" value={form.parentId} onChange={e => setForm(f => ({ ...f, parentId: e.target.value }))} className={inp}>
                         <option value="">None (root)</option>
                         {allTerritories
                           .filter(t => t.id !== editing?.id)
@@ -336,8 +336,8 @@ function TerritoryModal({
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Geo Config (JSON)</label>
-                <textarea rows={5} value={form.geoConfig} onChange={e => setForm(f => ({ ...f, geoConfig: e.target.value }))} className={cn(inp, 'font-mono text-xs')} placeholder="{}" />
+                <label htmlFor="ter-geo-config-json" className="block text-xs font-medium text-muted-foreground mb-1">Geo Config (JSON)</label>
+                <textarea id="ter-geo-config-json" rows={5} value={form.geoConfig} onChange={e => setForm(f => ({ ...f, geoConfig: e.target.value }))} className={cn(inp, 'font-mono text-xs')} placeholder="{}" />
               </div>
               <div className="flex gap-2 justify-end pt-2">
                 <button type="button" onClick={close} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>

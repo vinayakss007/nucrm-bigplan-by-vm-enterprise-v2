@@ -114,20 +114,20 @@ export default function DealForecast({ dealId }: { dealId: string }) {
         <h3 className="text-sm font-semibold">Edit Forecast</h3>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">Expected Close Date</label>
-            <input type="date" className="w-full px-3 py-2 border rounded-lg bg-background text-sm" value={form.expected_close_date} onChange={e => setForm({ ...form, expected_close_date: e.target.value })} />
+            <label htmlFor="df-expected-close-date" className="text-xs text-muted-foreground block mb-1">Expected Close Date</label>
+            <input id="df-expected-close-date" type="date" className="w-full px-3 py-2 border rounded-lg bg-background text-sm" value={form.expected_close_date} onChange={e => setForm({ ...form, expected_close_date: e.target.value })} />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">Probability (%)</label>
-            <input type="number" min="0" max="100" className="w-full px-3 py-2 border rounded-lg bg-background text-sm" value={form.probability} onChange={e => setForm({ ...form, probability: e.target.value })} />
+            <label htmlFor="df-probability" className="text-xs text-muted-foreground block mb-1">Probability (%)</label>
+            <input id="df-probability" type="number" min="0" max="100" className="w-full px-3 py-2 border rounded-lg bg-background text-sm" value={form.probability} onChange={e => setForm({ ...form, probability: e.target.value })} />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">Forecast Amount ($)</label>
-            <input type="number" min="0" className="w-full px-3 py-2 border rounded-lg bg-background text-sm" placeholder="e.g. 50000" value={form.forecast_amount} onChange={e => setForm({ ...form, forecast_amount: e.target.value })} />
+            <label htmlFor="df-forecast-amount" className="text-xs text-muted-foreground block mb-1">Forecast Amount ($)</label>
+            <input id="df-forecast-amount" type="number" min="0" className="w-full px-3 py-2 border rounded-lg bg-background text-sm" placeholder="e.g. 50000" value={form.forecast_amount} onChange={e => setForm({ ...form, forecast_amount: e.target.value })} />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">Confidence</label>
-            <select className="w-full px-3 py-2 border rounded-lg bg-background text-sm" value={form.confidence_level} onChange={e => setForm({ ...form, confidence_level: e.target.value })}>
+            <label htmlFor="df-confidence" className="text-xs text-muted-foreground block mb-1">Confidence</label>
+            <select id="df-confidence" className="w-full px-3 py-2 border rounded-lg bg-background text-sm" value={form.confidence_level} onChange={e => setForm({ ...form, confidence_level: e.target.value })}>
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>

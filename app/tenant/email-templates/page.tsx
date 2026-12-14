@@ -88,16 +88,16 @@ function TemplateEditor({ template, onSave, onCancel }: EditorProps) {
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Template Name</label>
-              <input
+              <label htmlFor="et-template-name" className="text-sm font-medium mb-1.5 block">Template Name</label>
+              <input id="et-template-name"
                 value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                 placeholder="e.g. Welcome Email"
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
               />
             </div>
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Category</label>
-              <select
+              <label htmlFor="et-category" className="text-sm font-medium mb-1.5 block">Category</label>
+              <select id="et-category"
                 value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
                 className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
               >
@@ -109,8 +109,8 @@ function TemplateEditor({ template, onSave, onCancel }: EditorProps) {
           </div>
 
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Subject Line</label>
-            <input
+            <label htmlFor="et-subject-line" className="text-sm font-medium mb-1.5 block">Subject Line</label>
+            <input id="et-subject-line"
               value={form.subject} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
               placeholder="e.g. Welcome, {{first_name}}!"
               className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
