@@ -326,17 +326,17 @@ function TaxRateDialog({
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-            <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Standard VAT" />
+            <label htmlFor="tax-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+            <input id="tax-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Standard VAT" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Rate *</label>
-              <input type="number" step="0.01" min={0} max={form.type === 'percentage' ? 100 : undefined} value={form.rate} onChange={e => setForm(f => ({ ...f, rate: Number(e.target.value) }))} required className={inp} />
+              <label htmlFor="tax-rate" className="block text-xs font-medium text-muted-foreground mb-1">Rate *</label>
+              <input id="tax-rate" type="number" step="0.01" min={0} max={form.type === 'percentage' ? 100 : undefined} value={form.rate} onChange={e => setForm(f => ({ ...f, rate: Number(e.target.value) }))} required className={inp} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
-              <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value as 'percentage' | 'fixed' }))} className={inp}>
+              <label htmlFor="tax-type" className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
+              <select id="tax-type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value as 'percentage' | 'fixed' }))} className={inp}>
                 <option value="percentage">Percentage</option>
                 <option value="fixed">Fixed</option>
               </select>
@@ -344,12 +344,12 @@ function TaxRateDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Country</label>
-              <input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} className={inp} placeholder="e.g. US" />
+              <label htmlFor="tax-country" className="block text-xs font-medium text-muted-foreground mb-1">Country</label>
+              <input id="tax-country" value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} className={inp} placeholder="e.g. US" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">State</label>
-              <input value={form.state} onChange={e => setForm(f => ({ ...f, state: e.target.value }))} className={inp} placeholder="e.g. CA" />
+              <label htmlFor="tax-state" className="block text-xs font-medium text-muted-foreground mb-1">State</label>
+              <input id="tax-state" value={form.state} onChange={e => setForm(f => ({ ...f, state: e.target.value }))} className={inp} placeholder="e.g. CA" />
             </div>
           </div>
           <div className="flex items-center gap-2">
