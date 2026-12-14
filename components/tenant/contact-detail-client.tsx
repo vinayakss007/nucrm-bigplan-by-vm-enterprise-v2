@@ -913,13 +913,10 @@ export default function ContactDetailClient({
                       ? `${l.offer_currency} ${Number(l.offer_total).toLocaleString()}`
                       : null;
                     return (
-                      <div
-                        key={l.id}
-                        role="button"
-                        tabIndex={0}
+                      <div key={l.id}
+                        role="button" tabIndex={0}
                         onKeyDown={(ev)=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();router.push(`/tenant/leads/${l.id}`);}}}
-                        onClick={() => router.push(`/tenant/leads/${l.id}`)}
-                        className="px-5 py-4 hover:bg-accent/20 cursor-pointer transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+                        onClick={() => router.push(`/tenant/leads/${l.id}`)} className="px-5 py-4 hover:bg-accent/20 cursor-pointer transition-colors group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
                       >
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex-1 min-w-0">
