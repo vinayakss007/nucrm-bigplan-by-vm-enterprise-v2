@@ -18,13 +18,9 @@ import { readFileSync } from 'node:fs';
 const mockAddJob = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => undefined));
 const mockFindMany = vi.hoisted(() => vi.fn(async () => [] as unknown[]));
 const mockLogError = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => undefined));
-const mockProcessTrigger = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock('@/lib/queue', () => ({ addJob: mockAddJob }));
 vi.mock('@/lib/errors-server', () => ({ logError: mockLogError }));
-// #4624: the inline fallback now hands the event to the shared dispatcher
-// (rules + event workflows) instead of calling the rules engine directly.
-vi.mock('@/lib/automation/dispatch', () => ({ processTriggerEvent: mockProcessTrigger }));
 vi.mock('@/lib/capture-error', () => ({ captureError: vi.fn() }));
 vi.mock('@/lib/email/service', () => ({ sendEmail: vi.fn(async () => ({ success: true })) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: vi.fn(async () => undefined) }));
@@ -89,9 +85,8 @@ describe('automation/scheduleAutomations (#4055)', () => {
     expect(mockLogError).toHaveBeenCalledWith(
       expect.objectContaining({ context: expect.stringContaining('enqueue failed') }),
     );
-    // Inline fallback handed the event to the shared dispatcher.
-    expect(mockProcessTrigger).toHaveBeenCalledTimes(1);
-    expect(mockProcessTrigger).toHaveBeenCalledWith(PAYLOAD);
+    // Inline fallback ran the real evaluator (findMany probe reached).
+    expect(mockFindMany).toHaveBeenCalledTimes(1);
   });
 
   it('all six detached route sites schedule instead of evaluating inline', () => {
