@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
-import { Plus, Video, MapPin, Link as LinkIcon, Pencil, Trash2, XCircle } from 'lucide-react';
+import { Plus, Video, MapPin, Link as LinkIcon, Pencil, Trash2, XCircle, RefreshCw } from 'lucide-react';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 
 interface Meeting {
@@ -155,6 +155,33 @@ export default function MeetingsPage() {
     onError: (e: Error) => toast.error(e.message || 'Delete failed'),
   });
 
+  // Pull the connected Google/Outlook calendar into NuCRM. The sync engine and
+  // route already existed; nothing in the UI called them (#4638 remainder).
+  const syncCalendar = useMutation({
+    mutationFn: async () => {
+      for (const provider of ['google', 'outlook'] as const) {
+        const status = await fetchJsonOrThrow<{ connected?: boolean }>('/api/tenant/calendar-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider, action: 'status' }),
+        });
+        if (status.connected) {
+          return fetchJsonOrThrow('/api/tenant/calendar-sync/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ provider }),
+          });
+        }
+      }
+      throw new Error('No Google or Outlook calendar is connected');
+    },
+    onSuccess: () => {
+      toast.success('Calendar synced');
+      queryClient.invalidateQueries({ queryKey: MEETINGS_KEY });
+    },
+    onError: (e: Error) => toast.error(e.message || 'Sync failed'),
+  });
+
   const handleSave = () => {
     if (!form.title.trim()) { toast.error('Title required'); return; }
     if (!form.start_time) { toast.error('Start time required'); return; }
@@ -186,9 +213,15 @@ export default function MeetingsPage() {
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Meetings</h1>
-        <Button onClick={() => { if (showForm) closeForm(); else { setForm({ ...EMPTY_FORM }); setEditingId(null); setShowForm(true); } }}>
-          <Plus className="w-4 h-4 mr-2" />{showForm ? 'Close' : 'New Meeting'}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => syncCalendar.mutate()} disabled={syncCalendar.isPending}>
+            <RefreshCw className={syncCalendar.isPending ? 'w-4 h-4 mr-2 animate-spin' : 'w-4 h-4 mr-2'} />
+            {syncCalendar.isPending ? 'Syncing…' : 'Sync calendar'}
+          </Button>
+          <Button onClick={() => { if (showForm) closeForm(); else { setForm({ ...EMPTY_FORM }); setEditingId(null); setShowForm(true); } }}>
+            <Plus className="w-4 h-4 mr-2" />{showForm ? 'Close' : 'New Meeting'}
+          </Button>
+        </div>
       </div>
 
       {showForm && (
