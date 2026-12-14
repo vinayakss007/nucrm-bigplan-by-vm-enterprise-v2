@@ -571,4 +571,30 @@ describe('saved builder graph (customer onboarding lifecycle)', () => {
     await run({ inputData: { score: 3, email: 'x@y.com' } });
     expect(sendEmail).not.toHaveBeenCalled();
   });
+
+  it('routes a condition down its true or false handle', async () => {
+    const graph = () => [
+      builderNode('trigger-1', 'trigger', 50),
+      builderNode('cond-1', 'condition', 230, { field: 'score', operator: 'greater_than', value: '10' }),
+      builderNode('yes-1', 'action_send_email', 410, { subject: 'Hot lead', body: 'hot' }),
+      builderNode('no-1', 'action_send_notification', 410, { user_id: 'u-9', title: 'Cold lead', body: 'cold' }),
+    ];
+    const wiring = [
+      edge('trigger-1', 'cond-1'),
+      edge('cond-1', 'yes-1', 'true'),
+      edge('cond-1', 'no-1', 'false'),
+    ];
+
+    queueWorkflow(graph(), wiring);
+    await run({ userId: 'u-1', inputData: { score: 25, email: 'x@y.com' } });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(createNotification).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    harness = makeHarness();
+    queueWorkflow(graph(), wiring);
+    await run({ userId: 'u-1', inputData: { score: 3, email: 'x@y.com' } });
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(createNotification).toHaveBeenCalledTimes(1);
+  });
 });

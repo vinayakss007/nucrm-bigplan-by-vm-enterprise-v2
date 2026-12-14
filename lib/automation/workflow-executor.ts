@@ -240,6 +240,8 @@ async function executeNode(
   });
 
   // Handle different node types
+  // A condition routes its children by edge handle; null means "not a condition".
+  let conditionBranch: boolean | null = null;
   switch (node.type) {
     case 'trigger':
       // Trigger node is a no-op, just pass through
@@ -249,11 +251,10 @@ async function executeNode(
       const { field, operator, value } = node.data as { field?: string; operator?: string; value?: unknown };
       if (!field) break;
       const fieldValue = getNestedValue(ctx, field);
-      const conditionMet = evaluateCondition(fieldValue, operator || 'equals', value);
-      if (!conditionMet) {
-        // Don't proceed to children — condition not met
-        return;
-      }
+      // Both paths run now: the edge's sourceHandle ("true"/"false") decides
+      // which children execute below. Legacy graphs have one unlabelled handle
+      // and keep the old behaviour (it means the true path).
+      conditionBranch = evaluateCondition(fieldValue, operator || 'equals', value);
       break;
     }
 
@@ -304,6 +305,10 @@ async function executeNode(
   // Proceed to children
   const childEdges = children.get(nodeId) || [];
   for (const edge of childEdges) {
+    if (conditionBranch !== null) {
+      const wanted = conditionBranch ? 'true' : 'false';
+      if ((edge.handle ?? 'true') !== wanted) continue;
+    }
     await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures, dryRun);
   }
 }

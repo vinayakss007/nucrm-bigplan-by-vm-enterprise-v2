@@ -147,12 +147,35 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
         </div>
       )}
 
-      {/* Output Handle */}
-      <Handle 
-        type="source" 
-        position={Position.Bottom} 
-        className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900" 
-      />
+      {/* Output Handle(s): a condition has a true and a false path. */}
+      {data.nodeType === 'condition' ? (
+        <>
+          <div className="flex justify-between mt-3 text-[10px] font-semibold">
+            <span className="text-emerald-600">True</span>
+            <span className="text-red-500">False</span>
+          </div>
+          <Handle
+            id="true"
+            type="source"
+            position={Position.Bottom}
+            style={{ left: '30%' }}
+            className="w-3 h-3 !bg-emerald-500 border-2 border-white dark:border-slate-900"
+          />
+          <Handle
+            id="false"
+            type="source"
+            position={Position.Bottom}
+            style={{ left: '70%' }}
+            className="w-3 h-3 !bg-red-500 border-2 border-white dark:border-slate-900"
+          />
+        </>
+      ) : (
+        <Handle
+          type="source"
+          position={Position.Bottom}
+          className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900"
+        />
+      )}
     </div>
   )
 }
