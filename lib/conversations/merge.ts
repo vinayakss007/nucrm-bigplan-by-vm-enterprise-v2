@@ -18,15 +18,25 @@
  *   - `whatsapp_messages`    inbound and outbound WhatsApp
  *   - `lead_warming_messages` outbound warming touches (email / WhatsApp / SMS)
  *   - `lead_warming_replies` inbound replies, carrying the AI intent analysis
+ *   - `email_tracking`       opens and clicks
+ *   - `call_logs`            calls with notes and duration
+ *   - `meetings`             meetings on the record
+ *   - `chat_messages`        website chat from a converted session
+ *   - `sequence_step_logs`   automated sequence sends
  */
 
-export type ConversationChannel = 'email' | 'whatsapp' | 'sms';
+export type ConversationChannel = 'email' | 'whatsapp' | 'sms' | 'call' | 'meeting' | 'chat' | 'sequence';
 export type ConversationDirection = 'inbound' | 'outbound';
 export type ConversationSource =
   | 'email'
   | 'whatsapp'
   | 'lead_warming'
-  | 'lead_warming_reply';
+  | 'lead_warming_reply'
+  | 'email_tracking'
+  | 'call'
+  | 'meeting'
+  | 'chat'
+  | 'sequence';
 
 export interface ConversationEntry {
   id: string;

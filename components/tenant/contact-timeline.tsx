@@ -6,7 +6,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Activity, Phone, Mail, Video, CheckSquare, TrendingUp, MessageCircle, MessageSquare } from 'lucide-react';
+import { Activity, Phone, Mail, Video, CheckSquare, TrendingUp, MessageCircle, MessageSquare, Workflow } from 'lucide-react';
 import { fetchJsonSafe, type FetchJsonResult } from '@/lib/fetch-json';
 import type { ConversationChannel, ConversationEntry } from '@/lib/conversations/merge';
 
@@ -34,6 +34,10 @@ const CHANNEL_STYLE: Record<ConversationChannel, { icon: typeof Mail; color: str
   email: { icon: Mail, color: 'text-green-500 bg-green-50 dark:bg-green-950/20' },
   whatsapp: { icon: MessageCircle, color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/20' },
   sms: { icon: MessageSquare, color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/20' },
+  call: { icon: Phone, color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/20' },
+  meeting: { icon: Video, color: 'text-blue-500 bg-blue-50 dark:bg-blue-950/20' },
+  chat: { icon: MessageSquare, color: 'text-violet-500 bg-violet-50 dark:bg-violet-950/20' },
+  sequence: { icon: Workflow, color: 'text-orange-500 bg-orange-50 dark:bg-orange-950/20' },
 };
 
 /**
@@ -55,16 +59,14 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
         // A refused feed used to be rewritten to `{ data: [] }` here, so a
         // partial outage rendered exactly the same "No interactions recorded
         // yet." as a genuinely quiet contact. Read each outcome separately.
-        const [actRes, callRes, meetRes, taskRes, dealRes, convRes] = await Promise.all([
+        const [actRes, taskRes, dealRes, convRes] = await Promise.all([
           fetchJsonSafe<TimelinePayload>(`/api/tenant/activities?contact_id=${contactId}`, { signal }),
-          fetchJsonSafe<TimelinePayload>(`/api/tenant/calls?contact_id=${contactId}`, { signal }),
-          fetchJsonSafe<TimelinePayload>(`/api/tenant/meetings?contact_id=${contactId}`, { signal }),
           fetchJsonSafe<TimelinePayload>(`/api/tenant/tasks?contact_id=${contactId}`, { signal }),
           fetchJsonSafe<TimelinePayload>(`/api/tenant/deals?contact_id=${contactId}`, { signal }),
           fetchJsonSafe<{ data?: ConversationEntry[] }>(`/api/tenant/contacts/${contactId}/conversation?limit=20`, { signal }),
         ]);
         if (signal.aborted) return;
-        setLoadError([actRes, callRes, meetRes, taskRes, dealRes].some(r => r.status === 'error'));
+        setLoadError([actRes, taskRes, dealRes].some(r => r.status === 'error'));
         const conversationRows = convRes.status === 'ok' ? (convRes.data.data ?? []) : [];
         // The API promises the shape, but this list is rendered directly: drop
         // rows without an id or timestamp so a malformed payload cannot crash
@@ -77,20 +79,6 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
           title: (a.action ?? a.eventType ?? 'Activity') as string,
           description: a.description as string | undefined,
           created_at: (a.created_at ?? a.createdAt) as string,
-        }));
-
-        const calls: TimelineEntry[] = rows(callRes, 'calls').map((c) => ({
-          id: c.id as string, type: 'call' as const,
-          title: `${(c.direction ?? 'outbound') as string} call${c.duration ? ` (${c.duration}s)` : ''}`,
-          description: c.notes as string | undefined,
-          created_at: (c.created_at ?? c.createdAt ?? c.start_time) as string,
-        }));
-
-        const meetings: TimelineEntry[] = rows(meetRes, 'meetings').map((m) => ({
-          id: m.id as string, type: 'meeting' as const,
-          title: (m.title ?? 'Meeting') as string,
-          description: m.description as string | undefined,
-          created_at: (m.created_at ?? m.createdAt ?? m.start_time) as string,
         }));
 
         const taskEntries: TimelineEntry[] = rows(taskRes, 'tasks').map((t) => ({
@@ -107,7 +95,7 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
           created_at: (d.created_at ?? d.createdAt) as string,
         }));
 
-        const merged = [...activities, ...calls, ...meetings, ...taskEntries, ...dealEntries]
+        const merged = [...activities, ...taskEntries, ...dealEntries]
           .filter(e => e.created_at)
           .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
           .slice(0, 50);

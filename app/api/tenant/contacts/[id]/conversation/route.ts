@@ -9,10 +9,17 @@ import { logError } from '@/lib/errors-server';
 import { requireAuth, type AuthContext } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import {
+  callLogs,
+  chatMessages,
+  chatSessions,
   contacts,
   emailLog,
+  emailTracking,
   leadWarmingMessages,
   leadWarmingReplies,
+  meetings,
+  sequenceEnrollments,
+  sequenceStepLogs,
   whatsappConversations,
   whatsappMessages,
 } from '@/drizzle/schema';
@@ -84,7 +91,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     const { limit, offset } = parseLimitOffset(searchParams, { defaultLimit: 50, maxLimit: 200 });
     const perSource = Math.min(offset + limit, MAX_ROWS_PER_SOURCE);
 
-    const [emailRows, whatsappRows, warmingRows, replyRows] = await Promise.all([
+    const [emailRows, whatsappRows, warmingRows, replyRows, trackingRows, callRows, meetingRows, chatRows, sequenceRows] = await Promise.all([
       db.select({
         id: emailLog.id,
         subject: emailLog.subject,
@@ -156,6 +163,88 @@ export const GET = withApiRoute(async (request: NextRequest,
         ))
         .orderBy(desc(leadWarmingReplies.receivedAt))
         .limit(perSource),
+
+      db.select({
+        id: emailTracking.id,
+        subject: emailTracking.subject,
+        openedAt: emailTracking.openedAt,
+        clickedAt: emailTracking.clickedAt,
+        openCount: emailTracking.openCount,
+        clickCount: emailTracking.clickCount,
+      })
+        .from(emailTracking)
+        .where(and(
+          eq(emailTracking.contactId, id),
+          eq(emailTracking.tenantId, ctx.tenantId),
+          isNull(emailTracking.deletedAt),
+        ))
+        .orderBy(desc(emailTracking.sentAt))
+        .limit(perSource),
+
+      db.select({
+        id: callLogs.id,
+        direction: callLogs.direction,
+        duration: callLogs.duration,
+        notes: callLogs.notes,
+        createdAt: callLogs.createdAt,
+      })
+        .from(callLogs)
+        .where(and(
+          eq(callLogs.contactId, id),
+          eq(callLogs.tenantId, ctx.tenantId),
+          isNull(callLogs.deletedAt),
+        ))
+        .orderBy(desc(callLogs.createdAt))
+        .limit(perSource),
+
+      db.select({
+        id: meetings.id,
+        title: meetings.title,
+        status: meetings.status,
+        startTime: meetings.startTime,
+        createdAt: meetings.createdAt,
+      })
+        .from(meetings)
+        .where(and(
+          eq(meetings.contactId, id),
+          eq(meetings.tenantId, ctx.tenantId),
+          isNull(meetings.deletedAt),
+        ))
+        .orderBy(desc(meetings.startTime))
+        .limit(perSource),
+
+      db.select({
+        id: chatMessages.id,
+        senderType: chatMessages.senderType,
+        content: chatMessages.content,
+        createdAt: chatMessages.createdAt,
+      })
+        .from(chatMessages)
+        .innerJoin(chatSessions, eq(chatSessions.id, chatMessages.sessionId))
+        .where(and(
+          eq(chatMessages.tenantId, ctx.tenantId),
+          eq(chatSessions.convertedLeadId, id),
+          isNull(chatMessages.deletedAt),
+        ))
+        .orderBy(desc(chatMessages.createdAt))
+        .limit(perSource),
+
+      db.select({
+        id: sequenceStepLogs.id,
+        status: sequenceStepLogs.status,
+        executedAt: sequenceStepLogs.executedAt,
+        scheduledAt: sequenceStepLogs.scheduledAt,
+        createdAt: sequenceStepLogs.createdAt,
+      })
+        .from(sequenceStepLogs)
+        .innerJoin(sequenceEnrollments, eq(sequenceEnrollments.id, sequenceStepLogs.enrollmentId))
+        .where(and(
+          eq(sequenceStepLogs.tenantId, ctx.tenantId),
+          eq(sequenceEnrollments.contactId, id),
+          isNull(sequenceStepLogs.deletedAt),
+        ))
+        .orderBy(desc(sequenceStepLogs.createdAt))
+        .limit(perSource),
     ]);
 
     const entries: ConversationEntry[] = [
@@ -202,6 +291,62 @@ export const GET = withApiRoute(async (request: NextRequest,
         sentiment: row.sentiment,
         aiSummary: row.aiSummary,
         suggestedAction: row.aiSuggestedAction,
+      })),
+      ...trackingRows
+        .filter((row) => row.openedAt || row.clickedAt)
+        .map((row): ConversationEntry => ({
+          id: `tracking:${row.id}`,
+          source: 'email_tracking',
+          channel: 'email',
+          direction: 'inbound',
+          subject: row.subject,
+          body: [
+            row.subject ?? 'Email',
+            row.openedAt ? `opened ×${row.openCount ?? 0}` : null,
+            row.clickedAt ? `clicked ×${row.clickCount ?? 0}` : null,
+          ].filter(Boolean).join(' · '),
+          status: null,
+          occurredAt: iso(row.clickedAt) ?? iso(row.openedAt) ?? '',
+        })),
+      ...callRows.map((row): ConversationEntry => ({
+        id: row.id,
+        source: 'call',
+        channel: 'call',
+        direction: normalizeConversationDirection(row.direction),
+        subject: null,
+        body: row.notes || `${row.direction} call${row.duration ? ` (${row.duration}s)` : ''}`,
+        status: row.duration ? `${row.duration}s` : null,
+        occurredAt: iso(row.createdAt) ?? '',
+      })),
+      ...meetingRows.map((row): ConversationEntry => ({
+        id: row.id,
+        source: 'meeting',
+        channel: 'meeting',
+        direction: 'outbound',
+        subject: row.title,
+        body: row.title,
+        status: row.status,
+        occurredAt: iso(row.startTime) ?? iso(row.createdAt) ?? '',
+      })),
+      ...chatRows.map((row): ConversationEntry => ({
+        id: row.id,
+        source: 'chat',
+        channel: 'chat',
+        direction: row.senderType === 'visitor' ? 'inbound' : 'outbound',
+        subject: null,
+        body: row.content,
+        status: row.senderType,
+        occurredAt: iso(row.createdAt) ?? '',
+      })),
+      ...sequenceRows.map((row): ConversationEntry => ({
+        id: row.id,
+        source: 'sequence',
+        channel: 'sequence',
+        direction: 'outbound',
+        subject: null,
+        body: `Sequence step ${row.status}`,
+        status: row.status,
+        occurredAt: iso(row.executedAt) ?? iso(row.scheduledAt) ?? iso(row.createdAt) ?? '',
       })),
     ];
 
