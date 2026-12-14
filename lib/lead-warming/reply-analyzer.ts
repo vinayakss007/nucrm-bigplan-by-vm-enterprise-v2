@@ -24,6 +24,7 @@ import { eq, and, sql } from 'drizzle-orm';
 import { createNotification } from '@/lib/notifications';
 import { updateContactDealsSentiment } from '@/lib/ai/sentiment';
 import { logger } from '@/lib/logger';
+import { resolveReplyOwnerForMessage } from './owner';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -329,6 +330,8 @@ export async function processIncomingReply(input: ProcessReplyInput): Promise<Re
       ? [contact.firstName, contact.lastName].filter(Boolean).join(' ')
       : undefined;
 
+    // A buy signal must not depend on the contact having an assignee.
+    const replyOwnerId = await resolveReplyOwnerForMessage({ tenantId: input.tenantId, campaignId: originalMessage.campaignId, assignedTo: contact?.assignedTo });
     // 3. Run AI analysis (before transaction — external API call)
     const analysis = await analyzeReply({
       tenantId: input.tenantId,
@@ -376,7 +379,7 @@ export async function processIncomingReply(input: ProcessReplyInput): Promise<Re
         .where(eq(leadWarmingCampaigns.id, originalMessage.campaignId));
 
       // Handle intent actions within the same transaction
-      await handleIntentActions(tx, input.tenantId, replyRecord.id, originalMessage, contact, analysis);
+      await handleIntentActions(tx, input.tenantId, replyRecord.id, originalMessage, contact, analysis, replyOwnerId);
     });
 
     // Propagate sentiment to linked deals (separate — involves external API)
@@ -418,8 +421,9 @@ async function handleIntentActions(
   originalMessage: typeof leadWarmingMessages.$inferSelect,
   contact: { id: string; firstName: string | null; lastName: string | null; assignedTo: string | null } | undefined,
   analysis: ReplyAnalysis,
+  replyOwnerId: string | null,
 ): Promise<void> {
-  const ownerUserId = contact?.assignedTo;
+  const ownerUserId = replyOwnerId;
 
   // Notify owner on positive intent (notification outside transaction — non-critical)
   if (analysis.intent === 'interested' && ownerUserId) {
