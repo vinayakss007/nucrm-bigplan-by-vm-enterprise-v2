@@ -11,6 +11,7 @@ import {
   apiUrls,
   readKeys,
   checkContractShape,
+  stripComments,
 } from '../../scripts/check-contract-shape.mjs';
 
 const ROUTES = ['app/api/tenant/contacts/route.ts', 'app/api/tenant/tickets/[id]/route.ts'];
@@ -52,6 +53,14 @@ describe('contract-shape detection (#3773)', () => {
       const other = useApiQuery(['a', 'b', 'c'], '/api/tenant/tickets');
     `;
     expect([...apiUrls(src)].sort()).toEqual(['/api/tenant/me', '/api/tenant/tickets']);
+  });
+
+  it('does not read prose in comments as a property access (#4513)', () => {
+    // "form. No field, no submit button" in a comment is a sentence, not form.No
+    const src = 'const x = form?.name;\n// form. No field, no submit button\nconst y = 1;';
+    const stripped = stripComments(src);
+    expect(stripped).not.toContain('form. No');
+    expect([...readKeys(stripped, new Set(['form']))]).toEqual(['name']);
   });
 
   it('does not read a property across a line break (#4513)', () => {

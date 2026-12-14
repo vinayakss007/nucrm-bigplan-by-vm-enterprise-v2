@@ -151,8 +151,20 @@ export function readKeys(src, vars) {
   return keys;
 }
 
+/**
+ * Strip comments before scanning reads: prose like "form. No field…" in a
+ * comment otherwise parses as a property access (#4513). The `http://`
+ * escape keeps a URL in a string from being cut.
+ */
+export function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
 /** Findings for one client file: reads no matching route declares. */
 export function contractFindings(src, routeFiles) {
+  src = stripComments(src);
   const urls = [...apiUrls(src)];
   const declared = new Set();
   for (const url of urls) {
