@@ -217,33 +217,33 @@ function CreateScheduledReport({ onClose, onCreated }: { onClose: () => void; on
         </DialogHeader>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
-            <input required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className={inp} placeholder="e.g. Weekly Contacts Report" />
+            <label htmlFor="rs-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
+            <input id="rs-name" required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className={inp} placeholder="e.g. Weekly Contacts Report" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Report Type</label>
-              <select value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))} className={inp}>
+              <label htmlFor="rs-report-type" className="block text-xs font-medium text-muted-foreground mb-1">Report Type</label>
+              <select id="rs-report-type" value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))} className={inp}>
                 {REPORT_TYPES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Frequency</label>
-              <select value={form.frequency} onChange={e => setForm(p => ({ ...p, frequency: e.target.value }))} className={inp}>
+              <label htmlFor="rs-frequency" className="block text-xs font-medium text-muted-foreground mb-1">Frequency</label>
+              <select id="rs-frequency" value={form.frequency} onChange={e => setForm(p => ({ ...p, frequency: e.target.value }))} className={inp}>
                 {FREQUENCIES.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Format</label>
-            <select value={form.format} onChange={e => setForm(p => ({ ...p, format: e.target.value }))} className={inp}>
+            <label htmlFor="rs-format" className="block text-xs font-medium text-muted-foreground mb-1">Format</label>
+            <select id="rs-format" value={form.format} onChange={e => setForm(p => ({ ...p, format: e.target.value }))} className={inp}>
               <option value="csv">CSV</option>
               <option value="pdf">PDF</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Recipients (comma-separated emails)</label>
-            <input value={form.recipients} onChange={e => setForm(p => ({ ...p, recipients: e.target.value }))} className={inp} placeholder="you@company.com, team@company.com" />
+            <label htmlFor="rs-recipients-comma-separated-emails" className="block text-xs font-medium text-muted-foreground mb-1">Recipients (comma-separated emails)</label>
+            <input id="rs-recipients-comma-separated-emails" value={form.recipients} onChange={e => setForm(p => ({ ...p, recipients: e.target.value }))} className={inp} placeholder="you@company.com, team@company.com" />
           </div>
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>

@@ -345,7 +345,7 @@ function OrdersPageInner() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Contact</label>
+                <label htmlFor="ordl-contact" className="block text-sm font-medium mb-1">Contact</label>
                 {contactsFailed ? (
                   <InlineErrorState message={`Failed to load contacts, so there is nobody to pick from: ${contactsReason}. That is not the same as the tenant having no contacts saved.`} onRetry={refetchContacts} />
                 ) : (
@@ -353,7 +353,7 @@ function OrdersPageInner() {
                     {contactsStale && (
                       <InlineErrorState className="mb-1.5" message={`Could not refresh the contacts, so the names below are the last read: ${contactsReason}`} onRetry={refetchContacts} />
                     )}
-                    <select value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
+                    <select id="ordl-contact" value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm">
                       <option value="">Select contact...</option>
                       {contacts.map(c => (
@@ -368,27 +368,27 @@ function OrdersPageInner() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Title</label>
-                  <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  <label htmlFor="ordl-title" className="block text-sm font-medium mb-1">Title</label>
+                  <input id="ordl-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Order Date *</label>
-                  <input type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} required
+                  <label htmlFor="ordl-order-date" className="block text-sm font-medium mb-1">Order Date *</label>
+                  <input id="ordl-order-date" type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} required
                     className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Expected Delivery</label>
-                <input type="date" value={form.expectedDeliveryDate} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })}
+                <label htmlFor="ordl-expected-delivery" className="block text-sm font-medium mb-1">Expected Delivery</label>
+                <input id="ordl-expected-delivery" type="date" value={form.expectedDeliveryDate} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
               
               <div>
-                <label className="block text-sm font-medium mb-2">Order Items</label>
+                <label htmlFor="ordl-order-items" className="block text-sm font-medium mb-2">Order Items</label>
                 {form.items.map((item, idx) => (
                   <div key={item.rowId ?? idx} className="flex flex-col sm:flex-row gap-2 mb-2">
-                    <input type="text" placeholder="Item description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                    <input id="ordl-order-items" type="text" placeholder="Item description" value={item.description} onChange={(e) => updateItem(idx, 'description', e.target.value)}
                       className="flex-1 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                     <div className="flex gap-2">
                       <input type="number" min="0" step="any" placeholder="Qty" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
@@ -403,8 +403,8 @@ function OrdersPageInner() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-1">Notes</label>
-                <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2}
+                <label htmlFor="ordl-notes" className="block text-sm font-medium mb-1">Notes</label>
+                <textarea id="ordl-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-card text-sm" />
               </div>
 
