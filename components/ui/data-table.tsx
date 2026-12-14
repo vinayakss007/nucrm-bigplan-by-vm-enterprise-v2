@@ -643,8 +643,14 @@ const handleRowClick = (event: React.MouseEvent, rowOriginal: unknown) => { if (
                             data-state={row.getIsSelected() && "selected"}
                             data-row-index={virtualRow.index}
                             onClick={(e) => handleRowClick(e, row.original)}
-                            tabIndex={0}
-                            className="focus:outline-none focus:bg-accent/50 cursor-pointer"
+                            tabIndex={onRowClick ? 0 : undefined}
+                            onKeyDown={onRowClick ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onRowClick(row.original);
+                              }
+                            } : undefined}
+                            className={onRowClick ? "focus:outline-none focus:bg-accent/50 cursor-pointer" : undefined}
                           >
                             {row.getVisibleCells().map((cell) => (
                               <TableCell key={cell.id}>
@@ -664,8 +670,14 @@ const handleRowClick = (event: React.MouseEvent, rowOriginal: unknown) => { if (
                     data-state={row.getIsSelected() && "selected"}
                     data-row-index={idx}
                     onClick={(e) => handleRowClick(e, row.original)}
-                    tabIndex={0}
-                    className="focus:outline-none focus:bg-accent/50 cursor-pointer"
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={onRowClick ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onRowClick(row.original);
+                      }
+                    } : undefined}
+                    className={onRowClick ? "focus:outline-none focus:bg-accent/50 cursor-pointer" : undefined}
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id}>
