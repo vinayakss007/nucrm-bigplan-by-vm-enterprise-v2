@@ -1,6 +1,6 @@
 {
   "name": "nucrm-enterprise",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "description": "Multi-tenant Enterprise CRM built with Next.js 16, PostgreSQL, and JWT auth",
   "author": "abetworks.in",
   "license": "UNLICENSED",
