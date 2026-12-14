@@ -297,8 +297,8 @@ export default function ProductsPage() {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="p-4 space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1">Product Name *</label>
-                <input
+                <label htmlFor="prod-product-name" className="block text-sm font-medium mb-1">Product Name *</label>
+                <input id="prod-product-name"
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -308,8 +308,8 @@ export default function ProductsPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Description</label>
-                <textarea
+                <label htmlFor="prod-description" className="block text-sm font-medium mb-1">Description</label>
+                <textarea id="prod-description"
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   rows={3}
@@ -319,8 +319,8 @@ export default function ProductsPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">SKU</label>
-                  <input
+                  <label htmlFor="prod-sku" className="block text-sm font-medium mb-1">SKU</label>
+                  <input id="prod-sku"
                     type="text"
                     value={form.sku}
                     onChange={(e) => setForm({ ...form, sku: e.target.value })}
@@ -329,8 +329,8 @@ export default function ProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Base Price ($)</label>
-                  <input
+                  <label htmlFor="prod-base-price" className="block text-sm font-medium mb-1">Base Price ($)</label>
+                  <input id="prod-base-price"
                     type="number"
                     step="0.01"
                     min="0"
