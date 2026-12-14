@@ -156,28 +156,27 @@ export async function convertLeadCore(
     } | undefined = undefined;
 
     if (typeof tx.select === 'function') {
-      try {
-        let q = tx
-          .select({
-            currentContacts: tenants.currentContacts,
-            maxContacts: plans.maxContacts,
-            currentDeals: tenants.currentDeals,
-            maxDeals: plans.maxDeals,
-          })
-          .from(tenants)
-          .leftJoin(plans, eq(plans.id, tenants.planId))
-          .where(eq(tenants.id, tenantId))
-          .limit(1);
+      // Lock ONLY the tenants row. `FOR UPDATE` on the previous
+      // tenants LEFT JOIN plans query is rejected by Postgres with
+      // "FOR UPDATE cannot be applied to the nullable side of an outer join";
+      // the error was swallowed, the transaction stayed aborted, and every
+      // following statement died with 25P02 (lead conversion returned 500).
+      // Plan limits ride along as scalar subqueries so the lockable FROM stays
+      // a single table (and this file stays under the size guard).
+      let lockQuery = tx.select({
+        currentContacts: tenants.currentContacts,
+        currentDeals: tenants.currentDeals,
+        maxContacts: sql<number | null>`(SELECT ${plans.maxContacts} FROM ${plans} WHERE ${plans.id} = ${tenants.planId})`,
+        maxDeals: sql<number | null>`(SELECT ${plans.maxDeals} FROM ${plans} WHERE ${plans.id} = ${tenants.planId})`,
+      }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
 
-        if (typeof (q as { for?: unknown }).for === 'function') {
-          q = (q as { for: (mode: string) => typeof q }).for('update');
-        }
-
-        const [locked] = await q;
-        lockedTenant = locked;
-      } catch {
-        // Defensive: if a mock tx doesn't support select/for, allow transaction to proceed
+      // Mocks used by unit tests don't implement `.for`; real Postgres does.
+      if (typeof (lockQuery as { for?: unknown }).for === 'function') {
+        lockQuery = (lockQuery as { for: (mode: string) => typeof lockQuery }).for('update');
       }
+
+      const [locked] = await lockQuery;
+      lockedTenant = locked;
     }
 
     // ── 1. Resolve target contact to determine if new contact needed ──

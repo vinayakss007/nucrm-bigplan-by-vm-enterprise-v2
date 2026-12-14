@@ -131,6 +131,16 @@ describe('proxy middleware', () => {
       expect(res._isNext || res._isResponse).toBeTruthy();
     });
 
+    // Buyer-facing pages opened from an email by someone with no CRM session:
+    // the URL token is the credential. They used to redirect to /auth/login.
+    for (const pathname of ['/p/offers/TOKEN', '/p/sign/TOKEN']) {
+      it(`passes through buyer-facing ${pathname} with no session`, async () => {
+        const { proxy } = await import('@/proxy');
+        const res = await proxy(makeReq(pathname));
+        expect(res._isNext, `${pathname} was intercepted: ${JSON.stringify(res.body ?? res.status)}`).toBe(true);
+      });
+    }
+
     // #1972: /api/track/event is an intentionally anonymous ingest endpoint
     // (always 204, self rate-limited at 120/min/IP). The proxy must let it
     // through without JWT auth and without the 30/min public edge limiter.
