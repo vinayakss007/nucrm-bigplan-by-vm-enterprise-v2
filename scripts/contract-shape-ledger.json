@@ -29,9 +29,6 @@
   "app/tenant/forms/page.tsx": [
     "submissions"
   ],
-  "app/tenant/forms/public/[id]/page.tsx": [
-    "No"
-  ],
   "app/tenant/meetings/page.tsx": [
     "meetings"
   ],
