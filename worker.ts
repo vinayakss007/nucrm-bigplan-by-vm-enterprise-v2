@@ -260,8 +260,8 @@ const automationWorker = new Worker(
     logger.info(`[Automation Worker] Processing job: ${job.id} - Automation ${automationId}`);
     
     try {
-      const { evaluateAutomations } = await import('@/lib/automation/engine');
-      await evaluateAutomations({
+      const { processTriggerEvent } = await import('@/lib/automation/dispatch');
+      await processTriggerEvent({
         tenantId,
         // #4055: preserve the triggering actor (was dropped here, so run rows
         // recorded triggeredBy=null for queue-dispatched evaluations).

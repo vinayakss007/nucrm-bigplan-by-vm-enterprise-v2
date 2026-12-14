@@ -20,7 +20,8 @@
  */
 import { addJob } from '@/lib/queue';
 import { logError } from '@/lib/errors-server';
-import { evaluateAutomations, type TriggerPayload } from './engine';
+import { processTriggerEvent } from './dispatch';
+import type { TriggerPayload } from './engine';
 
 export async function scheduleAutomations(payload: TriggerPayload): Promise<void> {
   try {
@@ -38,6 +39,6 @@ export async function scheduleAutomations(payload: TriggerPayload): Promise<void
       context: 'automation/schedule enqueue failed; evaluating inline off-pin',
       tenantId: payload.tenantId,
     });
-    await evaluateAutomations(payload);
+    await processTriggerEvent(payload);
   }
 }

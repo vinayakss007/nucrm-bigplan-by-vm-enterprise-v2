@@ -225,7 +225,8 @@ describe('#2806 option (a) — trigger_type is the kind, the event lives in trig
     const { WORKFLOW_TRIGGER_EVENTS } = await import('@/lib/automation/workflow-trigger');
     expect(WORKFLOW_TRIGGER_EVENTS.map((e) => `${e.entity}.${e.event}`).sort()).toEqual([
       'contact.created', 'contact.updated', 'deal.created', 'deal.lost',
-      'deal.stage_changed', 'deal.won', 'form.submitted', 'task.completed', 'task.created',
+      'deal.stage_changed', 'deal.won', 'form.submitted', 'invoice.paid', 'lead.created',
+      'meeting.created', 'task.completed', 'task.created', 'ticket.created',
     ]);
     for (const { entity, event } of WORKFLOW_TRIGGER_EVENTS) {
       expect(entity).toBeTruthy();
