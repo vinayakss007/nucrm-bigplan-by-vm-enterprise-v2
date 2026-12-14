@@ -42,6 +42,7 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
   const [openCommandPalette, setOpenCommandPalette] = useState(false);
   const [openShortcutsModal, setOpenShortcutsModal] = useState(false);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
 
   // Escape key to close mobile drawer
   useEffect(() => {
@@ -116,6 +117,13 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
 
   // Close mobile sidebar on navigation
   useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  // Reset the scroll position on navigation. <main> is the scroll container
+  // (not the window) and it persists across routes, so without this every new
+  // page opened at the previous page's scroll offset.
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   // Persist sidebar preference
   useEffect(() => {
@@ -196,7 +204,7 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
             tenant={tenant} profile={profile} roleSlug={roleSlug}
             onToggleSidebar={() => { if (window.innerWidth < 768) setMobileOpen(o=>!o); else toggle(); }}
           />
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5 page-enter focus:outline-none" role="main">
+          <main ref={mainRef} id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5 page-enter focus:outline-none" role="main">
             {/* #1118: global breadcrumb — auto-generates from the URL and renders
                 nothing on the dashboard root, so every tenant page gets a
                 consistent path-back to Dashboard without per-page wiring. */}
