@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { EmptyState } from '@/components/shared/empty-state';
+import { formatDateTimeShort } from '@/lib/utils';
 
 interface ActivityItem {
   id: string;
@@ -48,9 +49,9 @@ function actionLabel(a: ActivityItem): string {
 
 function createdAtLabel(a: ActivityItem): string {
   const raw = pick(a, 'createdAt', 'created_at');
-  if (!raw) return '—';
-  const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  // en-US pinned: bare toLocaleString() renders one string during prerender
+  // (server locale) and another after hydration (#4496's class).
+  return raw ? formatDateTimeShort(raw) : '—';
 }
 
 export default function ActivitiesPage() {

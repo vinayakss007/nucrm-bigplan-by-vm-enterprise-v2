@@ -26,6 +26,7 @@ vi.mock('@/lib/query/client', () => ({
 }));
 
 import ActivitiesPage from '@/app/tenant/activities/page';
+import { formatDateTimeShort } from '@/lib/utils';
 
 afterEach(() => {
   query.data = undefined;
@@ -55,7 +56,7 @@ describe('Activities page (#4723)', () => {
     expect(screen.getByText('offer_sent')).toBeTruthy(); // falls back from null action
     expect(screen.getByText('quote')).toBeTruthy();
     expect(screen.getByText('Admin')).toBeTruthy();
-    expect(screen.getByText(new Date('2026-12-14T04:29:31.246Z').toLocaleString())).toBeTruthy();
+    expect(screen.getByText(formatDateTimeShort('2026-12-14T04:29:31.246Z'))).toBeTruthy();
     expect(screen.queryByText(/Invalid Date/)).toBeNull();
   });
 

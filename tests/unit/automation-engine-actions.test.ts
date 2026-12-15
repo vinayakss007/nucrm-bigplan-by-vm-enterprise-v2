@@ -24,6 +24,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const sendEmail = vi.fn().mockResolvedValue({ success: true, provider: 'resend', messageId: 'msg-1' });
 const createNotification = vi.fn().mockResolvedValue(undefined);
 const safeFetch = vi.fn().mockResolvedValue({ ok: true });
+const sendSMS = vi.fn().mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
 const captureError = vi.fn();
 const logError = vi.fn();
 const integrationsFindFirst = vi.fn().mockResolvedValue(undefined);
@@ -38,6 +39,7 @@ vi.mock('@/lib/db/pool', () => ({
 }));
 
 vi.mock('@/lib/email/service', () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
+vi.mock('@/lib/sms', () => ({ sendSMS: (...a: unknown[]) => sendSMS(...a) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: (...a: unknown[]) => createNotification(...a) }));
 vi.mock('@/lib/security/ssrf', () => ({ safeFetch: (...a: unknown[]) => safeFetch(...a) }));
 vi.mock('@/lib/capture-error', () => ({ captureError: (...a: unknown[]) => captureError(...a) }));
@@ -166,6 +168,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h = { selectQueue: [], inserts: [], updates: [], executes: [], selects: [], runLog: [], failInsert: false };
   integrationsFindFirst.mockResolvedValue(undefined);
+  sendSMS.mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
 });
 
 describe('send_email HTML escaping', () => {
@@ -393,20 +396,77 @@ describe('send_whatsapp', () => {
 });
 
 describe('send_sms', () => {
-  it('sends via Twilio when the sms integration is configured', async () => {
-    integrationsFindFirst.mockResolvedValue({ config: { api_key: 'ak', from_number: '+15551112222' } });
-    await fire({ type: 'send_sms', config: { body: 'Hi {{name}}' } }, { phone: '+15559998888', name: 'Ivy' });
-    expect(safeFetch).toHaveBeenCalledTimes(1);
-    const [url, init] = safeFetch.mock.calls[0]! as [string, { body: URLSearchParams }];
-    expect(url).toContain('twilio.com');
-    expect(init.body.get('Body')).toBe('Hi Ivy');
-    expect(init.body.get('To')).toBe('+15559998888');
+  it('delegates to the canonical sendSMS service (ledger + env Twilio config)', async () => {
+    await fire({ type: 'send_sms', config: { body: 'Hi {{name}}' } }, { phone: '+15559998888', name: 'Ivy', contact_id: 'c-9' });
+    expect(sendSMS).toHaveBeenCalledTimes(1);
+    expect(sendSMS.mock.calls[0]![0]).toMatchObject({
+      tenantId: 't-1', contactId: 'c-9', to: '+15559998888', body: 'Hi Ivy',
+    });
+    // The old bespoke Twilio call is gone — no direct safeFetch to Twilio.
+    expect(safeFetch).not.toHaveBeenCalled();
+    expect(inserted().some((i) => i.values.status === 'success')).toBe(true);
   });
 
-  it('skips when the sms integration is missing', async () => {
-    integrationsFindFirst.mockResolvedValue(undefined);
+  it('records a failed run when the provider rejects the send', async () => {
+    sendSMS.mockResolvedValueOnce({ success: false, messageId: 'sms-2', error: 'No route to number' });
     await fire({ type: 'send_sms', config: { body: 'x' } }, { phone: '+15550000000' });
+    expect(inserted().some((i) => i.values.status === 'failed' && /send_sms: No route to number/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('records a failed run when the send throws', async () => {
+    sendSMS.mockRejectedValueOnce(new Error('network down'));
+    await fire({ type: 'send_sms', config: { body: 'x' } }, { phone: '+15550000000' });
+    expect(captureError).toHaveBeenCalled();
+    expect(inserted().some((i) => i.values.status === 'failed' && /send_sms: network down/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('skips (success) when there is no recipient phone', async () => {
+    await fire({ type: 'send_sms', config: { body: 'x' } }, {});
+    expect(sendSMS).not.toHaveBeenCalled();
+    expect(inserted().some((i) => i.values.status === 'success')).toBe(true);
+  });
+});
+
+describe('action honesty: misconfigured/failed actions fail the run (not fake success)', () => {
+  it('fire_webhook records a failed run on a non-2xx endpoint', async () => {
+    safeFetch.mockResolvedValueOnce({ ok: false, status: 500, text: async () => 'boom' });
+    await fire({ type: 'fire_webhook', config: { url: 'https://hook.example/x' } }, { foo: 'bar' });
+    expect(inserted().some((i) => i.values.status === 'failed' && /fire_webhook: endpoint returned HTTP 500/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('fire_webhook records a failed run when delivery throws', async () => {
+    safeFetch.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    await fire({ type: 'fire_webhook', config: { url: 'https://hook.example/x' } }, {});
+    expect(inserted().some((i) => i.values.status === 'failed' && /fire_webhook: ECONNREFUSED/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('fire_webhook without a url records a failed run', async () => {
+    await fire({ type: 'fire_webhook', config: {} }, {});
     expect(safeFetch).not.toHaveBeenCalled();
+    expect(inserted().some((i) => i.values.status === 'failed' && /fire_webhook: no url configured/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('create_deal without a stage records a failed run and inserts nothing', async () => {
+    await fire({ type: 'create_deal', config: { title: 'X' } }, { contact_id: 'c-1' });
+    expect(inserted().some((i) => i.values.status === 'failed' && /create_deal: no pipeline stage configured/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('update_field on a non-allowlisted field records a failed run', async () => {
+    await fire(
+      { type: 'update_field', config: { resource: 'contacts', id_field: 'contact_id', field: 'passwordHash', value: 'x' } },
+      { contact_id: 'c-1' },
+    );
+    expect(inserted().some((i) => i.values.status === 'failed' && /update_field: field "passwordHash" is not updatable on contacts/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('ai_draft without a prompt records a failed run', async () => {
+    await fire({ type: 'ai_draft', config: {} }, { assigned_to: 'u-1' });
+    expect(inserted().some((i) => i.values.status === 'failed' && /ai_draft: no prompt configured/.test(String(i.values.errorMessage)))).toBe(true);
+  });
+
+  it('an unknown/legacy action type records a failed run instead of fake success', async () => {
+    await fire({ type: 'wait', config: {} }, {});
+    expect(inserted().some((i) => i.values.status === 'failed' && /Unknown action type: wait/.test(String(i.values.errorMessage)))).toBe(true);
   });
 });
 
