@@ -22,6 +22,7 @@ import { withTenantScope } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { getActivityTimeline } from '@/lib/activity/timeline';
 import RecordAiActions from '@/components/tenant/ai/record-ai-actions';
+import RecordNextAction from '@/components/tenant/records/record-next-action';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -174,6 +175,7 @@ export default async function DealDetailPage({ params }: PageProps) {
   return (
     <>
     <RecordAiActions entityType="deal" entityId={id} canEdit={permissions.canEdit} />
+    <RecordNextAction entityType="deal" entityId={id} contactId={dealResult.contact_id} contactEmail={dealResult.contact_email} />
     <DealDetailClient key={id}
       deal={deal}
       tasks={tasks}

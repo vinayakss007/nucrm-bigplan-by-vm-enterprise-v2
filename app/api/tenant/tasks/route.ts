@@ -32,12 +32,17 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const { limit, offset } = parseLimitOffset(searchParams, { defaultLimit: 100, maxLimit: 500 });
     const dueStart = searchParams.get('due_start');
     const dueEnd = searchParams.get('due_end');
+    const contactId = searchParams.get('contact_id');
+    const dealId = searchParams.get('deal_id');
     const q = searchParams.get('q')?.trim();
 
     const filters = [
       eq(tasks.tenantId, ctx.tenantId),
       isNull(tasks.deletedAt)
     ];
+    // Record-scoped reads for the shared Next Action block (#4710).
+    if (contactId) filters.push(eq(tasks.contactId, contactId));
+    if (dealId) filters.push(eq(tasks.dealId, dealId));
     // #3752: the table's search box sends q; filter in SQL so search covers
     // the whole tenant, not only the rows already loaded on this page.
     if (q) filters.push(or(ilike(tasks.title, `%${escapeLike(q)}%`), ilike(tasks.description, `%${escapeLike(q)}%`))!);

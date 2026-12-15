@@ -36,11 +36,14 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const { searchParams } = new URL(req.url);
     const intent = searchParams.get('intent');
     const campaignId = searchParams.get('campaign_id');
+    const contactId = searchParams.get('contact_id');
     const { limit } = parseLimitOffset(searchParams, { defaultLimit: 50, maxLimit: 100 });
 
     const conditions = [eq(leadWarmingReplies.tenantId, ctx.tenantId)];
     if (intent) conditions.push(eq(leadWarmingReplies.intent, intent));
     if (campaignId) conditions.push(eq(leadWarmingReplies.campaignId, campaignId));
+    // Record-scoped read for the shared Next Action block (#4710).
+    if (contactId) conditions.push(eq(leadWarmingReplies.contactId, contactId));
 
     const replies = await db.select({
       id: leadWarmingReplies.id,
