@@ -93,8 +93,9 @@ export default function RecordNextAction({ entityType, entityId, contactId, cont
     return () => controller.abort();
   }, [load, reloadKey]);
 
+  const isTaskRow = (row: FollowUpRow | TaskRow): row is TaskRow => 'due_date' in row;
   const dueOf = (row: FollowUpRow | TaskRow): string =>
-    ('dueDate' in row ? row.dueDate : row.due_date) ?? '';
+    (isTaskRow(row) ? row.due_date : row.dueDate) ?? '';
   const nextFollowUp = followUps.status === 'ok' ? followUps.rows[0] : undefined;
   const nextTask = tasks.status === 'ok'
     ? [...tasks.rows].filter((t) => !t.completed).sort((a, b) => Date.parse(dueOf(a)) - Date.parse(dueOf(b)))[0]

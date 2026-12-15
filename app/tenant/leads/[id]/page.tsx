@@ -49,6 +49,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
     notes: leads.notes,
     internal_notes: leads.internalNotes,
     assigned_to: leads.assignedTo,
+    contact_id: leads.contactId,
     created_by: leads.createdBy,
     created_at: leads.createdAt,
     // What the lead is a request for, and its owning team (WF-02/WF-04)
@@ -159,7 +160,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
 
   return (
     <>
-    <RecordNextAction entityType="lead" entityId={id} contactId={lead.contactId ?? null} contactEmail={lead.email ?? null} />
+    <RecordNextAction entityType="lead" entityId={id} contactId={lead.contact_id ?? null} contactEmail={lead.email ?? null} />
     <LeadDetailClient key={id}
       lead={stripNulls(leadWithCreator) as unknown as Lead}
       activities={activities as unknown as Activity[]}
