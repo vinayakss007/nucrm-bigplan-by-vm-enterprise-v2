@@ -227,7 +227,7 @@ export function readKeys(src, vars) {
       // A chain through a JS method (`subs.toLocaleString`) ends the DATA path
       // at the method: keep the field before it, not the method name.
       const cut = segs.findIndex((s) => IGNORED.has(s));
-      // Only truncate when data precedes the method; a lone plumbing name is
+      // Only shorten the path when data precedes the method; a lone plumbing name is
       // returned as before and dropped by the caller's IGNORED filter.
       const dataSegs = cut > 0 ? segs.slice(0, cut) : segs;
       if (dataSegs.length > 0) keys.add(dataSegs.join('.'));
