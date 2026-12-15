@@ -19,6 +19,7 @@ import { and, eq, isNull, lte, notInArray, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { logError } from '@/lib/errors-server';
+import { getAtRiskDeals } from '@/lib/ai/at-risk';
 import {
   buildResult,
   priorityFor,
@@ -168,6 +169,23 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       return rows.map((r) => ({
         id: r.id, kind: 'sla' as const, title: r.subject, subtitle: `${r.breachType} SLA breached`,
         href: `/tenant/tickets/${r.ticketId}`, dueAt: r.breachedAt?.toISOString() ?? null, priority: 'high' as const,
+      }));
+    }));
+  }
+
+  // ── At-risk open deals (rule-based engine, no AI call) ─────────────
+  if (!can(ctx, 'deals.view')) {
+    failed.push({ kind: 'at_risk', message: 'deals.view not granted' });
+  } else {
+    actions.push(...await source('at_risk', failed, async () => {
+      const risky = await getAtRiskDeals(ctx.tenantId);
+      const scoped = can(ctx, 'deals.view_all') ? risky : risky.filter((d) => d.assignedTo === ctx.userId);
+      return scoped.slice(0, PER_KIND_LIMIT).map((d) => ({
+        id: d.id, kind: 'at_risk' as const, title: d.title,
+        subtitle: [d.stageName, d.atRisk.severity, d.atRisk.reasons[0]].filter(Boolean).join(' · '),
+        href: `/tenant/deals/${d.id}`,
+        dueAt: null,
+        priority: d.atRisk.severity === 'high' ? 'high' as const : d.atRisk.severity === 'medium' ? 'medium' as const : 'low' as const,
       }));
     }));
   }

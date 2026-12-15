@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildResult,
+  emptyCounts,
+  NEXT_ACTION_KINDS,
+  NEXT_ACTION_KIND_LABELS,
   priorityFor,
   sortNextActions,
   type NextAction,
@@ -51,5 +54,14 @@ describe('next-actions model (#4708)', () => {
     expect(result.counts.sla).toBe(0);
     expect(result.total).toBe(3);
     expect(result.failed).toEqual([{ kind: 'sla', message: 'tickets.view not granted' }]);
+  });
+
+  it('every kind has a label and a zero count', () => {
+    const counts = emptyCounts();
+    for (const kind of NEXT_ACTION_KINDS) {
+      expect(NEXT_ACTION_KIND_LABELS[kind]).toBeTruthy();
+      expect(counts[kind]).toBe(0);
+    }
+    expect(NEXT_ACTION_KINDS).toContain('at_risk');
   });
 });
