@@ -40,6 +40,7 @@ import {
   triggerEventFromConfig,
   type WorkflowTriggerType,
 } from '@/lib/automation/workflow-trigger'
+import { workflowSummary } from '@/lib/automation/workflow-summary'
 
 // ─── Custom Node Data Type ─────────────────────────────────────────────────────
 
@@ -586,6 +587,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
           </Button>
         </div>
       </div>
+
+      <p className="px-4 py-1.5 text-xs text-muted-foreground border-b border-border bg-muted/20">{workflowSummary(triggerType, triggerEvent, nodes)}</p>
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* Palette Sidebar */}
