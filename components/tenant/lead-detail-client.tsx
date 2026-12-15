@@ -962,7 +962,10 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
             {relatedContacts.map((contact) => (
               <div
                 key={String(contact.id)}
-                className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-accent cursor-pointer"
+                role="button"
+                tabIndex={0}
+                onKeyDown={(ev)=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();router.push(`/tenant/contacts/${contact.id}`);}}}
+                className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-accent cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
                 onClick={() => router.push(`/tenant/contacts/${contact.id}`)}
               >
                 <div className="flex items-center gap-3">

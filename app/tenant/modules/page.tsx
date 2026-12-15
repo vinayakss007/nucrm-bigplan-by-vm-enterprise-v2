@@ -222,6 +222,15 @@ export default function ModulesPage() {
             const isDisabled = mod.status === 'disabled';
             return (
               <div key={mod.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`Open module: ${mod.name}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openModule(mod);
+                  }
+                }}
                 onClick={() => openModule(mod)}
                 className={cn(
                   'relative rounded-2xl border p-5 cursor-pointer transition-all hover:shadow-md',
