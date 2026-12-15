@@ -110,6 +110,28 @@ describe('Activities page (#4723)', () => {
     expect(screen.getByText('Imported 100 leads')).toBeTruthy();
   });
 
+  it('does not offer a next page on a full last page (server hasMore wins over row count)', () => {
+    // total = 50 = limit: the old `activities.length < limit` check enabled Next
+    // and page 2 rendered the empty state. hasMore is the server's answer.
+    query.data = {
+      data: Array.from({ length: 50 }, (_, i) => row({ id: `a${i}` })),
+      total: 50, limit: 50, offset: 0, hasMore: false,
+    };
+    render(<ActivitiesPage />);
+
+    expect((screen.getByRole('button', { name: /Next/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('offers the next page when the server says there is more', () => {
+    query.data = {
+      data: Array.from({ length: 50 }, (_, i) => row({ id: `a${i}` })),
+      total: 120, limit: 50, offset: 0, hasMore: true,
+    };
+    render(<ActivitiesPage />);
+
+    expect((screen.getByRole('button', { name: /Next/i }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('filters by record type chip', () => {
     query.data = {
       data: [row({ id: 'a1', entityType: 'quote' }), row({ id: 'a2', entityType: 'bulk_import', description: 'Imported' })],
