@@ -18,10 +18,14 @@
 /** Events the app dispatches to automations today. */
 export const AUTOMATION_TRIGGER_EVENTS = [
   'contact.created',
+  'contact.updated',
   'lead.created',
   'deal.created',
   'deal.stage_changed',
   'deal.won',
+  'deal.lost',
+  'task.created',
+  'task.completed',
   'ticket.created',
   'invoice.paid',
   'form.submitted',
@@ -40,13 +44,13 @@ export const AUTOMATION_TRIGGER_LABELS: Record<string, string> = {
   'invoice.paid': 'Invoice Paid',
   'form.submitted': 'Form Submitted',
   'meeting.created': 'Meeting Created',
-  // Display-only: stored rows may carry these, but they are not offered for new
-  // automations because nothing dispatches them.
   'contact.updated': 'Contact Updated',
-  'contact.status_changed': 'Contact Status Changed',
   'deal.lost': 'Deal Lost',
   'task.created': 'Task Created',
   'task.completed': 'Task Completed',
+  // Display-only: stored rows may carry these, but they are not offered for new
+  // automations because nothing dispatches them.
+  'contact.status_changed': 'Contact Status Changed',
   'task.overdue': 'Task Overdue',
   'tag.added': 'Tag Added',
   'schedule.daily': 'Daily Schedule',
