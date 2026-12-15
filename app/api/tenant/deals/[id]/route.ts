@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { isWonStageName } from '@/lib/deals/won-stage';
+import { isLostStageName, isWonStageName } from '@/lib/deals/won-stage';
 import { resolveDealStage, stageFailureMessage, normalizeStageField } from '@/lib/deals/resolve-stage';
 import { apiError } from '@/lib/api-error';
 import { requireAuth, requirePerm, can, type AuthContext } from '@/lib/auth/middleware';
@@ -26,6 +26,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { hasRecordGrant } from '@/lib/rbac/record-scope';
 import { stageDealPatchResponse } from '@/lib/rbac/approval-producer';
+import { scheduleDealLostAutomation } from '@/lib/automation/deal-events';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -289,6 +290,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       // automation. (#658)
       if (isWonStageName(resolvedStageName)) {
         await handleDealWon(ctx, dealId, row);
+      } else if (isLostStageName(resolvedStageName)) {
+        await scheduleDealLostAutomation({ tenantId: ctx.tenantId, userId: ctx.userId, dealId, row: row ?? {} });
       }
     }
 

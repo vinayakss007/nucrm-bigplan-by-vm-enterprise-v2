@@ -227,6 +227,21 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     fireWebhooks(ctx.tenantId, 'task.created', { id: newTask.id, title: v.title }).catch((err) => logError({ error: err, context: 'tenant/tasks fireWebhooks task.created' }));
 
+    // #4753: task.created is offered in the automation builder; dispatch it.
+    try {
+      const { scheduleAutomations } = await import('@/lib/automation/schedule');
+      scheduleAutomations({
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        event: 'task.created',
+        contactId: newTask.contactId ?? undefined,
+        dealId: newTask.dealId ?? undefined,
+        data: { ...newTask },
+      }).catch((err) => { void logError({ error: err, context: 'tenant/tasks task.created automation' }); });
+    } catch (e) {
+      await logError({ error: e, context: 'tenant/tasks automation import' });
+    }
+
     // #2597 A2: project the created task through the read restrictions.
     const [created] = await enforceFieldRead(ctx, 'tasks', [{ id: newTask.id, title: newTask.title, description: newTask.description, priority: newTask.priority, status: newTask.status, completed: newTask.completed, due_date: newTask.dueDate ? newTask.dueDate.toISOString() : null, completed_at: newTask.completedAt ? newTask.completedAt.toISOString() : null, contact_id: newTask.contactId, deal_id: newTask.dealId, assigned_to: newTask.assignedTo, created_at: (newTask.createdAt ?? new Date()).toISOString(), updated_at: newTask.updatedAt?.toISOString(), tenant_id: newTask.tenantId, user_id: newTask.createdBy }]);
     return attachStrippedFields(NextResponse.json({ data: created }, { status: 201 }), stripped);
