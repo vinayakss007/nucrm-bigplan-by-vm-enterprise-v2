@@ -339,8 +339,8 @@ export default function QuoteDetailPage() {
             <button onClick={() => setEditing(false)} className="flex items-center gap-1.5 px-4 py-2 border border-border rounded-lg text-sm hover:bg-accent">
               <X className="w-3.5 h-3.5" /> Cancel
             </button>
-            <button onClick={handleSave} className="flex items-center gap-1.5 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700">
-              <Save className="w-3.5 h-3.5" /> Save Changes
+            <button onClick={handleSave} disabled={saveMutation.isPending} className="flex items-center gap-1.5 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700 disabled:opacity-60 disabled:cursor-not-allowed">
+              <Save className="w-3.5 h-3.5" /> {saveMutation.isPending ? 'Saving…' : 'Save Changes'}
             </button>
           </div>
         </div>
