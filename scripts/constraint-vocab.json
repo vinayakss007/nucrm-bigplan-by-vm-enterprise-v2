@@ -120,18 +120,16 @@
         "outlook",
         "slack",
         "webhook",
-        "sms",
         "mailgun",
         "openai",
         "sendgrid"
       ],
-      "legacy": ["zoom"],
+      "legacy": ["zoom", "sms"],
       "writers": {
         "google": ["lib/calendar-sync/google.ts"],
         "outlook": ["lib/calendar-sync/outlook.ts"],
         "slack": ["lib/integrations/providers/slack.ts"],
         "webhook": ["app/api/tenant/webhooks/route.ts"],
-        "sms": ["lib/automation/engine.ts"],
         "mailgun": ["lib/integrations/providers/mailgun.ts"],
         "openai": ["lib/integrations/providers/openai.ts"],
         "sendgrid": ["lib/integrations/providers/sendgrid.ts"]
