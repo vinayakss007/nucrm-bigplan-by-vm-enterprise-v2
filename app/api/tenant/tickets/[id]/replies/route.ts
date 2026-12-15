@@ -14,6 +14,8 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { interpolateTemplate } from '@/lib/sms';
+import { sendEmail } from '@/lib/email/service';
+import { escapeHtml } from '@/lib/email/escape-html';
 
 export const POST = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -91,7 +93,29 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
       }
     });
 
-    return NextResponse.json({ success: true }, { status: 201 });
+    // Deliver the reply to the customer AFTER the reply is safely stored.
+    // sendEmail never throws: it resolves { success, error }, so a provider
+    // rejection is reported instead of being mistaken for a delivery.
+    let emailSent = false;
+    let emailError: string | undefined;
+    if (!body.is_internal) {
+      if (!ticket.contactEmail) {
+        emailError = 'the ticket has no linked contact email';
+      } else {
+        const result = await sendEmail({
+          to: ticket.contactEmail,
+          subject: `Re: ${ticket.subject ?? 'your support ticket'}`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px">${escapeHtml(renderedBody).replace(/\n/g, '<br>')}</div>`,
+        });
+        if (result.success) emailSent = true;
+        else emailError = result.error ?? 'the email provider rejected the message';
+      }
+    }
+
+    return NextResponse.json(
+      { success: true, email_sent: emailSent, ...(emailError ? { email_error: emailError } : {}) },
+      { status: 201 },
+    );
  
  
   } catch (err) {

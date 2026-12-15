@@ -97,13 +97,21 @@ export default function TicketDetailPage() {
 
   const replyMutation = useMutation({
     mutationFn: async (body: string) => {
-      await fetchJsonOrThrow(`/api/tenant/tickets/${ticketId}/replies`, {
+      return fetchJsonOrThrow<{ email_sent?: boolean; email_error?: string }>(`/api/tenant/tickets/${ticketId}/replies`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body }),
       });
     },
-    onSuccess: () => { toast.success('Reply sent'); setReplyText(''); invalidate(); },
+    onSuccess: (res) => {
+      if (res?.email_sent) {
+        toast.success('Reply sent to the customer');
+      } else {
+        // The reply IS saved; only the outbound mail is not. Do not say "sent".
+        toast(`Reply saved, but no email was sent${res?.email_error ? `: ${res.email_error}` : ''}`);
+      }
+      setReplyText(''); invalidate();
+    },
     onError: (e: Error) => toast.error(e.message || 'Failed to send'),
   });
 

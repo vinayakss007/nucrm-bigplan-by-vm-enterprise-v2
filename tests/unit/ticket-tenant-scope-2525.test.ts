@@ -330,6 +330,42 @@ describe("#2525 — the reply handler is scoped where it reads and where it writ
     expect(res.status).toBe(404);
     expect(harness.state.inserts).toHaveLength(0);
   });
+
+  it("emails the customer the stored reply", async () => {
+    const POST = await repliesPost();
+    const res = await POST(
+      request(
+        `http://localhost/api/tenant/tickets/${TICKET_ID}/replies`,
+        "POST",
+        { body: "We are on it." },
+      ),
+      params,
+    );
+    expect(res.status).toBe(201);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail.mock.calls[0]![0]).toMatchObject({
+      to: CONTACT_EMAIL,
+      subject: expect.stringContaining("Re:"),
+    });
+    const json = await res.json() as { email_sent?: boolean };
+    expect(json.email_sent).toBe(true);
+  });
+
+  it("does not email an internal reply", async () => {
+    const POST = await repliesPost();
+    const res = await POST(
+      request(
+        `http://localhost/api/tenant/tickets/${TICKET_ID}/replies`,
+        "POST",
+        { body: "Internal note for the team.", is_internal: true },
+      ),
+      params,
+    );
+    expect(res.status).toBe(201);
+    expect(sendEmail).not.toHaveBeenCalled();
+    const json = await res.json() as { email_sent?: boolean };
+    expect(json.email_sent).toBe(false);
+  });
 });
 
 describe("#2525 — the resolve path stops when the scoped UPDATE matches no row", () => {
