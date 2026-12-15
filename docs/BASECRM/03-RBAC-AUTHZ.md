@@ -260,8 +260,8 @@ helpers from `@/lib/db/rls` (`:20`), which is the point of that façade.
 ## 2. Role permissions — `can()`
 
 - Stored as `roles.permissions` jsonb default `{}` (`core.ts:174`), loaded in
-  `requireAuth` (`middleware.ts:200`), surfaced as
-  `AuthContext.permissions: Record<string,boolean>` (`:29`).
+  `requireAuth` (`middleware.ts:201`), surfaced as
+  `AuthContext.permissions: Record<string,boolean>` (`:30`).
   This bullet said `:341` until 2026-10-25 @ `5760c2538`, and `:341` is not a
   `requireAuth` coordinate at all — it is the `COALESCE(roles.permissions, …)`
   select line inside its query, which `01-ARCHITECTURE.md:51` correctly cites for
@@ -269,9 +269,9 @@ helpers from `@/lib/db/rls` (`:20`), which is the point of that façade.
   the two files disagreed about the same symbol; the drift went unnoticed
   because `:341` is inside a 500-line file, where a wrong number still points
   at something plausible.
-- **`can(ctx, perm)`** (`lib/auth/middleware.ts:416-435`): super-admin/admin
+- **`can(ctx, perm)`** (`lib/auth/middleware.ts:424-443`): super-admin/admin
   bypass, else `permissions['all'] === true || permissions[perm] === true`.
-  `requirePerm()` returns 403 (`:437-442`).
+  `requirePerm()` returns 403 (`:429-434`).
 - **Capability strings** look like `deals.create`, `deals.edit`, `deals.view`,
   `deals.view_all`, `deals.export`, `deals.import`, `leads.*`, `contacts.*`.
   `*.view_all` is the cross-owner flag.
@@ -391,10 +391,10 @@ response key back to its owning column:
 CSRF (`lib/auth/csrf.ts`):
 
 - Double-submit token, constant-time compare, `validateCsrfToken` (`:92-115`).
-- `needsCsrfValidation` exemptions (`:136-166`): safe methods, api_key callers,
+- `needsCsrfValidation` exemptions (`:137-167`): safe methods, api_key callers,
   webhooks/cron/forms/setup, and **pre-auth login/signup**.
-- `requireCsrf()` → 403 (`middleware.ts:462-500`); there is no central backstop in
-  `requireAuth` — #2580 deleted the dead `CSRF_ENFORCE_CENTRAL` branch (`:204-211`).
+- `requireCsrf()` → 403 (`middleware.ts:470-492`); there is no central backstop in
+  `requireAuth` — #2580 deleted the dead `CSRF_ENFORCE_CENTRAL` branch (`:205-212`).
 - **Rebuild/client note**: any state-changing call a harness or SPA makes with
   cookie credentials must send the CSRF header + the `nucrm_csrf_token` cookie
   (the acceptance Client does exactly this: cookie jar + `withCsrf`).
