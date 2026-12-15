@@ -335,7 +335,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
         </Link>
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); togglePin(href); }}
-          aria-label={isPinned ? `Unpin ${label}` : `Pin ${label}`}
+          aria-label={isPinned ? `Remove ${label} from favorites` : `Add ${label} to favorites`}
           className={cn(
             'absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center rounded transition-opacity',
             isPinned
@@ -389,11 +389,11 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
 
       {/* Scrollable nav */}
       <nav aria-label="Main navigation" className="flex-1 px-2 py-2 overflow-y-auto scrollbar-thin space-y-0.5">
-        {/* Pinned shortcuts */}
+        {/* Favorites (pinned shortcuts) */}
         {pinnedItems.length > 0 && (
           <div className="mb-2">
             <h2 className="px-2.5 py-1 text-xs font-bold text-amber-600/80 dark:text-amber-400/80 uppercase tracking-wider flex items-center gap-1.5">
-              <Star className="w-3 h-3 fill-current" /> Pinned
+              <Star className="w-3 h-3 fill-current" /> Favorites
             </h2>
             {pinnedItems.map(navItem)}
             <div className="h-px bg-border my-2" />

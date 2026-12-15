@@ -70,6 +70,13 @@ describe('navigation registry reachability (#4618)', () => {
     }
   });
 
+  it('opens only Work by default so the sidebar stays short (#4709)', () => {
+    const open = NAV_SECTIONS.filter((s) => s.defaultOpen).map((s) => s.id);
+    expect(open).toEqual(['work']);
+    // Everything else is one click away under its counted section header.
+    expect(NAV_SECTIONS.reduce((n, s) => n + (s.defaultOpen ? s.items.length : 0), 0)).toBeLessThanOrEqual(20);
+  });
+
   it('the command palette derives from the sidebar registry, plus only header extras', () => {
     const sidebar = new Set(NAV_SECTIONS.flatMap((s) => s.items.map((i) => i.href)));
     const paletteExtras = new Set([
