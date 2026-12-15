@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { runParallelReads } from '@/lib/db/request-connection';
 import { logError } from '@/lib/errors-server';
 import { GET as widgetActivity } from '../widgets/activity/route';
 import { GET as widgetContactsRecent } from '../widgets/contacts/recent/route';
@@ -68,10 +69,17 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   }
 
   const results: Record<string, { status: number; body: unknown }> = {};
-  const queue = [...paths];
+  const failures: Array<{ path: string; error: unknown }> = [];
 
-  const workers = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
-    for (let path = queue.shift(); path !== undefined; path = queue.shift()) {
+  // #4055: each widget handler below re-runs its own auth check and reads, and
+  // they all used to queue on this request's ONE pinned connection, one round
+  // trip at a time (~13 widgets × auth + read statements). runParallelReads
+  // gives the batch a few short-lived clients carrying the same tenant
+  // identity, so the handlers run concurrently instead of serializing. The
+  // tasks stay read-only: the widget GETs issue no writes, and a failed
+  // widget's logError insert is deferred below rather than run on a worker.
+  await runParallelReads(
+    paths.map(path => async () => {
       try {
         const subRequest = new NextRequest(new URL(path, request.url), {
           method: 'GET',
@@ -88,12 +96,17 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         }
         results[path] = { status: res.status, body };
       } catch (err) {
-        logError({ error: err, context: `dashboard/batch ${path}` });
+        failures.push({ path, error: err });
         results[path] = { status: 500, body: { error: 'widget fetch failed' } };
       }
-    }
-  });
-  await Promise.all(workers);
+    }),
+    { concurrency: CONCURRENCY },
+  );
+
+  // logError writes to error_logs, so it runs after the read-only fan-out.
+  for (const { path, error } of failures) {
+    logError({ error, context: `dashboard/batch ${path}` });
+  }
 
   return NextResponse.json({
     data: { results },

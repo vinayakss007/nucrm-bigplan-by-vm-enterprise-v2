@@ -11,6 +11,7 @@ import { eq, and, isNull, inArray, notInArray, sql, desc, asc } from 'drizzle-or
 import { resolveDealStageIds } from '@/lib/deals/won-stage-ids';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { ownerScope, ownerScopeSql } from '@/lib/api/owner-scope';
+import { runParallelReads } from '@/lib/db/request-connection';
 import { logError, tenantMeta } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -53,12 +54,17 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const stageIds = await resolveDealStageIds(db, tid);
     const terminalStageIds = stageIds.terminal;
 
-    // Single optimized query: all stats in 2 round-trips (#3120 adds the
-    // stage-vocabulary read ahead of them, so 3 in total)
-    // Query 1: all counts + deals by stage (combined)
-    const [combinedStats, dealsByStage] = await Promise.all([
+    // #4055: these six reads are independent of one another, but they used to
+    // run as two sequential Promise.all waves (2 then 4) on the request's ONE
+    // pinned connection, so node-postgres executed them one round trip at a
+    // time. runParallelReads spreads them over a few short-lived clients that
+    // carry the same tenant identity; the pin above stays for the request's
+    // writes and for the stage-vocabulary read everything below depends on.
+    const [
+      combinedStats, dealsByStage, recentActivities, recentContacts, upcomingDeals, pendingTasksList,
+    ] = await runParallelReads([
       // Combined counts in a single query with subqueries
-      db.execute(sql`
+      () => db.execute(sql`
         SELECT
           (SELECT COUNT(*)::int FROM ${contacts} WHERE tenant_id = ${tid} AND deleted_at IS NULL AND ${liveContact}${mineContact}) AS contact_count,
           (SELECT COUNT(*)::int FROM ${companies} WHERE tenant_id = ${tid} AND deleted_at IS NULL) AS company_count,
@@ -90,7 +96,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       `),
 
       // Deals by stage in a single query
-      db.select({
+      () => db.select({
         stageName: dealStages.name,
         stageOrder: dealStages.order,
         count: sql<number>`COUNT(*)::int`,
@@ -108,13 +114,9 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       ))
       .groupBy(dealStages.id, dealStages.name, dealStages.order)
       .orderBy(asc(dealStages.order)),
-    ]);
 
-    const counts = combinedStats.rows?.[0] || {};
-
-    // Query 2: Recent data (parallel — 4 lightweight queries)
-    const [recentActivities, recentContacts, upcomingDeals, pendingTasksList] = await Promise.all([
-      db.select({
+      // Query 2: Recent data (parallel — 4 lightweight queries)
+      () => db.select({
         id: activities.id, description: activities.description,
         eventType: activities.eventType, createdAt: activities.createdAt,
       })
@@ -123,7 +125,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .orderBy(desc(activities.createdAt))
       .limit(8),
 
-      db.select({
+      () => db.select({
         id: contacts.id, firstName: contacts.firstName,
         lastName: contacts.lastName, email: contacts.email, status: contacts.leadStatus,
       })
@@ -137,7 +139,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .orderBy(desc(contacts.createdAt))
       .limit(5),
 
-      db.select({
+      () => db.select({
         id: deals.id, title: deals.title, amount: deals.amount,
         closeDate: deals.closeDate, stageName: dealStages.name,
       })
@@ -160,7 +162,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .orderBy(asc(deals.closeDate))
         .limit(5),
 
-      db.select({
+      () => db.select({
         id: tasks.id, title: tasks.title, dueDate: tasks.dueDate, priority: tasks.priority,
       })
       .from(tasks)
@@ -172,7 +174,9 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       ))
       .orderBy(asc(tasks.dueDate))
       .limit(5),
-    ]);
+    ], { concurrency: 4 });
+
+    const counts = combinedStats.rows?.[0] || {};
 
     const data = {
       contactCount: Number(counts['contact_count'] ?? 0),
