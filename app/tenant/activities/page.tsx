@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import { Button } from '@/components/ui/button';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { formatDateTimeShort } from '@/lib/utils';
 
@@ -54,8 +54,34 @@ function createdAtLabel(a: ActivityItem): string {
   return raw ? formatDateTimeShort(raw) : '—';
 }
 
+function entityOf(a: ActivityItem): string | null {
+  return pick(a, 'entityType', 'entity_type');
+}
+
+function actorOf(a: ActivityItem): string | null {
+  return pick(a, 'userName', 'user_name');
+}
+
+/** YYYY-MM-DD for day grouping; 'unknown' when the row has no usable date. */
+function dayKey(a: ActivityItem): string {
+  const raw = pick(a, 'createdAt', 'created_at');
+  if (!raw) return 'unknown';
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? 'unknown' : date.toISOString().slice(0, 10);
+}
+
+function dayLabel(key: string): string {
+  if (key === 'unknown') return 'Unknown date';
+  // Explicit locale + UTC so the header is identical on the server and client.
+  return new Date(`${key}T12:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'long', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  });
+}
+
 export default function ActivitiesPage() {
   const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState('');
+  const [entityFilter, setEntityFilter] = useState<string | null>(null);
   const limit = 50;
 
   // #1328: TanStack Query — offset is part of the queryKey, so paging back and
@@ -87,6 +113,27 @@ export default function ActivitiesPage() {
   const reason = error?.message || 'no response from the server';
 
   const loading = isLoading;
+
+  const entityTypes = [...new Set(activities.map(entityOf).filter((e): e is string => Boolean(e)))].sort();
+  const needle = search.trim().toLowerCase();
+  const filtered = activities.filter((a) => {
+    if (entityFilter && entityOf(a) !== entityFilter) return false;
+    if (!needle) return true;
+    return [actionLabel(a), a.description ?? '', actorOf(a) ?? ''].join(' ').toLowerCase().includes(needle);
+  });
+
+  // Keep the API's newest-first order while grouping by day.
+  const groups: { key: string; items: ActivityItem[] }[] = [];
+  for (const item of filtered) {
+    const key = dayKey(item);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.items.push(item);
+    else groups.push({ key, items: [item] });
+  }
+
+  const chipClass = (active: boolean) => `px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
+    active ? 'bg-violet-600 text-white border-violet-600' : 'border-border text-muted-foreground hover:bg-accent'
+  }`;
 
   const actionColor = (action: string) => {
     if (action.includes('create')) return 'bg-green-500';
@@ -130,27 +177,73 @@ export default function ActivitiesPage() {
           description="Actions across your workspace — created deals, updated contacts, sent emails — will appear here as your team works."
         />
       ) : (
-        <div className="space-y-1">
-          {activities.map(a => {
-            const entity = pick(a, 'entityType', 'entity_type');
-            const actor = pick(a, 'userName', 'user_name');
-            return (
-            <div key={a.id} className="flex items-start gap-3 p-3 hover:bg-muted/50 rounded-lg transition-colors">
-              <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${actionColor(actionLabel(a))}`} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-sm">{actionLabel(a)}</span>
-                  {entity && <span className="text-xs px-1.5 py-0.5 bg-muted rounded">{entity}</span>}
-                </div>
-                {a.description && <p className="text-sm text-muted-foreground mt-0.5 truncate">{a.description}</p>}
-                <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                  {actor && <span>{actor}</span>}
-                  <span>{createdAtLabel(a)}</span>
-                </div>
-              </div>
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <label className="relative flex-1">
+              <span className="sr-only">Search activity</span>
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search activity…"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-background text-sm"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by record type">
+              <button type="button" aria-pressed={entityFilter === null} onClick={() => setEntityFilter(null)} className={chipClass(entityFilter === null)}>
+                All
+              </button>
+              {entityTypes.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  aria-pressed={entityFilter === type}
+                  onClick={() => setEntityFilter(entityFilter === type ? null : type)}
+                  className={chipClass(entityFilter === type)}
+                >
+                  {type}
+                </button>
+              ))}
             </div>
-            );
-          })}
+          </div>
+
+          {filtered.length === 0 ? (
+            <p className="text-sm text-muted-foreground p-4 text-center">
+              No activity matches these filters on this page.
+            </p>
+          ) : (
+            <div className="space-y-5">
+              {groups.map((group) => (
+                <section key={group.key} aria-label={dayLabel(group.key)}>
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                    {dayLabel(group.key)}
+                  </h2>
+                  <div className="space-y-1">
+                    {group.items.map((a) => {
+                      const entity = entityOf(a);
+                      const actor = actorOf(a);
+                      return (
+                        <div key={a.id} className="flex items-start gap-3 p-3 hover:bg-muted/50 rounded-lg transition-colors">
+                          <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${actionColor(actionLabel(a))}`} />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-sm">{actionLabel(a)}</span>
+                              {entity && <span className="text-xs px-1.5 py-0.5 bg-muted rounded">{entity}</span>}
+                            </div>
+                            {a.description && <p className="text-sm text-muted-foreground mt-0.5 truncate">{a.description}</p>}
+                            <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
+                              {actor && <span>{actor}</span>}
+                              <span>{createdAtLabel(a)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
