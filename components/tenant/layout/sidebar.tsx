@@ -19,6 +19,7 @@ import { useModules } from '@/lib/modules/client-gate';
 import type { TenantInfo, ProfileInfo } from './types';
 import { NAV_SECTIONS, SETTINGS_QUICK, type NavItem } from './sidebar-nav';
 import { navLockReason, NAV_LOCK_TEXT, type NavLockReason } from '@/lib/navigation/lock';
+import { useNextActionsCount } from '@/hooks/use-next-actions-count';
 
 /** A nav entry plus why it cannot be used, if it cannot (#4619). */
 type SidebarItem = NavItem & { locked?: NavLockReason };
@@ -64,19 +65,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
   // empty and then reflow after it has already loaded.
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({ ...DEFAULT_OPEN_SECTIONS }));
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // Sidebar count for Next Actions (#4708): refreshed once a minute. The page
-  // owns the failure state; the badge simply stays hidden when the read fails.
-  const [nextCount, setNextCount] = useState<number | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      const res = await fetchJsonSafe<{ data?: { total?: number } }>('/api/tenant/next-actions', { credentials: 'include' });
-      if (alive && res.status === 'ok') setNextCount(res.data?.data?.total ?? 0);
-    };
-    void load();
-    const timer = setInterval(() => { void load(); }, 60_000);
-    return () => { alive = false; clearInterval(timer); };
-  }, []);
+  const nextCount = useNextActionsCount();
   const initialHidden = (() => {
     try {
       const prefs = _profile?.metadata?.prefs ?? profile.metadata?.prefs;
@@ -340,14 +329,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
               : 'text-foreground hover:bg-accent hover:shadow-sm hover:shadow-violet-500/10')}>
           <Icon className={cn('w-5 h-5 shrink-0', active && 'text-violet-600 dark:text-violet-400')} />
           <span className="flex-1 truncate">{t(LABEL_KEYS[label] ?? label)}</span>
-          {href === '/tenant/next' && nextCount ? (
-            <span
-              aria-label={`${nextCount} pending actions`}
-              className="min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center"
-            >
-              {nextCount > 99 ? '99+' : nextCount}
-            </span>
-          ) : null}
+          {href === '/tenant/next' && nextCount ? <span aria-label={`${nextCount} pending actions`} className="min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{nextCount > 99 ? '99+' : nextCount}</span> : null}
           {shortcut && !isPinned && (
             <span className="text-xs font-bold text-foreground/60 group-hover:text-foreground/80 transition-colors">
               {shortcut}
