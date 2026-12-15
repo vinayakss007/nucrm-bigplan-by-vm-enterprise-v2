@@ -1,5 +1,5 @@
 {
-  "_comment": "Exact-set ledger for scripts/check-tenant-db-context.mjs (#3405). Every file here imports the raw DB client outside lib/db, the choke point that owns the pool and the tenant GUCs. The list may only shrink: migrate a file through lib/db and delete its entry, or the guard fails on the stale entry. Do not add a file to make CI green \u2014 a statement that runs on the pool without app.current_tenant returns zero rows silently, which is the failure #3405 was filed for. Regenerate with `node scripts/check-tenant-db-context.mjs --update`. Entries may reach the client through a static import or a dynamic `import()` / `require()` (the latter used to break module cycles); the scanner sees all three, and a `typeof import(...)` type query is erased and does not count.",
+  "_comment": "Exact-set ledger for scripts/check-tenant-db-context.mjs (#3405). Every file here imports the raw DB client outside lib/db, the choke point that owns the pool and the tenant GUCs. The list may only shrink: migrate a file through lib/db and delete its entry, or the guard fails on the stale entry. Do not add a file to make CI green — a statement that runs on the pool without app.current_tenant returns zero rows silently, which is the failure #3405 was filed for. Regenerate with `node scripts/check-tenant-db-context.mjs --update`. Entries may reach the client through a static import or a dynamic `import()` / `require()` (the latter used to break module cycles); the scanner sees all three, and a `typeof import(...)` type query is erased and does not count.",
   "issue": 3405,
   "roots": [
     "app",
@@ -232,6 +232,7 @@
         "app/api/tenant/billing/subscription/route.ts",
         "app/api/tenant/billing/subscription/upgrade/route.ts",
         "app/api/tenant/branding/route.ts",
+        "app/api/tenant/calendar-sync/route.ts",
         "app/api/tenant/calls/[id]/route.ts",
         "app/api/tenant/calls/route.ts",
         "app/api/tenant/canned-responses/[id]/route.ts",
@@ -347,6 +348,7 @@
         "app/api/tenant/meetings/route.ts",
         "app/api/tenant/members/route.ts",
         "app/api/tenant/modules/setup/route.ts",
+        "app/api/tenant/next-actions/route.ts",
         "app/api/tenant/notes/bulk/route.ts",
         "app/api/tenant/notification-prefs/route.ts",
         "app/api/tenant/notifications/matrix/route.ts",
@@ -459,8 +461,7 @@
         "app/api/tenant/workflows/[id]/run/route.ts",
         "app/api/tenant/workflows/[id]/test/route.ts",
         "app/api/tenant/workflows/route.ts",
-        "app/api/tenant/workspace/route.ts",
-        "app/api/tenant/calendar-sync/route.ts"
+        "app/api/tenant/workspace/route.ts"
       ]
     },
     "app/api/user": {

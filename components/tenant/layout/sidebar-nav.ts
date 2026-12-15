@@ -9,7 +9,7 @@ import {
   UserCheck, Trash2, Zap, Book,
   LifeBuoy, FileText, ShoppingCart, FileSignature, RefreshCw, Library,
   Database, Upload, Workflow, Mail, MessageSquare, MessageCircle,
-  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug, Phone,
+  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug, Phone, Inbox,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -41,6 +41,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'work', label: 'Work', defaultOpen: true,
     items: [
       { href:'/tenant/dashboard', label:'Dashboard',  icon:LayoutDashboard, shortcut:'⌘1', exact:true, keywords:'home overview' },
+      { href:'/tenant/next',      label:'Next Actions', icon:Inbox,         keywords:'needs me now queue overdue follow-ups tasks replies approvals sla' },
       { href:'/tenant/leads',     label:'Leads',      icon:UserCheck,       shortcut:'⌘2', keywords:'prospects pipeline' },
       { href:'/tenant/contacts',  label:'Contacts',   icon:Users,           shortcut:'⌘3', keywords:'people customers' },
       { href:'/tenant/companies', label:'Companies',  icon:Building2,       shortcut:'⌘4', keywords:'accounts orgs' },
