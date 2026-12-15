@@ -504,6 +504,61 @@ describe('graph traversal', () => {
   });
 });
 
+describe('builder-shaped nodes (type: workflowNode, kind in data.nodeType)', () => {
+  // The visual builder saves ReactFlow nodes: `type: 'workflowNode'` and the
+  // kind in `data.nodeType`, with the editable fields under `data.config`.
+  // Before the fix the executor switched on `node.type`, so a workflow built
+  // in the UI failed with "No trigger node found" and never ran an action.
+  const builderNode = (id: string, nodeType: string, config: Record<string, unknown> = {}) => ({
+    id,
+    type: 'workflowNode',
+    data: { label: nodeType, nodeType, config },
+  });
+
+  it('finds the trigger and runs a builder-shaped action with its config', async () => {
+    queueWorkflow(
+      [
+        builderNode('trg', 'trigger'),
+        builderNode('a', 'action_send_email', { to: 'ui@x.com', subject: 'Hi {{first_name}}', body: '<p>Hello</p>' }),
+      ],
+      [edge('trg', 'a')],
+    );
+
+    await run({ inputData: { first_name: 'Uma' } });
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'ui@x.com',
+      subject: 'Hi Uma',
+      html: '<p>Hello</p>',
+    }));
+  });
+
+  it('treats a builder workflow with only a trigger as completed, not failed', async () => {
+    queueWorkflow([builderNode('trg', 'trigger')], []);
+
+    await run();
+
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+    expect(harness.updates.find((u) => u.set.status === 'failed')).toBeUndefined();
+  });
+
+  it('honours a builder condition node and stops the branch when unmet', async () => {
+    queueWorkflow(
+      [
+        builderNode('trg', 'trigger'),
+        builderNode('c', 'condition', { field: 'amount', operator: 'greater_than', value: '100' }),
+        builderNode('a', 'action_send_notification', { user_id: 'u-1', title: 'big' }),
+      ],
+      [edge('trg', 'c'), edge('c', 'a')],
+    );
+
+    await run({ inputData: { amount: 5 } });
+
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+});
+
 describe('tenant scoping of hydrated context', () => {
   it('loads contact + deal scoped to the tenant and exposes them to actions', async () => {
     // select #1 = workflow, #2 = contact, #3 = deal
