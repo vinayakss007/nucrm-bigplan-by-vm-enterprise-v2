@@ -319,12 +319,12 @@ export default function AIActivityPage() {
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page <= 1}
+                disabled={page <= 1} aria-label="Previous page"
                 className="p-1 rounded hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed"
               ><ChevronLeft className="w-4 h-4" /></button>
               <button
                 onClick={() => setPage(p => p + 1)}
-                disabled={page >= data.pagination.pageCount}
+                disabled={page >= data.pagination.pageCount} aria-label="Next page"
                 className="p-1 rounded hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed"
               ><ChevronRight className="w-4 h-4" /></button>
             </div>
