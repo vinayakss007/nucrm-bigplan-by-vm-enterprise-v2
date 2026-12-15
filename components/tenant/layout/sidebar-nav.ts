@@ -99,6 +99,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href:'/tenant/sequences',    label:'Sequences',    icon:Mail,     keywords:'cadence drip email', module:'automation-pro' },
       { href:'/tenant/automation',   label:'Workflows',    icon:Workflow, keywords:'automation rules triggers', module:'automation-pro' },
+      { href:'/tenant/automation/runs', label:'Run History', icon:Activity, keywords:'runs executions logs failures history' },
       { href:'/tenant/forms',        label:'Forms',        icon:FileBarChart, keywords:'capture lead forms', module:'forms-builder' },
       { href:'/tenant/email-templates', label:'Email Templates', icon:Mail, keywords:'snippets templates', module:'email-sync' },
     ],
