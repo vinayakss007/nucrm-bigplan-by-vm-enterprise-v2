@@ -203,13 +203,8 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
 
     case 'ai_draft': {
       const userId = config.user_id || str(enrichedData, 'assigned_to') || payload.userId;
-      // No prompt is a tenant misconfiguration (the action can never do its
-      // job); no attributable user is data-dependent, like send_email's
-      // no-recipient skip (#3131) — success.
-      if (!config.prompt) {
-        actionFailures.push('ai_draft: no prompt configured');
-        break;
-      }
+      // No prompt = misconfiguration (fail); no user = data-dependent skip (#3131).
+      if (!config.prompt) { actionFailures.push('ai_draft: no prompt configured'); break; }
       if (!userId) break;
       actionFailures.push(...await runAiDraft({
         prompt: interpolate(String(config.prompt), enrichedData).slice(0, 2000),
@@ -221,12 +216,8 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     case 'update_field': {
       const { resource, id_field, field, value } = config;
       const resourceId = str(enrichedData, id_field || 'id');
-      // Missing resource/field is tenant misconfiguration; a missing target
-      // id is data-dependent (skip-success, #3131 doctrine).
-      if (!resource || !field) {
-        actionFailures.push('update_field: no resource/field configured');
-        return;
-      }
+      // Missing resource/field = misconfiguration (fail); missing target id = data skip (#3131).
+      if (!resource || !field) { actionFailures.push('update_field: no resource/field configured'); return; }
       if (!resourceId) return;
 
       const allowed: Record<string, string[]> = {
@@ -234,10 +225,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
         deals:    ['stage','probability','assignedTo'],
         tasks:    ['priority','assignedTo'],
       };
-      if (!allowed[resource]?.includes(field)) {
-        actionFailures.push(`update_field: field "${field}" is not updatable on ${resource}`);
-        return;
-      }
+      if (!allowed[resource]?.includes(field)) { actionFailures.push(`update_field: field "${field}" is not updatable on ${resource}`); return; }
 
       if (resource === 'contacts') {
         await dbOrTx.update(contacts).set({ [field]: value, updatedAt: new Date() })
@@ -402,10 +390,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     case 'fire_webhook': {
-      if (!config.url) {
-        actionFailures.push('fire_webhook: no url configured');
-        return;
-      }
+      if (!config.url) { actionFailures.push('fire_webhook: no url configured'); return; }
 
       try {
         const res = await safeFetch(config.url, {
@@ -446,10 +431,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       const companyId = str(enrichedData, 'company_id') ?? null;
       const pipelineId = config.pipeline_id || null;
       const stageId = config.stage_id || null;
-      if (!stageId) {
-        actionFailures.push('create_deal: no pipeline stage configured');
-        return;
-      }
+      if (!stageId) { actionFailures.push('create_deal: no pipeline stage configured'); return; }
       await dbOrTx.insert(deals).values({
         tenantId: payload.tenantId,
         title: interpolate(config.title || 'New Deal', enrichedData),
@@ -493,12 +475,9 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       const to = config.to || str(enrichedData, 'phone');
       // No recipient on the payload is data-dependent (skip-success, #3131).
       if (!to) return;
-      // Delegate to the canonical SMS service (lib/sms sendSMS: env Twilio
-      // config, smsMessages ledger, honest {success,error} result). The
-      // previous bespoke call hit a nonexistent Twilio URL
-      // (Accounts.json/Messages.json) with single-key basic auth, ignored
-      // non-2xx responses, and recorded success for unconfigured tenants —
-      // no automation SMS ever reached Twilio, and the ledger never saw it.
+      // Delegate to canonical lib/sms sendSMS (env Twilio config + smsMessages
+      // ledger). The previous bespoke call hit a nonexistent Twilio URL with
+      // single-key auth, ignored non-2xx, and fake-succeeded when unconfigured.
       try {
         const sent = await sendSMS({
           tenantId: payload.tenantId,
@@ -517,9 +496,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     default:
-      // Legacy stored types (add_tag, wait, update_contact) and typos land
-      // here. Recording success would claim work that never happened — the
-      // run row must say so (workflow executor already fails these, #3139).
+      // Legacy/unknown types: fail honestly instead of fake success (executor parity, #3139).
       actionFailures.push(`Unknown action type: ${type} (legacy/unimplemented actions are not executed)`);
   }
 }
