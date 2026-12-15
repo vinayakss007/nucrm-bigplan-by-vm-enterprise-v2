@@ -92,7 +92,7 @@ export const GROUPS: SettingsGroup[] = [
   {
     id: 'ws-records', label: 'Records & Pipeline', scope: 'workspace',
     items: [
-      { href: '/tenant/settings/pipelines',       label: 'Pipelines',        icon: Workflow,    desc: 'Stages, probability',           adminOnly: true, keywords: 'pipeline stage' },
+      { href: '/tenant/settings/pipelines',       label: 'Pipeline Settings', icon: Workflow,   desc: 'Stages, probability',           adminOnly: true, keywords: 'pipeline stage' },
       { href: '/tenant/settings/custom-fields',   label: 'Custom Fields',    icon: ListChecks,  desc: 'Per-entity custom data',        adminOnly: true, keywords: 'fields custom' },
       { href: '/tenant/settings/picklists',       label: 'Picklists',        icon: ListChecks,  desc: 'Sources, reasons, types',       adminOnly: true, badge: 'new', keywords: 'lead source loss won activity types' },
       { href: '/tenant/settings/tags-manager',    label: 'Tags Manager',     icon: Tag,         desc: 'Rename / merge / delete tags',  adminOnly: true, badge: 'new', keywords: 'tags labels merge rename' },
@@ -167,7 +167,7 @@ export const GROUPS: SettingsGroup[] = [
   {
     id: 'admin-integrations', label: 'Integrations & Developer', scope: 'admin',
     items: [
-      { href: '/tenant/settings/integrations',    label: 'Integrations',     icon: Plug,        desc: 'Connected apps & channels',     keywords: 'integrations apps connectors channels telegram whatsapp slack' },
+      { href: '/tenant/settings/integrations',    label: 'Connections',      icon: Plug,        desc: 'Connected apps & channels',     keywords: 'integrations apps connectors channels telegram whatsapp slack' },
       { href: '/tenant/settings/webhooks',        label: 'Webhooks',         icon: Webhook,     desc: 'Outbound events',               adminOnly: true, keywords: 'webhooks events callbacks' },
       { href: '/tenant/settings/oauth-clients',   label: 'OAuth Clients',    icon: Globe,       desc: 'Inbound API integrations',      adminOnly: true, keywords: 'oauth client id secret redirect uri authorize token confidential' },
     ],

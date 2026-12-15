@@ -16,6 +16,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { NAV_SECTIONS, SETTINGS_QUICK } from '@/components/tenant/layout/sidebar-nav';
+import { GROUPS } from '@/components/tenant/settings/settings-config';
 import { NAVIGATION_ITEMS } from '@/components/shared/command-palette';
 
 const ROOT = process.cwd();
@@ -75,6 +76,26 @@ describe('navigation registry reachability (#4618)', () => {
     expect(open).toEqual(['work']);
     // Everything else is one click away under its counted section header.
     expect(NAV_SECTIONS.reduce((n, s) => n + (s.defaultOpen ? s.items.length : 0), 0)).toBeLessThanOrEqual(20);
+  });
+
+  // #4707: one home per concept. A label may not name two different
+  // destinations across the sidebar and the settings rail.
+  it('no label names two different destinations', () => {
+    const entries = [
+      ...NAV_SECTIONS.flatMap((s) => s.items.map((i) => ({ label: i.label, href: i.href }))),
+      ...SETTINGS_QUICK.map((i) => ({ label: i.label, href: i.href })),
+      ...GROUPS.flatMap((g) => g.items.map((i) => ({ label: i.label, href: i.href }))),
+    ];
+    const byLabel = new Map<string, Set<string>>();
+    for (const { label, href } of entries) {
+      const hrefs = byLabel.get(label) ?? new Set<string>();
+      hrefs.add(href);
+      byLabel.set(label, hrefs);
+    }
+    const collisions = [...byLabel]
+      .filter(([, hrefs]) => hrefs.size > 1)
+      .map(([label, hrefs]) => `${label}: ${[...hrefs].join(' | ')}`);
+    expect(collisions).toEqual([]);
   });
 
   it('the command palette derives from the sidebar registry, plus only header extras', () => {
