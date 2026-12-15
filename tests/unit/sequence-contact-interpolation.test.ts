@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { describe, it, expect } from 'vitest';
-import { interpolateContactFields } from '@/lib/cron/sequence-steps';
+import { interpolateContactFields, buildSequenceEmailPayload } from '@/lib/cron/sequence-steps';
 
 const contact = {
   email: 'ada@example.com',
@@ -36,5 +36,25 @@ describe('sequence contact interpolation', () => {
 
   it('returns the template untouched when there is no contact', () => {
     expect(interpolateContactFields('Hi {{first_name}}', null)).toBe('Hi {{first_name}}');
+  });
+
+  it('uses the named template when the step has no body of its own', () => {
+    // buildSequenceEmailPayload signs the unsubscribe link.
+    process.env.UNSUBSCRIBE_SECRET = process.env.UNSUBSCRIBE_SECRET || 'test-secret';
+    const enrollment = {
+      id: 'e1', tenantId: 't1', sequenceId: 's1', contactId: 'c1', currentStep: 1,
+      nextStepAt: new Date(), status: 'active', contact,
+    };
+    const step = {
+      id: 'st1', sequenceId: 's1', stepNumber: 1, stepType: 'email',
+      subject: null, body: null, content: null, templateId: 'tpl1',
+    };
+    const message = buildSequenceEmailPayload(enrollment, step, {
+      subject: 'Hello {{first_name}}',
+      bodyHtml: '<p>Welcome {{first_name}}</p>',
+      bodyText: 'Welcome {{first_name}}',
+    });
+    expect(message.subject).toBe('Hello Ada');
+    expect(message.bodyText).toContain('Welcome Ada');
   });
 });

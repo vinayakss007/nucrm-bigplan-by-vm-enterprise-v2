@@ -40,7 +40,7 @@ export type DueEnrollment = {
  */
 export type SequenceStepRow = Pick<
   typeof sequenceSteps.$inferSelect,
-  'id' | 'sequenceId' | 'stepNumber' | 'stepType' | 'subject' | 'body' | 'content'
+  'id' | 'sequenceId' | 'stepNumber' | 'stepType' | 'subject' | 'body' | 'content' | 'templateId'
 >;
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -281,14 +281,21 @@ export function dueEnrollmentClaimSql(enrollmentId: string, tenantId: string) {
  * sanitize) so it is safe to run inside the claim transaction — no SMTP or
  * other network I/O happens here (#2223).
  */
-export function buildSequenceEmailPayload(enrollment: DueEnrollment, step: SequenceStepRow): PendingEmailSend {
+export function buildSequenceEmailPayload(
+  enrollment: DueEnrollment,
+  step: SequenceStepRow,
+  template?: { subject: string; bodyHtml: string; bodyText?: string | null },
+): PendingEmailSend {
   const APP_URL = process.env.NEXT_PUBLIC_APP_URL || '';
   // #1169: include the HMAC token so these links keep working now
   // that /api/unsubscribe requires and verifies it.
   const unsubToken = generateUnsubscribeToken(enrollment.contactId);
   const unsubLink = `${APP_URL}/api/unsubscribe?contact=${encodeURIComponent(enrollment.contactId)}&seq=${encodeURIComponent(enrollment.sequenceId)}&token=${unsubToken}`;
-  const emailBody = sanitizeHTMLServer(interpolateContactFields(step.body || step.content || '', enrollment.contact));
-  const subject = interpolateContactFields(step.subject || 'Follow up', enrollment.contact);
+  // A step that only names a template used to send an empty body, because the
+  // sender read step.body/content and nothing ever resolved template_id.
+  const rawBody = step.body || step.content || template?.bodyHtml || '';
+  const emailBody = sanitizeHTMLServer(interpolateContactFields(rawBody, enrollment.contact));
+  const subject = interpolateContactFields(step.subject || template?.subject || 'Follow up', enrollment.contact);
   const html = `<div style="font-family:sans-serif;max-width:600px">${emailBody.replace(/\n/g,'<br>')}<br><br><hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0"><p style="font-size:11px;color:#9ca3af">You received this email because you are enrolled in a follow-up sequence. <a href="${unsubLink}" style="color:#9ca3af">Unsubscribe</a></p></div>`;
   return {
     stepId: step.id,

@@ -9,8 +9,8 @@ import { createEmailTracking, addTracking, recordEmailMessageId } from '@/lib/em
 import { logError } from '@/lib/errors-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/drizzle/db';
-import { sequenceEnrollments, tasks, sequenceStepLogs } from '@/drizzle/schema';
-import { eq, and } from 'drizzle-orm';
+import { sequenceEnrollments, tasks, sequenceStepLogs, emailTemplates } from '@/drizzle/schema';
+import { eq, and, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
 import { acquireLock, releaseLock } from '@/lib/cache';
 import { instrumentCronRun, cronLockRefusalResponse } from '@/lib/cron/cron-lock';
@@ -100,13 +100,14 @@ async function cronRouteHandler(req: NextRequest) {
         // Batch-fetch all steps upfront to avoid N+1 queries
         const uniqueSequenceIds = [...new Set(enrollments.map(e => e.sequenceId))];
         const allSteps = await tx.query.sequenceSteps.findMany({
-          // 7 of `sequence_steps`' 17 columns: exactly what `SequenceStepRow`
+          // 8 of `sequence_steps`' 17 columns: exactly what `SequenceStepRow`
           // (lib/cron/sequence-steps.ts) is allowed to read. `delay_*`,
-          // `template_id`, `metadata` and the lifecycle columns are either
-          // WHERE-only or never touched.
+          // `metadata` and the lifecycle columns are either WHERE-only or never
+          // touched; `template_id` is read so a template-only step is not sent
+          // empty.
           columns: {
             id: true, sequenceId: true, stepNumber: true, stepType: true,
-            subject: true, body: true, content: true,
+            subject: true, body: true, content: true, templateId: true,
           },
           where: activeStepWhere(tenantId, uniqueSequenceIds),
         });
@@ -177,6 +178,24 @@ async function cronRouteHandler(req: NextRequest) {
               && !enrollment.contact?.unsubscribed;
 
             if (shouldSendEmail) {
+              // A step that only names a template has no body of its own;
+              // resolve it here (tenant-scoped) so the send is not empty.
+              let stepTemplate: { subject: string; bodyHtml: string; bodyText: string | null } | undefined;
+              if (!step.body && !step.content && step.templateId) {
+                const [tpl] = await tx.select({
+                  subject: emailTemplates.subject,
+                  bodyHtml: emailTemplates.bodyHtml,
+                  bodyText: emailTemplates.bodyText,
+                })
+                  .from(emailTemplates)
+                  .where(and(
+                    eq(emailTemplates.id, step.templateId),
+                    eq(emailTemplates.tenantId, tenantId),
+                    isNull(emailTemplates.deletedAt),
+                  ))
+                  .limit(1);
+                stepTemplate = tpl;
+              }
               // Durable claim: only a run that flips 'pending' → 'sending'
               // gets to dispatch this message.
               const claimed = await tx.update(sequenceStepLogs)
@@ -233,14 +252,14 @@ async function cronRouteHandler(req: NextRequest) {
                     status: 'sending',
                     scheduledAt: enrollment.nextStepAt,
                   });
-                  return { kind: 'send', message: buildSequenceEmailPayload(enrollment, step) };
+                  return { kind: 'send', message: buildSequenceEmailPayload(enrollment, step, stepTemplate) };
                 }
 
                 // 'sent' / 'failed' / 'skipped' / 'cancelled' — nothing to do.
                 return { kind: 'noop' };
               }
 
-              return { kind: 'send', message: buildSequenceEmailPayload(enrollment, step) };
+              return { kind: 'send', message: buildSequenceEmailPayload(enrollment, step, stepTemplate) };
             }
 
             // Non-SMTP step types (task inserts, DNC skips, email steps with
