@@ -9,7 +9,7 @@ import {
   UserCheck, Trash2, Zap, Book,
   LifeBuoy, FileText, ShoppingCart, FileSignature, RefreshCw, Library,
   Database, Upload, Workflow, Mail, MessageSquare, MessageCircle,
-  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug, Phone, Inbox,
+  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug, Phone,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -41,7 +41,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'work', label: 'Work', defaultOpen: true,
     items: [
       { href:'/tenant/dashboard', label:'Dashboard',  icon:LayoutDashboard, shortcut:'⌘1', exact:true, keywords:'home overview' },
-      { href:'/tenant/next',      label:'Next Actions', icon:Inbox,         keywords:'needs me now queue overdue follow-ups tasks replies approvals sla' },
+      { href:'/tenant/next',      label:'Next Actions', icon:ListChecks,    keywords:'todo queue what next inbox attention' },
       { href:'/tenant/leads',     label:'Leads',      icon:UserCheck,       shortcut:'⌘2', keywords:'prospects pipeline' },
       { href:'/tenant/contacts',  label:'Contacts',   icon:Users,           shortcut:'⌘3', keywords:'people customers' },
       { href:'/tenant/companies', label:'Companies',  icon:Building2,       shortcut:'⌘4', keywords:'accounts orgs' },
@@ -116,6 +116,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'data', label: 'Data & Trash',
     items: [
       { href:'/tenant/data-explorer',          label:'Data Explorer',   icon:Database,      keywords:'search browse filter' },
+      { href:'/tenant/custom-entities',        label:'Custom Entities', icon:Boxes,         keywords:'custom objects record types track anything' },
       { href:'/tenant/settings/import-export', label:'Import / Export', icon:Upload,        keywords:'csv migration', adminOnly:true },
       { href:'/tenant/settings/bulk-transfer', label:'Bulk Transfer',   icon:ArrowRightLeft, keywords:'reassign offboard ownership', adminOnly:true },
       { href:'/tenant/settings/tags-manager',  label:'Tags Manager',    icon:Tag,           keywords:'labels rename merge', adminOnly:true },
