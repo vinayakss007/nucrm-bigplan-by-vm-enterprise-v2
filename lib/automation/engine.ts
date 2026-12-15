@@ -30,6 +30,7 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { sendSMS } from '@/lib/sms';
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { withFreshTenantPin } from '@/lib/db/rls';
@@ -202,7 +203,14 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
 
     case 'ai_draft': {
       const userId = config.user_id || str(enrichedData, 'assigned_to') || payload.userId;
-      if (!userId || !config.prompt) break;
+      // No prompt is a tenant misconfiguration (the action can never do its
+      // job); no attributable user is data-dependent, like send_email's
+      // no-recipient skip (#3131) — success.
+      if (!config.prompt) {
+        actionFailures.push('ai_draft: no prompt configured');
+        break;
+      }
+      if (!userId) break;
       actionFailures.push(...await runAiDraft({
         prompt: interpolate(String(config.prompt), enrichedData).slice(0, 2000),
         userId, tenantId: payload.tenantId,
@@ -213,14 +221,23 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     case 'update_field': {
       const { resource, id_field, field, value } = config;
       const resourceId = str(enrichedData, id_field || 'id');
-      if (!resourceId || !resource || !field) return;
+      // Missing resource/field is tenant misconfiguration; a missing target
+      // id is data-dependent (skip-success, #3131 doctrine).
+      if (!resource || !field) {
+        actionFailures.push('update_field: no resource/field configured');
+        return;
+      }
+      if (!resourceId) return;
 
       const allowed: Record<string, string[]> = {
         contacts: ['leadStatus','lifecycleStage','assignedTo','score','tags'],
         deals:    ['stage','probability','assignedTo'],
         tasks:    ['priority','assignedTo'],
       };
-      if (!allowed[resource]?.includes(field)) return;
+      if (!allowed[resource]?.includes(field)) {
+        actionFailures.push(`update_field: field "${field}" is not updatable on ${resource}`);
+        return;
+      }
 
       if (resource === 'contacts') {
         await dbOrTx.update(contacts).set({ [field]: value, updatedAt: new Date() })
@@ -385,10 +402,13 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     case 'fire_webhook': {
-      if (!config.url) return;
+      if (!config.url) {
+        actionFailures.push('fire_webhook: no url configured');
+        return;
+      }
 
       try {
-        await safeFetch(config.url, {
+        const res = await safeFetch(config.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -401,8 +421,13 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
           }),
           signal: AbortSignal.timeout(10_000),
         });
+        if (!res.ok) {
+          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+          actionFailures.push(`fire_webhook: endpoint returned HTTP ${res.status}${errText ? ` — ${errText.slice(0, 200)}` : ''}`);
+        }
       } catch (err) {
         await logError({ error: err, context: `automation: webhook ${config.url}` });
+        actionFailures.push(`fire_webhook: ${err instanceof Error ? err.message : 'webhook delivery failed'}`);
       }
       break;
     }
@@ -421,7 +446,10 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       const companyId = str(enrichedData, 'company_id') ?? null;
       const pipelineId = config.pipeline_id || null;
       const stageId = config.stage_id || null;
-      if (!stageId) return;
+      if (!stageId) {
+        actionFailures.push('create_deal: no pipeline stage configured');
+        return;
+      }
       await dbOrTx.insert(deals).values({
         tenantId: payload.tenantId,
         title: interpolate(config.title || 'New Deal', enrichedData),
@@ -463,42 +491,36 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
 
     case 'send_sms': {
       const to = config.to || str(enrichedData, 'phone');
+      // No recipient on the payload is data-dependent (skip-success, #3131).
       if (!to) return;
-      const smsIntegration = await db.query.integrations.findFirst({
-        where: and(
-          eq(integrations.tenantId, payload.tenantId),
-          eq(integrations.type, 'sms'),
-          eq(integrations.isActive, true)
-        )
-      });
-      if (!smsIntegration) {
-        console.warn(`[automation] SMS not configured for tenant ${payload.tenantId}`);
-        return;
-      }
+      // Delegate to the canonical SMS service (lib/sms sendSMS: env Twilio
+      // config, smsMessages ledger, honest {success,error} result). The
+      // previous bespoke call hit a nonexistent Twilio URL
+      // (Accounts.json/Messages.json) with single-key basic auth, ignored
+      // non-2xx responses, and recorded success for unconfigured tenants —
+      // no automation SMS ever reached Twilio, and the ledger never saw it.
       try {
-        const smsConfig = smsIntegration.config as { api_key?: string; from_number?: string };
-        await safeFetch('https://api.twilio.com/2010-04-01/Accounts.json/Messages.json', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Basic ${Buffer.from(`${smsConfig.api_key}`).toString('base64')}`,
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({
-            To: to,
-            From: smsConfig.from_number || '',
-            Body: interpolate(config.body || '', enrichedData),
-          }),
-          signal: AbortSignal.timeout(10_000),
+        const sent = await sendSMS({
+          tenantId: payload.tenantId,
+          contactId: str(enrichedData, 'contact_id') || str(enrichedData, 'id'),
+          to,
+          body: interpolate(config.body || '', enrichedData),
+          ...(typeof config.from_number === 'string' && config.from_number ? { from: config.from_number } : {}),
         });
+        if (!sent.success) actionFailures.push(`send_sms: ${sent.error ?? 'SMS provider rejected the automated send'}`);
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
         captureError(new Error(`SMS send failed: ${message}`), 'automation:sms-send');
+        actionFailures.push(`send_sms: ${message}`);
       }
       break;
     }
 
     default:
-      console.warn(`[automation] Unknown action type: ${type}`);
+      // Legacy stored types (add_tag, wait, update_contact) and typos land
+      // here. Recording success would claim work that never happened — the
+      // run row must say so (workflow executor already fails these, #3139).
+      actionFailures.push(`Unknown action type: ${type} (legacy/unimplemented actions are not executed)`);
   }
 }
 
