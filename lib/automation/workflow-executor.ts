@@ -45,6 +45,37 @@ interface WorkflowEdge {
   sourceHandle?: string;
 }
 
+/**
+ * The node kind the executor switches on.
+ *
+ * Nodes created through the API carry the kind directly in `type` (`trigger`,
+ * `action_send_email`, …). The visual builder saves ReactFlow nodes instead:
+ * `type: 'workflowNode'` with the kind in `data.nodeType`. Both are stored in
+ * the same `workflows.nodes` column, so the executor has to read both shapes
+ * or every UI-built workflow dies with "No trigger node found".
+ */
+function nodeKind(node: WorkflowNode): string {
+  if (node.type !== 'workflowNode') return node.type;
+  const kind = node.data?.['nodeType'];
+  return typeof kind === 'string' && kind.length > 0 ? kind : node.type;
+}
+
+/**
+ * A node's action configuration, flattened.
+ *
+ * The builder keeps the editable fields in `data.config` (`subject`, `body`,
+ * `title`, …) beside its `nodeType`/`label`, while API-created nodes keep them
+ * flat in `data`. Merge the config underneath the flat fields so both shapes
+ * feed the action branches the same keys (and a flat field still wins).
+ */
+function nodeData(node: WorkflowNode): Record<string, unknown> {
+  const config = node.data?.['config'];
+  if (config && typeof config === 'object' && !Array.isArray(config)) {
+    return { ...(config as Record<string, unknown>), ...node.data };
+  }
+  return node.data ?? {};
+}
+
 interface ExecuteWorkflowOptions {
   tenantId: string;
   userId?: string;
@@ -149,8 +180,9 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
 
     // Wrap node execution + status update in a transaction for atomicity
     await db.transaction(async (tx) => {
-      // Find trigger node (entry point)
-      const triggerNode = nodes.find(n => n.type === 'trigger');
+      // Find trigger node (entry point) — builder nodes name their kind in
+      // `data.nodeType`, API-created ones in `type` (see nodeKind).
+      const triggerNode = nodes.find(n => nodeKind(n) === 'trigger');
       if (!triggerNode) {
         await updateExecution(tx, execution.id, 'failed', null, 'No trigger node found');
         return;
@@ -205,23 +237,26 @@ async function executeNode(
   const node = nodes.find(n => n.id === nodeId);
   if (!node) return;
 
+  const kind = nodeKind(node);
+  const data = nodeData(node);
+
   // Log execution
   await dbOrTx.insert(workflowExecutionLogs).values({
     workflowExecutionId: executionId,
     tenantId,
-    message: `Executing node: ${node.type} (${node.id})`,
+    message: `Executing node: ${kind} (${node.id})`,
     level: 'info',
-    stepName: node.type,
+    stepName: kind,
   });
 
   // Handle different node types
-  switch (node.type) {
+  switch (kind) {
     case 'trigger':
       // Trigger node is a no-op, just pass through
       break;
 
     case 'condition': {
-      const { field, operator, value } = node.data as { field?: string; operator?: string; value?: unknown };
+      const { field, operator, value } = data as { field?: string; operator?: string; value?: unknown };
       if (!field) break;
       const fieldValue = getNestedValue(ctx, field);
       const conditionMet = evaluateCondition(fieldValue, operator || 'equals', value);
@@ -233,7 +268,11 @@ async function executeNode(
     }
 
     case 'wait': {
-      const { duration, unit } = node.data as { duration?: number; unit?: string };
+      // The builder's wait editor stores `config.seconds`; API nodes use
+      // `duration` + `unit`. Normalise seconds so a UI wait is not a no-op.
+      const wait = data as { duration?: number; unit?: string; seconds?: number };
+      const duration = wait.duration ?? wait.seconds;
+      const unit = wait.unit ?? (wait.duration === undefined && wait.seconds !== undefined ? 'seconds' : undefined);
       // Convert duration to milliseconds based on the unit
       let delayMs = 0;
       if (typeof duration === 'number' && duration > 0) {
@@ -265,9 +304,9 @@ async function executeNode(
 
     default: {
       // Action nodes: action_send_email, action_create_task, etc.
-      if (node.type.startsWith('action_')) {
-        const actionType = node.type.replace('action_', '');
-        await executeActionNode(dbOrTx, actionType, node.data, executionId, tenantId, userId, ctx, actionFailures);
+      if (kind.startsWith('action_')) {
+        const actionType = kind.replace('action_', '');
+        await executeActionNode(dbOrTx, actionType, data, executionId, tenantId, userId, ctx, actionFailures);
       }
       break;
     }
