@@ -349,6 +349,11 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {permissions.canEdit && (
+              <DropdownMenuItem onClick={() => router.push(`/tenant/quotes?action=create&deal_id=${deal.id}`)}>
+                <FileText className="mr-2 h-4 w-4" /> Create Quote
+              </DropdownMenuItem>
+            )}
+            {permissions.canEdit && (
               <DropdownMenuItem onClick={() => {
                 // Re-seed from the current deal and resolve its stage name to
                 // the picker's stage id, so the select shows the real stage.

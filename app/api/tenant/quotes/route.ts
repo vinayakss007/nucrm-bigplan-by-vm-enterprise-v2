@@ -82,7 +82,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const v = validated.data;
     // #2876: this read `const tax = 0` and discarded the modal's Tax input
     // (page.tsx:340); `tax` is an amount — documentTotal is subtotal − discount + tax.
-    const { contact_id: contactId, company_id: _companyId, title, line_items: items, notes, terms, discount, status, issue_date: _issueDate, expiry_date: expiryDate, tax } = v;
+    const { contact_id: contactId, company_id: _companyId, deal_id: dealId, title, line_items: items, notes, terms, discount, status, issue_date: _issueDate, expiry_date: expiryDate, tax } = v;
 
     if (!title) {
       return NextResponse.json({ error: 'Title is required' }, { status: 400 });
@@ -120,7 +120,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           const [q] = await tx.insert(quotes).values({
             tenantId,
             contactId: contactId || null,
-            dealId: null,
+            dealId: dealId || null,
             quoteNumber,
             title,
             status: status ?? 'draft',

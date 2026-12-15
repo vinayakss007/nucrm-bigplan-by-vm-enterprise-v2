@@ -16,6 +16,7 @@ import { cn, formatDate } from '@/lib/utils';
 import { quotePayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { RecordPicker } from '@/components/tenant/record-picker';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Quote {
@@ -56,9 +57,11 @@ function QuotesPageInner() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const initialContactId = searchParams.get('contactId') || '';
+  const initialDealId = searchParams.get('deal_id') || '';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [showModal, setShowModal] = useState(false);
+  // "Create Quote" from a deal lands here with action=create&deal_id=… .
+  const [showModal, setShowModal] = useState(searchParams.get('action') === 'create' && !!initialDealId);
   const [contactFilter, setContactFilter] = useState(initialContactId);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');
@@ -79,7 +82,7 @@ function QuotesPageInner() {
   };
   const pageSize = 25;
   const [form, setForm] = useState({
-    title: '', contactId: initialContactId, dealId: '', expiresAt: '',
+    title: '', contactId: initialContactId, dealId: initialDealId, expiresAt: '',
     notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discount: '0', tax: '0',
   });
@@ -368,6 +371,15 @@ function QuotesPageInner() {
                     )}
                   </>
                 )}
+              </div>
+              <div>
+                <span className="block text-sm font-medium mb-1">Deal</span>
+                <RecordPicker
+                  kind="deal"
+                  value={form.dealId}
+                  onChange={(id) => setForm({ ...form, dealId: id })}
+                  placeholder="Link a deal (optional)…"
+                />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

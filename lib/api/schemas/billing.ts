@@ -101,6 +101,7 @@ export const CONTRACT_STATUSES = [
 export const createQuoteSchema = z.object({
   contact_id: uuid,
   company_id: uuid,
+  deal_id: uuid,
   title: requiredString.max(200),
   status: z.enum(QUOTE_STATUSES).optional().default('draft'),
   issue_date: z.string().date().optional().nullable(),

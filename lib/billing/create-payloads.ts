@@ -129,14 +129,13 @@ export function quotePayload(form: QuoteDraft) {
   return {
     title: form.title.trim(),
     contact_id: blankToNull(form.contactId),
+    deal_id: blankToNull(form.dealId),
     expiry_date: blankToNull(form.expiresAt),
     notes: blankToNull(form.notes),
     terms: blankToNull(form.terms),
     discount: num(form.discount, 0),
     tax: num(form.tax, 0),
     line_items: lineItems(form.items),
-    // `dealId` is in the modal's state but no input writes it and `createQuoteSchema`
-    // has no `deal_id`, so sending it would just be the same dead key in a new place.
   };
 }
 

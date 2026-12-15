@@ -260,11 +260,11 @@ describe('POST /api/tenant/quotes with the Create Quote modal’s body (#2876)',
     expect(state.inserts).toEqual([]);
   });
 
-  it('posts nothing for a deal the modal never asks about', () => {
-    // `dealId` sits in the modal's state with no input that writes it and no key in
-    // createQuoteSchema — sending it would put a dead key back on the wire
-    expect(quotePayload(QUOTE_FORM)).not.toHaveProperty('deal_id');
-    expect(quotePayload(QUOTE_FORM)).not.toHaveProperty('dealId');
+  it('carries the deal the modal now lets you pick', () => {
+    // The modal has a deal picker and createQuoteSchema accepts deal_id, so the
+    // payload carries it (null when none is chosen) instead of dropping it.
+    expect(quotePayload(QUOTE_FORM)).toMatchObject({ deal_id: null });
+    expect(quotePayload({ ...QUOTE_FORM, dealId: 'deal-1' })).toMatchObject({ deal_id: 'deal-1' });
   });
 });
 
