@@ -22,8 +22,11 @@ const sendEmail = vi.fn().mockResolvedValue({ success: true, provider: 'resend',
 const createNotification = vi.fn().mockResolvedValue(undefined);
 const safeFetch = vi.fn().mockResolvedValue({ ok: true });
 const captureError = vi.fn();
+const sendSMS = vi.fn().mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
+const integrationsFindFirst = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('@/lib/email/service', () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
+vi.mock('@/lib/sms', () => ({ sendSMS: (...a: unknown[]) => sendSMS(...a) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: (...a: unknown[]) => createNotification(...a) }));
 vi.mock('@/lib/security/ssrf', () => ({ safeFetch: (...a: unknown[]) => safeFetch(...a) }));
 vi.mock('@/lib/capture-error', () => ({ captureError: (...a: unknown[]) => captureError(...a) }));
@@ -39,6 +42,7 @@ vi.mock('@/drizzle/schema', () => ({
   deals: { id: 'deals.id', tenantId: 'deals.tenantId' },
   tasks: {},
   callLogs: {},
+  integrations: { tenantId: 'i.tenantId', type: 'i.type', isActive: 'i.isActive' },
 }));
 vi.mock('@/drizzle/relations', () => ({}));
 vi.mock('drizzle-orm', async (importOriginal) => ({
@@ -97,6 +101,7 @@ function makeHarness(): DbHarness {
     insert: (t: unknown) => makeInsert(t)(),
     update: (t: unknown) => makeUpdate(t)(),
     transaction: async (fn: (t: unknown) => Promise<unknown>) => fn(tx),
+    query: { integrations: { findFirst: (...a: unknown[]) => integrationsFindFirst(...a) } },
   };
   return h;
 }
@@ -135,6 +140,8 @@ async function run(opts: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   harness = makeHarness();
+  sendSMS.mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
+  integrationsFindFirst.mockResolvedValue(undefined);
 });
 
 describe('executeWorkflow — guard rails', () => {
@@ -389,6 +396,53 @@ describe('action: db-mutating branches', () => {
     expect(id).toBe('exec-1');
     expect(harness.updates.some((u) => u.set.status === 'failed')).toBe(true);
     expect(harness.updates.some((u) => u.set.status === 'completed')).toBe(false);
+  });
+
+  it('action_send_sms sends via the canonical SMS service and completes', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_sms', data: { body: 'Hi {{first_name}}' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ contactId: 'c-1', inputData: { phone: '+15551112222', first_name: 'Kai' } });
+    expect(sendSMS).toHaveBeenCalledTimes(1);
+    expect(sendSMS.mock.calls[0]![0]).toMatchObject({ tenantId: 't-1', contactId: 'c-1', to: '+15551112222', body: 'Hi Kai' });
+    expect(harness.updates.some((u) => u.set.status === 'completed')).toBe(true);
+  });
+
+  it('action_send_sms provider rejection records a failed action and run', async () => {
+    sendSMS.mockResolvedValueOnce({ success: false, messageId: 'sms-2', error: 'No route to number' });
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_sms', data: { body: 'x' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ inputData: { phone: '+15550000000' } });
+    expect(harness.inserts.some((i) => i.values.status === 'failed')).toBe(true);
+    expect(harness.updates.some((u) => u.set.status === 'failed')).toBe(true);
+  });
+
+  it('action_send_whatsapp sends via the tenant Meta integration', async () => {
+    integrationsFindFirst.mockResolvedValue({ config: { phone_number_id: 'pn-1', access_token: 'tok-1' } });
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_whatsapp', data: { template_name: 'welcome' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ inputData: { phone: '+1 (555) 010-1234' } });
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = safeFetch.mock.calls[0]! as [string, { body: string }];
+    expect(url).toContain('/pn-1/messages');
+    expect(JSON.parse(init.body).to).toBe('15550101234');
+    expect(harness.updates.some((u) => u.set.status === 'completed')).toBe(true);
+  });
+
+  it('action_send_whatsapp without an integration records a failed action', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_whatsapp', data: { template_name: 'welcome' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ inputData: { phone: '+15550000000' } });
+    expect(safeFetch).not.toHaveBeenCalled();
+    expect(harness.inserts.some((i) => i.values.status === 'failed')).toBe(true);
+    expect(harness.updates.some((u) => u.set.status === 'failed')).toBe(true);
   });
 });
 

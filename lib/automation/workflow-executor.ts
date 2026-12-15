@@ -3,13 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-/**
- * Workflow Execution Engine
- *
- * Executes workflows created via the visual builder (ReactFlow nodes/edges).
- * Walks the node graph, executes actions in topological order, handles
- * conditions, and updates execution status.
- */
+/** Workflow Execution Engine: walks the builder graph (ReactFlow nodes/edges) and runs actions in order. */
 
 import { db } from '@/drizzle/db';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -35,6 +29,8 @@ import {
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { safeFetch } from '@/lib/security/ssrf';
+import { runSmsChannelAction, runWhatsAppChannelAction } from './send-channels';
+import type { ConfigValue } from './types';
 
 interface WorkflowNode {
   id: string;
@@ -148,9 +144,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
   if (!execution) throw new Error('Failed to create execution record');
 
   try {
-    // Actions that fail are caught inside executeActionNode so one bad node
-    // cannot roll back the nodes behind it. The outcomes still have to reach
-    // the status below, so the walk collects them (#3139).
+    // Per-node failures are caught in executeActionNode; collect them for status (#3139).
     const actionFailures: string[] = [];
 
     // Wrap node execution + status update in a transaction for atomicity
@@ -165,10 +159,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
       // Execute starting from trigger
       await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures);
 
-      // A run whose actions were all rejected by the provider, or that threw on
-      // every node, used to be written as 'completed' — indistinguishable from a
-      // run that did everything. 'failed' is already allowed by
-      // chk_workflow_executions_status, so no migration is needed to report it.
+      // Any failed action => 'failed' run (chk allows it; no migration needed).
       if (actionFailures.length > 0) {
         await updateExecution(
           tx,
@@ -206,14 +197,8 @@ async function executeNode(
   visited: Set<string>,
   actionFailures: string[]
 ): Promise<void> {
-  // Cycle detection: skip nodes already visited in this execution path.
-  // NOTE: The visited Set serves as both cycle prevention AND deduplication.
-  // In DAG workflows with fan-in (multiple branches converging on the same node),
-  // a shared node will only execute once per workflow run -- whichever branch
-  // reaches it first. This is intentional: each workflow execution produces
-  // exactly one invocation per node, avoiding duplicate side-effects (e.g.,
-  // sending the same email twice). If per-path execution is needed in the future,
-  // use a recursion-stack approach instead of a global visited set.
+  // Cycle prevention + dedupe: visited nodes never re-run in one execution
+  // (fan-in convergence fires once — no duplicate side-effects like double sends).
   if (visited.has(nodeId)) return;
   visited.add(nodeId);
 
@@ -259,8 +244,7 @@ async function executeNode(
           default: delayMs = duration * 60_000; break;
         }
       }
-      // Cap at 60s: this executor runs inline inside a request/serverless
-      // context, so blocking longer than that is not viable.
+      // Cap at 60s: inline request/serverless context cannot block longer.
       const MAX_WAIT_MS = 60_000;
       const capped = delayMs > MAX_WAIT_MS;
       const effectiveDelayMs = Math.min(delayMs, MAX_WAIT_MS);
@@ -319,16 +303,27 @@ async function executeActionNode(
       case 'send_email': {
         const to = (data.to as string) || (ctx.email as string);
         if (!to) throw new Error('No email recipient');
-        // #3131: a provider 4xx/5xx resolves `{ success: false, error }` instead
-        // of throwing (#2422/#3045), so this has to be read or the action log
-        // claims a delivery that never happened. This catch is below: the action
-        // fails and the walk continues, like the no-recipient case above.
+        // #3131: provider rejection resolves {success:false} — must be read + thrown.
         const sent = await sendEmail({
           to,
           subject: interpolate((data.subject as string) || 'Message from NuCRM', ctx),
           html: interpolateHtml((data.body as string) || '', ctx),
         });
         if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
+        break;
+      }
+
+      case 'send_sms': {
+        const to = (data.to as string) || (ctx.phone as string);
+        if (!to) throw new Error('No phone number available for SMS');
+        await runSmsChannelAction({ tenantId, contactId: ctx.contact_id as string | undefined, to, body: interpolate((data.body as string) || '', ctx) });
+        break;
+      }
+
+      case 'send_whatsapp': {
+        const to = (data.to as string) || (ctx.phone as string);
+        if (!to) throw new Error('No phone number available for WhatsApp');
+        await runWhatsAppChannelAction({ tenantId, to, templateName: data.template_name as string | undefined, language: data.language as string | undefined, components: data.template_components as ConfigValue[] | undefined });
         break;
       }
 

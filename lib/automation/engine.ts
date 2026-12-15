@@ -24,13 +24,12 @@ import {
   tenants,
   tasks,
   callLogs,
-  integrations,
   sequences,
   sequenceEnrollments
 } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
-import { sendSMS } from '@/lib/sms';
+import { sendSmsViaService, sendWhatsAppViaIntegration } from './send-channels';
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { withFreshTenantPin } from '@/lib/db/rls';
@@ -342,50 +341,11 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     case 'send_whatsapp': {
       const to = config.to || str(enrichedData, 'phone');
       if (!to) return;
-      
-      const integration = await db.query.integrations.findFirst({
-        where: and(
-          eq(integrations.tenantId, payload.tenantId),
-          eq(integrations.type, 'whatsapp'),
-          eq(integrations.isActive, true)
-        )
+      const sent = await sendWhatsAppViaIntegration({
+        tenantId: payload.tenantId, to,
+        templateName: config.template_name, language: config.language, components: config.template_components,
       });
-
-      const configObj = integration?.config as { phone_number_id?: string; access_token?: string } | undefined;
-      const phoneNumberId = configObj?.phone_number_id;
-      const accessToken = configObj?.access_token;
-
-      if (!phoneNumberId || !accessToken) {
-        actionFailures.push('send_whatsapp: WhatsApp integration is not configured for this workspace');
-        return;
-      }
-      try {
-        const res = await safeFetch(`https://graph.facebook.com/v17.0/${phoneNumberId}/messages`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            messaging_product: 'whatsapp',
-            to: to.replace(/[^0-9]/g, ''),
-            type: 'template',
-            template: {
-              name: config.template_name || 'hello_world',
-              language: { code: config.language || 'en' },
-              components: config.template_components || [],
-            },
-          }),
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (!res.ok) {
-          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
-          actionFailures.push(`send_whatsapp: Meta returned HTTP ${res.status}${errText ? ` — ${errText.slice(0, 200)}` : ''}`);
-        }
-      } catch (err) {
-        captureError(err, 'automation:whatsapp-send');
-        actionFailures.push(`send_whatsapp: ${err instanceof Error ? err.message : 'WhatsApp send failed'}`);
-      }
+      if (!sent.success) actionFailures.push(`send_whatsapp: ${sent.error}`);
       break;
     }
 
@@ -475,23 +435,15 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       const to = config.to || str(enrichedData, 'phone');
       // No recipient on the payload is data-dependent (skip-success, #3131).
       if (!to) return;
-      // Delegate to canonical lib/sms sendSMS (env Twilio config + smsMessages
-      // ledger). The previous bespoke call hit a nonexistent Twilio URL with
-      // single-key auth, ignored non-2xx, and fake-succeeded when unconfigured.
-      try {
-        const sent = await sendSMS({
-          tenantId: payload.tenantId,
-          contactId: str(enrichedData, 'contact_id') || str(enrichedData, 'id'),
-          to,
-          body: interpolate(config.body || '', enrichedData),
-          ...(typeof config.from_number === 'string' && config.from_number ? { from: config.from_number } : {}),
-        });
-        if (!sent.success) actionFailures.push(`send_sms: ${sent.error ?? 'SMS provider rejected the automated send'}`);
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err);
-        captureError(new Error(`SMS send failed: ${message}`), 'automation:sms-send');
-        actionFailures.push(`send_sms: ${message}`);
-      }
+      // Canonical lib/sms sendSMS via the shared channel helper (see send-channels.ts).
+      const sent = await sendSmsViaService({
+        tenantId: payload.tenantId,
+        contactId: str(enrichedData, 'contact_id') || str(enrichedData, 'id'),
+        to,
+        body: interpolate(config.body || '', enrichedData),
+        from: typeof config.from_number === 'string' ? config.from_number : undefined,
+      });
+      if (!sent.success) actionFailures.push(`send_sms: ${sent.error}`);
       break;
     }
 
