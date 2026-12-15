@@ -229,6 +229,7 @@ export default function ContactDetailClient({
   const [noteType, setNoteType]     = useState('note');
   const [addingNote, setAddingNote] = useState(false);
   const [showStatusMenu, setShowStatusMenu] = useState(false);
+  const statusMenuRef = useRef<HTMLDivElement>(null);
   const [statusReason, setStatusReason]     = useState('');
   const [pendingStatus, setPendingStatus]   = useState<string|null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -254,6 +255,23 @@ export default function ContactDetailClient({
       return () => abort.abort();
     }
   }, [activeTab, contact.id, history.length]);
+
+  // Status menu: close on outside click or Escape, like the header dropdowns.
+  useEffect(() => {
+    if (!showStatusMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (!statusMenuRef.current?.contains(e.target as Node)) setShowStatusMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowStatusMenu(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showStatusMenu]);
 
   // Fetch the contact's leads (one contact, many leads) on first open
   useEffect(() => {
@@ -394,8 +412,10 @@ export default function ContactDetailClient({
           </div>
         </div>
         {/* Status pill */}
-        <div className="relative shrink-0">
+        <div className="relative shrink-0" ref={statusMenuRef}>
           <button onClick={() => setShowStatusMenu(s => !s)}
+            aria-expanded={showStatusMenu}
+            aria-haspopup="menu"
             className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border-2 border-transparent transition-all', curStatus.color)}>
             {curStatus.label}<ChevronDown className="w-3 h-3" />
           </button>

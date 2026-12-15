@@ -62,6 +62,20 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
     return () => document.removeEventListener('mousedown', h);
   }, []);
 
+  // Escape closes the header dropdowns. The shortcuts modal advertises
+  // "ESC — Close modal/dropdown", but only the search box implemented it.
+  useEffect(() => {
+    if (!showDrop && !showProfile && !showNotifPanel) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setShowDrop(false);
+      setShowProfile(false);
+      setShowNotifPanel(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showDrop, showProfile, showNotifPanel]);
+
   // #1460: clear the pending search debounce on unmount. The header is chrome
   // that unmounts on many route transitions; without this, a 250ms setTimeout
   // scheduled just before navigation fires doSearch -> setState on an unmounted
