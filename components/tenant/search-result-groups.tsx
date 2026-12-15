@@ -107,7 +107,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
                     {c.company_name && <span className="text-xs text-muted-foreground">· <Highlight text={c.company_name} query={query} /></span>}
                   </div>
                 </div>
-                <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', STATUS_COLORS[c.lead_status] ?? STATUS_COLORS["new"])}>
+                <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', STATUS_COLORS[c.lead_status] ?? STATUS_COLORS["new"])}>
                   {c.lead_status}
                 </span>
               </Link>
@@ -140,7 +140,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
                     {l.company_name && <span className="text-xs text-muted-foreground">· <Highlight text={l.company_name} query={query} /></span>}
                   </div>
                 </div>
-                <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', STATUS_COLORS[l.lead_status] ?? STATUS_COLORS["new"])}>
+                <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', STATUS_COLORS[l.lead_status] ?? STATUS_COLORS["new"])}>
                   {l.lead_status}
                 </span>
               </Link>
@@ -172,7 +172,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value))}</span>
-                  <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize', STAGE_COLORS[d.stage] ?? STAGE_COLORS["lead"])}>{d.stage}</span>
+                  <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize', STAGE_COLORS[d.stage] ?? STAGE_COLORS["lead"])}>{d.stage}</span>
                 </div>
               </Link>
             ))}

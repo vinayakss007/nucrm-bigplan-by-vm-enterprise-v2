@@ -206,7 +206,7 @@ export default function TerritoriesPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-sm">{t.name}</p>
-                    <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', typeColors[t.type] || 'bg-muted text-muted-foreground')}>
+                    <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full', typeColors[t.type] || 'bg-muted text-muted-foreground')}>
                       {t.type}
                     </span>
                   </div>

@@ -336,7 +336,7 @@ export default function ServicesPage() {
                         <h3 className="font-semibold text-sm truncate">{service.name}</h3>
                         <p className="text-xs text-muted-foreground capitalize">{service.category || 'Uncategorized'}</p>
                       </div>
-                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium shrink-0 ml-2 ${service.isActive ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
+                      <span className={`px-2 py-1 text-[11px] rounded-full font-medium shrink-0 ml-2 ${service.isActive ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
                         {service.isActive ? 'Active' : 'Inactive'}
                       </span>
                     </div>

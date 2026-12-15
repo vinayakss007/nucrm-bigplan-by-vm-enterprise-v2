@@ -933,7 +933,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                     <p className={cn('text-sm font-medium', done && 'line-through text-muted-foreground')}>{f.title}</p>
                     {f.description && <p className="text-xs text-muted-foreground truncate">{f.description}</p>}
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
+                      <span className={cn('text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
                         done ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
                              : overdue ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
                                        : 'bg-muted text-muted-foreground')}>

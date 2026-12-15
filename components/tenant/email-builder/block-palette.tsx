@@ -35,7 +35,7 @@ function DraggablePaletteItem({ type, icon: Icon, description }: { type: BlockTy
       <Icon className="w-4 h-4 text-muted-foreground shrink-0" />
       <div className="min-w-0">
         <p className="text-xs font-medium">{BLOCK_LABELS[type]}</p>
-        <p className="text-[10px] text-muted-foreground">{description}</p>
+        <p className="text-[11px] text-muted-foreground">{description}</p>
       </div>
     </div>
   );
@@ -44,7 +44,7 @@ function DraggablePaletteItem({ type, icon: Icon, description }: { type: BlockTy
 export default function BlockPalette() {
   return (
     <div className="space-y-1">
-      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-2">Blocks</p>
+      <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-2">Blocks</p>
       {PALETTE_ITEMS.map(item => (
         <DraggablePaletteItem key={item.type} {...item} />
       ))}

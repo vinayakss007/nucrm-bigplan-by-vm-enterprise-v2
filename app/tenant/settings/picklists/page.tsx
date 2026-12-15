@@ -219,7 +219,7 @@ export default function PicklistsPage() {
               )}>
               <Icon className="w-3.5 h-3.5" />
               {label}
-              <span className="text-[10px] text-muted-foreground/60 tabular-nums">{count}</span>
+              <span className="text-[11px] text-muted-foreground/60 tabular-nums">{count}</span>
             </button>
           );
         })}
@@ -259,9 +259,9 @@ export default function PicklistsPage() {
               {/* Reorder */}
               <div className="flex flex-col text-muted-foreground/40">
                 <button onClick={() => moveEntry(activeCat, idx, -1)} disabled={idx === 0}
-                  className="hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed text-[10px] leading-none">▲</button>
+                  className="hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed text-[11px] leading-none">▲</button>
                 <button onClick={() => moveEntry(activeCat, idx, 1)} disabled={idx === list.length - 1}
-                  className="hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed text-[10px] leading-none">▼</button>
+                  className="hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed text-[11px] leading-none">▼</button>
               </div>
 
               {/* Color picker */}

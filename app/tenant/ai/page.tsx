@@ -191,7 +191,7 @@ export default function AIHubPage() {
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">{cap.desc}</p>
                   {cap.depends_on.length > 0 && (
-                    <p className="text-[10px] text-muted-foreground/70 mt-1.5 truncate">
+                    <p className="text-[11px] text-muted-foreground/70 mt-1.5 truncate">
                       <span className="font-semibold">Needs:</span> {cap.depends_on.join(' · ')}
                     </p>
                   )}
@@ -233,7 +233,7 @@ export default function AIHubPage() {
                 )} />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold truncate">{getProviderLabel(p.id)}</p>
-                  <p className="text-[10px] text-muted-foreground truncate font-mono">{preset?.defaultModel ?? 'custom'}</p>
+                  <p className="text-[11px] text-muted-foreground truncate font-mono">{preset?.defaultModel ?? 'custom'}</p>
                 </div>
               </div>
             );
@@ -250,11 +250,11 @@ function Stat({ icon: Icon, label, value, sub, accent }: { icon: LucideIcon; lab
       'rounded-xl border-2 p-3 shadow-sm hover:shadow-md transition-shadow',
       accent === 'amber' ? 'border-amber-300/80 bg-amber-50/40 dark:bg-amber-950/20' : 'border-border/80 bg-card',
     )}>
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">
+      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">
         <Icon className="w-3 h-3" /> <span className="truncate">{label}</span>
       </div>
       <p className="text-3xl font-black tabular-nums mt-1 text-foreground">{value}</p>
-      {sub && <p className="text-[10px] font-medium text-muted-foreground/60 mt-0.5">{sub}</p>}
+      {sub && <p className="text-[11px] font-medium text-muted-foreground/60 mt-0.5">{sub}</p>}
     </div>
   );
 }

@@ -204,17 +204,17 @@ export default function SequencesPage() {
                     <div className="w-7 h-7 rounded-full bg-violet-100 dark:bg-violet-950/40 text-violet-600 text-xs font-bold flex items-center justify-center shrink-0 mt-2">{i+1}</div>
                     <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
-                        <label htmlFor="aseq-wait-days" className="block text-[10px] font-medium text-muted-foreground mb-1">Wait (days)</label>
+                        <label htmlFor="aseq-wait-days" className="block text-[11px] font-medium text-muted-foreground mb-1">Wait (days)</label>
                         <input id="aseq-wait-days" type="number" min="0" value={step.delay_days} onChange={e => updateStep(i, 'delay_days', parseInt(e.target.value)||0)} className={inp} />
                       </div>
                       <div>
-                        <label htmlFor="aseq-action" className="block text-[10px] font-medium text-muted-foreground mb-1">Action</label>
+                        <label htmlFor="aseq-action" className="block text-[11px] font-medium text-muted-foreground mb-1">Action</label>
                         <select id="aseq-action" value={step.action_type} onChange={e => updateStep(i, 'action_type', e.target.value as StepAction)} className={inp}>
                           {STEP_ACTIONS.map(a => <option key={a} value={a}>{STEP_LABELS[a]}</option>)}
                         </select>
                       </div>
                       <div>
-                        <label htmlFor="aseq-step-action-type-email-email-subject-step-ac" className="block text-[10px] font-medium text-muted-foreground mb-1">
+                        <label htmlFor="aseq-step-action-type-email-email-subject-step-ac" className="block text-[11px] font-medium text-muted-foreground mb-1">
                           {step.action_type === 'email' ? 'Email Subject' : step.action_type === 'delay' ? '—' : 'Task Title'}
                         </label>
                         <input id="aseq-step-action-type-email-email-subject-step-ac" value={step.action_type === 'email' ? step.subject : step.content}
@@ -274,7 +274,7 @@ export default function SequencesPage() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold text-sm">{seq.name}</p>
-                  <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full',
+                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full',
                     seq.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>
                     {seq.is_active ? 'Active' : 'Paused'}
                   </span>

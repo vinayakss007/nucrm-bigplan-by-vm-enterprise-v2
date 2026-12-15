@@ -73,7 +73,7 @@ export default function SettingsMobilePicker() {
         <div className="flex items-center gap-2 min-w-0">
           <Menu className="w-4 h-4 text-muted-foreground shrink-0" />
           <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground/70">
               {current?.scope?.label ?? 'Settings'}
               {current?.group ? ' · ' + current.group.label : ''}
             </p>
@@ -97,7 +97,7 @@ export default function SettingsMobilePicker() {
               </button>
               <h2 id={sheetTitleId} className="text-sm font-bold flex-1">Settings</h2>
               {q && (
-                <span className="text-[10px] text-muted-foreground tabular-nums">
+                <span className="text-[11px] text-muted-foreground tabular-nums">
                   {totalMatches} match{totalMatches === 1 ? '' : 'es'}
                 </span>
               )}
@@ -126,7 +126,7 @@ export default function SettingsMobilePicker() {
             {/* List */}
             <div className="flex-1 overflow-y-auto scrollbar-thin px-3 py-3 space-y-3 pb-12">
               {adminCheckFailed && (
-                <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-[10px] text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
+                <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
                   Admin status could not be read — admin-only settings may be hidden.
                 </p>
               )}
@@ -145,14 +145,14 @@ export default function SettingsMobilePicker() {
                   <div key={scope.id} className="space-y-2">
                     <div className="flex items-center gap-2 px-1">
                       <ScopeIcon className="w-3.5 h-3.5 text-muted-foreground" />
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                      <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
                         {scope.label}
                       </span>
-                      <span className="text-[10px] text-muted-foreground/50">— {scope.desc}</span>
+                      <span className="text-[11px] text-muted-foreground/50">— {scope.desc}</span>
                     </div>
                     {scopeGroups.map(group => (
                       <div key={group.id}>
-                        <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                        <p className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
                           {group.label}
                         </p>
                         <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">

@@ -151,7 +151,7 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
       )}
       {conversation.length > 0 && (
         <div className="space-y-1 pb-2 mb-2 border-b border-border">
-          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide px-2.5 pt-1">Conversations</p>
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide px-2.5 pt-1">Conversations</p>
           {conversation.map(message => {
             const style = CHANNEL_STYLE[message.channel] ?? CHANNEL_STYLE.email;
             const Icon = style.icon;
@@ -163,14 +163,14 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-sm font-medium truncate">{message.subject || message.body || 'Message'}</p>
-                    <span className="text-[10px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{message.direction}</span>
+                    <span className="text-[11px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{message.direction}</span>
                     {message.intent && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">{message.intent}</span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">{message.intent}</span>
                     )}
                   </div>
                   {message.subject && message.body && <p className="text-xs text-muted-foreground truncate mt-0.5">{message.body}</p>}
                   {message.aiSummary && <p className="text-xs text-muted-foreground mt-0.5">{message.aiSummary}</p>}
-                  <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                  <p className="text-[11px] text-muted-foreground/60 mt-0.5">
                     {new Date(message.occurredAt).toLocaleString()} · {message.channel}
                     {message.status ? ` · ${message.status}` : ''}
                   </p>
@@ -191,10 +191,10 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <p className="text-sm font-medium truncate">{entry.title}</p>
-                <span className="text-[10px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{entry.type}</span>
+                <span className="text-[11px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{entry.type}</span>
               </div>
               {entry.description && <p className="text-xs text-muted-foreground truncate mt-0.5">{entry.description}</p>}
-              <p className="text-[10px] text-muted-foreground/60 mt-0.5">{new Date(entry.created_at).toLocaleString()}</p>
+              <p className="text-[11px] text-muted-foreground/60 mt-0.5">{new Date(entry.created_at).toLocaleString()}</p>
             </div>
           </div>
         );

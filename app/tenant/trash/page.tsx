@@ -163,7 +163,7 @@ export default function TrashPage() {
             const urgent = item.days_remaining <= 3;
             return (
               <div key={item.id} className={cn('flex items-center gap-4 p-4 hover:bg-accent/20 transition-colors', urgent && 'bg-red-50/50 dark:bg-red-950/10')}>
-                <span className={cn('text-[10px] font-bold px-2 py-1 rounded-full shrink-0', cfg.color)}>
+                <span className={cn('text-[11px] font-bold px-2 py-1 rounded-full shrink-0', cfg.color)}>
                   {cfg.label}
                 </span>
                 <div className="flex-1 min-w-0">

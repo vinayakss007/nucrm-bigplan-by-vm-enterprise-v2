@@ -244,7 +244,7 @@ export default function AISummarizePage() {
         <div className="space-y-3">
           <Card title="TL;DR" extra={
             result && (
-              <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono">
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
                 <span>{result.provider}</span>
                 <span>·</span>
                 <span>{result.tokensUsed} tokens</span>

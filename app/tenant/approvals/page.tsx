@@ -205,7 +205,7 @@ export default function ApprovalsPage() {
               )}
             >
               {f.label}
-              <span className={cn('text-[10px] px-1.5 py-0.5 rounded font-bold', active ? 'bg-white/20' : 'bg-muted-foreground/10')}>
+              <span className={cn('text-[11px] px-1.5 py-0.5 rounded font-bold', active ? 'bg-white/20' : 'bg-muted-foreground/10')}>
                 {count}
               </span>
             </button>
@@ -271,7 +271,7 @@ export default function ApprovalsPage() {
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{row.entity_type}</span>
-                  <span className={cn('text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', STATUS_COLORS[row.status])}>
+                  <span className={cn('text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', STATUS_COLORS[row.status])}>
                     {row.status}
                   </span>
                   <span className="text-xs font-mono text-muted-foreground/60 truncate" title={row.rule_id}>
@@ -371,7 +371,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
                          'text-red-700 dark:text-red-400';
   return (
     <div className="rounded-xl border-2 border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
       <p className={cn('text-3xl font-black mt-1 tabular-nums', toneClass)}>{value}</p>
     </div>
   );

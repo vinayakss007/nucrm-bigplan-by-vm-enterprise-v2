@@ -310,10 +310,10 @@ export default function TicketsPage() {
                     </button>
                     <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/tenant/tickets/${ticket.id}`); } }} className="flex-1 min-w-0 cursor-pointer" onClick={() => router.push(`/tenant/tickets/${ticket.id}`)}>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className={cn("text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full", getStatusColor(ticket.status))}>
+                        <span className={cn("text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full", getStatusColor(ticket.status))}>
                           {ticket.status.replace('_', ' ')}
                         </span>
-                        <span className={cn("text-[10px] font-bold uppercase tracking-wider", getPriorityColor(ticket.priority))}>
+                        <span className={cn("text-[11px] font-bold uppercase tracking-wider", getPriorityColor(ticket.priority))}>
                           {ticket.priority}
                         </span>
                         <span className="text-xs text-muted-foreground">• {ticket.category}</span>

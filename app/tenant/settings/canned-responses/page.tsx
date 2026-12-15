@@ -210,9 +210,9 @@ export default function CannedResponsesPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <p className="text-sm font-semibold">{r.title}</p>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{r.category}</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{r.category}</span>
                     {r.shortcut && (
-                      <code className="text-[10px] font-mono bg-violet-100 dark:bg-violet-950/40 text-violet-700 px-1.5 py-0.5 rounded">{r.shortcut}</code>
+                      <code className="text-[11px] font-mono bg-violet-100 dark:bg-violet-950/40 text-violet-700 px-1.5 py-0.5 rounded">{r.shortcut}</code>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2">{r.content}</p>

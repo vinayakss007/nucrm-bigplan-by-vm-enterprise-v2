@@ -105,7 +105,7 @@ export default function RecordAiActions({ entityType, entityId, canEdit = false 
           <p className="text-xs font-semibold">{result.title}</p>
           <p className="text-xs text-muted-foreground whitespace-pre-wrap mt-1">{result.body}</p>
           {result.kind === 'draft' && (
-            <p className="text-[10px] text-muted-foreground mt-2">Saved as a draft — review it before sending.</p>
+            <p className="text-[11px] text-muted-foreground mt-2">Saved as a draft — review it before sending.</p>
           )}
         </div>
       )}

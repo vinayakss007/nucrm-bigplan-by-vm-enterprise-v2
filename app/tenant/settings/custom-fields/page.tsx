@@ -172,7 +172,7 @@ export default function TenantCustomFields() {
   ];
 
   return (
-    <div className="p-6 mx-auto space-y-6">
+    <div className="dark bg-background text-foreground rounded-xl min-h-full p-6 mx-auto space-y-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
@@ -286,11 +286,11 @@ export default function TenantCustomFields() {
                   </td>
                   <td className="px-4 py-3">
                     {field.is_calculated ? (
-                      <span className="px-2 py-0.5 bg-purple-900/50 text-purple-300 border border-purple-700 rounded text-[10px] font-bold uppercase tracking-wider">
+                      <span className="px-2 py-0.5 bg-purple-900/50 text-purple-300 border border-purple-700 rounded text-[11px] font-bold uppercase tracking-wider">
                         Formula
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 bg-gray-800 text-gray-500 rounded text-[10px] font-bold uppercase tracking-wider">
+                      <span className="px-2 py-0.5 bg-gray-800 text-gray-500 rounded text-[11px] font-bold uppercase tracking-wider">
                         Manual
                       </span>
                     )}
@@ -571,7 +571,7 @@ function FieldFormModal({ mode, field, fieldTypes, onClose, onSubmit }: {
                 />
                 <span className="text-sm font-semibold text-purple-300">Calculated Field (Formula)</span>
               </label>
-              <div className="px-2 py-0.5 bg-purple-900/30 text-purple-400 rounded text-[10px] font-bold uppercase">No-Code Logic</div>
+              <div className="px-2 py-0.5 bg-purple-900/30 text-purple-400 rounded text-[11px] font-bold uppercase">No-Code Logic</div>
             </div>
 
             {isCalculated ? (
@@ -584,7 +584,7 @@ function FieldFormModal({ mode, field, fieldTypes, onClose, onSubmit }: {
                   className="w-full px-3 py-2 bg-gray-900 border border-purple-900/50 rounded-lg text-cyan-300 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                   rows={2}
                 />
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Use <code className="text-purple-400">{'{{field_key}}'}</code> to reference other fields. Supports math and strings.
                 </p>
               </div>

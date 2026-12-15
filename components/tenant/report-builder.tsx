@@ -188,7 +188,7 @@ export default function ReportBuilder() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Entity */}
           <div>
-            <label htmlFor="report-builder-data-source" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+            <label htmlFor="report-builder-data-source" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
               Data Source
             </label>
             <select id="report-builder-data-source"
@@ -204,7 +204,7 @@ export default function ReportBuilder() {
 
           {/* Metric */}
           <div>
-            <label htmlFor="report-builder-metric" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+            <label htmlFor="report-builder-metric" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
               Metric
             </label>
             <select id="report-builder-metric"
@@ -226,7 +226,7 @@ export default function ReportBuilder() {
 
           {/* Group By */}
           <div>
-            <label htmlFor="report-builder-group-by" className="block text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+            <label htmlFor="report-builder-group-by" className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
               Group By
             </label>
             <select id="report-builder-group-by"
@@ -434,10 +434,10 @@ export default function ReportBuilder() {
               <table className="w-full min-w-[640px]">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="px-4 py-2.5 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Label</th>
-                    <th className="px-4 py-2.5 text-right text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Value</th>
-                    <th className="px-4 py-2.5 text-right text-[10px] font-bold text-muted-foreground uppercase tracking-wider">%</th>
-                    <th className="px-4 py-2.5 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider w-32">Bar</th>
+                    <th className="px-4 py-2.5 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Label</th>
+                    <th className="px-4 py-2.5 text-right text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Value</th>
+                    <th className="px-4 py-2.5 text-right text-[11px] font-bold text-muted-foreground uppercase tracking-wider">%</th>
+                    <th className="px-4 py-2.5 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider w-32">Bar</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -473,7 +473,7 @@ export default function ReportBuilder() {
           </div>
 
           {/* Meta */}
-          <p className="text-[10px] text-muted-foreground text-right">
+          <p className="text-[11px] text-muted-foreground text-right">
             Generated {new Date(result.meta.generatedAt).toLocaleString()} · {result.meta.entity} by {result.meta.groupBy}
           </p>
         </div>

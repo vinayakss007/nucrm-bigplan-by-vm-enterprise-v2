@@ -253,7 +253,7 @@ export default function AIAtRiskPage() {
                         <div className="text-xs text-muted-foreground">
                           {deal.contactName} @ {deal.companyName || "Unknown"}
                         </div>
-                        <div className="inline-flex px-2 py-0.5 rounded-md bg-muted text-[10px] font-bold uppercase tracking-wider border">
+                        <div className="inline-flex px-2 py-0.5 rounded-md bg-muted text-[11px] font-bold uppercase tracking-wider border">
                           {deal.stageName}
                         </div>
                       </div>
@@ -274,7 +274,7 @@ export default function AIAtRiskPage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-4">
                         <div className="text-center" title="Days since activity">
-                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                          <div className="text-[11px] font-bold text-muted-foreground uppercase">
                             Idle
                           </div>
                           <div
@@ -289,7 +289,7 @@ export default function AIAtRiskPage() {
                           </div>
                         </div>
                         <div className="text-center" title="Days in stage">
-                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                          <div className="text-[11px] font-bold text-muted-foreground uppercase">
                             Stuck
                           </div>
                           <div className="text-sm font-bold">
@@ -297,7 +297,7 @@ export default function AIAtRiskPage() {
                           </div>
                         </div>
                         <div className="text-center" title="AI Sentiment Score">
-                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                          <div className="text-[11px] font-bold text-muted-foreground uppercase">
                             Mood
                           </div>
                           <div

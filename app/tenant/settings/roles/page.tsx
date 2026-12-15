@@ -83,7 +83,7 @@ function RoleEditor({ role, onSave, onClose }: {
                 <button onClick={() => setOpenCat(open?null:cat)} className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-accent transition-colors">
                   <div className="flex items-center gap-3"><Shield className="w-4 h-4 text-violet-500" /><span className="text-sm font-semibold">{cat}</span><span className="text-xs text-muted-foreground">{catGranted}/{catPs.length}</span></div>
                   <div className="flex items-center gap-2">
-                    {role?.slug!=='admin' && <><button type="button" onClick={e => {e.stopPropagation();setCatAll(cat,true);}} className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">All</button><button type="button" onClick={e => {e.stopPropagation();setCatAll(cat,false);}} className="text-[10px] px-2 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400">None</button></>}
+                    {role?.slug!=='admin' && <><button type="button" onClick={e => {e.stopPropagation();setCatAll(cat,true);}} className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">All</button><button type="button" onClick={e => {e.stopPropagation();setCatAll(cat,false);}} className="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400">None</button></>}
                     <ChevronDown className={cn('w-4 h-4 text-muted-foreground transition-transform', open&&'rotate-180')} />
                   </div>
                 </button>
@@ -97,7 +97,7 @@ function RoleEditor({ role, onSave, onClose }: {
                           {g && <Check className="w-3 h-3 text-white" />}
                         </button>
                         <div className="flex-1"><p className="text-sm font-medium">{perm.label}</p><p className="text-xs text-muted-foreground">{perm.description}</p></div>
-                        <span className={cn('text-[10px] font-semibold', DANGER_COLORS[perm.dangerLevel])}>{perm.dangerLevel==='danger'?'⚠ Destructive':perm.dangerLevel==='moderate'?'● Write':'● Read'}</span>
+                        <span className={cn('text-[11px] font-semibold', DANGER_COLORS[perm.dangerLevel])}>{perm.dangerLevel==='danger'?'⚠ Destructive':perm.dangerLevel==='moderate'?'● Write':'● Read'}</span>
                       </div>
                     );
                   })}
@@ -191,7 +191,7 @@ export default function RolesPermissionsPage() {
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-semibold text-sm">{role.name}</p>
-                        {['admin','manager','sales','viewer'].includes(role.slug ?? '') && <span className="text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 px-1.5 py-0.5 rounded-full flex items-center gap-1"><Lock className="w-2.5 h-2.5" />System</span>}
+                        {['admin','manager','sales','viewer'].includes(role.slug ?? '') && <span className="text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 px-1.5 py-0.5 rounded-full flex items-center gap-1"><Lock className="w-2.5 h-2.5" />System</span>}
                       </div>
                       {role.description && <p className="text-xs text-muted-foreground mt-0.5">{role.description}</p>}
                       <p className="text-xs text-muted-foreground mt-1">{role.permissions?.all ? `All ${PERMISSIONS.length}` : g} permission{g!==1?'s':''}</p>

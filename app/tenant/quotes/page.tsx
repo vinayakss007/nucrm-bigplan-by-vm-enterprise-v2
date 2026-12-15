@@ -173,7 +173,7 @@ function QuotesPageInner() {
   };
 
   const SortHeader = ({ field, children }: { field: string; children: React.ReactNode }) => (
-    <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
+    <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
       <span className="inline-flex items-center gap-1">{children}{sortBy === field ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}</span>
     </th>
   );
@@ -283,12 +283,12 @@ function QuotesPageInner() {
               <thead className="border-b border-border bg-muted/30">
                 <tr>
                   <SortHeader field="quoteNumber">Quote #</SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
                   <SortHeader field="title"><span className="hidden sm:inline">Title</span></SortHeader>
                   <SortHeader field="totalAmount">Amount</SortHeader>
                   <SortHeader field="expiresAt"><span className="hidden md:inline">Expires</span></SortHeader>
                   <SortHeader field="status"><span className="hidden sm:inline">Status</span></SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -300,7 +300,7 @@ function QuotesPageInner() {
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(quote.totalAmount || '0').toFixed(2)}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{quote.expiresAt ? formatDate(quote.expiresAt) : '-'}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[quote.status] || 'bg-muted text-muted-foreground'}`}>{quote.status}</span>
+                      <span className={`px-2 py-1 text-[11px] rounded-full font-medium ${statusColors[quote.status] || 'bg-muted text-muted-foreground'}`}>{quote.status}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">

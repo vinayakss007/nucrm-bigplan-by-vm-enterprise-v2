@@ -150,7 +150,7 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
       {/* Output Handle(s): a condition has a true and a false path. */}
       {data.nodeType === 'condition' ? (
         <>
-          <div className="flex justify-between mt-3 text-[10px] font-semibold">
+          <div className="flex justify-between mt-3 text-[11px] font-semibold">
             <span className="text-emerald-600">True</span>
             <span className="text-red-500">False</span>
           </div>
@@ -683,15 +683,15 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
               </h4>
               <ul className="space-y-3">
                 <li className="text-[11px] text-muted-foreground flex gap-2.5 items-start">
-                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[10px] font-bold">1</span>
+                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[11px] font-bold">1</span>
                   <span>Add blocks from the <b>Palette</b> on the left.</span>
                 </li>
                 <li className="text-[11px] text-muted-foreground flex gap-2.5 items-start">
-                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[10px] font-bold">2</span>
+                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[11px] font-bold">2</span>
                   <span>Connect blocks by dragging between the <b>purple dots</b>.</span>
                 </li>
                 <li className="text-[11px] text-muted-foreground flex gap-2.5 items-start">
-                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[10px] font-bold">3</span>
+                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[11px] font-bold">3</span>
                   <span>Click any block to <b>Configure</b> its specific settings.</span>
                 </li>
               </ul>

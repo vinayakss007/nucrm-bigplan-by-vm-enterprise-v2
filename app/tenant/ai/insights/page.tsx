@@ -171,12 +171,12 @@ export default function AIInsightsPage() {
                 <div key={insight.id || `${insight.type}-${insight.title}`} className="rounded-xl border bg-card p-4">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold">{insight.title}</p>
-                    <span className={cn('text-[9px] px-1.5 py-0.5 rounded font-bold uppercase', PRIORITY_STYLE[insight.priority] ?? PRIORITY_STYLE.medium)}>
+                    <span className={cn('text-[10px] px-1.5 py-0.5 rounded font-bold uppercase', PRIORITY_STYLE[insight.priority] ?? PRIORITY_STYLE.medium)}>
                       {insight.priority}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">{insight.content}</p>
-                  <p className="text-[10px] text-muted-foreground/70 mt-2">{insight.type} · score {String(insight.score)}</p>
+                  <p className="text-[11px] text-muted-foreground/70 mt-2">{insight.type} · score {String(insight.score)}</p>
                 </div>
               ))}
             </div>

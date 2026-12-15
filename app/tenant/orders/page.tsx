@@ -164,7 +164,7 @@ function OrdersPageInner() {
   };
 
   const SortHeader = ({ field, children }: { field: string; children: React.ReactNode }) => (
-    <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
+    <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
       <span className="inline-flex items-center gap-1">{children}{sortBy === field ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}</span>
     </th>
   );
@@ -275,12 +275,12 @@ function OrdersPageInner() {
               <thead className="border-b border-border bg-muted/30">
                 <tr>
                   <SortHeader field="orderNumber">Order #</SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
                   <SortHeader field="title"><span className="hidden sm:inline">Title</span></SortHeader>
                   <SortHeader field="orderDate"><span className="hidden md:inline">Date</span></SortHeader>
                   <SortHeader field="totalAmount">Amount</SortHeader>
                   <SortHeader field="status"><span className="hidden sm:inline">Status</span></SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -292,7 +292,7 @@ function OrdersPageInner() {
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(order.orderDate)}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(order.totalAmount).toFixed(2)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[order.status] || 'bg-muted text-muted-foreground'}`}>
+                      <span className={`px-2 py-1 text-[11px] rounded-full font-medium ${statusColors[order.status] || 'bg-muted text-muted-foreground'}`}>
                         {order.status}
                       </span>
                     </td>

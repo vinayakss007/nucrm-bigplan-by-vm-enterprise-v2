@@ -124,13 +124,13 @@ function TemplateEditor({ template, onSave, onCancel }: EditorProps) {
                 <div className="flex gap-0.5 bg-muted rounded-lg p-0.5 ml-2">
                   <button
                     onClick={() => setEditorMode('code')}
-                    className={cn('px-2 py-0.5 rounded text-[10px] font-medium transition-colors', editorMode === 'code' ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground')}
+                    className={cn('px-2 py-0.5 rounded text-[11px] font-medium transition-colors', editorMode === 'code' ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground')}
                   >
                     Code
                   </button>
                   <button
                     onClick={() => setEditorMode('visual')}
-                    className={cn('px-2 py-0.5 rounded text-[10px] font-medium transition-colors flex items-center gap-1', editorMode === 'visual' ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground')}
+                    className={cn('px-2 py-0.5 rounded text-[11px] font-medium transition-colors flex items-center gap-1', editorMode === 'visual' ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground')}
                   >
                     <Blocks className="w-3 h-3" />Visual
                   </button>
@@ -365,7 +365,7 @@ export default function EmailTemplatesPage() {
                   <p className="font-semibold truncate">{t.name}</p>
                   <p className="text-xs text-muted-foreground truncate">{t.subject}</p>
                 </div>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300 capitalize shrink-0">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300 capitalize shrink-0">
                   {t.category}
                 </span>
               </div>

@@ -80,7 +80,7 @@ export default function AILayout({ children }: { children: React.ReactNode }) {
             <h2 className="text-sm font-bold flex items-center gap-1.5">
               <Sparkles className="w-4 h-4 text-violet-600" /> AI Hub
             </h2>
-            <Link href="/tenant/dashboard" className="text-[10px] text-muted-foreground hover:text-foreground">
+            <Link href="/tenant/dashboard" className="text-[11px] text-muted-foreground hover:text-foreground">
               ← Back
             </Link>
           </div>
@@ -109,7 +109,7 @@ export default function AILayout({ children }: { children: React.ReactNode }) {
                     </div>
                     {item.desc && (
                       <p className={cn(
-                        'text-[10px] mt-0.5 truncate',
+                        'text-[11px] mt-0.5 truncate',
                         active ? 'text-violet-600/70 dark:text-violet-400/70' : 'text-muted-foreground/70',
                       )}>{item.desc}</p>
                     )}

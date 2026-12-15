@@ -221,7 +221,7 @@ export default function LeadScoringRulesPage() {
                   <td className="px-4 py-3 text-muted-foreground/60 text-xs font-mono">{i + 1}</td>
                   <td className="px-4 py-3">
                     <div className="font-medium">{r.factor}</div>
-                    {r.condition && <code className="text-[10px] bg-muted px-1 rounded text-muted-foreground">{r.condition}</code>}
+                    {r.condition && <code className="text-[11px] bg-muted px-1 rounded text-muted-foreground">{r.condition}</code>}
                   </td>
                   <td className="px-4 py-3 text-center">
                     <span className={cn(
@@ -235,7 +235,7 @@ export default function LeadScoringRulesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <span className={cn(
-                      'inline-flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded',
+                      'inline-flex items-center gap-1 text-[11px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded',
                       r.active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
                     )}>
                       {r.active ? 'Active' : 'Inactive'}
@@ -315,7 +315,7 @@ export default function LeadScoringRulesPage() {
                   onChange={e => setEditing(prev => ({ ...prev!, weight: parseInt(e.target.value) || 0 }))}
                   className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
                 />
-                <p className="text-[10px] text-muted-foreground italic">Positive for boosters, negative for disqualifiers.</p>
+                <p className="text-[11px] text-muted-foreground italic">Positive for boosters, negative for disqualifiers.</p>
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="ls-condition-optional" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Condition (Optional)</label>
@@ -325,7 +325,7 @@ export default function LeadScoringRulesPage() {
                   placeholder="e.g. metadata.has_linkedin == true"
                   className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all font-mono text-xs"
                 />
-                <p className="text-[10px] text-muted-foreground italic">SQL-like or prompt hint condition.</p>
+                <p className="text-[11px] text-muted-foreground italic">SQL-like or prompt hint condition.</p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">

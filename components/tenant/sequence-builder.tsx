@@ -428,7 +428,7 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
                   placeholder="Email body (supports {{first_name}}, {{company}}, etc.)"
                   className="w-full min-h-[200px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
               </div>
-              <p className="text-[10px] text-muted-foreground">An unsubscribe link will be automatically injected into all email steps.</p>
+              <p className="text-[11px] text-muted-foreground">An unsubscribe link will be automatically injected into all email steps.</p>
             </>
           )}
 

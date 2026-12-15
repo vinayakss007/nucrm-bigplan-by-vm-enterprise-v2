@@ -233,7 +233,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
                       {l.score != null && l.score > 0 && (
                         <span className="text-xs font-semibold text-violet-600">{l.score}</span>
                       )}
-                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize ${STATUS_COLOR[l.lead_status] ?? STATUS_COLOR['new']}`}>
+                      <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize ${STATUS_COLOR[l.lead_status] ?? STATUS_COLOR['new']}`}>
                         {l.lead_status}
                       </span>
                     </div>
@@ -265,7 +265,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
                       <p className="text-sm font-medium">{c.first_name} {c.last_name}</p>
                       {c.email && <p className="text-xs text-muted-foreground truncate">{c.email}</p>}
                     </div>
-                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize ${STATUS_COLOR[c.lead_status ?? 'new'] ?? STATUS_COLOR['new']}`}>
+                    <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize ${STATUS_COLOR[c.lead_status ?? 'new'] ?? STATUS_COLOR['new']}`}>
                       {c.lead_status}
                     </span>
                   </Link>
@@ -290,7 +290,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <p className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value))}</p>
-                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize ${STAGE_COLOR[(d.stage ?? "lead").toLowerCase()] ?? STAGE_COLOR["lead"]}`}>
+                      <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize ${STAGE_COLOR[(d.stage ?? "lead").toLowerCase()] ?? STAGE_COLOR["lead"]}`}>
                         {d.stage}
                       </span>
                     </div>

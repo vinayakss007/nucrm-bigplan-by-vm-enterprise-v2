@@ -62,7 +62,7 @@ export default function SettingsNav() {
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-sm font-bold">Settings</h2>
-            <Link href="/tenant/dashboard" className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1">
+            <Link href="/tenant/dashboard" className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1">
               <ExternalLink className="w-3 h-3" /> Back to app
             </Link>
           </div>
@@ -83,7 +83,7 @@ export default function SettingsNav() {
             )}
           </div>
           {q && (
-            <p className="text-[10px] text-muted-foreground px-1">
+            <p className="text-[11px] text-muted-foreground px-1">
               {totalMatches} match{totalMatches === 1 ? '' : 'es'}
             </p>
           )}
@@ -98,7 +98,7 @@ export default function SettingsNav() {
         )}
 
         {adminCheckFailed && (
-          <p role="alert" className="mx-1 mb-3 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-[10px] text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
+          <p role="alert" className="mx-1 mb-3 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
             Admin status could not be read — admin-only settings may be hidden.
           </p>
         )}
@@ -153,7 +153,7 @@ export default function SettingsNav() {
                           </div>
                           {item.desc && (
                             <p className={cn(
-                              'text-[10px] mt-0.5 truncate',
+                              'text-[11px] mt-0.5 truncate',
                               active ? 'text-violet-600/70 dark:text-violet-400/70' : 'text-muted-foreground/70 group-hover:text-muted-foreground'
                             )}>{item.desc}</p>
                           )}

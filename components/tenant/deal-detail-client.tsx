@@ -495,7 +495,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                             </p>
                           )}
                         </div>
-                        <Badge className={cn('text-[10px] font-semibold', sCfg.color)}>{sCfg.label}</Badge>
+                        <Badge className={cn('text-[11px] font-semibold', sCfg.color)}>{sCfg.label}</Badge>
                         <span className={cn('text-xs font-semibold', pCfg.color)}>{pCfg.label}</span>
                       </div>
                     );

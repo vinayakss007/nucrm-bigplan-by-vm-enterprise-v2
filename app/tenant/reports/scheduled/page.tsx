@@ -160,7 +160,7 @@ export default function ScheduledReportsPage() {
                 </div>
               </div>
               <div className="flex items-center gap-1">
-                <span className={cn('px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize mr-2',
+                <span className={cn('px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize mr-2',
                   r.status === 'active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400' :
                   r.status === 'paused' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400' :
                   'bg-red-100 text-red-600')}>

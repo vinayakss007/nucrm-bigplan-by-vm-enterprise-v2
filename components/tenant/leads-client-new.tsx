@@ -574,7 +574,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
             <Filter className="w-3.5 h-3.5" />
             <span>Filters</span>
             {activeFilterCount > 0 && (
-              <span className="inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-violet-600 text-white text-[10px] font-bold">{activeFilterCount}</span>
+              <span className="inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-violet-600 text-white text-[11px] font-bold">{activeFilterCount}</span>
             )}
           </Button>
         </div>
@@ -656,7 +656,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                 placeholder="e.g. vip, enterprise"
                 className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
               />
-              <p className="text-[10px] text-muted-foreground mt-1">Comma separated; matches leads with all listed tags.</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Comma separated; matches leads with all listed tags.</p>
             </div>
             <div>
               <span id="lead-filter-score-label" className="block text-xs font-semibold text-muted-foreground mb-1.5 uppercase tracking-wide">Score Range</span>

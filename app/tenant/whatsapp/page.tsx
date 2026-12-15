@@ -153,14 +153,14 @@ export default function WhatsAppPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-medium truncate">{conversationTitle(c)}</span>
                     {c.unread > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-600 text-white shrink-0">{c.unread}</span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-600 text-white shrink-0">{c.unread}</span>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground truncate mt-0.5">
                     {c.lastMessage?.content || 'No messages'}
                   </p>
                   {c.lastMessageAt && (
-                    <p className="text-[10px] text-muted-foreground/60 mt-0.5">{new Date(c.lastMessageAt).toLocaleString()}</p>
+                    <p className="text-[11px] text-muted-foreground/60 mt-0.5">{new Date(c.lastMessageAt).toLocaleString()}</p>
                   )}
                 </button>
               ))}
@@ -193,7 +193,7 @@ export default function WhatsAppPage() {
                   )}
                 >
                   {m.content}
-                  <div className={cn('text-[10px] mt-1', m.direction === 'inbound' ? 'text-muted-foreground/60' : 'text-white/70')}>
+                  <div className={cn('text-[11px] mt-1', m.direction === 'inbound' ? 'text-muted-foreground/60' : 'text-white/70')}>
                     {new Date(m.createdAt).toLocaleString()} · {m.status}
                   </div>
                 </div>

@@ -174,7 +174,7 @@ export default function OffersListPage() {
             >
               <Icon className="w-3.5 h-3.5" />
               {s.label}
-              <span className={cn('text-[10px] px-1.5 py-0.5 rounded font-bold', active ? 'bg-white/20' : 'bg-muted-foreground/10')}>
+              <span className={cn('text-[11px] px-1.5 py-0.5 rounded font-bold', active ? 'bg-white/20' : 'bg-muted-foreground/10')}>
                 {count}
               </span>
             </button>
@@ -298,9 +298,9 @@ function Stat({ label, value, hint, tone }: { label: string; value: number | str
                          'text-black dark:text-white';
   return (
     <div className="rounded-xl border-2 border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
       <p className={cn('text-3xl font-black mt-1 tabular-nums', toneClass)}>{value}</p>
-      {hint && <p className="text-[10px] font-medium text-muted-foreground/60 mt-1 tabular-nums">{hint}</p>}
+      {hint && <p className="text-[11px] font-medium text-muted-foreground/60 mt-1 tabular-nums">{hint}</p>}
     </div>
   );
 }
@@ -309,7 +309,7 @@ function StatusBadge({ status }: { status: string }) {
   const cfg = STATUSES.find(s => s.id === status) ?? { label: status, tone: 'bg-muted text-foreground', icon: FileText };
   const Icon = cfg.icon;
   return (
-    <span className={cn('inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider', cfg.tone)}>
+    <span className={cn('inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider', cfg.tone)}>
       <Icon className="w-3 h-3" />
       {cfg.label || status}
     </span>

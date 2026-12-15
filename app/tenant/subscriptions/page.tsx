@@ -168,7 +168,7 @@ export default function SubscriptionsPage() {
                   <h3 className="font-semibold text-sm truncate">{sub.name}</h3>
                   <p className="text-xs text-muted-foreground">{sub.planName || sub.billingFrequency}</p>
                 </div>
-                <span className={`px-2 py-1 text-[10px] rounded-full font-medium shrink-0 ml-2 ${statusColors[sub.status]}`}>{sub.status}</span>
+                <span className={`px-2 py-1 text-[11px] rounded-full font-medium shrink-0 ml-2 ${statusColors[sub.status]}`}>{sub.status}</span>
               </div>
               <p className="text-xl font-bold text-violet-600 mb-3">${parseFloat(sub.amount).toFixed(2)}<span className="text-xs text-muted-foreground font-normal">/{sub.billingFrequency}</span></p>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">

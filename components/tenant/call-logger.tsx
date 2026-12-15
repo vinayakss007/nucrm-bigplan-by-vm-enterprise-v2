@@ -156,9 +156,9 @@ export function CallLogList({ calls }: { calls: CallLog[] }) {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium capitalize">{call.direction}</span>
-              {(call.duration ?? 0) > 0 && <span className="text-[10px] text-muted-foreground">{formatDuration(call.duration ?? 0)}</span>}
+              {(call.duration ?? 0) > 0 && <span className="text-[11px] text-muted-foreground">{formatDuration(call.duration ?? 0)}</span>}
               {call.userName && (
-                <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                   <User className="w-2.5 h-2.5" />{call.userName}
                 </span>
               )}

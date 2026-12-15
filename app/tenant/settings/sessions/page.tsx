@@ -140,7 +140,7 @@ export default function SessionsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium">{getBrowser(s.user_agent ?? '')}</p>
-                    {s.is_current && <span className="text-[10px] bg-violet-100 dark:bg-violet-900/20 text-violet-600 dark:text-violet-400 px-1.5 py-0.5 rounded-full font-semibold">Current</span>}
+                    {s.is_current && <span className="text-[11px] bg-violet-100 dark:bg-violet-900/20 text-violet-600 dark:text-violet-400 px-1.5 py-0.5 rounded-full font-semibold">Current</span>}
                   </div>
                   <p className="text-xs text-muted-foreground truncate">
                     {s.ip_address && s.ip_address !== 'unknown' ? `${s.ip_address} · ` : ''}{formatRelativeTime(s.created_at)}

@@ -109,7 +109,7 @@ function BlockContentPreview({ block }: { block: EmailBlock }) {
     }
     case 'spacer': {
       const sc = c as SpacerContent;
-      return <div style={{ height: sc.height }} className="bg-muted/30 rounded flex items-center justify-center text-[10px] text-muted-foreground">{sc.height}px</div>;
+      return <div style={{ height: sc.height }} className="bg-muted/30 rounded flex items-center justify-center text-[11px] text-muted-foreground">{sc.height}px</div>;
     }
     case 'html': {
       const htc = c as HtmlContent;

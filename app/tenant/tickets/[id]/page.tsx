@@ -260,10 +260,10 @@ export default function TicketDetailPage() {
       {/* Ticket header */}
       <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
         <div className="flex items-center gap-2 mb-3">
-          <span className={cn('text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full', statusColor[ticket.status])}>
+          <span className={cn('text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full', statusColor[ticket.status])}>
             {ticket.status.replace('_', ' ')}
           </span>
-          <span className={cn('text-[10px] font-bold uppercase tracking-wider', ticket.priority === 'urgent' ? 'text-red-600' : ticket.priority === 'high' ? 'text-orange-600' : 'text-muted-foreground')}>
+          <span className={cn('text-[11px] font-bold uppercase tracking-wider', ticket.priority === 'urgent' ? 'text-red-600' : ticket.priority === 'high' ? 'text-orange-600' : 'text-muted-foreground')}>
             {ticket.priority}
           </span>
           <span className="text-xs text-muted-foreground">• {ticket.category}</span>
@@ -289,7 +289,7 @@ export default function TicketDetailPage() {
             <div key={reply.id} className={cn('p-4', reply.is_internal && 'bg-amber-50/50 dark:bg-amber-950/10')}>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-semibold">{reply.author_name}{reply.is_internal && <span className="text-amber-600 ml-1">(Internal)</span>}</span>
-                <span className="text-[10px] text-muted-foreground">{formatRelativeTime(reply.created_at)}</span>
+                <span className="text-[11px] text-muted-foreground">{formatRelativeTime(reply.created_at)}</span>
               </div>
               <p className="text-sm whitespace-pre-wrap">{reply.body}</p>
             </div>
@@ -310,7 +310,7 @@ export default function TicketDetailPage() {
           onKeyDown={e => { if (e.metaKey && e.key === 'Enter') { e.preventDefault(); sendReply(); } }}
         />
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-muted-foreground">⌘Enter to send</span>
+          <span className="text-[11px] text-muted-foreground">⌘Enter to send</span>
           <button onClick={sendReply} disabled={sending || !replyText.trim()}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50 transition-colors">
             <Send className="w-3.5 h-3.5" />{sending ? 'Sending...' : 'Send Reply'}

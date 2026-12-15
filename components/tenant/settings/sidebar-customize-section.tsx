@@ -206,7 +206,7 @@ export default function SidebarCustomizeSection({
 
       {/* Role presets */}
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">Quick presets</p>
+        <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">Quick presets</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           {PRESETS.map(p => {
             const Icon = p.icon;
@@ -216,7 +216,7 @@ export default function SidebarCustomizeSection({
                 <Icon className="w-3.5 h-3.5 text-muted-foreground group-hover:text-violet-600 mt-0.5 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold truncate">{p.label}</p>
-                  <p className="text-[10px] text-muted-foreground line-clamp-2">{p.desc}</p>
+                  <p className="text-[11px] text-muted-foreground line-clamp-2">{p.desc}</p>
                 </div>
               </button>
             );
@@ -232,7 +232,7 @@ export default function SidebarCustomizeSection({
           return (
             <div key={sec.section} className="rounded-lg border border-border overflow-hidden">
               <div className="flex items-center justify-between gap-2 px-3 py-2 bg-muted/30 border-b border-border">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{sec.section}</p>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{sec.section}</p>
                 <button type="button"
                   onClick={() => {
                     if (allOn) {
@@ -243,7 +243,7 @@ export default function SidebarCustomizeSection({
                       onChange(Array.from(next));
                     }
                   }}
-                  className="text-[10px] font-medium text-violet-600 hover:underline">
+                  className="text-[11px] font-medium text-violet-600 hover:underline">
                   {allOn ? 'Hide all in section' : allOff ? 'Show all in section' : 'Show all'}
                 </button>
               </div>

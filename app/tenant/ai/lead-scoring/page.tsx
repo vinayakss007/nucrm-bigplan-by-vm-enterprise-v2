@@ -182,7 +182,7 @@ export default function AILeadScoringPage() {
 function StatCard({ icon: Icon, label, value, sub }: { icon: LucideIcon, label: string, value: string | number, sub: string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
+      <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-2">
         <Icon className="w-3.5 h-3.5" /> {label}
       </div>
       <p className="text-2xl font-bold">{value}</p>
@@ -197,7 +197,7 @@ function LeadCard({ lead, rank }: { lead: Lead; rank: number }) {
 
   return (
     <div className="group bg-card border border-border hover:border-violet-500/50 rounded-2xl p-4 transition-all hover:shadow-md relative overflow-hidden">
-      <div className="absolute top-0 left-0 w-8 h-8 bg-muted flex items-center justify-center text-[10px] font-bold text-muted-foreground group-hover:bg-violet-500 group-hover:text-white transition-colors rounded-br-xl">
+      <div className="absolute top-0 left-0 w-8 h-8 bg-muted flex items-center justify-center text-[11px] font-bold text-muted-foreground group-hover:bg-violet-500 group-hover:text-white transition-colors rounded-br-xl">
         #{rank}
       </div>
 
@@ -216,7 +216,7 @@ function LeadCard({ lead, rank }: { lead: Lead; rank: number }) {
             {score >= 80 ? <TrendingUp className="w-3 h-3 text-emerald-500" /> : 
              score <= 30 ? <TrendingDown className="w-3 h-3 text-red-500" /> : 
              <Minus className="w-3 h-3 text-amber-500" />}
-            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               {score >= 80 ? 'Hot' : score >= 50 ? 'Warm' : 'Cold'}
             </span>
           </div>
@@ -227,7 +227,7 @@ function LeadCard({ lead, rank }: { lead: Lead; rank: number }) {
             <h3 className="text-lg font-bold truncate">
               {lead.firstName} {lead.lastName}
             </h3>
-            <span className="px-2 py-0.5 rounded-full bg-muted text-[10px] font-bold uppercase tracking-wider">
+            <span className="px-2 py-0.5 rounded-full bg-muted text-[11px] font-bold uppercase tracking-wider">
               {lead.leadStatus}
             </span>
           </div>
@@ -250,7 +250,7 @@ function LeadCard({ lead, rank }: { lead: Lead; rank: number }) {
         <div className="flex-1 bg-muted/30 dark:bg-muted/10 rounded-xl p-3 border border-border/50">
           <div className="flex items-center gap-1.5 mb-1.5">
             <Wand2 className="w-3 h-3 text-violet-500" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">AI Insights</span>
+            <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">AI Insights</span>
           </div>
           {analysis ? (
             <div className="space-y-2">
@@ -258,12 +258,12 @@ function LeadCard({ lead, rank }: { lead: Lead; rank: number }) {
                 &ldquo;{analysis.reason}&rdquo;
               </p>
               <div className="pt-1 border-t border-border/50">
-                <p className="text-[10px] font-bold text-violet-600 dark:text-violet-400 uppercase tracking-tight">Next best action:</p>
+                <p className="text-[11px] font-bold text-violet-600 dark:text-violet-400 uppercase tracking-tight">Next best action:</p>
                 <p className="text-xs font-medium">{analysis.next_action}</p>
               </div>
             </div>
           ) : (
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               No detailed analysis available. Click &ldquo;Refresh scores&rdquo; to generate insights.
             </p>
           )}

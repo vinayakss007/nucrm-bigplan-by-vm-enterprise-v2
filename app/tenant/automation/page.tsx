@@ -396,7 +396,7 @@ export default function AutomationPage() {
                   {(w.run_count ?? 0) > 0 && <p className="text-xs text-violet-600 mt-0.5">Ran {w.run_count} times{w.last_run_at ? ` · last ${formatRelativeTime(w.last_run_at)}` : ''}</p>}
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full',
+                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full',
                     w.enabled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-muted text-muted-foreground')}>
                     {w.enabled ? 'ON' : 'OFF'}
                   </span>
@@ -448,7 +448,7 @@ export default function AutomationPage() {
                   {a.last_error && <p className="text-xs text-red-500 mt-0.5">Last error: {a.last_error}</p>}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full',
+                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full',
                     a.is_active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-muted text-muted-foreground')}>
                     {a.is_active ? 'ON' : 'OFF'}
                   </span>

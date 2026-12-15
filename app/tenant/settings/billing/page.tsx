@@ -256,7 +256,7 @@ export default function BillingPage() {
                     <p className="font-semibold capitalize">{plan.name}</p>
                     <p className="text-lg font-bold text-violet-600">{formatCurrency(plan.price_monthly)}<span className="text-xs font-normal text-muted-foreground">/mo</span></p>
                   </div>
-                  {plan.id==='pro' && <span className="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full font-semibold">Popular</span>}
+                  {plan.id==='pro' && <span className="text-[11px] bg-violet-600 text-white px-2 py-0.5 rounded-full font-semibold">Popular</span>}
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">
                   {plan.max_contacts<0?'Unlimited':plan.max_contacts.toLocaleString()} contacts · {plan.max_users<0?'Unlimited':plan.max_users} users

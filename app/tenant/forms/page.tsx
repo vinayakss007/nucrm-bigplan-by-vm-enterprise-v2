@@ -304,7 +304,7 @@ export default function FormsPage() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold text-sm">{f.name}</p>
-                  <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full',
+                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full',
                     f.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>
                     {f.is_active ? 'Active' : 'Paused'}
                   </span>
@@ -402,7 +402,7 @@ export default function FormsPage() {
                         <div key={sub.id} className="p-5 hover:bg-accent/30 transition-colors">
                           <div className="flex items-start justify-between mb-3">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white text-[10px] font-bold">
+                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white text-[11px] font-bold">
                                 {sub.contact_email ? sub.contact_email.charAt(0).toUpperCase() : '?'}
                               </div>
                               <div>
@@ -410,7 +410,7 @@ export default function FormsPage() {
                                 <p className="text-xs text-muted-foreground">{sub.contact_email || 'No email provided'}</p>
                               </div>
                             </div>
-                            <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                            <span className="text-[11px] font-medium text-muted-foreground bg-muted px-2 py-1 rounded-full">
                               {formatRelativeTime(sub.created_at)}
                             </span>
                           </div>
@@ -418,7 +418,7 @@ export default function FormsPage() {
                           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                             {Object.entries(sub.data || {}).map(([key, val]) => (
                               <div key={key} className="bg-muted/50 rounded-lg p-2.5">
-                                <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{key}</p>
+                                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{key}</p>
                                 <p className="text-xs font-medium truncate" title={String(val)}>
                                   {typeof val === 'boolean' ? (val ? 'Yes' : 'No') : String(val)}
                                 </p>
