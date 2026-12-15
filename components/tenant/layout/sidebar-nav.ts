@@ -58,7 +58,7 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    id: 'intelligence', label: 'Intelligence', defaultOpen: true,
+    id: 'intelligence', label: 'Intelligence',
     items: [
       { href:'/tenant/ai',           label:'AI Hub',         icon:Sparkles,     keywords:'ai artificial intelligence draft scoring at-risk summarize', module:'ai-assistant' },
       { href:'/tenant/ai/lead-warming', label:'Lead Warming', icon:Send,        keywords:'warming nurture campaigns festival birthday', module:'ai-assistant' },
