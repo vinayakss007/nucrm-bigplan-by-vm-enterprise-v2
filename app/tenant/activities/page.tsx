@@ -33,7 +33,7 @@ interface ActivityItem {
 }
 
 // API responses vary ({data} | {activities} | []); normalize.
-interface ActivitiesResponse { data?: ActivityItem[] }
+interface ActivitiesResponse { data?: ActivityItem[]; hasMore?: boolean }
 
 /** Read a row field from either the current camelCase or the legacy snake_case shape. */
 function pick(a: ActivityItem, camel: keyof ActivityItem, snake: keyof ActivityItem): string | null {
@@ -114,6 +114,14 @@ export default function ActivitiesPage() {
 
   const loading = isLoading;
 
+  // #4723: a full page is not proof of a next page — the total can be an exact
+  // multiple of the limit, and the old length check then offered a Next that
+  // landed on an empty "No activity yet". Prefer the server's hasMore and keep
+  // the length check only for legacy bare-array responses.
+  const hasMore = Array.isArray(data)
+    ? activities.length >= limit
+    : data?.hasMore ?? activities.length >= limit;
+
   const entityTypes = [...new Set(activities.map(entityOf).filter((e): e is string => Boolean(e)))].sort();
   const needle = search.trim().toLowerCase();
   const filtered = activities.filter((a) => {
@@ -153,7 +161,7 @@ export default function ActivitiesPage() {
             <ChevronLeft className="w-4 h-4" />Prev
           </Button>
           <span className="text-sm text-muted-foreground">Page {Math.floor(offset / limit) + 1}</span>
-          <Button variant="outline" size="sm" disabled={activities.length < limit} onClick={() => setOffset(offset + limit)}>
+          <Button variant="outline" size="sm" disabled={!hasMore} onClick={() => setOffset(offset + limit)}>
             Next<ChevronRight className="w-4 h-4" />
           </Button>
         </div>

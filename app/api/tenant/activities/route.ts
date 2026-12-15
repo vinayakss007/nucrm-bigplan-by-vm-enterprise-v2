@@ -171,7 +171,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
  
   } catch (err) {
     await logError({ error: err, context: 'activities GET', requestMethod: 'GET' });
-    return apiError(err, "Internal server error", 200);
+    // #4723: a failed read must not answer 200. `apiFetcher` deliberately
+    // treats a bare `{ error: "..." }` body as data (29 panels read it as a
+    // refusal), so a 200 here handed the page an "empty" feed and it rendered
+    // "No activity yet" instead of its failure card. The status is the signal.
+    return apiError(err);
   }
 });
 
