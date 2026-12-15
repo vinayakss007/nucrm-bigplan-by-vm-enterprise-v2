@@ -69,12 +69,13 @@ async function cronRouteHandler(req: NextRequest) {
           dueEnrollmentRows.rows.map(r => (r as Record<string, unknown>).contact_id as string)
         )];
         const contactRows = await tx.execute(contactLookupSql(tenantId, contactIds));
-        const cMap = new Map<string, { email: string | null; doNotContact: boolean; firstName: string | null; lastName: string | null }>();
+        const cMap = new Map<string, { email: string | null; doNotContact: boolean; unsubscribed: boolean; firstName: string | null; lastName: string | null }>();
         for (const cr of contactRows.rows) {
           const c = cr as Record<string, unknown>;
           cMap.set(c.id as string, {
             email: c.email as string | null,
             doNotContact: c.do_not_contact as boolean,
+            unsubscribed: c.unsubscribed as boolean,
             firstName: (c.first_name as string | null) ?? null,
             lastName: (c.last_name as string | null) ?? null,
           });
@@ -169,7 +170,11 @@ async function cronRouteHandler(req: NextRequest) {
 
             const shouldSendEmail = step.stepType === 'email'
               && !!enrollment.contact?.email
-              && !enrollment.contact?.doNotContact;
+              && !enrollment.contact?.doNotContact
+              // Unsubscribe sets both flags, but an imported or hand-edited
+              // contact can carry only `unsubscribed`; mailing them is a
+              // compliance breach, so both are gated here.
+              && !enrollment.contact?.unsubscribed;
 
             if (shouldSendEmail) {
               // Durable claim: only a run that flips 'pending' → 'sending'
@@ -255,14 +260,20 @@ async function cronRouteHandler(req: NextRequest) {
             let errorMessage: string | null =
               `Sequence step type "${step.stepType}" has no handler in cron/process-sequences`;
 
-            if (step.stepType === 'email' && enrollment.contact?.doNotContact) {
-              // Contact has doNotContact flag - skip this email step and log it
-              logger.info(`[Sequence Processor] Skipping email step for enrollment ${enrollment.id}: contact ${enrollment.contactId} has doNotContact=true`);
+            const emailBlockedReason = step.stepType === 'email'
+              ? (enrollment.contact?.unsubscribed
+                  ? 'unsubscribed'
+                  : enrollment.contact?.doNotContact ? 'doNotContact' : null)
+              : null;
+            if (emailBlockedReason) {
+              // Contact opted out - skip this email step and log why.
+              logger.info(`[Sequence Processor] Skipping email step for enrollment ${enrollment.id}: contact ${enrollment.contactId} has ${emailBlockedReason}=true`);
+              const blockedMessage = `Contact has ${emailBlockedReason} flag set - email step skipped`;
               await tx.update(sequenceStepLogs)
                 .set({
                   status: 'skipped',
                   executedAt: new Date(),
-                  errorMessage: 'Contact has doNotContact flag set - email step skipped',
+                  errorMessage: blockedMessage,
                   updatedAt: new Date()
                 })
                 .where(and(
@@ -272,7 +283,7 @@ async function cronRouteHandler(req: NextRequest) {
                   eq(sequenceStepLogs.tenantId, tenantId)
                 ));
               outcome = 'skipped';
-              errorMessage = 'Contact has doNotContact flag set - email step skipped';
+              errorMessage = blockedMessage;
               // Do not mark as failed - continue to advance to next step
             } else if (step.stepType === 'delay') {
               // A delay step exists only to hold the enrollment, and the wait

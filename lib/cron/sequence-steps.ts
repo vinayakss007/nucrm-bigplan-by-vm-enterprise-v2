@@ -28,7 +28,7 @@ export type DueEnrollment = {
   currentStep: number;
   nextStepAt: Date;
   status: string;
-  contact: { email: string | null; doNotContact: boolean; firstName: string | null; lastName: string | null } | null;
+  contact: { email: string | null; doNotContact: boolean; unsubscribed?: boolean; firstName: string | null; lastName: string | null } | null;
 };
 
 /**
@@ -193,7 +193,7 @@ export function dueEnrollmentsSql(tenantId: string, limit = 100) {
  */
 export function contactLookupSql(tenantId: string, contactIds: readonly string[]) {
   return sql`
-    SELECT id, email, do_not_contact, first_name, last_name FROM contacts
+    SELECT id, email, do_not_contact, unsubscribed, first_name, last_name FROM contacts
     WHERE tenant_id = ${tenantId}::uuid
       AND deleted_at IS NULL
       AND id IN (${sql.join(contactIds.map(id => sql`${id}::uuid`), sql`, `)})
