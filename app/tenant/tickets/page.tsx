@@ -26,6 +26,7 @@ import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { BulkActionBar } from '@/components/ui/bulk-action-bar';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { RecordPicker } from '@/components/tenant/record-picker';
 
 interface Ticket {
   id: string;
@@ -414,7 +415,7 @@ export default function TicketsPage() {
 }
 
 function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState({ subject: '', body: '', priority: 'medium', category: 'other' });
+  const [form, setForm] = useState({ subject: '', body: '', priority: 'medium', category: 'other', contact_id: '' });
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -431,7 +432,7 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
       await fetchJsonOrThrow('/api/tenant/tickets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, contact_id: form.contact_id || undefined }),
       });
       toast.success('Ticket created'); onCreated();
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to create ticket'); }
@@ -452,6 +453,16 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
           <div>
             <label htmlFor="tk-subject" className="block text-xs font-medium text-muted-foreground mb-1">Subject *</label>
             <input id="tk-subject" required value={form.subject} onChange={e => setForm(p => ({ ...p, subject: e.target.value }))} className={inp} placeholder="Brief description of the issue" />
+          </div>
+          <div>
+            <span className="block text-xs font-medium text-muted-foreground mb-1">Customer (contact)</span>
+            <RecordPicker
+              kind="contact"
+              value={form.contact_id}
+              onChange={(id) => setForm(p => ({ ...p, contact_id: id }))}
+              placeholder="Link a contact (optional)…"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">Without a contact the ticket has no customer history or email to reply to.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
