@@ -618,6 +618,26 @@ const tenantCleanupWorker = new Worker(
   { connection: createRedisConnection(), concurrency: 1, ...JOB_RETENTION }
 );
 
+// Delayed workflow resume: a wait step longer than the inline cap parks the
+// execution in workflow_executions.metadata.wait and enqueues this job with a
+// delay instead of holding a transaction open.
+const resumeWorkflowWorker = new Worker(
+  'resume-workflow',
+  async (job) => {
+    const { tenantId, executionId, userId } = job.data;
+    logger.info(`[Resume Workflow Worker] Processing job: ${job.id} - Execution ${executionId}`);
+    try {
+      const { resumeWorkflow } = await import('@/lib/automation/workflow-executor');
+      await resumeWorkflow({ tenantId, executionId, userId });
+      return { resumed: true, executionId };
+    } catch (error) {
+      logger.error(`[Resume Workflow Worker] Failed to resume execution ${executionId}:`, { error: errorText(error) });
+      throw error;
+    }
+  },
+  { connection: createRedisConnection(), concurrency: 5, ...JOB_RETENTION }
+);
+
 // CSV export worker (#H1) — previously enqueued by enqueueExport() with NO
 // consumer, so async exports were silently dropped. Generates the CSV
 // (bounded by MAX_EXPORT_ROWS, #H2) and, when a callbackUrl was supplied,
@@ -734,6 +754,7 @@ const heartbeatInterval = setInterval(async () => {
         webhook: webhookWorker.isRunning(),
         whatsappWebhook: whatsappWebhookWorker.isRunning(),
         tenantCleanup: tenantCleanupWorker.isRunning(),
+        resumeWorkflow: resumeWorkflowWorker.isRunning(),
         export: exportWorker.isRunning(),
         contactImport: contactImportWorker.isRunning(),
       },
@@ -772,6 +793,7 @@ async function shutdown(signal: 'SIGTERM' | 'SIGINT') {
     webhookWorker.close(),
     whatsappWebhookWorker.close(),
     tenantCleanupWorker.close(),
+    resumeWorkflowWorker.close(),
     exportWorker.close(),
     contactImportWorker.close(),
     ...queueEventsList.map((qe) => qe.close()),

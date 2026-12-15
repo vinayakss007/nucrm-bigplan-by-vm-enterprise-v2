@@ -36,6 +36,7 @@ import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { safeFetch } from '@/lib/security/ssrf';
 import { normalizeWorkflowNodes, normalizeWorkflowEdges } from '@/lib/automation/workflow-graph';
+import { addJob } from '@/lib/queue';
 
 interface WorkflowNode {
   id: string;
@@ -133,12 +134,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
   ) as WorkflowEdge[];
 
   // Build adjacency map
-  const children = new Map<string, { target: string; handle?: string }[]>();
-  for (const edge of edges) {
-    const list = children.get(edge.source) || [];
-    list.push({ target: edge.target, handle: edge.sourceHandle });
-    children.set(edge.source, list);
-  }
+  const children = buildChildren(edges);
 
   // Create execution record (outside transaction so failed attempts are never lost)
   const [execution] = await db
@@ -163,6 +159,9 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
     const actionFailures: string[] = [];
 
     // Wrap node execution + status update in a transaction for atomicity
+    // A parked wait unwinds the walk with a sentinel; the holder lets TS see
+    // the value assigned inside the transaction callback.
+    const suspension: { value: { nodeId: string; resumeAt: Date } | null } = { value: null };
     await db.transaction(async (tx) => {
       // Find trigger node (entry point)
       const triggerNode = nodes.find(n => n.type === 'trigger');
@@ -172,7 +171,15 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
       }
 
       // Execute starting from trigger
-      await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures, dryRun);
+      try {
+        await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures, dryRun);
+      } catch (err) {
+        if (err instanceof WorkflowSuspended) {
+          suspension.value = { nodeId: err.nodeId, resumeAt: err.resumeAt };
+          return; // keep the execution 'running'; the resume job finishes it
+        }
+        throw err;
+      }
 
       // A run whose actions were all rejected by the provider, or that threw on
       // every node, used to be written as 'completed' — indistinguishable from a
@@ -190,6 +197,22 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
         await updateExecution(tx, execution.id, 'completed', ctx);
       }
     });
+
+    const parked = suspension.value as { nodeId: string; resumeAt: Date } | null;
+    if (parked) {
+      try {
+        await addJob(
+          'resume-workflow',
+          { tenantId, executionId: execution.id, userId },
+          { delay: Math.max(0, parked.resumeAt.getTime() - Date.now()), attempts: 5 },
+        );
+      } catch (queueErr) {
+        const message = queueErr instanceof Error ? queueErr.message : String(queueErr);
+        captureError(queueErr, 'workflow:resume-enqueue');
+        // Do not leave a 'running' execution nobody will ever pick up.
+        await updateExecution(db, execution.id, 'failed', null, `Could not schedule the delayed resume: ${message}`.slice(0, 500));
+      }
+    }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     captureError(err, `workflow:${workflow.name}`);
@@ -270,11 +293,35 @@ async function executeNode(
           default: delayMs = duration * 60_000; break;
         }
       }
-      // Cap at 60s: this executor runs inline inside a request/serverless
-      // context, so blocking longer than that is not viable.
-      const MAX_WAIT_MS = 60_000;
-      const capped = delayMs > MAX_WAIT_MS;
-      const effectiveDelayMs = Math.min(delayMs, MAX_WAIT_MS);
+      // Short waits run inline; anything longer is parked and resumed from the
+      // queue. Sleeping inside the execution transaction held a DB connection
+      // (and the row locks) for the whole wait, and 60s was the hard ceiling.
+      const MAX_INLINE_WAIT_MS = 60_000;
+      if (!dryRun && delayMs > MAX_INLINE_WAIT_MS) {
+        const resumeAt = new Date(Date.now() + delayMs);
+        const waitState = {
+          nodeId: node.id,
+          resumeAt: resumeAt.toISOString(),
+          userId: userId ?? null,
+          ctx,
+          visited: [...visited],
+        };
+        await dbOrTx.update(workflowExecutions)
+          .set({
+            metadata: sql`jsonb_set(COALESCE(${workflowExecutions.metadata}, '{}'::jsonb), '{wait}', ${JSON.stringify(waitState)}::jsonb)`,
+          })
+          .where(eq(workflowExecutions.id, executionId));
+        await dbOrTx.insert(workflowExecutionLogs).values({
+          workflowExecutionId: executionId,
+          tenantId,
+          message: `Wait step: pausing until ${resumeAt.toISOString()} (resumes automatically)`,
+          level: 'info',
+          stepName: 'wait',
+        });
+        throw new WorkflowSuspended(node.id, resumeAt);
+      }
+      const capped = delayMs > MAX_INLINE_WAIT_MS;
+      const effectiveDelayMs = Math.min(delayMs, MAX_INLINE_WAIT_MS);
       if (effectiveDelayMs > 0) {
         await dbOrTx.insert(workflowExecutionLogs).values({
           workflowExecutionId: executionId,
@@ -541,4 +588,116 @@ async function updateExecution(
       completedAt: new Date(),
     })
     .where(eq(workflowExecutions.id, executionId));
+}
+
+/** Thrown inside the execution transaction when a wait parks the run. */
+class WorkflowSuspended extends Error {
+  constructor(readonly nodeId: string, readonly resumeAt: Date) {
+    super(`Workflow suspended until ${resumeAt.toISOString()}`);
+    this.name = 'WorkflowSuspended';
+  }
+}
+
+function buildChildren(edges: WorkflowEdge[]): Map<string, { target: string; handle?: string }[]> {
+  const children = new Map<string, { target: string; handle?: string }[]>();
+  for (const edge of edges) {
+    const list = children.get(edge.source) || [];
+    list.push({ target: edge.target, handle: edge.sourceHandle });
+    children.set(edge.source, list);
+  }
+  return children;
+}
+
+/**
+ * Continue an execution parked by a long wait. The wait node stored the rest
+ * of the walk (context, visited set, user) in workflow_executions.metadata.wait
+ * and a delayed `resume-workflow` job calls this. Finishes the run with the same
+ * completed/failed rules as a fresh execution.
+ */
+export async function resumeWorkflow(options: {
+  tenantId: string;
+  executionId: string;
+  userId?: string;
+}): Promise<string> {
+  const { tenantId, executionId, userId } = options;
+
+  const [execution] = await db
+    .select()
+    .from(workflowExecutions)
+    .where(and(eq(workflowExecutions.id, executionId), eq(workflowExecutions.tenantId, tenantId)))
+    .limit(1);
+  if (!execution) throw new Error('Workflow execution not found');
+  if (execution.status !== 'running') return execution.id;
+
+  const metadata = (execution.metadata ?? {}) as {
+    wait?: {
+      nodeId?: string;
+      resumeAt?: string;
+      userId?: string | null;
+      ctx?: Record<string, unknown>;
+      visited?: string[];
+    };
+  };
+  const wait = metadata.wait;
+  // Nothing parked (a duplicate job after a resume): nothing to do.
+  if (!wait?.nodeId) return execution.id;
+
+  const resumeAt = wait.resumeAt ? new Date(wait.resumeAt).getTime() : 0;
+  if (resumeAt > Date.now()) {
+    // Early or duplicate delivery: put the remainder back on the queue.
+    await addJob(
+      'resume-workflow',
+      { tenantId, executionId, userId: wait.userId ?? userId },
+      { delay: resumeAt - Date.now(), attempts: 5 },
+    );
+    return execution.id;
+  }
+
+  const [workflow] = await db
+    .select()
+    .from(workflows)
+    .where(and(eq(workflows.id, execution.workflowId), eq(workflows.tenantId, tenantId)))
+    .limit(1);
+  if (!workflow) throw new Error('Workflow not found');
+
+  const nodes = normalizeWorkflowNodes((workflow.nodes as WorkflowNode[]) || []) as WorkflowNode[];
+  const edges = normalizeWorkflowEdges(
+    nodes,
+    (workflow.edges as WorkflowEdge[]) || [],
+  ) as WorkflowEdge[];
+  const children = buildChildren(edges);
+
+  if (!nodes.some((n) => n.id === wait.nodeId)) {
+    throw new Error('The paused step no longer exists in this workflow');
+  }
+
+  const ctx = wait.ctx ?? ((execution.inputData as Record<string, unknown> | null) ?? {});
+  const visited = new Set<string>(wait.visited ?? [wait.nodeId]);
+  const actionFailures: string[] = [];
+  const actorId = wait.userId ?? userId;
+
+  await db.transaction(async (tx) => {
+    for (const edge of children.get(wait.nodeId!) ?? []) {
+      await executeNode(tx, edge.target, nodes, children, execution.id, tenantId, actorId, ctx, visited, actionFailures, false);
+    }
+
+    // Drop the parked state now that it has been consumed.
+    await tx.update(workflowExecutions)
+      .set({ metadata: sql`COALESCE(${workflowExecutions.metadata}, '{}'::jsonb) - 'wait'` })
+      .where(and(eq(workflowExecutions.id, execution.id), eq(workflowExecutions.tenantId, tenantId)));
+
+    if (actionFailures.length > 0) {
+      await updateExecution(
+        tx,
+        execution.id,
+        'failed',
+        ctx,
+        `${actionFailures.length} action(s) failed: ${actionFailures.join('; ')}`.slice(0, 500),
+      );
+    } else {
+      await updateExecution(tx, execution.id, 'completed', ctx);
+    }
+  });
+
+  return execution.id;
 }

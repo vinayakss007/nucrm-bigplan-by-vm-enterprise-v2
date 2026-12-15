@@ -44,6 +44,7 @@ export const JOB_TYPES = [
   'whatsapp-webhook',
   'webhooks',
   'tenant-cleanup',
+  'resume-workflow',
 ] as const;
 
 export type JobType = typeof JOB_TYPES[number];
