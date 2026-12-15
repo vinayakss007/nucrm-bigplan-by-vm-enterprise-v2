@@ -103,6 +103,10 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       trigger_type,
       trigger_config,
       nodes,
+      // #4749: same dropped-field defect as POST /workflows. The builder saves
+      // the canvas through PATCH, so ignoring `edges` here discarded the wiring
+      // on every edit of an existing workflow.
+      edges,
       actions,
     } = body;
 
@@ -161,6 +165,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       if (trigger_type !== undefined) updateData.triggerType = trigger_type;
       if (trigger_config !== undefined) updateData.triggerConfig = trigger_config;
       if (nodes !== undefined) updateData.nodes = nodes;
+      if (edges !== undefined) updateData.edges = edges;
 
       if (Object.keys(updateData).length > 2) { // More than just updatedAt and updatedBy
         const [updated] = await tx.update(workflows)

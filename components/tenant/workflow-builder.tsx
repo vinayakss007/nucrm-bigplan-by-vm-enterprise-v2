@@ -66,6 +66,9 @@ interface WorkflowResponse {
   triggerType: string;
   triggerConfig?: WorkflowConfig | null;
   nodes?: unknown[];
+  // #4749: the stored canvas wiring. Ignoring it on load left the canvas
+  // disconnected and made the next save overwrite the workflow's edges.
+  edges?: unknown[];
   actions?: WorkflowActionRow[];
 }
 
@@ -273,6 +276,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         // Load nodes from JSONB or create from actions
         if (wf.nodes && Array.isArray(wf.nodes) && wf.nodes.length > 0) {
           setNodes(wf.nodes as CustomNode[])
+          setEdges(Array.isArray(wf.edges) ? (wf.edges as Edge[]) : [])
         } else if (wf.actions && wf.actions.length > 0) {
           // Convert actions to nodes
           const actionNodes: CustomNode[] = wf.actions.map((action: WorkflowActionRow, i: number) => ({
@@ -420,6 +424,9 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         trigger_type: string;
         trigger_config?: { entity: string; event: string };
         nodes: CustomNode[];
+        // #4749: the executor walks the graph by edges, so a canvas saved
+        // without them can only ever run its trigger.
+        edges: { id: string; source: string; target: string; sourceHandle?: string }[];
         actions?: typeof actions;
       } = {
         name: workflowName.trim(),
@@ -427,6 +434,12 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         trigger_type: triggerType,
         ...(triggerType === 'event' ? { trigger_config: { entity: triggerEntity, event: triggerEventName } } : {}),
         nodes: nodes.map(n => ({ ...n, data: { ...n.data } })),
+        edges: edges.map(e => ({
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
+        })),
       }
 
       if (actions.length > 0) {
