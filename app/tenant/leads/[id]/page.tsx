@@ -9,6 +9,7 @@ import { leads, users, contacts, tenantMembers, products, services, teams, follo
 import { eq, and, sql, desc, or, ilike } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import LeadDetailClient from '@/components/tenant/lead-detail-client';
+import RecordNextAction from '@/components/tenant/records/record-next-action';
 import type { Lead, Activity, RelatedContact } from '@/components/tenant/lead-detail-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
@@ -157,6 +158,8 @@ export default async function LeadDetailPage({ params }: PageProps) {
   const leadWithCreator = { ...lead, created_by_name: creator?.fullName ?? null };
 
   return (
+    <>
+    <RecordNextAction entityType="lead" entityId={id} contactId={lead.contactId ?? null} contactEmail={lead.email ?? null} />
     <LeadDetailClient key={id}
       lead={stripNulls(leadWithCreator) as unknown as Lead}
       activities={activities as unknown as Activity[]}
@@ -167,6 +170,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
       tenantId={ctx.tenantId}
       userId={ctx.userId}
     />
+    </>
   );
 
   });
