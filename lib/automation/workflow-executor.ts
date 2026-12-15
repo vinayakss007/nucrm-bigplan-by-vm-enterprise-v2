@@ -11,6 +11,7 @@
  * conditions, and updates execution status.
  */
 
+import { waitDelayMs } from './wait-delay';
 import { db } from '@/drizzle/db';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
@@ -56,6 +57,8 @@ interface ExecuteWorkflowOptions {
   contactId?: string;
   dealId?: string;
   inputData?: Record<string, unknown>;
+  /** #4737: walk the graph and log what would happen, performing no side effects. */
+  dryRun?: boolean;
 }
 
 /**
@@ -63,7 +66,7 @@ interface ExecuteWorkflowOptions {
  * All mutations are wrapped in a single transaction for atomicity.
  */
 export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<string> {
-  const { tenantId, userId, workflowId, contactId, dealId, inputData = {} } = options;
+  const { tenantId, userId, workflowId, contactId, dealId, inputData = {}, dryRun = false } = options;
 
   // Load workflow
   const [workflow] = await db
@@ -163,7 +166,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
       }
 
       // Execute starting from trigger
-      await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures);
+      await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures, dryRun);
 
       // A run whose actions were all rejected by the provider, or that threw on
       // every node, used to be written as 'completed' — indistinguishable from a
@@ -204,7 +207,8 @@ async function executeNode(
   userId: string | undefined,
   ctx: Record<string, unknown>,
   visited: Set<string>,
-  actionFailures: string[]
+  actionFailures: string[],
+  dryRun = false
 ): Promise<void> {
   // Cycle detection: skip nodes already visited in this execution path.
   // NOTE: The visited Set serves as both cycle prevention AND deduplication.
@@ -249,21 +253,7 @@ async function executeNode(
 
     case 'wait': {
       const { duration, unit } = node.data as { duration?: number; unit?: string };
-      // Convert duration to milliseconds based on the unit
-      let delayMs = 0;
-      if (typeof duration === 'number' && duration > 0) {
-        switch ((unit || 'minutes').toLowerCase()) {
-          case 'seconds': delayMs = duration * 1000; break;
-          case 'hours': delayMs = duration * 3_600_000; break;
-          case 'days': delayMs = duration * 86_400_000; break;
-          default: delayMs = duration * 60_000; break;
-        }
-      }
-      // Cap at 60s: this executor runs inline inside a request/serverless
-      // context, so blocking longer than that is not viable.
-      const MAX_WAIT_MS = 60_000;
-      const capped = delayMs > MAX_WAIT_MS;
-      const effectiveDelayMs = Math.min(delayMs, MAX_WAIT_MS);
+      const { effectiveDelayMs, capped } = waitDelayMs(duration, unit);
       if (effectiveDelayMs > 0) {
         await dbOrTx.insert(workflowExecutionLogs).values({
           workflowExecutionId: executionId,
@@ -274,7 +264,7 @@ async function executeNode(
           level: capped ? 'warn' : 'info',
           stepName: 'wait',
         });
-        await new Promise(r => setTimeout(r, effectiveDelayMs));
+        if (!dryRun) await new Promise(r => setTimeout(r, effectiveDelayMs));
       }
       break;
     }
@@ -283,7 +273,7 @@ async function executeNode(
       // Action nodes: action_send_email, action_create_task, etc.
       if (node.type.startsWith('action_')) {
         const actionType = node.type.replace('action_', '');
-        await executeActionNode(dbOrTx, actionType, node.data, executionId, tenantId, userId, ctx, actionFailures);
+        await executeActionNode(dbOrTx, actionType, node.data, executionId, tenantId, userId, ctx, actionFailures, dryRun);
       }
       break;
     }
@@ -292,7 +282,7 @@ async function executeNode(
   // Proceed to children
   const childEdges = children.get(nodeId) || [];
   for (const edge of childEdges) {
-    await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures);
+    await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures, dryRun);
   }
 }
 
@@ -304,7 +294,8 @@ async function executeActionNode(
   tenantId: string,
   userId: string | undefined,
   ctx: Record<string, unknown>,
-  actionFailures: string[]
+  actionFailures: string[],
+  dryRun = false
 ): Promise<void> {
   const actionLog = {
     executionId,
@@ -315,6 +306,12 @@ async function executeActionNode(
   };
 
   try {
+    // #4737: a dry run records the intent and performs nothing.
+    if (dryRun) {
+      await dbOrTx.insert(workflowExecutionLogs).values({ workflowExecutionId: executionId, tenantId, message: `[dry-run] would execute ${actionType}`, level: 'info', stepName: actionType });
+      return;
+    }
+
     switch (actionType) {
       case 'send_email': {
         const to = (data.to as string) || (ctx.email as string);

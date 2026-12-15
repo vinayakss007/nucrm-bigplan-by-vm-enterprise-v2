@@ -445,7 +445,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
     }
   }
 
-  const testWorkflow = async () => {
+  const testWorkflow = async (dryRun = false) => {
     if (!workflowId) {
       toast.error('Save the workflow first before testing')
       return
@@ -461,9 +461,10 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
           // id is sent until the builder grows a picker — the /test route
           // treats the entity as optional and runs the graph empty.
           trigger_entity_type: triggerType === 'event' ? triggerEvent.split('.')[0] : triggerType,
+          dry_run: dryRun,
         }),
       })
-      toast.success(`Test execution started: ${data.execution_id}`)
+      toast.success(`${dryRun ? 'Dry run' : 'Test'} execution started: ${data.execution_id}`)
     } catch (err: unknown) {
       toast.error(errorMessage(err, 'Test failed'))
     } finally {
@@ -570,11 +571,14 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
           <Button
             variant="outline"
             size="sm"
-            onClick={testWorkflow}
+            onClick={() => { void testWorkflow() }}
             disabled={testing || !workflowId}
           >
             {testing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Play className="w-4 h-4 mr-1" />}
             Test
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => { void testWorkflow(true) }} disabled={testing || !workflowId} title="Runs the workflow without side effects">
+            {testing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />} Dry run
           </Button>
           <Button
             size="sm"
