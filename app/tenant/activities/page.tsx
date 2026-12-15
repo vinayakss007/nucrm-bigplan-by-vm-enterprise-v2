@@ -14,17 +14,44 @@ import { EmptyState } from '@/components/shared/empty-state';
 
 interface ActivityItem {
   id: string;
-  action: string;
+  // The API answers camelCase rows; older shapes used snake_case. `action` is
+  // nullable for rows written without one (e.g. offer_sent).
+  action?: string | null;
+  eventType?: string | null;
+  entityType?: string | null;
+  entityId?: string | null;
+  userId?: string | null;
+  userName?: string | null;
+  description?: string | null;
+  createdAt?: string | null;
   entity_type?: string;
   entity_id?: string;
-  description?: string;
   user_id?: string;
   user_name?: string;
-  created_at: string;
+  created_at?: string;
 }
 
 // API responses vary ({data} | {activities} | []); normalize.
 interface ActivitiesResponse { data?: ActivityItem[] }
+
+/** Read a row field from either the current camelCase or the legacy snake_case shape. */
+function pick(a: ActivityItem, camel: keyof ActivityItem, snake: keyof ActivityItem): string | null {
+  const value = a[camel] ?? a[snake];
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/** Never returns null: `action` is nullable, and the color helper used to crash on it. */
+function actionLabel(a: ActivityItem): string {
+  const value = a.action ?? a.eventType;
+  return typeof value === 'string' && value.length > 0 ? value : 'activity';
+}
+
+function createdAtLabel(a: ActivityItem): string {
+  const raw = pick(a, 'createdAt', 'created_at');
+  if (!raw) return '—';
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+}
 
 export default function ActivitiesPage() {
   const [offset, setOffset] = useState(0);
@@ -103,22 +130,26 @@ export default function ActivitiesPage() {
         />
       ) : (
         <div className="space-y-1">
-          {activities.map(a => (
+          {activities.map(a => {
+            const entity = pick(a, 'entityType', 'entity_type');
+            const actor = pick(a, 'userName', 'user_name');
+            return (
             <div key={a.id} className="flex items-start gap-3 p-3 hover:bg-muted/50 rounded-lg transition-colors">
-              <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${actionColor(a.action)}`} />
+              <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${actionColor(actionLabel(a))}`} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-medium text-sm">{a.action}</span>
-                  {a.entity_type && <span className="text-xs px-1.5 py-0.5 bg-muted rounded">{a.entity_type}</span>}
+                  <span className="font-medium text-sm">{actionLabel(a)}</span>
+                  {entity && <span className="text-xs px-1.5 py-0.5 bg-muted rounded">{entity}</span>}
                 </div>
                 {a.description && <p className="text-sm text-muted-foreground mt-0.5 truncate">{a.description}</p>}
                 <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                  {a.user_name && <span>{a.user_name}</span>}
-                  <span>{new Date(a.created_at).toLocaleString()}</span>
+                  {actor && <span>{actor}</span>}
+                  <span>{createdAtLabel(a)}</span>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

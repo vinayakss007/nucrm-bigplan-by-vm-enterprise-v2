@@ -147,6 +147,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       entityType: activities.entityType,
       entityId: activities.entityId,
       action: activities.action,
+      eventType: activities.eventType,
       description: activities.description,
       metadata: activities.metadata,
       createdAt: activities.createdAt,
