@@ -84,6 +84,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       trigger_type,
       trigger_config = {},
       nodes = [],
+      // #4749: the create route dropped this, so a workflow made over the API
+      // could never run past its trigger.
+      edges = [],
     } = v;
     const actions: {
       action_type?: string;
@@ -108,6 +111,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         triggerType: trigger_type,
         triggerConfig: trigger_config,
         nodes: nodes,
+        edges: edges,
         createdBy: ctx.userId,
       })      .returning();
 
