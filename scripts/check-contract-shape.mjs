@@ -132,7 +132,9 @@ export function apiUrls(src) {
   const urls = new Set();
   // First arg may be a bracketed array containing commas (`['tenant', 'me']`),
   // so match a whole `[...]` OR non-comma chars before the URL second arg.
-  const re = /useApiQuery\s*(?:<[^>]*>)?\s*\(\s*(?:\[[^\]]*\]|[^,])+,\s*['"`]([^'"`]+)['"`]/g;
+  // The generic may nest (`Partial<Loc>`), so `[^>]*` would stop at the inner
+  // `>` and lose the call entirely. `[^(]*` runs to the call's own `(`.
+  const re = /useApiQuery\s*(?:<[^(]*>)?\s*\(\s*(?:\[[^\]]*\]|[^,])+,\s*['"`]([^'"`]+)['"`]/g;
   let m;
   while ((m = re.exec(src)) !== null) urls.add(m[1]);
   return urls;
