@@ -185,13 +185,13 @@ function CalendarInner() {
                   if (viewMode === 'day') setCurrentMonth(subDays(currentMonth, 1));
                   else if (viewMode === 'week') setCurrentMonth(subWeeks(currentMonth, 1));
                   else setCurrentMonth(subMonths(currentMonth, 1));
-                }} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent transition-colors"><ChevronLeft className="w-4 h-4" /></button>
+                }} aria-label={viewMode === 'day' ? 'Previous day' : viewMode === 'week' ? 'Previous week' : 'Previous month'} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent transition-colors"><ChevronLeft className="w-4 h-4" /></button>
                 <button onClick={() => setCurrentMonth(new Date())} className="px-3 h-8 text-xs font-medium rounded-lg hover:bg-accent transition-colors">Today</button>
                 <button onClick={() => {
                   if (viewMode === 'day') setCurrentMonth(addDays(currentMonth, 1));
                   else if (viewMode === 'week') setCurrentMonth(addWeeks(currentMonth, 1));
                   else setCurrentMonth(addMonths(currentMonth, 1));
-                }} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent transition-colors"><ChevronRight className="w-4 h-4" /></button>
+                }} aria-label={viewMode === 'day' ? 'Next day' : viewMode === 'week' ? 'Next week' : 'Next month'} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent transition-colors"><ChevronRight className="w-4 h-4" /></button>
               </div>
             </div>
             <div className="grid grid-cols-7 min-w-[560px] border-b border-border">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} className="p-1.5 sm:p-2 text-center text-[10px] sm:text-xs font-semibold text-muted-foreground">{d}</div>)}</div>
