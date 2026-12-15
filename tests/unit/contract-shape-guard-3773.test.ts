@@ -38,6 +38,12 @@ describe('contract-shape detection (#3773)', () => {
     expect(routeForUrl('/api/tenant/unknown', ROUTES)).toBeNull();
   });
 
+  it('prefers an exact route over a dynamic sibling (#4513)', () => {
+    const routes = ['app/api/x/[id]/route.ts', 'app/api/x/stats/route.ts'];
+    expect(routeForUrl('/api/x/stats', routes)).toBe('app/api/x/stats/route.ts');
+    expect(routeForUrl('/api/x/42', routes)).toBe('app/api/x/[id]/route.ts');
+  });
+
   it('finds useApiQuery data variables and the URLs they read', () => {
     const src = `
       const { data: contactsData, error } = useApiQuery<{ data: unknown[] }>(KEY, '/api/tenant/contacts');
