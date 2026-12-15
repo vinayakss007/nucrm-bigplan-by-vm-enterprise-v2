@@ -28,7 +28,6 @@
   "components/tenant/tasks-data-table.tsx": 592,
   "components/tenant/workflow-builder.tsx": 867,
   "components/ui/data-table.tsx": 789,
-  "lib/ai/common.ts": 502,
   "lib/api/schemas.ts": 1241,
   "lib/audit/super-admin.ts": 511,
   "lib/cache/index.ts": 714,
