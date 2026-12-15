@@ -154,8 +154,8 @@ and the write is stripped/rejected per doctrine.
   (03 § 4) — this is the endpoint acceptance P6 calls to configure
   `amount:none` / `stage_id:none` before re-testing the matrix.
 - A rep's `role_slug` maps to its permissions jsonb in `requireAuth`
-  (`middleware.ts:325,408-411`); `can()` = `permissions['all'] || permissions[perm]`
-  (`:432-434`); field restrictions resolve `role_slug`→roleId
+  (`middleware.ts:333,416-419`); `can()` = `permissions['all'] || permissions[perm]`
+  (`:426`); field restrictions resolve `role_slug`→roleId
   (`enforce.ts:112`).
 
 ## Flow map (acceptance phase → routes)

@@ -44,6 +44,7 @@ const m = vi.hoisted(() => {
     hashToken: vi.fn(),
     setTenantContext: vi.fn(),
     setSuperAdminContext: vi.fn(),
+    withUserContext: vi.fn(),
     tryApiKeyAuth: vi.fn(),
     rc: {
       generateId: vi.fn(),
@@ -111,7 +112,7 @@ vi.mock('@/lib/auth/session', () => ({
 vi.mock('@/lib/db/rls', () => ({
   setTenantContext: m.setTenantContext,
   setSuperAdminContext: m.setSuperAdminContext,
-  withUserContext: async (_userId: string, fn: (tx: unknown) => unknown) => fn(m.db),
+  withUserContext: (userId: string, fn: (tx: unknown) => unknown) => m.withUserContext(userId, fn),
   NO_TENANT_SENTINEL: '00000000-0000-0000-0000-000000000000',
 }));
 
@@ -230,6 +231,7 @@ beforeEach(() => {
   m.verifyToken.mockResolvedValue({ userId: 'user-1' });
   m.hashToken.mockResolvedValue(TOKEN_HASH);
   m.setTenantContext.mockResolvedValue(undefined);
+  m.withUserContext.mockImplementation(async (_userId: string, fn: (tx: unknown) => unknown) => fn(m.db));
   m.rc.generateId.mockReturnValue('req-generated');
   m.rc.getCached.mockResolvedValue(null);
   m.rc.cache.mockResolvedValue(undefined);
@@ -623,6 +625,36 @@ describe('requireAuth — cached context path', () => {
     expect(m.db.query.sessions.findFirst).not.toHaveBeenCalled();
     expect(m.rc.invalidate).not.toHaveBeenCalled();
     expect(m.rc.set).toHaveBeenCalledWith('req-generated', expect.objectContaining({ tenantId: 'cached-tenant' }));
+  });
+
+  it('#4594: overlapping requests for the same token share one cache re-validation', async () => {
+    // A dashboard mount fans out ~13 requests with the same token. Each used to
+    // open its own BEGIN … COMMIT on its own pinned connection just to repeat
+    // the same re-check; the pool then timed out on the surplus BEGINs.
+    m.rc.getCached.mockResolvedValue(cachedCtx({ tenantId: 'cached-tenant', userId: 'cached-user' }));
+    queueSelects([{ count: 1 }], [{ status: 'active', roleSlug: 'member' }]);
+
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    m.withUserContext.mockImplementationOnce(async (_userId: string, fn: (tx: unknown) => unknown) => {
+      const result = await fn(m.db);
+      await held; // keep the shared run in flight while the sibling arrives
+      return result;
+    });
+
+    const first = requireAuth(makeRequest({ token: TOKEN }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const second = requireAuth(makeRequest({ token: TOKEN }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    release();
+
+    const [a, b] = await Promise.all([first, second]);
+    expect(isContext(a)).toBe(true);
+    expect(isContext(b)).toBe(true);
+    // One validation for both requests, not one each.
+    expect(m.withUserContext).toHaveBeenCalledTimes(1);
+    // Each request still sets its own RLS context on its own pinned client.
+    expect(m.setTenantContext).toHaveBeenCalledTimes(2);
   });
 
   it('does NOT trust the cache once the membership is no longer active', async () => {
