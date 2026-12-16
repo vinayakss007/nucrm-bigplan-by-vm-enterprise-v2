@@ -5,7 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
-import { PhoneCall, PhoneIncoming, Clock, User, MessageSquare } from 'lucide-react';
+import { PhoneCall, PhoneIncoming, PhoneOutgoing, Clock, User, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 
@@ -42,6 +42,7 @@ export function CallLogger({ contactId, companyId, teamMembers, onLogged }: {
     assigned_to: '',
   });
   const [saving, setSaving] = useState(false);
+  const [dialing, setDialing] = useState(false);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,15 +76,44 @@ export function CallLogger({ contactId, companyId, teamMembers, onLogged }: {
     setSaving(false);
   };
 
+  // #4764: place a real outbound call over the tenant's Twilio voice account.
+  // The contact's stored phone is resolved server-side.
+  const dial = async () => {
+    setDialing(true);
+    try {
+      await fetchJsonOrThrow('/api/tenant/calls/dial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact_id: contactId }),
+      });
+      toast.success('Call started — your phone will ring');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not start the call');
+    } finally {
+      setDialing(false);
+    }
+  };
+
   return (
     <div>
-      <button
-        onClick={() => setShowForm(o => !o)}
-        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-violet-600 transition-colors py-1"
-      >
-        <PhoneCall className="w-3.5 h-3.5" />
-        Log Call
-      </button>
+      <div className="flex items-center gap-4">
+        <button
+          onClick={() => setShowForm(o => !o)}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-violet-600 transition-colors py-1"
+        >
+          <PhoneCall className="w-3.5 h-3.5" />
+          Log Call
+        </button>
+        <button
+          type="button"
+          onClick={dial}
+          disabled={dialing}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-emerald-600 transition-colors py-1 disabled:opacity-50"
+        >
+          <PhoneOutgoing className="w-3.5 h-3.5" />
+          {dialing ? 'Calling…' : 'Call'}
+        </button>
+      </div>
 
       {showForm && (
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5 animate-in slide-in-from-top-2">
