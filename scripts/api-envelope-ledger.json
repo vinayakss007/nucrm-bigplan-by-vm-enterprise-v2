@@ -1,7 +1,6 @@
 {
-  "app/api/admin/2fa/disable/route.ts": 3,
-  "app/api/admin/flags/route.ts": 5,
-  "app/api/admin/tenant-restore/route.ts": 17,
+  "app/api/admin/flags/route.ts": 1,
+  "app/api/admin/tenant-restore/route.ts": 1,
   "app/api/auth/2fa/disable/route.ts": 3,
   "app/api/auth/2fa/setup/route.ts": 2,
   "app/api/auth/2fa/verify/route.ts": 3,
@@ -368,11 +367,5 @@
   "app/api/v1/leads/route.ts": 2,
   "app/api/v1/tasks/route.ts": 2,
   "app/api/v2/[...path]/route.ts": 2,
-  "app/api/webhooks/inbound/route.ts": 14,
-  "app/api/webhooks/payu/route.ts": 3,
-  "app/api/webhooks/razorpay/route.ts": 4,
-  "app/api/webhooks/resend/route.ts": 2,
-  "app/api/webhooks/stripe/route.ts": 4,
-  "app/api/webhooks/telegram/bot/route.ts": 2,
-  "app/api/webhooks/whatsapp/route.ts": 4
+  "app/api/webhooks/inbound/route.ts": 7
 }

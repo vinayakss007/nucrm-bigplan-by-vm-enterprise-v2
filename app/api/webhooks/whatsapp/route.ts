@@ -13,6 +13,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { verifySecret } from '@/lib/crypto';
 import { addJob } from '@/lib/queue';
 import { processWhatsAppPayload } from '@/lib/whatsapp/webhook-processor';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // ─── GET: Verify Webhook ─────────────────────────────────────────────────────
 
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse(challenge, { status: 200 });
   }
 
-  return NextResponse.json({ error: 'Verification failed' }, { status: 403 });
+  return NextResponse.json(apiFail('VERIFICATION_FAILED', 'Verification failed'), { status: 403 });
 }
 
 // ─── POST: Receive Messages & Status Updates ─────────────────────────────────
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
     const appSecret = process.env['WHATSAPP_APP_SECRET'];
 
     if (!signature || !appSecret) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
 
     const rawBody = await req.text();
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
     const expectedBuffer = Buffer.from(expectedSignature);
 
     if (signatureBuffer.length !== expectedBuffer.length || !timingSafeEqual(signatureBuffer, expectedBuffer)) {
-      return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+      return NextResponse.json(apiFail('INVALID_SIGNATURE', 'Invalid signature'), { status: 401 });
     }
 
     const body = JSON.parse(rawBody);
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
         await processWhatsAppPayload(body);
       } catch (processErr) {
         void logError({ error: processErr, context: 'webhooks/whatsapp inline processing (500 for Meta redelivery)' });
-        return NextResponse.json({ error: 'Processing failed' }, { status: 500 });
+        return NextResponse.json(apiFail('PROCESSING_FAILED', 'Processing failed'), { status: 500 });
       }
     }
 
