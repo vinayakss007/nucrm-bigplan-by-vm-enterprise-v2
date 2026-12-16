@@ -17,6 +17,7 @@ import { acquireLock, releaseLock } from '@/lib/cache';
 import { instrumentCronRun, cronLockRefusalResponse } from '@/lib/cron/cron-lock';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { addMonthsClamped } from '@/lib/billing/recurrence-date';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const REPORT_LOCK_KEY = 'cron:scheduled-report-delivery';
 const REPORT_LOCK_TTL = 120; // 2 minutes
@@ -154,7 +155,7 @@ function parseCsv(csv: string): { columns: string[]; rows: string[][] } {
 
 async function cronRouteHandler(req: NextRequest) {
   if (!await verifyCronSecret(req, { job: 'scheduled-report-delivery' }))
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
 
   const lock = await acquireLock(REPORT_LOCK_KEY, REPORT_LOCK_TTL);
   if (!lock.acquired) {

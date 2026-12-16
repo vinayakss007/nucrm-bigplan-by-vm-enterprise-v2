@@ -10,7 +10,7 @@ import { notifications } from '@/drizzle/schema';
 import { eq, and, isNull, desc, sql } from 'drizzle-orm';
 import { withCache } from '@/lib/dashboard/widget-cache';
 import { logError, tenantMeta } from '@/lib/errors-server';
-import { withApiRoute } from '@/lib/api/with-api-route';
+import { withApiRoute, isPoolSaturationError } from '@/lib/api/with-api-route';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   let ctx: Awaited<ReturnType<typeof requireAuth>> | undefined;
@@ -67,6 +67,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       });
     });
   } catch (err) {
+    if (isPoolSaturationError(err)) throw err;
     void logError({ error: err, context: 'GET /api/tenant/dashboard/widgets/notifications', ...tenantMeta(ctx) });
     return NextResponse.json({ error: 'Widget failed' }, { status: 500 });
   }

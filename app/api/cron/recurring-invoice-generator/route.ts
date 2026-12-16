@@ -37,6 +37,7 @@ import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { addCalendarMonths, anchorDayOf, utcDateStamp } from '@/lib/billing/recurrence-date';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const MAX_NUMBER_RETRIES = 3;
 
@@ -102,7 +103,7 @@ function anchorDayFor(template: {
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'recurring-invoice-generator' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard: skip when another scheduler instance already fired

@@ -89,7 +89,8 @@ describe('GET /api/setup/check super-admin detection under RLS', () => {
     failSelect = true;
     const { res, json } = await callRoute();
     expect(res.status).toBe(503);
-    expect(json.error).toBe('Service unavailable');
+    // #3408: canonical failure envelope instead of a bare error string.
+    expect(json.error).toEqual({ code: 'SERVICE_UNAVAILABLE', message: 'Service unavailable' });
   });
 
   it('short-circuits with the rate-limit response before any DB access', async () => {

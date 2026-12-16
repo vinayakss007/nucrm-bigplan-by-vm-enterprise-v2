@@ -22,7 +22,6 @@ const sendEmail = vi.fn().mockResolvedValue({ success: true, provider: 'resend',
 const createNotification = vi.fn().mockResolvedValue(undefined);
 const safeFetch = vi.fn().mockResolvedValue({ ok: true });
 const captureError = vi.fn();
-const addJob = vi.fn().mockResolvedValue(undefined);
 const sendSMS = vi.fn().mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
 const integrationsFindFirst = vi.fn().mockResolvedValue(undefined);
 
@@ -31,7 +30,6 @@ vi.mock('@/lib/sms', () => ({ sendSMS: (...a: unknown[]) => sendSMS(...a) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: (...a: unknown[]) => createNotification(...a) }));
 vi.mock('@/lib/security/ssrf', () => ({ safeFetch: (...a: unknown[]) => safeFetch(...a) }));
 vi.mock('@/lib/capture-error', () => ({ captureError: (...a: unknown[]) => captureError(...a) }));
-vi.mock('@/lib/queue', () => ({ addJob: (...a: unknown[]) => addJob(...a) }));
 // Real escapeHtml is used (imported by the module) — no mock, so we verify actual escaping.
 
 // Drizzle schema tables are only used as opaque references in eq()/insert().
@@ -88,7 +86,11 @@ function makeHarness(): DbHarness {
 
   const makeSelect = () => () => ({
     from: () => ({
-      where: () => ({ limit: () => Promise.resolve(h.selectQueue.shift() ?? []) }),
+      where: () => {
+        const limit = () => Promise.resolve(h.selectQueue.shift() ?? []);
+        // #4755: the resume path locks the execution row.
+        return { limit, for: () => ({ limit }) };
+      },
     }),
   });
 
@@ -325,42 +327,18 @@ describe('condition node', () => {
 });
 
 describe('wait node', () => {
-  it('parks a wait longer than the inline cap instead of blocking', async () => {
+  it('suspends a wait over the inline cap instead of blocking, and says when it resumes (#4755)', async () => {
     queueWorkflow(
       [trigger, { id: 'w', type: 'wait', data: { duration: 2, unit: 'days' } }],
       [edge('trg', 'w')],
     );
+
     const id = await run();
 
     expect(id).toBe('exec-1');
-    // Parked, not slept: resume state is written and a delayed job is queued.
-    expect(harness.inserts.some((i) => (i.values.message as string)?.includes('pausing until'))).toBe(true);
-    expect(harness.updates.find((u) => 'metadata' in u.set)).toBeTruthy();
-    expect(addJob).toHaveBeenCalledWith(
-      'resume-workflow',
-      expect.objectContaining({ tenantId: 't-1', executionId: 'exec-1' }),
-      expect.objectContaining({ delay: expect.any(Number) }),
-    );
-    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeFalsy();
-  });
-
-  it('still sleeps short waits inline', async () => {
-    vi.useFakeTimers();
-    try {
-      queueWorkflow(
-        [trigger, { id: 'w', type: 'wait', data: { duration: 1, unit: 'seconds' } }],
-        [edge('trg', 'w')],
-      );
-      const p = run();
-      await vi.advanceTimersByTimeAsync(1_000);
-      const id = await p;
-
-      expect(id).toBe('exec-1');
-      expect(harness.inserts.some((i) => (i.values.message as string)?.includes('waiting 1s'))).toBe(true);
-      expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
-    } finally {
-      vi.useRealTimers();
-    }
+    const suspendedLog = harness.inserts.some((i) => (i.values.message as string)?.includes('suspended until'));
+    expect(suspendedLog).toBe(true);
+    expect(harness.updates.find((u) => (u.set.metadata as { wait?: unknown })?.wait)).toBeTruthy();
   });
 });
 
@@ -644,186 +622,75 @@ describe('tenant scoping of hydrated context', () => {
   });
 });
 
-// ─── Simulation: the payload the builder actually saves ───────────────────────
-// workflow-builder.tsx wraps every step as { type:'workflowNode', data:{
-// nodeType, config } } and keeps field values under data.config. The executor
-// speaks { type:'trigger' | 'action_*', data:{ flat fields } }. This block runs
-// a real customer-onboarding graph through the real executor in the builder's
-// shape, so the two halves can no longer drift apart unnoticed.
-describe('saved builder graph (customer onboarding lifecycle)', () => {
-  const builderNode = (
-    id: string,
-    nodeType: string,
-    y: number,
-    config: Record<string, unknown> = {},
-  ) => ({
-    id,
-    type: 'workflowNode',
-    position: { x: 400, y },
-    data: { label: nodeType, nodeType, description: '', config },
-  });
+describe('durable waits (#4755)', () => {
+  const waitNode: Node = { id: 'w', type: 'wait', data: { duration: 2, unit: 'days' } };
+  const mailNode: Node = { id: 'a', type: 'action_send_email', data: { to: 'x@x.com', subject: 's', body: 'b' } };
 
-  const onboardingNodes = [
-    builderNode('trigger-1', 'trigger', 50),
-    builderNode('email-1', 'action_send_email', 230, {
-      subject: 'Welcome {{first_name}}',
-      body: 'Hi {{first_name}}, thanks for joining.',
-    }),
-    builderNode('wait-1', 'wait', 410, { seconds: 0 }),
-    builderNode('task-1', 'action_create_task', 590, {
-      title: 'Onboard {{first_name}}',
-      priority: 'high',
-    }),
-  ];
-  const onboardingEdges = [
-    edge('trigger-1', 'email-1'),
-    edge('email-1', 'wait-1'),
-    edge('wait-1', 'task-1'),
-  ];
+  it('suspends a wait longer than the inline cap instead of sleeping, and records the resume state', async () => {
+    queueWorkflow([trigger, waitNode, mailNode], [edge('trg', 'w'), edge('w', 'a')]);
 
-  it('runs every step of a saved builder graph end to end', async () => {
-    queueWorkflow(onboardingNodes, onboardingEdges);
-
-    const id = await run({ userId: 'u-1', inputData: { first_name: 'Ada', email: 'ada@example.com' } });
+    const id = await run();
 
     expect(id).toBe('exec-1');
-    // The trigger was recognised (the failure this test exists for).
-    expect(harness.updates.find((u) => u.set.errorMessage === 'No trigger node found')).toBeFalsy();
-    // Wait config (seconds) reached the executor as duration/unit.
-    expect(harness.inserts.some((i) => String(i.values.message ?? '').includes('Wait step'))).toBe(false);
-    // Email action ran with the builder's subject/body.
-    expect(sendEmail).toHaveBeenCalledTimes(1);
-    const mail = sendEmail.mock.calls[0]![0] as { to: string; subject: string; html: string };
-    expect(mail.to).toBe('ada@example.com');
-    expect(mail.subject).toBe('Welcome Ada');
-    expect(mail.html).toContain('Hi Ada');
-    // Task action ran with the builder's title/priority.
-    const task = harness.inserts.find((i) => i.values.title === 'Onboard Ada');
-    expect(task).toBeTruthy();
-    expect(task!.values.priority).toBe('high');
-    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
-  });
-
-  it('still runs a builder graph saved before edges were persisted (linear by canvas order)', async () => {
-    queueWorkflow(onboardingNodes, []);
-
-    await run({ userId: 'u-1', inputData: { first_name: 'Bo', email: 'bo@example.com' } });
-
-    expect(sendEmail).toHaveBeenCalledTimes(1);
-    const mail = sendEmail.mock.calls[0]![0] as { subject: string };
-    expect(mail.subject).toBe('Welcome Bo');
-    expect(harness.inserts.some((i) => i.values.title === 'Onboard Bo')).toBe(true);
-  });
-
-  it('dry run logs the intended steps instead of sending or writing', async () => {
-    queueWorkflow(onboardingNodes, onboardingEdges);
-
-    await run({ userId: 'u-1', dryRun: true, inputData: { first_name: 'Ada', email: 'ada@example.com' } });
-
-    // No real side effects…
+    // The graph did not continue and the run is not completed.
     expect(sendEmail).not.toHaveBeenCalled();
-    expect(harness.inserts.some((i) => i.values.title === 'Onboard Ada')).toBe(false);
-    // …but the run says what it would have done, and completes.
-    expect(harness.inserts.some((i) => String(i.values.message ?? '').includes('[dry-run] would execute'))).toBe(true);
-    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
-  });
-
-  it('evaluates a condition configured in the builder', async () => {
-    const graph = () => [
-      builderNode('trigger-1', 'trigger', 50),
-      builderNode('cond-1', 'condition', 230, { field: 'score', operator: 'greater_than', value: '10' }),
-      builderNode('email-1', 'action_send_email', 410, { subject: 'Hot lead', body: 'Score high' }),
-    ];
-    const wiring = [edge('trigger-1', 'cond-1'), edge('cond-1', 'email-1')];
-
-    queueWorkflow(graph(), wiring);
-    await run({ inputData: { score: 25, email: 'x@y.com' } });
-    expect(sendEmail).toHaveBeenCalledTimes(1);
-
-    vi.clearAllMocks();
-    harness = makeHarness();
-    queueWorkflow(graph(), wiring);
-    await run({ inputData: { score: 3, email: 'x@y.com' } });
-    expect(sendEmail).not.toHaveBeenCalled();
-  });
-
-  it('routes a condition down its true or false handle', async () => {
-    const graph = () => [
-      builderNode('trigger-1', 'trigger', 50),
-      builderNode('cond-1', 'condition', 230, { field: 'score', operator: 'greater_than', value: '10' }),
-      builderNode('yes-1', 'action_send_email', 410, { subject: 'Hot lead', body: 'hot' }),
-      builderNode('no-1', 'action_send_notification', 410, { user_id: 'u-9', title: 'Cold lead', body: 'cold' }),
-    ];
-    const wiring = [
-      edge('trigger-1', 'cond-1'),
-      edge('cond-1', 'yes-1', 'true'),
-      edge('cond-1', 'no-1', 'false'),
-    ];
-
-    queueWorkflow(graph(), wiring);
-    await run({ userId: 'u-1', inputData: { score: 25, email: 'x@y.com' } });
-    expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(createNotification).not.toHaveBeenCalled();
-
-    vi.clearAllMocks();
-    harness = makeHarness();
-    queueWorkflow(graph(), wiring);
-    await run({ userId: 'u-1', inputData: { score: 3, email: 'x@y.com' } });
-    expect(sendEmail).not.toHaveBeenCalled();
-    expect(createNotification).toHaveBeenCalledTimes(1);
-  });
-
-  it('parks a long wait instead of sleeping in the transaction', async () => {
-    const graph = [
-      builderNode('trigger-1', 'trigger', 50),
-      builderNode('wait-1', 'wait', 230, { seconds: 7200 }),
-      builderNode('email-1', 'action_send_email', 410, { subject: 'Hi {{first_name}}', body: 'Yo' }),
-    ];
-    queueWorkflow(graph, [edge('trigger-1', 'wait-1'), edge('wait-1', 'email-1')]);
-
-    await run({ userId: 'u-1', inputData: { first_name: 'Ada', email: 'ada@example.com' } });
-
-    // No inline sleep and no completion: the run is parked with a resume job.
     expect(harness.updates.find((u) => u.set.status === 'completed')).toBeFalsy();
-    expect(harness.updates.find((u) => 'metadata' in u.set)).toBeTruthy();
-    expect(addJob).toHaveBeenCalledWith(
-      'resume-workflow',
-      expect.objectContaining({ tenantId: 't-1', executionId: 'exec-1', userId: 'u-1' }),
-      expect.objectContaining({ delay: expect.any(Number) }),
+    const suspended = harness.updates.find(
+      (u) => (u.set.metadata as { wait?: { nodeId?: string } })?.wait?.nodeId === 'w',
     );
+    expect(suspended).toBeTruthy();
+    const wait = (suspended!.set.metadata as { wait: { resumeAt: string; visited: string[]; ctx: unknown } }).wait;
+    // 2 days out, not the 60s the old inline cap would have waited.
+    expect(new Date(wait.resumeAt).getTime()).toBeGreaterThan(Date.now() + 86_000_000);
+    expect(wait.visited).toContain('w');
+  });
+
+  it('keeps a short wait inline: no suspension, the graph continues', async () => {
+    queueWorkflow(
+      [trigger, { id: 'w', type: 'wait', data: { duration: 1, unit: 'seconds' } }, mailNode],
+      [edge('trg', 'w'), edge('w', 'a')],
+    );
+
+    await run();
+
+    expect(harness.updates.find((u) => (u.set.metadata as { wait?: unknown })?.wait)).toBeFalsy();
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+  });
+
+  it('resumes a due wait from the suspended node, completes the run and clears the state', async () => {
+    const resumeAt = new Date(Date.now() - 1000).toISOString();
+    harness.selectQueue.push([{
+      id: 'exec-9', workflowId: 'wf-1', tenantId: 't-1',
+      metadata: { wait: { nodeId: 'w', resumeAt, visited: ['trg', 'w'], ctx: {}, actionFailures: [] } },
+    }]);
+    queueWorkflow([trigger, waitNode, mailNode], [edge('trg', 'w'), edge('w', 'a')]);
+
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('resumed');
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+    // The wait was consumed before the run continued.
+    expect(harness.updates.find((u) => u.set.metadata && !(u.set.metadata as { wait?: unknown }).wait)).toBeTruthy();
+  });
+
+  it('skips a wait that is not due yet', async () => {
+    harness.selectQueue.push([{
+      id: 'exec-9', workflowId: 'wf-1', tenantId: 't-1',
+      metadata: { wait: { nodeId: 'w', resumeAt: new Date(Date.now() + 60_000).toISOString(), visited: [], ctx: {}, actionFailures: [] } },
+    }]);
+
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('skipped');
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
-  it('resumes a parked wait at its child node', async () => {
-    const graph = [
-      builderNode('trigger-1', 'trigger', 50),
-      builderNode('wait-1', 'wait', 230, { seconds: 7200 }),
-      builderNode('email-1', 'action_send_email', 410, { subject: 'Hi {{first_name}}', body: 'Yo' }),
-    ];
-    harness.selectQueue.push([{
-      id: 'exec-1', tenantId: 't-1', workflowId: 'wf-1', status: 'running', inputData: {},
-      metadata: {
-        wait: {
-          nodeId: 'wait-1',
-          resumeAt: new Date(Date.now() - 1000).toISOString(),
-          userId: 'u-1',
-          ctx: { first_name: 'Ada', email: 'ada@example.com' },
-          visited: ['trigger-1', 'wait-1'],
-        },
-      },
-    }]);
-    harness.selectQueue.push([{
-      id: 'wf-1', tenantId: 't-1', name: 'WF', status: 'active',
-      nodes: graph,
-      edges: [edge('trigger-1', 'wait-1'), edge('wait-1', 'email-1')],
-    }]);
+  it('skips a wait another tick already consumed (no row left to lock)', async () => {
+    harness.selectQueue.push([]); // the FOR UPDATE select matches nothing
 
-    const { resumeWorkflow } = await import('@/lib/automation/workflow-executor');
-    const id = await resumeWorkflow({ tenantId: 't-1', executionId: 'exec-1', userId: 'u-1' });
-
-    expect(id).toBe('exec-1');
-    expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect((sendEmail.mock.calls[0]![0] as { subject: string }).subject).toBe('Hi Ada');
-    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('skipped');
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });

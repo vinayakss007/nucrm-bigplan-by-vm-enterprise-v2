@@ -3,6 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
+import { randomUUID } from 'crypto';
 import { cache } from 'react';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
@@ -64,6 +65,13 @@ export async function createToken(userId: string, expiresInDays?: number): Promi
   const expiry = expiresInDays ?? SESSION_EXPIRES_DAYS;
   return new SignJWT({ sub: userId })
     .setProtectedHeader({ alg: 'HS256' })
+    // #4811: iat/exp have one-second granularity, so without a random jti two
+    // tokens for the same user minted in the same second were byte-identical —
+    // same hash, so the second sessions insert died on
+    // sessions_token_hash_unique (seen on superadmin impersonation, which mints
+    // two tokens per request). The jti makes every token unique; verifyToken
+    // only reads `sub`, so nothing downstream changes.
+    .setJti(randomUUID())
     .setExpirationTime(`${expiry}d`)
     .setIssuedAt()
     .sign(getJwtSecret());

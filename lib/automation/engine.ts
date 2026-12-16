@@ -43,7 +43,10 @@ export type TriggerEvent =
   | 'deal.created' | 'deal.updated' | 'deal.stage_changed' | 'deal.won' | 'deal.lost'
   | 'task.created' | 'task.completed'
   | 'ticket.created' | 'meeting.created' | 'form.submitted'
-  | 'invoice.created' | 'invoice.paid';
+  | 'invoice.created' | 'invoice.paid'
+  // Inbound webhook requests are a trigger KIND, not an entity event (#4754):
+  // it reaches `webhook`-kind workflows, not `automations` rules.
+  | 'webhook.received';
 
 export interface TriggerPayload {
   tenantId: string;

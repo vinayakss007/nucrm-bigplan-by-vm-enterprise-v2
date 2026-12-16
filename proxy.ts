@@ -235,7 +235,7 @@ const PUBLIC_PATHS = [
   // credential and no limiter, so publishing it would be an unbounded anonymous
   // write. Pinned by tests/unit/proxy.test.ts.
   '/api/webhooks/razorpay', '/api/webhooks/payu', '/api/webhooks/telegram/bot',
-  '/api/tenant/plugins/webhook',
+  '/api/tenant/plugins/webhook', '/api/tenant/chat/widget',
   '/api/auth/oauth/token', '/api/auth/oauth/revoke', '/api/scim', // #4497: SCIM bearer (<tenant>:<expiry>:<hmac>, lib/scim) is not a JWT/ak_ key and the route self-verifies it timing-safe, so the edge must not 401 it first
   '/api/health', '/api/track/click', '/api/track/open', '/api/track/event', '/api/unsubscribe',
   '/api/keepalive', '/api/test-email', '/api/cron', '/api/metrics', '/api/embed', '/api/emergency',

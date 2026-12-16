@@ -5,37 +5,27 @@
  */
 /** Workflow Execution Engine: walks the builder graph (ReactFlow nodes/edges) and runs actions in order. */
 
-import { waitDelayMs, MAX_WAIT_MS } from './wait-delay';
+import { waitDelayMs } from './wait-delay';
+import { executeActionNode } from './workflow-action-node';
+import { WorkflowSuspended, INLINE_WAIT_MAX_MS, readWaitState } from './workflow-wait';
 import { db } from '@/drizzle/db';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
   workflows,
   workflowExecutions,
-  workflowActionLogs,
   workflowExecutionLogs,
   contacts,
   deals,
-  tasks,
-  callLogs,
-  tenants,
 } from '@/drizzle/schema';
 import { eq, and, isNull, sql } from 'drizzle-orm';
-import { sendEmail } from '@/lib/email/service';
 import {
   evaluateCondition,
   getNestedValue,
-  interpolate,
-  interpolateHtml,
 } from './workflow-values';
-import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
-import { safeFetch } from '@/lib/security/ssrf';
-import { runSmsChannelAction, runWhatsAppChannelAction } from './send-channels';
 import { nodeData, nodeKind } from './workflow-node-shape';
 import { updateExecution } from './workflow-execution-status';
-import type { ConfigValue } from './types';
-import { addJob } from '@/lib/queue';
-import { normalizeWorkflowEdges } from '@/lib/automation/workflow-graph';
+import { sweepTenants } from '@/lib/cron/tenant-scope';
 
 interface WorkflowNode {
   id: string;
@@ -158,7 +148,6 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
     // Wrap node execution + status update in a transaction for atomicity
     // A parked wait unwinds the walk with a sentinel; the holder lets TS see
     // the value assigned inside the transaction callback.
-    const suspension: { value: { nodeId: string; resumeAt: Date } | null } = { value: null };
     await db.transaction(async (tx) => {
       // Find trigger node (entry point) — builder nodes name their kind in
       // `data.nodeType`, API-created ones in `type` (see nodeKind).
@@ -173,8 +162,13 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
         await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures, dryRun);
       } catch (err) {
         if (err instanceof WorkflowSuspended) {
-          suspension.value = { nodeId: err.nodeId, resumeAt: err.resumeAt };
-          return; // keep the execution 'running'; the resume job finishes it
+          // #4755: commit the suspended run; the resume cron continues it once
+          // resumeAt is due. Status stays 'running' (the CHECK has no 'waiting')
+          // and the wait lives in metadata, so a crashed resume simply retries.
+          await tx.update(workflowExecutions)
+            .set({ metadata: { wait: err.state } })
+            .where(eq(workflowExecutions.id, execution.id));
+          return;
         }
         throw err;
       }
@@ -192,22 +186,6 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
         await updateExecution(tx, execution.id, 'completed', ctx);
       }
     });
-
-    const parked = suspension.value as { nodeId: string; resumeAt: Date } | null;
-    if (parked) {
-      try {
-        await addJob(
-          'resume-workflow',
-          { tenantId, executionId: execution.id, userId },
-          { delay: Math.max(0, parked.resumeAt.getTime() - Date.now()), attempts: 5 },
-        );
-      } catch (queueErr) {
-        const message = queueErr instanceof Error ? queueErr.message : String(queueErr);
-        captureError(queueErr, 'workflow:resume-enqueue');
-        // Do not leave a 'running' execution nobody will ever pick up.
-        await updateExecution(db, execution.id, 'failed', null, `Could not schedule the delayed resume: ${message}`.slice(0, 500));
-      }
-    }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     captureError(err, `workflow:${workflow.name}`);
@@ -286,49 +264,31 @@ async function executeNode(
       const { duration, unit, seconds } = data as { duration?: number; unit?: string; seconds?: number };
       // The builder's wait editor writes `config.seconds`; API-created nodes
       // write duration/unit. Read both or a builder wait is always zero.
-      const { effectiveDelayMs, capped, rawDelayMs } = waitDelayMs(
+      const { delayMs, effectiveDelayMs, capped } = waitDelayMs(
         duration ?? seconds,
         unit ?? (seconds !== undefined ? 'seconds' : undefined),
       );
-
-      // Short waits run inline; anything longer is parked and resumed from the
-      // queue. Sleeping inside the execution transaction held a DB connection
-      // (and the row locks) for the whole wait, and 60s was the hard ceiling.
-      if (!dryRun && rawDelayMs > MAX_WAIT_MS) {
-        const resumeAt = new Date(Date.now() + rawDelayMs);
-        const waitState = {
-          nodeId: node.id,
-          resumeAt: resumeAt.toISOString(),
-          userId: userId ?? null,
-          ctx,
-          visited: [...visited],
-        };
-        await dbOrTx.update(workflowExecutions)
-          .set({
-            metadata: sql`jsonb_set(COALESCE(${workflowExecutions.metadata}, '{}'::jsonb), '{wait}', ${JSON.stringify(waitState)}::jsonb)`,
-          })
-          .where(eq(workflowExecutions.id, executionId));
-        await dbOrTx.insert(workflowExecutionLogs).values({
-          workflowExecutionId: executionId,
-          tenantId,
-          message: `Wait step: pausing until ${resumeAt.toISOString()} (resumes automatically)`,
-          level: 'info',
-          stepName: 'wait',
-        });
-        throw new WorkflowSuspended(node.id, resumeAt);
-      }
       if (effectiveDelayMs > 0) {
+        // #4755: a wait longer than the inline cap suspends the run instead of
+        // silently shortening it; the resume cron continues from this node.
+        const durable = !dryRun && delayMs > INLINE_WAIT_MAX_MS;
+        const resumeAt = new Date(Date.now() + delayMs).toISOString();
         await dbOrTx.insert(workflowExecutionLogs).values({
           workflowExecutionId: executionId,
           tenantId,
-          message: dryRun
-            ? `[test] Would wait ${capped ? '60s (capped)' : `${effectiveDelayMs / 1000}s`}`
+          message: durable
+            ? `Wait step: ${duration ?? seconds} ${unit ?? 'seconds'} exceeds the inline cap — suspended until ${resumeAt}`
             : capped
               ? `Wait step: ${duration ?? seconds} ${unit ?? 'seconds'} exceeds 60s cap — waiting 60s instead`
               : `Wait step: waiting ${effectiveDelayMs / 1000}s`,
-          level: capped ? 'warn' : 'info',
+          level: durable || capped ? 'warn' : 'info',
           stepName: 'wait',
         });
+        if (durable) {
+          throw new WorkflowSuspended({
+            nodeId, resumeAt, userId, visited: [...visited], ctx, actionFailures,
+          });
+        }
         if (!dryRun) await new Promise(r => setTimeout(r, effectiveDelayMs));
       }
       break;
@@ -354,230 +314,136 @@ async function executeNode(
   }
 }
 
-async function executeActionNode(
-  dbOrTx: NodePgDatabase | typeof db,
-  actionType: string,
-  data: Record<string, unknown>,
+/** What happened when a suspended run was offered to the resume path. */
+export type WaitResumeOutcome = 'resumed' | 'resuspended' | 'skipped' | 'failed';
+
+/**
+ * Continue a run suspended on a #4755 wait, if it is due.
+ *
+ * The execution row is locked with FOR UPDATE SKIP LOCKED for the whole resume
+ * transaction: overlapping cron ticks cannot resume the same wait twice, and a
+ * crash rolls everything back, leaving the wait pending for the next tick. The
+ * actions themselves are at-least-once, like every run in this executor.
+ *
+ * The saved context is JSON from the execution metadata, so Drizzle `Date`
+ * values round-trip as ISO strings when the run resumes.
+ */
+export async function resumeWaitingWorkflow(
   executionId: string,
-  tenantId: string,
-  userId: string | undefined,
-  ctx: Record<string, unknown>,
-  actionFailures: string[],
-  dryRun = false
-): Promise<void> {
-  const actionLog = {
-    executionId,
-    tenantId,
-    actionId: null as string | null,
-    status: 'running' as string,
-    startedAt: new Date(),
+  now = new Date(),
+): Promise<WaitResumeOutcome> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(workflowExecutions)
+      .where(and(
+        eq(workflowExecutions.id, executionId),
+        sql`${workflowExecutions.metadata}->'wait' IS NOT NULL`,
+      ))
+      .for('update', { skipLocked: true })
+      .limit(1);
+    if (!row) return 'skipped';
+
+    const state = readWaitState(row.metadata);
+    if (!state || new Date(state.resumeAt).getTime() > now.getTime()) return 'skipped';
+
+    // Consume the wait inside the transaction: a rollback restores it, a
+    // re-suspension below writes a fresh one. Terminal paths cannot leave the
+    // row looking due forever.
+    await tx.update(workflowExecutions)
+      .set({ metadata: {} })
+      .where(eq(workflowExecutions.id, row.id));
+
+    const [workflow] = await tx
+      .select()
+      .from(workflows)
+      .where(and(eq(workflows.id, row.workflowId), eq(workflows.tenantId, row.tenantId)))
+      .limit(1);
+    if (!workflow) {
+      await updateExecution(tx, row.id, 'failed', null, 'Workflow not found while resuming a wait');
+      return 'failed';
+    }
+
+    const nodes = (workflow.nodes as WorkflowNode[]) || [];
+    const children = buildChildren((workflow.edges as WorkflowEdge[]) || []);
+
+    const visited = new Set(state.visited);
+    const actionFailures = [...state.actionFailures];
+
+    try {
+      for (const edge of children.get(state.nodeId) || []) {
+        await executeNode(tx, edge.target, nodes, children, row.id, row.tenantId, state.userId, state.ctx, visited, actionFailures);
+      }
+    } catch (err) {
+      if (err instanceof WorkflowSuspended) {
+        await tx.update(workflowExecutions)
+          .set({ metadata: { wait: err.state } })
+          .where(eq(workflowExecutions.id, row.id));
+        return 'resuspended';
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      await updateExecution(tx, row.id, 'failed', null, message);
+      return 'failed';
+    }
+
+    if (actionFailures.length > 0) {
+      await updateExecution(
+        tx,
+        row.id,
+        'failed',
+        state.ctx,
+        `${actionFailures.length} action(s) failed: ${actionFailures.join('; ')}`.slice(0, 500),
+      );
+    } else {
+      await updateExecution(tx, row.id, 'completed', state.ctx);
+    }
+    return 'resumed';
+  });
+}
+
+export interface WaitResumeSweep {
+  resumed: number;
+  resuspended: number;
+  skipped: number;
+  failed: number;
+  tenantsVisited: number;
+  tenantsSkipped: number;
+  tenantsFailed: number;
+}
+
+/**
+ * Resume every due #4755 wait, one tenant at a time under its own RLS context.
+ *
+ * The read is scoped like the rest of the cron sweeps: `workflow_executions` is
+ * FORCE-RLS, so an unscoped read would report a clean sweep over zero work.
+ */
+export async function resumeDueWorkflowWaits(now = new Date()): Promise<WaitResumeSweep> {
+  const result: WaitResumeSweep = {
+    resumed: 0, resuspended: 0, skipped: 0, failed: 0,
+    tenantsVisited: 0, tenantsSkipped: 0, tenantsFailed: 0,
   };
 
-  try {
-    // #4737: a dry run records the intent and performs nothing.
-    if (dryRun) {
-      await dbOrTx.insert(workflowExecutionLogs).values({ workflowExecutionId: executionId, tenantId, message: `[dry-run] would execute ${actionType}`, level: 'info', stepName: actionType });
-      return;
+  const sweep = await sweepTenants('cron/resume-workflow-waits', async () => {
+    const due = await db
+      .select({ id: workflowExecutions.id })
+      .from(workflowExecutions)
+      .where(and(
+        sql`${workflowExecutions.metadata}->'wait' IS NOT NULL`,
+        sql`${workflowExecutions.metadata}->'wait'->>'resumeAt' <= ${now.toISOString()}`,
+      ))
+      .limit(500);
+    for (const { id } of due) {
+      result[await resumeWaitingWorkflow(id, now)]++;
     }
+  });
 
-    switch (actionType) {
-      case 'send_email': {
-        const to = (data.to as string) || (ctx.email as string);
-        if (!to) throw new Error('No email recipient');
-        // #3131: provider rejection resolves {success:false} — must be read + thrown.
-        const sent = await sendEmail({
-          to,
-          subject: interpolate((data.subject as string) || 'Message from NuCRM', ctx),
-          html: interpolateHtml((data.body as string) || '', ctx),
-        });
-        if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
-        break;
-      }
-
-      case 'send_sms': {
-        const to = (data.to as string) || (ctx.phone as string);
-        if (!to) throw new Error('No phone number available for SMS');
-        await runSmsChannelAction({ tenantId, contactId: ctx.contact_id as string | undefined, to, body: interpolate((data.body as string) || '', ctx) });
-        break;
-      }
-
-      case 'send_whatsapp': {
-        const to = (data.to as string) || (ctx.phone as string);
-        if (!to) throw new Error('No phone number available for WhatsApp');
-        await runWhatsAppChannelAction({ tenantId, to, templateName: data.template_name as string | undefined, language: data.language as string | undefined, components: data.template_components as ConfigValue[] | undefined });
-        break;
-      }
-
-      case 'create_task': {
-        const contactId = ctx.contact_id as string;
-        await dbOrTx.insert(tasks).values({
-          tenantId,
-          title: interpolate((data.title as string) || 'Follow up', ctx),
-          priority: (data.priority as string) || 'medium',
-          contactId: contactId || null,
-          dealId: (ctx.deal_id as string) || null,
-          assignedTo: (data.assigned_to as string) || (ctx.user_id as string) || null,
-          createdBy: userId || null,
-          completed: false,
-        });
-        break;
-      }
-
-      case 'update_contact': {
-        const contactId = ctx.contact_id as string;
-        if (!contactId) break;
-        // Same allowlist as the rules engine (lib/automation/engine.ts): a
-        // workflow must not be able to clear doNotContact/unsubscribed or
-        // rewrite an owner by naming the column. Both spellings are accepted
-        // and written as the Drizzle property name.
-        const allowedFields: Record<string, string> = {
-          lead_status: 'leadStatus', leadStatus: 'leadStatus',
-          lifecycle_stage: 'lifecycleStage', lifecycleStage: 'lifecycleStage',
-          assigned_to: 'assignedTo', assignedTo: 'assignedTo',
-          score: 'score', tags: 'tags',
-        };
-        const updates: Record<string, unknown> = { updatedAt: new Date() };
-        if (typeof data.field !== 'string' || !data.field) break;
-        const column = allowedFields[data.field];
-        if (!column) {
-          throw new Error(`Field "${data.field}" is not updatable by a workflow`);
-        }
-        updates[column] = data.value;
-        await dbOrTx.update(contacts).set(updates)
-          .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
-        break;
-      }
-
-      case 'add_tag': {
-        const contactId = ctx.contact_id as string;
-        const tag = data.tag as string;
-        if (!contactId || !tag) break;
-        const [existing] = await dbOrTx.select({ tags: contacts.tags })
-          .from(contacts)
-          .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId), isNull(contacts.deletedAt)))
-          .limit(1);
-        const currentTags = existing?.tags || [];
-        if (!currentTags.includes(tag)) {
-          await dbOrTx.update(contacts).set({ tags: [...currentTags, tag], updatedAt: new Date() })
-            .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
-        }
-        break;
-      }
-
-      case 'send_notification': {
-        const targetUserId = (data.user_id as string) || (ctx.user_id as string);
-        if (!targetUserId) break;
-        const stored = await createNotification({
-          userId: targetUserId,
-          tenantId,
-          type: 'system',
-          title: interpolate((data.title as string) || 'Workflow notification', ctx),
-          body: data.body ? interpolate(data.body as string, ctx) : undefined,
-          link: (data.link as string) || undefined,
-        });
-        if (!stored) throw new Error('notification was not persisted');
-        break;
-      }
-
-      case 'fire_webhook': {
-        const url = data.url as string;
-        if (!url) break;
-        const res = await safeFetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            event: 'workflow.action',
-            timestamp: new Date().toISOString(),
-            tenant_id: tenantId,
-            data: ctx,
-          }),
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (!res.ok) throw new Error(`webhook returned HTTP ${res.status}`);
-        break;
-      }
-
-      case 'create_deal': {
-        const stageId = data.stage_id as string;
-        if (!stageId) throw new Error('stage_id required for create_deal');
-        await dbOrTx.insert(deals).values({
-          tenantId,
-          title: interpolate((data.title as string) || 'New Deal', ctx),
-          amount: (data.amount as string) || '0',
-          pipelineId: (data.pipeline_id as string) || null,
-          stageId,
-          contactId: (ctx.contact_id as string) || null,
-          companyId: (ctx.company_id as string) || null,
-          assignedTo: (data.assigned_to as string) || (ctx.user_id as string) || null,
-          createdBy: userId || null,
-        });
-        // #3409: count the deal this action just made — same reason as the
-        // automation engine's identical branch, and the same counter.
-        await dbOrTx.update(tenants)
-          .set({ currentDeals: sql`COALESCE(${tenants.currentDeals}, 0) + 1` })
-          .where(eq(tenants.id, tenantId));
-        break;
-      }
-
-      case 'assign_contact': {
-        const contactId = ctx.contact_id as string;
-        const assignTo = (data.assigned_to as string) || (ctx.assigned_to as string);
-        if (!contactId || !assignTo) break;
-        await dbOrTx.update(contacts).set({ assignedTo: assignTo, updatedAt: new Date() })
-          .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
-        break;
-      }
-
-      case 'log_call': {
-        const contactId = ctx.contact_id as string;
-        if (!contactId) break;
-        await dbOrTx.insert(callLogs).values({
-          tenantId,
-          contactId,
-          userId: userId || null,
-          direction: (data.direction as string) || 'outbound',
-          duration: (data.duration as number) || 0,
-          notes: interpolate((data.notes as string) || 'Call logged by workflow', ctx),
-          phoneNumber: (data.phone_number as string) || (ctx.phone as string) || null,
-        });
-        break;
-      }
-
-      default:
-        throw new Error(`Unknown workflow action type: ${actionType}`);
-    }
-
-    actionLog.status = 'success';
-  } catch (err: unknown) {
-    actionLog.status = 'failed';
-    const message = err instanceof Error ? err.message : String(err);
-    // Recorded before the log write so a failing insert cannot erase the fact
-    // that this action did not happen.
-    actionFailures.push(`${actionType}: ${message}`);
-    await dbOrTx.insert(workflowExecutionLogs).values({
-      workflowExecutionId: executionId,
-      tenantId,
-      message: `Action ${actionType} failed: ${message}`,
-      level: 'info',
-      stepName: actionType,
-    });
-  } finally {
-    await dbOrTx.insert(workflowActionLogs).values({
-      ...actionLog,
-      completedAt: new Date(),
-      result: { actionType, data },
-    });
-  }
+  result.tenantsVisited = sweep.visited;
+  result.tenantsSkipped = sweep.skipped.length;
+  result.tenantsFailed = sweep.failed.length;
+  return result;
 }
 
-/** Thrown inside the execution transaction when a wait parks the run. */
-class WorkflowSuspended extends Error {
-  constructor(readonly nodeId: string, readonly resumeAt: Date) {
-    super(`Workflow suspended until ${resumeAt.toISOString()}`);
-    this.name = 'WorkflowSuspended';
-  }
-}
-
+/** Adjacency map for the graph walk: source node id → outgoing edges. */
 function buildChildren(edges: WorkflowEdge[]): Map<string, { target: string; handle?: string }[]> {
   const children = new Map<string, { target: string; handle?: string }[]>();
   for (const edge of edges) {
@@ -586,98 +452,4 @@ function buildChildren(edges: WorkflowEdge[]): Map<string, { target: string; han
     children.set(edge.source, list);
   }
   return children;
-}
-
-/**
- * Continue an execution parked by a long wait. The wait node stored the rest
- * of the walk (context, visited set, user) in workflow_executions.metadata.wait
- * and a delayed `resume-workflow` job calls this. Finishes the run with the same
- * completed/failed rules as a fresh execution.
- */
-export async function resumeWorkflow(options: {
-  tenantId: string;
-  executionId: string;
-  userId?: string;
-}): Promise<string> {
-  const { tenantId, executionId, userId } = options;
-
-  const [execution] = await db
-    .select()
-    .from(workflowExecutions)
-    .where(and(eq(workflowExecutions.id, executionId), eq(workflowExecutions.tenantId, tenantId)))
-    .limit(1);
-  if (!execution) throw new Error('Workflow execution not found');
-  if (execution.status !== 'running') return execution.id;
-
-  const metadata = (execution.metadata ?? {}) as {
-    wait?: {
-      nodeId?: string;
-      resumeAt?: string;
-      userId?: string | null;
-      ctx?: Record<string, unknown>;
-      visited?: string[];
-    };
-  };
-  const wait = metadata.wait;
-  // Nothing parked (a duplicate job after a resume): nothing to do.
-  if (!wait?.nodeId) return execution.id;
-
-  const resumeAt = wait.resumeAt ? new Date(wait.resumeAt).getTime() : 0;
-  if (resumeAt > Date.now()) {
-    // Early or duplicate delivery: put the remainder back on the queue.
-    await addJob(
-      'resume-workflow',
-      { tenantId, executionId, userId: wait.userId ?? userId },
-      { delay: resumeAt - Date.now(), attempts: 5 },
-    );
-    return execution.id;
-  }
-
-  const [workflow] = await db
-    .select()
-    .from(workflows)
-    .where(and(eq(workflows.id, execution.workflowId), eq(workflows.tenantId, tenantId)))
-    .limit(1);
-  if (!workflow) throw new Error('Workflow not found');
-
-  const nodes = (workflow.nodes as WorkflowNode[]) || [];
-  const edges = normalizeWorkflowEdges(
-    nodes as never[],
-    (workflow.edges as WorkflowEdge[]) || [],
-  ) as WorkflowEdge[];
-  const children = buildChildren(edges);
-
-  if (!nodes.some((n) => n.id === wait.nodeId)) {
-    throw new Error('The paused step no longer exists in this workflow');
-  }
-
-  const ctx = wait.ctx ?? ((execution.inputData as Record<string, unknown> | null) ?? {});
-  const visited = new Set<string>(wait.visited ?? [wait.nodeId]);
-  const actionFailures: string[] = [];
-  const actorId = wait.userId ?? userId;
-
-  await db.transaction(async (tx) => {
-    for (const edge of children.get(wait.nodeId!) ?? []) {
-      await executeNode(tx, edge.target, nodes, children, execution.id, tenantId, actorId, ctx, visited, actionFailures, false);
-    }
-
-    // Drop the parked state now that it has been consumed.
-    await tx.update(workflowExecutions)
-      .set({ metadata: sql`COALESCE(${workflowExecutions.metadata}, '{}'::jsonb) - 'wait'` })
-      .where(and(eq(workflowExecutions.id, execution.id), eq(workflowExecutions.tenantId, tenantId)));
-
-    if (actionFailures.length > 0) {
-      await updateExecution(
-        tx,
-        execution.id,
-        'failed',
-        ctx,
-        `${actionFailures.length} action(s) failed: ${actionFailures.join('; ')}`.slice(0, 500),
-      );
-    } else {
-      await updateExecution(tx, execution.id, 'completed', ctx);
-    }
-  });
-
-  return execution.id;
 }

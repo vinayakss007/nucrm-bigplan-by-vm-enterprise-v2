@@ -52,6 +52,22 @@ export async function createChatSession(options: CreateSessionOptions) {
 }
 
 /**
+ * Resolve a widget session from the two credentials the visitor holds (#4763):
+ * the session id and the visitor id it was created with. A wrong pair answers
+ * null, so the caller can return the same 404 as a missing session instead of
+ * becoming an existence oracle.
+ */
+export async function getVisitorSession(sessionId: string, visitorId: string) {
+  return db.query.chatSessions.findFirst({
+    where: and(
+      eq(chatSessions.id, sessionId),
+      eq(chatSessions.visitorId, visitorId),
+    ),
+    columns: { id: true, tenantId: true, status: true },
+  });
+}
+
+/**
  * Send a message in a chat session.
  */
 export async function sendMessage(options: SendMessageOptions) {

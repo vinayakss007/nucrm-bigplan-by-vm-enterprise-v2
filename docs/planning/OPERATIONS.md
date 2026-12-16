@@ -405,7 +405,7 @@ bash deploy/scripts/health-check.sh
 | No `unhandledRejection` handler in app process | Medium | Next.js `onRequestError` covers HTTP; for worker, the process exits on crash (Docker restarts it) |
 | Error messages visible to end users | Low | Production never shows stack traces; some `error.message` strings could be cleaner |
 | Logging inconsistency (devLogger vs logger vs console) | Low | Both work; `logger` is structured JSON, `devLogger` is colored dev; both route to Sentry in prod |
-| No centralized request-ID auto-correlation | Low | `lib/request-id.ts` exists but isn't applied as global middleware; nginx adds `X-Request-ID` |
+| Centralized request-ID auto-correlation | Resolved | `proxy.ts` sets `x-request-id`, `requireAuth()` binds it via `withRequestId()`, and `logger` auto-injects it (MON-010); the unused `lib/request-id.ts` helper was removed |
 
 ---
 

@@ -591,13 +591,15 @@
       ]
     },
     "lib/automation": {
-      "reason": "Automation executor walks workflows for one tenant and binds the context once per run before evaluating nodes. send-channels.ts is only called from those pinned contexts (engine fresh pin / dispatch pin / request pin) and its sole read is tenant-scoped by eq(tenantId).",
+      "reason": "Automation executor walks workflows for one tenant and binds the context once per run before evaluating nodes. send-channels.ts is only called from those pinned contexts (engine fresh pin / dispatch pin / request pin) and its sole read is tenant-scoped by eq(tenantId). scheduled-workflows.ts is only called by the locked cron inside sweepTenants per-tenant pin, and every query filters on that tenant. workflow-action-node.ts is the executor action half (extracted under the file-size ratchet) and only receives the already-bound dbOrTx.",
       "filedAs": "#3405",
       "files": [
         "lib/automation/dispatch.ts",
         "lib/automation/engine.ts",
+        "lib/automation/scheduled-workflows.ts",
         "lib/automation/send-channels.ts",
         "lib/automation/stage-change-hooks.ts",
+        "lib/automation/workflow-action-node.ts",
         "lib/automation/workflow-execution-status.ts",
         "lib/automation/workflow-executor.ts",
         "lib/automation/workflows.ts"

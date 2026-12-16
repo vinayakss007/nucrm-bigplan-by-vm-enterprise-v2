@@ -9,6 +9,7 @@ import { tenantMembers } from '@/drizzle/schema';
 import { eq, and } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { withUserContext } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export async function GET(request: NextRequest) {
   // #1154: throttle this unauthenticated endpoint to prevent mass enumeration.
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
         ))
         .limit(1));
     if (!membership[0]) {
-      return NextResponse.json({ error: 'Not a member of this tenant' }, { status: 403 });
+      return NextResponse.json(apiFail('NOT_A_MEMBER_OF_THIS_TENANT', 'Not a member of this tenant'), { status: 403 });
     }
   }
 

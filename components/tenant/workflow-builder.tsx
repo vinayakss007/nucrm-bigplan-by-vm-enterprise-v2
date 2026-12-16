@@ -32,14 +32,12 @@ import toast from 'react-hot-toast'
 import { useUndoRedo } from './use-undo-redo'
 import {
   DEFAULT_TRIGGER_EVENT,
-  TRIGGER_KIND_LABELS,
-  WORKFLOW_TRIGGER_EVENTS,
-  WORKFLOW_TRIGGER_TYPES,
   isWorkflowTriggerType,
   triggerDescription,
   triggerEventFromConfig,
   type WorkflowTriggerType,
 } from '@/lib/automation/workflow-trigger'
+import { WorkflowTriggerControls } from './workflow-trigger-controls'
 import { workflowSummary } from '@/lib/automation/workflow-summary'
 import { WorkflowNodeHandles } from './workflow-node-handles'
 
@@ -169,6 +167,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
   // trigger_config as { entity, event }.
   const [triggerType, setTriggerType] = useState<WorkflowTriggerType>('event')
   const [triggerEvent, setTriggerEvent] = useState<string>(DEFAULT_TRIGGER_EVENT)
+  // #4754: the cron expression for schedule-triggered workflows (UTC, 5 fields).
+  const [scheduleCron, setScheduleCron] = useState('0 9 * * *')
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [showPalette, setShowPalette] = useState(true)
@@ -260,6 +260,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         }
         const storedEvent = triggerEventFromConfig(wf.triggerConfig)
         if (storedEvent) setTriggerEvent(storedEvent)
+        const storedCron = (wf.triggerConfig as WorkflowConfig | null)?.['cron']
+        if (typeof storedCron === 'string' && storedCron.trim()) setScheduleCron(storedCron)
 
         // Load nodes from JSONB or create from actions
         if (wf.nodes && Array.isArray(wf.nodes) && wf.nodes.length > 0) {
@@ -411,7 +413,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         name: string;
         description: string;
         trigger_type: string;
-        trigger_config?: { entity: string; event: string };
+        trigger_config?: { entity: string; event: string } | { cron: string };
         nodes: CustomNode[];
         // #4749: the executor walks the graph by edges, so a canvas saved
         // without them can only ever run its trigger.
@@ -421,7 +423,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         name: workflowName.trim(),
         description: workflowDescription,
         trigger_type: triggerType,
-        ...(triggerType === 'event' ? { trigger_config: { entity: triggerEntity, event: triggerEventName } } : {}),
+        ...(triggerType === 'event' ? { trigger_config: { entity: triggerEntity, event: triggerEventName } } : triggerType === 'schedule' ? { trigger_config: { cron: scheduleCron.trim() } } : {}),
         nodes: nodes.map(n => ({ ...n, data: { ...n.data } })),
         edges: edges.map(e => ({
           id: e.id,
@@ -495,40 +497,14 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
             className="text-lg font-bold bg-transparent focus:outline-none focus:ring-2 focus:ring-violet-500 rounded px-2 py-1"
             placeholder="Workflow name"
           />
-          <select
-            aria-label="Trigger kind"
-            value={triggerType}
-            onChange={e => {
-              if (!isWorkflowTriggerType(e.target.value)) return
-              setTriggerType(e.target.value)
-              updateTriggerNode(e.target.value, triggerEvent)
-            }}
-            className="px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-violet-500"
-          >
-            {WORKFLOW_TRIGGER_TYPES.map(kind => (
-              <option key={kind} value={kind}>{TRIGGER_KIND_LABELS[kind]}</option>
-            ))}
-          </select>
-          {triggerType === 'event' && (
-            <select
-              aria-label="Trigger event"
-              value={triggerEvent}
-              onChange={e => {
-                setTriggerEvent(e.target.value)
-                updateTriggerNode(triggerType, e.target.value)
-              }}
-              className="px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-violet-500"
-            >
-              {/* A stored event the palette no longer offers must still render,
-                  or the select would silently display the first option. */}
-              {!WORKFLOW_TRIGGER_EVENTS.some(t => `${t.entity}.${t.event}` === triggerEvent) && (
-                <option value={triggerEvent}>{triggerEvent}</option>
-              )}
-              {WORKFLOW_TRIGGER_EVENTS.map(({ entity, event, label }) => (
-                <option key={`${entity}.${event}`} value={`${entity}.${event}`}>{label}</option>
-              ))}
-            </select>
-          )}
+          <WorkflowTriggerControls
+            triggerType={triggerType}
+            triggerEvent={triggerEvent}
+            scheduleCron={scheduleCron}
+            onKindChange={kind => { setTriggerType(kind); updateTriggerNode(kind, triggerEvent) }}
+            onEventChange={event => { setTriggerEvent(event); updateTriggerNode(triggerType, event) }}
+            onScheduleCronChange={setScheduleCron}
+          />
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-0.5 mr-2">

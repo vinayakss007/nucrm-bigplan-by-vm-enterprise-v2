@@ -160,26 +160,26 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
 
     let body;
-    try { body = await readJsonBody(req); } catch (err) { void logError({ error: err, context: 'user/preferences JSON parse', level: 'warning' }); return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch (err) { void logError({ error: err, context: 'user/preferences JSON parse', level: 'warning' }); return NextResponse.json(apiFail('INVALID_JSON', 'Invalid JSON'), { status: 400 }); }
 
     // Validate strings
     for (const k of STRING_VALIDATED) {
       const list = (VALID as Record<string, unknown>)[k] as string[] | undefined;
       if (body[k] !== undefined && list && !list.includes(body[k]))
-        return NextResponse.json({ error: `${k} must be one of ${list.join(', ')}` }, { status: 400 });
+        return NextResponse.json(apiFail('INVALID_PREFERENCE', `${k} must be one of ${list.join(', ')}`), { status: 400 });
     }
     // Validate numbers
     for (const k of NUMBER_VALIDATED) {
       const list = (VALID as Record<string, unknown>)[k] as number[] | undefined;
       if (body[k] !== undefined && list && !list.includes(Number(body[k])))
-        return NextResponse.json({ error: `${k} must be one of ${list.join(', ')}` }, { status: 400 });
+        return NextResponse.json(apiFail('INVALID_PREFERENCE', `${k} must be one of ${list.join(', ')}`), { status: 400 });
     }
     // Locale
     if (body.locale !== undefined && !/^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale))
-      return NextResponse.json({ error: 'locale must be like "en" or "en-US"' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_LOCALE', 'locale must be like "en" or "en-US"'), { status: 400 });
     // Email signature length
     if (body.email_signature !== undefined && typeof body.email_signature === 'string' && body.email_signature.length > 5000)
-      return NextResponse.json({ error: 'email_signature too long (max 5000)' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_EMAIL_SIGNATURE', 'email_signature too long (max 5000)'), { status: 400 });
     // Deals pipeline (#4771) — '' clears it back to the default pipeline.
     if (body.deals_pipeline_id !== undefined && body.deals_pipeline_id !== ''
       && (typeof body.deals_pipeline_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.deals_pipeline_id)))
@@ -220,7 +220,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     }
 
     if (Object.keys(update).length <= 1) {
-      return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('NO_FIELDS_TO_UPDATE', 'No fields to update'), { status: 400 });
     }
 
     // Optimistic concurrency: reject stale writes

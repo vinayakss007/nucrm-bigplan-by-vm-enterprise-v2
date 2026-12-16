@@ -22,6 +22,7 @@ import {
   tenantIsLive,
   type TenantBackupRow,
 } from '@/lib/cron/auto-backup-sql';
+import { apiFail } from '@/lib/api/api-envelope';
 
 
 /**
@@ -44,7 +45,7 @@ const cronRouteHandler = withApiRoute(async (req: NextRequest) => {
   // Verify cron secret
   const verified = await verifyCronSecret(req, { job: 'auto-backup' });
   if (!verified) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1422): skip when another scheduler

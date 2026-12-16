@@ -29,13 +29,14 @@ import {
   type StepLogOutcome,
 } from '@/lib/cron/sequence-steps';
 import { logger } from '@/lib/logger';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const SEQUENCE_LOCK_KEY = 'cron:process-sequences';
 const SEQUENCE_LOCK_TTL = 120; // 2 minutes
 
 async function cronRouteHandler(req: NextRequest) {
   if (!await verifyCronSecret(req, { job: 'process-sequences' }))
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
 
   // Acquire distributed lock to prevent concurrent cron runs
   const lock = await acquireLock(SEQUENCE_LOCK_KEY, SEQUENCE_LOCK_TTL);

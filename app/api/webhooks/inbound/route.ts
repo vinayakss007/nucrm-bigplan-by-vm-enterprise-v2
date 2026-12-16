@@ -19,6 +19,7 @@ import { eq, and, isNull, sql } from 'drizzle-orm';
 import { RateLimiter, getRateLimitHeaders } from '@/lib/rate-limit';
 import { fireWebhooks, type WebhookEvent } from '@/lib/webhooks';
 import { resolveApiKey } from '@/lib/webhooks/inbound-auth';
+import { scheduleInboundWorkflows } from '@/lib/webhooks/inbound-workflows';
 // #3246: the stage lookups live in their own module because this route is under
 // the #1843/#422 size ratchet — the same reason `lib/webhooks/inbound-auth.ts`
 // exists.
@@ -1057,6 +1058,7 @@ async function handleInbound(request: NextRequest) {
 
     // Dev log
     devLogger.request('POST', request.nextUrl.pathname, statusCode, duration);
+    scheduleInboundWorkflows({ tenantId: currentKey.tenantId, userId: currentKey.userId ?? undefined, data: { body, results } });
 
     return NextResponse.json(
       {
@@ -1069,8 +1071,6 @@ async function handleInbound(request: NextRequest) {
       },
       { status: statusCode }
     );
- 
- 
   } catch (err) {
     const duration = Date.now() - startTime;
     void logError({ error: err, context: 'webhooks/inbound POST' });

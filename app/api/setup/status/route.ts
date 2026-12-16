@@ -39,6 +39,7 @@ import { withSecurityContext } from '@/lib/db/rls';
 import { users, tenants } from '@/drizzle/schema';
 import { eq, count } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // Public endpoint — reports whether platform bootstrap has happened yet, in counts only.
 export async function GET(request: NextRequest) {
@@ -72,6 +73,6 @@ export async function GET(request: NextRequest) {
     // `super_admin_exists: false` here would be the exact #3280 failure — a zero
     // presented as an absence, one scroll away from `npm run db:reset`.
     void logError({ error: err, context: 'setup/status' });
-    return NextResponse.json({ error: 'Service unavailable' }, { status: 503 });
+    return NextResponse.json(apiFail('SERVICE_UNAVAILABLE', 'Service unavailable'), { status: 503 });
   }
 }

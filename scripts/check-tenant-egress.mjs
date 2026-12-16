@@ -126,6 +126,8 @@ export const ALLOWED_FILES = {
     "posts to the app's own /api surface via a URL built from request.url",
   "app/api/embed/form.js/route.ts":
     "serves the embeddable widget: the fetch runs in the embedder's browser against a literal script origin",
+  "app/api/embed/chat.js/route.ts":
+    "serves the embeddable chat widget (#4763): the fetch runs in the visitor's browser against a literal script origin",
 
   // Literal authority with only credentials/ids interpolated after the first
   // `/`, so the holes cannot move the host.

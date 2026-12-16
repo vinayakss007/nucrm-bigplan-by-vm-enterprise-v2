@@ -13,7 +13,7 @@ import { notArchived } from '@/lib/api/deals-archive-filter';
 import { ownerScope, ownerCacheKey } from '@/lib/api/owner-scope';
 import { withCache } from '@/lib/dashboard/widget-cache';
 import { logError, tenantMeta } from '@/lib/errors-server';
-import { withApiRoute } from '@/lib/api/with-api-route';
+import { withApiRoute, isPoolSaturationError } from '@/lib/api/with-api-route';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   let ctx: Awaited<ReturnType<typeof requireAuth>> | undefined;
@@ -60,6 +60,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       });
     }, ownerCacheKey(auth, 'deals.view_all'));
   } catch (err) {
+    if (isPoolSaturationError(err)) throw err;
     void logError({ error: err, context: 'GET /api/tenant/dashboard/widgets/stats/pipeline', ...tenantMeta(ctx) });
     return NextResponse.json({ error: 'Widget failed' }, { status: 500 });
   }

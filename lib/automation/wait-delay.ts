@@ -8,8 +8,16 @@
 /** The executor runs inline in a request, so it never blocks longer than this. */
 export const MAX_WAIT_MS = 60_000;
 
-/** `duration` + `unit` → milliseconds, capped, with whether the cap applied. */
-export function waitDelayMs(duration: unknown, unit: unknown): { effectiveDelayMs: number; capped: boolean; rawDelayMs: number } {
+/**
+ * `duration` + `unit` → milliseconds, capped, with whether the cap applied.
+ *
+ * `delayMs` is the UNCAPPED delay: #4755 uses it to decide whether the wait can
+ * run inline at all or has to suspend the execution and resume later.
+ */
+export function waitDelayMs(
+  duration: unknown,
+  unit: unknown,
+): { delayMs: number; effectiveDelayMs: number; capped: boolean } {
   let delayMs = 0;
   if (typeof duration === 'number' && duration > 0) {
     switch (String(unit || 'minutes').toLowerCase()) {
@@ -19,5 +27,5 @@ export function waitDelayMs(duration: unknown, unit: unknown): { effectiveDelayM
       default: delayMs = duration * 60_000; break;
     }
   }
-  return { effectiveDelayMs: Math.min(delayMs, MAX_WAIT_MS), capped: delayMs > MAX_WAIT_MS, rawDelayMs: delayMs };
+  return { delayMs, effectiveDelayMs: Math.min(delayMs, MAX_WAIT_MS), capped: delayMs > MAX_WAIT_MS };
 }

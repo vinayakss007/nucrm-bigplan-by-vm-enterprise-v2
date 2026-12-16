@@ -2047,7 +2047,7 @@ NOW() - interval '30 days'`, each followed by `v_count := v_count + 1`, and `RET
   items, and the six types the same endpoint lists (`TRASH_TABLES`: contact, deal, task, company,
   **lead**, **project**) meant two of them were never purged by it at all. The confirm dialog's promise
   ("permanently purge **all** trash items older than 30 days") was wider than the code behind it.
-- **The leads half was already partly handled.** `app/api/cron/cleanup/route.ts:180` (re-pinned 2026-10-31 from `:151`: **#3298**'s `verifyCronSecret` call added six lines above the sweep;
+- **The leads half was already partly handled.** `app/api/cron/cleanup/route.ts:181` (re-pinned 2026-12-16 from `:180`: **#3408**'s envelope import added one line above; re-pinned 2026-10-31 from `:151`: **#3298**'s `verifyCronSecret` call added six lines above the sweep;
   re-pinned 2026-11-05 by **#3410**, whose `cron_runs` prune and route instrumentation grew twenty-three lines above it) deletes >30-day
   leads itself, with a comment naming this exact gap and a test pinning it (`cleanup-tenant-sweep.test.ts:374`, re-pinned 2026-11-01 from this merge's two sides — #3348's five lines and #3298's six put the `it(...)` one line off each),
   so nightly retention does cover leads. The manual "purge now" path did not — which is the path an admin
@@ -2358,7 +2358,7 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
   `{ok:true,skipped:true,reason:'lock-held'}` (the three coordinates are read at `2d037d6a`: `auto-backup/route.ts:52-54`,
   `cleanup/route.ts:88-90`, `backup-verify/route.ts:179-180` (re-pinned 2026-11-17 from `:180-181` — a dedup-guard comment was added above the lock check; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first re-pinned 2026-10-15 for **#2539**/**#2575**) — each the acquire line plus its `if (!lock.acquired)` block, and **#2539** later replaced all three with one shared-module call on the same lines) and **2** told the
   same lie with a different string, `reason:'Another instance running'`
-  (`process-sequences/route.ts:41-43` (re-pinned 2026-12-12 from `:40-42` — #4511 logger import above it; re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:159-161`).
+  (`process-sequences/route.ts:41-43` (re-pinned 2026-12-12 from `:40-42` — #4511 logger import above it; re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:160-162` (re-pinned 2026-12-16 from `:159-161`: **#3408**'s envelope import)).
   PP-030's "20 of 22" is right about the string and short by two about the behaviour: **all 22 misreported
   `unavailable` as a benign skip.** _(measured at the found revision; re-pinned 2026-10-10 by this PR — the two
   `Another instance running` sites each gained one import line, so `process-sequences` moved `:38-40` → `:39-41`
@@ -2641,7 +2641,7 @@ entry ships nothing.
   `lead-warming/route.ts:12` "Schedule: Daily at 9:00 AM", `backup/route.ts:20` "Called daily by cron — runs pg_dump",
   `sla-check/route.ts:21` "Runs periodically (e.g., every 5-10 minutes)", `process-lead-scoring/route.ts:8` "Cron: Nightly
   Lead Scoring Recompute". And nothing else calls them: `checkSLABreach`'s only non-test consumer is
-  `app/api/cron/sla-check/route.ts:189 (re-pinned 2026-11-21 from `:156` — #3741 added the real-policy-UUID resolver above the breach check; re-pinned 2026-10-28 from `:150`: **#3315** added the recipient-reporting counters
+  `app/api/cron/sla-check/route.ts:190 (re-pinned 2026-12-16 from `:189` for **#3408**'s envelope import; re-pinned 2026-11-21 from `:156` — #3741 added the real-policy-UUID resolver above the breach check; re-pinned 2026-10-28 from `:150`: **#3315** added the recipient-reporting counters
   above the scan loop); `bulkScoreLeads`'s only non-test consumer is `process-lead-scoring`;
   `processLeadWarming` is reached only through `lib/lead-warming/index.ts` and its own route. A repo-wide grep for
   `/api/cron/<name>` across these five returns tests, the dead scheduler and `postman/full-test-suite.sh` — **no UI caller, no
@@ -2911,7 +2911,7 @@ tenant-data-export|tenant-data-import|sql-allowlist" tests/`, 16 files → **476
 - **Files:** `lib/tenant-restore-wipe.ts`, `lib/tenant-data-export.ts`,
   `lib/restore/restore-executor.ts`, `lib/sql-allowlist.ts`, `tests/unit/tenant-junction-scoping.test.ts`
   (new). Evidence read: `lib/tenant-data-import.ts:86,138` (the two `failFast` modes),
-  `app/api/cron/auto-backup/route.ts:55,147,243,256-257,297`,
+  `app/api/cron/auto-backup/route.ts:56,148,244,257-258,298` (re-pinned 2026-12-16 from `:55,147,243,256-257,297`: **#3408**'s envelope import added one line above),
   `app/api/superadmin/selective-restore/{scope:102,execute:128}`, `lib/restore/backup-parser.ts` (its own
   allowlist already contained all six, which is why the SQL-text path never showed the bug).
   Related: **#92**, **PP-044**, **#7**, **#78**, **#79**, **PP-042** (isolation checks that filter on the
@@ -5070,7 +5070,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   request-shaped key like `x" = '1' OR 1=1 --` reaching the planner as a 17-character column named
   `x = '1' OR 1=1 --`. Reaching the planner is not the failure the register records: silently
   addressing a different column is. Shape rejection also matches what the sibling sinks already do
-  (`validateTableName`, the `^[a-z0-9_]+$` guard at `app/api/cron/backup-verify/route.ts:320 (re-pinned 2026-11-17 from `:321` — a validation-comment line above shifted it up one; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first pinned 2026-10-13 off :276 by **#2600**)`), so
+  (`validateTableName`, the `^[a-z0-9_]+$` guard at `app/api/cron/backup-verify/route.ts:321 (re-pinned 2026-12-16 from `:320` for **#3408**'s envelope import; re-pinned 2026-11-17 from `:321` — a validation-comment line above shifted it up one; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first pinned 2026-10-13 off :276 by **#2600**)`), so
   the codebase has one rule for "a name in a string" instead of two.
 - **Three sinks, one rule.** `buildInsert` (`lib/db/client.ts:142`), `buildUpdate` — which has two
   separate key lists, `dk` mapped at `:156` and `wk` at `:158`, and both interpolate — and

@@ -14,7 +14,7 @@ import { logSuperAdminAction } from '@/lib/audit/super-admin';
 import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { setTenantContext, withTenantContext } from '@/lib/db/rls';
+import { setTenantContext, setUserContext, withTenantContext } from '@/lib/db/rls';
 import { parseImpersonationNotes, parseOriginalMembershipState } from '@/lib/auth/impersonation-reconcile';
 import { logError } from '@/lib/errors-server';
 
@@ -227,6 +227,13 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       // The impersonated identity's session row, plus (#4509) the restore
       // credential's own row: 24h expiry matching its JWT, revocable by hash
       // (retired with a successor record above, or by expiry).
+      //
+      // #4810: sessions_user_own admits a row only when its user_id is
+      // app.current_user, which setTenantContext above set to the ADMIN. The
+      // target's row is therefore written as the target for this statement,
+      // then the console identity is handed straight back for the restore row
+      // (the same one-identity window the login path uses).
+      await setUserContext(targetUserId, tx);
       await tx.insert(sessions).values({
         userId: targetUserId,
         tokenHash: targetTokenHash,
@@ -234,6 +241,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         ipAddress: clientIp,
         userAgent,
       });
+      await setUserContext(ctx.userId, tx);
       await tx.insert(sessions).values({
         userId: ctx.userId,
         tokenHash: adminTokenHash,

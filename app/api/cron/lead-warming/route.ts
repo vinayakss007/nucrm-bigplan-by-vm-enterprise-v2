@@ -23,11 +23,12 @@ import { analyzeUnprocessedReplies } from '@/lib/lead-warming/reply-analyzer';
 import { apiError } from '@/lib/api-error';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { logger } from '@/lib/logger';
+import { apiFail } from '@/lib/api/api-envelope';
 
 async function cronRouteHandler(req: NextRequest) {
   // Validate cron secret
   if (!await verifyCronSecret(req, { job: 'lead-warming' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1255): skip if another scheduler already ran it.
