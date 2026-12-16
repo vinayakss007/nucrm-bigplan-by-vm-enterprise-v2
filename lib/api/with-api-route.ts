@@ -73,6 +73,17 @@ function normalizeMetricPath(pathname: string): string {
 }
 
 /**
+ * True when `err` is pg-pool failing to hand out a connection in time
+ * (`DATABASE_CONNECTION_TIMEOUT_MS`). A saturated pool is a capacity event,
+ * not an application error: routes that catch their own errors should rethrow
+ * this instead of answering 500, so withApiRoute can return 503 + Retry-After
+ * (and the error is not filed as a code bug by logError).
+ */
+export function isPoolSaturationError(err: unknown): boolean {
+  return err instanceof Error && /timeout exceeded when trying to connect/i.test(err.message);
+}
+
+/**
  * A Next.js App Router route handler: receives the request and an optional
  * context argument (route params for dynamic routes) and returns a Response (or
  * a promise of one). The context type is generic so each wrapped handler keeps
@@ -156,7 +167,7 @@ export function withApiRoute<C = unknown>(
       // the request was going to die anyway after burning its queue wait.
       // Answer 503 + Retry-After immediately so clients back off while the
       // pool drains instead of piling on doomed requests.
-      if (err instanceof Error && /timeout exceeded when trying to connect/i.test(err.message)) {
+      if (isPoolSaturationError(err)) {
         metricStatus = 503;
         // #3408 PR-5B: errors the WRAPPER synthesizes use the one canonical
         // envelope. The widget reads body.error.message and the shared clients
