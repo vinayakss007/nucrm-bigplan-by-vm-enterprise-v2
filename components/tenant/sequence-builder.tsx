@@ -6,7 +6,7 @@
 "use client"
 
 import { useState } from 'react'
-import { Mail, Calendar, Clock, Trash2, Users, GripVertical } from 'lucide-react'
+import { Mail, Calendar, Clock, Trash2, Users, GripVertical, MessageCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -15,6 +15,9 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEn
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import toast from 'react-hot-toast'
+import { SequenceSendWindow } from './sequence-send-window'
+import { SequenceStepFields } from './sequence-step-fields'
+import type { SendWindow } from '@/lib/cron/send-window'
 
 /**
  * The step the builder holds while editing. It is a UI model, not the wire shape:
@@ -31,7 +34,7 @@ export interface SequenceStep {
   // email|delay|task|whatsapp, so a saved call step failed on insert with 23514 —
   // a 400 from a UI that offered the button — and nothing in
   // app/api/cron/process-sequences/route.ts implements either of them anyway.
-  type: 'email' | 'task' | 'delay'
+  type: 'email' | 'task' | 'delay' | 'whatsapp'
   subject?: string
   body?: string
   task_title?: string
@@ -40,6 +43,11 @@ export interface SequenceStep {
   delay_hours?: number
   /** Set when the step came back from the API; the form edits days and hours. */
   delay_minutes?: number
+  /** A/B variant B (#4759). Variant A is the step's own subject/body. */
+  variant_b_subject?: string
+  variant_b_body?: string
+  /** Branch target: jump here after this step instead of the next number. */
+  goto_step?: number
 }
 
 /** One step as `createSequenceSchema` reads it (#2794). */
@@ -49,6 +57,7 @@ export interface WireStep {
   delay_minutes: number
   subject?: string
   body?: string
+  metadata?: Record<string, unknown>
 }
 
 /**
@@ -69,7 +78,20 @@ export function toWireStep(step: SequenceStep, index: number): WireStep {
     // (`app/api/cron/process-sequences/route.ts:261`).
     if (step.task_title) wire.subject = step.task_title
     if (step.task_description) wire.body = step.task_description
+  } else if (step.type === 'whatsapp') {
+    if (step.body) wire.body = step.body
   }
+
+  const metadata: Record<string, unknown> = {}
+  if (step.goto_step && step.goto_step > 0) metadata['goto_step'] = step.goto_step
+  if (step.type === 'email' && (step.variant_b_subject || step.variant_b_body)) {
+    metadata['ab_variants'] = [
+      { key: 'a' },
+      { key: 'b', subject: step.variant_b_subject || undefined, body: step.variant_b_body || undefined },
+    ]
+  }
+  if (Object.keys(metadata).length > 0) wire.metadata = metadata
+
   return wire
 }
 
@@ -88,6 +110,7 @@ export interface Sequence {
   description: string
   status: 'draft' | 'active' | 'paused' | 'archived'
   total_steps: number
+  send_window?: SendWindow | null
   total_duration_days: number
   steps?: SequenceStep[]
 }
@@ -100,6 +123,7 @@ interface SequenceBuilderProps {
 
 const STEP_TYPES = [
   { value: 'email', label: 'Email', icon: Mail, color: 'text-blue-600' },
+  { value: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, color: 'text-emerald-600' },
   { value: 'task', label: 'Task', icon: Calendar, color: 'text-violet-600' },
   { value: 'delay', label: 'Wait', icon: Clock, color: 'text-amber-600' },
 ] as const
@@ -110,6 +134,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
   const [steps, setSteps] = useState<SequenceStep[]>(sequence?.steps || [])
   const [saving, setSaving] = useState(false)
   const [expandedStep, setExpandedStep] = useState<number | null>(null)
+  const [sendWindow, setSendWindow] = useState<SendWindow | null>(sequence?.send_window ?? null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -122,7 +147,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
       delay_days: type === 'delay' ? 1 : 0,
       delay_hours: type === 'email' ? 9 : 0,
       subject: type === 'email' ? '' : undefined,
-      body: type === 'email' ? '' : undefined,
+      body: type === 'email' || type === 'whatsapp' ? '' : undefined,
       task_title: type === 'task' ? '' : undefined,
       task_description: type === 'task' ? '' : undefined,
     }
@@ -173,6 +198,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
         total_duration_days: Math.ceil(
           steps.reduce((sum, step) => sum + stepDelayMinutes(step) / 1440, 0)
         ),
+        send_window: sendWindow,
       })
       toast.success('Sequence saved!')
     } catch (error: unknown) {
@@ -234,6 +260,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
             placeholder="Describe the purpose of this sequence"
           />
         </div>
+        <SequenceSendWindow value={sendWindow} onChange={setSendWindow} />
         {steps.length > 0 && (
           <div className="flex items-center gap-4 text-sm">
             <div className="flex items-center gap-1.5">
@@ -400,54 +427,7 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
 
       {/* Step Content */}
       {isExpanded && (
-        <div className="p-4 space-y-4">
-          {/* Delay Settings */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label htmlFor={`seq-wait-days-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (days)</label>
-              <Input id={`seq-wait-days-${id}`} type="number" min="0" value={step.delay_days || 0}
-                onChange={(e) => onUpdate({ delay_days: parseInt(e.target.value) || 0 })} />
-            </div>
-            <div>
-              <label htmlFor={`seq-wait-hours-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (hours)</label>
-              <Input id={`seq-wait-hours-${id}`} type="number" min="0" max="23" value={step.delay_hours || 0}
-                onChange={(e) => onUpdate({ delay_hours: parseInt(e.target.value) || 0 })} />
-            </div>
-          </div>
-
-          {/* Email fields */}
-          {step.type === 'email' && (
-            <>
-              <div>
-                <label htmlFor="seq-subject" className="block text-xs font-medium text-muted-foreground mb-1.5">Subject *</label>
-                <Input id="seq-subject" value={step.subject || ''} onChange={(e) => onUpdate({ subject: e.target.value })} placeholder="Email subject line" />
-              </div>
-              <div>
-                <label htmlFor="seq-body" className="block text-xs font-medium text-muted-foreground mb-1.5">Body</label>
-                <textarea id="seq-body" value={step.body || ''} onChange={(e) => onUpdate({ body: e.target.value })}
-                  placeholder="Email body (supports {{first_name}}, {{company}}, etc.)"
-                  className="w-full min-h-[200px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
-              </div>
-              <p className="text-[10px] text-muted-foreground">An unsubscribe link will be automatically injected into all email steps.</p>
-            </>
-          )}
-
-          {/* Task fields */}
-          {step.type === 'task' && (
-            <>
-              <div>
-                <label htmlFor="seq-task-title" className="block text-xs font-medium text-muted-foreground mb-1.5">Task Title *</label>
-                <Input id="seq-task-title" value={step.task_title || ''} onChange={(e) => onUpdate({ task_title: e.target.value })} placeholder="e.g., Follow up call" />
-              </div>
-              <div>
-                <label htmlFor={`seq-task-description-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Description</label>
-                <textarea id={`seq-task-description-${id}`} value={step.task_description || ''} onChange={(e) => onUpdate({ task_description: e.target.value })}
-                  placeholder="Task details"
-                  className="w-full min-h-[100px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
-              </div>
-            </>
-          )}
-        </div>
+        <SequenceStepFields id={id} step={step} onUpdate={onUpdate} />
       )}
     </div>
   )
