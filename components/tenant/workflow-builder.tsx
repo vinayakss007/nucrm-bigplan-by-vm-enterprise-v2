@@ -150,12 +150,33 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
         </div>
       )}
 
-      {/* Output Handle */}
-      <Handle 
-        type="source" 
-        position={Position.Bottom} 
-        className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900" 
-      />
+      {/* Output Handles: a condition branches, so it gets one per outcome (#4756) */}
+      {data.nodeType === 'condition' ? (
+        <>
+          <Handle
+            type="source"
+            id="true"
+            position={Position.Bottom}
+            style={{ left: '30%' }}
+            className="w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900"
+          />
+          <Handle
+            type="source"
+            id="false"
+            position={Position.Bottom}
+            style={{ left: '70%' }}
+            className="w-3 h-3 bg-rose-500 border-2 border-white dark:border-slate-900"
+          />
+          <span className="absolute -bottom-5 left-[24%] text-[10px] font-medium text-emerald-600">yes</span>
+          <span className="absolute -bottom-5 left-[64%] text-[10px] font-medium text-rose-600">no</span>
+        </>
+      ) : (
+        <Handle 
+          type="source" 
+          position={Position.Bottom} 
+          className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900" 
+        />
+      )}
     </div>
   )
 }
