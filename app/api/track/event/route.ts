@@ -33,6 +33,7 @@ import { eq, and } from 'drizzle-orm';
 import { ensureAnonId } from '@/lib/analytics/cookie';
 import { resolveEntitlement } from '@/lib/analytics/entitlement';
 import { recordEvent } from '@/lib/analytics/store';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const MAX_PROPERTIES_BYTES = 8_192;
 
@@ -113,7 +114,7 @@ export async function POST(req: NextRequest) {
   // Guard against oversized property blobs bloating the event stream.
   const props = body.properties ?? {};
   if (JSON.stringify(props).length > MAX_PROPERTIES_BYTES) {
-    return NextResponse.json({ error: 'properties payload too large' }, { status: 413 });
+    return NextResponse.json(apiFail('PROPERTIES_PAYLOAD_TOO_LARGE', 'properties payload too large'), { status: 413 });
   }
 
   // Stable browser id (mints + sets the cookie if absent).

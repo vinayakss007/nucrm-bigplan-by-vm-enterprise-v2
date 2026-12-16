@@ -102,6 +102,7 @@ interface SequenceStepInput {
   body?: string | null;
   delay_minutes?: number;
   template_id?: string | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 export const PATCH = withApiRoute(async (request: NextRequest,
@@ -137,7 +138,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     // write path may lean on (#3194). Verify the parent first; the delete/insert
     // pair below must never run against an unverified id.
     const [existing] = await db
-      .select({ id: sequences.id })
+      .select({ id: sequences.id, metadata: sequences.metadata })
       .from(sequences)
       .where(and(
         eq(sequences.id, sequenceId),
@@ -162,6 +163,12 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       if (name !== undefined) updateData.name = name;
       if (description !== undefined) updateData.description = description;
       if (status !== undefined) updateData.status = status;
+      if (v.send_window !== undefined) {
+        updateData.metadata = {
+          ...((existing.metadata as Record<string, unknown> | null) ?? {}),
+          send_window: v.send_window,
+        };
+      }
       updateData.updatedAt = new Date();
       updateData.updatedBy = ctx.userId;
 
@@ -202,6 +209,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
             stepType: step.type ?? 'email',
             subject: step.subject || null,
             body: step.body || null,
+            metadata: step.metadata ?? {},
             // POST (`sequences/route.ts:107-109`) splits `delay_minutes` into the
             // three columns and the cron sums them back with `stepDelayMs()`
             // (`lib/cron/sequence-steps.ts:63`); do the same here so the two write

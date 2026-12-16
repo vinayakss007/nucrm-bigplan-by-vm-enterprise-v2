@@ -18,6 +18,7 @@ import { acquireLock, releaseLock } from '@/lib/cache/index';
 import { claimWebhookEvent, completeWebhookEvent, releaseWebhookEvent } from '@/lib/webhooks/idempotency';
 import { createBillingWebhookReporter } from '@/lib/db/billing-webhook-context';
 import { logger } from '@/lib/logger';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /** Idempotency window: how long a processed event id blocks re-processing. */
 const IDEMPOTENCY_TTL = 24 * 60 * 60; // 24h
@@ -56,12 +57,12 @@ interface RazorpayEventLike {
  */
 export async function POST(request: NextRequest) {
   if (!isRazorpayConfigured()) {
-    return NextResponse.json({ error: 'Razorpay not configured' }, { status: 503 });
+    return NextResponse.json(apiFail('RAZORPAY_NOT_CONFIGURED', 'Razorpay not configured'), { status: 503 });
   }
 
   const signature = request.headers.get('x-razorpay-signature');
   if (!signature) {
-    return NextResponse.json({ error: 'Missing x-razorpay-signature header' }, { status: 400 });
+    return NextResponse.json(apiFail('MISSING_X_RAZORPAY_SIGNATURE_HEADER', 'Missing x-razorpay-signature header'), { status: 400 });
   }
 
   let body: string;
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     void logError({ error: err, context: 'webhooks/razorpay signature verification', level: 'warning' });
     if (err instanceof RazorpaySignatureError) {
-      return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_SIGNATURE', 'Invalid signature'), { status: 400 });
     }
     return apiError(err, 'Bad request', 400);
   }
@@ -157,7 +158,7 @@ export async function POST(request: NextRequest) {
     // retry-safe behavior.
     if (claimedDb && razorpayEventId) await releaseWebhookEvent('razorpay', razorpayEventId);
     if (lockKey) await releaseLock(lockKey, lockValue);
-    return NextResponse.json({ error: 'Processing failed' }, { status: 500 });
+    return NextResponse.json(apiFail('PROCESSING_FAILED', 'Processing failed'), { status: 500 });
   }
 }
 
