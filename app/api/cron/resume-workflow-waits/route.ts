@@ -8,6 +8,7 @@ import { logError } from '@/lib/errors-server';
 import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { resumeDueWorkflowWaits } from '@/lib/automation/workflow-executor';
 
 /**
@@ -18,7 +19,7 @@ import { resumeDueWorkflowWaits } from '@/lib/automation/workflow-executor';
  */
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'resume-workflow-waits' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   const refusal = await refuseIfCronLockHeld('cron:resume-workflow-waits', 5 * 60);
