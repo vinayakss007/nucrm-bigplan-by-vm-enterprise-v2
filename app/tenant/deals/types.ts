@@ -37,6 +37,12 @@ export interface DealStageOption {
   pipelineId: string;
 }
 
+export interface DealPipelineOption {
+  id: string;
+  name: string;
+  isDefault: boolean | null;
+}
+
 export interface DealContactOption {
   id: string;
   first_name: string;

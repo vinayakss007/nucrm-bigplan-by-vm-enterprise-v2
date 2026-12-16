@@ -19,7 +19,9 @@ import type {
   DealContactOption,
   DealCompanyOption,
   DealTeamMemberOption,
+  DealPipelineOption,
 } from './types';
+import { selectPipeline } from './pipeline-selection';
 
 // #1117 — use the shared ListSkeleton so the deals loading state matches
 // the rest of the app instead of a bespoke spinner.
@@ -27,10 +29,23 @@ const DealsPageClient = dynamic(() => import('./deals-page-client'), {
   loading: () => <ListSkeleton />,
 });
 
-export default async function DealsPage() {
+export default async function DealsPage({ searchParams }: { searchParams: Promise<{ pipeline?: string }> }) {
   return withTenantScope(async () => {
   const ctx = await requireTenantCtx();
   const tid = ctx.tenantId;
+
+  // #4771: the page used to pin every read to the DEFAULT pipeline, so deals
+  // in any other pipeline were invisible. The requested pipeline wins, then
+  // the default, then the first.
+  const pipelinesList: DealPipelineOption[] = await db
+    .select({ id: pipelines.id, name: pipelines.name, isDefault: pipelines.isDefault })
+    .from(pipelines)
+    .where(eq(pipelines.tenantId, tid))
+    .orderBy(desc(pipelines.isDefault), asc(pipelines.name));
+
+  const sp = await searchParams;
+  const selectedPipeline = selectPipeline(pipelinesList, sp.pipeline);
+  const selectedPipelineId = selectedPipeline?.id ?? null;
 
   const permissions = {
     canCreate:   can(ctx, 'deals.create'),
@@ -45,6 +60,7 @@ export default async function DealsPage() {
   if (!viewAll) {
     filters.push(or(eq(deals.assignedTo, ctx.userId), eq(deals.createdBy, ctx.userId))!);
   }
+  if (selectedPipelineId) filters.push(eq(deals.pipelineId, selectedPipelineId));
 
   const [dealsList, stagesList, contactsList, companiesList, teamMembers] = await runParallelReads([
     () => db
@@ -83,7 +99,10 @@ export default async function DealsPage() {
       })
       .from(dealStages)
       .innerJoin(pipelines, eq(pipelines.id, dealStages.pipelineId))
-      .where(and(eq(pipelines.tenantId, tid), eq(pipelines.isDefault, true)))
+      .where(and(
+        eq(pipelines.tenantId, tid),
+        selectedPipelineId ? eq(pipelines.id, selectedPipelineId) : eq(pipelines.isDefault, true),
+      ))
       .orderBy(asc(dealStages.order)),
 
     () => db.query.contacts.findMany({
@@ -164,6 +183,8 @@ export default async function DealsPage() {
       teamMembers={teamMemberOptions}
       permissions={permissions}
       defaultView={defaultView}
+      pipelines={pipelinesList}
+      selectedPipelineId={selectedPipelineId}
     />
   );
 
