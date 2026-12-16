@@ -86,7 +86,11 @@ function makeHarness(): DbHarness {
 
   const makeSelect = () => () => ({
     from: () => ({
-      where: () => ({ limit: () => Promise.resolve(h.selectQueue.shift() ?? []) }),
+      where: () => {
+        const limit = () => Promise.resolve(h.selectQueue.shift() ?? []);
+        // #4755: the resume path locks the execution row.
+        return { limit, for: () => ({ limit }) };
+      },
     }),
   });
 
@@ -323,23 +327,18 @@ describe('condition node', () => {
 });
 
 describe('wait node', () => {
-  it('logs a capped warning when the wait exceeds the 60s cap and does not block on the full duration', async () => {
-    vi.useFakeTimers();
-    try {
-      queueWorkflow(
-        [trigger, { id: 'w', type: 'wait', data: { duration: 2, unit: 'days' } }],
-        [edge('trg', 'w')],
-      );
-      const p = run();
-      // The executor caps at 60s; advance fake timers to release setTimeout.
-      await vi.advanceTimersByTimeAsync(60_000);
-      const id = await p;
-      expect(id).toBe('exec-1');
-      const cappedLog = harness.inserts.some((i) => (i.values.message as string)?.includes('exceeds 60s cap'));
-      expect(cappedLog).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
+  it('suspends a wait over the inline cap instead of blocking, and says when it resumes (#4755)', async () => {
+    queueWorkflow(
+      [trigger, { id: 'w', type: 'wait', data: { duration: 2, unit: 'days' } }],
+      [edge('trg', 'w')],
+    );
+
+    const id = await run();
+
+    expect(id).toBe('exec-1');
+    const suspendedLog = harness.inserts.some((i) => (i.values.message as string)?.includes('suspended until'));
+    expect(suspendedLog).toBe(true);
+    expect(harness.updates.find((u) => (u.set.metadata as { wait?: unknown })?.wait)).toBeTruthy();
   });
 });
 
@@ -618,5 +617,78 @@ describe('tenant scoping of hydrated context', () => {
     await run({ contactId: 'c-1', dealId: 'd-1' });
     // email used the hydrated contact email as the recipient fallback
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'dee@co.com' }));
+  });
+});
+
+describe('durable waits (#4755)', () => {
+  const waitNode: Node = { id: 'w', type: 'wait', data: { duration: 2, unit: 'days' } };
+  const mailNode: Node = { id: 'a', type: 'action_send_email', data: { to: 'x@x.com', subject: 's', body: 'b' } };
+
+  it('suspends a wait longer than the inline cap instead of sleeping, and records the resume state', async () => {
+    queueWorkflow([trigger, waitNode, mailNode], [edge('trg', 'w'), edge('w', 'a')]);
+
+    const id = await run();
+
+    expect(id).toBe('exec-1');
+    // The graph did not continue and the run is not completed.
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeFalsy();
+    const suspended = harness.updates.find(
+      (u) => (u.set.metadata as { wait?: { nodeId?: string } })?.wait?.nodeId === 'w',
+    );
+    expect(suspended).toBeTruthy();
+    const wait = (suspended!.set.metadata as { wait: { resumeAt: string; visited: string[]; ctx: unknown } }).wait;
+    // 2 days out, not the 60s the old inline cap would have waited.
+    expect(new Date(wait.resumeAt).getTime()).toBeGreaterThan(Date.now() + 86_000_000);
+    expect(wait.visited).toContain('w');
+  });
+
+  it('keeps a short wait inline: no suspension, the graph continues', async () => {
+    queueWorkflow(
+      [trigger, { id: 'w', type: 'wait', data: { duration: 1, unit: 'seconds' } }, mailNode],
+      [edge('trg', 'w'), edge('w', 'a')],
+    );
+
+    await run();
+
+    expect(harness.updates.find((u) => (u.set.metadata as { wait?: unknown })?.wait)).toBeFalsy();
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+  });
+
+  it('resumes a due wait from the suspended node, completes the run and clears the state', async () => {
+    const resumeAt = new Date(Date.now() - 1000).toISOString();
+    harness.selectQueue.push([{
+      id: 'exec-9', workflowId: 'wf-1', tenantId: 't-1',
+      metadata: { wait: { nodeId: 'w', resumeAt, visited: ['trg', 'w'], ctx: {}, actionFailures: [] } },
+    }]);
+    queueWorkflow([trigger, waitNode, mailNode], [edge('trg', 'w'), edge('w', 'a')]);
+
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('resumed');
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+    // The wait was consumed before the run continued.
+    expect(harness.updates.find((u) => u.set.metadata && !(u.set.metadata as { wait?: unknown }).wait)).toBeTruthy();
+  });
+
+  it('skips a wait that is not due yet', async () => {
+    harness.selectQueue.push([{
+      id: 'exec-9', workflowId: 'wf-1', tenantId: 't-1',
+      metadata: { wait: { nodeId: 'w', resumeAt: new Date(Date.now() + 60_000).toISOString(), visited: [], ctx: {}, actionFailures: [] } },
+    }]);
+
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('skipped');
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('skips a wait another tick already consumed (no row left to lock)', async () => {
+    harness.selectQueue.push([]); // the FOR UPDATE select matches nothing
+
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('skipped');
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 });
