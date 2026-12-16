@@ -14,6 +14,7 @@ import { workflows, workflowActions } from '@/drizzle/schema';
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { resolveWorkflowLifecycle } from '@/lib/automation/workflow-lifecycle';
 
 /**
  * GET /api/tenant/workflows
@@ -81,6 +82,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const {
       name,
       description,
+      status,
+      is_active,
       trigger_type,
       trigger_config = {},
       nodes = [],
@@ -103,12 +106,20 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'trigger_type is required' }, { status: 400 });
     }
 
+    // #4825: persist the lifecycle, deriving the is_active mirror.
+    const lifecycle = resolveWorkflowLifecycle({ status, isActive: is_active }, 'create');
+    if ('error' in lifecycle) {
+      return NextResponse.json({ error: lifecycle.error }, { status: 400 });
+    }
+
     const result = await db.transaction(async (tx) => {
       // 1. Create workflow
       const [newWorkflow] = await tx.insert(workflows).values({
         tenantId: ctx.tenantId,
         name: name.trim(),
         description: description || null,
+        status: lifecycle.status,
+        isActive: lifecycle.isActive,
         triggerType: trigger_type,
         triggerConfig: trigger_config,
         nodes: nodes,

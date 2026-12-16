@@ -69,7 +69,11 @@ export const createWorkflowSchema = z.object({
   trigger_config: z.record(z.string(), z.unknown()).optional().default({}),
   nodes: z.array(z.record(z.string(), z.unknown())).optional().default([]),
   edges: z.array(z.record(z.string(), z.unknown())).optional().default([]),
-  is_active: z.boolean().optional().default(true),
+  // #4825: the lifecycle. `status` is the source of truth; `is_active` is a
+  // derived mirror the dispatch paths read. No default on is_active, so an
+  // omitted lifecycle stays `draft` instead of materialising "active".
+  status: z.enum(['draft', 'active', 'paused', 'archived']).optional(),
+  is_active: z.boolean().optional(),
 });
 
 export const updateWorkflowSchema = createWorkflowSchema.partial();
