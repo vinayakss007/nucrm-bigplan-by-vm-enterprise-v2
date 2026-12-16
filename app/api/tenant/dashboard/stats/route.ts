@@ -11,6 +11,7 @@ import { eq, and, isNull, inArray, notInArray, sql, desc, asc } from 'drizzle-or
 import { resolveDealStageIds } from '@/lib/deals/won-stage-ids';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { ownerScope, ownerScopeSql } from '@/lib/api/owner-scope';
+import { runParallelReads } from '@/lib/db/request-connection';
 import { logError, tenantMeta } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -20,6 +21,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     const tid = ctx.tenantId;
+    // `ctx` is a `let`, so the narrowing the guard above establishes does not
+    // survive into the runParallelReads thunks below (same trap as #2688's
+    // withCache closures) — the const carries it in.
+    const auth = ctx;
 
     // #2684 — the dashboard counted what the lists hide. Contacts archive via a
     // column, deals via metadata.archived, so both predicates come from the
@@ -33,9 +38,9 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // counts go through db.execute, where `and()`'s skipping of undefined has no
     // equivalent. The route is uncached, so no key to widen; companies stay
     // tenant-wide — companies.view_all is enforced nowhere (#2597).
-    const mineContact = ownerScopeSql(ownerScope(ctx, 'contacts.view_all', contacts));
-    const mineDeal = ownerScopeSql(ownerScope(ctx, 'deals.view_all', deals));
-    const mineTask = ownerScopeSql(ownerScope(ctx, 'tasks.view_all', tasks));
+    const mineContact = ownerScopeSql(ownerScope(auth, 'contacts.view_all', contacts));
+    const mineDeal = ownerScopeSql(ownerScope(auth, 'deals.view_all', deals));
+    const mineTask = ownerScopeSql(ownerScope(auth, 'tasks.view_all', tasks));
 
     // #3120 — "which stage ends a deal", and "which of those endings is a win",
     // is #658's rule (`isWonStageName`/`isLostStageName`), not a SQL string
@@ -53,12 +58,17 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const stageIds = await resolveDealStageIds(db, tid);
     const terminalStageIds = stageIds.terminal;
 
-    // Single optimized query: all stats in 2 round-trips (#3120 adds the
-    // stage-vocabulary read ahead of them, so 3 in total)
-    // Query 1: all counts + deals by stage (combined)
-    const [combinedStats, dealsByStage] = await Promise.all([
+    // #4055: these six reads are independent of one another, but they used to
+    // run as two sequential Promise.all waves (2 then 4) on the request's ONE
+    // pinned connection, so node-postgres executed them one round trip at a
+    // time. runParallelReads spreads them over a few short-lived clients that
+    // carry the same tenant identity; the pin above stays for the request's
+    // writes and for the stage-vocabulary read everything below depends on.
+    const [
+      combinedStats, dealsByStage, recentActivities, recentContacts, upcomingDeals, pendingTasksList,
+    ] = await runParallelReads([
       // Combined counts in a single query with subqueries
-      db.execute(sql`
+      () => db.execute(sql`
         SELECT
           (SELECT COUNT(*)::int FROM ${contacts} WHERE tenant_id = ${tid} AND deleted_at IS NULL AND ${liveContact}${mineContact}) AS contact_count,
           (SELECT COUNT(*)::int FROM ${companies} WHERE tenant_id = ${tid} AND deleted_at IS NULL) AS company_count,
@@ -90,7 +100,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       `),
 
       // Deals by stage in a single query
-      db.select({
+      () => db.select({
         stageName: dealStages.name,
         stageOrder: dealStages.order,
         count: sql<number>`COUNT(*)::int`,
@@ -103,18 +113,14 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         eq(deals.tenantId, tid),
         isNull(deals.deletedAt),
         notArchived(),
-        ownerScope(ctx, 'deals.view_all', deals),
+        ownerScope(auth, 'deals.view_all', deals),
         eq(pipelines.tenantId, tid)
       ))
       .groupBy(dealStages.id, dealStages.name, dealStages.order)
       .orderBy(asc(dealStages.order)),
-    ]);
 
-    const counts = combinedStats.rows?.[0] || {};
-
-    // Query 2: Recent data (parallel — 4 lightweight queries)
-    const [recentActivities, recentContacts, upcomingDeals, pendingTasksList] = await Promise.all([
-      db.select({
+      // Query 2: Recent data (parallel — 4 lightweight queries)
+      () => db.select({
         id: activities.id, description: activities.description,
         eventType: activities.eventType, createdAt: activities.createdAt,
       })
@@ -123,7 +129,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .orderBy(desc(activities.createdAt))
       .limit(8),
 
-      db.select({
+      () => db.select({
         id: contacts.id, firstName: contacts.firstName,
         lastName: contacts.lastName, email: contacts.email, status: contacts.leadStatus,
       })
@@ -132,12 +138,12 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         eq(contacts.tenantId, tid),
         isNull(contacts.deletedAt),
         eq(contacts.isArchived, false),
-        ownerScope(ctx, 'contacts.view_all', contacts),
+        ownerScope(auth, 'contacts.view_all', contacts),
       ))
       .orderBy(desc(contacts.createdAt))
       .limit(5),
 
-      db.select({
+      () => db.select({
         id: deals.id, title: deals.title, amount: deals.amount,
         closeDate: deals.closeDate, stageName: dealStages.name,
       })
@@ -145,7 +151,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .leftJoin(dealStages, eq(dealStages.id, deals.stageId))
       .where(and(
         eq(deals.tenantId, tid), isNull(deals.deletedAt), notArchived(),
-        ownerScope(ctx, 'deals.view_all', deals),
+        ownerScope(auth, 'deals.view_all', deals),
         // #3120 — the old `terminalStageIds.length > 0 ? [...] : []` splice read
         // like a safe fallback and was the opposite: it treated "this tenant has
         // no stage called exactly 'Won'/'Lost'" as "nothing is ever closed", so
@@ -160,7 +166,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .orderBy(asc(deals.closeDate))
         .limit(5),
 
-      db.select({
+      () => db.select({
         id: tasks.id, title: tasks.title, dueDate: tasks.dueDate, priority: tasks.priority,
       })
       .from(tasks)
@@ -168,11 +174,13 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         eq(tasks.tenantId, tid),
         isNull(tasks.deletedAt),
         sql`${tasks.status} != 'completed'`,
-        ownerScope(ctx, 'tasks.view_all', tasks),
+        ownerScope(auth, 'tasks.view_all', tasks),
       ))
       .orderBy(asc(tasks.dueDate))
       .limit(5),
-    ]);
+    ], { concurrency: 4 });
+
+    const counts = combinedStats.rows?.[0] || {};
 
     const data = {
       contactCount: Number(counts['contact_count'] ?? 0),

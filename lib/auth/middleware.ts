@@ -13,6 +13,7 @@ import { setTenantContext, setSuperAdminContext, withUserContext, NO_TENANT_SENT
 import { tryApiKeyAuth } from '@/lib/auth/api-key';
 import { checkApiKeyCallQuota } from '@/lib/usage/api-key-quota';
 import { requestContext, withRequestId } from '@/lib/tenant/request-context';
+import { shareInFlight } from '@/lib/in-flight';
 import { withPinnedConnection } from '@/lib/db/request-connection';
 import { ModuleRegistry } from '@/lib/modules/registry';
 import {
@@ -273,7 +274,12 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
     // Use cached context if available
     const cached = await requestContext.getCached(tokenHash);
     if (cached) {
-      if (await isCachedContextStillAuthorized(tokenHash, cached as AuthContext)) {
+      // #4594/#4593: the re-validation opens a BEGIN … COMMIT transaction on
+      // the request's pinned connection. A dashboard mount arrives as ~13
+      // overlapping requests carrying the same token, so each would hold its
+      // own connection for the same transaction; sharing it collapses them to
+      // one (the same context is already shared for minutes via the cache).
+      if (await shareInFlight(`authz:${tokenHash}`, () => isCachedContextStillAuthorized(tokenHash, cached as AuthContext))) {
         await setTenantContext((cached as AuthContext).tenantId, (cached as AuthContext).userId);
         // Cached sessions must carry the same RLS privilege as fresh ones, or
         // the platform console works on a cache miss and comes back empty on a
@@ -290,7 +296,9 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
     // above, so payload.userId is a proven identity: scope every read below
     // to it. Without a context the fail-closed RLS policies match zero rows
     // and a perfectly valid session is reported as "Session expired".
-    const loaded = await withUserContext(payload.userId, async (tx) => {
+    // #4594/#4593: share the load between overlapping requests for the same
+    // token so a dashboard mount performs one session transaction, not 13.
+    const loaded = await shareInFlight(`session:${tokenHash}`, () => withUserContext(payload.userId, async (tx) => {
       const session = await tx.query.sessions.findFirst({
         where: and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date()))
       });
@@ -336,7 +344,7 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
       .limit(1);
 
       return { userRecord, member: results[0] ?? null };
-    });
+    }));
 
     if (!loaded) {
       return NextResponse.json(

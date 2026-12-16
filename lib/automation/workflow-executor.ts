@@ -31,6 +31,7 @@ import { captureError } from '@/lib/capture-error';
 import { safeFetch } from '@/lib/security/ssrf';
 import { runSmsChannelAction, runWhatsAppChannelAction } from './send-channels';
 import { nodeData, nodeKind } from './workflow-node-shape';
+import { updateExecution } from './workflow-execution-status';
 import type { ConfigValue } from './types';
 
 interface WorkflowNode {
@@ -219,6 +220,9 @@ async function executeNode(
     stepName: kind,
   });
 
+  // The outcome a condition node selected, when its edges carry handles.
+  let branchHandle: 'true' | 'false' | null = null;
+
   // Handle different node types
   switch (kind) {
     case 'trigger':
@@ -230,8 +234,15 @@ async function executeNode(
       if (!field) break;
       const fieldValue = getNestedValue(ctx, field);
       const conditionMet = evaluateCondition(fieldValue, operator || 'equals', value);
-      if (!conditionMet) {
-        // Don't proceed to children — condition not met
+      // #4756: a condition whose edges carry true/false handles is an if/else,
+      // so both outcomes continue (down their own edge). A condition with no
+      // labelled edge is the old single-output shape: true proceeds, false stops.
+      const hasLabelledOutputs = (children.get(nodeId) || []).some(
+        (e) => e.handle === 'true' || e.handle === 'false',
+      );
+      if (hasLabelledOutputs) {
+        branchHandle = conditionMet ? 'true' : 'false';
+      } else if (!conditionMet) {
         return;
       }
       break;
@@ -281,6 +292,9 @@ async function executeNode(
   // Proceed to children
   const childEdges = children.get(nodeId) || [];
   for (const edge of childEdges) {
+    // On a branching condition, an edge labelled for the other outcome is not
+    // taken. Unlabelled edges stay the default path of existing graphs.
+    if (branchHandle && edge.handle && edge.handle !== branchHandle) continue;
     await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures);
   }
 }
@@ -481,20 +495,4 @@ async function executeActionNode(
   }
 }
 
-async function updateExecution(
-  dbOrTx: NodePgDatabase | typeof db,
-  executionId: string,
-  status: string,
-  outputData: Record<string, unknown> | null,
-  errorMessage?: string
-): Promise<void> {
-  await dbOrTx
-    .update(workflowExecutions)
-    .set({
-      status,
-      outputData: outputData || undefined,
-      errorMessage: errorMessage || null,
-      completedAt: new Date(),
-    })
-    .where(eq(workflowExecutions.id, executionId));
-}
+
