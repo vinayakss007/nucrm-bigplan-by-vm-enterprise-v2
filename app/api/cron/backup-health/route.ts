@@ -12,6 +12,7 @@ import { db } from '@/drizzle/db';
 import { withSecurityContext } from '@/lib/db/rls';
 import { backupRecords, backupAlerts } from '@/drizzle/schema';
 import { eq, and, desc, gt } from 'drizzle-orm';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // backup_alerts is readable by anyone (backup_alerts_read_all) but its only write policy
 // is FOR ALL USING is_super_admin — and Postgres reuses USING as WITH CHECK for an
@@ -24,7 +25,7 @@ const insertAlert = (alertType: string, message: string) =>
 // Runs every 6 hours — checks backup health and alerts if backup is overdue
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'backup-health' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1422): skip when another scheduler

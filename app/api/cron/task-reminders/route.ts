@@ -14,6 +14,7 @@ import { createNotification } from '@/lib/notifications';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // Both reminder buckets are drained in ordered keyset pages, never a bare
 // .limit(200): an unordered cap silently drops every task past the cap for
@@ -52,7 +53,7 @@ function cursorCond(cursor: TaskCursor | null) {
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'task-reminders' })) {
-    return NextResponse.json({ error:'Unauthorized' }, { status:401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1422): skip when another scheduler

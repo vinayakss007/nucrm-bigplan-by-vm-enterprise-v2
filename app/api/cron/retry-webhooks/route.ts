@@ -14,10 +14,11 @@ import { purgeOldDLQEntries } from '@/lib/webhooks/dlq';
 // and mark it so the helpers below inherit the context.
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { setSuperAdminContext } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const cronRouteHandler = withApiRoute(async (req: NextRequest) => {
   if (!await verifyCronSecret(req, { job: 'retry-webhooks' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1422): skip when another scheduler
@@ -49,7 +50,7 @@ const cronRouteHandler = withApiRoute(async (req: NextRequest) => {
     return NextResponse.json({ ok: !purgeFailed, retried, retiredDeleted: retired, dlqPurged: purged, dlqPurgeFailed: purgeFailed });
   } catch (err) {
     void logError({ error: err, context: 'cron/retry-webhooks' });
-    return NextResponse.json({ error: 'Failed to retry webhooks' }, { status: 500 });
+    return NextResponse.json(apiFail('FAILED_TO_RETRY_WEBHOOKS', 'Failed to retry webhooks'), { status: 500 });
   }
 });
 

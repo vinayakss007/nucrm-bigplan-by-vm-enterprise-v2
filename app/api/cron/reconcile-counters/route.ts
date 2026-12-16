@@ -10,6 +10,7 @@ import { logError } from '@/lib/errors-server';
 import { verifyCronSecret } from '@/lib/auth/cron';
 import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
 import { withSecurityContext } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * POST /api/cron/reconcile-counters — daily (see lib/cron/jobs.ts).
@@ -55,7 +56,7 @@ function asRows(result: unknown): DriftRow[] {
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'reconcile-counters' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1255/#1422): one reconciliation per interval.

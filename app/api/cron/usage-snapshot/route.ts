@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/drizzle/db';
 import { withSecurityContext } from '@/lib/db/rls';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * POST /api/cron/usage-snapshot — weekly (see scripts/cron-scheduler.ts).
@@ -63,7 +64,7 @@ import { sweepTenants } from '@/lib/cron/tenant-scope';
  */
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'usage-snapshot' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
   // Distributed dedup guard (#1255): skip if another scheduler already ran it.
   const refusal = await refuseIfCronLockHeld('cron:usage-snapshot', 3600);

@@ -14,10 +14,11 @@ import { and, isNull, sql } from 'drizzle-orm';
 import { processAutoFollowups } from '@/lib/ai/auto-followup';
 import { logger } from '@/lib/logger';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { apiFail } from '@/lib/api/api-envelope';
 
 async function cronRouteHandler(req: NextRequest) {
   if (!await verifyCronSecret(req, { job: 'ai-auto-followup' }))
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
 
   // Distributed dedup guard (#1422): skip when another scheduler
   // instance already fired this job within its interval.
