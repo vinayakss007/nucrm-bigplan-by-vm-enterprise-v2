@@ -11,6 +11,7 @@ import { healthChecks } from '@/drizzle/schema';
 import { sql, desc, gt } from 'drizzle-orm';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 async function runCheck(service: string, fn: () => Promise<{ latency_ms: number; message: string }>) {
   try {
@@ -26,7 +27,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const checks = await Promise.all([
       runCheck('database', async () => {
