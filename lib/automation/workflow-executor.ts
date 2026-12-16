@@ -122,12 +122,13 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
     }
   }
 
-  // Parse nodes and edges from workflow, then normalise the builder's saved
-  // shape ({type:'workflowNode', data:{nodeType, config}}) onto the vocabulary
-  // this executor speaks. Executor-shaped graphs pass through unchanged.
-  const nodes = normalizeWorkflowNodes((workflow.nodes as WorkflowNode[]) || []) as WorkflowNode[];
+  // Nodes may come from the builder ({type:'workflowNode', data:{nodeType,
+  // config}}) or the API (kind in `type`, fields flat); nodeKind/nodeData read
+  // both. Edges are stored, but legacy graphs saved before that get chained by
+  // canvas order so they still run.
+  const nodes = (workflow.nodes as WorkflowNode[]) || [];
   const edges = normalizeWorkflowEdges(
-    nodes,
+    nodes as never[],
     (workflow.edges as WorkflowEdge[]) || [],
   ) as WorkflowEdge[];
 
@@ -282,8 +283,13 @@ async function executeNode(
     }
 
     case 'wait': {
-      const { duration, unit } = data as { duration?: number; unit?: string };
-      const { effectiveDelayMs, capped, rawDelayMs } = waitDelayMs(duration, unit);
+      const { duration, unit, seconds } = data as { duration?: number; unit?: string; seconds?: number };
+      // The builder's wait editor writes `config.seconds`; API-created nodes
+      // write duration/unit. Read both or a builder wait is always zero.
+      const { effectiveDelayMs, capped, rawDelayMs } = waitDelayMs(
+        duration ?? seconds,
+        unit ?? (seconds !== undefined ? 'seconds' : undefined),
+      );
 
       // Short waits run inline; anything longer is parked and resumed from the
       // queue. Sleeping inside the execution transaction held a DB connection
@@ -318,7 +324,7 @@ async function executeNode(
           message: dryRun
             ? `[test] Would wait ${capped ? '60s (capped)' : `${effectiveDelayMs / 1000}s`}`
             : capped
-              ? `Wait step: ${duration} ${unit} exceeds 60s cap — waiting 60s instead`
+              ? `Wait step: ${duration ?? seconds} ${unit ?? 'seconds'} exceeds 60s cap — waiting 60s instead`
               : `Wait step: waiting ${effectiveDelayMs / 1000}s`,
           level: capped ? 'warn' : 'info',
           stepName: 'wait',

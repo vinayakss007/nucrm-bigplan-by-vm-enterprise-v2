@@ -70,9 +70,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       inputData: {
         trigger_type: v.trigger_entity_type,
         trigger_entity_id: v.trigger_entity_id,
-        test: true,
       },
-      test: true,
     });
 
     return NextResponse.json({

@@ -9,7 +9,7 @@
 export const MAX_WAIT_MS = 60_000;
 
 /** `duration` + `unit` → milliseconds, capped, with whether the cap applied. */
-export function waitDelayMs(duration: unknown, unit: unknown): { effectiveDelayMs: number; capped: boolean } {
+export function waitDelayMs(duration: unknown, unit: unknown): { effectiveDelayMs: number; capped: boolean; rawDelayMs: number } {
   let delayMs = 0;
   if (typeof duration === 'number' && duration > 0) {
     switch (String(unit || 'minutes').toLowerCase()) {
@@ -19,5 +19,5 @@ export function waitDelayMs(duration: unknown, unit: unknown): { effectiveDelayM
       default: delayMs = duration * 60_000; break;
     }
   }
-  return { effectiveDelayMs: Math.min(delayMs, MAX_WAIT_MS), capped: delayMs > MAX_WAIT_MS };
+  return { effectiveDelayMs: Math.min(delayMs, MAX_WAIT_MS), capped: delayMs > MAX_WAIT_MS, rawDelayMs: delayMs };
 }
