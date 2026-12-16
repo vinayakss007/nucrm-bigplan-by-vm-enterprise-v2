@@ -6,9 +6,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyCronSecret } from '@/lib/auth/cron';
 import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
+import { apiFail } from '@/lib/api/api-envelope';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
-import { runDueScheduledWorkflows } from '@/lib/automation/scheduled-workflows';
 
 /**
  * Executes schedule-triggered workflows (#4754).
@@ -19,13 +19,16 @@ import { runDueScheduledWorkflows } from '@/lib/automation/scheduled-workflows';
  */
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'run-scheduled-workflows' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   const refusal = await refuseIfCronLockHeld('cron:run-scheduled-workflows', 5 * 60);
   if (refusal) return refusal;
 
   try {
+    // Lazy: the executor graph is large and this route is on the public cron
+    // surface, so it must not join the route's static import graph.
+    const { runDueScheduledWorkflows } = await import('@/lib/automation/scheduled-workflows');
     const result = await runDueScheduledWorkflows();
     return NextResponse.json({
       ok: result.failed === 0 && result.tenantsFailed === 0,

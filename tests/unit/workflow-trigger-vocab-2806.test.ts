@@ -215,8 +215,10 @@ describe('#2806 option (a) — trigger_type is the kind, the event lives in trig
     // The nine dotted names used to be the only picker and their value went
     // straight into trigger_type — every save was a 400. Now kind is the first
     // select and the event pair is posted inside trigger_config.
-    expect(builder).toMatch(/WORKFLOW_TRIGGER_TYPES\.map/);
-    expect(builder).toMatch(/WORKFLOW_TRIGGER_EVENTS\.map/);
+    const controls = readFileSync(`${ROOT}components/tenant/workflow-trigger-controls.tsx`, 'utf8');
+    expect(controls).toMatch(/WORKFLOW_TRIGGER_TYPES\.map/);
+    expect(controls).toMatch(/WORKFLOW_TRIGGER_EVENTS\.map/);
+    expect(builder).toContain('WorkflowTriggerControls');
     expect(builder).toMatch(/trigger_config:\s*\{\s*entity:\s*\w+,\s*event:\s*\w+\s*\}/);
     expect(builder).not.toMatch(/const TRIGGER_OPTIONS = \[/);
   });
