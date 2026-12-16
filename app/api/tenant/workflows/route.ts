@@ -14,6 +14,12 @@ import { workflows, workflowActions } from '@/drizzle/schema';
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
+import {
+  WORKFLOW_STATUSES,
+  isWorkflowStatus,
+  resolveWorkflowLifecycle,
+} from '@/lib/automation/workflow-lifecycle';
 
 /**
  * GET /api/tenant/workflows
@@ -88,12 +94,40 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       // them, so a workflow created over the API could only ever run its
       // trigger. Persist the canvas wiring in the same insert as `nodes`.
       edges = [],
+      // #4825: no schema default, so an omitted value stays undefined.
+      is_active,
     } = v;
     const actions: {
       action_type?: string;
       action_config?: Record<string, unknown>;
       condition_config?: Record<string, unknown>;
     }[] = rawBody.actions || [];
+
+    // #4825: `status` is not in createWorkflowSchema, so it is read from the
+    // raw body. `is_active` comes from the validated data (no zod default), so
+    // an omitted value cannot silently activate every new workflow.
+    const status = rawBody?.status;
+    if (status !== undefined && !isWorkflowStatus(status)) {
+      return NextResponse.json(
+        apiFail('VALIDATION_ERROR', `status must be one of: ${WORKFLOW_STATUSES.join(', ')}`),
+        { status: 400 },
+      );
+    }
+    const lifecycle = resolveWorkflowLifecycle({
+      status,
+      isActive: is_active,
+      // A brand-new workflow that is not active is a draft, not a paused one.
+      inactiveStatus: 'draft',
+    });
+
+    if (lifecycle?.status === 'active') {
+      if (nodes.length === 0) {
+        return NextResponse.json(apiFail('VALIDATION_ERROR', 'Cannot activate workflow without nodes'), { status: 400 });
+      }
+      if (actions.length === 0) {
+        return NextResponse.json(apiFail('VALIDATION_ERROR', 'Cannot activate workflow without at least one action'), { status: 400 });
+      }
+    }
 
     if (!name || !name.trim()) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 });
@@ -111,6 +145,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         description: description || null,
         triggerType: trigger_type,
         triggerConfig: trigger_config,
+        // #4825: status and is_active are one lifecycle, written together.
+        status: lifecycle?.status ?? 'draft',
+        isActive: lifecycle?.isActive ?? false,
         nodes: nodes,
         edges: edges,
         createdBy: ctx.userId,
