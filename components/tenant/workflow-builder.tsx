@@ -22,11 +22,12 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  Plus, Save, Play, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2
+  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fetchJsonOrThrow } from '@/lib/fetch-json'
 import { Button } from '@/components/ui/button'
+import { WorkflowRunButtons } from '@/components/tenant/workflow-run-buttons'
 import toast from 'react-hot-toast'
 import { useUndoRedo } from './use-undo-redo'
 import {
@@ -446,7 +447,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
     }
   }
 
-  const testWorkflow = async () => {
+  const testWorkflow = async (dryRun = false) => {
     if (!workflowId) {
       toast.error('Save the workflow first before testing')
       return
@@ -462,9 +463,10 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
           // id is sent until the builder grows a picker — the /test route
           // treats the entity as optional and runs the graph empty.
           trigger_entity_type: triggerType === 'event' ? triggerEvent.split('.')[0] : triggerType,
+          dry_run: dryRun,
         }),
       })
-      toast.success(`Test execution started: ${data.execution_id}`)
+      toast.success(`${dryRun ? 'Dry run' : 'Test'} execution started: ${data.execution_id}`)
     } catch (err: unknown) {
       toast.error(errorMessage(err, 'Test failed'))
     } finally {
@@ -568,15 +570,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
             <Plus className="w-4 h-4 mr-1" />
             {showPalette ? 'Hide' : 'Show'} Palette
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={testWorkflow}
-            disabled={testing || !workflowId}
-          >
-            {testing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Play className="w-4 h-4 mr-1" />}
-            Test
-          </Button>
+          <WorkflowRunButtons testing={testing} canRun={Boolean(workflowId)} onRun={(dryRun) => { void testWorkflow(dryRun) }} />
           <Button
             size="sm"
             onClick={saveWorkflow}

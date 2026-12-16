@@ -66,6 +66,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       workflowId: id,
       contactId: v.trigger_entity_type === 'contact' ? v.trigger_entity_id : undefined,
       dealId: v.trigger_entity_type === 'deal' ? v.trigger_entity_id : undefined,
+      dryRun: v.dry_run === true,
       inputData: {
         trigger_type: v.trigger_entity_type,
         trigger_entity_id: v.trigger_entity_id,

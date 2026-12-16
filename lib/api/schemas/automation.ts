@@ -152,6 +152,8 @@ export const updateWebhookSchema = createWebhookSchema.partial();
 export const triggerWorkflowSchema = z.object({
   trigger_entity_type: requiredString.max(100),
   trigger_entity_id: uuidIdSchema,
+  /** #4737: no side effects, only the intended-action log. */
+  dry_run: z.boolean().optional(),
 });
 
 // ── Test Workflow schema ──
@@ -163,6 +165,8 @@ export const triggerWorkflowSchema = z.object({
 export const testWorkflowSchema = z.object({
   trigger_entity_type: z.string().trim().max(100).optional(),
   trigger_entity_id: uuidIdSchema.optional(),
+  /** #4737: walk the graph and log intended actions without performing them. */
+  dry_run: z.boolean().optional(),
 });
 
 // ── WhatsApp Send schema ──

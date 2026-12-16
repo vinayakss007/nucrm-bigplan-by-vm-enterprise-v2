@@ -200,6 +200,22 @@ describe('action: send_email', () => {
   });
 });
 
+describe('dry run (#4737)', () => {
+  it('logs the intended action and performs none of its side effects', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_email', data: { to: 'x@x.com', subject: 'Hi', body: 'Body' } }],
+      [edge('trg', 'a')],
+    );
+
+    const id = await run({ dryRun: true });
+
+    expect(id).toBe('exec-1');
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(harness.inserts.some((i) => String(i.values.message).includes('[dry-run] would execute send_email'))).toBe(true);
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+  });
+});
+
 describe('action: create_task / send_notification', () => {
   it('create_task inserts a task with interpolated title', async () => {
     queueWorkflow(
