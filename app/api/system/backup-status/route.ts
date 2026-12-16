@@ -11,6 +11,7 @@ import { db } from '@/drizzle/db';
 import { backupAlerts, backupRecords, backupSchedules } from '@/drizzle/schema';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * GET /api/system/backup-status
@@ -42,7 +43,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     // The newest COMPLETED backup — `healthy` has to mean restorable, so a
     // failed or pending row can never supply the green light. `idx_backup_records_status`

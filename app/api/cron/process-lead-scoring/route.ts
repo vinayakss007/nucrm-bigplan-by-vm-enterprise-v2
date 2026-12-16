@@ -18,11 +18,12 @@ import { bulkScoreLeads } from '@/lib/ai/scoring';
 import { verifyCronSecret } from '@/lib/auth/cron';
 import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { apiFail } from '@/lib/api/api-envelope';
 
 
 async function cronRouteHandler(req: NextRequest) {
   if (!await verifyCronSecret(req, { job: 'process-lead-scoring' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1255): skip if another scheduler already ran it.
@@ -68,7 +69,7 @@ async function cronRouteHandler(req: NextRequest) {
     });
   } catch (err) {
     void logError({ error: err, context: 'cron/process-lead-scoring' });
-    return NextResponse.json({ error: 'Failed to process lead scoring' }, { status: 500 });
+    return NextResponse.json(apiFail('FAILED_TO_PROCESS_LEAD_SCORING', 'Failed to process lead scoring'), { status: 500 });
   }
 }
 

@@ -15,10 +15,11 @@ import { sendEmail } from '@/lib/email/service';
 import { formatCurrency } from '@/lib/utils';
 import { apiError } from '@/lib/api-error';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { apiFail } from '@/lib/api/api-envelope';
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'process-at-risk' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1422): skip when another scheduler

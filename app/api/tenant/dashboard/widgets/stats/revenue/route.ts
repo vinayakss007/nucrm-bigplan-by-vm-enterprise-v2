@@ -13,7 +13,7 @@ import { withCache } from '@/lib/dashboard/widget-cache';
 import { ownerScope, ownerCacheKey } from '@/lib/api/owner-scope';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { logError, tenantMeta } from '@/lib/errors-server';
-import { withApiRoute } from '@/lib/api/with-api-route';
+import { withApiRoute, isPoolSaturationError } from '@/lib/api/with-api-route';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   let ctx: Awaited<ReturnType<typeof requireAuth>> | undefined;
@@ -71,6 +71,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ data: { wonThisMonth: Number(revenue?.total ?? 0) } });
     }, ownerCacheKey(auth, 'deals.view_all'));
   } catch (err) {
+    if (isPoolSaturationError(err)) throw err;
     void logError({ error: err, context: 'GET /api/tenant/dashboard/widgets/stats/revenue', ...tenantMeta(ctx) });
     return NextResponse.json({ error: 'Widget failed' }, { status: 500 });
   }

@@ -12,6 +12,7 @@ import { tenants, subscriptions, billingEvents } from '@/drizzle/schema';
 import { eq, and, lt, ne, or, sql, inArray } from 'drizzle-orm';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { logger } from '@/lib/logger';
+import { apiFail } from '@/lib/api/api-envelope';
 
 
 /**
@@ -44,7 +45,7 @@ import { logger } from '@/lib/logger';
  */
 async function cronRouteHandler(request: Request) {
   if (!await verifyCronSecret(request, { job: 'subscription-check' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1422): skip when another scheduler

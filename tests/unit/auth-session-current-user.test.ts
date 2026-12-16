@@ -29,6 +29,8 @@ vi.mock('jose', () => ({
     setProtectedHeader = vi.fn().mockReturnThis();
     setExpirationTime = vi.fn().mockReturnThis();
     setIssuedAt = vi.fn().mockReturnThis();
+    // #4811: every token carries a random jti.
+    setJti = vi.fn().mockReturnThis();
     sign = vi.fn(async () => 'signed.jwt.token');
   },
 }));

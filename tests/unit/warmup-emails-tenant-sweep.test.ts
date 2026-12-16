@@ -151,7 +151,11 @@ describe('warmup-emails cron — per-tenant sweep', () => {
     const res = await POST(makeRequest());
 
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: 'Failed to process warmup' });
+    // #3408: the legacy bare { error } body migrated to the canonical envelope.
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: { code: 'FAILED_TO_PROCESS_WARMUP', message: 'Failed to process warmup' },
+    });
   });
 
   it('skips the sweep entirely when another instance holds the lock', async () => {

@@ -15,6 +15,7 @@ import { sendEmail } from '@/lib/email/service';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { checkSLABreach, DEFAULT_SLA_TIMES, type SLADefinition } from '@/lib/sla';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * SLA Breach Detection Cron
@@ -27,7 +28,7 @@ import { checkSLABreach, DEFAULT_SLA_TIMES, type SLADefinition } from '@/lib/sla
  */
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'sla-check' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1255): skip if another scheduler already ran it.
