@@ -6,6 +6,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import DealsDataTable from '@/components/tenant/deals-data-table';
 import DealsKanban from '@/components/tenant/deals-kanban';
 import { cn } from '@/lib/utils';
@@ -54,12 +55,10 @@ export default function DealsPageClient({
   const choosePipeline = (id: string) => {
     setPipelineId(id);
     // Persisted per user; the deals page reads it back on the next load.
-    fetch('/api/user/preferences', {
+    fetchJsonOrThrow('/api/user/preferences', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deals_pipeline_id: id }),
-    }).then((res) => {
-      if (!res.ok) toast.error('Pipeline choice could not be saved');
     }).catch(() => toast.error('Pipeline choice could not be saved'));
   };
 

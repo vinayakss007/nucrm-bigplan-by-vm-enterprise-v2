@@ -214,12 +214,10 @@ export default function DealsKanbanPage() {
 
   const choosePipeline = (id: string) => {
     setPipelineId(id);
-    fetch('/api/user/preferences', {
+    fetchJsonOrThrow('/api/user/preferences', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deals_pipeline_id: id }),
-    }).then((r) => {
-      if (!r.ok) toast.error('Pipeline choice could not be saved');
     }).catch(() => toast.error('Pipeline choice could not be saved'));
   };
 

@@ -62,7 +62,7 @@ const kanbanStageIds = () => (kanbanProps.current!.stages as { id: string }[]).m
 beforeEach(() => {
   kanbanProps.current = null;
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue({ ok: true });
+  fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -103,7 +103,7 @@ describe('deals pipeline selector (#4771)', () => {
   });
 
   it('keeps the choice visible when saving it fails, and says so', async () => {
-    fetchMock.mockResolvedValue({ ok: false });
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'deals_pipeline_id must be a UUID' }) });
     renderPage();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'pb' } });
 
