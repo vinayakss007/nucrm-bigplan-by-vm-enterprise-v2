@@ -5,7 +5,7 @@
  */
 'use client';
 import { useState, useMemo, useEffect, type ComponentType } from 'react';
-import { useMutation, useQueryClient, useQueries } from '@tanstack/react-query';
+import { useQueryClient, useQueries } from '@tanstack/react-query';
 import { apiFetcher } from '@/lib/query/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,13 +14,10 @@ import {
   ChevronLeft, ChevronRight, Plus, Calendar, Clock, CheckSquare,
   Users, TrendingUp, ExternalLink
 } from 'lucide-react';
-import { cn, localInputToIso, isoToLocalInput } from '@/lib/utils';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { cn } from '@/lib/utils';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isToday, addMonths, subMonths, getDay, startOfWeek, endOfWeek, addWeeks, subWeeks, addDays, subDays } from 'date-fns';
-import toast from 'react-hot-toast';
-import { meetingFormSchema, validateForm } from '@/lib/validation/forms';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { MeetingFormDialog, type MeetingFormInitial } from '@/components/tenant/meetings/meeting-form-dialog';
 interface CalEvent {
   id: string;
   type: 'meeting' | 'task';
@@ -51,7 +48,7 @@ function CalendarInner() {
   const [viewMode, setViewMode] = useState<'month' | 'week' | 'day'>('month');
   const [selectedDay, setSelectedDay] = useState(new Date());
   const [showMeetingForm, setShowMeetingForm] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<Record<string, unknown> | null>(null);
+  const [editingEvent, setEditingEvent] = useState<MeetingFormInitial | null>(null);
   const [mounted, setMounted] = useState(false); // #4115: defer clock-derived rendering to post-mount
   useEffect(() => { setMounted(true); }, []);
   // Open the meeting form when arriving via ⌘K "New Meeting" (?action=create).
@@ -218,7 +215,7 @@ function CalendarInner() {
                       className={cn('min-h-[120px] sm:min-h-[200px] border-r border-border p-1 sm:p-1.5 cursor-pointer transition-colors hover:bg-accent/50', sel && 'bg-violet-50 dark:bg-violet-950/20')}>
                       <button type="button" aria-label={`Select day ${format(day, 'EEEE, MMMM d')}`} onClick={(ev) => { ev.stopPropagation(); setSelectedDay(day); }} className={cn('w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-medium mb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500', mounted && isToday(day) ? 'bg-violet-600 text-white' : sel ? 'text-violet-600 font-bold' : '')}>{format(day, 'd')}</button>
                       <div className="space-y-0.5">{de.slice(0, 4).map(e => (
-                        <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={(ev) => { ev.stopPropagation(); setEditingEvent(e.entity ?? null); setShowMeetingForm(true); }}
+                        <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={(ev) => { ev.stopPropagation(); setEditingEvent((e.entity ?? null) as MeetingFormInitial | null); setShowMeetingForm(true); }}
                           className={cn('text-[8px] sm:text-[9px] font-medium px-1 py-0.5 rounded text-white truncate flex items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
                           <e.icon className="w-2 h-2 shrink-0" />
                           {e.time && <span className="opacity-75 hidden sm:inline">{e.time} </span>}{e.title}
@@ -247,7 +244,7 @@ function CalendarInner() {
                             </div>
                             <div className="flex-1 px-2 py-1 flex flex-wrap gap-1 items-center">
                               {hourEvents.map(e => (
-                                <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={() => { setEditingEvent(e.entity ?? null); setShowMeetingForm(true); }}
+                                <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={() => { setEditingEvent((e.entity ?? null) as MeetingFormInitial | null); setShowMeetingForm(true); }}
                                   className={cn('text-[9px] sm:text-xs font-medium px-2 py-1 rounded text-white cursor-pointer hover:opacity-80 transition-opacity flex items-center gap-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
                                   <e.icon className="w-2.5 h-2.5 shrink-0" />
                                   <span className="truncate max-w-[120px] sm:max-w-[200px]">{e.title}</span>
@@ -274,7 +271,7 @@ function CalendarInner() {
                       className={cn('min-h-[60px] sm:min-h-[80px] border-b border-r border-border p-1 sm:p-1.5 cursor-pointer transition-colors hover:bg-accent/50', sel && 'bg-violet-50 dark:bg-violet-950/20')}>
                       <button type="button" aria-label={`Select day ${format(day, 'EEEE, MMMM d')}`} onClick={(ev) => { ev.stopPropagation(); setSelectedDay(day); }} className={cn('w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-medium mb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500', mounted && isToday(day) ? 'bg-violet-600 text-white' : sel ? 'text-violet-600 font-bold' : '')}>{format(day, 'd')}</button>
                       <div className="space-y-0.5">{de.slice(0, 2).map(e => (
-                        <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={(ev) => { ev.stopPropagation(); setEditingEvent(e.entity ?? null); setShowMeetingForm(true); }}
+                        <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={(ev) => { ev.stopPropagation(); setEditingEvent((e.entity ?? null) as MeetingFormInitial | null); setShowMeetingForm(true); }}
                           className={cn('text-[8px] sm:text-[9px] font-medium px-1 py-0.5 rounded text-white truncate flex items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
                           <e.icon className="w-2 h-2 shrink-0" />
                           {e.time && <span className="opacity-75 hidden sm:inline">{e.time} </span>}{e.title}
@@ -455,86 +452,7 @@ function CalendarInner() {
       </div>
 
       {/* Meeting form modal */}
-      {showMeetingForm && <MeetingForm contacts={contacts} editEvent={editingEvent} onSaved={() => { setShowMeetingForm(false); setEditingEvent(null); reloadEvents(); }} onClose={() => { setShowMeetingForm(false); setEditingEvent(null); }} />}
+      {showMeetingForm && <MeetingFormDialog key={editingEvent?.id ?? 'new'} contacts={contacts} initial={editingEvent ?? undefined} onSaved={() => { setShowMeetingForm(false); setEditingEvent(null); reloadEvents(); }} onClose={() => { setShowMeetingForm(false); setEditingEvent(null); }} />}
     </div>
-  );
-}
-
-function MeetingForm({ contacts, editEvent, onSaved, onClose }: {
-  contacts: { id: string; first_name?: string; last_name?: string }[];
-  editEvent: Record<string, unknown> | null;
-  onSaved: () => void;
-  onClose: () => void;
-}) {
-  const [form, setForm] = useState({
-    title: (editEvent?.title as string) || '',
-    // Stored instants are UTC ISO; the input wants local wall time. Slicing
-    // the ISO string showed UTC clock time in a local input (and fed the
-    // raw local string back on save, which the schema rejects).
-    start_time: isoToLocalInput(editEvent?.start_time as string | undefined),
-    end_time: isoToLocalInput(editEvent?.end_time as string | undefined),
-    location: (editEvent?.location as string) || '',
-    meeting_url: (editEvent?.meeting_url as string) || '',
-    contact_id: (editEvent?.contact_id as string) || '',
-    description: (editEvent?.description as string) || '',
-  });
-  const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      const url = editEvent ? `/api/tenant/meetings/${editEvent.id}` : '/api/tenant/meetings';
-      const method = editEvent ? 'PATCH' : 'POST';
-      await fetchJsonOrThrow(url, {
-        method, headers: { 'Content-Type': 'application/json' },
-        // Convert datetime-local wall times to strict ISO for the schema.
-        body: JSON.stringify({ ...form, start_time: localInputToIso(form.start_time), contact_id: form.contact_id || null, end_time: localInputToIso(form.end_time) ?? new Date(new Date(form.start_time).getTime() + 3600000).toISOString() }),
-      });
-    },
-    onSuccess: () => { toast.success(editEvent ? 'Meeting updated' : 'Meeting scheduled'); onSaved(); },
-    onError: (e: Error) => toast.error(e.message || 'Failed'),
-  });
-  const saving = saveMutation.isPending;
-
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
-    const validation = validateForm(meetingFormSchema, {
-      title: form.title,
-      start_time: form.start_time,
-      end_time: form.end_time,
-      contact_id: form.contact_id,
-    });
-    if (!validation.success) {
-      const firstError =
-        validation.errors._form ||
-        Object.values(validation.errors)[0] ||
-        'Please check the form and try again.';
-      toast.error(firstError);
-      return;
-    }
-    saveMutation.mutate();
-  };
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-md p-0 gap-0">
-        <DialogHeader className="p-5 border-b">
-          <DialogTitle className="font-semibold">{editEvent ? 'Edit Meeting' : 'Schedule Meeting'}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={save} className="p-5 space-y-4">
-          <div><label htmlFor="cal-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label><input id="cal-title" required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} placeholder="Discovery call, Demo..." /></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label htmlFor="cal-start" className="block text-xs font-medium text-muted-foreground mb-1">Start *</label><input id="cal-start" required type="datetime-local" value={form.start_time} onChange={e => setForm(p => ({ ...p, start_time: e.target.value }))} className={inp} /></div>
-            <div><label htmlFor="cal-end" className="block text-xs font-medium text-muted-foreground mb-1">End</label><input id="cal-end" type="datetime-local" value={form.end_time} onChange={e => setForm(p => ({ ...p, end_time: e.target.value }))} className={inp} /></div>
-          </div>
-          <div><label htmlFor="cal-contact" className="block text-xs font-medium text-muted-foreground mb-1">Contact</label>
-            <select id="cal-contact" value={form.contact_id} onChange={e => setForm(p => ({ ...p, contact_id: e.target.value }))} className={inp}><option value="">No contact</option>{contacts.map(c => <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>)}</select>
-          </div>
-          <div><label htmlFor="cal-location" className="block text-xs font-medium text-muted-foreground mb-1">Location</label><input id="cal-location" value={form.location} onChange={e => setForm(p => ({ ...p, location: e.target.value }))} className={inp} placeholder="Office, Room 3B..." /></div>
-          <div><label htmlFor="cal-meeting-url" className="block text-xs font-medium text-muted-foreground mb-1">Meeting URL</label><input id="cal-meeting-url" value={form.meeting_url} onChange={e => setForm(p => ({ ...p, meeting_url: e.target.value }))} className={inp} placeholder="https://meet.google.com/..." /></div>
-          <div><label htmlFor="cal-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label><textarea id="cal-description" value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} className={inp} rows={2} placeholder="Meeting agenda..." /></div>
-          <div className="flex gap-3"><button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button><button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">{saving ? 'Saving...' : 'Schedule'}</button></div>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

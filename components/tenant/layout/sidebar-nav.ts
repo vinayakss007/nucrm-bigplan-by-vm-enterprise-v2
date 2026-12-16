@@ -59,13 +59,12 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    // #4707: the hub is the only AI entry point. Its capability cards are the
+    // doorway to every /tenant/ai subpage, so listing them here again would be
+    // the same concept with four more names.
     id: 'intelligence', label: 'Intelligence',
     items: [
-      { href:'/tenant/ai',           label:'AI Hub',         icon:Sparkles,     keywords:'ai artificial intelligence draft scoring at-risk summarize', module:'ai-assistant' },
-      { href:'/tenant/ai/lead-warming', label:'Lead Warming', icon:Send,        keywords:'warming nurture campaigns festival birthday', module:'ai-assistant' },
-      { href:'/tenant/ai/draft',     label:'Auto-Draft',     icon:Mail,         keywords:'ai draft email follow-up reply', module:'ai-assistant' },
-      { href:'/tenant/ai/lead-scoring', label:'Lead Scoring', icon:Trophy,      keywords:'ai score leads ranking next-best-action', module:'ai-assistant' },
-      { href:'/tenant/ai/at-risk',   label:'At-Risk Deals',  icon:Zap,          keywords:'ai stalled deal risk pipeline', module:'ai-assistant' },
+      { href:'/tenant/ai', label:'AI Hub', icon:Sparkles, keywords:'ai artificial intelligence draft scoring at-risk summarize lead warming', module:'ai-assistant' },
     ],
   },
   {
