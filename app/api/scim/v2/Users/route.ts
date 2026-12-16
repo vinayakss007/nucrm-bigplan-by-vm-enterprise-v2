@@ -22,12 +22,12 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonBody, InvalidJsonBodyError } from '@/lib/api/validate';
 import { logError } from '@/lib/errors-server';
-import { RateLimiter } from '@/lib/rate-limit';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { clampInt } from '@/lib/api/query-params';
 import { selectLeastPrivilegeRole } from '@/lib/auth/default-role';
 import { inScimTransaction, withScimEmailLookup, withScimTenantContext, withScimUserIdentity } from '@/lib/db/scim-context';
 import { authenticateSCIMRequest } from '@/lib/scim/user-route-support';
+import { scimProvisionLimiter } from '@/lib/scim/rate-limit';
 import { transitionStatus } from '@/lib/state/transition';
 import { allowedFromStatus as transitionFrom } from '@/lib/state/transitions';
 import { users, tenantMembers, roles } from '@/drizzle/schema';
@@ -44,14 +44,8 @@ import {
 
 // ── Rate Limiting ────────────────────────────────────────────────────────────
 
-/**
- * Per-tenant rate limiter for SCIM provisioning (POST). SCIM tokens are not
- * browser sessions and are not covered by session-based limits, and mass user
- * creation is the primary abuse vector for this endpoint. Keyed by tenantId so
- * one tenant's IdP cannot exhaust another tenant's budget. 30 provisioning
- * calls per 60s per tenant.
- */
-const provisionLimiter = new RateLimiter({ max: 30, window: 60 });
+// The per-tenant SCIM write budget lives in lib/scim/rate-limit.ts, shared with
+// the Groups endpoints (#4766).
 
 // ── Auth Helper ──────────────────────────────────────────────────────────────
 
@@ -172,7 +166,7 @@ export async function POST(request: NextRequest) {
   // and BEFORE any provisioning work. A rejection MUST be returned as a
   // SCIM-formatted 429 (via generateSCIMError) to honor the SCIM error
   // contract, NOT a plain JSON 429.
-  const rl = await provisionLimiter.check(`scim:provision:${tenantId}`);
+  const rl = await scimProvisionLimiter.check(`scim:provision:${tenantId}`);
   if (!rl.allowed) {
     return NextResponse.json(
       generateSCIMError('Too many requests', 429),

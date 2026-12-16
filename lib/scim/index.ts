@@ -84,12 +84,12 @@ export interface SCIMUser {
   };
 }
 
-export interface SCIMListResponse {
+export interface SCIMListResponse<T = SCIMUser> {
   schemas: string[];
   totalResults: number;
   startIndex: number;
   itemsPerPage: number;
-  Resources: SCIMUser[];
+  Resources: T[];
 }
 
 export interface SCIMError {
@@ -233,11 +233,11 @@ export function fromSCIMUser(scimUser: SCIMUser): Partial<InternalUser> {
 /**
  * Generate a SCIM ListResponse.
  */
-export function generateSCIMResponse(
-  resources: SCIMUser[],
+export function generateSCIMResponse<T>(
+  resources: T[],
   totalResults: number,
   startIndex: number
-): SCIMListResponse {
+): SCIMListResponse<T> {
   return {
     schemas: [SCIM_LIST_SCHEMA],
     totalResults,
