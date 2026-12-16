@@ -236,6 +236,9 @@ const PUBLIC_PATHS = [
   // write. Pinned by tests/unit/proxy.test.ts.
   '/api/webhooks/razorpay', '/api/webhooks/payu', '/api/webhooks/telegram/bot',
   '/api/tenant/plugins/webhook',
+  // #4763: the live-chat widget runs on a customer's site with no session; the
+  // widget routes self-limit and require the visitor-held session id + visitor id.
+  '/api/tenant/chat/widget',
   '/api/auth/oauth/token', '/api/auth/oauth/revoke', '/api/scim', // #4497: SCIM bearer (<tenant>:<expiry>:<hmac>, lib/scim) is not a JWT/ak_ key and the route self-verifies it timing-safe, so the edge must not 401 it first
   '/api/health', '/api/track/click', '/api/track/open', '/api/track/event', '/api/unsubscribe',
   '/api/keepalive', '/api/test-email', '/api/cron', '/api/metrics', '/api/embed', '/api/emergency',

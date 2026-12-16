@@ -57,6 +57,7 @@ import {
   closeChatSession,
   convertChatToLead,
   getSessionMessages,
+  getVisitorSession,
 } from '@/lib/chat';
 
 describe('Chat - createChatSession', () => {
@@ -388,5 +389,27 @@ describe('Chat - getSessionMessages', () => {
       .limit;
 
     expect(limitFn).toHaveBeenCalledWith(10);
+  });
+});
+
+describe('Chat - getVisitorSession', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('matches on the session id AND the visitor id it was created with', async () => {
+    mockFindFirst.mockResolvedValue({ id: 'session-1', tenantId: 'tenant-1', status: 'active' });
+
+    const result = await getVisitorSession('session-1', 'visitor-1');
+
+    expect(result).toMatchObject({ id: 'session-1', tenantId: 'tenant-1' });
+    const arg = mockFindFirst.mock.calls[0]?.[0] as { where: unknown; columns: unknown };
+    expect(arg.where).toEqual(['and', ['eq', 'id', 'session-1'], ['eq', 'visitor_id', 'visitor-1']]);
+    expect(arg.columns).toEqual({ id: true, tenantId: true, status: true });
+  });
+
+  it('returns nothing for a wrong visitor id', async () => {
+    mockFindFirst.mockResolvedValue(undefined);
+    await expect(getVisitorSession('session-1', 'someone-else')).resolves.toBeUndefined();
   });
 });
