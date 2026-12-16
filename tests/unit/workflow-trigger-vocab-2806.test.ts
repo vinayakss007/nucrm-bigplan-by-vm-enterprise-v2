@@ -219,7 +219,7 @@ describe('#2806 option (a) — trigger_type is the kind, the event lives in trig
     expect(controls).toMatch(/WORKFLOW_TRIGGER_TYPES\.map/);
     expect(controls).toMatch(/WORKFLOW_TRIGGER_EVENTS\.map/);
     expect(builder).toContain('WorkflowTriggerControls');
-    expect(builder).toMatch(/trigger_config:\s*\{\s*entity:\s*\w+,\s*event:\s*\w+\s*\}/);
+    expect(builder).toMatch(/trigger_config:\s*\{[\s\S]{0,300}entity:\s*triggerEntity,\s*event:\s*triggerEventName/);
     expect(builder).not.toMatch(/const TRIGGER_OPTIONS = \[/);
   });
 

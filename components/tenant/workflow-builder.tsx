@@ -22,7 +22,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2, ShieldCheck
+  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2, ShieldCheck, Upload
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fetchJsonOrThrow } from '@/lib/fetch-json'
@@ -38,6 +38,8 @@ import {
   type WorkflowTriggerType,
 } from '@/lib/automation/workflow-trigger'
 import { WorkflowTriggerControls } from './workflow-trigger-controls'
+import { WorkflowTriggerPolicy, type TriggerGoalDraft } from './workflow-trigger-policy'
+import { readTriggerPolicy } from '@/lib/automation/workflow-snapshot'
 import { workflowSummary } from '@/lib/automation/workflow-summary'
 import { WorkflowNodeHandles } from './workflow-node-handles'
 
@@ -170,6 +172,9 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
   const [triggerEvent, setTriggerEvent] = useState<string>(DEFAULT_TRIGGER_EVENT)
   // #4754: the cron expression for schedule-triggered workflows (UTC, 5 fields).
   const [scheduleCron, setScheduleCron] = useState('0 9 * * *')
+  const [allowReenrollment, setAllowReenrollment] = useState(true)
+  const [goal, setGoal] = useState<TriggerGoalDraft | null>(null)
+  const [publishing, setPublishing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [showPalette, setShowPalette] = useState(true)
@@ -263,6 +268,11 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         if (storedEvent) setTriggerEvent(storedEvent)
         const storedCron = (wf.triggerConfig as WorkflowConfig | null)?.['cron']
         if (typeof storedCron === 'string' && storedCron.trim()) setScheduleCron(storedCron)
+        const policy = readTriggerPolicy(wf.triggerConfig)
+        setAllowReenrollment(policy.allowReenrollment)
+        if (policy.goal) {
+          setGoal({ field: policy.goal.field, operator: policy.goal.operator, value: String(policy.goal.value ?? '') })
+        }
 
         // Load nodes from JSONB or create from actions
         if (wf.nodes && Array.isArray(wf.nodes) && wf.nodes.length > 0) {
@@ -413,7 +423,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         name: string;
         description: string;
         trigger_type: string;
-        trigger_config?: { entity: string; event: string } | { cron: string };
+        trigger_config?: Record<string, unknown>;
         nodes: CustomNode[];
         // #4749: the executor walks the graph by edges, so a canvas saved
         // without them can only ever run its trigger.
@@ -423,7 +433,12 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         name: workflowName.trim(),
         description: workflowDescription,
         trigger_type: triggerType,
-        ...(triggerType === 'event' ? { trigger_config: { entity: triggerEntity, event: triggerEventName } } : triggerType === 'schedule' ? { trigger_config: { cron: scheduleCron.trim() } } : {}),
+        trigger_config: {
+          ...(triggerType === 'event' ? { entity: triggerEntity, event: triggerEventName } : {}),
+          ...(triggerType === 'schedule' ? { cron: scheduleCron.trim() } : {}),
+          ...(allowReenrollment ? {} : { allow_reenrollment: false }),
+          ...(goal?.field.trim() ? { goal: { field: goal.field.trim(), operator: goal.operator, value: goal.value } } : {}),
+        },
         nodes: nodes.map(n => ({ ...n, data: { ...n.data } })),
         edges: edges.map(e => ({
           id: e.id,
@@ -447,6 +462,19 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
       toast.error(errorMessage(err, 'Failed to save workflow'))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const publishWorkflow = async () => {
+    if (!workflowId) { toast.error('Save the workflow first'); return }
+    setPublishing(true)
+    try {
+      const data = await fetchJsonOrThrow<{ data: { version: number } }>(`/api/tenant/workflows/${workflowId}/publish`, { method: 'POST' })
+      toast.success(`Published version ${data.data.version}`)
+    } catch (err: unknown) {
+      toast.error(errorMessage(err, 'Failed to publish workflow'))
+    } finally {
+      setPublishing(false)
     }
   }
 
@@ -505,6 +533,12 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
             onEventChange={event => { setTriggerEvent(event); updateTriggerNode(triggerType, event) }}
             onScheduleCronChange={setScheduleCron}
           />
+          <WorkflowTriggerPolicy
+            allowReenrollment={allowReenrollment}
+            goal={goal}
+            onAllowReenrollmentChange={setAllowReenrollment}
+            onGoalChange={setGoal}
+          />
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-0.5 mr-2">
@@ -548,6 +582,15 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
             {showPalette ? 'Hide' : 'Show'} Palette
           </Button>
           <WorkflowRunButtons testing={testing} canRun={Boolean(workflowId)} onRun={(dryRun) => { void testWorkflow(dryRun) }} />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={publishWorkflow}
+            disabled={publishing || !workflowId}
+          >
+            {publishing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}
+            Publish
+          </Button>
           <Button
             size="sm"
             onClick={saveWorkflow}
