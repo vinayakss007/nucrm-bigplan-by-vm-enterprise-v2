@@ -27,6 +27,7 @@ import { eq, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const VALID = {
   // Appearance
@@ -182,7 +183,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     // Deals pipeline (#4771) — '' clears it back to the default pipeline.
     if (body.deals_pipeline_id !== undefined && body.deals_pipeline_id !== ''
       && (typeof body.deals_pipeline_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.deals_pipeline_id)))
-      return NextResponse.json({ error: 'deals_pipeline_id must be a UUID' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_DEALS_PIPELINE_ID', 'deals_pipeline_id must be a UUID'), { status: 400 });
 
     const update: Record<string, unknown> = { updatedAt: new Date() };
     if (typeof body.locale === 'string') update.locale = body.locale;
