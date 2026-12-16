@@ -13,6 +13,13 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { isEntityId } from '@/lib/id';
 import { apiFail } from '@/lib/api/api-envelope';
+import {
+  buildHeuristicSuggestions,
+  fetchClearbitEnrichment,
+  getClearbitKey,
+  type EnrichmentFields,
+} from '@/lib/integrations/enrichment';
+import { logError } from '@/lib/errors-server';
 
 /**
  * POST /api/tenant/contacts/:id/enrich
@@ -67,40 +74,31 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
       }
     }
 
-    // Enrich with heuristic data
-    const enriched: Record<string, unknown> = {};
+    // A provider lookup when the deployment configured one; deterministic
+    // hints either way. Only provider fields are treated as facts (#4770).
+    const suggestions = buildHeuristicSuggestions(contact);
 
-    // Extract company domain from email
-    if (contact.email && contact.email.includes('@')) {
-      const domain = contact.email.split('@')[1];
-      if (domain && !['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com'].includes(domain)) {
-        enriched.company_domain = domain;
-        enriched.company_website = `https://${domain}`;
+    const clearbitKey = getClearbitKey();
+    let fields: EnrichmentFields | null = null;
+    if (clearbitKey) {
+      try {
+        fields = await fetchClearbitEnrichment(clearbitKey, contact);
+      } catch (err) {
+        await logError({ error: err, context: 'contacts/[id]/enrich provider' });
       }
     }
 
-    // Generate LinkedIn search URL
-    if (contact.firstName || contact.lastName) {
-      const name = [contact.firstName, contact.lastName].filter(Boolean).join(' ');
-      enriched.linkedin_search_url = `https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(name)}`;
-    }
-
-    // Timezone guess from phone prefix
-    if (contact.phone) {
-      const phone = contact.phone.replace(/\D/g, '');
-      if (phone.startsWith('1')) enriched.timezone_guess = 'America/New_York';
-      else if (phone.startsWith('44')) enriched.timezone_guess = 'Europe/London';
-      else if (phone.startsWith('91')) enriched.timezone_guess = 'Asia/Kolkata';
-      else if (phone.startsWith('61')) enriched.timezone_guess = 'Australia/Sydney';
-      else if (phone.startsWith('49')) enriched.timezone_guess = 'Europe/Berlin';
-    }
-
-    enriched.enriched_at = new Date().toISOString();
-    enriched.enrichment_source = 'heuristic';
+    const enrichment = {
+      source: fields ? 'clearbit' : 'heuristic',
+      applied: Boolean(fields),
+      fields,
+      suggestions,
+      enriched_at: new Date().toISOString(),
+    };
 
     // Merge into metadata
     const existingMeta = (contact.metadata as Record<string, unknown>) || {};
-    const newMeta = { ...existingMeta, enrichment: enriched };
+    const newMeta = { ...existingMeta, enrichment };
 
     await db
       .update(contacts)
@@ -111,7 +109,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
       .where(and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId)));
 
     return NextResponse.json({
-      data: { enriched, contact_id: id },
+      data: { contact_id: id, ...enrichment },
     });
   } catch (err) {
     return apiError(err);
