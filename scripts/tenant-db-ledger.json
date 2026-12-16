@@ -598,6 +598,7 @@
         "lib/automation/engine.ts",
         "lib/automation/send-channels.ts",
         "lib/automation/stage-change-hooks.ts",
+        "lib/automation/workflow-execution-status.ts",
         "lib/automation/workflow-executor.ts",
         "lib/automation/workflows.ts"
       ]

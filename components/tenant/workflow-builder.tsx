@@ -18,8 +18,7 @@ import {
   type OnConnect,
   Panel,
   BackgroundVariant,
-  Handle,
-  Position,
+
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
@@ -41,6 +40,7 @@ import {
   type WorkflowTriggerType,
 } from '@/lib/automation/workflow-trigger'
 import { workflowSummary } from '@/lib/automation/workflow-summary'
+import { WorkflowNodeHandles } from './workflow-node-handles'
 
 // ─── Custom Node Data Type ─────────────────────────────────────────────────────
 
@@ -126,14 +126,7 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
       palette.borderColor,
       selected && 'ring-2 ring-violet-500 ring-offset-2 shadow-lg'
     )}>
-      {/* Input Handle (not for triggers) */}
-      {data.nodeType !== 'trigger' && (
-        <Handle 
-          type="target" 
-          position={Position.Top} 
-          className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900" 
-        />
-      )}
+      <WorkflowNodeHandles nodeType={data.nodeType} />
 
       <div className="flex items-center gap-2">
         <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center', palette.color)}>
@@ -150,33 +143,6 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
         </div>
       )}
 
-      {/* Output Handles: a condition branches, so it gets one per outcome (#4756) */}
-      {data.nodeType === 'condition' ? (
-        <>
-          <Handle
-            type="source"
-            id="true"
-            position={Position.Bottom}
-            style={{ left: '30%' }}
-            className="w-3 h-3 bg-emerald-500 border-2 border-white dark:border-slate-900"
-          />
-          <Handle
-            type="source"
-            id="false"
-            position={Position.Bottom}
-            style={{ left: '70%' }}
-            className="w-3 h-3 bg-rose-500 border-2 border-white dark:border-slate-900"
-          />
-          <span className="absolute -bottom-5 left-[24%] text-[10px] font-medium text-emerald-600">yes</span>
-          <span className="absolute -bottom-5 left-[64%] text-[10px] font-medium text-rose-600">no</span>
-        </>
-      ) : (
-        <Handle 
-          type="source" 
-          position={Position.Bottom} 
-          className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900" 
-        />
-      )}
     </div>
   )
 }
