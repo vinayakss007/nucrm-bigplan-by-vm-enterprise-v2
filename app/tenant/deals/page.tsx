@@ -164,7 +164,7 @@ export default async function DealsPage() {
   const pipelineOptions: DealPipelineOption[] = pipelinesList.map((p) => ({
     id: p.id,
     name: p.name,
-    isDefault: p.isDefault,
+    isDefault: p.isDefault ?? false,
   }));
 
   const teamMemberOptions: DealTeamMemberOption[] = teamMembers.map((m) => ({
