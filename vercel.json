@@ -5,6 +5,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/cron/run-scheduled-workflows",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/retry-webhooks",
       "schedule": "*/10 * * * *"
     },
