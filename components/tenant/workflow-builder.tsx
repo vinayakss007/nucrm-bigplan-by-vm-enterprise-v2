@@ -18,8 +18,7 @@ import {
   type OnConnect,
   Panel,
   BackgroundVariant,
-  Handle,
-  Position,
+
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
@@ -40,6 +39,8 @@ import {
   triggerEventFromConfig,
   type WorkflowTriggerType,
 } from '@/lib/automation/workflow-trigger'
+import { workflowSummary } from '@/lib/automation/workflow-summary'
+import { WorkflowNodeHandles } from './workflow-node-handles'
 
 // ─── Custom Node Data Type ─────────────────────────────────────────────────────
 
@@ -65,6 +66,9 @@ interface WorkflowResponse {
   triggerType: string;
   triggerConfig?: WorkflowConfig | null;
   nodes?: unknown[];
+  // #4749: the stored canvas wiring. Ignoring it on load left the canvas
+  // disconnected and made the next save overwrite the workflow's edges.
+  edges?: unknown[];
   actions?: WorkflowActionRow[];
 }
 
@@ -122,14 +126,7 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
       palette.borderColor,
       selected && 'ring-2 ring-violet-500 ring-offset-2 shadow-lg'
     )}>
-      {/* Input Handle (not for triggers) */}
-      {data.nodeType !== 'trigger' && (
-        <Handle 
-          type="target" 
-          position={Position.Top} 
-          className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900" 
-        />
-      )}
+      <WorkflowNodeHandles nodeType={data.nodeType} />
 
       <div className="flex items-center gap-2">
         <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center', palette.color)}>
@@ -146,12 +143,6 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
         </div>
       )}
 
-      {/* Output Handle */}
-      <Handle 
-        type="source" 
-        position={Position.Bottom} 
-        className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900" 
-      />
     </div>
   )
 }
@@ -272,6 +263,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         // Load nodes from JSONB or create from actions
         if (wf.nodes && Array.isArray(wf.nodes) && wf.nodes.length > 0) {
           setNodes(wf.nodes as CustomNode[])
+          setEdges(Array.isArray(wf.edges) ? (wf.edges as Edge[]) : [])
         } else if (wf.actions && wf.actions.length > 0) {
           // Convert actions to nodes
           const actionNodes: CustomNode[] = wf.actions.map((action: WorkflowActionRow, i: number) => ({
@@ -419,6 +411,9 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         trigger_type: string;
         trigger_config?: { entity: string; event: string };
         nodes: CustomNode[];
+        // #4749: the executor walks the graph by edges, so a canvas saved
+        // without them can only ever run its trigger.
+        edges: { id: string; source: string; target: string; sourceHandle?: string }[];
         actions?: typeof actions;
       } = {
         name: workflowName.trim(),
@@ -426,6 +421,12 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         trigger_type: triggerType,
         ...(triggerType === 'event' ? { trigger_config: { entity: triggerEntity, event: triggerEventName } } : {}),
         nodes: nodes.map(n => ({ ...n, data: { ...n.data } })),
+        edges: edges.map(e => ({
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
+        })),
       }
 
       if (actions.length > 0) {
@@ -590,6 +591,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
           </Button>
         </div>
       </div>
+
+      <p className="px-4 py-1.5 text-xs text-muted-foreground border-b border-border bg-muted/20">{workflowSummary(triggerType, triggerEvent, nodes)}</p>
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* Palette Sidebar */}

@@ -22,8 +22,11 @@ const sendEmail = vi.fn().mockResolvedValue({ success: true, provider: 'resend',
 const createNotification = vi.fn().mockResolvedValue(undefined);
 const safeFetch = vi.fn().mockResolvedValue({ ok: true });
 const captureError = vi.fn();
+const sendSMS = vi.fn().mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
+const integrationsFindFirst = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('@/lib/email/service', () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
+vi.mock('@/lib/sms', () => ({ sendSMS: (...a: unknown[]) => sendSMS(...a) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: (...a: unknown[]) => createNotification(...a) }));
 vi.mock('@/lib/security/ssrf', () => ({ safeFetch: (...a: unknown[]) => safeFetch(...a) }));
 vi.mock('@/lib/capture-error', () => ({ captureError: (...a: unknown[]) => captureError(...a) }));
@@ -39,6 +42,7 @@ vi.mock('@/drizzle/schema', () => ({
   deals: { id: 'deals.id', tenantId: 'deals.tenantId' },
   tasks: {},
   callLogs: {},
+  integrations: { tenantId: 'i.tenantId', type: 'i.type', isActive: 'i.isActive' },
 }));
 vi.mock('@/drizzle/relations', () => ({}));
 vi.mock('drizzle-orm', async (importOriginal) => ({
@@ -97,6 +101,7 @@ function makeHarness(): DbHarness {
     insert: (t: unknown) => makeInsert(t)(),
     update: (t: unknown) => makeUpdate(t)(),
     transaction: async (fn: (t: unknown) => Promise<unknown>) => fn(tx),
+    query: { integrations: { findFirst: (...a: unknown[]) => integrationsFindFirst(...a) } },
   };
   return h;
 }
@@ -135,6 +140,8 @@ async function run(opts: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   harness = makeHarness();
+  sendSMS.mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
+  integrationsFindFirst.mockResolvedValue(undefined);
 });
 
 describe('executeWorkflow — guard rails', () => {
@@ -284,6 +291,35 @@ describe('condition node', () => {
     await run({ inputData: { amount: 5 } });
     expect(createNotification).not.toHaveBeenCalled();
   });
+
+  // #4756: labelled true/false outputs turn the condition into if/else. Before,
+  // sourceHandle was collected and ignored, so the false path always stopped
+  // and the true path ran BOTH branches.
+  const branching = () => queueWorkflow(
+    [
+      trigger,
+      { id: 'c', type: 'condition', data: { field: 'amount', operator: 'greater_than', value: '100' } },
+      { id: 'yes', type: 'action_send_notification', data: { user_id: 'u-1', title: 'yes' } },
+      { id: 'no', type: 'action_create_task', data: { title: 'no' } },
+    ],
+    [edge('trg', 'c'), edge('c', 'yes', 'true'), edge('c', 'no', 'false')],
+  );
+
+  it('follows only the else edge when a labelled condition is false', async () => {
+    branching();
+    await run({ inputData: { amount: 5 }, userId: 'u-1' });
+
+    expect(createNotification).not.toHaveBeenCalled();
+    expect(harness.inserts.some((i) => i.values.title === 'no')).toBe(true);
+  });
+
+  it('follows only the true edge when a labelled condition is met', async () => {
+    branching();
+    await run({ inputData: { amount: 500 }, userId: 'u-1' });
+
+    expect(createNotification).toHaveBeenCalledTimes(1);
+    expect(harness.inserts.some((i) => i.values.title === 'no')).toBe(false);
+  });
 });
 
 describe('wait node', () => {
@@ -406,6 +442,53 @@ describe('action: db-mutating branches', () => {
     expect(harness.updates.some((u) => u.set.status === 'failed')).toBe(true);
     expect(harness.updates.some((u) => u.set.status === 'completed')).toBe(false);
   });
+
+  it('action_send_sms sends via the canonical SMS service and completes', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_sms', data: { body: 'Hi {{first_name}}' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ contactId: 'c-1', inputData: { phone: '+15551112222', first_name: 'Kai' } });
+    expect(sendSMS).toHaveBeenCalledTimes(1);
+    expect(sendSMS.mock.calls[0]![0]).toMatchObject({ tenantId: 't-1', contactId: 'c-1', to: '+15551112222', body: 'Hi Kai' });
+    expect(harness.updates.some((u) => u.set.status === 'completed')).toBe(true);
+  });
+
+  it('action_send_sms provider rejection records a failed action and run', async () => {
+    sendSMS.mockResolvedValueOnce({ success: false, messageId: 'sms-2', error: 'No route to number' });
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_sms', data: { body: 'x' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ inputData: { phone: '+15550000000' } });
+    expect(harness.inserts.some((i) => i.values.status === 'failed')).toBe(true);
+    expect(harness.updates.some((u) => u.set.status === 'failed')).toBe(true);
+  });
+
+  it('action_send_whatsapp sends via the tenant Meta integration', async () => {
+    integrationsFindFirst.mockResolvedValue({ config: { phone_number_id: 'pn-1', access_token: 'tok-1' } });
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_whatsapp', data: { template_name: 'welcome' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ inputData: { phone: '+1 (555) 010-1234' } });
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = safeFetch.mock.calls[0]! as [string, { body: string }];
+    expect(url).toContain('/pn-1/messages');
+    expect(JSON.parse(init.body).to).toBe('15550101234');
+    expect(harness.updates.some((u) => u.set.status === 'completed')).toBe(true);
+  });
+
+  it('action_send_whatsapp without an integration records a failed action', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_whatsapp', data: { template_name: 'welcome' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ inputData: { phone: '+15550000000' } });
+    expect(safeFetch).not.toHaveBeenCalled();
+    expect(harness.inserts.some((i) => i.values.status === 'failed')).toBe(true);
+    expect(harness.updates.some((u) => u.set.status === 'failed')).toBe(true);
+  });
 });
 
 describe('condition operators', () => {
@@ -463,6 +546,61 @@ describe('graph traversal', () => {
     );
     await run();
     expect(createNotification).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('builder-shaped nodes (type: workflowNode, kind in data.nodeType)', () => {
+  // The visual builder saves ReactFlow nodes: `type: 'workflowNode'` and the
+  // kind in `data.nodeType`, with the editable fields under `data.config`.
+  // Before the fix the executor switched on `node.type`, so a workflow built
+  // in the UI failed with "No trigger node found" and never ran an action.
+  const builderNode = (id: string, nodeType: string, config: Record<string, unknown> = {}) => ({
+    id,
+    type: 'workflowNode',
+    data: { label: nodeType, nodeType, config },
+  });
+
+  it('finds the trigger and runs a builder-shaped action with its config', async () => {
+    queueWorkflow(
+      [
+        builderNode('trg', 'trigger'),
+        builderNode('a', 'action_send_email', { to: 'ui@x.com', subject: 'Hi {{first_name}}', body: '<p>Hello</p>' }),
+      ],
+      [edge('trg', 'a')],
+    );
+
+    await run({ inputData: { first_name: 'Uma' } });
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'ui@x.com',
+      subject: 'Hi Uma',
+      html: '<p>Hello</p>',
+    }));
+  });
+
+  it('treats a builder workflow with only a trigger as completed, not failed', async () => {
+    queueWorkflow([builderNode('trg', 'trigger')], []);
+
+    await run();
+
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+    expect(harness.updates.find((u) => u.set.status === 'failed')).toBeUndefined();
+  });
+
+  it('honours a builder condition node and stops the branch when unmet', async () => {
+    queueWorkflow(
+      [
+        builderNode('trg', 'trigger'),
+        builderNode('c', 'condition', { field: 'amount', operator: 'greater_than', value: '100' }),
+        builderNode('a', 'action_send_notification', { user_id: 'u-1', title: 'big' }),
+      ],
+      [edge('trg', 'c'), edge('c', 'a')],
+    );
+
+    await run({ inputData: { amount: 5 } });
+
+    expect(createNotification).not.toHaveBeenCalled();
   });
 });
 

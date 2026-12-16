@@ -26,6 +26,7 @@ import {
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import ContactDetailClient from '@/components/tenant/contact-detail-client';
+import RecordNextAction from '@/components/tenant/records/record-next-action';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
 import { getActivityTimeline } from '@/lib/activity/timeline';
@@ -270,6 +271,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   return (
     <>
     <RecordAiActions entityType="contact" entityId={contactId} canEdit={permissions.canEdit} />
+    <RecordNextAction entityType="contact" entityId={contactId} contactId={contactId} contactEmail={contact.email ?? null} />
     <ContactDetailClient key={contactId}
       contact={contact}
       initialActivities={activities}

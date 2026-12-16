@@ -32,12 +32,17 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const { limit, offset } = parseLimitOffset(searchParams, { defaultLimit: 100, maxLimit: 500 });
     const dueStart = searchParams.get('due_start');
     const dueEnd = searchParams.get('due_end');
+    const contactId = searchParams.get('contact_id');
+    const dealId = searchParams.get('deal_id');
     const q = searchParams.get('q')?.trim();
 
     const filters = [
       eq(tasks.tenantId, ctx.tenantId),
       isNull(tasks.deletedAt)
     ];
+    // Record-scoped reads for the shared Next Action block (#4710).
+    if (contactId) filters.push(eq(tasks.contactId, contactId));
+    if (dealId) filters.push(eq(tasks.dealId, dealId));
     // #3752: the table's search box sends q; filter in SQL so search covers
     // the whole tenant, not only the rows already loaded on this page.
     if (q) filters.push(or(ilike(tasks.title, `%${escapeLike(q)}%`), ilike(tasks.description, `%${escapeLike(q)}%`))!);
@@ -221,6 +226,21 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     fireWebhooks(ctx.tenantId, 'task.created', { id: newTask.id, title: v.title }).catch((err) => logError({ error: err, context: 'tenant/tasks fireWebhooks task.created' }));
+
+    // #4753: task.created is offered in the automation builder; dispatch it.
+    try {
+      const { scheduleAutomations } = await import('@/lib/automation/schedule');
+      scheduleAutomations({
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        event: 'task.created',
+        contactId: newTask.contactId ?? undefined,
+        dealId: newTask.dealId ?? undefined,
+        data: { ...newTask },
+      }).catch((err) => { void logError({ error: err, context: 'tenant/tasks task.created automation' }); });
+    } catch (e) {
+      await logError({ error: e, context: 'tenant/tasks automation import' });
+    }
 
     // #2597 A2: project the created task through the read restrictions.
     const [created] = await enforceFieldRead(ctx, 'tasks', [{ id: newTask.id, title: newTask.title, description: newTask.description, priority: newTask.priority, status: newTask.status, completed: newTask.completed, due_date: newTask.dueDate ? newTask.dueDate.toISOString() : null, completed_at: newTask.completedAt ? newTask.completedAt.toISOString() : null, contact_id: newTask.contactId, deal_id: newTask.dealId, assigned_to: newTask.assignedTo, created_at: (newTask.createdAt ?? new Date()).toISOString(), updated_at: newTask.updatedAt?.toISOString(), tenant_id: newTask.tenantId, user_id: newTask.createdBy }]);

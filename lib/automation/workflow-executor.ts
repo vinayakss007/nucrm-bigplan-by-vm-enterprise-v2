@@ -3,13 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-/**
- * Workflow Execution Engine
- *
- * Executes workflows created via the visual builder (ReactFlow nodes/edges).
- * Walks the node graph, executes actions in topological order, handles
- * conditions, and updates execution status.
- */
+/** Workflow Execution Engine: walks the builder graph (ReactFlow nodes/edges) and runs actions in order. */
 
 import { waitDelayMs } from './wait-delay';
 import { db } from '@/drizzle/db';
@@ -36,6 +30,10 @@ import {
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { safeFetch } from '@/lib/security/ssrf';
+import { runSmsChannelAction, runWhatsAppChannelAction } from './send-channels';
+import { nodeData, nodeKind } from './workflow-node-shape';
+import { updateExecution } from './workflow-execution-status';
+import type { ConfigValue } from './types';
 
 interface WorkflowNode {
   id: string;
@@ -151,15 +149,14 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
   if (!execution) throw new Error('Failed to create execution record');
 
   try {
-    // Actions that fail are caught inside executeActionNode so one bad node
-    // cannot roll back the nodes behind it. The outcomes still have to reach
-    // the status below, so the walk collects them (#3139).
+    // Per-node failures are caught in executeActionNode; collect them for status (#3139).
     const actionFailures: string[] = [];
 
     // Wrap node execution + status update in a transaction for atomicity
     await db.transaction(async (tx) => {
-      // Find trigger node (entry point)
-      const triggerNode = nodes.find(n => n.type === 'trigger');
+      // Find trigger node (entry point) — builder nodes name their kind in
+      // `data.nodeType`, API-created ones in `type` (see nodeKind).
+      const triggerNode = nodes.find(n => nodeKind(n) === 'trigger');
       if (!triggerNode) {
         await updateExecution(tx, execution.id, 'failed', null, 'No trigger node found');
         return;
@@ -168,10 +165,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
       // Execute starting from trigger
       await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures, dryRun);
 
-      // A run whose actions were all rejected by the provider, or that threw on
-      // every node, used to be written as 'completed' — indistinguishable from a
-      // run that did everything. 'failed' is already allowed by
-      // chk_workflow_executions_status, so no migration is needed to report it.
+      // Any failed action => 'failed' run (chk allows it; no migration needed).
       if (actionFailures.length > 0) {
         await updateExecution(
           tx,
@@ -210,49 +204,56 @@ async function executeNode(
   actionFailures: string[],
   dryRun = false
 ): Promise<void> {
-  // Cycle detection: skip nodes already visited in this execution path.
-  // NOTE: The visited Set serves as both cycle prevention AND deduplication.
-  // In DAG workflows with fan-in (multiple branches converging on the same node),
-  // a shared node will only execute once per workflow run -- whichever branch
-  // reaches it first. This is intentional: each workflow execution produces
-  // exactly one invocation per node, avoiding duplicate side-effects (e.g.,
-  // sending the same email twice). If per-path execution is needed in the future,
-  // use a recursion-stack approach instead of a global visited set.
+  // Cycle prevention + dedupe: visited nodes never re-run in one execution
+  // (fan-in convergence fires once — no duplicate side-effects like double sends).
   if (visited.has(nodeId)) return;
   visited.add(nodeId);
 
   const node = nodes.find(n => n.id === nodeId);
   if (!node) return;
 
+  const kind = nodeKind(node);
+  const data = nodeData(node);
+
   // Log execution
   await dbOrTx.insert(workflowExecutionLogs).values({
     workflowExecutionId: executionId,
     tenantId,
-    message: `Executing node: ${node.type} (${node.id})`,
+    message: `Executing node: ${kind} (${node.id})`,
     level: 'info',
-    stepName: node.type,
+    stepName: kind,
   });
 
+  // The outcome a condition node selected, when its edges carry handles.
+  let branchHandle: 'true' | 'false' | null = null;
+
   // Handle different node types
-  switch (node.type) {
+  switch (kind) {
     case 'trigger':
       // Trigger node is a no-op, just pass through
       break;
 
     case 'condition': {
-      const { field, operator, value } = node.data as { field?: string; operator?: string; value?: unknown };
+      const { field, operator, value } = data as { field?: string; operator?: string; value?: unknown };
       if (!field) break;
       const fieldValue = getNestedValue(ctx, field);
       const conditionMet = evaluateCondition(fieldValue, operator || 'equals', value);
-      if (!conditionMet) {
-        // Don't proceed to children — condition not met
+      // #4756: a condition whose edges carry true/false handles is an if/else,
+      // so both outcomes continue (down their own edge). A condition with no
+      // labelled edge is the old single-output shape: true proceeds, false stops.
+      const hasLabelledOutputs = (children.get(nodeId) || []).some(
+        (e) => e.handle === 'true' || e.handle === 'false',
+      );
+      if (hasLabelledOutputs) {
+        branchHandle = conditionMet ? 'true' : 'false';
+      } else if (!conditionMet) {
         return;
       }
       break;
     }
 
     case 'wait': {
-      const { duration, unit } = node.data as { duration?: number; unit?: string };
+      const { duration, unit } = data as { duration?: number; unit?: string };
       const { effectiveDelayMs, capped } = waitDelayMs(duration, unit);
       if (effectiveDelayMs > 0) {
         await dbOrTx.insert(workflowExecutionLogs).values({
@@ -271,9 +272,9 @@ async function executeNode(
 
     default: {
       // Action nodes: action_send_email, action_create_task, etc.
-      if (node.type.startsWith('action_')) {
-        const actionType = node.type.replace('action_', '');
-        await executeActionNode(dbOrTx, actionType, node.data, executionId, tenantId, userId, ctx, actionFailures, dryRun);
+      if (kind.startsWith('action_')) {
+        const actionType = kind.replace('action_', '');
+        await executeActionNode(dbOrTx, actionType, data, executionId, tenantId, userId, ctx, actionFailures, dryRun);
       }
       break;
     }
@@ -282,6 +283,9 @@ async function executeNode(
   // Proceed to children
   const childEdges = children.get(nodeId) || [];
   for (const edge of childEdges) {
+    // On a branching condition, an edge labelled for the other outcome is not
+    // taken. Unlabelled edges stay the default path of existing graphs.
+    if (branchHandle && edge.handle && edge.handle !== branchHandle) continue;
     await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures, dryRun);
   }
 }
@@ -316,16 +320,27 @@ async function executeActionNode(
       case 'send_email': {
         const to = (data.to as string) || (ctx.email as string);
         if (!to) throw new Error('No email recipient');
-        // #3131: a provider 4xx/5xx resolves `{ success: false, error }` instead
-        // of throwing (#2422/#3045), so this has to be read or the action log
-        // claims a delivery that never happened. This catch is below: the action
-        // fails and the walk continues, like the no-recipient case above.
+        // #3131: provider rejection resolves {success:false} — must be read + thrown.
         const sent = await sendEmail({
           to,
           subject: interpolate((data.subject as string) || 'Message from NuCRM', ctx),
           html: interpolateHtml((data.body as string) || '', ctx),
         });
         if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
+        break;
+      }
+
+      case 'send_sms': {
+        const to = (data.to as string) || (ctx.phone as string);
+        if (!to) throw new Error('No phone number available for SMS');
+        await runSmsChannelAction({ tenantId, contactId: ctx.contact_id as string | undefined, to, body: interpolate((data.body as string) || '', ctx) });
+        break;
+      }
+
+      case 'send_whatsapp': {
+        const to = (data.to as string) || (ctx.phone as string);
+        if (!to) throw new Error('No phone number available for WhatsApp');
+        await runWhatsAppChannelAction({ tenantId, to, templateName: data.template_name as string | undefined, language: data.language as string | undefined, components: data.template_components as ConfigValue[] | undefined });
         break;
       }
 
@@ -478,20 +493,4 @@ async function executeActionNode(
   }
 }
 
-async function updateExecution(
-  dbOrTx: NodePgDatabase | typeof db,
-  executionId: string,
-  status: string,
-  outputData: Record<string, unknown> | null,
-  errorMessage?: string
-): Promise<void> {
-  await dbOrTx
-    .update(workflowExecutions)
-    .set({
-      status,
-      outputData: outputData || undefined,
-      errorMessage: errorMessage || null,
-      completedAt: new Date(),
-    })
-    .where(eq(workflowExecutions.id, executionId));
-}
+

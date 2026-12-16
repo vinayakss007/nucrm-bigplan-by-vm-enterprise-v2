@@ -84,6 +84,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       trigger_type,
       trigger_config = {},
       nodes = [],
+      // #4749: the schema has always accepted `edges`, but this route dropped
+      // them, so a workflow created over the API could only ever run its
+      // trigger. Persist the canvas wiring in the same insert as `nodes`.
+      edges = [],
     } = v;
     const actions: {
       action_type?: string;
@@ -108,6 +112,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         triggerType: trigger_type,
         triggerConfig: trigger_config,
         nodes: nodes,
+        edges: edges,
         createdBy: ctx.userId,
       })      .returning();
 
