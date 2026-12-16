@@ -11,12 +11,13 @@ import { tenants, plans, usageSnapshots } from '@/drizzle/schema';
 import { eq, sql, desc, inArray } from 'drizzle-orm';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     // Trigger usage snapshot
     await db.execute(sql`SELECT public.snapshot_tenant_usage()`).catch((err) => logError({ error: err, context: 'superadmin/usage db.execute' }));

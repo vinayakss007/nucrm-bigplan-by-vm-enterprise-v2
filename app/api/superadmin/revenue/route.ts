@@ -11,12 +11,13 @@ import { tenants, plans, billingEvents } from '@/drizzle/schema';
 import { eq, sql, desc } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const [mrrRes, events] = await Promise.all([
       db
