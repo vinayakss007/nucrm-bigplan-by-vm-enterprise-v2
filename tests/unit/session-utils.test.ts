@@ -98,6 +98,16 @@ describe('createToken + verifyToken', () => {
     expect(result?.userId).toBe('user-456');
   });
 
+  it('mints distinct tokens for the same user in the same second (#4811)', async () => {
+    // iat has second granularity, so without a random jti these two were
+    // byte-identical and the second sessions insert hit the unique index.
+    const a = await createToken('user-789');
+    const b = await createToken('user-789');
+    expect(a).not.toBe(b);
+    expect((await verifyToken(a))?.userId).toBe('user-789');
+    expect((await verifyToken(b))?.userId).toBe('user-789');
+  });
+
   it('returns null for invalid token', async () => {
     const result = await verifyToken('not.a.valid.token');
     expect(result).toBeNull();

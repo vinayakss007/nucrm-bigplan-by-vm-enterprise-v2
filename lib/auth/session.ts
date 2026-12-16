@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { cache } from 'react';
+import { randomUUID } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
@@ -62,8 +63,13 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 // ── JWT tokens ────────────────────────────────────────────────
 export async function createToken(userId: string, expiresInDays?: number): Promise<string> {
   const expiry = expiresInDays ?? SESSION_EXPIRES_DAYS;
+  // #4811: `sub` + second-granular `iat` made two tokens for the same user
+  // within one second byte-identical, so the second sessions insert died on
+  // sessions_token_hash_unique (impersonation mints two tokens at once). A
+  // random jti makes every token unique; verification ignores the claim.
   return new SignJWT({ sub: userId })
     .setProtectedHeader({ alg: 'HS256' })
+    .setJti(randomUUID())
     .setExpirationTime(`${expiry}d`)
     .setIssuedAt()
     .sign(getJwtSecret());
