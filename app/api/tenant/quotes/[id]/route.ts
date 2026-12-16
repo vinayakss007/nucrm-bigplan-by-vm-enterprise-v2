@@ -9,8 +9,8 @@ import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { documentTotal, money } from '@/lib/money';
 import { db } from '@/drizzle/db';
-import { quotes } from '@/drizzle/schema';
-import { eq, and, sql, inArray } from 'drizzle-orm';
+import { quotes, quoteLineItems } from '@/drizzle/schema';
+import { eq, and, asc, sql, inArray, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { withConcurrencyGuard } from '@/lib/concurrency';
 import { allowedFromStatus, canTransition, type OfferStatus } from '@/lib/offers';
@@ -45,7 +45,16 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    return NextResponse.json({ data: row });
+    // The offer console and the quote→order prefill both read the document's
+    // lines from this response; `data` keeps its existing shape for the quote
+    // detail page, and `line_items` is additive.
+    const lineItems = await db
+      .select()
+      .from(quoteLineItems)
+      .where(and(eq(quoteLineItems.quoteId, quoteId), isNull(quoteLineItems.deletedAt)))
+      .orderBy(asc(quoteLineItems.sortOrder));
+
+    return NextResponse.json({ data: row, line_items: lineItems });
  
  
   } catch (err) {

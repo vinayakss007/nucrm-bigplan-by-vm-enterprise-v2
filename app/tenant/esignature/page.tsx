@@ -56,8 +56,20 @@ export default function EsignaturePage() {
     provider: 'internal' as string,
     signers: [{ name: '', email: '' }] as Signer[],
   });
+  // The signing request is only useful if its signer links reach the signer, and
+  // the internal provider sends no email: the create route returns the links and
+  // this page used to throw the response away, so nobody could ever deliver one.
+  const [createdLinks, setCreatedLinks] = useState<Array<{ name: string; email: string; url: string }>>([]);
 
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
+
+  // The document id is a uuid FK into documents; a free-text box could only
+  // produce a 400/500 from the database. Offer the tenant's actual documents.
+  const { data: docsData } = useApiQuery<{ data?: { documents?: Array<{ id: string; name: string }> } }>(
+    ['tenant', 'documents', 'for-esignature'],
+    '/api/tenant/documents?limit=200',
+  );
+  const documents = docsData?.data?.documents ?? [];
 
   // #1328: list via TanStack Query (was raw fetch + useEffect). status filter is
   // part of the key so each view refetches and caches independently.
@@ -82,7 +94,7 @@ export default function EsignaturePage() {
   const createRequest = useMutation({
     mutationFn: async () => {
       // #3408: canonical client throws on a refused create with the server's message.
-      await fetchJsonOrThrow('/api/tenant/esignature', {
+      return fetchJsonOrThrow<{ signerLinks?: Array<{ name: string; email: string; url: string }> }>('/api/tenant/esignature', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -92,9 +104,10 @@ export default function EsignaturePage() {
         }),
       });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       toast.success('Signing request created');
       setShowCreate(false);
+      if (res.signerLinks?.length) setCreatedLinks(res.signerLinks);
       queryClient.invalidateQueries({ queryKey: ['tenant', 'esignature'] });
     },
     onError: (e: Error) => toast.error(e.message || 'Failed to create signing request'),
@@ -142,6 +155,24 @@ export default function EsignaturePage() {
           <Plus className="w-4 h-4" />New Request
         </button>
       </div>
+
+      {/* The links are the only delivery mechanism for the internal provider. */}
+      {createdLinks.length > 0 && (
+        <div className="rounded-xl border border-violet-300 dark:border-violet-800/50 bg-violet-50/50 dark:bg-violet-950/20 p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold">Signing links</p>
+            <button onClick={() => setCreatedLinks([])} className="text-xs text-muted-foreground hover:text-foreground">Dismiss</button>
+          </div>
+          <p className="text-xs text-muted-foreground">Send each link to its signer — the built-in provider does not email them.</p>
+          {createdLinks.map((l) => (
+            <div key={l.url} className="flex items-center gap-2">
+              <span className="text-xs shrink-0">{l.name} · {l.email}</span>
+              <code className="flex-1 min-w-0 truncate text-[11px] px-2 py-1 rounded bg-background border border-border">{l.url}</code>
+              <button onClick={() => void navigator.clipboard.writeText(l.url)} className="text-xs font-medium text-violet-600 hover:underline shrink-0">Copy</button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Status Filters */}
       <div className="flex gap-2 flex-wrap">
@@ -246,8 +277,16 @@ export default function EsignaturePage() {
             </DialogHeader>
             <form onSubmit={submit} className="space-y-4">
               <div>
-                <label htmlFor="esig-document-id" className="block text-xs font-medium text-muted-foreground mb-1">Document ID *</label>
-                <input id="esig-document-id" value={form.documentId} onChange={e => setForm(f => ({ ...f, documentId: e.target.value }))} required className={inp} placeholder="Enter document ID" />
+                <label htmlFor="esig-document-id" className="block text-xs font-medium text-muted-foreground mb-1">Document *</label>
+                <select id="esig-document-id" value={form.documentId} onChange={e => setForm(f => ({ ...f, documentId: e.target.value }))} required className={inp}>
+                  <option value="">Select a document...</option>
+                  {documents.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+                {documents.length === 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    No documents yet — <a href="/tenant/documents" className="text-violet-600 hover:underline">upload one first</a>.
+                  </p>
+                )}
               </div>
 
               <div>
