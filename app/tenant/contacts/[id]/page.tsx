@@ -147,6 +147,8 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
       duration: callLogs.duration,
       notes: callLogs.notes,
       phoneNumber: callLogs.phoneNumber,
+      recordedUrl: callLogs.recordedUrl,
+      metadata: callLogs.metadata,
       createdAt: callLogs.createdAt,
       userName: usersTable.fullName,
     })

@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { PhoneCall, PhoneIncoming, Clock, User, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { CallTranscriptPanel } from './call-transcript';
 
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -23,6 +24,8 @@ interface CallLog {
   duration: number | null;
   notes: string | null;
   phoneNumber: string | null;
+  recordedUrl?: string | null;
+  metadata?: unknown;
   createdAt: string | Date;
   userName: string | null;
 }
@@ -148,23 +151,26 @@ export function CallLogList({ calls }: { calls: CallLog[] }) {
   return (
     <div className="space-y-1">
       {calls.map(call => (
-        <div key={call.id} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent/30 transition-colors">
-          <div className={cn('w-7 h-7 rounded-full flex items-center justify-center shrink-0',
-            call.direction === 'inbound' ? 'bg-green-100 dark:bg-green-900/30 text-green-600' : 'bg-violet-100 dark:bg-violet-900/30 text-violet-600')}>
-            {call.direction === 'inbound' ? <PhoneIncoming className="w-3.5 h-3.5" /> : <PhoneCall className="w-3.5 h-3.5" />}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium capitalize">{call.direction}</span>
-              {(call.duration ?? 0) > 0 && <span className="text-[10px] text-muted-foreground">{formatDuration(call.duration ?? 0)}</span>}
-              {call.userName && (
-                <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                  <User className="w-2.5 h-2.5" />{call.userName}
-                </span>
-              )}
+        <div key={call.id} className="px-3 py-2 rounded-lg hover:bg-accent/30 transition-colors">
+          <div className="flex items-center gap-2.5">
+            <div className={cn('w-7 h-7 rounded-full flex items-center justify-center shrink-0',
+              call.direction === 'inbound' ? 'bg-green-100 dark:bg-green-900/30 text-green-600' : 'bg-violet-100 dark:bg-violet-900/30 text-violet-600')}>
+              {call.direction === 'inbound' ? <PhoneIncoming className="w-3.5 h-3.5" /> : <PhoneCall className="w-3.5 h-3.5" />}
             </div>
-            {call.notes && <p className="text-xs text-muted-foreground truncate mt-0.5">{call.notes}</p>}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium capitalize">{call.direction}</span>
+                {(call.duration ?? 0) > 0 && <span className="text-[10px] text-muted-foreground">{formatDuration(call.duration ?? 0)}</span>}
+                {call.userName && (
+                  <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                    <User className="w-2.5 h-2.5" />{call.userName}
+                  </span>
+                )}
+              </div>
+              {call.notes && <p className="text-xs text-muted-foreground truncate mt-0.5">{call.notes}</p>}
+            </div>
           </div>
+          <CallTranscriptPanel className="mt-1 ml-9" callId={call.id} recordedUrl={call.recordedUrl} metadata={call.metadata} />
         </div>
       ))}
     </div>

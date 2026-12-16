@@ -613,6 +613,11 @@
         "lib/backups/script-backup-record.ts"
       ]
     },
+    "lib/calls": {
+      "reason": "Call transcription pipeline (#4765). It is only called from the withApiRoute-pinned /api/tenant/calls/[id]/transcribe handler, which sets the tenant GUC before any query; every statement filters tenant_id, plus the caller's own user_id when they lack contacts.view_all. It takes the raw client like the lib/ai gateway helpers instead of holding a transaction open across the 30 s provider call.",
+      "filedAs": "#3405",
+      "files": ["lib/calls/transcription-pipeline.ts"]
+    },
     "lib/compliance": {
       "reason": "Retention/GDPR/SOC2 reporters read across tenants for one organization, binding the super-admin or tenant arm their caller established.",
       "filedAs": "#3405",
