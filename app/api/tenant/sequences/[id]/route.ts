@@ -137,7 +137,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     // write path may lean on (#3194). Verify the parent first; the delete/insert
     // pair below must never run against an unverified id.
     const [existing] = await db
-      .select({ id: sequences.id })
+      .select({ id: sequences.id, metadata: sequences.metadata })
       .from(sequences)
       .where(and(
         eq(sequences.id, sequenceId),
@@ -162,6 +162,12 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       if (name !== undefined) updateData.name = name;
       if (description !== undefined) updateData.description = description;
       if (status !== undefined) updateData.status = status;
+      if (v.send_window !== undefined) {
+        updateData.metadata = {
+          ...((existing.metadata as Record<string, unknown> | null) ?? {}),
+          send_window: v.send_window,
+        };
+      }
       updateData.updatedAt = new Date();
       updateData.updatedBy = ctx.userId;
 

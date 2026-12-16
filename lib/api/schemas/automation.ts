@@ -79,6 +79,12 @@ export const createSequenceSchema = z.object({
   name: requiredString.max(200),
   description: z.string().trim().max(1000).nullable().optional(),
   status: z.enum(['draft', 'active', 'paused', 'completed']).optional().default('draft'),
+  // #4759: UTC delivery window stored on sequences.metadata.send_window.
+  send_window: z.object({
+    start_hour: z.coerce.number().int().min(0).max(23),
+    end_hour: z.coerce.number().int().min(0).max(23),
+    days: z.array(z.coerce.number().int().min(0).max(6)).min(1).optional(),
+  }).nullable().optional(),
   steps: z.array(z.object({
     // Must match chk_sequence_steps_step_type, which allows 'delay' (not 'wait').
     type: z.enum(['email', 'task', 'delay', 'whatsapp']),

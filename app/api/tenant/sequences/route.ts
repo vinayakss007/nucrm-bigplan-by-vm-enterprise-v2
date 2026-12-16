@@ -107,6 +107,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           name: name.trim(),
           description: description || null,
           status,
+          metadata: v.send_window !== undefined ? { send_window: v.send_window } : undefined,
           createdBy: ctx.userId,
         })
         .returning();

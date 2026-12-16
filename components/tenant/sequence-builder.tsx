@@ -15,6 +15,8 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEn
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import toast from 'react-hot-toast'
+import { SequenceSendWindow } from './sequence-send-window'
+import type { SendWindow } from '@/lib/cron/send-window'
 
 /**
  * The step the builder holds while editing. It is a UI model, not the wire shape:
@@ -90,6 +92,7 @@ export interface Sequence {
   description: string
   status: 'draft' | 'active' | 'paused' | 'archived'
   total_steps: number
+  send_window?: SendWindow | null
   total_duration_days: number
   steps?: SequenceStep[]
 }
@@ -113,6 +116,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
   const [steps, setSteps] = useState<SequenceStep[]>(sequence?.steps || [])
   const [saving, setSaving] = useState(false)
   const [expandedStep, setExpandedStep] = useState<number | null>(null)
+  const [sendWindow, setSendWindow] = useState<SendWindow | null>(sequence?.send_window ?? null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -176,6 +180,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
         total_duration_days: Math.ceil(
           steps.reduce((sum, step) => sum + stepDelayMinutes(step) / 1440, 0)
         ),
+        send_window: sendWindow,
       })
       toast.success('Sequence saved!')
     } catch (error: unknown) {
@@ -237,6 +242,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
             placeholder="Describe the purpose of this sequence"
           />
         </div>
+        <SequenceSendWindow value={sendWindow} onChange={setSendWindow} />
         {steps.length > 0 && (
           <div className="flex items-center gap-4 text-sm">
             <div className="flex items-center gap-1.5">

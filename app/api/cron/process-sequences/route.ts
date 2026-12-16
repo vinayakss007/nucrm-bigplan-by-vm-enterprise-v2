@@ -31,6 +31,7 @@ import { logger } from '@/lib/logger';
 import { apiFail } from '@/lib/api/api-envelope';
 import { buildSequenceWhatsAppPayload, claimStepLog, confirmStepSend } from '@/lib/cron/sequence-send';
 import { sendWhatsAppTextViaIntegration } from '@/lib/automation/send-channels';
+import { isWithinSendWindow, nextSendWindowStart, readSendWindow } from '@/lib/cron/send-window';
 
 const SEQUENCE_LOCK_KEY = 'cron:process-sequences';
 const SEQUENCE_LOCK_TTL = 120; // 2 minutes
@@ -94,6 +95,7 @@ async function cronRouteHandler(req: NextRequest) {
             nextStepAt: r.next_step_at as Date,
             status: r.status as string,
             contact: cMap.get(r.contact_id as string) ?? null,
+            sendWindow: readSendWindow(r.sequence_metadata),
           });
         }
 
@@ -116,7 +118,21 @@ async function cronRouteHandler(req: NextRequest) {
           sMap.set(`${step.sequenceId}:${step.stepNumber}`, step);
         }
 
-        return { dueEnrollments: enrollments, stepMap: sMap };
+        // #4759: a step due outside the sequence's send window is deferred to
+        // the next opening instead of being sent (or failed) at 3 AM.
+        const now = new Date();
+        const runnable: DueEnrollment[] = [];
+        for (const enrollment of enrollments) {
+          if (!enrollment.sendWindow || isWithinSendWindow(now, enrollment.sendWindow)) {
+            runnable.push(enrollment);
+            continue;
+          }
+          await tx.update(sequenceEnrollments)
+            .set({ nextStepAt: nextSendWindowStart(now, enrollment.sendWindow), updatedAt: now })
+            .where(and(eq(sequenceEnrollments.id, enrollment.id), eq(sequenceEnrollments.tenantId, tenantId)));
+        }
+
+        return { dueEnrollments: runnable, stepMap: sMap };
       });
 
       if (dueEnrollments.length === 0) return;

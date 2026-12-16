@@ -19,6 +19,7 @@ import { sanitizeHTMLServer } from '@/lib/sanitize';
 import { sequenceEnrollments, sequenceSteps, sequenceStepLogs } from '@/drizzle/schema';
 import { eq, and, inArray, sql } from 'drizzle-orm';
 import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
+import type { SendWindow } from './send-window';
 
 export type DueEnrollment = {
   id: string;
@@ -29,6 +30,8 @@ export type DueEnrollment = {
   nextStepAt: Date;
   status: string;
   contact: { email: string | null; phone: string | null; doNotContact: boolean } | null;
+  /** Optional delivery window from `sequences.metadata.send_window` (#4759). */
+  sendWindow: SendWindow | null;
 };
 
 /**
@@ -178,7 +181,7 @@ export type PendingWhatsAppSend = {
  */
 export function dueEnrollmentsSql(tenantId: string, limit = 100) {
   return sql`
-    SELECT e.id, e.tenant_id, e.sequence_id, e.contact_id, e.current_step, e.next_step_at, e.status
+    SELECT e.id, e.tenant_id, e.sequence_id, e.contact_id, e.current_step, e.next_step_at, e.status, s.metadata AS sequence_metadata
     FROM sequence_enrollments e
     JOIN sequences s
       ON s.id = e.sequence_id
