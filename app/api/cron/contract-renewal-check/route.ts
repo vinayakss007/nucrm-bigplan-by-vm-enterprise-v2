@@ -21,12 +21,13 @@ import { createNotification } from '@/lib/notifications';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const REMINDER_DAYS = [30, 14, 7, 3];
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'contract-renewal-check' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1422): skip when another scheduler

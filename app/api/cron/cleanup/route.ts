@@ -19,6 +19,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { reconcileStaleImpersonations } from '@/lib/auth/impersonation-reconcile';
 import { withSecurityContext } from '@/lib/db/rls';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * POST /api/cron/cleanup — weekly (schedule: '0 4 * * 0').
@@ -85,7 +86,7 @@ const cronRouteHandler = withApiRoute(async (request: NextRequest) => {
   if (!secretOk) {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse || !ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
     }
   }
 

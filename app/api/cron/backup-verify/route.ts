@@ -20,6 +20,7 @@ import { createReadStream, existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { alertSuperAdmin } from '@/lib/email/service';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * POST /api/cron/backup-verify
@@ -171,7 +172,7 @@ async function resolveVerifyAlerts(): Promise<void> {
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'backup-verify' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1255): the verify restore is expensive (spins up
@@ -186,7 +187,7 @@ async function cronRouteHandler(request: NextRequest) {
   // that setting — see PP-014/PP-015 in docs/infra/PREPROD-ISSUE-REGISTER.md.
   const databaseUrl = process.env.BACKUP_DATABASE_URL || process.env.DATABASE_URL;
   if (!databaseUrl) {
-    return NextResponse.json({ error: 'DATABASE_URL not configured' }, { status: 500 });
+    return NextResponse.json(apiFail('DATABASE_URL_NOT_CONFIGURED', 'DATABASE_URL not configured'), { status: 500 });
   }
 
   const failures: string[] = [];

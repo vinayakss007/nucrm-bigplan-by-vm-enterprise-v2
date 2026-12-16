@@ -20,6 +20,7 @@ import { isS3Configured, describeS3ConfigGap } from '@/lib/storage/s3-config';
 import { classifyBackupError, backupFailure, BACKUP_ERROR_CODES, type ClassifiedBackupError } from '@/lib/backups/backup-error';
 import { resolveBackupDir } from '@/lib/backups/paths';
 import { logger } from '@/lib/logger';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * The failure path of this job, in one place.
@@ -87,7 +88,7 @@ async function reportBackupFailure(
 // Called daily by cron — runs pg_dump, uploads to S3/R2 or keeps local
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'backup' })) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   // Distributed dedup guard (#1255): never run two backups concurrently.

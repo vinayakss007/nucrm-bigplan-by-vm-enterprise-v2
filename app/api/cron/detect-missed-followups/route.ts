@@ -13,10 +13,11 @@ import { followUps, tenants } from '@/drizzle/schema';
 import { eq, and, lte, isNull, sql } from 'drizzle-orm';
 import { createNotification } from '@/lib/notifications';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { apiFail } from '@/lib/api/api-envelope';
 
 async function cronRouteHandler(req: NextRequest) {
   if (!await verifyCronSecret(req, { job: 'detect-missed-followups' }))
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
 
   // Distributed dedup guard (#1422): skip when another scheduler
   // instance already fired this job within its interval.
