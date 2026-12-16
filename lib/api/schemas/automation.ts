@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { uuidIdSchema } from '@/lib/validation/uuid';
+import { getFieldIdentity } from '@/lib/forms/field-shape';
 import { requiredString, uuid, urlField } from './common';
 
 // ── Automation schemas ──
@@ -111,21 +112,44 @@ export const createEmailTemplateSchema = z.object({
 export const updateEmailTemplateSchema = createEmailTemplateSchema.partial();
 
 // ── Form schemas ──
+/**
+ * #4832: a form field is stored in one of two shapes — legacy/builder rows carry
+ * `key`, API-created rows carry `id` — and every reader already normalizes them
+ * through getFieldIdentity (#2287). This boundary only accepted `id`, so the Forms
+ * page's own "New Form" dialog (which posts key-shaped fields) answered
+ * `400 Validation failed` on every create. Accept whichever identity is sent, and
+ * fill a missing `id` from it so stored rows keep the API shape.
+ */
+const formFieldId = z.string().regex(
+  /^[a-z0-9_-]{1,64}$/i,
+  'Field IDs must be 1-64 characters of letters, digits, "-" or "_"',
+);
+
+const formFieldSchema = z.object({
+  // #3296: the embed widget puts the identity into `id="…"`/`for="…"` on a page that is not ours.
+  // Escaping it there is necessary, and not sufficient on its own — legacy `key`-shaped rows were
+  // written before any schema existed and still stream out of the public form endpoint verbatim,
+  // so an identity that cannot carry markup is checked at the boundary as well. `key` gets the
+  // same rule because the widget resolves `key` before `id`.
+  id: formFieldId.optional(),
+  key: formFieldId.optional(),
+  name: formFieldId.optional(),
+  label: z.string(),
+  type: z.string(),
+  required: z.boolean().optional().default(false),
+  options: z.array(z.string()).optional(),
+})
+  .transform((field) => ({ ...field, id: field.id ?? field.key ?? field.name }))
+  .refine((field) => field.id !== undefined, { message: 'Each field needs an id, key or name' });
+
 export const createFormSchema = z.object({
   name: requiredString.max(200),
   description: z.string().trim().max(1000).nullable().optional(),
-  fields: z.array(z.object({
-    // #3296: the embed widget puts this into `id="…"`/`for="…"` on a page that is not ours. Escaping
-    // it there is necessary, and not sufficient on its own — legacy `key`-shaped rows were written
-    // before any schema existed and still stream out of the public form endpoint verbatim, so an
-    // id that cannot carry markup is checked at the boundary as well.
-    id: z.string().regex(/^[a-z0-9_-]{1,64}$/i, 'Field IDs must be 1-64 characters of letters, digits, "-" or "_"'),
-    label: z.string(),
-    type: z.string(),
-    required: z.boolean().optional().default(false),
-    options: z.array(z.string()).optional(),
-  })).min(1, 'At least one field required').refine(
-    (fields) => new Set(fields.map(f => f.id)).size === fields.length,
+  fields: z.array(formFieldSchema).min(1, 'At least one field required').refine(
+    // Which identity a field is addressed by is getFieldIdentity's rule (key wins),
+    // so two fields that would collide in a submission are duplicates even when one
+    // names itself with `id` and the other with `key`.
+    (fields) => new Set(fields.map((f) => getFieldIdentity(f))).size === fields.length,
     { message: 'Duplicate field IDs are not allowed' }
   ),
   is_active: z.boolean().optional().default(true),
