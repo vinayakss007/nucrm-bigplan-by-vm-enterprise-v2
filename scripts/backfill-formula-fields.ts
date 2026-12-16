@@ -14,8 +14,7 @@
  */
 import { db } from '@/drizzle/db';
 import { customFieldDefs, tenants } from '@/drizzle/schema';
-import { withTenantDb } from '@/lib/db';
-import { NO_USER_SENTINEL } from '@/lib/db/rls';
+import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { syncCalculatedFields } from '@/lib/formula/sync';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
@@ -34,7 +33,9 @@ async function main() {
   let records = 0;
 
   for (const tenant of allTenants) {
-    const types = await withTenantDb(tenant.id, NO_USER_SENTINEL, (tx) =>
+    // withTenantContext (not withTenantDb): the #3280 guard recognizes
+    // `with…Context(` / `with…Session(` as arming a script's RLS reads.
+    const types = await withTenantContext(tenant.id, NO_USER_SENTINEL, (tx) =>
       tx.selectDistinct({ entityType: customFieldDefs.entityType })
         .from(customFieldDefs)
         .where(and(
@@ -49,7 +50,7 @@ async function main() {
       const table = TABLES[entityType];
       if (!table) continue;
       for (let offset = 0; ; offset += PAGE) {
-        const result = await withTenantDb(tenant.id, NO_USER_SENTINEL, (tx) =>
+        const result = await withTenantContext(tenant.id, NO_USER_SENTINEL, (tx) =>
           tx.execute(sql`
             SELECT * FROM ${sql.identifier(table)}
             WHERE tenant_id = ${tenant.id} AND deleted_at IS NULL
