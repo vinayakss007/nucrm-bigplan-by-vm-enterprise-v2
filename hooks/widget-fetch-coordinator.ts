@@ -50,6 +50,32 @@ async function fetchDirect(item: Waiter): Promise<void> {
   }
 }
 
+/**
+ * #4594/#4593: bound the direct fallback fan-out.
+ *
+ * When the batch request fails, every widget used to fall back at once, so one
+ * 503 on the batch turned into a ~13-request stampede of individual fetches,
+ * each pinning a pooled DB connection for its whole lifetime. That amplified
+ * exactly the pool pressure that made the batch fail in the first place. A
+ * small worker pool keeps the fallback from ever holding more than
+ * DIRECT_CONCURRENCY connections per client while still loading every widget.
+ */
+const DIRECT_CONCURRENCY = 4;
+
+async function fetchDirectBounded(items: Waiter[]): Promise<void> {
+  const queue = [...items];
+  const workers = Array.from(
+    { length: Math.min(DIRECT_CONCURRENCY, queue.length) },
+    async () => {
+      for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
+        // fetchDirect settles every waiter (resolve or reject); it never throws.
+        await fetchDirect(item);
+      }
+    },
+  );
+  await Promise.all(workers);
+}
+
 async function flush(): Promise<void> {
   flushTimer = null;
   const batch = pending;
@@ -57,9 +83,8 @@ async function flush(): Promise<void> {
   if (batch.length === 0) return;
 
   const batchable = batch.filter(b => b.path.startsWith(BATCH_PREFIX));
-  for (const item of batch.filter(b => !b.path.startsWith(BATCH_PREFIX))) {
-    void fetchDirect(item);
-  }
+  const immediate = batch.filter(b => !b.path.startsWith(BATCH_PREFIX));
+  if (immediate.length > 0) void fetchDirectBounded(immediate);
   if (batchable.length === 0) return;
 
   const uniquePaths = [...new Set(batchable.map(b => b.path))];
@@ -84,9 +109,9 @@ async function flush(): Promise<void> {
         unresolved.push(item);
       }
     }
-    for (const item of unresolved) void fetchDirect(item);
+    if (unresolved.length > 0) void fetchDirectBounded(unresolved);
   } catch {
-    for (const item of batchable) void fetchDirect(item);
+    void fetchDirectBounded(batchable);
   }
 }
 

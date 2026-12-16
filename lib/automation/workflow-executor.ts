@@ -30,6 +30,8 @@ import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { safeFetch } from '@/lib/security/ssrf';
 import { runSmsChannelAction, runWhatsAppChannelAction } from './send-channels';
+import { nodeData, nodeKind } from './workflow-node-shape';
+import { updateExecution } from './workflow-execution-status';
 import type { ConfigValue } from './types';
 
 interface WorkflowNode {
@@ -149,8 +151,9 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
 
     // Wrap node execution + status update in a transaction for atomicity
     await db.transaction(async (tx) => {
-      // Find trigger node (entry point)
-      const triggerNode = nodes.find(n => n.type === 'trigger');
+      // Find trigger node (entry point) — builder nodes name their kind in
+      // `data.nodeType`, API-created ones in `type` (see nodeKind).
+      const triggerNode = nodes.find(n => nodeKind(n) === 'trigger');
       if (!triggerNode) {
         await updateExecution(tx, execution.id, 'failed', null, 'No trigger node found');
         return;
@@ -205,35 +208,48 @@ async function executeNode(
   const node = nodes.find(n => n.id === nodeId);
   if (!node) return;
 
+  const kind = nodeKind(node);
+  const data = nodeData(node);
+
   // Log execution
   await dbOrTx.insert(workflowExecutionLogs).values({
     workflowExecutionId: executionId,
     tenantId,
-    message: `Executing node: ${node.type} (${node.id})`,
+    message: `Executing node: ${kind} (${node.id})`,
     level: 'info',
-    stepName: node.type,
+    stepName: kind,
   });
 
+  // The outcome a condition node selected, when its edges carry handles.
+  let branchHandle: 'true' | 'false' | null = null;
+
   // Handle different node types
-  switch (node.type) {
+  switch (kind) {
     case 'trigger':
       // Trigger node is a no-op, just pass through
       break;
 
     case 'condition': {
-      const { field, operator, value } = node.data as { field?: string; operator?: string; value?: unknown };
+      const { field, operator, value } = data as { field?: string; operator?: string; value?: unknown };
       if (!field) break;
       const fieldValue = getNestedValue(ctx, field);
       const conditionMet = evaluateCondition(fieldValue, operator || 'equals', value);
-      if (!conditionMet) {
-        // Don't proceed to children — condition not met
+      // #4756: a condition whose edges carry true/false handles is an if/else,
+      // so both outcomes continue (down their own edge). A condition with no
+      // labelled edge is the old single-output shape: true proceeds, false stops.
+      const hasLabelledOutputs = (children.get(nodeId) || []).some(
+        (e) => e.handle === 'true' || e.handle === 'false',
+      );
+      if (hasLabelledOutputs) {
+        branchHandle = conditionMet ? 'true' : 'false';
+      } else if (!conditionMet) {
         return;
       }
       break;
     }
 
     case 'wait': {
-      const { duration, unit } = node.data as { duration?: number; unit?: string };
+      const { duration, unit } = data as { duration?: number; unit?: string };
       // Convert duration to milliseconds based on the unit
       let delayMs = 0;
       if (typeof duration === 'number' && duration > 0) {
@@ -265,9 +281,9 @@ async function executeNode(
 
     default: {
       // Action nodes: action_send_email, action_create_task, etc.
-      if (node.type.startsWith('action_')) {
-        const actionType = node.type.replace('action_', '');
-        await executeActionNode(dbOrTx, actionType, node.data, executionId, tenantId, userId, ctx, actionFailures);
+      if (kind.startsWith('action_')) {
+        const actionType = kind.replace('action_', '');
+        await executeActionNode(dbOrTx, actionType, data, executionId, tenantId, userId, ctx, actionFailures);
       }
       break;
     }
@@ -276,6 +292,9 @@ async function executeNode(
   // Proceed to children
   const childEdges = children.get(nodeId) || [];
   for (const edge of childEdges) {
+    // On a branching condition, an edge labelled for the other outcome is not
+    // taken. Unlabelled edges stay the default path of existing graphs.
+    if (branchHandle && edge.handle && edge.handle !== branchHandle) continue;
     await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures);
   }
 }
@@ -476,20 +495,4 @@ async function executeActionNode(
   }
 }
 
-async function updateExecution(
-  dbOrTx: NodePgDatabase | typeof db,
-  executionId: string,
-  status: string,
-  outputData: Record<string, unknown> | null,
-  errorMessage?: string
-): Promise<void> {
-  await dbOrTx
-    .update(workflowExecutions)
-    .set({
-      status,
-      outputData: outputData || undefined,
-      errorMessage: errorMessage || null,
-      completedAt: new Date(),
-    })
-    .where(eq(workflowExecutions.id, executionId));
-}
+

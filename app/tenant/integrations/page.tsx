@@ -95,7 +95,7 @@ export default function IntegrationsPage() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-bold flex items-center gap-2"><Plug className="w-5 h-5" />Integrations</h1>
+          <h1 className="text-lg font-bold flex items-center gap-2"><Plug className="w-5 h-5" />Plugin Engine</h1>
           <p className="text-sm text-muted-foreground">Connect any service with an API key</p>
         </div>
       </div>

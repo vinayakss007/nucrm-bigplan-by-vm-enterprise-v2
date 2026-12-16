@@ -122,9 +122,9 @@ handler trusts "the app filters by tenant".
    special), HS256 JWT (30d), `nucrm_session` + `nucrm_csrf_token` cookies.
 4. `lib/auth/csrf.ts` — double-submit, constant-time, pre-auth/safe-method/api-key
    exemptions.
-5. `requireAuth()` (`lib/auth/middleware.ts:200`) → `AuthContext`
+5. `requireAuth()` (`lib/auth/middleware.ts:201`) → `AuthContext`
    `{tenantId,userId,roleSlug,permissions,isSuperAdmin}` + central CSRF backstop.
-6. `can(ctx, perm)` / `requirePerm` (`middleware.ts:416-442`) + the `view_all`
+6. `can(ctx, perm)` / `requirePerm` (`middleware.ts:424-450`) + the `view_all`
    **404** ownership gate (03 § 2).
 
 **Checkpoint:** signup creates tenant+admin `{all:true}` and logs in; a second

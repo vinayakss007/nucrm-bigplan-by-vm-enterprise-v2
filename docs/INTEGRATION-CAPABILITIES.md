@@ -275,9 +275,9 @@ Action: POST to /api/webhooks/inbound (create_contact)
 ### Supported
 | Provider | Status |
 |----------|--------|
-| Google Calendar | Via OAuth SSO |
-| Outlook | Via OAuth SSO |
-| CalDAV | Generic support |
+| Google Calendar | ✅ Implemented (`lib/calendar-sync/google.ts`) |
+| Outlook | ✅ Implemented (`lib/calendar-sync/outlook.ts`) |
+| CalDAV | ❌ Not implemented — no CalDAV client exists; use a webhook/API connector against your server |
 
 ### Events Synced
 - Meetings
@@ -342,11 +342,16 @@ Action: POST to /api/webhooks/inbound (create_contact)
 | Custom API | ✅ | ✅ | AI-powered |
 | Zapier | ✅ | ✅ | Via webhooks |
 | Make.com | ✅ | ✅ | Via webhooks |
-| HubSpot | ✅ | ✅ | Via AI connector |
-| Salesforce | ✅ | ✅ | Via AI connector |
+| HubSpot | ✅ | ✅ | Generic AI connector — base-URL preset only, no dedicated two-way sync |
+| Salesforce | ✅ | ✅ | Generic AI connector — base-URL preset only, no dedicated two-way sync |
 | Notion | ✅ | ✅ | Via AI connector |
 | Google | ✅ | ✅ | Via OAuth |
 | Outlook | ✅ | ✅ | Via OAuth |
+
+> "Generic AI connector" means the generic HTTP connector in
+> `lib/integrations/ai-connector.ts` pointed at the provider's base URL. It is not
+> a provider-certified sync: these rows have no dedicated OAuth app, webhook
+> subscription or incremental sync.
 
 ---
 
