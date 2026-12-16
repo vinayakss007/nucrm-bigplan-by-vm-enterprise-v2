@@ -21,6 +21,7 @@ import { materializeFileSecrets } from '@/lib/secrets-file';
 import { errorText } from '@/lib/error-redaction';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 import { JOB_TYPES } from '@/lib/queue/index';
+import type { AnalyticsEvent } from '@/lib/analytics/store';
 
 // #2123: read bind-mounted secret files into process.env before any config is
 // captured below, so the worker can run without secrets in container metadata.
@@ -305,6 +306,17 @@ const automationWorker = new Worker(
       logger.error(`[Automation Worker] Failed:`, { error: errorText(error) });
       throw error;
     }
+  },
+  { connection: createRedisConnection(), concurrency: 5, ...JOB_RETENTION }
+);
+
+// Analytics ingest worker (#4806): the tracking firehose writes here instead
+// of competing with web requests for the app pool.
+const analyticsWorker = new Worker(
+  'analytics-event',
+  async (job) => {
+    const { getAnalyticsStore } = await import('@/lib/analytics/store');
+    await getAnalyticsStore().recordEvent(job.data as AnalyticsEvent);
   },
   { connection: createRedisConnection(), concurrency: 5, ...JOB_RETENTION }
 );
@@ -768,6 +780,7 @@ async function shutdown(signal: 'SIGTERM' | 'SIGINT') {
     notificationWorker.close(),
     bulkEmailWorker.close(),
     automationWorker.close(),
+    analyticsWorker.close(),
     leadWarmingWorker.close(),
     webhookWorker.close(),
     whatsappWebhookWorker.close(),
