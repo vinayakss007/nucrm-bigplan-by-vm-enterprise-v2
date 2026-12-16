@@ -12,6 +12,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { withAuthLookupContext } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
 import { redactEmail } from '@/lib/logger/pii';
+import { apiFail } from '@/lib/api/api-envelope';
 
 interface TelegramMessage {
   message?: {
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
   const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   if (!webhookSecret) {
     void logError({ error: 'TELEGRAM_WEBHOOK_SECRET is not set; rejecting webhook request', context: 'webhooks/telegram/bot misconfig', level: 'warning' });
-    return NextResponse.json({ error: 'telegram secret not configured' }, { status: 403 });
+    return NextResponse.json(apiFail('TELEGRAM_SECRET_NOT_CONFIGURED', 'telegram secret not configured'), { status: 403 });
   }
 
   const providedToken = req.headers.get('x-telegram-bot-api-secret-token') ?? '';
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
   const providedBuf = Buffer.from(providedToken, 'utf8');
 
   if (expectedBuf.length !== providedBuf.length || !timingSafeEqual(expectedBuf, providedBuf)) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
   const body: TelegramMessage = await readJsonBody(req);

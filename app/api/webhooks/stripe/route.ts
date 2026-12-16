@@ -28,6 +28,7 @@ import {
   priceIdFromSubscription,
   type CheckoutSessionLike,
 } from '@/lib/stripe-plan-resolution';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const IDEMPOTENCY_TTL = 3600 * 24; // 24 hours
 
@@ -79,12 +80,12 @@ interface StripeInvoiceLike {
  */
 export async function POST(request: NextRequest) {
   if (!isStripeConfigured()) {
-    return NextResponse.json({ error: 'Stripe not configured' }, { status: 503 });
+    return NextResponse.json(apiFail('STRIPE_NOT_CONFIGURED', 'Stripe not configured'), { status: 503 });
   }
 
   const signature = request.headers.get('stripe-signature');
   if (!signature) {
-    return NextResponse.json({ error: 'Missing stripe-signature header' }, { status: 400 });
+    return NextResponse.json(apiFail('MISSING_STRIPE_SIGNATURE_HEADER', 'Missing stripe-signature header'), { status: 400 });
   }
 
   // #1287: verifyWebhookSignature returns a typed StripeWebhookEvent, so the
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest) {
     if (err instanceof StripeError) {
       return apiError(err, "Bad request", 400);
     }
-    return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
+    return NextResponse.json(apiFail('INVALID_SIGNATURE', 'Invalid signature'), { status: 400 });
   }
 
   const eventType = event.type;
@@ -175,7 +176,7 @@ export async function POST(request: NextRequest) {
     // Then return 500 so Stripe retries — critical for subscription activations.
     await releaseWebhookEvent('stripe', eventId);
     await releaseLock(lockKey, lockValue);
-    return NextResponse.json({ error: 'Processing failed' }, { status: 500 });
+    return NextResponse.json(apiFail('PROCESSING_FAILED', 'Processing failed'), { status: 500 });
   }
 }
 

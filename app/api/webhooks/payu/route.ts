@@ -15,6 +15,7 @@ import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { withQuoteWebhookLookupContext } from '@/lib/db/quote-webhook-context';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { logger } from '@/lib/logger';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * POST /api/webhooks/payu
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
 async function handlePayu(request: NextRequest) {
   try {
     if (!isPayUConfigured()) {
-      return NextResponse.json({ error: 'PayU is not configured' }, { status: 503 });
+      return NextResponse.json(apiFail('PAYU_IS_NOT_CONFIGURED', 'PayU is not configured'), { status: 503 });
     }
 
     const formData = await request.formData();
@@ -90,7 +91,7 @@ async function handlePayu(request: NextRequest) {
     const additionalCharges = (formData.get('additionalCharges') as string) || '';
 
     if (!key || !txnid || !amount || !productinfo || !firstname || !email || !status || !hash) {
-      return NextResponse.json({ error: 'Missing required payment parameters' }, { status: 400 });
+      return NextResponse.json(apiFail('MISSING_REQUIRED_PAYMENT_PARAMETERS', 'Missing required payment parameters'), { status: 400 });
     }
 
     const isValid = verifyPayUResponse({
@@ -112,7 +113,7 @@ async function handlePayu(request: NextRequest) {
 
     if (!isValid) {
       void logError({ error: 'PayU hash verification failed', context: 'webhooks/payu hash-verify', level: 'warning', metadata: { txnid } });
-      return NextResponse.json({ error: 'Hash verification failed' }, { status: 400 });
+      return NextResponse.json(apiFail('HASH_VERIFICATION_FAILED', 'Hash verification failed'), { status: 400 });
     }
 
     // Extract quoteId from txnid format: NUCRM_{quoteId}_{random}

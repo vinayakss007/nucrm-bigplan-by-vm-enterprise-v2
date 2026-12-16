@@ -35,6 +35,7 @@ import {
   type AppliedMapping,
   type RejectedMapping,
 } from '@/lib/webhooks/field-mapping';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // ── Constants ──────────────────────────────────────────────────────────
 const MAX_PAYLOAD_SIZE = 1_000_000; // 1 MB
@@ -853,7 +854,7 @@ async function handleInbound(request: NextRequest) {
     // 2. Resolve API key
     apiKeyRow = await resolveApiKey(rawKey);
     if (!apiKeyRow) {
-      return NextResponse.json({ error: 'Invalid, expired, or inactive API key.' }, { status: 401 });
+      return NextResponse.json(apiFail('INVALID_EXPIRED_OR_INACTIVE_API_KEY', 'Invalid, expired, or inactive API key.'), { status: 401 });
     }
 
     keyPrefix = apiKeyRow.prefix;
@@ -892,7 +893,7 @@ async function handleInbound(request: NextRequest) {
       body = JSON.parse(text) as InboundRequestBody;
     } catch {
       logRequest(keyPrefix, 400, request.nextUrl.pathname);
-      return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_JSON_PAYLOAD', 'Invalid JSON payload.'), { status: 400 });
     }
 
     // 6. Determine items to process
@@ -901,7 +902,7 @@ async function handleInbound(request: NextRequest) {
     if (body.batch) {
       if (!Array.isArray(body.batch)) {
         logRequest(keyPrefix, 400, request.nextUrl.pathname);
-        return NextResponse.json({ error: 'batch must be an array.' }, { status: 400 });
+        return NextResponse.json(apiFail('BATCH_MUST_BE_AN_ARRAY', 'batch must be an array.'), { status: 400 });
       }
       if (body.batch.length > MAX_BATCH_SIZE) {
         logRequest(keyPrefix, 400, request.nextUrl.pathname);
@@ -935,7 +936,7 @@ async function handleInbound(request: NextRequest) {
     let hasError = false;
 
     if (!apiKeyRow) {
-      return NextResponse.json({ error: 'API key not resolved' }, { status: 500 });
+      return NextResponse.json(apiFail('API_KEY_NOT_RESOLVED', 'API key not resolved'), { status: 500 });
     }
 
     const currentKey = apiKeyRow;
@@ -1111,12 +1112,12 @@ async function handleInboundStats(request: NextRequest) {
     const rawKey = request.headers.get('x-api-key');
 
     if (!rawKey) {
-      return NextResponse.json({ error: 'API key required.' }, { status: 401 });
+      return NextResponse.json(apiFail('API_KEY_REQUIRED', 'API key required.'), { status: 401 });
     }
 
     const apiKeyRow = await resolveApiKey(rawKey);
     if (!apiKeyRow) {
-      return NextResponse.json({ error: 'Invalid API key.' }, { status: 401 });
+      return NextResponse.json(apiFail('INVALID_API_KEY', 'Invalid API key.'), { status: 401 });
     }
 
     const logs = requestLog.get(apiKeyRow.prefix) ?? [];
@@ -1133,6 +1134,6 @@ async function handleInboundStats(request: NextRequest) {
  
   } catch (err) {
     void logError({ error: err, context: 'webhooks/inbound GET' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(apiFail('INTERNAL_SERVER_ERROR', 'Internal server error'), { status: 500 });
   }
 }

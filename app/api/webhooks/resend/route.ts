@@ -20,6 +20,7 @@ import { attributeResendEvent, type AttributedScope } from '@/lib/email/webhook-
 import { handleHardBounce, handleReply, handleSoftBounce } from '@/lib/email/resend-event-handlers';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { allowUnverifiedWebhooks } from '@/lib/webhooks/verification-skip';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const VALID_RESEND_EVENT_TYPES = [
   'email.bounced',
@@ -105,13 +106,13 @@ async function handleResend(req: NextRequest) {
     const signingSecret = process.env.RESEND_WEBHOOK_SECRET;
     if (!signingSecret) {
       if (!allowUnverifiedWebhooks()) { // #4505: fail-closed unless the operator explicitly opted in (was: NODE_ENV name)
-        return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 403 });
+        return NextResponse.json(apiFail('WEBHOOK_SECRET_NOT_CONFIGURED', 'Webhook secret not configured'), { status: 403 });
       }
       logger.warn('[resend-webhook] RESEND_WEBHOOK_SECRET is not set — skipping verification (ALLOW_INSECURE_WEBHOOKS=true)');
     } else {
       const verified = verifySvixSignature(req, body, signingSecret);
       if (!verified) {
-        return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
+        return NextResponse.json(apiFail('INVALID_WEBHOOK_SIGNATURE', 'Invalid webhook signature'), { status: 401 });
       }
     }
 
