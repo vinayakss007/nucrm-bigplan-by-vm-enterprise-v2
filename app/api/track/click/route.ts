@@ -36,6 +36,7 @@ import { readClickLinkDestination } from '@/lib/email/tracking';
 import { checkPublicRateLimit } from '@/lib/rate-limit-simple';
 import { getClientIp } from '@/lib/client-ip';
 import { withTenantContext, withTrackingLookupContext, NO_USER_SENTINEL } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * Tracking ids are server-minted uuids. Anything that is not uuid-shaped is
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
   // mail at all, so it gets 404 — not a redirect. Responding 302 to '/' here
   // would make this endpoint a live redirect oracle for anyone probing ids.
   if (!trackId || !TRACK_ID_RE.test(trackId)) {
-    return NextResponse.json({ error: 'tracking id not found' }, { status: 404 });
+    return NextResponse.json(apiFail('TRACKING_ID_NOT_FOUND', 'tracking id not found'), { status: 404 });
   }
 
   // #1143: public, unauthenticated endpoint. Rate-limit the click-count write
@@ -115,11 +116,11 @@ export async function GET(req: NextRequest) {
     if (lookupFailed) {
       return NextResponse.redirect(new URL('/', req.url), { status: 302 });
     }
-    return NextResponse.json({ error: 'tracking id not found' }, { status: 404 });
+    return NextResponse.json(apiFail('TRACKING_ID_NOT_FOUND', 'tracking id not found'), { status: 404 });
   }
 
   if (row.deletedAt) {
-    return NextResponse.json({ error: 'tracking link no longer available' }, { status: 410 });
+    return NextResponse.json(apiFail('TRACKING_LINK_NO_LONGER_AVAILABLE', 'tracking link no longer available'), { status: 410 });
   }
 
   const tracked = row;
