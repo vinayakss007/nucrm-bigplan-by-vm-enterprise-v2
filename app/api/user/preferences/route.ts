@@ -103,6 +103,9 @@ const DEFAULTS = {
 
   // Sidebar customization (array of nav-item hrefs to hide)
   hidden_nav_items: [] as string[],
+
+  // Deals page: the pipeline the user last selected (#4771); '' = default.
+  deals_pipeline_id: '',
 };
 
 const BOOLEAN_KEYS = [
@@ -176,6 +179,10 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     // Email signature length
     if (body.email_signature !== undefined && typeof body.email_signature === 'string' && body.email_signature.length > 5000)
       return NextResponse.json({ error: 'email_signature too long (max 5000)' }, { status: 400 });
+    // Deals pipeline (#4771) — '' clears it back to the default pipeline.
+    if (body.deals_pipeline_id !== undefined && body.deals_pipeline_id !== ''
+      && (typeof body.deals_pipeline_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.deals_pipeline_id)))
+      return NextResponse.json({ error: 'deals_pipeline_id must be a UUID' }, { status: 400 });
 
     const update: Record<string, unknown> = { updatedAt: new Date() };
     if (typeof body.locale === 'string') update.locale = body.locale;
@@ -190,6 +197,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       if (body[k] !== undefined) patch[k] = body[k] === true;
     }
     if (typeof body.email_signature === 'string') patch['email_signature'] = body.email_signature;
+    if (typeof body.deals_pipeline_id === 'string') patch['deals_pipeline_id'] = body.deals_pipeline_id;
 
     // Sidebar customization — array of nav hrefs the user has hidden
     if (Array.isArray(body.hidden_nav_items)) {
