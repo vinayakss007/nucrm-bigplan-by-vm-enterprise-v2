@@ -25,6 +25,7 @@ import {
 import { captureError } from '@/lib/capture-error';
 import { nodeData, nodeKind } from './workflow-node-shape';
 import { updateExecution } from './workflow-execution-status';
+import { sweepTenants } from '@/lib/cron/tenant-scope';
 
 interface WorkflowNode {
   id: string;
@@ -395,4 +396,46 @@ export async function resumeWaitingWorkflow(
     }
     return 'resumed';
   });
+}
+
+export interface WaitResumeSweep {
+  resumed: number;
+  resuspended: number;
+  skipped: number;
+  failed: number;
+  tenantsVisited: number;
+  tenantsSkipped: number;
+  tenantsFailed: number;
+}
+
+/**
+ * Resume every due #4755 wait, one tenant at a time under its own RLS context.
+ *
+ * The read is scoped like the rest of the cron sweeps: `workflow_executions` is
+ * FORCE-RLS, so an unscoped read would report a clean sweep over zero work.
+ */
+export async function resumeDueWorkflowWaits(now = new Date()): Promise<WaitResumeSweep> {
+  const result: WaitResumeSweep = {
+    resumed: 0, resuspended: 0, skipped: 0, failed: 0,
+    tenantsVisited: 0, tenantsSkipped: 0, tenantsFailed: 0,
+  };
+
+  const sweep = await sweepTenants('cron/resume-workflow-waits', async () => {
+    const due = await db
+      .select({ id: workflowExecutions.id })
+      .from(workflowExecutions)
+      .where(and(
+        sql`${workflowExecutions.metadata}->'wait' IS NOT NULL`,
+        sql`${workflowExecutions.metadata}->'wait'->>'resumeAt' <= ${now.toISOString()}`,
+      ))
+      .limit(500);
+    for (const { id } of due) {
+      result[await resumeWaitingWorkflow(id, now)]++;
+    }
+  });
+
+  result.tenantsVisited = sweep.visited;
+  result.tenantsSkipped = sweep.skipped.length;
+  result.tenantsFailed = sweep.failed.length;
+  return result;
 }
