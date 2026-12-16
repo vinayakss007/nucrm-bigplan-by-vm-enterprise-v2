@@ -231,5 +231,14 @@ describe('PR-2E (#3402 Batch 2) — contracts & subscriptions permission gates',
       const res = await getSubscriptions(req);
       expect(res.status).toBe(200);
     });
+
+    it('rejects a malformed contactId instead of silently ignoring it', async () => {
+      mockAuthCtx.permissions = { 'subscriptions.view': true };
+      const req = makeRequest('/api/tenant/subscriptions?contactId=not-a-uuid');
+      const res = await getSubscriptions(req);
+      expect(res.status).toBe(400);
+      const data = await res.json();
+      expect(String(data.error)).toMatch(/contactId/i);
+    });
   });
 });

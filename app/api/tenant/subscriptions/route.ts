@@ -13,6 +13,7 @@ import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { uuidIdSchema } from '@/lib/validation/uuid';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -24,7 +25,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
-    const _contactId = searchParams.get('contactId');
+    const contactIdParam = searchParams.get('contactId');
     const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
     const limit = Math.min(200, Math.max(1, parseInt(searchParams.get('limit') || '50') || 50));
 
@@ -32,6 +33,15 @@ export const GET = withApiRoute(async (request: NextRequest) => {
  
     const conditions: SQL[] = [eq(serviceSubscriptions.tenantId, tenantId)];
     if (status) conditions.push(eq(serviceSubscriptions.status, status));
+    if (contactIdParam) {
+      // It was read into `_contactId` and dropped, so a contact-scoped panel
+      // listed the whole workspace's subscriptions.
+      const parsedContact = uuidIdSchema.safeParse(contactIdParam);
+      if (!parsedContact.success) {
+        return NextResponse.json({ error: 'Invalid contactId' }, { status: 400 });
+      }
+      conditions.push(eq(serviceSubscriptions.contactId, parsedContact.data));
+    }
 
     const offset = (page - 1) * limit;
     const results = await db.select().from(serviceSubscriptions).where(and(...conditions)).orderBy(desc(serviceSubscriptions.startDate)).limit(limit).offset(offset);
