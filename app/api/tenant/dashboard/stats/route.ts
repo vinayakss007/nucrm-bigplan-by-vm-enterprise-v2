@@ -21,6 +21,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     const tid = ctx.tenantId;
+    // `ctx` is a `let`, so the narrowing the guard above establishes does not
+    // survive into the runParallelReads thunks below (same trap as #2688's
+    // withCache closures) — the const carries it in.
+    const auth = ctx;
 
     // #2684 — the dashboard counted what the lists hide. Contacts archive via a
     // column, deals via metadata.archived, so both predicates come from the
@@ -34,9 +38,9 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // counts go through db.execute, where `and()`'s skipping of undefined has no
     // equivalent. The route is uncached, so no key to widen; companies stay
     // tenant-wide — companies.view_all is enforced nowhere (#2597).
-    const mineContact = ownerScopeSql(ownerScope(ctx, 'contacts.view_all', contacts));
-    const mineDeal = ownerScopeSql(ownerScope(ctx, 'deals.view_all', deals));
-    const mineTask = ownerScopeSql(ownerScope(ctx, 'tasks.view_all', tasks));
+    const mineContact = ownerScopeSql(ownerScope(auth, 'contacts.view_all', contacts));
+    const mineDeal = ownerScopeSql(ownerScope(auth, 'deals.view_all', deals));
+    const mineTask = ownerScopeSql(ownerScope(auth, 'tasks.view_all', tasks));
 
     // #3120 — "which stage ends a deal", and "which of those endings is a win",
     // is #658's rule (`isWonStageName`/`isLostStageName`), not a SQL string
@@ -109,7 +113,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         eq(deals.tenantId, tid),
         isNull(deals.deletedAt),
         notArchived(),
-        ownerScope(ctx, 'deals.view_all', deals),
+        ownerScope(auth, 'deals.view_all', deals),
         eq(pipelines.tenantId, tid)
       ))
       .groupBy(dealStages.id, dealStages.name, dealStages.order)
@@ -134,7 +138,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         eq(contacts.tenantId, tid),
         isNull(contacts.deletedAt),
         eq(contacts.isArchived, false),
-        ownerScope(ctx, 'contacts.view_all', contacts),
+        ownerScope(auth, 'contacts.view_all', contacts),
       ))
       .orderBy(desc(contacts.createdAt))
       .limit(5),
@@ -147,7 +151,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .leftJoin(dealStages, eq(dealStages.id, deals.stageId))
       .where(and(
         eq(deals.tenantId, tid), isNull(deals.deletedAt), notArchived(),
-        ownerScope(ctx, 'deals.view_all', deals),
+        ownerScope(auth, 'deals.view_all', deals),
         // #3120 — the old `terminalStageIds.length > 0 ? [...] : []` splice read
         // like a safe fallback and was the opposite: it treated "this tenant has
         // no stage called exactly 'Won'/'Lost'" as "nothing is ever closed", so
@@ -170,7 +174,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         eq(tasks.tenantId, tid),
         isNull(tasks.deletedAt),
         sql`${tasks.status} != 'completed'`,
-        ownerScope(ctx, 'tasks.view_all', tasks),
+        ownerScope(auth, 'tasks.view_all', tasks),
       ))
       .orderBy(asc(tasks.dueDate))
       .limit(5),
