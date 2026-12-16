@@ -25,6 +25,7 @@ import { sql } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/middleware';
 import { summarizeCronHealth, getCronHealth, getStaleJobs, type CronJobRunSummary } from '@/lib/cron/health';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { clampInt } from '@/lib/api/query-params';
 import { db } from '@/drizzle/db';
 
@@ -32,7 +33,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   const ctx = await requireAuth(request);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Super admin access required'), { status: 403 });
   }
 
   const maxAgeParam = request.nextUrl.searchParams.get('maxAgeMs');

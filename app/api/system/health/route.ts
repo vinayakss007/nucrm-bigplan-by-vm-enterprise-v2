@@ -21,6 +21,7 @@ import { checkDatabaseHealth } from '@/lib/db/safe-connection';
 import { cache } from '@/lib/cache';
 import type { DatabaseHealthResult } from '@/lib/db/safe-connection';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { summarizeAlertingConfig, type AlertingConfigSummary } from '@/lib/observability/alerting-config';
 
 // -------------------------------------------------------------------
@@ -106,7 +107,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   const authResult = await requireAuth(request);
   if (authResult instanceof NextResponse) return authResult;
   if (!authResult.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Super admin access required'), { status: 403 });
   }
 
   const health: SystemHealthResponse = {

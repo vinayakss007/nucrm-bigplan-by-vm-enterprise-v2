@@ -10,6 +10,7 @@ import { getAllFlags, setFeatureFlag } from '@/lib/feature-flags';
 import type { FeatureFlag } from '@/lib/feature-flags';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * GET /api/system/feature-flags
@@ -20,7 +21,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const flags = await getAllFlags();
     return NextResponse.json({ data: flags });
@@ -39,17 +40,17 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const body = await readJsonBody(request);
     const { key, enabled, rolloutPercentage, targetTenants, targetUsers, description } = body as Partial<FeatureFlag>;
 
     if (!key || typeof key !== 'string') {
-      return NextResponse.json({ error: 'key is required' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_REQUEST', 'key is required'), { status: 400 });
     }
 
     if (typeof enabled !== 'boolean') {
-      return NextResponse.json({ error: 'enabled must be a boolean' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_REQUEST', 'enabled must be a boolean'), { status: 400 });
     }
 
     const flag: FeatureFlag = {
