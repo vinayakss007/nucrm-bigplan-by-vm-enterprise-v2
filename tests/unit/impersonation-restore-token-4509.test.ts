@@ -39,4 +39,16 @@ describe('#4509 impersonation restore credential', () => {
   it('retires a predecessor restore row together with its record', () => {
     expect(start).toMatch(/priorNotes\.adminTokenHash[\s\S]{0,200}tx\.delete\(sessions\)/);
   });
+
+  it('writes the target session as its owner, then hands the console identity back (#4810)', () => {
+    const targetInsert = start.indexOf('userId: targetUserId,');
+    const adopt = start.indexOf('setUserContext(targetUserId, tx);');
+    const handBack = start.indexOf('setUserContext(ctx.userId, tx);');
+    const restoreInsert = start.lastIndexOf('userId: ctx.userId,');
+
+    expect(adopt).toBeGreaterThan(-1);
+    expect(adopt).toBeLessThan(targetInsert);
+    expect(handBack).toBeGreaterThan(targetInsert);
+    expect(handBack).toBeLessThan(restoreInsert);
+  });
 });
