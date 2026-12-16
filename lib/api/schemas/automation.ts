@@ -81,7 +81,7 @@ export const createSequenceSchema = z.object({
   status: z.enum(['draft', 'active', 'paused', 'completed']).optional().default('draft'),
   steps: z.array(z.object({
     // Must match chk_sequence_steps_step_type, which allows 'delay' (not 'wait').
-    type: z.enum(['email', 'task', 'delay']),
+    type: z.enum(['email', 'task', 'delay', 'whatsapp']),
     delay_minutes: z.coerce.number().int().min(0).optional().default(0),
     template_id: uuid,
     subject: z.string().max(200).optional(),

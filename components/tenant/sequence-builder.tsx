@@ -6,7 +6,7 @@
 "use client"
 
 import { useState } from 'react'
-import { Mail, Calendar, Clock, Trash2, Users, GripVertical } from 'lucide-react'
+import { Mail, Calendar, Clock, Trash2, Users, GripVertical, MessageCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -31,7 +31,7 @@ export interface SequenceStep {
   // email|delay|task|whatsapp, so a saved call step failed on insert with 23514 —
   // a 400 from a UI that offered the button — and nothing in
   // app/api/cron/process-sequences/route.ts implements either of them anyway.
-  type: 'email' | 'task' | 'delay'
+  type: 'email' | 'task' | 'delay' | 'whatsapp'
   subject?: string
   body?: string
   task_title?: string
@@ -69,6 +69,8 @@ export function toWireStep(step: SequenceStep, index: number): WireStep {
     // (`app/api/cron/process-sequences/route.ts:261`).
     if (step.task_title) wire.subject = step.task_title
     if (step.task_description) wire.body = step.task_description
+  } else if (step.type === 'whatsapp') {
+    if (step.body) wire.body = step.body
   }
   return wire
 }
@@ -100,6 +102,7 @@ interface SequenceBuilderProps {
 
 const STEP_TYPES = [
   { value: 'email', label: 'Email', icon: Mail, color: 'text-blue-600' },
+  { value: 'whatsapp', label: 'WhatsApp', icon: MessageCircle, color: 'text-emerald-600' },
   { value: 'task', label: 'Task', icon: Calendar, color: 'text-violet-600' },
   { value: 'delay', label: 'Wait', icon: Clock, color: 'text-amber-600' },
 ] as const
@@ -122,7 +125,7 @@ export function SequenceBuilder({ sequence, onSave, onCancel }: SequenceBuilderP
       delay_days: type === 'delay' ? 1 : 0,
       delay_hours: type === 'email' ? 9 : 0,
       subject: type === 'email' ? '' : undefined,
-      body: type === 'email' ? '' : undefined,
+      body: type === 'email' || type === 'whatsapp' ? '' : undefined,
       task_title: type === 'task' ? '' : undefined,
       task_description: type === 'task' ? '' : undefined,
     }
@@ -430,6 +433,17 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
               </div>
               <p className="text-[10px] text-muted-foreground">An unsubscribe link will be automatically injected into all email steps.</p>
             </>
+          )}
+
+          {/* WhatsApp fields */}
+          {step.type === 'whatsapp' && (
+            <div>
+              <label htmlFor={`seq-whatsapp-body-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Message</label>
+              <textarea id={`seq-whatsapp-body-${id}`} value={step.body || ''} onChange={(e) => onUpdate({ body: e.target.value })}
+                placeholder="WhatsApp message (supports {{first_name}}, {{company}}, etc.)"
+                className="w-full min-h-[120px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
+              <p className="text-[10px] text-muted-foreground">Meta delivers free-form text only inside its 24-hour service window; outside it the step records the provider error and retries.</p>
+            </div>
           )}
 
           {/* Task fields */}

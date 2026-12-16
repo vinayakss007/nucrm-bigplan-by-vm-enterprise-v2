@@ -28,7 +28,7 @@ export type DueEnrollment = {
   currentStep: number;
   nextStepAt: Date;
   status: string;
-  contact: { email: string | null; doNotContact: boolean } | null;
+  contact: { email: string | null; phone: string | null; doNotContact: boolean } | null;
 };
 
 /**
@@ -142,7 +142,8 @@ export async function cancelOpenEnrollments(
  * fully-built message which MUST only be dispatched after the tx has committed.
  */
 export type ClaimOutcome =
-  | { kind: 'send'; message: PendingEmailSend }
+  | { kind: 'send_email'; message: PendingEmailSend }
+  | { kind: 'send_whatsapp'; message: PendingWhatsAppSend }
   | { kind: 'processed' }
   | { kind: 'noop' };
 
@@ -152,6 +153,13 @@ export type PendingEmailSend = {
   subject: string;
   html: string;
   text: string;
+  bodyText: string;
+};
+
+/** A WhatsApp send waiting on the claim tx to commit (#4759). */
+export type PendingWhatsAppSend = {
+  stepId: string;
+  to: string;
   bodyText: string;
 };
 
@@ -193,7 +201,7 @@ export function dueEnrollmentsSql(tenantId: string, limit = 100) {
  */
 export function contactLookupSql(tenantId: string, contactIds: readonly string[]) {
   return sql`
-    SELECT id, email, do_not_contact FROM contacts
+    SELECT id, email, phone, do_not_contact FROM contacts
     WHERE tenant_id = ${tenantId}::uuid
       AND deleted_at IS NULL
       AND id IN (${sql.join(contactIds.map(id => sql`${id}::uuid`), sql`, `)})

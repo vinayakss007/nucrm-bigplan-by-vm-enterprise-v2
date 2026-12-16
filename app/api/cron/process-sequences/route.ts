@@ -17,7 +17,6 @@ import { instrumentCronRun, cronLockRefusalResponse } from '@/lib/cron/cron-lock
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import {
   activeStepWhere,
-  advanceOrCompleteStep,
   buildSequenceEmailPayload,
   cancelEnrollmentForMissingContact,
   contactLookupSql,
@@ -30,6 +29,8 @@ import {
 } from '@/lib/cron/sequence-steps';
 import { logger } from '@/lib/logger';
 import { apiFail } from '@/lib/api/api-envelope';
+import { buildSequenceWhatsAppPayload, claimStepLog, confirmStepSend } from '@/lib/cron/sequence-send';
+import { sendWhatsAppTextViaIntegration } from '@/lib/automation/send-channels';
 
 const SEQUENCE_LOCK_KEY = 'cron:process-sequences';
 const SEQUENCE_LOCK_TTL = 120; // 2 minutes
@@ -70,11 +71,12 @@ async function cronRouteHandler(req: NextRequest) {
           dueEnrollmentRows.rows.map(r => (r as Record<string, unknown>).contact_id as string)
         )];
         const contactRows = await tx.execute(contactLookupSql(tenantId, contactIds));
-        const cMap = new Map<string, { email: string | null; doNotContact: boolean }>();
+        const cMap = new Map<string, { email: string | null; phone: string | null; doNotContact: boolean }>();
         for (const cr of contactRows.rows) {
           const c = cr as Record<string, unknown>;
           cMap.set(c.id as string, {
             email: c.email as string | null,
+            phone: c.phone as string | null,
             doNotContact: c.do_not_contact as boolean,
           });
         }
@@ -166,76 +168,23 @@ async function cronRouteHandler(req: NextRequest) {
               return { kind: 'processed' };
             }
 
-            const shouldSendEmail = step.stepType === 'email'
-              && !!enrollment.contact?.email
-              && !enrollment.contact?.doNotContact;
+            const channel = step.stepType === 'email'
+              ? (enrollment.contact?.email && !enrollment.contact?.doNotContact ? 'email' : null)
+              : step.stepType === 'whatsapp'
+                ? (enrollment.contact?.phone && !enrollment.contact?.doNotContact ? 'whatsapp' : null)
+                : null;
 
-            if (shouldSendEmail) {
-              // Durable claim: only a run that flips 'pending' → 'sending'
-              // gets to dispatch this message.
-              const claimed = await tx.update(sequenceStepLogs)
-                .set({ status: 'sending', updatedAt: new Date() })
-                .where(and(
-                  eq(sequenceStepLogs.enrollmentId, enrollment.id),
-                  eq(sequenceStepLogs.stepId, step.id),
-                  eq(sequenceStepLogs.status, 'pending'),
-                  eq(sequenceStepLogs.tenantId, tenantId)
-                ))
-                .returning({ id: sequenceStepLogs.id });
-
-              if (claimed.length === 0) {
-                const existingLogs = await tx.query.sequenceStepLogs.findMany({
-                  // The only field read off this row is `status`; 2 of 11 columns.
-                  columns: { id: true, status: true },
-                  where: and(
-                    eq(sequenceStepLogs.enrollmentId, enrollment.id),
-                    eq(sequenceStepLogs.stepId, step.id),
-                    eq(sequenceStepLogs.tenantId, tenantId)
-                  ),
-                  limit: 1,
-                });
-                const existing = existingLogs[0];
-
-                if (existing && existing.status === 'sending') {
-                  // A previous run committed this claim but died before
-                  // confirming. Assume the mail was handed to the SMTP server
-                  // and finalize as sent — never resend (#2223).
-                  void logError({
-                    error: new Error('Recovering stale "sending" step log; email NOT resent'),
-                    context: 'cron/process-sequences recovery',
-                    metadata: { enrollmentId: enrollment.id, stepId: step.id },
-                  });
-                  await tx.update(sequenceStepLogs)
-                    .set({ status: 'sent', executedAt: new Date(), updatedAt: new Date() })
-                    .where(and(
-                      eq(sequenceStepLogs.enrollmentId, enrollment.id),
-                      eq(sequenceStepLogs.stepId, step.id),
-                      eq(sequenceStepLogs.status, 'sending'),
-                      eq(sequenceStepLogs.tenantId, tenantId)
-                    ));
-                  await advanceOrCompleteStep(tx, tenantId, enrollment);
-                  return { kind: 'processed' };
-                }
-
-                if (!existing) {
-                  // Legacy enrollment with no log row: insert the claim so
-                  // future runs are guarded too, then send after commit.
-                  await tx.insert(sequenceStepLogs).values({
-                    enrollmentId: enrollment.id,
-                    stepId: step.id,
-                    tenantId: enrollment.tenantId,
-                    status: 'sending',
-                    scheduledAt: enrollment.nextStepAt,
-                  });
-                  return { kind: 'send', message: buildSequenceEmailPayload(enrollment, step) };
-                }
-
-                // 'sent' / 'failed' / 'skipped' / 'cancelled' — nothing to do.
-                return { kind: 'noop' };
-              }
-
-              return { kind: 'send', message: buildSequenceEmailPayload(enrollment, step) };
+            if (channel) {
+              // Durable claim (pending -> sending) shared by every network
+              // channel; a stale 'sending' row is finalized without a resend.
+              const claim = await claimStepLog(tx, tenantId, enrollment, step);
+              if (claim.kind === 'recovered') return { kind: 'processed' };
+              if (claim.kind === 'noop') return { kind: 'noop' };
+              return channel === 'email'
+                ? { kind: 'send_email', message: buildSequenceEmailPayload(enrollment, step) }
+                : { kind: 'send_whatsapp', message: buildSequenceWhatsAppPayload(enrollment, step) };
             }
+
 
             // Non-SMTP step types (task inserts, DNC skips, email steps with
             // no address) run fully inside this tx — no network I/O at all.
@@ -254,9 +203,9 @@ async function cronRouteHandler(req: NextRequest) {
             let errorMessage: string | null =
               `Sequence step type "${step.stepType}" has no handler in cron/process-sequences`;
 
-            if (step.stepType === 'email' && enrollment.contact?.doNotContact) {
-              // Contact has doNotContact flag - skip this email step and log it
-              logger.info(`[Sequence Processor] Skipping email step for enrollment ${enrollment.id}: contact ${enrollment.contactId} has doNotContact=true`);
+            if ((step.stepType === 'email' || step.stepType === 'whatsapp') && enrollment.contact?.doNotContact) {
+              // Contact has doNotContact flag - skip this step and log it
+              logger.info(`[Sequence Processor] Skipping ${step.stepType} step for enrollment ${enrollment.id}: contact ${enrollment.contactId} has doNotContact=true`);
               await tx.update(sequenceStepLogs)
                 .set({
                   status: 'skipped',
@@ -271,7 +220,7 @@ async function cronRouteHandler(req: NextRequest) {
                   eq(sequenceStepLogs.tenantId, tenantId)
                 ));
               outcome = 'skipped';
-              errorMessage = 'Contact has doNotContact flag set - email step skipped';
+              errorMessage = `Contact has doNotContact flag set - ${step.stepType} step skipped`;
               // Do not mark as failed - continue to advance to next step
             } else if (step.stepType === 'delay') {
               // A delay step exists only to hold the enrollment, and the wait
@@ -297,11 +246,14 @@ async function cronRouteHandler(req: NextRequest) {
                 errorMessage = err instanceof Error ? err.message : String(err);
               }
             } else if (step.stepType === 'email') {
-              // Past the `shouldSendEmail` gate above, an email step reaching
-              // here means the contact has no address on file: nothing left to
-              // dispatch, so it is a skip, not a send (#2795).
+              // Past the channel gate above, an email step reaching here means
+              // the contact has no address on file: nothing left to dispatch,
+              // so it is a skip, not a send (#2795).
               outcome = 'skipped';
               errorMessage = 'Contact has no email address - email step skipped';
+            } else if (step.stepType === 'whatsapp') {
+              outcome = 'skipped';
+              errorMessage = 'Contact has no WhatsApp number - step skipped';
             }
 
             const didProcess = await finalizeStepLog(tx, tenantId, enrollment, step, outcome, errorMessage);
@@ -314,7 +266,39 @@ async function cronRouteHandler(req: NextRequest) {
           }
           if (claim.kind === 'noop') continue;
 
-          // ── The claim tx has COMMITTED — SMTP I/O is now safe (#2223) ──
+          // ── The claim tx has COMMITTED — provider I/O is now safe (#2223) ──
+          if (claim.kind === 'send_whatsapp') {
+            let success = true;
+            let errorMessage: string | null = null;
+
+            try {
+              const sent = await sendWhatsAppTextViaIntegration({
+                tenantId: enrollment.tenantId,
+                to: claim.message.to,
+                body: claim.message.bodyText,
+              });
+              if (!sent.success) {
+                success = false;
+                errorMessage = sent.error ?? 'WhatsApp provider rejected the send';
+              }
+            } catch (err) {
+              success = false;
+              errorMessage = err instanceof Error ? err.message : String(err);
+            }
+            // Same counter as email: it counts rejected sends on any channel.
+            if (!success) emailsRejected++;
+
+            try {
+              await db.transaction((tx) =>
+                confirmStepSend(tx, tenantId, enrollment, claim.message.stepId, success, errorMessage));
+            } catch (err) {
+              void logError({ error: err, context: 'cron/process-sequences whatsapp-confirm', metadata: { enrollmentId: enrollment.id } });
+            }
+
+            if (success) processed++;
+            continue;
+          }
+
           const message = claim.message;
           const APP_URL = process.env.NEXT_PUBLIC_APP_URL || '';
           let success = true;
@@ -375,41 +359,13 @@ async function cronRouteHandler(req: NextRequest) {
           // tx fails after a successful send, the log stays 'sending' and the
           // recovery branch above finalizes it next run without resending.
           try {
-            await db.transaction(async (tx) => {
-              if (!success) {
-                // The mail server rejected the send — revert the claim to
-                // 'pending' and reschedule in 1h so the step retries. A
-                // genuinely failed send cannot double-deliver.
-                await tx.update(sequenceStepLogs)
-                  .set({ status: 'pending', executedAt: null, errorMessage, updatedAt: new Date() })
-                  .where(and(
-                    eq(sequenceStepLogs.enrollmentId, enrollment.id),
-                    eq(sequenceStepLogs.stepId, message.stepId),
-                    eq(sequenceStepLogs.status, 'sending'),
-                    eq(sequenceStepLogs.tenantId, tenantId)
-                  ));
-                await tx.update(sequenceEnrollments)
-                  .set({ nextStepAt: new Date(Date.now() + 3600000), updatedAt: new Date() })
-                  .where(and(eq(sequenceEnrollments.id, enrollment.id), eq(sequenceEnrollments.tenantId, tenantId)));
-                return;
-              }
-
-              await tx.update(sequenceStepLogs)
-                .set({ status: 'sent', executedAt: new Date(), errorMessage: null, updatedAt: new Date() })
-                .where(and(
-                  eq(sequenceStepLogs.enrollmentId, enrollment.id),
-                  eq(sequenceStepLogs.stepId, message.stepId),
-                  eq(sequenceStepLogs.status, 'sending'),
-                  eq(sequenceStepLogs.tenantId, tenantId)
-                ));
-
-              await advanceOrCompleteStep(tx, tenantId, enrollment);
-            });
+            await db.transaction((tx) =>
+              confirmStepSend(tx, tenantId, enrollment, message.stepId, success, errorMessage));
           } catch (err) {
             void logError({ error: err, context: 'cron/process-sequences send-confirm', metadata: { enrollmentId: enrollment.id } });
             // Best-effort revert so a failed send does not linger as
             // 'sending' (the recovery branch would otherwise finalize it as
-            // sent and the email would be lost).
+            // sent and the message would be lost).
             if (!success) {
               await db.update(sequenceStepLogs)
                 .set({ status: 'pending', errorMessage, updatedAt: new Date() })
@@ -422,6 +378,7 @@ async function cronRouteHandler(req: NextRequest) {
                 .catch((e) => logError({ error: e, context: 'cron/process-sequences revert-claim' }));
             }
           }
+
 
           if (success) processed++;
 
