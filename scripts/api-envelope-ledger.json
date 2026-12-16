@@ -33,6 +33,7 @@
   "app/api/cron/process-sequences/route.ts": 1,
   "app/api/cron/reconcile-counters/route.ts": 1,
   "app/api/cron/recurring-invoice-generator/route.ts": 1,
+  "app/api/cron/resume-workflow-waits/route.ts": 1,
   "app/api/cron/retry-webhooks/route.ts": 2,
   "app/api/cron/scheduled-report-delivery/route.ts": 1,
   "app/api/cron/sla-check/route.ts": 1,
