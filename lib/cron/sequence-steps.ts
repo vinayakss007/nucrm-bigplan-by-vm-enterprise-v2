@@ -48,7 +48,7 @@ export type SequenceStepRow = Pick<
   typeof sequenceSteps.$inferSelect,
   'id' | 'sequenceId' | 'stepNumber' | 'stepType' | 'subject' | 'body' | 'content' | 'metadata'
 >;
-type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * How long a step asks to be waited on, in ms — every delay column it carries.

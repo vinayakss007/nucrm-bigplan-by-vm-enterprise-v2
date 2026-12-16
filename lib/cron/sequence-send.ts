@@ -14,17 +14,15 @@
  * route stay under its 500-line ratchet.
  */
 import { eq, and } from 'drizzle-orm';
-import { db } from '@/drizzle/db';
 import { sequenceEnrollments, sequenceStepLogs } from '@/drizzle/schema';
 import { logError } from '@/lib/errors-server';
 import {
   advanceOrCompleteStep,
+  type DbTransaction,
   type DueEnrollment,
   type SequenceStepRow,
 } from './sequence-steps';
 import { readGotoStep } from './sequence-branch';
-
-type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type StepClaim =
   /** The log moved pending → sending; the caller may dispatch. */
