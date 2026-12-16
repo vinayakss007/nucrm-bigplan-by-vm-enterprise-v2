@@ -42,7 +42,6 @@
   "app/api/cron/task-reminders/route.ts": 1,
   "app/api/cron/trial-check/route.ts": 1,
   "app/api/cron/usage-snapshot/route.ts": 1,
-  "app/api/cron/warmup-emails/route.ts": 2,
   "app/api/dev/dashboard/route.ts": 1,
   "app/api/emergency/recover/route.ts": 4,
   "app/api/flags/route.ts": 1,
