@@ -90,9 +90,22 @@ export function getAnalyticsStore(): AnalyticsStore {
 
 /**
  * Record an analytics event. Never throws — analytics must not break the
- * request that triggered it. Errors are logged and swallowed.
+ * request that triggered it.
+ *
+ * #4806: the write goes through the worker queue first. The tracking endpoint
+ * runs on the shared app pool, and under load the analytics INSERT was the
+ * query that timed out waiting for a connection; the worker has its own pool.
+ * When the queue is unavailable (no Redis, e.g. a single-process dev run) the
+ * direct insert is the fallback, and its failures are logged and swallowed.
  */
 export async function recordEvent(event: AnalyticsEvent): Promise<void> {
+  try {
+    const { addJob } = await import('@/lib/queue');
+    await addJob('analytics-event', event);
+    return;
+  } catch {
+    // fall through to the direct write
+  }
   try {
     await getAnalyticsStore().recordEvent(event);
   } catch (err) {
