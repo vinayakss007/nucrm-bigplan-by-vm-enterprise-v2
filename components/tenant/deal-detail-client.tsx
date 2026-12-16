@@ -129,7 +129,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
     value: deal.value?.toString() || '0',
     stage: deal.stage || 'lead',
     probability: deal.probability?.toString() || '10',
-    close_date: deal.closeDate ? new Date(deal.closeDate).toISOString().split('T')[0] : '',
+    close_date: deal.closeDate ? new Date(deal.closeDate).toISOString().split('T')[0] : null,
     description: deal.description || deal.notes || '',
   });
   const [saving, setSaving] = useState(false);
@@ -184,7 +184,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
     return () => controller.abort();
   }, [stagesRetry]);
 
-  const stage = stages.find(s => s.id === deal.stage) || stages[0]!;
+  const stage = stages.find(s => s.id === deal.stage || s.label.toLowerCase() === (deal.stage ?? '').toLowerCase()) || stages[0]!;
   const stageColor = stage?.color || 'bg-slate-100 text-slate-700';
   const stageDot = stage?.dot || 'bg-slate-400';
   const stageLabel = stage?.label || deal.stage;
@@ -665,12 +665,12 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
               <div>
                 <label htmlFor="deal-stage" className={lbl}>Stage</label>
                 <select id="deal-stage" className={inp} value={editForm.stage} onChange={e => setEditForm(f => ({ ...f, stage: e.target.value }))}>
-                  {stages.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  {stages.map(s => <option key={s.id} value={s.label}>{s.label}</option>)}
                 </select>
               </div>
               <div>
                 <label htmlFor="deal-close-date" className={lbl}>Close Date</label>
-                <input id="deal-close-date" type="date" className={inp} value={editForm.close_date} onChange={e => setEditForm(f => ({ ...f, close_date: e.target.value }))} />
+                <input id="deal-close-date" type="date" className={inp} value={editForm.close_date ?? ''} onChange={e => setEditForm(f => ({ ...f, close_date: e.target.value || null }))} />
               </div>
             </div>
             <div>
