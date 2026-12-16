@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+const jtiCalls: unknown[] = [];
+
 vi.mock('bcryptjs', () => ({ default: { hash: vi.fn(), compare: vi.fn() } }));
 
 class MockSignJWT {
   setProtectedHeader = vi.fn().mockReturnThis();
   setExpirationTime = vi.fn().mockReturnThis();
   setIssuedAt = vi.fn().mockReturnThis();
+  // #4811: every token carries a random jti.
+  setJti = vi.fn((value: unknown) => { jtiCalls.push(value); return this; });
   sign = vi.fn();
 }
 vi.mock('jose', () => ({ SignJWT: MockSignJWT, jwtVerify: vi.fn() }));
@@ -104,6 +108,17 @@ describe('auth/session', () => {
     const joseMod = await import('jose');
     const instance = new joseMod.SignJWT({ sub: 'user-1' });
     expect(instance.setProtectedHeader).toBeDefined();
+  });
+
+  it('#4811: mints a unique jti per token, so same-second tokens cannot collide', async () => {
+    // iat/exp have one-second granularity; without the jti these two tokens were
+    // byte-identical and the second sessions insert died on the unique hash.
+    jtiCalls.length = 0;
+    const { createToken } = await import('@/lib/auth/session');
+    await createToken('user-1');
+    await createToken('user-1');
+    expect(jtiCalls).toHaveLength(2);
+    expect(jtiCalls[0]).not.toBe(jtiCalls[1]);
   });
 
   it('verifyToken returns userId for valid token', async () => {
