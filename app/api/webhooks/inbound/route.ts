@@ -28,6 +28,7 @@ import { logAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
 import { devLogger } from '@/lib/dev-logger';
 import { validateJsonb } from '@/lib/validation/jsonb';
+import { apiFail } from '@/lib/api/api-envelope';
 import {
   applyFieldMappings,
   loadFieldMappings,
@@ -35,14 +36,12 @@ import {
   type AppliedMapping,
   type RejectedMapping,
 } from '@/lib/webhooks/field-mapping';
-import { apiFail } from '@/lib/api/api-envelope';
 
 // ── Constants ──────────────────────────────────────────────────────────
 const MAX_PAYLOAD_SIZE = 1_000_000; // 1 MB
 const MAX_BATCH_SIZE = 100;
 const VALID_ACTIONS = new Set(['create', 'update', 'upsert']);
 const VALID_ENTITIES = new Set(['contact', 'lead', 'deal', 'company', 'task']);
-
 /** Max serialized size of the raw body we persist into webhook_inbound_logs.payload. */
 const MAX_STORED_PAYLOAD_BYTES = 64 * 1024; // 64 KB
 
