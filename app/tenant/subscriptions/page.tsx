@@ -5,6 +5,7 @@
  */
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -162,7 +163,7 @@ export default function SubscriptionsPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((sub) => (
-            <div key={sub.id} className="admin-card p-4 hover:border-violet-300 transition-all">
+            <Link key={sub.id} href={`/tenant/subscriptions/${sub.id}`} className="admin-card p-4 hover:border-violet-300 transition-all block">
               <div className="flex items-start justify-between mb-3">
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold text-sm truncate">{sub.name}</h3>
@@ -175,7 +176,7 @@ export default function SubscriptionsPage() {
                 <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {formatDate(sub.startDate)}</span>
                 {sub.autoRenew && <span className="flex items-center gap-1 text-green-600"><RefreshCw className="w-3 h-3 shrink-0" /> Auto-renew</span>}
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}

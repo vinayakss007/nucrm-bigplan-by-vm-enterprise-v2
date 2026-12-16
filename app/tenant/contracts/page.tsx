@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useEffect, useMemo, Suspense } from 'react';
+import Link from 'next/link';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -255,7 +256,7 @@ function ContractsPageInner() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((contract) => (
-            <div key={contract.id} className="admin-card p-4 hover:border-violet-300 transition-all">
+            <Link key={contract.id} href={`/tenant/contracts/${contract.id}`} className="admin-card p-4 hover:border-violet-300 transition-all block">
               <div className="flex items-start justify-between mb-3">
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold text-sm truncate">{contract.title}</h3>
@@ -269,7 +270,7 @@ function ContractsPageInner() {
                 {contract.totalValue && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3 shrink-0" /> ${parseFloat(contract.totalValue).toFixed(2)}</span>}
               </div>
               {contract.endDate && <p className="text-xs text-muted-foreground">Expires: {formatDate(contract.endDate)}</p>}
-            </div>
+            </Link>
           ))}
         </div>
       )}

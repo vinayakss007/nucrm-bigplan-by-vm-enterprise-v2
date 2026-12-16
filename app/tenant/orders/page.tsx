@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useEffect, useMemo, Suspense } from 'react';
+import Link from 'next/link';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -286,7 +287,9 @@ function OrdersPageInner() {
               <tbody className="divide-y divide-border">
                 {paginated.map((order) => (
                   <tr key={order.id} className="hover:bg-accent/30 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs">{order.orderNumber}</td>
+                    <td className="px-4 py-3 font-mono text-xs">
+                      <Link href={`/tenant/orders/${order.id}`} className="text-violet-600 hover:underline">{order.orderNumber}</Link>
+                    </td>
                     <td className="px-4 py-3 text-xs">{getContactName(order.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{order.title || '-'}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(order.orderDate)}</td>
