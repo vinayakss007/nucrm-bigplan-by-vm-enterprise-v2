@@ -9,6 +9,7 @@ import { withSecurityContext } from '@/lib/db/rls';
 import { users } from '@/drizzle/schema';
 import { eq, count } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // Public endpoint — checks if any SUPER ADMIN users exist yet
 export async function GET(request: NextRequest) {
@@ -31,6 +32,6 @@ export async function GET(request: NextRequest) {
     // setup were open. (create-admin independently rejects when an admin
     // already exists, so this is defence-in-depth.)
     void logError({ error: err, context: 'setup/check' });
-    return NextResponse.json({ error: 'Service unavailable' }, { status: 503 });
+    return NextResponse.json(apiFail('SERVICE_UNAVAILABLE', 'Service unavailable'), { status: 503 });
   }
 }

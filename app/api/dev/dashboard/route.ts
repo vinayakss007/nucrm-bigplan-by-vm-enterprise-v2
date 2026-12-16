@@ -33,6 +33,7 @@ import { devLogger } from '@/lib/dev-logger';
 import { requireDevAccess, requireSuperAdmin } from '@/lib/dev-access';
 import { db } from '@/drizzle/db';
 import { sql } from 'drizzle-orm';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * GET /api/dev/dashboard
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
   // Production monitoring should use Sentry/Grafana instead
   const admin = await requireSuperAdmin(request);
   if (!admin) {
-    return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+    return NextResponse.json(apiFail('SUPER_ADMIN_ACCESS_REQUIRED', 'Super admin access required'), { status: 403 });
   }
 
   const stats = devLogger.getStats();
