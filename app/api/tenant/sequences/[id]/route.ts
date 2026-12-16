@@ -102,6 +102,7 @@ interface SequenceStepInput {
   body?: string | null;
   delay_minutes?: number;
   template_id?: string | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 export const PATCH = withApiRoute(async (request: NextRequest,
@@ -208,6 +209,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
             stepType: step.type ?? 'email',
             subject: step.subject || null,
             body: step.body || null,
+            metadata: step.metadata ?? {},
             // POST (`sequences/route.ts:107-109`) splits `delay_minutes` into the
             // three columns and the cron sums them back with `stepDelayMs()`
             // (`lib/cron/sequence-steps.ts:63`); do the same here so the two write

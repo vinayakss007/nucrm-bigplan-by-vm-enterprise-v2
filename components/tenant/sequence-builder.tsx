@@ -16,6 +16,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } 
 import { CSS } from '@dnd-kit/utilities'
 import toast from 'react-hot-toast'
 import { SequenceSendWindow } from './sequence-send-window'
+import { SequenceStepFields } from './sequence-step-fields'
 import type { SendWindow } from '@/lib/cron/send-window'
 
 /**
@@ -42,6 +43,11 @@ export interface SequenceStep {
   delay_hours?: number
   /** Set when the step came back from the API; the form edits days and hours. */
   delay_minutes?: number
+  /** A/B variant B (#4759). Variant A is the step's own subject/body. */
+  variant_b_subject?: string
+  variant_b_body?: string
+  /** Branch target: jump here after this step instead of the next number. */
+  goto_step?: number
 }
 
 /** One step as `createSequenceSchema` reads it (#2794). */
@@ -51,6 +57,7 @@ export interface WireStep {
   delay_minutes: number
   subject?: string
   body?: string
+  metadata?: Record<string, unknown>
 }
 
 /**
@@ -74,6 +81,17 @@ export function toWireStep(step: SequenceStep, index: number): WireStep {
   } else if (step.type === 'whatsapp') {
     if (step.body) wire.body = step.body
   }
+
+  const metadata: Record<string, unknown> = {}
+  if (step.goto_step && step.goto_step > 0) metadata['goto_step'] = step.goto_step
+  if (step.type === 'email' && (step.variant_b_subject || step.variant_b_body)) {
+    metadata['ab_variants'] = [
+      { key: 'a' },
+      { key: 'b', subject: step.variant_b_subject || undefined, body: step.variant_b_body || undefined },
+    ]
+  }
+  if (Object.keys(metadata).length > 0) wire.metadata = metadata
+
   return wire
 }
 
@@ -409,65 +427,7 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
 
       {/* Step Content */}
       {isExpanded && (
-        <div className="p-4 space-y-4">
-          {/* Delay Settings */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label htmlFor={`seq-wait-days-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (days)</label>
-              <Input id={`seq-wait-days-${id}`} type="number" min="0" value={step.delay_days || 0}
-                onChange={(e) => onUpdate({ delay_days: parseInt(e.target.value) || 0 })} />
-            </div>
-            <div>
-              <label htmlFor={`seq-wait-hours-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (hours)</label>
-              <Input id={`seq-wait-hours-${id}`} type="number" min="0" max="23" value={step.delay_hours || 0}
-                onChange={(e) => onUpdate({ delay_hours: parseInt(e.target.value) || 0 })} />
-            </div>
-          </div>
-
-          {/* Email fields */}
-          {step.type === 'email' && (
-            <>
-              <div>
-                <label htmlFor="seq-subject" className="block text-xs font-medium text-muted-foreground mb-1.5">Subject *</label>
-                <Input id="seq-subject" value={step.subject || ''} onChange={(e) => onUpdate({ subject: e.target.value })} placeholder="Email subject line" />
-              </div>
-              <div>
-                <label htmlFor="seq-body" className="block text-xs font-medium text-muted-foreground mb-1.5">Body</label>
-                <textarea id="seq-body" value={step.body || ''} onChange={(e) => onUpdate({ body: e.target.value })}
-                  placeholder="Email body (supports {{first_name}}, {{company}}, etc.)"
-                  className="w-full min-h-[200px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
-              </div>
-              <p className="text-[10px] text-muted-foreground">An unsubscribe link will be automatically injected into all email steps.</p>
-            </>
-          )}
-
-          {/* WhatsApp fields */}
-          {step.type === 'whatsapp' && (
-            <div>
-              <label htmlFor={`seq-whatsapp-body-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Message</label>
-              <textarea id={`seq-whatsapp-body-${id}`} value={step.body || ''} onChange={(e) => onUpdate({ body: e.target.value })}
-                placeholder="WhatsApp message (supports {{first_name}}, {{company}}, etc.)"
-                className="w-full min-h-[120px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
-              <p className="text-[10px] text-muted-foreground">Meta delivers free-form text only inside its 24-hour service window; outside it the step records the provider error and retries.</p>
-            </div>
-          )}
-
-          {/* Task fields */}
-          {step.type === 'task' && (
-            <>
-              <div>
-                <label htmlFor="seq-task-title" className="block text-xs font-medium text-muted-foreground mb-1.5">Task Title *</label>
-                <Input id="seq-task-title" value={step.task_title || ''} onChange={(e) => onUpdate({ task_title: e.target.value })} placeholder="e.g., Follow up call" />
-              </div>
-              <div>
-                <label htmlFor={`seq-task-description-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Description</label>
-                <textarea id={`seq-task-description-${id}`} value={step.task_description || ''} onChange={(e) => onUpdate({ task_description: e.target.value })}
-                  placeholder="Task details"
-                  className="w-full min-h-[100px] px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" />
-              </div>
-            </>
-          )}
-        </div>
+        <SequenceStepFields id={id} step={step} onUpdate={onUpdate} />
       )}
     </div>
   )

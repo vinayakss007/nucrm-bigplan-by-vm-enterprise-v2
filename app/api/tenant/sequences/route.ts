@@ -123,6 +123,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           stepType: step.type || 'email',
           subject: step.subject || null,
           body: step.body || null,
+          metadata: step.metadata ?? {},
           delayHours: Math.floor((step.delay_minutes || 0) / 60),
           delayMinutes: (step.delay_minutes || 0) % 60,
           delayDays: 0,

@@ -20,6 +20,7 @@ import { sequenceEnrollments, sequenceSteps, sequenceStepLogs } from '@/drizzle/
 import { eq, and, inArray, sql } from 'drizzle-orm';
 import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
 import type { SendWindow } from './send-window';
+import { readGotoStep } from './sequence-branch';
 
 export type DueEnrollment = {
   id: string;
@@ -32,6 +33,8 @@ export type DueEnrollment = {
   contact: { email: string | null; phone: string | null; doNotContact: boolean } | null;
   /** Optional delivery window from `sequences.metadata.send_window` (#4759). */
   sendWindow: SendWindow | null;
+  /** Enrollment metadata; A/B attribution is written here (#4759). */
+  metadata: Record<string, unknown> | null;
 };
 
 /**
@@ -43,7 +46,7 @@ export type DueEnrollment = {
  */
 export type SequenceStepRow = Pick<
   typeof sequenceSteps.$inferSelect,
-  'id' | 'sequenceId' | 'stepNumber' | 'stepType' | 'subject' | 'body' | 'content'
+  'id' | 'sequenceId' | 'stepNumber' | 'stepType' | 'subject' | 'body' | 'content' | 'metadata'
 >;
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -157,6 +160,8 @@ export type PendingEmailSend = {
   html: string;
   text: string;
   bodyText: string;
+  /** Branch target from the step's metadata (#4759). */
+  branchStep?: number;
 };
 
 /** A WhatsApp send waiting on the claim tx to commit (#4759). */
@@ -164,6 +169,8 @@ export type PendingWhatsAppSend = {
   stepId: string;
   to: string;
   bodyText: string;
+  /** Branch target from the step's metadata (#4759). */
+  branchStep?: number;
 };
 
 /**
@@ -181,7 +188,7 @@ export type PendingWhatsAppSend = {
  */
 export function dueEnrollmentsSql(tenantId: string, limit = 100) {
   return sql`
-    SELECT e.id, e.tenant_id, e.sequence_id, e.contact_id, e.current_step, e.next_step_at, e.status, s.metadata AS sequence_metadata
+    SELECT e.id, e.tenant_id, e.sequence_id, e.contact_id, e.current_step, e.next_step_at, e.status, e.metadata, s.metadata AS sequence_metadata
     FROM sequence_enrollments e
     JOIN sequences s
       ON s.id = e.sequence_id
@@ -292,21 +299,26 @@ export function dueEnrollmentClaimSql(enrollmentId: string, tenantId: string) {
  * sanitize) so it is safe to run inside the claim transaction — no SMTP or
  * other network I/O happens here (#2223).
  */
-export function buildSequenceEmailPayload(enrollment: DueEnrollment, step: SequenceStepRow): PendingEmailSend {
+export function buildSequenceEmailPayload(
+  enrollment: DueEnrollment,
+  step: SequenceStepRow,
+  variant?: { subject?: string; body?: string },
+): PendingEmailSend {
   const APP_URL = process.env.NEXT_PUBLIC_APP_URL || '';
   // #1169: include the HMAC token so these links keep working now
   // that /api/unsubscribe requires and verifies it.
   const unsubToken = generateUnsubscribeToken(enrollment.contactId);
   const unsubLink = `${APP_URL}/api/unsubscribe?contact=${encodeURIComponent(enrollment.contactId)}&seq=${encodeURIComponent(enrollment.sequenceId)}&token=${unsubToken}`;
-  const emailBody = sanitizeHTMLServer(step.body || step.content || '');
+  const emailBody = sanitizeHTMLServer(variant?.body ?? step.body ?? step.content ?? '');
   const html = `<div style="font-family:sans-serif;max-width:600px">${emailBody.replace(/\n/g,'<br>')}<br><br><hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0"><p style="font-size:11px;color:#9ca3af">You received this email because you are enrolled in a follow-up sequence. <a href="${unsubLink}" style="color:#9ca3af">Unsubscribe</a></p></div>`;
   return {
     stepId: step.id,
     to: enrollment.contact?.email ?? '',
-    subject: step.subject || 'Follow up',
+    subject: variant?.subject ?? step.subject ?? 'Follow up',
     html,
     text: emailBody + `\n\nUnsubscribe: ${unsubLink}`,
     bodyText: emailBody,
+    branchStep: readGotoStep(step.metadata) ?? undefined,
   };
 }
 
@@ -314,8 +326,13 @@ export function buildSequenceEmailPayload(enrollment: DueEnrollment, step: Seque
  * Advance the enrollment to the next step (or complete it) inside `tx`.
  * Shared by the synchronous step types and the post-send confirmation tx.
  */
-export async function advanceOrCompleteStep(tx: DbTransaction, tenantId: string, enrollment: DueEnrollment): Promise<void> {
-  const nextStepNumber = enrollment.currentStep + 1;
+export async function advanceOrCompleteStep(
+  tx: DbTransaction,
+  tenantId: string,
+  enrollment: DueEnrollment,
+  nextStepOverride?: number,
+): Promise<void> {
+  const nextStepNumber = nextStepOverride ?? enrollment.currentStep + 1;
 
   // #2771 — `SELECT public.calculate_sequence_step_date(now(), …, …)` could not ever have worked,
   // twice over. It binds three arguments to a function declared with two
@@ -393,6 +410,7 @@ export async function finalizeStepLog(
   step: SequenceStepRow,
   outcome: StepLogOutcome,
   errorMessage: string | null,
+  branchStep?: number,
 ): Promise<boolean> {
   await tx.update(sequenceStepLogs)
     .set({
@@ -419,7 +437,7 @@ export async function finalizeStepLog(
     return false;
   }
 
-  await advanceOrCompleteStep(tx, tenantId, enrollment);
+  await advanceOrCompleteStep(tx, tenantId, enrollment, branchStep);
   return true;
 }
 

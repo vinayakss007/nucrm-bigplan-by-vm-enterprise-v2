@@ -32,6 +32,7 @@ import { apiFail } from '@/lib/api/api-envelope';
 import { buildSequenceWhatsAppPayload, claimStepLog, confirmStepSend } from '@/lib/cron/sequence-send';
 import { sendWhatsAppTextViaIntegration } from '@/lib/automation/send-channels';
 import { isWithinSendWindow, nextSendWindowStart, readSendWindow } from '@/lib/cron/send-window';
+import { chooseAbVariant, readAbVariants, readGotoStep } from '@/lib/cron/sequence-branch';
 
 const SEQUENCE_LOCK_KEY = 'cron:process-sequences';
 const SEQUENCE_LOCK_TTL = 120; // 2 minutes
@@ -96,6 +97,7 @@ async function cronRouteHandler(req: NextRequest) {
             status: r.status as string,
             contact: cMap.get(r.contact_id as string) ?? null,
             sendWindow: readSendWindow(r.sequence_metadata),
+            metadata: (r.metadata as Record<string, unknown> | null) ?? null,
           });
         }
 
@@ -108,7 +110,7 @@ async function cronRouteHandler(req: NextRequest) {
           // WHERE-only or never touched.
           columns: {
             id: true, sequenceId: true, stepNumber: true, stepType: true,
-            subject: true, body: true, content: true,
+            subject: true, body: true, content: true, metadata: true,
           },
           where: activeStepWhere(tenantId, uniqueSequenceIds),
         });
@@ -196,9 +198,23 @@ async function cronRouteHandler(req: NextRequest) {
               const claim = await claimStepLog(tx, tenantId, enrollment, step);
               if (claim.kind === 'recovered') return { kind: 'processed' };
               if (claim.kind === 'noop') return { kind: 'noop' };
+
+              // #4759: deterministic A/B pick; the assignment is stored on the
+              // enrollment so a report does not have to re-derive it.
+              const variant = chooseAbVariant(readAbVariants(step.metadata), `${enrollment.id}:${step.id}`);
+              if (variant) {
+                const ab = {
+                  ...(((enrollment.metadata ?? {})['ab'] as Record<string, string> | undefined) ?? {}),
+                  [step.id]: variant.key,
+                };
+                await tx.update(sequenceEnrollments)
+                  .set({ metadata: { ...(enrollment.metadata ?? {}), ab }, updatedAt: new Date() })
+                  .where(and(eq(sequenceEnrollments.id, enrollment.id), eq(sequenceEnrollments.tenantId, tenantId)));
+              }
+
               return channel === 'email'
-                ? { kind: 'send_email', message: buildSequenceEmailPayload(enrollment, step) }
-                : { kind: 'send_whatsapp', message: buildSequenceWhatsAppPayload(enrollment, step) };
+                ? { kind: 'send_email', message: buildSequenceEmailPayload(enrollment, step, variant ?? undefined) }
+                : { kind: 'send_whatsapp', message: buildSequenceWhatsAppPayload(enrollment, step, variant ?? undefined) };
             }
 
 
@@ -272,7 +288,7 @@ async function cronRouteHandler(req: NextRequest) {
               errorMessage = 'Contact has no WhatsApp number - step skipped';
             }
 
-            const didProcess = await finalizeStepLog(tx, tenantId, enrollment, step, outcome, errorMessage);
+            const didProcess = await finalizeStepLog(tx, tenantId, enrollment, step, outcome, errorMessage, readGotoStep(step.metadata) ?? undefined);
             return { kind: didProcess ? 'processed' : 'noop' };
           });
 
@@ -306,7 +322,7 @@ async function cronRouteHandler(req: NextRequest) {
 
             try {
               await db.transaction((tx) =>
-                confirmStepSend(tx, tenantId, enrollment, claim.message.stepId, success, errorMessage));
+                confirmStepSend(tx, tenantId, enrollment, claim.message.stepId, success, errorMessage, claim.message.branchStep));
             } catch (err) {
               void logError({ error: err, context: 'cron/process-sequences whatsapp-confirm', metadata: { enrollmentId: enrollment.id } });
             }
@@ -376,7 +392,7 @@ async function cronRouteHandler(req: NextRequest) {
           // recovery branch above finalizes it next run without resending.
           try {
             await db.transaction((tx) =>
-              confirmStepSend(tx, tenantId, enrollment, message.stepId, success, errorMessage));
+              confirmStepSend(tx, tenantId, enrollment, message.stepId, success, errorMessage, message.branchStep));
           } catch (err) {
             void logError({ error: err, context: 'cron/process-sequences send-confirm', metadata: { enrollmentId: enrollment.id } });
             // Best-effort revert so a failed send does not linger as

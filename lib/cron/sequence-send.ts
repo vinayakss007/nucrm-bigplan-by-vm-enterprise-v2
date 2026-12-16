@@ -22,6 +22,7 @@ import {
   type DueEnrollment,
   type SequenceStepRow,
 } from './sequence-steps';
+import { readGotoStep } from './sequence-branch';
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -114,6 +115,7 @@ export async function confirmStepSend(
   stepId: string,
   success: boolean,
   errorMessage: string | null,
+  branchStep?: number,
 ): Promise<void> {
   if (!success) {
     await tx.update(sequenceStepLogs)
@@ -139,17 +141,19 @@ export async function confirmStepSend(
       eq(sequenceStepLogs.tenantId, tenantId),
     ));
 
-  await advanceOrCompleteStep(tx, tenantId, enrollment);
+  await advanceOrCompleteStep(tx, tenantId, enrollment, branchStep);
 }
 
 /** The WhatsApp message a claim returns to the send phase. */
 export function buildSequenceWhatsAppPayload(
   enrollment: DueEnrollment,
   step: SequenceStepRow,
-): { stepId: string; to: string; bodyText: string } {
+  variant?: { body?: string },
+): { stepId: string; to: string; bodyText: string; branchStep?: number } {
   return {
     stepId: step.id,
     to: enrollment.contact?.phone ?? '',
-    bodyText: step.body || step.content || '',
+    bodyText: variant?.body ?? step.body ?? step.content ?? '',
+    branchStep: readGotoStep(step.metadata) ?? undefined,
   };
 }

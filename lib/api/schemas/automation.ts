@@ -92,6 +92,8 @@ export const createSequenceSchema = z.object({
     template_id: uuid,
     subject: z.string().max(200).optional(),
     body: z.string().max(10000).optional(),
+    // #4759: A/B variants and the branch target live in step metadata.
+    metadata: z.record(z.string(), z.unknown()).optional(),
   })).optional().default([]),
 });
 
