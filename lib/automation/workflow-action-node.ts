@@ -98,10 +98,23 @@ export async function executeActionNode(
       case 'update_contact': {
         const contactId = ctx.contact_id as string;
         if (!contactId) break;
+        // Same allowlist as the rules engine (lib/automation/engine.ts): a
+        // workflow must not be able to clear doNotContact/unsubscribed or
+        // rewrite an owner by naming the column. Both spellings are accepted
+        // and written as the Drizzle property name.
+        const allowedFields: Record<string, string> = {
+          lead_status: 'leadStatus', leadStatus: 'leadStatus',
+          lifecycle_stage: 'lifecycleStage', lifecycleStage: 'lifecycleStage',
+          assigned_to: 'assignedTo', assignedTo: 'assignedTo',
+          score: 'score', tags: 'tags',
+        };
         const updates: Record<string, unknown> = { updatedAt: new Date() };
-        if (data.field && data.value) {
-          updates[data.field as string] = data.value;
+        if (typeof data.field !== 'string' || !data.field) break;
+        const column = allowedFields[data.field];
+        if (!column) {
+          throw new Error(`Field "${data.field}" is not updatable by a workflow`);
         }
+        updates[column] = data.value;
         await dbOrTx.update(contacts).set(updates)
           .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
         break;
