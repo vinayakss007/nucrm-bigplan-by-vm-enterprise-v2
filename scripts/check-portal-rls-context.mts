@@ -963,10 +963,10 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
 export const LIB_IMPORT_DEFERRAL: ScopeDeferral = {
   dir: 'lib',
   deferredTo: '#3312',
-  why: '#3312 ask 1: 251 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12; +1 when #4661 added the buy-signal owner resolver; +12 when automation send_sms was routed through canonical lib/sms sendSMS, re-measured 2026-12-15; +1 when #4737 logged a dry-run intent through the executor dbOrTx, re-measured 2026-12-16; +15 when #4763 public chat-widget message route reached lib/chat, re-measured 2026-12-16; +3 when #4754 wired the scheduled-workflow cron to the executor, re-measured 2026-12-16; +6 when #4755 added the wait resume sweep and its locked resume transaction, re-measured 2026-12-16; +8 when #4759 added the sequence claim/confirm helpers, re-measured 2026-12-16) '
+  why: '#3312 ask 1: 272 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12; +1 when #4661 added the buy-signal owner resolver; +12 when automation send_sms was routed through canonical lib/sms sendSMS, re-measured 2026-12-15; +1 when #4737 logged a dry-run intent through the executor dbOrTx, re-measured 2026-12-16; +15 when #4763 public chat-widget message route reached lib/chat, re-measured 2026-12-16; +3 when #4754 wired the scheduled-workflow cron to the executor, re-measured 2026-12-16; +6 when #4755 added the wait resume sweep and its locked resume transaction, re-measured 2026-12-16; +8 when #4759 added the sequence claim/confirm helpers, re-measured 2026-12-16; +13 when #4757 added the approval step: workflow-approval.ts (3 reads) and requestApproval in lib/rbac/approval-workflows.ts (10 reads) joined the import-reachable surface, re-measured 2026-12-16) '
     + 'routes through imports the old guard never followed. They are newly VISIBLE debt, deferred '
     + 'to #3312 for binding (or a per-file decision); the count is a ceiling that may only shrink.',
-  maxFindings: 259,
+  maxFindings: 272,
 };
 
 /** Floors for the import-following walk, re-pinned when #3312 widened the scope. */

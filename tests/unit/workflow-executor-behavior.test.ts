@@ -24,12 +24,14 @@ const safeFetch = vi.fn().mockResolvedValue({ ok: true });
 const captureError = vi.fn();
 const sendSMS = vi.fn().mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
 const integrationsFindFirst = vi.fn().mockResolvedValue(undefined);
+const requestApproval = vi.fn().mockResolvedValue({ id: 'apr-1', status: 'pending', currentStep: 1 });
 
 vi.mock('@/lib/email/service', () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
 vi.mock('@/lib/sms', () => ({ sendSMS: (...a: unknown[]) => sendSMS(...a) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: (...a: unknown[]) => createNotification(...a) }));
 vi.mock('@/lib/security/ssrf', () => ({ safeFetch: (...a: unknown[]) => safeFetch(...a) }));
 vi.mock('@/lib/capture-error', () => ({ captureError: (...a: unknown[]) => captureError(...a) }));
+vi.mock('@/lib/rbac/approval-workflows', () => ({ requestApproval: (...a: unknown[]) => requestApproval(...a) }));
 // Real escapeHtml is used (imported by the module) — no mock, so we verify actual escaping.
 
 // Drizzle schema tables are only used as opaque references in eq()/insert().
@@ -38,6 +40,7 @@ vi.mock('@/drizzle/schema', () => ({
   workflowExecutions: { id: 'workflowExecutions.id' },
   workflowActionLogs: {},
   workflowExecutionLogs: {},
+  approvalRequests: { id: 'approvalRequests.id', tenantId: 'approvalRequests.tenantId', status: 'approvalRequests.status', reason: 'approvalRequests.reason' },
   contacts: { id: 'contacts.id', tenantId: 'contacts.tenantId', tags: 'contacts.tags' },
   deals: { id: 'deals.id', tenantId: 'deals.tenantId' },
   tasks: {},
@@ -690,5 +693,81 @@ describe('durable waits (#4755)', () => {
     const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
     await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('skipped');
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('approval steps (#4757)', () => {
+  const approvalNode: Node = { id: 'ap', type: 'approval', data: { approver_roles: 'manager, finance' } };
+  const mailNode: Node = { id: 'a', type: 'action_send_email', data: { to: 'x@x.com', subject: 's', body: 'b' } };
+  const suspendedRow = (approvalRequestId = 'apr-1') => ({
+    id: 'exec-9', workflowId: 'wf-1', tenantId: 't-1',
+    metadata: { wait: { nodeId: 'ap', resumeAt: new Date().toISOString(), approvalRequestId, visited: ['trg', 'ap'], ctx: {}, actionFailures: [] } },
+  });
+
+  it('creates an approval request through the existing chain and suspends the run', async () => {
+    queueWorkflow([trigger, approvalNode, mailNode], [edge('trg', 'ap'), edge('ap', 'a')]);
+
+    const id = await run({ userId: 'u-1' });
+
+    expect(id).toBe('exec-1');
+    expect(requestApproval).toHaveBeenCalledWith(
+      't-1', 'workflow_execution', 'exec-1', 'workflow:wf-1', 'u-1',
+      ['manager', 'finance'], undefined, expect.anything(),
+    );
+    // The graph did not continue past the approval step.
+    expect(sendEmail).not.toHaveBeenCalled();
+    const suspended = harness.updates.find(
+      (u) => (u.set.metadata as { wait?: { approvalRequestId?: string } })?.wait?.approvalRequestId === 'apr-1',
+    );
+    expect(suspended).toBeTruthy();
+  });
+
+  it('does not create an approval request in a dry run', async () => {
+    queueWorkflow([trigger, approvalNode, mailNode], [edge('trg', 'ap'), edge('ap', 'a')]);
+
+    await run({ dryRun: true });
+
+    expect(requestApproval).not.toHaveBeenCalled();
+    expect(harness.inserts.some((i) => (i.values.message as string)?.includes('[dry-run] would request approval'))).toBe(true);
+    // The dry run walks past the step without pausing, and the mail stays unsent.
+    expect(harness.updates.find((u) => (u.set.metadata as { wait?: unknown })?.wait)).toBeFalsy();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('keeps a run suspended while its approval request is pending', async () => {
+    harness.selectQueue.push([suspendedRow()]);
+    harness.selectQueue.push([{ status: 'pending', reason: null }]);
+
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('skipped');
+    expect(sendEmail).not.toHaveBeenCalled();
+    // The wait state is untouched, so the next tick can retry it.
+    expect(harness.updates.find((u) => u.set.metadata && !(u.set.metadata as { wait?: unknown }).wait)).toBeFalsy();
+  });
+
+  it('resumes the run on approval and completes it', async () => {
+    harness.selectQueue.push([suspendedRow()]);
+    harness.selectQueue.push([{ status: 'approved', reason: null }]);
+    queueWorkflow([trigger, approvalNode, mailNode], [edge('trg', 'ap'), edge('ap', 'a')]);
+
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('resumed');
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(harness.updates.find((u) => u.set.status === 'completed')).toBeTruthy();
+  });
+
+  it('stops the run on rejection and writes the reason to the run log and the execution', async () => {
+    harness.selectQueue.push([suspendedRow()]);
+    harness.selectQueue.push([{ status: 'rejected', reason: 'amount too high' }]);
+
+    const { resumeWaitingWorkflow } = await import('@/lib/automation/workflow-executor');
+    await expect(resumeWaitingWorkflow('exec-9')).resolves.toBe('failed');
+
+    expect(sendEmail).not.toHaveBeenCalled();
+    const rejectionLog = harness.inserts.find((i) => (i.values.message as string)?.includes('amount too high'));
+    expect(rejectionLog).toBeTruthy();
+    const failed = harness.updates.find((u) => u.set.status === 'failed');
+    expect(failed?.set.errorMessage).toContain('amount too high');
   });
 });
