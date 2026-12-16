@@ -81,3 +81,22 @@ export function WorkflowTriggerPolicy({
     </div>
   )
 }
+
+/** The `trigger_config` both builders save, from the pickers and the policy. */
+export function buildTriggerConfig(input: {
+  triggerType: string
+  entity: string
+  event: string
+  cron: string
+  allowReenrollment: boolean
+  goal: TriggerGoalDraft | null
+}): Record<string, unknown> {
+  return {
+    ...(input.triggerType === 'event' ? { entity: input.entity, event: input.event } : {}),
+    ...(input.triggerType === 'schedule' ? { cron: input.cron.trim() } : {}),
+    ...(input.allowReenrollment ? {} : { allow_reenrollment: false }),
+    ...(input.goal?.field.trim()
+      ? { goal: { field: input.goal.field.trim(), operator: input.goal.operator, value: input.goal.value } }
+      : {}),
+  };
+}

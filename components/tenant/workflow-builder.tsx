@@ -22,7 +22,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2, ShieldCheck, Upload
+  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2, ShieldCheck
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fetchJsonOrThrow } from '@/lib/fetch-json'
@@ -38,7 +38,8 @@ import {
   type WorkflowTriggerType,
 } from '@/lib/automation/workflow-trigger'
 import { WorkflowTriggerControls } from './workflow-trigger-controls'
-import { WorkflowTriggerPolicy, type TriggerGoalDraft } from './workflow-trigger-policy'
+import { WorkflowTriggerPolicy, buildTriggerConfig, type TriggerGoalDraft } from './workflow-trigger-policy'
+import { WorkflowPublishButton } from './workflow-publish-button'
 import { readTriggerPolicy } from '@/lib/automation/workflow-snapshot'
 import { workflowSummary } from '@/lib/automation/workflow-summary'
 import { WorkflowNodeHandles } from './workflow-node-handles'
@@ -174,7 +175,6 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
   const [scheduleCron, setScheduleCron] = useState('0 9 * * *')
   const [allowReenrollment, setAllowReenrollment] = useState(true)
   const [goal, setGoal] = useState<TriggerGoalDraft | null>(null)
-  const [publishing, setPublishing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [showPalette, setShowPalette] = useState(true)
@@ -433,12 +433,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         name: workflowName.trim(),
         description: workflowDescription,
         trigger_type: triggerType,
-        trigger_config: {
-          ...(triggerType === 'event' ? { entity: triggerEntity, event: triggerEventName } : {}),
-          ...(triggerType === 'schedule' ? { cron: scheduleCron.trim() } : {}),
-          ...(allowReenrollment ? {} : { allow_reenrollment: false }),
-          ...(goal?.field.trim() ? { goal: { field: goal.field.trim(), operator: goal.operator, value: goal.value } } : {}),
-        },
+        trigger_config: buildTriggerConfig({ triggerType, entity: triggerEntity, event: triggerEventName, cron: scheduleCron, allowReenrollment, goal }),
         nodes: nodes.map(n => ({ ...n, data: { ...n.data } })),
         edges: edges.map(e => ({
           id: e.id,
@@ -462,19 +457,6 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
       toast.error(errorMessage(err, 'Failed to save workflow'))
     } finally {
       setSaving(false)
-    }
-  }
-
-  const publishWorkflow = async () => {
-    if (!workflowId) { toast.error('Save the workflow first'); return }
-    setPublishing(true)
-    try {
-      const data = await fetchJsonOrThrow<{ data: { version: number } }>(`/api/tenant/workflows/${workflowId}/publish`, { method: 'POST' })
-      toast.success(`Published version ${data.data.version}`)
-    } catch (err: unknown) {
-      toast.error(errorMessage(err, 'Failed to publish workflow'))
-    } finally {
-      setPublishing(false)
     }
   }
 
@@ -582,15 +564,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
             {showPalette ? 'Hide' : 'Show'} Palette
           </Button>
           <WorkflowRunButtons testing={testing} canRun={Boolean(workflowId)} onRun={(dryRun) => { void testWorkflow(dryRun) }} />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={publishWorkflow}
-            disabled={publishing || !workflowId}
-          >
-            {publishing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}
-            Publish
-          </Button>
+          <WorkflowPublishButton workflowId={workflowId} />
           <Button
             size="sm"
             onClick={saveWorkflow}
