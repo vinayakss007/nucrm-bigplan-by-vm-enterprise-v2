@@ -10,6 +10,7 @@ import { db } from '@/drizzle/db';
 import { auditLogs } from '@/drizzle/schema';
 import { verifyAuditChain } from '@/lib/audit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * GET /api/system/audit-verify
@@ -42,7 +43,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { searchParams } = new URL(request.url);
     const requestedLimit = Number(searchParams.get('limit') ?? '1000');
