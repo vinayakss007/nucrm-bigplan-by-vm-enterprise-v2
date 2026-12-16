@@ -10,6 +10,7 @@ import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { checkPublicRateLimit } from '@/lib/rate-limit-simple';
 import { getSessionMessages, getVisitorSession, sendMessage } from '@/lib/chat';
 import { isEntityId } from '@/lib/id';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * Public visitor half of the live-chat widget (#4763).
@@ -50,11 +51,11 @@ export async function GET(
     const { sessionId } = await params;
     const visitorId = new URL(request.url).searchParams.get('visitorId');
     if (!isEntityId(sessionId) || !visitorId) {
-      return NextResponse.json({ error: 'Chat session not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Chat session not found'), { status: 404 });
     }
 
     const session = await getVisitorSession(sessionId, visitorId);
-    if (!session) return NextResponse.json({ error: 'Chat session not found' }, { status: 404 });
+    if (!session) return NextResponse.json(apiFail('NOT_FOUND', 'Chat session not found'), { status: 404 });
 
     const messages = await getSessionMessages(sessionId, session.tenantId, 100);
     // The agent endpoint reads newest-first; the widget renders oldest-first.
@@ -77,12 +78,12 @@ export async function POST(
     if (validated instanceof NextResponse) return validated;
 
     if (!isEntityId(sessionId)) {
-      return NextResponse.json({ error: 'Chat session not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Chat session not found'), { status: 404 });
     }
     const session = await getVisitorSession(sessionId, validated.data.visitorId);
-    if (!session) return NextResponse.json({ error: 'Chat session not found' }, { status: 404 });
+    if (!session) return NextResponse.json(apiFail('NOT_FOUND', 'Chat session not found'), { status: 404 });
     if (session.status === 'closed') {
-      return NextResponse.json({ error: 'Chat session is closed' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'Chat session is closed'), { status: 409 });
     }
 
     const result = await sendMessage({
@@ -91,8 +92,8 @@ export async function POST(
       content: validated.data.content,
       senderType: 'visitor',
     });
-    if (!result.success) return NextResponse.json({ error: result.error }, { status: 400 });
-    if (!result.message) return NextResponse.json({ error: 'Message was not stored' }, { status: 500 });
+    if (!result.success) return NextResponse.json(apiFail('BAD_REQUEST', result.error ?? 'Message rejected'), { status: 400 });
+    if (!result.message) return NextResponse.json(apiFail('INTERNAL_ERROR', 'Message was not stored'), { status: 500 });
 
     return NextResponse.json({ data: project(result.message) }, { status: 201 });
   } catch (err) {
