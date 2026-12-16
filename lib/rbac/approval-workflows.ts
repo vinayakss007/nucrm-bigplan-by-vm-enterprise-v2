@@ -7,6 +7,7 @@ import { db } from '@/drizzle/db';
 import { approvalRequests } from '@/drizzle/schema/core';
 import { activities } from '@/drizzle/schema/infra';
 import { eq, and } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 export interface ApprovalRule {
   id: string;
@@ -114,7 +115,7 @@ export async function requestApproval(
   entityType: string,
   entityId: string,
   ruleId: string,
-  requestedBy: string,
+  requestedBy: string | null,
   /**
    * Optional ordered approval chain (#1632). Pass approver role slugs in the
    * order they must approve (e.g. ['manager','finance','vp']). Omitting this
@@ -122,7 +123,13 @@ export async function requestApproval(
    */
   chainRoles?: string[],
   /** #2597 A3: the staged mutation, applied only on final approval. */
-  pendingData?: unknown
+  pendingData?: unknown,
+  /**
+   * #4757: run inside the caller's transaction instead of opening one here.
+   * Workflow approval steps must commit atomically with the execution's wait
+   * state, and they may have no requesting user (system/schedule triggers).
+   */
+  executor?: NodePgDatabase | typeof db
 ): Promise<ApprovalRequest> {
   const steps: ApprovalStep[] = (chainRoles ?? [])
     .filter((role) => typeof role === 'string' && role.trim())
@@ -135,8 +142,8 @@ export async function requestApproval(
       reason: null,
     }));
 
-  const [result] = await db.transaction(async (tx) => {
-    const [r] = await tx.insert(approvalRequests).values({
+  const insertRequest = async (dbOrTx: NodePgDatabase | typeof db) => {
+    const [r] = await dbOrTx.insert(approvalRequests).values({
       tenantId,
       entityType,
       entityId,
@@ -148,7 +155,7 @@ export async function requestApproval(
       ...(pendingData === undefined ? {} : { pendingData }),
     }).returning();
 
-    await tx.insert(activities).values({
+    await dbOrTx.insert(activities).values({
       tenantId,
       userId: requestedBy,
       entityType,
@@ -158,8 +165,12 @@ export async function requestApproval(
       metadata: { ruleId },
     });
 
-    return [r];
-  });
+    return r;
+  };
+
+  const result = executor
+    ? await insertRequest(executor)
+    : await db.transaction((tx) => insertRequest(tx));
 
   return result as unknown as ApprovalRequest;
 }

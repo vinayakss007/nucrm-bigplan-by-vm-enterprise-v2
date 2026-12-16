@@ -9,6 +9,7 @@ import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { approveRequest, rejectRequest } from '@/lib/rbac/approval-workflows';
 import { applyApprovedChange } from '@/lib/rbac/approval-producer';
+import { releaseWorkflowApprovalDecision } from '@/lib/automation/workflow-approval';
 import { db } from '@/drizzle/db';
 import { approvalRequests } from '@/drizzle/schema/core';
 import { eq, and, desc } from 'drizzle-orm';
@@ -78,6 +79,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         { status: 404 }
       );
     }
+
+    // #4757: a workflow approval releases its suspended run along the decided edge.
+    await releaseWorkflowApprovalDecision(result, ctx.userId);
 
     return NextResponse.json({ data: result, ...(applied ? { applied } : {}) });
   } catch (err: unknown) { return apiError(err); }

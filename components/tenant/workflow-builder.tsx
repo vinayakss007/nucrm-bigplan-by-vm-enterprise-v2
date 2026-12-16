@@ -22,7 +22,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2
+  Plus, Save, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, Undo2, Redo2, ShieldCheck
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fetchJsonOrThrow } from '@/lib/fetch-json'
@@ -40,6 +40,7 @@ import {
 import { WorkflowTriggerControls } from './workflow-trigger-controls'
 import { workflowSummary } from '@/lib/automation/workflow-summary'
 import { WorkflowNodeHandles } from './workflow-node-handles'
+import { WorkflowNodeConfigPanel } from './workflow-node-config'
 
 // ─── Custom Node Data Type ─────────────────────────────────────────────────────
 
@@ -102,6 +103,7 @@ const NODE_PALETTE = [
   { type: 'action_create_deal', label: 'Create Deal', icon: DollarSign, color: 'bg-indigo-500', textColor: 'text-indigo-600', bgColor: 'bg-indigo-50 dark:bg-indigo-950/30', borderColor: 'border-indigo-300 dark:border-indigo-700' },
   { type: 'action_fire_webhook', label: 'Fire Webhook', icon: GitBranch, color: 'bg-orange-500', textColor: 'text-orange-600', bgColor: 'bg-orange-50 dark:bg-orange-950/30', borderColor: 'border-orange-300 dark:border-orange-700' },
   { type: 'condition', label: 'Condition', icon: GitBranch, color: 'bg-yellow-500', textColor: 'text-yellow-600', bgColor: 'bg-yellow-50 dark:bg-yellow-950/30', borderColor: 'border-yellow-300 dark:border-yellow-700' },
+  { type: 'approval', label: 'Approval', icon: ShieldCheck, color: 'bg-rose-500', textColor: 'text-rose-600', bgColor: 'bg-rose-50 dark:bg-rose-950/30', borderColor: 'border-rose-300 dark:border-rose-700' },
   { type: 'wait', label: 'Wait', icon: Clock, color: 'bg-slate-500', textColor: 'text-slate-600', bgColor: 'bg-slate-50 dark:bg-slate-950/30', borderColor: 'border-slate-300 dark:border-slate-700' },
 ]
 
@@ -642,190 +644,23 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         </div>
 
         {/* Node Config Panel */}
-        {selectedNode && (
-          <div className="w-72 shrink-0 max-w-[85vw] border-l border-border bg-card overflow-y-auto max-md:absolute max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:z-20 max-md:shadow-xl">
-            <div className="p-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold">Node Config</h3>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => deleteNode(selectedNode)}
-                  >
-                    <Trash2 className="w-4 h-4 text-red-500" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedNode(null)}
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-
-              {(() => {
-                const node = nodes.find(n => n.id === selectedNode)
-                if (!node) return null
-                const _palette = NODE_PALETTE.find(p => p.type === node.data.nodeType)
-                // The config editor only reads/writes primitive fields; view the
-                // untyped config through a record of optional primitives (#1268).
-                const cfg = node.data.config as Record<string, string | number | undefined>
-
-                return (
-                  <>
-                    <div>
-                      <label htmlFor="wf-label" className="block text-xs font-medium text-muted-foreground mb-1">Label</label>
-                      <input id="wf-label"
-                        value={node.data.label}
-                        onChange={e => setNodes(nds => nds.map(n =>
-                          n.id === selectedNode ? { ...n, data: { ...n.data, label: e.target.value } } : n
-                        ))}
-                        className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                      />
-                    </div>
-
-                    {node.data.nodeType === 'action_send_email' && (
-                      <>
-                        <div>
-                          <label htmlFor="wf-subject" className="block text-xs font-medium text-muted-foreground mb-1">Subject</label>
-                          <input id="wf-subject"
-                            value={cfg?.subject || ''}
-                            onChange={e => setNodes(nds => nds.map(n =>
-                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, subject: e.target.value } } } : n
-                            ))}
-                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                            placeholder="Use {{first_name}} for variables"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="wf-body" className="block text-xs font-medium text-muted-foreground mb-1">Body</label>
-                          <textarea id="wf-body"
-                            value={cfg?.body || ''}
-                            onChange={e => setNodes(nds => nds.map(n =>
-                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, body: e.target.value } } } : n
-                            ))}
-                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                            rows={4}
-                            placeholder="Email body content"
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {node.data.nodeType === 'action_create_task' && (
-                      <>
-                        <div>
-                          <label htmlFor="wf-task-title" className="block text-xs font-medium text-muted-foreground mb-1">Task Title</label>
-                          <input id="wf-task-title"
-                            value={cfg?.title || ''}
-                            onChange={e => setNodes(nds => nds.map(n =>
-                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, title: e.target.value } } } : n
-                            ))}
-                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                            placeholder="Follow up with contact"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="wf-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
-                          <select id="wf-priority"
-                            value={cfg?.priority || 'medium'}
-                            onChange={e => setNodes(nds => nds.map(n =>
-                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, priority: e.target.value } } } : n
-                            ))}
-                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                          >
-                            <option value="low">Low</option>
-                            <option value="medium">Medium</option>
-                            <option value="high">High</option>
-                            <option value="urgent">Urgent</option>
-                          </select>
-                        </div>
-                      </>
-                    )}
-
-                    {node.data.nodeType === 'action_send_notification' && (
-                      <>
-                        <div>
-                          <label htmlFor="wf-title" className="block text-xs font-medium text-muted-foreground mb-1">Title</label>
-                          <input id="wf-title"
-                            value={cfg?.title || ''}
-                            onChange={e => setNodes(nds => nds.map(n =>
-                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, title: e.target.value } } } : n
-                            ))}
-                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                          />
-                        </div>
-                        <div>
-                          <label htmlFor="wf-body-2" className="block text-xs font-medium text-muted-foreground mb-1">Body</label>
-                          <textarea id="wf-body-2"
-                            value={cfg?.body || ''}
-                            onChange={e => setNodes(nds => nds.map(n =>
-                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, body: e.target.value } } } : n
-                            ))}
-                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                            rows={3}
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {node.data.nodeType === 'action_add_tag' && (
-                      <div>
-                        <label htmlFor="wf-tag-name" className="block text-xs font-medium text-muted-foreground mb-1">Tag Name</label>
-                        <input id="wf-tag-name"
-                          value={cfg?.tag || ''}
-                          onChange={e => setNodes(nds => nds.map(n =>
-                            n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, tag: e.target.value } } } : n
-                          ))}
-                          className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                          placeholder="tag-name"
-                        />
-                      </div>
-                    )}
-
-                    {node.data.nodeType === 'action_fire_webhook' && (
-                      <div>
-                        <label htmlFor="wf-webhook-url" className="block text-xs font-medium text-muted-foreground mb-1">Webhook URL</label>
-                        <input id="wf-webhook-url"
-                          value={cfg?.url || ''}
-                          onChange={e => setNodes(nds => nds.map(n =>
-                            n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, url: e.target.value } } } : n
-                          ))}
-                          className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                          placeholder="https://example.com/webhook"
-                        />
-                      </div>
-                    )}
-
-                    {node.data.nodeType === 'wait' && (
-                      <div>
-                        <label htmlFor="wf-wait-seconds" className="block text-xs font-medium text-muted-foreground mb-1">Wait (seconds)</label>
-                        <input id="wf-wait-seconds"
-                          type="number"
-                          value={cfg?.seconds || 60}
-                          onChange={e => setNodes(nds => nds.map(n =>
-                            n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, seconds: parseInt(e.target.value) } } } : n
-                          ))}
-                          className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-                        />
-                      </div>
-                    )}
-
-                    <div className="pt-2">
-                      <p className="text-xs text-muted-foreground">
-                        Variables: <code className="bg-muted px-1 rounded">{'{{first_name}}'}</code>{' '}
-                        <code className="bg-muted px-1 rounded">{'{{email}}'}</code>{' '}
-                        <code className="bg-muted px-1 rounded">{'{{company}}'}</code>
-                      </p>
-                    </div>
-                  </>
-                )
-              })()}
-            </div>
-          </div>
-        )}
+        {selectedNode && (() => {
+          const node = nodes.find(n => n.id === selectedNode)
+          if (!node) return null
+          return (
+            <WorkflowNodeConfigPanel
+              node={node}
+              onLabelChange={label => setNodes(nds => nds.map(n =>
+                n.id === selectedNode ? { ...n, data: { ...n.data, label } } : n
+              ))}
+              onConfigChange={(key, value) => setNodes(nds => nds.map(n =>
+                n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, [key]: value } } } : n
+              ))}
+              onDelete={() => deleteNode(selectedNode)}
+              onClose={() => setSelectedNode(null)}
+            />
+          )
+        })()}
       </div>
     </div>
   )

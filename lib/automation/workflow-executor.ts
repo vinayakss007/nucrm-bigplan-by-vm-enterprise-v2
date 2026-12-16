@@ -8,6 +8,7 @@
 import { waitDelayMs } from './wait-delay';
 import { executeActionNode } from './workflow-action-node';
 import { WorkflowSuspended, INLINE_WAIT_MAX_MS, readWaitState } from './workflow-wait';
+import { approvalBranchHandle, suspendForApproval } from './workflow-approval';
 import { db } from '@/drizzle/db';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
@@ -286,6 +287,18 @@ async function executeNode(
       break;
     }
 
+    case 'approval': {
+      // #4757: create the approval request and suspend through the #4755 wait
+      // mechanism; the decision routes make the wait due and the resume below
+      // follows the approved/rejected edge.
+      const suspended = await suspendForApproval(dbOrTx, {
+        executionId, tenantId, nodeId, userId, data, ctx,
+        visited: [...visited], actionFailures, dryRun,
+      });
+      if (suspended) throw suspended;
+      break;
+    }
+
     default: {
       // Action nodes: action_send_email, action_create_task, etc.
       if (kind.startsWith('action_')) {
@@ -367,8 +380,19 @@ export async function resumeWaitingWorkflow(
     const visited = new Set(state.visited);
     const actionFailures = [...state.actionFailures];
 
+    // #4757: an approval resumes along its decided edge only; unlabelled edges
+    // stay the default path of existing graphs. Other waits keep all children.
+    const suspendedNode = nodes.find((n) => n.id === state.nodeId);
+    const isApproval = suspendedNode !== undefined && nodeKind(suspendedNode) === 'approval';
+    const approvalHandle = isApproval ? approvalBranchHandle(state.ctx) : null;
+    if (isApproval && !approvalHandle) {
+      await updateExecution(tx, row.id, 'failed', null, 'Approval wait resumed without a decision');
+      return 'failed';
+    }
+
     try {
       for (const edge of children.get(state.nodeId) || []) {
+        if (approvalHandle && edge.handle && edge.handle !== approvalHandle) continue;
         await executeNode(tx, edge.target, nodes, children, row.id, row.tenantId, state.userId, state.ctx, visited, actionFailures);
       }
     } catch (err) {

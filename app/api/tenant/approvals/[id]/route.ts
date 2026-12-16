@@ -22,6 +22,7 @@ import { apiError } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
 import { approveRequest, rejectRequest } from '@/lib/rbac/approval-workflows';
 import { applyApprovedChange } from '@/lib/rbac/approval-producer';
+import { releaseWorkflowApprovalDecision } from '@/lib/automation/workflow-approval';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
@@ -86,6 +87,9 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (!result) {
       return NextResponse.json({ error: 'Failed to update approval request' }, { status: 500 });
     }
+
+    // #4757: a workflow approval releases its suspended run along the decided edge.
+    await releaseWorkflowApprovalDecision(result, ctx.userId);
 
     await logAudit({
       tenantId: ctx.tenantId,
