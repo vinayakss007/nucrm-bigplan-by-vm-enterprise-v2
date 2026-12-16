@@ -66,6 +66,9 @@ const WEEK = 7 * DAY;
 
 export const CRON_JOBS: readonly CronJobSpec[] = [
   { name: 'process-sequences', path: '/api/cron/process-sequences', cron: '*/5 * * * *', owner: 'email', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
+  // #4755: continues workflow runs suspended on a long wait. Same cadence as
+  // the sequence sweep; each due wait is resumed in its own locked transaction.
+  { name: 'resume-workflow-waits', path: '/api/cron/resume-workflow-waits', cron: '*/5 * * * *', owner: 'automation', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'run-scheduled-workflows', path: '/api/cron/run-scheduled-workflows', cron: '*/5 * * * *', owner: 'automation', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'retry-webhooks', path: '/api/cron/retry-webhooks', cron: '*/10 * * * *', owner: 'integrations', maxDurationMs: 120_000, expectedEveryMs: 10 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'task-reminders', path: '/api/cron/task-reminders', cron: '0 * * * *', owner: 'crm', maxDurationMs: 120_000, expectedEveryMs: HOUR, sources: { crontab: true, vercel: true, scheduler: true } },
