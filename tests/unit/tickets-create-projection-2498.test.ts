@@ -59,8 +59,10 @@ vi.mock('@/lib/db/request-connection', () => ({
   getPinnedClient: () => undefined,
 }));
 
-vi.mock('@/drizzle/db', () => ({
-  db: {
+vi.mock('@/drizzle/db', () => {
+  // #4761 wraps the ticket insert and assignment in db.transaction; the mock
+  // hands the callback the same fake so the projection assertions still apply.
+  const db = {
     select: () => ({
       from: () => ({
         where: () => ({ limit: () => ({ offset: () => Promise.resolve([]) }) }),
@@ -77,8 +79,9 @@ vi.mock('@/drizzle/db', () => ({
         },
       }),
     }),
-  },
-}));
+  };
+  return { db: { ...db, transaction: async (fn: (tx: typeof db) => unknown) => fn(db) } };
+});
 
 vi.mock('@/lib/auth/session', () => ({
   verifyToken: vi.fn(async () => null),

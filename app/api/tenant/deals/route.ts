@@ -15,6 +15,7 @@ import { deals, contacts, companies, users, tenants, plans, activities, dealStag
 import { eq, and, or, desc, sql, ilike, isNull } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { fireWebhooks } from '@/lib/webhooks';
+import { resolveAssignee } from '@/lib/assignment-resolver';
 import { logError } from '@/lib/errors-server';
 import { createNotification } from '@/lib/notifications';
 import { cache } from '@/lib/cache';
@@ -229,6 +230,22 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
       if (!d) throw new Error('Failed to create deal');
 
+      // #4761: assignment rules were only consulted for leads. When the caller
+      // did not pick an owner, resolve one with the same engine inside this
+      // transaction (the round-robin cursor and audit log commit with the deal).
+      if (!v.assigned_to) {
+        const resolved = await resolveAssignee(tx, {
+          tenantId: ctx.tenantId,
+          entityType: 'deal',
+          entityId: d.id,
+          context: { location: null, skills: null },
+        });
+        if (resolved && resolved.assignedTo !== d.assignedTo) {
+          await tx.update(deals).set({ assignedTo: resolved.assignedTo }).where(eq(deals.id, d.id));
+          d.assignedTo = resolved.assignedTo;
+        }
+      }
+
       await tx.update(tenants)
         .set({ currentDeals: sql`COALESCE(${tenants.currentDeals}, 0) + 1` })
         .where(eq(tenants.id, ctx.tenantId));
@@ -260,7 +277,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           dueDate,
           dealId: d.id,
           contactId: v.contact_id || null,
-          assignedTo: v.assigned_to || ctx.userId,
+          assignedTo: d.assignedTo ?? ctx.userId,
           createdBy: ctx.userId,
         });
 
@@ -275,9 +292,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // #4760: recompute calculated custom fields from the created deal.
     if (deal) await syncCalculatedFields(ctx.tenantId, 'deal', deal.id, deal);
 
-    if (v.assigned_to && v.assigned_to !== ctx.userId) {
+    if (deal.assignedTo && deal.assignedTo !== ctx.userId) {
       createNotification({
-        userId: v.assigned_to,
+        userId: deal.assignedTo,
         tenantId: ctx.tenantId,
         type: 'deal_assigned',
         title: `Deal assigned: ${deal.title}`,

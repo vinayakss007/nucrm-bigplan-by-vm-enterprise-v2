@@ -13,6 +13,7 @@ import { db } from '@/drizzle/db';
 import { supportTickets, contacts, users } from '@/drizzle/schema';
 import { eq, and, desc, sql, isNull } from 'drizzle-orm';
 import { fireWebhooks } from '@/lib/webhooks';
+import { resolveAssignee } from '@/lib/assignment-resolver';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -108,35 +109,58 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
 
-    const [row] = await db.insert(supportTickets)
-      .values({
-        tenantId: ctx.tenantId,
-        createdBy: ctx.userId,
-        contactId: v.contact_id || null,
-        subject: v.subject,
-        body: ticketBodyText(v),
-        category: v.category || 'general',
-        priority: v.priority,
-        status: v.status,
-      } as typeof supportTickets.$inferInsert)
-      // #2498: name the returned columns. `.returning()` echoed all 23 columns —
-      // the live `portal_token` bearer credential in the response AND, through
-      // the automation payload below, copied into automation_runs.metadata
-      // where DROP COLUMN cannot reach it. Same fix shape as #2440/#2443.
-      .returning({
-        id: supportTickets.id,
-        tenantId: supportTickets.tenantId,
-        contactId: supportTickets.contactId,
-        subject: supportTickets.subject,
-        body: supportTickets.body,
-        status: supportTickets.status,
-        priority: supportTickets.priority,
-        category: supportTickets.category,
-        createdAt: supportTickets.createdAt,
-        updatedAt: supportTickets.updatedAt,
-      });
+    const row = await db.transaction(async (tx) => {
+      const [inserted] = await tx.insert(supportTickets)
+        .values({
+          tenantId: ctx.tenantId,
+          createdBy: ctx.userId,
+          contactId: v.contact_id || null,
+          subject: v.subject,
+          body: ticketBodyText(v),
+          category: v.category || 'general',
+          priority: v.priority,
+          status: v.status,
+        } as typeof supportTickets.$inferInsert)
+        // #2498: name the returned columns. `.returning()` echoed all 23 columns —
+        // the live `portal_token` bearer credential in the response AND, through
+        // the automation payload below, copied into automation_runs.metadata
+        // where DROP COLUMN cannot reach it. Same fix shape as #2440/#2443.
+        .returning({
+          id: supportTickets.id,
+          tenantId: supportTickets.tenantId,
+          contactId: supportTickets.contactId,
+          subject: supportTickets.subject,
+          body: supportTickets.body,
+          status: supportTickets.status,
+          priority: supportTickets.priority,
+          category: supportTickets.category,
+          assignedTo: supportTickets.assignedTo,
+          createdAt: supportTickets.createdAt,
+          updatedAt: supportTickets.updatedAt,
+        });
 
-    if (!row) throw new Error('Failed to create ticket');
+      if (!inserted) throw new Error('Failed to create ticket');
+
+      // #4761: assignment rules were only consulted for leads. When the caller
+      // did not set an owner, resolve one here so the round-robin cursor and the
+      // audit log commit atomically with the ticket.
+      if (!inserted.assignedTo) {
+        const resolved = await resolveAssignee(tx, {
+          tenantId: ctx.tenantId,
+          entityType: 'ticket',
+          entityId: inserted.id,
+          context: { skills: inserted.category ? [inserted.category] : null },
+        });
+        if (resolved) {
+          await tx.update(supportTickets)
+            .set({ assignedTo: resolved.assignedTo })
+            .where(eq(supportTickets.id, inserted.id));
+          inserted.assignedTo = resolved.assignedTo;
+        }
+      }
+
+      return inserted;
+    });
 
     fireWebhooks(ctx.tenantId, 'ticket.created', {
       id: row.id,
