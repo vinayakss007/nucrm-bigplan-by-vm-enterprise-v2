@@ -24,6 +24,7 @@ import { invalidateTenantCache } from '@/lib/cache/index';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { getRecordGrantCondition } from '@/lib/rbac/record-scope';
 import { stageContactCreateResponse } from '@/lib/rbac/approval-producer';
+import { syncCalculatedFields } from '@/lib/formula/sync';
 
  
  
@@ -301,6 +302,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const contact = admission.contact;
     if (!contact) throw new Error('Failed to create contact');
+
+    // #4760: calculated custom fields derive from this row; recompute them after
+    // the write (non-fatal: syncCalculatedFields logs its own failures).
+    await syncCalculatedFields(ctx.tenantId, 'contact', contact.id, contact);
 
     // Audit log
     await logAudit({ 
