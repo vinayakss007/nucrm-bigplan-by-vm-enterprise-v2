@@ -572,6 +572,29 @@ describe('RBAC - Approval Workflows', () => {
       expect(result.requestedBy).toBe('user-1');
     });
 
+    it('requestApproval runs on a supplied client instead of opening a nested transaction (#4757)', async () => {
+      const { db } = await import('@/drizzle/db');
+      const client = {
+        insert: vi.fn(() => ({
+          values: vi.fn(() => ({
+            returning: vi.fn(() => [{ id: 'req-2', status: 'pending', requestedBy: null }]),
+          })),
+        })),
+      };
+
+      const { requestApproval } = await import('@/lib/rbac/approval-workflows');
+      const result = await requestApproval(
+        'tenant-1', 'workflow_execution', 'exec-1', 'workflow:wf-1', null, ['manager'], undefined,
+        client as never,
+      );
+
+      expect(result.id).toBe('req-2');
+      // The request and its activity both went to the caller's client…
+      expect(client.insert).toHaveBeenCalledTimes(2);
+      // …and no second BEGIN was issued on the already-pinned connection.
+      expect(db.transaction as ReturnType<typeof vi.fn>).not.toHaveBeenCalled();
+    });
+
     it('checkNeedsApproval handles != operator with strings', async () => {
       const { checkNeedsApproval } = await import('@/lib/rbac/approval-workflows');
       const rules = [
