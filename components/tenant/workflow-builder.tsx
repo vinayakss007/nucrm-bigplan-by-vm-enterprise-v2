@@ -22,11 +22,12 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  Plus, Save, Play, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2
+  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fetchJsonOrThrow } from '@/lib/fetch-json'
 import { Button } from '@/components/ui/button'
+import { WorkflowRunButtons } from '@/components/tenant/workflow-run-buttons'
 import toast from 'react-hot-toast'
 import { useUndoRedo } from './use-undo-redo'
 import {
@@ -569,18 +570,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
             <Plus className="w-4 h-4 mr-1" />
             {showPalette ? 'Hide' : 'Show'} Palette
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => { void testWorkflow() }}
-            disabled={testing || !workflowId}
-          >
-            {testing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Play className="w-4 h-4 mr-1" />}
-            Test
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => { void testWorkflow(true) }} disabled={testing || !workflowId} title="Runs the workflow without side effects">
-            {testing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Zap className="w-4 h-4 mr-1" />} Dry run
-          </Button>
+          <WorkflowRunButtons testing={testing} canRun={Boolean(workflowId)} onRun={(dryRun) => { void testWorkflow(dryRun) }} />
           <Button
             size="sm"
             onClick={saveWorkflow}
