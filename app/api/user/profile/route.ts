@@ -13,6 +13,7 @@ import { eq } from 'drizzle-orm';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { updateProfileSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const PATCH = withApiRoute(async (request: NextRequest) => {
   try {
@@ -56,7 +57,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
           .where(eq(users.email, newEmail))
           .limit(1);
         if (taken && taken.id !== ctx.userId) {
-          return NextResponse.json({ error: 'That email is already in use' }, { status: 409 });
+          return NextResponse.json(apiFail('EMAIL_IN_USE', 'That email is already in use'), { status: 409 });
         }
         updates.email = newEmail;
         updates.emailVerified = false;
@@ -64,7 +65,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     }
 
     if (Object.keys(updates).length <= 1) {
-      return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('NO_FIELDS_TO_UPDATE', 'No fields to update'), { status: 400 });
     }
 
     // Optimistic concurrency: reject stale writes

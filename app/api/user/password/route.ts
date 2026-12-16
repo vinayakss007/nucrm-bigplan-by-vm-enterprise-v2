@@ -15,6 +15,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { changePasswordSchema } from '@/lib/api/schemas';
 import { concurrencyGuardById } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const PATCH = withApiRoute(async (request: NextRequest) => {
   try {
@@ -31,7 +32,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
 
     // Password validation
     const passwordError = validatePassword(new_password);
-    if (passwordError) return NextResponse.json({ error: passwordError }, { status: 400 });
+    if (passwordError) return NextResponse.json(apiFail('INVALID_PASSWORD', passwordError), { status: 400 });
 
     const userRow = await db.query.users.findFirst({
       where: eq(users.id, ctx.userId),
@@ -39,7 +40,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     });
 
     if (!userRow?.passwordHash || !await verifyPassword(current_password, userRow.passwordHash)) {
-      return NextResponse.json({ error: 'Current password is incorrect' }, { status: 401 });
+      return NextResponse.json(apiFail('WRONG_PASSWORD', 'Current password is incorrect'), { status: 401 });
     }
 
     const newHash = await hashPassword(new_password);
