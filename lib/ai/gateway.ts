@@ -38,6 +38,8 @@ import { safeFetch } from '@/lib/security/ssrf';
 import { logActivity } from './activity-log';
 import { openAIChatCompletionsUrl } from './openai-url';
 import { providerErrorDetail } from './provider-error';
+import { estimateCostCents } from './pricing';
+import { createRedactor } from './prompt-redaction';
 
 export type GatewayMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -116,32 +118,6 @@ const PROVIDER_DEFAULTS: Record<string, ProviderConfig> = {
   // value is the provider's own default rather than a knob we control.
   subq:      { enabled: false, default_model: 'subq-savant-1.4',          temperature: 1,   max_tokens: 1024, fallback_priority: 7, base_url: 'https://api.subq.ai' },
 };
-
-/** Approximate cost per 1K tokens (USD cents × 100 = sub-cent precision). */
-const COST_PER_1K_TOKENS: Record<string, { in: number; out: number }> = {
-  // OpenAI
-  'gpt-4o-mini':              { in: 1.5,  out: 6.0 },
-  'gpt-4o':                   { in: 25.0, out: 100.0 },
-  // Anthropic
-  'claude-3-5-haiku-20241022':  { in: 8.0,  out: 40.0 },
-  'claude-3-5-sonnet-latest':   { in: 30.0, out: 150.0 },
-  'claude-3-5-sonnet-20241022': { in: 30.0, out: 150.0 },
-  // Groq (priced per the official table; rough)
-  'llama-3.1-70b-versatile':  { in: 5.9,  out: 7.9 },
-  'llama-3.1-8b-instant':     { in: 0.5,  out: 0.8 },
-  // Ollama is self-hosted — zero
-  'llama3.1:8b':              { in: 0.0,  out: 0.0 },
-  // OpenCode — platform-provided AI (cost tracked via credits)
-  'opencode':                 { in: 0.0,  out: 0.0 },
-  // DeepSeek
-  'deepseek-chat':            { in: 0.14, out: 0.28 },
-};
-
-function estimateCostCents(model: string, tokensIn: number, tokensOut: number): number {
-  const rate = COST_PER_1K_TOKENS[model];
-  if (!rate) return Math.round((tokensIn + tokensOut) * 0.001); // fallback heuristic
-  return Math.round(((tokensIn * rate.in) + (tokensOut * rate.out)) / 10);
-}
 
 async function loadProviderConfigs(tenantId: string): Promise<Record<string, ProviderConfig>> {
   const [t] = await db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
@@ -351,6 +327,17 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
     throw new GatewayError('invalid_request', 'messages must be a non-empty array');
   }
 
+  // #4769: prompts are CRM data. Redact PII before anything leaves the process;
+  // the mapping is per call, so only this caller can restore its placeholders.
+  const redactor = createRedactor();
+  const outbound: GatewayRequest = {
+    ...req,
+    system: req.system === undefined ? undefined : redactor.redact(req.system),
+    messages: req.messages.map((m) => ({ ...m, content: redactor.redact(m.content) })),
+  };
+  // Counts are safe to store; the values never are.
+  const metadata = { ...(req.metadata ?? {}), pii_redacted: redactor.counts };
+
   // Check if using centralized credits for the requested/first provider.
   // #3359: admission is a *claim* against the balance, not a read of it. The
   // bare check let N concurrent calls all pass on the same snapshot and then
@@ -411,7 +398,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
       const modelOverride = keyData?.modelOverride ?? null;
 
       try {
-        const result = await callProvider(provider, cfg, apiKey, baseUrlOverride, modelOverride, req);
+        const result = await callProvider(provider, cfg, apiKey, baseUrlOverride, modelOverride, outbound);
         const latencyMs = Date.now() - start;
         const costCents = estimateCostCents(result.model, result.tokensIn, result.tokensOut);
 
@@ -423,7 +410,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
           costCents, latencyMs,
           entityType: req.entityType ?? null, entityId: req.entityId ?? null,
           errorMessage: null,
-          metadata: { ...(req.metadata ?? {}), attempt: i, fallback_chain: chain, key_type: keyData?.keyType, model_override: modelOverride },
+          metadata: { ...metadata, attempt: i, fallback_chain: chain, key_type: keyData?.keyType, model_override: modelOverride },
         });
 
         // Settle against the pool the call was admitted on. When a fallback from
@@ -449,7 +436,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
         }
 
         return {
-          text: result.text,
+          text: redactor.restore(result.text),
           provider,
           model: result.model,
           tokensIn: result.tokensIn,
@@ -471,7 +458,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
           tokensIn: 0, tokensOut: 0, costCents: 0, latencyMs,
           entityType: req.entityType ?? null, entityId: req.entityId ?? null,
           errorMessage: message.slice(0, 1000),
-          metadata: { ...(req.metadata ?? {}), attempt: i, fallback_chain: chain, key_type: keyData?.keyType, model_override: modelOverride },
+          metadata: { ...metadata, attempt: i, fallback_chain: chain, key_type: keyData?.keyType, model_override: modelOverride },
         });
 
         // 400 / 422 (and other non-auth 4xx) are fatal — bail out
