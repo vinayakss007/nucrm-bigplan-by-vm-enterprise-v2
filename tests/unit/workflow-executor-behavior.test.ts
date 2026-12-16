@@ -275,6 +275,35 @@ describe('condition node', () => {
     await run({ inputData: { amount: 5 } });
     expect(createNotification).not.toHaveBeenCalled();
   });
+
+  // #4756: labelled true/false outputs turn the condition into if/else. Before,
+  // sourceHandle was collected and ignored, so the false path always stopped
+  // and the true path ran BOTH branches.
+  const branching = () => queueWorkflow(
+    [
+      trigger,
+      { id: 'c', type: 'condition', data: { field: 'amount', operator: 'greater_than', value: '100' } },
+      { id: 'yes', type: 'action_send_notification', data: { user_id: 'u-1', title: 'yes' } },
+      { id: 'no', type: 'action_create_task', data: { title: 'no' } },
+    ],
+    [edge('trg', 'c'), edge('c', 'yes', 'true'), edge('c', 'no', 'false')],
+  );
+
+  it('follows only the else edge when a labelled condition is false', async () => {
+    branching();
+    await run({ inputData: { amount: 5 }, userId: 'u-1' });
+
+    expect(createNotification).not.toHaveBeenCalled();
+    expect(harness.inserts.some((i) => i.values.title === 'no')).toBe(true);
+  });
+
+  it('follows only the true edge when a labelled condition is met', async () => {
+    branching();
+    await run({ inputData: { amount: 500 }, userId: 'u-1' });
+
+    expect(createNotification).toHaveBeenCalledTimes(1);
+    expect(harness.inserts.some((i) => i.values.title === 'no')).toBe(false);
+  });
 });
 
 describe('wait node', () => {
