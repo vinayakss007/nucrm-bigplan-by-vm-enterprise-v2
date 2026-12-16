@@ -83,9 +83,10 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * 128 after #4060 added `lib/webhooks/queued-delivery.ts`, imported by `worker.ts`;
  * 130 after #4497 put `/api/scim` in PUBLIC_PATHS (the two SCIM route files);
  * 131 after #4496 added app/auth/layout.tsx to the derived surface; 132 after
- * #4598 added the public form analytics route (count re-measured 2026-12-14).
+ * #4598 added the public form analytics route (count re-measured 2026-12-14);
+ * 134 after #4766 added the two SCIM Groups route files.
  */
-export const MIN_SCANNED_FILES = 132;
+export const MIN_SCANNED_FILES = 134;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this
