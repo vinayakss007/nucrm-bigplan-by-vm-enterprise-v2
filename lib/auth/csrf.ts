@@ -149,6 +149,9 @@ export function needsCsrfValidation(method: string, path: string, authMethod?: s
   // SCIM provisioning authenticates with a bearer token (`<tenant>:<expiry>:<hmac>`),
   // never a session cookie, so there is no double-submit token an IdP could present.
   if (path.startsWith('/api/scim')) return false;
+  // The live-chat widget runs on a customer's site with no session cookie; the
+  // routes self-limit and require the visitor-held session id + visitor id (#4763).
+  if (path.startsWith('/api/tenant/chat/widget')) return false;
   // #2220: /api/tenant/onboarding* is no longer exempt. The exemption was
   // written for the pre-auth signup wizard, which has since been removed —
   // the routes under it are requireAuth state-changers now, and the prefix

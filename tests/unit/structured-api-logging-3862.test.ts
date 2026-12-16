@@ -18,7 +18,9 @@ describe('server API routes log through logError (#3862)', () => {
   it('has no raw console.error or console.warn on the server path', () => {
     const offenders: string[] = [];
     for (const file of routes) {
-      if (file.endsWith('embed/form.js/route.ts')) continue;
+      // The two embed routes serve browser JavaScript as text; their console
+      // calls run in the visitor's browser, not on the server (#4763).
+      if (file.endsWith('embed/form.js/route.ts') || file.endsWith('embed/chat.js/route.ts')) continue;
       const src = readFileSync(file, 'utf8');
       if (/console\.(error|warn)\(/.test(src)) offenders.push(file);
     }
