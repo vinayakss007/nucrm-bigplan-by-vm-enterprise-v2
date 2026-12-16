@@ -51,8 +51,7 @@ describe('sequence contact interpolation', () => {
     };
     const message = buildSequenceEmailPayload(enrollment, step, {
       subject: 'Hello {{first_name}}',
-      bodyHtml: '<p>Welcome {{first_name}}</p>',
-      bodyText: 'Welcome {{first_name}}',
+      body: 'Welcome {{first_name}}',
     });
     expect(message.subject).toBe('Hello Ada');
     expect(message.bodyText).toContain('Welcome Ada');

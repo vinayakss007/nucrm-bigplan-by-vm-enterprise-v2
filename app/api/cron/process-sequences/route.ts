@@ -250,7 +250,6 @@ async function cronRouteHandler(req: NextRequest) {
                 ? { kind: 'send_email', message: buildSequenceEmailPayload(enrollment, step, sendVariant) }
                 : { kind: 'send_whatsapp', message: buildSequenceWhatsAppPayload(enrollment, step, variant ?? undefined) };
             }
-            }
 
 
             // Non-SMTP step types (task inserts, DNC skips, email steps with
@@ -282,7 +281,7 @@ async function cronRouteHandler(req: NextRequest) {
                 .set({
                   status: 'skipped',
                   executedAt: new Date(),
-                  errorMessage: blockedMessage,
+                  errorMessage: `Contact has ${optOutReason} flag set - ${step.stepType} step skipped`,
                   updatedAt: new Date()
                 })
                 .where(and(
