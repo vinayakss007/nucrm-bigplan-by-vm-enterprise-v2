@@ -36,6 +36,7 @@ import { logAudit } from '@/lib/audit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const DEFAULT_OOO = {
   enabled: false,
@@ -75,10 +76,10 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('INVALID_JSON', 'Invalid JSON'), { status: 400 }); }
     const ooo = body.out_of_office;
     if (!ooo || typeof ooo !== 'object')
-      return NextResponse.json({ error: 'out_of_office object required' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_OUT_OF_OFFICE', 'out_of_office object required'), { status: 400 });
 
     // Validation
     const enabled = ooo.enabled === true;
@@ -89,17 +90,17 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const autoReply = typeof ooo.auto_reply === 'string' ? ooo.auto_reply.slice(0, 1000) : '';
 
     if (enabled) {
-      if (!start || !end) return NextResponse.json({ error: 'start_date and end_date are required when enabled' }, { status: 400 });
+      if (!start || !end) return NextResponse.json(apiFail('INVALID_DATES', 'start_date and end_date are required when enabled'), { status: 400 });
       if (Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end)))
-        return NextResponse.json({ error: 'start_date / end_date must be valid dates' }, { status: 400 });
+        return NextResponse.json(apiFail('INVALID_DATES', 'start_date / end_date must be valid dates'), { status: 400 });
       if (new Date(end) < new Date(start))
-        return NextResponse.json({ error: 'end_date must be on or after start_date' }, { status: 400 });
+        return NextResponse.json(apiFail('INVALID_DATES', 'end_date must be on or after start_date'), { status: 400 });
     }
 
     // Validate delegate is a member of this tenant (and not the user themself)
     if (delegate) {
       if (delegate === ctx.userId)
-        return NextResponse.json({ error: 'Delegate cannot be yourself' }, { status: 400 });
+        return NextResponse.json(apiFail('INVALID_DELEGATE', 'Delegate cannot be yourself'), { status: 400 });
       const [d] = await db
         .select({ userId: tenantMembers.userId })
         .from(tenantMembers)
@@ -109,7 +110,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
           eq(tenantMembers.status, 'active')
         ))
         .limit(1);
-      if (!d) return NextResponse.json({ error: 'Delegate is not a member of this workspace' }, { status: 404 });
+      if (!d) return NextResponse.json(apiFail('DELEGATE_NOT_FOUND', 'Delegate is not a member of this workspace'), { status: 404 });
     }
 
     const safe = {

@@ -14,6 +14,7 @@ import { eq } from 'drizzle-orm';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { updateTelegramSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * #2523: a Telegram bot token is a credential, not a preference —
@@ -143,9 +144,10 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
 
         if (!res.ok) {
           const data = await res.json().catch((err) => { void logError({ error: err, context: 'user/telegram response parse', level: 'warning' }); return { description: `HTTP ${res.status}` }; });
-          return NextResponse.json({
-            error: `Telegram error: ${data.description || res.status}`,
-          }, { status: 400 });
+          return NextResponse.json(
+            apiFail('TELEGRAM_ERROR', `Telegram error: ${data.description || res.status}`),
+            { status: 400 },
+          );
         }
 
         return NextResponse.json({ ok: true, message: 'Test message sent!' });
