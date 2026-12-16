@@ -1,7 +1,6 @@
 {
-  "app/api/admin/2fa/disable/route.ts": 3,
-  "app/api/admin/flags/route.ts": 5,
-  "app/api/admin/tenant-restore/route.ts": 17,
+  "app/api/admin/flags/route.ts": 1,
+  "app/api/admin/tenant-restore/route.ts": 1,
   "app/api/auth/2fa/disable/route.ts": 3,
   "app/api/auth/2fa/setup/route.ts": 2,
   "app/api/auth/2fa/verify/route.ts": 3,
