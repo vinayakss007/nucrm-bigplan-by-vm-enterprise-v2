@@ -25,6 +25,7 @@ import { resolveDealStage, stageFailureMessage } from '@/lib/deals/resolve-stage
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { getRecordGrantCondition } from '@/lib/rbac/record-scope';
 import { stageDealCreateResponse } from '@/lib/rbac/approval-producer';
+import { syncCalculatedFields } from '@/lib/formula/sync';
 
 // #1615: withApiRoute pins ONE connection for the whole handler body so the
 // auth check's setTenantContext() and every db query below (count + list) share
@@ -287,6 +288,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return planLimitReachedResponse('deals', outcome.limit, outcome.actual);
     }
     const deal = outcome.deal;
+
+    // #4760: recompute calculated custom fields from the created deal.
+    if (deal) await syncCalculatedFields(ctx.tenantId, 'deal', deal.id, deal);
 
     if (deal.assignedTo && deal.assignedTo !== ctx.userId) {
       createNotification({

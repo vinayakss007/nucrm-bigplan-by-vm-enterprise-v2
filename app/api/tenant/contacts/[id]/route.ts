@@ -26,6 +26,7 @@ import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib
 import { hasRecordGrant } from '@/lib/rbac/record-scope';
 import { stageContactPatchResponse } from '@/lib/rbac/approval-producer';
 import { changedFieldKeys } from '@/lib/automation/changed-fields';
+import { syncCalculatedFields } from '@/lib/formula/sync';
 
 // #1615: withApiRoute pins ONE connection for the whole handler body (auth +
 // all db queries share it) so RLS is enforced on the pinned connection. The
@@ -249,6 +250,9 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     });
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    // #4760: recompute calculated custom fields from the updated row.
+    await syncCalculatedFields(ctx.tenantId, 'contact', contactId, row);
 
     const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
     const userAgent = req.headers.get('user-agent') || undefined;

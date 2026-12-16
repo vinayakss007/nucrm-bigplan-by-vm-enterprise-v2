@@ -27,6 +27,7 @@ import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib
 import { hasRecordGrant } from '@/lib/rbac/record-scope';
 import { stageDealPatchResponse } from '@/lib/rbac/approval-producer';
 import { scheduleDealLostAutomation } from '@/lib/automation/deal-events';
+import { syncCalculatedFields } from '@/lib/formula/sync';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -297,6 +298,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
 
     // Awaited: a dropped invalidation serves stale deal data until TTL.
     // Failures are logged (not thrown) so a Redis blip never 500s the write.
+    // #4760: recompute calculated custom fields from the updated row.
+    if (row) await syncCalculatedFields(ctx.tenantId, 'deal', dealId, row);
     await cache.delByPattern(`tenant:${ctx.tenantId}:deals:*`).catch((e: unknown) =>
       logError({ error: e as Error, context: 'deals cache invalidate' })
     );
