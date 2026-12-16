@@ -89,6 +89,7 @@ const EXEMPT_PREFIXES = [
   '/api/leads/public/',
   '/api/setup/',
   '/api/scim',
+  '/api/tenant/chat/widget',
 ];
 const EXEMPT_EXACT = new Set([
   '/api/auth/login',
