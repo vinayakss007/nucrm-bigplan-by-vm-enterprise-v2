@@ -114,13 +114,9 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
 
   // Nodes may come from the builder ({type:'workflowNode', data:{nodeType,
   // config}}) or the API (kind in `type`, fields flat); nodeKind/nodeData read
-  // both. Edges are stored, but legacy graphs saved before that get chained by
-  // canvas order so they still run.
+  // both. The builder persists edges (#4749), and the executor walks them.
   const nodes = (workflow.nodes as WorkflowNode[]) || [];
-  const edges = normalizeWorkflowEdges(
-    nodes as never[],
-    (workflow.edges as WorkflowEdge[]) || [],
-  ) as WorkflowEdge[];
+  const edges = (workflow.edges as WorkflowEdge[]) || [];
 
   // Build adjacency map
   const children = buildChildren(edges);
