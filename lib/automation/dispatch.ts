@@ -29,6 +29,13 @@ import { executeWorkflow } from './workflow-executor';
 
 /** Rules first (existing behaviour), then every event-triggered visual workflow. */
 export async function processTriggerEvent(payload: TriggerPayload): Promise<void> {
+  // #4754: an inbound webhook is a trigger KIND. It must reach `webhook`
+  // workflows, and must not be evaluated as an entity event (there is no
+  // entity called "webhook").
+  if (payload.event === 'webhook.received') {
+    await runWebhookWorkflows(payload);
+    return;
+  }
   await evaluateAutomations(payload);
   await runEventWorkflows(payload);
 }
@@ -80,5 +87,47 @@ async function runEventWorkflowsInner(payload: TriggerPayload): Promise<void> {
     }
   } catch (err) {
     void logError({ error: err, context: 'automation/runEventWorkflows', tenantId: payload.tenantId });
+  }
+}
+
+/** Run every active `webhook`-kind workflow for an inbound webhook request (#4754). */
+export async function runWebhookWorkflows(payload: TriggerPayload): Promise<void> {
+  await withFreshTenantPin(
+    payload.tenantId,
+    payload.userId ?? getTenantCarrier()?.userId,
+    () => runWebhookWorkflowsInner(payload),
+  );
+}
+
+async function runWebhookWorkflowsInner(payload: TriggerPayload): Promise<void> {
+  try {
+    const matching = await db
+      .select({ id: workflows.id })
+      .from(workflows)
+      .where(and(
+        eq(workflows.tenantId, payload.tenantId),
+        eq(workflows.triggerType, 'webhook'),
+        eq(workflows.status, 'active'),
+        eq(workflows.isActive, true),
+        isNull(workflows.deletedAt),
+      ));
+
+    for (const workflow of matching) {
+      try {
+        await executeWorkflow({
+          tenantId: payload.tenantId,
+          userId: payload.userId,
+          workflowId: workflow.id,
+          contactId: payload.contactId,
+          dealId: payload.dealId,
+          inputData: payload.data,
+        });
+      } catch (err) {
+        // One broken workflow must not stop the others the request matched.
+        void logError({ error: err, context: `automation/workflow-webhook ${workflow.id}`, tenantId: payload.tenantId });
+      }
+    }
+  } catch (err) {
+    void logError({ error: err, context: 'automation/runWebhookWorkflows', tenantId: payload.tenantId });
   }
 }

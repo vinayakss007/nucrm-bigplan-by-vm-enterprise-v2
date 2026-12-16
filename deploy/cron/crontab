@@ -18,6 +18,7 @@
 
 */5 * * * *	/usr/local/bin/run-cron.sh process-sequences
 */5 * * * *	/usr/local/bin/run-cron.sh resume-workflow-waits
+*/5 * * * *	/usr/local/bin/run-cron.sh run-scheduled-workflows
 */10 * * * *	/usr/local/bin/run-cron.sh retry-webhooks
 0 * * * *	/usr/local/bin/run-cron.sh task-reminders
 0 0 * * *	/usr/local/bin/run-cron.sh trial-check
