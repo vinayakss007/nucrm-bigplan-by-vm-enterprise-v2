@@ -2,7 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const executor = readFileSync(join(process.cwd(), 'lib/automation/workflow-executor.ts'), 'utf8');
+// #4755 split executeActionNode into workflow-action-node.ts; the honesty
+// contract covers the action code wherever it lives.
+const executor =
+  readFileSync(join(process.cwd(), 'lib/automation/workflow-executor.ts'), 'utf8') +
+  readFileSync(join(process.cwd(), 'lib/automation/workflow-action-node.ts'), 'utf8');
 const engine = readFileSync(join(process.cwd(), 'lib/automation/engine.ts'), 'utf8');
 
 describe('workflow actions only log success when they succeeded (#3922)', () => {
