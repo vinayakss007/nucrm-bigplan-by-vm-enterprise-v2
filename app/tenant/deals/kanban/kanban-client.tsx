@@ -171,6 +171,10 @@ export default function DealsKanbanPage() {
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const { data: res, isLoading, mutate, error: dealsErr } = useSWR('/api/tenant/deals');
   const { data: stagesRes, mutate: mutateStages, error: stagesErr } = useSWR('/api/tenant/pipelines');
+  // #4771: the board used to hard-pick the default pipeline; the selector
+  // below chooses one, and the choice is saved per user.
+  const [pipelineId, setPipelineId] = useState<string | null>(null);
+  const { data: prefsRes } = useSWR<{ preferences?: { deals_pipeline_id?: string } }>('/api/user/preferences');
   const [deals, setDeals] = useState<Deal[]>([]);
   const loading = isLoading && deals.length === 0;
   // #2849: two reads, neither with a failure branch. A refused `/deals` made
@@ -193,14 +197,34 @@ export default function DealsKanbanPage() {
   const stagesFailed = Boolean(stagesErr) && !stagesRes;
   const stagesStale = Boolean(stagesErr) && Boolean(stagesRes);
 
+  // API returns { data: Pipeline[] } where each pipeline has a stages array.
+  const pipelinesData = useMemo(
+    () => (Array.isArray(stagesRes?.data) ? stagesRes.data : []) as {
+      id: string; name: string; isDefault?: boolean;
+      stages?: { id: string; name: string; color?: string; order?: number }[];
+    }[],
+    [stagesRes],
+  );
+  const savedPipelineId = prefsRes?.preferences?.deals_pipeline_id;
+  const effectivePipelineId = pipelineId
+    ?? (savedPipelineId && pipelinesData.some(p => p.id === savedPipelineId) ? savedPipelineId : null)
+    ?? pipelinesData.find(p => p.isDefault)?.id
+    ?? pipelinesData[0]?.id
+    ?? null;
+
+  const choosePipeline = (id: string) => {
+    setPipelineId(id);
+    fetchJsonOrThrow('/api/user/preferences', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deals_pipeline_id: id }),
+    }).catch(() => toast.error('Pipeline choice could not be saved'));
+  };
+
   const stages: Stage[] = useMemo(() => {
-    // API returns { data: Pipeline[] } where each pipeline has a stages array
-    const pipelinesData = stagesRes?.data;
-    if (Array.isArray(pipelinesData) && pipelinesData.length > 0) {
-      // Use the default pipeline if one exists, otherwise fall back to the first
-      const pipeline = pipelinesData.find((p: { isDefault?: boolean }) => p.isDefault) || pipelinesData[0];
-      const pipelineStages = pipeline?.stages;
-      if (Array.isArray(pipelineStages) && pipelineStages.length > 0) {
+    const pipeline = pipelinesData.find(p => p.id === effectivePipelineId);
+    const pipelineStages = pipeline?.stages;
+    if (Array.isArray(pipelineStages) && pipelineStages.length > 0) {
         const STAGE_COLORS: Record<string, string> = {
           lead: 'bg-slate-400',
           qualified: 'bg-blue-400',
@@ -215,10 +239,9 @@ export default function DealsKanbanPage() {
           color: s.color || STAGE_COLORS[s.name.toLowerCase()] || 'bg-slate-400',
           order: s.order ?? idx,
         }));
-      }
     }
     return DEFAULT_STAGES;
-  }, [stagesRes]);
+  }, [pipelinesData, effectivePipelineId]);
 
    
   useEffect(() => {
@@ -322,6 +345,16 @@ export default function DealsKanbanPage() {
           <p className="text-xs sm:text-sm text-muted-foreground">Drag deals between stages to update status</p>
         </div>
         <div className="flex items-center gap-2">
+          {pipelinesData.length > 1 && (
+            <select
+              aria-label="Pipeline"
+              value={effectivePipelineId ?? ''}
+              onChange={(e) => choosePipeline(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg border border-border bg-card text-xs sm:text-sm"
+            >
+              {pipelinesData.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
           <div className="flex border border-border rounded-lg overflow-hidden text-xs">
             <button
               onClick={() => setViewMode('kanban')}

@@ -12,15 +12,18 @@
  * the existing `run-automation` job instead — the worker evaluates with the
  * tenant context the wrap supplies there — and falls back to the inline
  * off-pin evaluation when Redis is unavailable (dev without a worker), so a
- * trigger is never silently dropped for want of a queue. The inline path
- * keeps the caller's original payload object; the queued path JSON-round-
- * trips `data` through BullMQ (Drizzle Date fields become ISO strings —
- * conditions are themselves JSON-loaded values, so comparisons are
- * unaffected in practice).
+ * trigger is never silently dropped for want of a queue. The fallback runs
+ * the SAME dispatch the worker runs — processTriggerEvent (rules +
+ * event-triggered visual workflows, #4624); an earlier rules-only fallback
+ * silently dropped every workflow trigger whenever Redis was down. The
+ * inline path keeps the caller's original payload object; the queued path
+ * JSON-round-trips `data` through BullMQ (Drizzle Date fields become ISO
+ * strings — conditions are themselves JSON-loaded values, so comparisons
+ * are unaffected in practice).
  */
 import { addJob } from '@/lib/queue';
 import { logError } from '@/lib/errors-server';
-import { evaluateAutomations, type TriggerPayload } from './engine';
+import type { TriggerPayload } from './engine';
 
 export async function scheduleAutomations(payload: TriggerPayload): Promise<void> {
   try {
@@ -38,10 +41,12 @@ export async function scheduleAutomations(payload: TriggerPayload): Promise<void
       context: 'automation/schedule enqueue failed; evaluating inline off-pin',
       tenantId: payload.tenantId,
     });
-    // Inline fallback runs the rule engine only. The worker path also runs
-    // event-triggered workflows (lib/automation/dispatch.ts); pulling the whole
-    // workflow executor into the anonymous request graph for a no-Redis
-    // fallback is not worth the surface it adds.
-    await evaluateAutomations(payload);
+    // Inline fallback must be functionally identical to the queued path:
+    // rules AND event-triggered visual workflows. The lazy import keeps the
+    // workflow executor out of this module's static graph (routes only pay
+    // for it on the rare enqueue-failure path), and the executor is already
+    // linked into the web process by the workflow-run route.
+    const { processTriggerEvent } = await import('./dispatch');
+    await processTriggerEvent(payload);
   }
 }

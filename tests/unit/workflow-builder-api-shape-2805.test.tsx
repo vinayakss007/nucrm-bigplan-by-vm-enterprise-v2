@@ -80,7 +80,7 @@ function actionRow(overrides: Record<string, unknown> = {}) {
 
 /** The body `GET /api/tenant/workflows/[id]` replies with: a `workflows` row
  *  spread, plus `actions` and `recentExecutions` (`[id]/route.ts:58-64`). */
-function workflowPayload(actions: unknown[], nodes: unknown[] = [], triggerType = 'event') {
+function workflowPayload(actions: unknown[], nodes: unknown[] = [], triggerType = 'event', edges: unknown[] = []) {
   return {
     data: {
       id: WORKFLOW_ID,
@@ -91,7 +91,7 @@ function workflowPayload(actions: unknown[], nodes: unknown[] = [], triggerType 
       triggerType,
       triggerConfig: {},
       nodes,
-      edges: [],
+      edges,
       isActive: true,
       isSystem: false,
       actions,
@@ -232,7 +232,11 @@ describe('#2805 — the builder reads the payload the workflows route actually s
       { id: 'trigger-1', type: 'workflowNode', position: { x: 400, y: 50 }, data: { label: 'Trigger', nodeType: 'trigger', config: {} } },
       { id: 'action-1', type: 'workflowNode', position: { x: 400, y: 230 }, data: { label: 'Send Email', nodeType: 'action_send_email', config: { subject: 'Welcome aboard' } } },
     ];
-    const calls = stubWorkflowsFetch(workflowPayload([actionRow()], storedNodes, 'event'));
+    // #4749: the executor follows edges, so the canvas must round-trip them too.
+    const storedEdges = [
+      { id: 'trigger-1->action-1', source: 'trigger-1', target: 'action-1', sourceHandle: 'out' },
+    ];
+    const calls = stubWorkflowsFetch(workflowPayload([actionRow()], storedNodes, 'event', storedEdges));
 
     render(<WorkflowBuilder workflowId={WORKFLOW_ID} />);
     await loaded(calls);
@@ -244,8 +248,9 @@ describe('#2805 — the builder reads the payload the workflows route actually s
       expect(patch).toBeTruthy();
     });
     const patch = calls.find(c => c.method === 'PATCH')!;
-    const body = patch.body as { nodes: unknown[]; actions?: unknown[]; trigger_type?: string; trigger_config?: { entity: string; event: string } };
+    const body = patch.body as { nodes: unknown[]; edges: unknown[]; actions?: unknown[]; trigger_type?: string; trigger_config?: { entity: string; event: string } };
     expect(body.nodes).toEqual(storedNodes);
+    expect(body.edges).toEqual(storedEdges);
     // `nodeType` is the builder's own prefix, so the round trip yields the
     // unprefixed `action_type` the write handlers destructure.
     expect(body.actions).toEqual([

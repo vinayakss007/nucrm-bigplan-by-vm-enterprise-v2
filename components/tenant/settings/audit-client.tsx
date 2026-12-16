@@ -334,11 +334,11 @@ export default function AuditLogClient() {
             Page {page + 1} of {totalPages} · {total} events
           </p>
           <div className="flex items-center gap-1">
-            <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0}
+            <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={page === 0} aria-label="Previous page"
               className="p-1.5 rounded-lg border border-border disabled:opacity-30 hover:bg-accent transition-colors">
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1}
+            <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1} aria-label="Next page"
               className="p-1.5 rounded-lg border border-border disabled:opacity-30 hover:bg-accent transition-colors">
               <ChevronRight className="w-4 h-4" />
             </button>

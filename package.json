@@ -99,6 +99,7 @@
     "probe:write-contexts": "npx tsx --tsconfig scripts/tsconfig.gate.json --import ./scripts/load-env.mjs scripts/probe-write-contexts.ts",
     "probe:email-tracking": "npx tsx --tsconfig scripts/tsconfig.gate.json --import ./scripts/load-env.mjs scripts/probe-email-tracking.ts",
     "sweep:superadmin-get": "npx tsx --import ./scripts/load-env.mjs scripts/sweep-superadmin-get.mts",
+    "backfill:formula-fields": "npx tsx --import ./scripts/load-env.mjs scripts/backfill-formula-fields.ts",
     "db:triage": "npx tsx --import ./scripts/load-env.mjs scripts/triage-errors.mts",
     "cron:fire": "npx tsx --import ./scripts/load-env.mjs scripts/fire-cron.mts",
     "sim:superadmin-roles": "npx tsx --tsconfig scripts/tsconfig.gate.json --import ./scripts/load-env.mjs scripts/sim-superadmin-roles.ts",

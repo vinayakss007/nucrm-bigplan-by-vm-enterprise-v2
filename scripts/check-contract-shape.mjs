@@ -35,13 +35,14 @@ const IGNORED = new Set([
   'indexOf', 'forEach', 'toLowerCase', 'toUpperCase', 'trim', 'split', 'replace',
   'match', 'test', 'charAt', 'substr', 'substring', 'startsWith', 'endsWith',
   'padStart', 'padEnd', 'at', 'flat', 'flatMap', 'findIndex', 'constructor',
+  'toLocaleString', 'toLocaleDateString', 'toLocaleTimeString', 'toFixed', 'toISOString',
   'valueOf', 'name', 'id', 'status', 'type', 'title', 'body', 'createdAt',
   'updatedAt', 'deletedAt', 'userId', 'tenantId',
 ]);
 
-/** Top-level keys of every `json({ ... })` object literal in a route file. */
-export function responseKeys(src) {
-  const keys = new Set();
+/** Bodies of every `json({ ... })` object literal in a route file. */
+function jsonBodies(src) {
+  const bodies = [];
   const re = /\bjson\s*\(\s*\{/g;
   let m;
   while ((m = re.exec(src)) !== null) {
@@ -61,53 +62,125 @@ export function responseKeys(src) {
         if (depth === 0) { close = i; break; }
       }
     }
-    if (close < 0) continue;
-    const body = src.slice(open + 1, close);
-    depth = 0; quote = null;
-    for (let j = 0; j < body.length; j++) {
-      const c = body[j];
-      if (quote) {
-        if (c === '\\') { j++; continue; }
-        if (c === quote) quote = null;
-        continue;
+    if (close >= 0) bodies.push(src.slice(open + 1, close));
+  }
+  return bodies;
+}
+
+/** End index (exclusive) of the value starting at `start`, if it is an object literal. */
+function objectAt(body, start) {
+  let i = start;
+  while (i < body.length && /\s/.test(body[i])) i++;
+  if (body[i] !== '{') return null;
+  const open = i;
+  let depth = 0, quote = null;
+  for (; i < body.length; i++) {
+    const c = body[i];
+    if (quote) {
+      if (c === '\\') { i++; continue; }
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') { quote = c; continue; }
+    if (c === '{' || c === '[' || c === '(') depth++;
+    else if (c === '}' || c === ']' || c === ')') {
+      depth--;
+      if (depth === 0) return { open, close: i };
+    }
+  }
+  return null;
+}
+
+/**
+ * Property keys of one object body. `nested` optionally collects
+ * [key, nestedObjectBody] for values that are object literals.
+ */
+function objectKeys(body, nested) {
+  const keys = new Set();
+  let depth = 0, quote = null;
+  for (let j = 0; j < body.length; j++) {
+    const c = body[j];
+    if (quote) {
+      if (c === '\\') { j++; continue; }
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"' || c === '`') { quote = c; continue; }
+    if (c === '{' || c === '[' || c === '(') depth++;
+    else if (c === '}' || c === ']' || c === ')') depth--;
+    if (depth !== 0) continue;
+    const tail = body.slice(j);
+    const km = /^([A-Za-z_$][\w$]*)\s*:/.exec(tail);
+    if (km) {
+      keys.add(km[1]);
+      if (nested) {
+        const span = objectAt(body, j + km[0].length);
+        if (span) nested.push([km[1], body.slice(span.open + 1, span.close - 1)]);
       }
-      if (c === "'" || c === '"' || c === '`') { quote = c; continue; }
-      if (c === '{' || c === '[' || c === '(') depth++;
-      else if (c === '}' || c === ']' || c === ')') depth--;
-      if (depth === 0) {
-        const tail = body.slice(j);
-        const km = /^([A-Za-z_$][\w$]*)\s*:/.exec(tail);
-        if (km) { keys.add(km[1]); j += km[0].length - 1; continue; }
-        // Shorthand `{ backups }` declares the key too. Only at a property
-        // start (after the opening brace or a top-level comma), so a bare
-        // identifier that is a VALUE (`{ data: backups }`) is not counted.
-        const prev = body.slice(0, j).replace(/\s+$/, '').slice(-1);
-        if (prev === '' || prev === ',' || prev === '{') {
-          const sm = /^([A-Za-z_$][\w$]*)\s*(?=[,}]|$)/.exec(tail);
-          if (sm) { keys.add(sm[1]); j += sm[0].length - 1; }
-        }
-      }
+      j += km[0].length - 1;
+      continue;
+    }
+    // Shorthand `{ backups }` declares the key too. Only at a property start
+    // (after the opening brace or a top-level comma), so a bare identifier
+    // that is a VALUE (`{ data: backups }`) is not counted.
+    const prev = body.slice(0, j).replace(/\s+$/, '').slice(-1);
+    if (prev === '' || prev === ',' || prev === '{') {
+      const sm = /^([A-Za-z_$][\w$]*)\s*(?=[,}]|$)/.exec(tail);
+      if (sm) { keys.add(sm[1]); j += sm[0].length - 1; }
     }
   }
   return keys;
 }
 
-/** Resolve an API URL to a tracked route file, tolerating dynamic segments. */
+/** Top-level keys of every `json({ ... })` object literal in a route file. */
+export function responseKeys(src) {
+  const keys = new Set();
+  for (const body of jsonBodies(src)) for (const k of objectKeys(body)) keys.add(k);
+  return keys;
+}
+
+/**
+ * One level of declared nesting, as `outer.inner` paths (#4513): a route that
+ * answers `json({ data: { submissions } })` declares `data.submissions`, so a
+ * client reading `resp?.data?.submissions` is verifiable instead of pinned.
+ * Only object-literal values are expanded; `data: rows` declares nothing
+ * nested and a `data.x` read against it stays a finding, as before.
+ */
+export function responsePaths(src) {
+  const paths = new Set();
+  for (const body of jsonBodies(src)) {
+    const nested = [];
+    objectKeys(body, nested);
+    for (const [outer, innerBody] of nested) {
+      for (const inner of objectKeys(innerBody)) paths.add(`${outer}.${inner}`);
+    }
+  }
+  return paths;
+}
+
+/**
+ * Resolve an API URL to a tracked route file, tolerating dynamic segments.
+ * An exact literal segment beats a dynamic one: `/reports/team-performance`
+ * is that route, not `/reports/[id]` (which matches anything in the slot).
+ */
 export function routeForUrl(url, routeFiles) {
   const path = (url.split('?')[0] || '').replace(/\/+$/, '');
   if (!path.startsWith('/api')) return null;
   const segs = path.split('/').filter(Boolean);
+  let best = null;
+  let bestDynamic = Infinity;
   for (const rf of routeFiles) {
     const apiSegs = rf.replace(/\/route\.ts$/, '').split(/[/\\]/).filter(Boolean).slice(1);
     if (apiSegs.length !== segs.length) continue;
     let ok = true;
+    let dynamic = 0;
     for (let i = 0; i < segs.length; i++) {
-      if (/^\[.*\]$/.test(apiSegs[i])) continue;
+      if (/^\[.*\]$/.test(apiSegs[i])) { dynamic++; continue; }
       if (apiSegs[i] !== segs[i]) { ok = false; break; }
     }
-    if (ok) return rf;
+    if (ok && dynamic < bestDynamic) { best = rf; bestDynamic = dynamic; }
   }
-  return null;
+  return best;
 }
 
 export function collectQueryVars(src) {
@@ -132,7 +205,9 @@ export function apiUrls(src) {
   const urls = new Set();
   // First arg may be a bracketed array containing commas (`['tenant', 'me']`),
   // so match a whole `[...]` OR non-comma chars before the URL second arg.
-  const re = /useApiQuery\s*(?:<[^>]*>)?\s*\(\s*(?:\[[^\]]*\]|[^,])+,\s*['"`]([^'"`]+)['"`]/g;
+  // The generic may nest (`Partial<Loc>`), so `[^>]*` would stop at the inner
+  // `>` and lose the call entirely. `[^(]*` runs to the call's own `(`.
+  const re = /useApiQuery\s*(?:<[^(]*>)?\s*\(\s*(?:\[[^\]]*\]|[^,])+,\s*['"`]([^'"`]+)['"`]/g;
   let m;
   while ((m = re.exec(src)) !== null) urls.add(m[1]);
   return urls;
@@ -142,11 +217,21 @@ export function readKeys(src, vars) {
   const keys = new Set();
   for (const v of vars) {
     const prefix = v.includes('.') ? v.replace(/\./g, '\\.') : v;
-    // Horizontal whitespace only: `data.` at a line end followed by `const` on
-    // the next line is not a property read (#4513).
-    const re = new RegExp(`\\b${prefix}[ \\t]*\\??\\.[ \\t]*([A-Za-z_$][\\w$]*)`, 'g');
+    // One match per access CHAIN, so `resp?.data?.submissions` is the path
+    // `data.submissions` (checked against declared nesting), not two loose
+    // first-level names (#4513).
+    const re = new RegExp(`\\b${prefix}((?:[ \\t]*\\??\\.[ \\t]*[A-Za-z_$][\\w$]*)+)`, 'g');
     let m;
-    while ((m = re.exec(src)) !== null) keys.add(m[1]);
+    while ((m = re.exec(src)) !== null) {
+      const segs = m[1].split('.').map((s) => s.replace(/[^A-Za-z0-9_$]/g, '')).filter(Boolean);
+      // A chain through a JS method (`subs.toLocaleString`) ends the DATA path
+      // at the method: keep the field before it, not the method name.
+      const cut = segs.findIndex((s) => IGNORED.has(s));
+      // Only shorten the path when data precedes the method; a lone plumbing name is
+      // returned as before and dropped by the caller's IGNORED filter.
+      const dataSegs = cut > 0 ? segs.slice(0, cut) : segs;
+      if (dataSegs.length > 0) keys.add(dataSegs.join('.'));
+    }
   }
   return keys;
 }
@@ -167,13 +252,29 @@ export function contractFindings(src, routeFiles) {
   src = stripComments(src);
   const urls = [...apiUrls(src)];
   const declared = new Set();
+  const declaredPaths = new Set();
   for (const url of urls) {
     const rf = routeForUrl(url, routeFiles);
     if (!rf) continue;
-    for (const k of responseKeys(readFileSync(join(ROOT, rf), 'utf8'))) declared.add(k);
+    const routeSrc = readFileSync(join(ROOT, rf), 'utf8');
+    for (const k of responseKeys(routeSrc)) declared.add(k);
+    for (const p of responsePaths(routeSrc)) declaredPaths.add(p);
   }
   const keys = readKeys(src, collectQueryVars(src));
-  return [...keys].filter((k) => !IGNORED.has(k) && !declared.has(k)).sort();
+  const nestedUnder = (first) => [...declaredPaths].some((p) => p.startsWith(`${first}.`));
+  return [...keys].filter((k) => {
+    const segs = k.split('.');
+    const first = segs[0];
+    if (IGNORED.has(segs[segs.length - 1])) return false;
+    // The old screen checked the first field after the query variable; keep
+    // that answer whenever the route cannot describe the value's shape
+    // (`user` is a row variable, not an object literal).
+    if (!declared.has(first)) return true;
+    if (segs.length === 1 || !nestedUnder(first)) return false;
+    // The route DOES spell this object out: a deeper read must be one of its
+    // declared paths, not merely start at a declared key.
+    return !declaredPaths.has(k);
+  }).sort();
 }
 
 export function checkContractShape(files, readFile, entries, routeFiles) {

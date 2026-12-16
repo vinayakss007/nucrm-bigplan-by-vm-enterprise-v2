@@ -25,6 +25,8 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { hasRecordGrant } from '@/lib/rbac/record-scope';
 import { stageContactPatchResponse } from '@/lib/rbac/approval-producer';
+import { changedFieldKeys } from '@/lib/automation/changed-fields';
+import { syncCalculatedFields } from '@/lib/formula/sync';
 
 // #1615: withApiRoute pins ONE connection for the whole handler body (auth +
 // all db queries share it) so RLS is enforced on the pinned connection. The
@@ -184,6 +186,15 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
         leadStatus: contacts.leadStatus,
         lifecycleStage: contacts.lifecycleStage,
         notes: contacts.notes,
+        leadSource: contacts.leadSource,
+        tags: contacts.tags,
+        score: contacts.score,
+        city: contacts.city,
+        country: contacts.country,
+        website: contacts.website,
+        linkedinUrl: contacts.linkedinUrl,
+        twitterUrl: contacts.twitterUrl,
+        customFields: contacts.customFields,
         companyId: contacts.companyId,
         assignedTo: contacts.assignedTo,
         createdBy: contacts.createdBy,
@@ -240,6 +251,9 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
+    // #4760: recompute calculated custom fields from the updated row.
+    await syncCalculatedFields(ctx.tenantId, 'contact', contactId, row);
+
     const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
     const userAgent = req.headers.get('user-agent') || undefined;
 
@@ -284,6 +298,25 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     });
 
     fireWebhooks(ctx.tenantId, 'contact.updated', { id: contactId }).catch((err) => logError({ error: err, context: 'tenant/contacts/:id fireWebhooks contact.updated' }));
+
+    // #4753: `contact.updated` is offered in the automation builder, so the
+    // event must actually be dispatched. changedFields lets a condition test
+    // what moved; an empty patch dispatches nothing.
+    const changedFields = changedFieldKeys(existing, updateData as Record<string, unknown>);
+    if (changedFields.length > 0) {
+      try {
+        const { scheduleAutomations } = await import('@/lib/automation/schedule');
+        scheduleAutomations({
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          event: 'contact.updated',
+          contactId,
+          data: { ...row, changedFields },
+        }).catch((err) => { void logError({ error: err, context: 'tenant/contacts/[id] contact.updated automation' }); });
+      } catch (e) {
+        await logError({ error: e, context: 'tenant/contacts/[id] automation import' });
+      }
+    }
 
     invalidateWidgetCache(ctx.tenantId, 'stats-contacts', 'contacts-recent', 'activity');
 

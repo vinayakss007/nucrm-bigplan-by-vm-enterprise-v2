@@ -298,7 +298,7 @@ export default function TicketsPage() {
                 )}>
                   <div className="flex items-start gap-3">
                     <button
-                      onClick={() => toggleOne(ticket.id)}
+                      onClick={() => toggleOne(ticket.id)} aria-label={`Select ticket ${ticket.subject}`} aria-pressed={selectedIds.has(ticket.id)}
                       className={cn(
                         "w-5 h-5 mt-0.5 rounded border-2 flex items-center justify-center transition-all shrink-0",
                         selectedIds.has(ticket.id)
@@ -308,7 +308,7 @@ export default function TicketsPage() {
                     >
                       {selectedIds.has(ticket.id) && <CheckCircle2 className="w-3 h-3 text-white" />}
                     </button>
-                    <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/tenant/tickets/${ticket.id}`); } }} className="flex-1 min-w-0 cursor-pointer" onClick={() => router.push(`/tenant/tickets/${ticket.id}`)}>
+                    <div role="button" tabIndex={0} aria-label={`View ticket ${ticket.subject}`} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push(`/tenant/tickets/${ticket.id}`); } }} className="flex-1 min-w-0 cursor-pointer" onClick={() => router.push(`/tenant/tickets/${ticket.id}`)}>
                       <div className="flex items-center gap-2 mb-1">
                         <span className={cn("text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full", getStatusColor(ticket.status))}>
                           {ticket.status.replace('_', ' ')}
@@ -337,7 +337,7 @@ export default function TicketsPage() {
                       </div>
                     </div>
                     <button
-                      onClick={() => router.push(`/tenant/tickets/${ticket.id}`)}
+                      onClick={() => router.push(`/tenant/tickets/${ticket.id}`)} aria-hidden="true" tabIndex={-1}
                       className="p-2 rounded-lg hover:bg-muted text-muted-foreground max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 transition-all"
                     >
                       <ChevronRight className="w-5 h-5" />

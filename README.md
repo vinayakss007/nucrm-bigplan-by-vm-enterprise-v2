@@ -204,11 +204,11 @@ db:verify-isolation` reports it: the gate surveys every `public` table and fails
 > PP-040 / PP-042. Measured 2026-10-04 against preprod. The per-file
 > breakdown below describes the core domains and is a representative reference, not the full list.
 
-> **Migration counts:** `drizzle/migrations/` holds 213 `.sql` files = **107 up-migrations + 106
-> `.down.sql`** twins (`0036_backup_records_checksum` has no down). `meta/_journal.json` tracks 105, and
-> `0059_custom_entities` / `0091_usage_snapshots_superadmin_bypass` are applied in preprod but absent from
-> it — so `npm run db:migrate`, which iterates the journal, will never create them on a fresh database.
-> Tracked as PP-041.
+> **Migration counts:** `drizzle/migrations/` holds 314 `.sql` files = **157 up-migrations + 157
+> `.down.sql`** twins, and `meta/_journal.json` tracks all **157** of them (re-measured 2026-12-15).
+> PP-041 was the two entries `0059_custom_entities` and `0091_usage_snapshots_superadmin_bypass`
+> missing from the journal; both are present now, so `npm run db:migrate` creates them on a fresh
+> database. `npm run guard:chain` keeps a future missing entry from passing silently.
 
 ### Schema Files
 
@@ -747,37 +747,37 @@ route/DB exercise → full suite: 5610 passed / 0 failed) is documented in
 
 ### Database
 
-| Script                   | Description                                    |
-| ------------------------ | ---------------------------------------------- |
-| `npm run db:sync`        | `drizzle-kit push` — tables/columns only, no RLS, no functions; CI provisioning, never an install path (#2450) |
-| `npm run db:bootstrap`   | Build an **empty** database from the journal, then verify RLS coverage and stamped ledger by query (#2450) |
-| `npm run db:migrate`     | Run pending migrations (refuses to stamp a pushed schema — #2450) |
-| `npm run db:generate`    | Generate new migration file                    |
-| `npm run db:rollback`    | Roll back last migration                       |
-| `npm run db:status`      | Migration status; on an empty ledger it also says whether the schema was pushed or restored (#2450) |
-| `npm run db:drop`        | Drop all tables (destructive)                  |
-| `npm run db:reset`       | Drop all tables + re-sync                      |
+| Script                 | Description                                                                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `npm run db:sync`      | `drizzle-kit push` — tables/columns only, no RLS, no functions; CI provisioning, never an install path (#2450) |
+| `npm run db:bootstrap` | Build an **empty** database from the journal, then verify RLS coverage and stamped ledger by query (#2450)     |
+| `npm run db:migrate`   | Run pending migrations (refuses to stamp a pushed schema — #2450)                                              |
+| `npm run db:generate`  | Generate new migration file                                                                                    |
+| `npm run db:rollback`  | Roll back last migration                                                                                       |
+| `npm run db:status`    | Migration status; on an empty ledger it also says whether the schema was pushed or restored (#2450)            |
+| `npm run db:drop`      | Drop all tables (destructive)                                                                                  |
+| `npm run db:reset`     | Drop all tables + re-sync                                                                                      |
 
 ### Seeding
 
-| Script              | Description                      |
-| ------------------- | -------------------------------- |
-| `npm run seed:dev`  | Seed development data            |
-| `npm run seed:e2e`  | Seed e2e test user               |
-| `npm run db:seed`   | Seed with advanced demo data     |
-| `npm run db:demo`   | Seed massive dataset for testing |
-| `npm run db:state`  | What the target database holds (read-only) |
+| Script                       | Description                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| `npm run seed:dev`           | Seed development data                                                        |
+| `npm run seed:e2e`           | Seed e2e test user                                                           |
+| `npm run db:seed`            | Seed with advanced demo data                                                 |
+| `npm run db:demo`            | Seed massive dataset for testing                                             |
+| `npm run db:state`           | What the target database holds (read-only)                                   |
 | `npm run db:seed:from-empty` | Provision the first admin into an EMPTY database — refuses otherwise (#3282) |
 
 ### Development
 
-| Script               | Description                                                                    |
-| -------------------- | ------------------------------------------------------------------------------ |
-| `npm run dev`        | `next dev` — DB sync was removed; identical to `dev:nosync`                    |
-| `npm run dev:nosync` | `next dev` — same command, kept only as an alias                               |
-| `npm run dev:all`    | Start app + worker concurrently                                                |
-| `npm run worker`     | Start background worker                                                        |
-| `npm run worker:dev` | Start worker in watch mode                                                     |
+| Script               | Description                                                 |
+| -------------------- | ----------------------------------------------------------- |
+| `npm run dev`        | `next dev` — DB sync was removed; identical to `dev:nosync` |
+| `npm run dev:nosync` | `next dev` — same command, kept only as an alias            |
+| `npm run dev:all`    | Start app + worker concurrently                             |
+| `npm run worker`     | Start background worker                                     |
+| `npm run worker:dev` | Start worker in watch mode                                  |
 
 ### Quality
 

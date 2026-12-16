@@ -35,9 +35,14 @@ vi.mock('@/lib/db/pool', () => ({
   getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
 }));
 
+const mockSelect = vi.hoisted(() => vi.fn(() => ({
+  from: vi.fn(() => ({ where: vi.fn(async () => []) })),
+})));
+
 vi.mock('@/drizzle/db', () => ({
   db: {
     query: { automations: { findMany: mockFindMany } },
+    select: mockSelect,
     transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb({})),
     insert: vi.fn(() => ({ values: vi.fn(async () => []) })),
   },
@@ -87,6 +92,10 @@ describe('automation/scheduleAutomations (#4055)', () => {
     );
     // Inline fallback ran the real evaluator (findMany probe reached).
     expect(mockFindMany).toHaveBeenCalledTimes(1);
+    // …and the event-workflow probe too: the fallback is the full
+    // processTriggerEvent dispatch, not rules-only (workflows were silently
+    // dropped on enqueue failure before this).
+    expect(mockSelect).toHaveBeenCalled();
   });
 
   it('all six detached route sites schedule instead of evaluating inline', () => {

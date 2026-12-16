@@ -41,8 +41,10 @@ vi.mock('@/lib/db/request-connection', () => ({
   getPinnedClient: () => undefined,
 }));
 
-vi.mock('@/drizzle/db', () => ({
-  db: {
+vi.mock('@/drizzle/db', () => {
+  // #4761 wraps the ticket insert and assignment in db.transaction; the mock
+  // hands the callback the same fake so the existing harness state applies.
+  const db = {
     select: () => ({
       from: () => ({
         where: () => ({ orderBy: () => ({ limit: () => ({ offset: () => Promise.resolve([]) }) }) }),
@@ -59,8 +61,9 @@ vi.mock('@/drizzle/db', () => ({
         return { returning: () => Promise.resolve(harness.state.insertRows) };
       },
     }),
-  },
-}));
+  };
+  return { db: { ...db, transaction: async (fn: (tx: typeof db) => unknown) => fn(db) } };
+});
 
 // The session module is pulled in transitively (middleware, tenant context).
 // Its mock must export BOTH verifyToken and getCurrentUserForToken or the chain

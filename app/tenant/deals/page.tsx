@@ -8,7 +8,7 @@ import { db } from '@/drizzle/db';
 import { deals, contacts, companies, users, tenantMembers, pipelines, dealStages } from '@/drizzle/schema';
 import { eq, and, or, isNull, desc, asc } from 'drizzle-orm';
 import { DROPDOWN_LIMIT } from '@/lib/api/query-params';
-import { getUserDefaultView } from '@/lib/user-defaults';
+import { getUserDefaultView, getUserPipelineId } from '@/lib/user-defaults';
 import dynamic from 'next/dynamic';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
@@ -19,6 +19,7 @@ import type {
   DealContactOption,
   DealCompanyOption,
   DealTeamMemberOption,
+  DealPipelineOption,
 } from './types';
 
 // #1117 — use the shared ListSkeleton so the deals loading state matches
@@ -46,7 +47,7 @@ export default async function DealsPage() {
     filters.push(or(eq(deals.assignedTo, ctx.userId), eq(deals.createdBy, ctx.userId))!);
   }
 
-  const [dealsList, stagesList, contactsList, companiesList, teamMembers] = await runParallelReads([
+  const [dealsList, stagesList, contactsList, companiesList, teamMembers, pipelinesList] = await runParallelReads([
     () => db
       .select({
         id: deals.id,
@@ -83,7 +84,8 @@ export default async function DealsPage() {
       })
       .from(dealStages)
       .innerJoin(pipelines, eq(pipelines.id, dealStages.pipelineId))
-      .where(and(eq(pipelines.tenantId, tid), eq(pipelines.isDefault, true)))
+      // #4771: every pipeline's stages, not only the default one's.
+      .where(eq(pipelines.tenantId, tid))
       .orderBy(asc(dealStages.order)),
 
     () => db.query.contacts.findMany({
@@ -108,10 +110,19 @@ export default async function DealsPage() {
       .from(tenantMembers)
       .innerJoin(users, eq(users.id, tenantMembers.userId))
       .where(and(eq(tenantMembers.tenantId, tid), eq(tenantMembers.status, 'active')))
-      .limit(DROPDOWN_LIMIT)
+      .limit(DROPDOWN_LIMIT),
+
+    () => db
+      .select({ id: pipelines.id, name: pipelines.name, isDefault: pipelines.isDefault })
+      .from(pipelines)
+      .where(eq(pipelines.tenantId, tid))
+      .orderBy(asc(pipelines.name)),
   ]);
 
-  const defaultView = await getUserDefaultView(tid, ctx.userId);
+  const [defaultView, savedPipelineId] = await Promise.all([
+    getUserDefaultView(tid, ctx.userId),
+    getUserPipelineId(ctx.userId),
+  ]);
 
   // Normalize Drizzle rows (Date objects, decimal strings) into the plain,
   // JSON-serializable shapes the client tree expects. This keeps the
@@ -150,6 +161,12 @@ export default async function DealsPage() {
     name: c.name,
   }));
 
+  const pipelineOptions: DealPipelineOption[] = pipelinesList.map((p) => ({
+    id: p.id,
+    name: p.name,
+    isDefault: p.isDefault ?? false,
+  }));
+
   const teamMemberOptions: DealTeamMemberOption[] = teamMembers.map((m) => ({
     user_id: m.user_id,
     full_name: m.full_name ?? '',
@@ -164,6 +181,8 @@ export default async function DealsPage() {
       teamMembers={teamMemberOptions}
       permissions={permissions}
       defaultView={defaultView}
+      pipelines={pipelineOptions}
+      savedPipelineId={savedPipelineId}
     />
   );
 

@@ -189,6 +189,24 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       fireWebhooks(ctx.tenantId, 'task.completed', { id }).catch((err) => logError({ error: err, context: 'tenant/tasks/:id fireWebhooks task.completed' }));
     }
 
+    // #4753: task.completed is offered in the automation builder. Fire it on
+    // the transition, whichever field wrote the completed status.
+    if (existing.status !== 'completed' && row.status === 'completed') {
+      try {
+        const { scheduleAutomations } = await import('@/lib/automation/schedule');
+        scheduleAutomations({
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          event: 'task.completed',
+          contactId: row.contactId ?? undefined,
+          dealId: row.dealId ?? undefined,
+          data: { ...row },
+        }).catch((err) => { void logError({ error: err, context: 'tenant/tasks/[id] task.completed automation' }); });
+      } catch (e) {
+        await logError({ error: e, context: 'tenant/tasks/[id] automation import' });
+      }
+    }
+
     // #2597 A2: project the updated task through the read restrictions.
     const [projected] = await enforceFieldRead(ctx, 'tasks', [row]);
     return attachStrippedFields(NextResponse.json({ data: projected }), stripped);

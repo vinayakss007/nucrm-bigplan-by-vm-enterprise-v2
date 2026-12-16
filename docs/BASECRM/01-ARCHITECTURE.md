@@ -42,19 +42,19 @@ handler via `requireAuth` + `can()` + `enforceField*`. A rebuild can keep this
 thin — correctness does not depend on it, cost (rejecting unauthed junk early)
 does.
 
-### Request auth — `requireAuth()` in `lib/auth/middleware.ts:200`
+### Request auth — `requireAuth()` in `lib/auth/middleware.ts:201`
 
 The single gate a handler calls to learn _who_ is making the request:
 
 - Reads the `nucrm_session` cookie, verifies the JWT, loads the user, and loads
   the role's permissions: `COALESCE(roles.permissions,'{}'::jsonb)`
-  (`lib/auth/middleware.ts:325`).
-- Returns an **`AuthContext`** (`lib/auth/middleware.ts:392-411`):
+  (`lib/auth/middleware.ts:333`).
+- Returns an **`AuthContext`** (`lib/auth/middleware.ts:400-419`):
   `{ tenantId, userId, roleSlug, permissions: Record<string,boolean>, isAdmin }`.
   This object is threaded into every downstream check (`can(ctx, …)`,
   `enforceFieldRead(ctx, …)`).
 - **CSRF is enforced at the edge**: `proxy.ts` validates the double-submit pair for
-  every `/api/` mutation; `requireAuth` has no in-handler backstop (#2580 deleted the dead `CSRF_ENFORCE_CENTRAL` branch, `lib/auth/middleware.ts:204-211`). See 03 § CSRF.
+  every `/api/` mutation; `requireAuth` has no in-handler backstop (#2580 deleted the dead `CSRF_ENFORCE_CENTRAL` branch, `lib/auth/middleware.ts:205-212`). See 03 § CSRF.
 
 ### Handler wrapper — `withApiRoute()` in `lib/api/with-api-route.ts:100`
 

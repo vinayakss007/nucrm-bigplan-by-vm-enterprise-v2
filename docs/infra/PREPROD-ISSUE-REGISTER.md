@@ -1544,7 +1544,7 @@ inferred.
     existing rule touched. Ten more auth routes copy `request.url` the same way.
   - `lib/email/service.ts:316-320` → `metadata: { subject, recipients }`, i.e. the outbound subject
     (customer free text) and a partially-masked recipient list (`j***@domain`, which `EMAIL_RE` does
-    not match). Plus `lib/automation/engine.ts:107` (re-pinned 2026-10-17 from `:100` for **#2761**, again 2026-10-18 from `:102` for **#2813**'s import, again 2026-10-23 from `:103` for **#3131**'s three lines in `evaluateAutomations`, again 2026-11-13 from `:106` for **#3516**) / `workflow-executor.ts:186` (re-pinned 2026-10-23 from `:159` for **#3139**'s outcome collector ahead of the walk; again 2026-10-25 from `:183` for **#3228**'s two send-sink tombstone lines above it; again 2026-11-13 from `:185` for **#3516**) → `tags.context` =
+    not match). Plus `lib/automation/engine.ts:107` (re-pinned 2026-10-17 from `:100` for **#2761**, again 2026-10-18 from `:102` for **#2813**'s import, again 2026-10-23 from `:103` for **#3131**'s three lines in `evaluateAutomations`, again 2026-11-13 from `:106` for **#3516**) / `workflow-executor.ts:179` (re-pinned 2026-10-23 from `:159` for **#3139**'s outcome collector ahead of the walk; again 2026-10-25 from `:183` for **#3228**'s two send-sink tombstone lines above it; again 2026-11-13 from `:185` for **#3516**; again 2026-12-15 from `:186` for **#4752**'s node-shape normalisation) → `tags.context` =
     `` `automation:${name}` `` where `name` is typed by the customer.
     `scrubPii` now walks all three bags (depth-capped at 3 against a caller-supplied cycle), replaces
     values under identity keys (`email`, `ip`, `subject`, `recipients`, `to`, `from`, plus the existing

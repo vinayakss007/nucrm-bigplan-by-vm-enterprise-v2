@@ -38,6 +38,7 @@ const DATETIME_FILES = [
   'app/tenant/offers/[id]/page.tsx',
   'app/tenant/meetings/page.tsx',
   'app/tenant/plugins/page.tsx',
+  'app/tenant/activities/page.tsx',
 ];
 
 describe('deterministic date rendering (#4496)', () => {

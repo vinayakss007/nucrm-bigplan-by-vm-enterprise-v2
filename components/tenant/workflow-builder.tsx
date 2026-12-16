@@ -18,16 +18,16 @@ import {
   type OnConnect,
   Panel,
   BackgroundVariant,
-  Handle,
-  Position,
+
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  Plus, Save, Play, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2
+  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fetchJsonOrThrow } from '@/lib/fetch-json'
 import { Button } from '@/components/ui/button'
+import { WorkflowRunButtons } from '@/components/tenant/workflow-run-buttons'
 import toast from 'react-hot-toast'
 import { useUndoRedo } from './use-undo-redo'
 import {
@@ -40,6 +40,8 @@ import {
   triggerEventFromConfig,
   type WorkflowTriggerType,
 } from '@/lib/automation/workflow-trigger'
+import { workflowSummary } from '@/lib/automation/workflow-summary'
+import { WorkflowNodeHandles } from './workflow-node-handles'
 
 // ─── Custom Node Data Type ─────────────────────────────────────────────────────
 
@@ -65,6 +67,8 @@ interface WorkflowResponse {
   triggerType: string;
   triggerConfig?: WorkflowConfig | null;
   nodes?: unknown[];
+  // #4749: the stored canvas wiring. Ignoring it on load left the canvas
+  // disconnected and made the next save overwrite the workflow's edges.
   edges?: unknown[];
   actions?: WorkflowActionRow[];
 }
@@ -123,14 +127,7 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
       palette.borderColor,
       selected && 'ring-2 ring-violet-500 ring-offset-2 shadow-lg'
     )}>
-      {/* Input Handle (not for triggers) */}
-      {data.nodeType !== 'trigger' && (
-        <Handle 
-          type="target" 
-          position={Position.Top} 
-          className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900" 
-        />
-      )}
+      <WorkflowNodeHandles nodeType={data.nodeType} />
 
       <div className="flex items-center gap-2">
         <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center', palette.color)}>
@@ -147,35 +144,6 @@ function WorkflowNode({ data, selected }: { data: CustomNodeData; selected: bool
         </div>
       )}
 
-      {/* Output Handle(s): a condition has a true and a false path. */}
-      {data.nodeType === 'condition' ? (
-        <>
-          <div className="flex justify-between mt-3 text-[11px] font-semibold">
-            <span className="text-emerald-600">True</span>
-            <span className="text-red-500">False</span>
-          </div>
-          <Handle
-            id="true"
-            type="source"
-            position={Position.Bottom}
-            style={{ left: '30%' }}
-            className="w-3 h-3 !bg-emerald-500 border-2 border-white dark:border-slate-900"
-          />
-          <Handle
-            id="false"
-            type="source"
-            position={Position.Bottom}
-            style={{ left: '70%' }}
-            className="w-3 h-3 !bg-red-500 border-2 border-white dark:border-slate-900"
-          />
-        </>
-      ) : (
-        <Handle
-          type="source"
-          position={Position.Bottom}
-          className="w-3 h-3 bg-violet-500 border-2 border-white dark:border-slate-900"
-        />
-      )}
     </div>
   )
 }
@@ -296,8 +264,6 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         // Load nodes from JSONB or create from actions
         if (wf.nodes && Array.isArray(wf.nodes) && wf.nodes.length > 0) {
           setNodes(wf.nodes as CustomNode[])
-          // Reload the canvas wiring too; without it a saved multi-step graph
-          // opened as disconnected nodes and the next save dropped the edges.
           setEdges(Array.isArray(wf.edges) ? (wf.edges as Edge[]) : [])
         } else if (wf.actions && wf.actions.length > 0) {
           // Convert actions to nodes
@@ -447,7 +413,9 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         trigger_type: string;
         trigger_config?: { entity: string; event: string };
         nodes: CustomNode[];
-        edges: { id: string; source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }[];
+        // #4749: the executor walks the graph by edges, so a canvas saved
+        // without them can only ever run its trigger.
+        edges: { id: string; source: string; target: string; sourceHandle?: string }[];
         actions?: typeof actions;
       } = {
         name: workflowName.trim(),
@@ -455,15 +423,11 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         trigger_type: triggerType,
         ...(triggerType === 'event' ? { trigger_config: { entity: triggerEntity, event: triggerEventName } } : {}),
         nodes: nodes.map(n => ({ ...n, data: { ...n.data } })),
-        // Without the edges the saved graph is just a pile of nodes: the
-        // executor's adjacency map is built from them and can only reach the
-        // trigger. ReactFlow's styling fields are dropped, topology is kept.
         edges: edges.map(e => ({
           id: e.id,
           source: e.source,
           target: e.target,
-          sourceHandle: e.sourceHandle ?? null,
-          targetHandle: e.targetHandle ?? null,
+          ...(e.sourceHandle ? { sourceHandle: e.sourceHandle } : {}),
         })),
       }
 
@@ -484,7 +448,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
     }
   }
 
-  const testWorkflow = async () => {
+  const testWorkflow = async (dryRun = false) => {
     if (!workflowId) {
       toast.error('Save the workflow first before testing')
       return
@@ -500,9 +464,10 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
           // id is sent until the builder grows a picker — the /test route
           // treats the entity as optional and runs the graph empty.
           trigger_entity_type: triggerType === 'event' ? triggerEvent.split('.')[0] : triggerType,
+          dry_run: dryRun,
         }),
       })
-      toast.success(`Test execution started: ${data.execution_id}`)
+      toast.success(`${dryRun ? 'Dry run' : 'Test'} execution started: ${data.execution_id}`)
     } catch (err: unknown) {
       toast.error(errorMessage(err, 'Test failed'))
     } finally {
@@ -606,15 +571,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
             <Plus className="w-4 h-4 mr-1" />
             {showPalette ? 'Hide' : 'Show'} Palette
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={testWorkflow}
-            disabled={testing || !workflowId}
-          >
-            {testing ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Play className="w-4 h-4 mr-1" />}
-            Test
-          </Button>
+          <WorkflowRunButtons testing={testing} canRun={Boolean(workflowId)} onRun={(dryRun) => { void testWorkflow(dryRun) }} />
           <Button
             size="sm"
             onClick={saveWorkflow}
@@ -625,6 +582,8 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
           </Button>
         </div>
       </div>
+
+      <p className="px-4 py-1.5 text-xs text-muted-foreground border-b border-border bg-muted/20">{workflowSummary(triggerType, triggerEvent, nodes)}</p>
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* Palette Sidebar */}

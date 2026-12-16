@@ -221,7 +221,7 @@ export default function IntegrationsPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div><h1 className="text-lg font-bold flex items-center gap-2"><Plug className="w-5 h-5"/>Integrations</h1><p className="text-sm text-muted-foreground">Connect NuCRM to external tools</p></div>
+      <div><h1 className="text-lg font-bold flex items-center gap-2"><Plug className="w-5 h-5"/>Connections</h1><p className="text-sm text-muted-foreground">Connect NuCRM to external tools</p></div>
 
       {/* Available connectors */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

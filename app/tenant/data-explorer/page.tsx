@@ -396,7 +396,7 @@ function DataExplorerInner() {
         <div className="flex items-center justify-center gap-2">
           <button
             onClick={() => setPage(p => Math.max(1, p - 1))}
-            disabled={page <= 1}
+            disabled={page <= 1} aria-label="Previous page"
             className="p-2 rounded-lg border border-border hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -422,7 +422,7 @@ function DataExplorerInner() {
           })}
           <button
             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-            disabled={page >= totalPages}
+            disabled={page >= totalPages} aria-label="Next page"
             className="p-2 rounded-lg border border-border hover:bg-accent disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <ChevronRight className="w-4 h-4" />

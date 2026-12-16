@@ -26,10 +26,11 @@ import {
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import ContactDetailClient from '@/components/tenant/contact-detail-client';
+import RecordNextAction from '@/components/tenant/records/record-next-action';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
 import { getActivityTimeline } from '@/lib/activity/timeline';
-import RecordAiActions from '@/components/tenant/ai/record-ai-actions';
+import AIAssistant from '@/components/tenant/ai/ai-assistant';
 
 export default async function ContactDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return withTenantScope(async () => {
@@ -269,7 +270,21 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
 
   return (
     <>
-    <RecordAiActions entityType="contact" entityId={contactId} canEdit={permissions.canEdit} />
+    <AIAssistant
+      entityType="contact"
+      entityId={contactId}
+      canEdit={permissions.canEdit}
+      contact={{
+        first_name: contact.first_name,
+        last_name: contact.last_name,
+        company_name: contact.company_name,
+        lead_status: contact.lead_status,
+        score: contact.score,
+        notes: contact.notes,
+        tags: contact.tags,
+      }}
+    />
+    <RecordNextAction entityType="contact" entityId={contactId} contactId={contactId} contactEmail={contact.email ?? null} />
     <ContactDetailClient key={contactId}
       contact={contact}
       initialActivities={activities}

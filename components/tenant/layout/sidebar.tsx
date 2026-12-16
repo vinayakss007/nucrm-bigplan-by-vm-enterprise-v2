@@ -19,6 +19,7 @@ import { useModules } from '@/lib/modules/client-gate';
 import type { TenantInfo, ProfileInfo } from './types';
 import { NAV_SECTIONS, SETTINGS_QUICK, type NavItem } from './sidebar-nav';
 import { navLockReason, NAV_LOCK_TEXT, type NavLockReason } from '@/lib/navigation/lock';
+import { useNextActionsCount } from '@/hooks/use-next-actions-count';
 
 /** A nav entry plus why it cannot be used, if it cannot (#4619). */
 type SidebarItem = NavItem & { locked?: NavLockReason };
@@ -64,6 +65,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
   // empty and then reflow after it has already loaded.
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({ ...DEFAULT_OPEN_SECTIONS }));
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const nextCount = useNextActionsCount();
   const initialHidden = (() => {
     try {
       const prefs = _profile?.metadata?.prefs ?? profile.metadata?.prefs;
@@ -327,6 +329,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
               : 'text-foreground hover:bg-accent hover:shadow-sm hover:shadow-violet-500/10')}>
           <Icon className={cn('w-5 h-5 shrink-0', active && 'text-violet-600 dark:text-violet-400')} />
           <span className="flex-1 truncate">{t(LABEL_KEYS[label] ?? label)}</span>
+          {href === '/tenant/next' && nextCount ? <span aria-label={`${nextCount} pending actions`} className="min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{nextCount > 99 ? '99+' : nextCount}</span> : null}
           {shortcut && !isPinned && (
             <span className="text-xs font-bold text-foreground/60 group-hover:text-foreground/80 transition-colors">
               {shortcut}
@@ -335,7 +338,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
         </Link>
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); togglePin(href); }}
-          aria-label={isPinned ? `Unpin ${label}` : `Pin ${label}`}
+          aria-label={isPinned ? `Remove ${label} from favorites` : `Add ${label} to favorites`}
           className={cn(
             'absolute right-1 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center rounded transition-opacity',
             isPinned
@@ -389,11 +392,11 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
 
       {/* Scrollable nav */}
       <nav aria-label="Main navigation" className="flex-1 px-2 py-2 overflow-y-auto scrollbar-thin space-y-0.5">
-        {/* Pinned shortcuts */}
+        {/* Favorites (pinned shortcuts) */}
         {pinnedItems.length > 0 && (
           <div className="mb-2">
             <h2 className="px-2.5 py-1 text-xs font-bold text-amber-600/80 dark:text-amber-400/80 uppercase tracking-wider flex items-center gap-1.5">
-              <Star className="w-3 h-3 fill-current" /> Pinned
+              <Star className="w-3 h-3 fill-current" /> Favorites
             </h2>
             {pinnedItems.map(navItem)}
             <div className="h-px bg-border my-2" />

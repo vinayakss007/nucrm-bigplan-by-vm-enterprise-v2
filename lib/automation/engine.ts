@@ -24,12 +24,12 @@ import {
   tenants,
   tasks,
   callLogs,
-  integrations,
   sequences,
   sequenceEnrollments
 } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { sendSmsViaService, sendWhatsAppViaIntegration } from './send-channels';
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { withFreshTenantPin } from '@/lib/db/rls';
@@ -202,7 +202,9 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
 
     case 'ai_draft': {
       const userId = config.user_id || str(enrichedData, 'assigned_to') || payload.userId;
-      if (!userId || !config.prompt) break;
+      // No prompt = misconfiguration (fail); no user = data-dependent skip (#3131).
+      if (!config.prompt) { actionFailures.push('ai_draft: no prompt configured'); break; }
+      if (!userId) break;
       actionFailures.push(...await runAiDraft({
         prompt: interpolate(String(config.prompt), enrichedData).slice(0, 2000),
         userId, tenantId: payload.tenantId,
@@ -213,14 +215,16 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     case 'update_field': {
       const { resource, id_field, field, value } = config;
       const resourceId = str(enrichedData, id_field || 'id');
-      if (!resourceId || !resource || !field) return;
+      // Missing resource/field = misconfiguration (fail); missing target id = data skip (#3131).
+      if (!resource || !field) { actionFailures.push('update_field: no resource/field configured'); return; }
+      if (!resourceId) return;
 
       const allowed: Record<string, string[]> = {
         contacts: ['leadStatus','lifecycleStage','assignedTo','score','tags'],
         deals:    ['stage','probability','assignedTo'],
         tasks:    ['priority','assignedTo'],
       };
-      if (!allowed[resource]?.includes(field)) return;
+      if (!allowed[resource]?.includes(field)) { actionFailures.push(`update_field: field "${field}" is not updatable on ${resource}`); return; }
 
       if (resource === 'contacts') {
         await dbOrTx.update(contacts).set({ [field]: value, updatedAt: new Date() })
@@ -337,58 +341,19 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     case 'send_whatsapp': {
       const to = config.to || str(enrichedData, 'phone');
       if (!to) return;
-      
-      const integration = await db.query.integrations.findFirst({
-        where: and(
-          eq(integrations.tenantId, payload.tenantId),
-          eq(integrations.type, 'whatsapp'),
-          eq(integrations.isActive, true)
-        )
+      const sent = await sendWhatsAppViaIntegration({
+        tenantId: payload.tenantId, to,
+        templateName: config.template_name, language: config.language, components: config.template_components,
       });
-
-      const configObj = integration?.config as { phone_number_id?: string; access_token?: string } | undefined;
-      const phoneNumberId = configObj?.phone_number_id;
-      const accessToken = configObj?.access_token;
-
-      if (!phoneNumberId || !accessToken) {
-        actionFailures.push('send_whatsapp: WhatsApp integration is not configured for this workspace');
-        return;
-      }
-      try {
-        const res = await safeFetch(`https://graph.facebook.com/v17.0/${phoneNumberId}/messages`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            messaging_product: 'whatsapp',
-            to: to.replace(/[^0-9]/g, ''),
-            type: 'template',
-            template: {
-              name: config.template_name || 'hello_world',
-              language: { code: config.language || 'en' },
-              components: config.template_components || [],
-            },
-          }),
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (!res.ok) {
-          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
-          actionFailures.push(`send_whatsapp: Meta returned HTTP ${res.status}${errText ? ` — ${errText.slice(0, 200)}` : ''}`);
-        }
-      } catch (err) {
-        captureError(err, 'automation:whatsapp-send');
-        actionFailures.push(`send_whatsapp: ${err instanceof Error ? err.message : 'WhatsApp send failed'}`);
-      }
+      if (!sent.success) actionFailures.push(`send_whatsapp: ${sent.error}`);
       break;
     }
 
     case 'fire_webhook': {
-      if (!config.url) return;
+      if (!config.url) { actionFailures.push('fire_webhook: no url configured'); return; }
 
       try {
-        await safeFetch(config.url, {
+        const res = await safeFetch(config.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -401,8 +366,13 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
           }),
           signal: AbortSignal.timeout(10_000),
         });
+        if (!res.ok) {
+          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+          actionFailures.push(`fire_webhook: endpoint returned HTTP ${res.status}${errText ? ` — ${errText.slice(0, 200)}` : ''}`);
+        }
       } catch (err) {
         await logError({ error: err, context: `automation: webhook ${config.url}` });
+        actionFailures.push(`fire_webhook: ${err instanceof Error ? err.message : 'webhook delivery failed'}`);
       }
       break;
     }
@@ -421,7 +391,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       const companyId = str(enrichedData, 'company_id') ?? null;
       const pipelineId = config.pipeline_id || null;
       const stageId = config.stage_id || null;
-      if (!stageId) return;
+      if (!stageId) { actionFailures.push('create_deal: no pipeline stage configured'); return; }
       await dbOrTx.insert(deals).values({
         tenantId: payload.tenantId,
         title: interpolate(config.title || 'New Deal', enrichedData),
@@ -463,42 +433,23 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
 
     case 'send_sms': {
       const to = config.to || str(enrichedData, 'phone');
+      // No recipient on the payload is data-dependent (skip-success, #3131).
       if (!to) return;
-      const smsIntegration = await db.query.integrations.findFirst({
-        where: and(
-          eq(integrations.tenantId, payload.tenantId),
-          eq(integrations.type, 'sms'),
-          eq(integrations.isActive, true)
-        )
+      // Canonical lib/sms sendSMS via the shared channel helper (see send-channels.ts).
+      const sent = await sendSmsViaService({
+        tenantId: payload.tenantId,
+        contactId: str(enrichedData, 'contact_id') || str(enrichedData, 'id'),
+        to,
+        body: interpolate(config.body || '', enrichedData),
+        from: typeof config.from_number === 'string' ? config.from_number : undefined,
       });
-      if (!smsIntegration) {
-        console.warn(`[automation] SMS not configured for tenant ${payload.tenantId}`);
-        return;
-      }
-      try {
-        const smsConfig = smsIntegration.config as { api_key?: string; from_number?: string };
-        await safeFetch('https://api.twilio.com/2010-04-01/Accounts.json/Messages.json', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Basic ${Buffer.from(`${smsConfig.api_key}`).toString('base64')}`,
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: new URLSearchParams({
-            To: to,
-            From: smsConfig.from_number || '',
-            Body: interpolate(config.body || '', enrichedData),
-          }),
-          signal: AbortSignal.timeout(10_000),
-        });
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err);
-        captureError(new Error(`SMS send failed: ${message}`), 'automation:sms-send');
-      }
+      if (!sent.success) actionFailures.push(`send_sms: ${sent.error}`);
       break;
     }
 
     default:
-      console.warn(`[automation] Unknown action type: ${type}`);
+      // Legacy/unknown types: fail honestly instead of fake success (executor parity, #3139).
+      actionFailures.push(`Unknown action type: ${type} (legacy/unimplemented actions are not executed)`);
   }
 }
 

@@ -30,21 +30,5 @@
   "app/tenant/settings/admin/page.tsx": [
     "plan",
     "usage"
-  ],
-  "app/tenant/settings/ai-providers/page.tsx": [
-    "providers"
-  ],
-  "app/tenant/settings/localization/page.tsx": [
-    "localization"
-  ],
-  "app/tenant/settings/page.tsx": [
-    "statuses",
-    "summary"
-  ],
-  "app/tenant/settings/picklists/page.tsx": [
-    "picklists"
-  ],
-  "app/tenant/settings/profile/page.tsx": [
-    "matrix"
   ]
 }

@@ -41,6 +41,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'work', label: 'Work', defaultOpen: true,
     items: [
       { href:'/tenant/dashboard', label:'Dashboard',  icon:LayoutDashboard, shortcut:'⌘1', exact:true, keywords:'home overview' },
+      { href:'/tenant/next',      label:'Next Actions', icon:ListChecks,    keywords:'todo queue what next inbox attention' },
       { href:'/tenant/leads',     label:'Leads',      icon:UserCheck,       shortcut:'⌘2', keywords:'prospects pipeline' },
       { href:'/tenant/contacts',  label:'Contacts',   icon:Users,           shortcut:'⌘3', keywords:'people customers' },
       { href:'/tenant/companies', label:'Companies',  icon:Building2,       shortcut:'⌘4', keywords:'accounts orgs' },
@@ -58,7 +59,7 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    id: 'intelligence', label: 'Intelligence', defaultOpen: true,
+    id: 'intelligence', label: 'Intelligence',
     items: [
       { href:'/tenant/ai',           label:'AI Hub',         icon:Sparkles,     keywords:'ai artificial intelligence draft scoring at-risk summarize', module:'ai-assistant' },
       { href:'/tenant/ai/lead-warming', label:'Lead Warming', icon:Send,        keywords:'warming nurture campaigns festival birthday', module:'ai-assistant' },
@@ -98,6 +99,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href:'/tenant/sequences',    label:'Sequences',    icon:Mail,     keywords:'cadence drip email', module:'automation-pro' },
       { href:'/tenant/automation',   label:'Workflows',    icon:Workflow, keywords:'automation rules triggers', module:'automation-pro' },
+      { href:'/tenant/automation/runs', label:'Run History', icon:Activity, keywords:'runs executions logs failures history' },
       { href:'/tenant/forms',        label:'Forms',        icon:FileBarChart, keywords:'capture lead forms', module:'forms-builder' },
       { href:'/tenant/email-templates', label:'Email Templates', icon:Mail, keywords:'snippets templates', module:'email-sync' },
     ],
@@ -115,6 +117,7 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'data', label: 'Data & Trash',
     items: [
       { href:'/tenant/data-explorer',          label:'Data Explorer',   icon:Database,      keywords:'search browse filter' },
+      { href:'/tenant/custom-entities',        label:'Custom Entities', icon:Boxes,         keywords:'custom objects record types track anything' },
       { href:'/tenant/settings/import-export', label:'Import / Export', icon:Upload,        keywords:'csv migration', adminOnly:true },
       { href:'/tenant/settings/bulk-transfer', label:'Bulk Transfer',   icon:ArrowRightLeft, keywords:'reassign offboard ownership', adminOnly:true },
       { href:'/tenant/settings/tags-manager',  label:'Tags Manager',    icon:Tag,           keywords:'labels rename merge', adminOnly:true },

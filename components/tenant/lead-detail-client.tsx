@@ -419,7 +419,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline">
+              <Button variant="outline" aria-label={`Lead actions for ${lead.first_name ?? ''} ${lead.last_name ?? ''}`.trim()}>
                 <MoreHorizontal className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -552,7 +552,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                   <a href={`mailto:${lead.email}`} className="text-sm text-violet-600 hover:underline">
                     {lead.email}
                   </a>
-                   <button onClick={() => copyToClipboard(lead.email ?? '', 'Email')} className="text-muted-foreground hover:text-foreground">
+                   <button onClick={() => copyToClipboard(lead.email ?? '', 'Email')} aria-label="Copy email address" className="text-muted-foreground hover:text-foreground">
                     <Copy className="w-3.5 h-3.5" />
                   </button>
                 </div>
