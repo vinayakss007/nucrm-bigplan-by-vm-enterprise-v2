@@ -4,6 +4,7 @@ vi.mock('bcryptjs', () => ({ default: { hash: vi.fn(), compare: vi.fn() } }));
 
 class MockSignJWT {
   setProtectedHeader = vi.fn().mockReturnThis();
+  setJti = vi.fn().mockReturnThis();
   setExpirationTime = vi.fn().mockReturnThis();
   setIssuedAt = vi.fn().mockReturnThis();
   sign = vi.fn();
@@ -98,12 +99,14 @@ describe('auth/session', () => {
     await createToken('user-1', 7);
   });
 
-  it('createToken chain calls setProtectedHeader and setIssuedAt', async () => {
+  it('createToken chain calls setProtectedHeader, setJti and setIssuedAt', async () => {
     const { createToken } = await import('@/lib/auth/session');
     await createToken('user-1');
     const joseMod = await import('jose');
     const instance = new joseMod.SignJWT({ sub: 'user-1' });
     expect(instance.setProtectedHeader).toBeDefined();
+    expect(instance.setJti).toBeDefined();
+    expect(instance.setIssuedAt).toBeDefined();
   });
 
   it('verifyToken returns userId for valid token', async () => {

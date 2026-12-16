@@ -27,6 +27,7 @@ vi.mock('jose', () => ({
   jwtVerify: mockJwtVerify,
   SignJWT: class {
     setProtectedHeader = vi.fn().mockReturnThis();
+    setJti = vi.fn().mockReturnThis();
     setExpirationTime = vi.fn().mockReturnThis();
     setIssuedAt = vi.fn().mockReturnThis();
     sign = vi.fn(async () => 'signed.jwt.token');
