@@ -49,6 +49,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { headObjectSize, deleteObject } from '@/lib/storage/s3';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
 
@@ -88,7 +89,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     .limit(1);
 
   if (!row) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return NextResponse.json(apiFail('DOCUMENT_NOT_FOUND', 'Not found'), { status: 404 });
   }
 
   const bucket = row.s3Bucket || undefined;
@@ -101,17 +102,17 @@ export const POST = withApiRoute(async (request: NextRequest,
     // gone. Writing anything here would let an outage shrink the meter.
     const msg = err instanceof Error ? err.message : 'Could not measure the stored object';
     await logError({ error: err, context: 'tenant/documents/[id]/verify HEAD', requestMethod: 'POST' });
-    return NextResponse.json({ error: msg, measured: false }, { status: 502 });
+    return NextResponse.json(apiFail('STORAGE_MEASURE_FAILED', msg, { measured: false }), { status: 502 });
   }
 
   if (measured === null) {
     // Row without bytes: stop counting it, leave nothing to delete.
     await tombstone(id, ctx.tenantId);
-    return NextResponse.json({
-      error: 'The stored object is not present; the document record was removed',
-      declaredBytes: row.sizeBytes,
-      measured: false,
-    }, { status: 410 });
+    return NextResponse.json(apiFail(
+      'STORED_OBJECT_MISSING',
+      'The stored object is not present; the document record was removed',
+      { declaredBytes: row.sizeBytes, measured: false },
+    ), { status: 410 });
   }
 
   const declaredBytes = row.sizeBytes;
@@ -147,12 +148,11 @@ export const POST = withApiRoute(async (request: NextRequest,
       entityId: id,
       metadata: { reason: 'storage_limit_exceeded_on_verify', declaredBytes, measuredBytes: measured },
     });
-    return NextResponse.json({
-      error: 'The uploaded file does not fit within this plan once measured',
-      declaredBytes,
-      measuredBytes: measured,
-      removed: true,
-    }, { status: 413 });
+    return NextResponse.json(apiFail(
+      'STORAGE_LIMIT_EXCEEDED',
+      'The uploaded file does not fit within this plan once measured',
+      { declaredBytes, measuredBytes: measured, removed: true },
+    ), { status: 413 });
   }
 
   return NextResponse.json({

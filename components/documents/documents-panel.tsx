@@ -22,6 +22,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, FileText, Loader2, Trash2, Upload } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { verifyUploadedDocument } from '@/lib/documents/verify-upload';
+import { putToPresignedUrl } from '@/lib/documents/upload';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import { openExternalUrl } from '@/lib/sanitize';
 import toast from 'react-hot-toast';
@@ -108,12 +109,8 @@ export default function DocumentsPanel({ entityType, entityId, readOnly = false 
       }),
     });
 
-    const putRes = await fetch(meta.data.uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': contentType },
-      body: file,
-    });
-    if (!putRes.ok) throw new Error(`Upload failed (${putRes.status})`);
+    const putRes = await putToPresignedUrl(meta.data.uploadUrl, file, contentType);
+    if (!putRes.ok) throw new Error(putRes.error.message);
 
     // #3297 — the row above was recorded with `sizeBytes: file.size`, which is what
     // this browser declared before a single byte moved. The PUT lands on the store

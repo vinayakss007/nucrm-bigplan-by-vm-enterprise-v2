@@ -37,6 +37,32 @@ export interface NuCRMClientConfig {
   timeout?: number;
 }
 
+/**
+ * #3408: an API error is either the legacy `{ error: "..." }` or the canonical
+ * `{ ok:false, error:{ code, message, details? } }`. Read the message out of
+ * both instead of handing an object to `NuCRMError` as its message.
+ */
+function errorMessage(errorData: ApiError | undefined, status: number): string {
+  const detail = errorData?.error;
+  if (typeof detail === 'string' && detail) return detail;
+  if (detail && typeof detail === 'object' && typeof detail.message === 'string') return detail.message;
+  return `Request failed with status ${status}`;
+}
+
+function errorCode(errorData: ApiError | undefined): string | undefined {
+  const detail = errorData?.error;
+  if (detail && typeof detail === 'object' && detail.code) return detail.code;
+  return errorData?.code;
+}
+
+function errorDetails(errorData: ApiError | undefined): Record<string, unknown> | undefined {
+  const detail = errorData?.error;
+  if (detail && typeof detail === 'object' && detail.details && typeof detail.details === 'object') {
+    return detail.details as Record<string, unknown>;
+  }
+  return errorData?.details;
+}
+
 export class NuCRMError extends Error {
   public readonly status: number;
   public readonly code: string | undefined;
@@ -328,10 +354,10 @@ export class NuCRMClient {
         }
 
         throw new NuCRMError(
-          errorData?.error ?? `Request failed with status ${response.status}`,
+          errorMessage(errorData, response.status),
           response.status,
-          errorData?.code,
-          errorData?.details
+          errorCode(errorData),
+          errorDetails(errorData)
         );
       }
 

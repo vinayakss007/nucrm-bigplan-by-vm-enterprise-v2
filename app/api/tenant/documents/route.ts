@@ -18,6 +18,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { randomUUID } from 'crypto';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // H-C: upload validation, mirroring app/api/tenant/documents/upload-url.
 // Allowlist (not blocklist): anything not listed is rejected, preventing stored
@@ -134,7 +135,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // Handle folder creation
     if (createFolder) {
       if (!name) {
-        return NextResponse.json({ error: 'name is required for folder creation' }, { status: 400 });
+        return NextResponse.json(apiFail('FOLDER_NAME_REQUIRED', 'name is required for folder creation'), { status: 400 });
       }
 
       const [folder] = await db.insert(documentFolders).values({
@@ -149,7 +150,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // Handle document upload - generate presigned URL
     if (!name || !mimeType || !sizeBytes) {
       return NextResponse.json(
-        { error: 'name, mimeType, and sizeBytes are required' },
+        apiFail('UPLOAD_FIELDS_REQUIRED', 'name, mimeType, and sizeBytes are required'),
         { status: 400 }
       );
     }
@@ -158,24 +159,24 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // extensions so an attacker can't stage stored XSS (text/html, SVG) or
     // upload executables that later download inline via the signed URL.
     if (typeof sizeBytes !== 'number' || sizeBytes <= 0) {
-      return NextResponse.json({ error: 'sizeBytes must be a positive number' }, { status: 400 });
+      return NextResponse.json(apiFail('INVALID_SIZE_BYTES', 'sizeBytes must be a positive number'), { status: 400 });
     }
     if (sizeBytes > MAX_FILE_BYTES) {
       return NextResponse.json(
-        { error: `File exceeds maximum size of ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB`, limit_bytes: MAX_FILE_BYTES },
+        apiFail('FILE_TOO_LARGE', `File exceeds maximum size of ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB`, { limit_bytes: MAX_FILE_BYTES }),
         { status: 413 },
       );
     }
     if (typeof mimeType !== 'string' || !ALLOWED_MIME_TYPES.has(mimeType.toLowerCase())) {
       return NextResponse.json(
-        { error: `File type ${mimeType} is not allowed. Permitted: documents, images, archives.` },
+        apiFail('UNSUPPORTED_FILE_TYPE', `File type ${mimeType} is not allowed. Permitted: documents, images, archives.`),
         { status: 415 },
       );
     }
     const ext = extractExtension(String(name));
     if (BLOCKED_EXTENSIONS.has(ext)) {
       return NextResponse.json(
-        { error: 'This file extension is not allowed for security reasons' },
+        apiFail('BLOCKED_FILE_EXTENSION', 'This file extension is not allowed for security reasons'),
         { status: 415 },
       );
     }
@@ -195,7 +196,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // never resolved.
     const cfg = getS3Config();
     if (!cfg.configured || !cfg.bucket) {
-      return NextResponse.json({ error: 'Document storage is not configured' }, { status: 503 });
+      return NextResponse.json(apiFail('STORAGE_NOT_CONFIGURED', 'Document storage is not configured'), { status: 503 });
     }
     const bucket = cfg.bucket;
     // UUID-prefixed, tenant-scoped, extension-preserving key (collision-free).
@@ -213,7 +214,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not sign upload URL';
       await logError({ error: err, context: 'tenant/documents POST sign URL', requestMethod: 'POST' });
-      return NextResponse.json({ error: msg }, { status: 502 });
+      return NextResponse.json(apiFail('UPLOAD_URL_SIGN_FAILED', msg), { status: 502 });
     }
 
     // Store document metadata
@@ -260,7 +261,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     const id = searchParams.get('id');
 
     if (!id) {
-      return NextResponse.json({ error: 'id query parameter is required' }, { status: 400 });
+      return NextResponse.json(apiFail('DOCUMENT_ID_REQUIRED', 'id query parameter is required'), { status: 400 });
     }
 
     // Soft delete
@@ -270,7 +271,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (!deleted) {
-      return NextResponse.json({ error: 'Document not found' }, { status: 404 });
+      return NextResponse.json(apiFail('DOCUMENT_NOT_FOUND', 'Document not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: { id, deleted: true } });

@@ -248,6 +248,53 @@ describe('POST /api/tenant/documents — storageGb gate (#2432)', () => {
   });
 });
 
+describe('the documents family answers the canonical failure envelope (#3408)', () => {
+  it('POST /api/tenant/documents: a rejected content type is { ok:false, error:{ code, message } }', async () => {
+    const { POST } = await import('@/app/api/tenant/documents/route');
+    const res = await POST(
+      jsonRequest('/api/tenant/documents', { ...DOCUMENT_BODY, mimeType: 'text/html', name: 'x.html' }),
+      undefined as never
+    );
+
+    expect(res.status).toBe(415);
+    const body = (await res.json()) as { ok: boolean; error: { code: string; message: string } };
+    expect(body.ok).toBe(false);
+    expect(body.error.code).toBe('UNSUPPORTED_FILE_TYPE');
+    expect(body.error.message).toContain('not allowed');
+  });
+
+  it('POST /api/tenant/documents/upload-url: an oversized file carries the limit in error.details', async () => {
+    const { POST } = await import('@/app/api/tenant/documents/upload-url/route');
+    const res = await POST(
+      jsonRequest('/api/tenant/documents/upload-url', {
+        name: 'big.pdf',
+        mime_type: 'application/pdf',
+        size_bytes: 100 * 1024 * 1024 + 1,
+      }),
+      undefined as never
+    );
+
+    expect(res.status).toBe(413);
+    const body = (await res.json()) as { ok: boolean; error: { code: string; details: { limit_bytes: number } } };
+    expect(body.ok).toBe(false);
+    expect(body.error.code).toBe('FILE_TOO_LARGE');
+    expect(body.error.details.limit_bytes).toBeGreaterThan(0);
+  });
+
+  it('POST /api/tenant/documents: a signing failure is a canonical 502', async () => {
+    mockSignPut.mockRejectedValueOnce(new Error('s3 down'));
+
+    const { POST } = await import('@/app/api/tenant/documents/route');
+    const res = await POST(jsonRequest('/api/tenant/documents', DOCUMENT_BODY), undefined as never);
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: { code: 'UPLOAD_URL_SIGN_FAILED', message: 's3 down' },
+    });
+  });
+});
+
 describe('POST /api/tenant/documents/upload-url — storageGb gate (#2432)', () => {
   it('refuses to hand out a presigned PUT to an over-quota workspace', async () => {
     mockCheckLimit.mockImplementation(async () => paymentRequired());
