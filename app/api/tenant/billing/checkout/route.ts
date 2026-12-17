@@ -11,7 +11,7 @@
  * user completes payment Stripe fires `checkout.session.completed` and the
  * webhook persists the customer + subscription IDs.
  *
- * Body: { plan_id: string }
+ * Body: { plan: 'starter' | 'pro' | 'enterprise'; interval?: 'month' | 'year' }
  * Response: { url: string }
  */
 import { NextRequest, NextResponse } from 'next/server';

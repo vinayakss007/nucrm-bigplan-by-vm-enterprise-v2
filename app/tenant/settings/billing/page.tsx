@@ -107,7 +107,9 @@ export default function BillingPage() {
       // #3408: res.json() on a gateway HTML error used to throw inside the
       // mutation with no onError — the upgrade button did nothing silently.
       const result = await fetchJsonSafe<{ url?: string }>('/api/tenant/billing/checkout', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ plan_id: planId }),
+        // #4842: the route validates `plan` against the canonical slug enum
+        // (starter/pro/enterprise); `plan_id` was rejected before checkout.
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ plan: planId }),
       });
       if (result.status === 'ok' && result.data.url) {
         // #1267: external navigation to the Stripe Checkout URL — must be a real
