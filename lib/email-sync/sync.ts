@@ -93,6 +93,19 @@ async function storeMessage(
   const contactId = await contactForEmail(tenantId, email.fromEmail);
   const direction = directionFor(email.fromEmail, mailboxAddressOf(email, mailboxEmail));
 
+  // Idempotency: a re-sync must not inflate the thread counters. The provider
+  // id is the identity, and the partial unique index needs an explicit
+  // predicate on every conflict clause.
+  const [existingMessage] = await db
+    .select({ id: emailMessages.id })
+    .from(emailMessages)
+    .where(and(
+      eq(emailMessages.tenantId, tenantId),
+      eq(emailMessages.providerMessageId, email.providerMessageId),
+    ))
+    .limit(1);
+  const isNewMessage = !existingMessage;
+
   const [thread] = await db
     .insert(emailThreads)
     .values({
@@ -112,8 +125,10 @@ async function storeMessage(
         // Keep the newest subject/time, never overwrite a contact link with null.
         subject: sql`COALESCE(${email.subject || null}, ${emailThreads.subject})`,
         lastMessageAt: sql`GREATEST(COALESCE(${emailThreads.lastMessageAt}, ${email.sentAt}), ${email.sentAt})`,
-        messageCount: sql`${emailThreads.messageCount} + 1`,
-        unreadCount: sql`${emailThreads.unreadCount} + ${email.isRead ? 0 : 1}`,
+        ...(isNewMessage ? {
+          messageCount: sql`${emailThreads.messageCount} + 1`,
+          unreadCount: sql`${emailThreads.unreadCount} + ${email.isRead ? 0 : 1}`,
+        } : {}),
         contactId: sql`COALESCE(${emailThreads.contactId}, ${contactId})`,
         updatedAt: new Date(),
       },
@@ -121,7 +136,7 @@ async function storeMessage(
     .returning({ id: emailThreads.id });
   if (!thread) return { threadStored: false, messageStored: false };
 
-  const inserted = await db
+  await db
     .insert(emailMessages)
     .values({
       tenantId,
@@ -139,10 +154,15 @@ async function storeMessage(
       sentAt: email.sentAt,
       isRead: email.isRead,
     })
-    .onConflictDoNothing({ target: [emailMessages.tenantId, emailMessages.providerMessageId], targetWhere: sql`${emailMessages.deletedAt} IS NULL` })
-    .returning({ id: emailMessages.id });
+    .onConflictDoUpdate({
+      target: [emailMessages.tenantId, emailMessages.providerMessageId],
+      targetWhere: sql`${emailMessages.deletedAt} IS NULL`,
+      // A re-synced message may have changed read state; nothing else is
+      // rewritten from the provider.
+      set: { isRead: email.isRead, updatedAt: new Date() },
+    });
 
-  return { threadStored: true, messageStored: inserted.length > 0 };
+  return { threadStored: true, messageStored: isNewMessage };
 }
 
 /** Pull recent messages for one connected mailbox. */
