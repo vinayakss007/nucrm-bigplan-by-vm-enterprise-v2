@@ -50,7 +50,7 @@ export function CookieConsent() {
       aria-label="Cookie consent"
       className="fixed inset-x-0 bottom-0 z-50 px-4 pb-4 sm:px-6 sm:pb-6"
     >
-      <div className="mx-auto flex w-full max-w-[900px] flex-col gap-4 rounded-2xl border border-white/[0.10] bg-[#0a1435]/95 p-5 shadow-2xl shadow-black/40 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto flex w-full max-w-[900px] flex-col gap-4 rounded-2xl border border-white/[0.10] bg-[#0a1435]/95 p-5 shadow-2xl shadow-black/40 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-[13px] leading-relaxed text-slate-300">
           We use essential cookies to run NuCRM, and — if you accept — browser storage to remember your theme and interface
           preferences. No advertising or tracking cookies. Read the{' '}
