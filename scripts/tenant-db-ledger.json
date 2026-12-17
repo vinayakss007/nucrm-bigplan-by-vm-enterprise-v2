@@ -217,6 +217,7 @@
         "app/api/tenant/branding/route.ts",
         "app/api/tenant/calendar-sync/route.ts",
         "app/api/tenant/calls/[id]/route.ts",
+        "app/api/tenant/calls/dial/route.ts",
         "app/api/tenant/calls/route.ts",
         "app/api/tenant/canned-responses/[id]/route.ts",
         "app/api/tenant/canned-responses/route.ts",
