@@ -119,6 +119,33 @@ describe('sdk/client', () => {
     globalThis.fetch = originalFetch;
   });
 
+  it('_request reads the canonical failure envelope, not "[object Object]" (#3408)', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 410,
+      json: vi.fn().mockResolvedValue({
+        ok: false,
+        error: {
+          code: 'STORED_OBJECT_MISSING',
+          message: 'The stored object is not present; the document record was removed',
+          details: { declaredBytes: 4096, removed: true },
+        },
+      }),
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = mockFetch;
+    const { NuCRMClient } = await import('@/lib/sdk/client');
+    const client = new NuCRMClient({ apiKey: 'ak_test', baseUrl: 'https://crm.com' });
+    await expect((client as unknown as ClientInternals)._request('POST', '/documents/d1/verify'))
+      .rejects.toMatchObject({
+        message: 'The stored object is not present; the document record was removed',
+        status: 410,
+        code: 'STORED_OBJECT_MISSING',
+        details: { declaredBytes: 4096, removed: true },
+      });
+    globalThis.fetch = originalFetch;
+  });
+
   it('_request returns undefined for 204', async () => {
     const mockFetch = vi.fn().mockResolvedValue({ ok: true, status: 204 });
     const originalFetch = globalThis.fetch;

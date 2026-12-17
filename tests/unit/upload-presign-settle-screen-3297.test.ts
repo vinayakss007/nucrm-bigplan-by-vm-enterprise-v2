@@ -52,12 +52,13 @@ function read(rel: string): string {
   return readFileSync(join(ROOT, rel), 'utf8');
 }
 
-/** A file that signs bytes out to a store: PUT with a presigned upload URL. */
+/** A file that signs bytes out to a store: shared presigned PUT, or a raw one. */
 function presignUploaders(): string[] {
   return ['app', 'components', 'lib']
     .flatMap(sources)
     .filter((rel) => {
       const src = read(rel);
+      if (/await\s+putToPresignedUrl\s*\(/.test(src)) return true;
       const puts = /method:\s*['"]PUT['"]/.test(src);
       const signed = /uploadUrl|upload_url/.test(src);
       return puts && signed;
@@ -94,11 +95,13 @@ describe('every presigned uploader settles its row (#3297)', () => {
     // #3408: the metadata create now goes through fetchJsonOrThrow, which throws
     // on a refusal; the assertion pins that contract, not the old res.ok shape.
     expect(panel, 'a refused metadata create must still fail the upload').toMatch(/fetchJsonOrThrow<\{ data: \{ uploadUrl: string/);
-    expect(panel, 'the presigned PUT response is discarded — a failed store write still looks like success').toMatch(/if\s*\(!putRes\.ok\)/);
+    expect(panel, 'a failed presigned PUT still looks like success').toMatch(/if\s*\(!putRes\.ok\)/);
+    expect(panel, 'the PUT bypasses the shared failure contract').not.toMatch(/\bfetch\s*\(/);
 
     const page = read('app/tenant/documents/page.tsx');
     expect(page, 'a refused metadata create must still fail the upload').toMatch(/fetchJsonOrThrow<\{ data:/);
-    expect(page, 'the presigned PUT response is discarded — a failed store write still looks like success').toMatch(/if\s*\(!put\.ok\)/);
+    expect(page, 'a failed presigned PUT still looks like success').toMatch(/if\s*\(!put\.ok\)/);
+    expect(page, 'the PUT bypasses the shared failure contract').not.toMatch(/\bfetch\s*\(/);
   });
 
   it('keeps the settle helper reachable from the modules that call it', () => {
