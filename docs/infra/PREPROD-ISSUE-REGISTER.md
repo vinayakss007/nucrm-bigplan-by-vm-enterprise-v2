@@ -5714,7 +5714,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
 - **Fix half two — one copy of those semantics.** Both routes had grown private helpers, which is how
   "0 rows is success" survived two independent reviews. `createBillingWebhookReporter`
   (`lib/db/billing-webhook-context.ts:149`, re-pinned from `:146`) is now the single definition, instantiated once per provider
-  (`app/api/webhooks/stripe/route.ts:193`, `app/api/webhooks/razorpay/route.ts:174`), and the stripe
+  (`app/api/webhooks/stripe/route.ts:194`, `app/api/webhooks/razorpay/route.ts:175`; re-pinned 2026-12-17 from `:193`/`:174` for **#3408**'s envelope import), and the stripe
   route's **3** `db.transaction()` blocks became `withBillingWebhookContext` so the tenant write and
   `syncSubscriptionRow` / `markSubscriptionCanceled` (**#2228**) still commit or roll back together.
 - **Fix half three — the screen** (`scripts/check-rls-route-coverage.mjs`). New **rule 4**,
