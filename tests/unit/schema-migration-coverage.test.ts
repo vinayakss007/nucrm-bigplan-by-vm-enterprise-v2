@@ -64,7 +64,7 @@ describe('Schema Migration Coverage (Issue #219)', () => {
   //             approval rules replacing the settings tab's hardcoded empty list.
   it('should have exactly 228 tables defined in schema', () => {
     const schemaTables = extractPgTables(schemaDir);
-    expect(schemaTables.size).toBe(228);
+    expect(schemaTables.size).toBe(230);
   });
 
   it('migration 0036 should create all 4 missing tables', () => {

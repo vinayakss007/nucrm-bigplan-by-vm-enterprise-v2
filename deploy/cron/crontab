@@ -17,6 +17,7 @@
 # (crontab deploy/cron/crontab — verify with crontab -l afterwards).
 
 */5 * * * *	/usr/local/bin/run-cron.sh process-sequences
+*/15 * * * *	/usr/local/bin/run-cron.sh email-sync
 */5 * * * *	/usr/local/bin/run-cron.sh resume-workflow-waits
 */5 * * * *	/usr/local/bin/run-cron.sh run-scheduled-workflows
 */10 * * * *	/usr/local/bin/run-cron.sh retry-webhooks

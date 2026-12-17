@@ -1,0 +1,209 @@
+/*!
+ * NuCRM Enterprise — Property of abetworks.in
+ * Copyright (c) 2026 abetworks.in. All Rights Reserved.
+ * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
+ */
+
+/**
+ * Mailbox sync (#4762, slice 2).
+ *
+ * Pulls recent Gmail messages into `email_threads` / `email_messages`, links
+ * the sender to a contact, and records the cursor on the mailbox integration.
+ * Runs per tenant inside the cron sweep, so every query is tenant-scoped by the
+ * RLS context.
+ *
+ * Idempotent: threads upsert on (mailbox, provider thread), messages insert
+ * on-conflict-do-nothing on (tenant, provider message id). A failed message is
+ * skipped and logged; one bad message never stops the mailbox.
+ */
+import { and, eq, sql } from 'drizzle-orm';
+import { db } from '@/drizzle/db';
+import { contacts } from '@/drizzle/schema';
+import { emailMessages, emailThreads, integrations } from '@/drizzle/schema';
+import { logError } from '@/lib/errors-server';
+import { getMailboxIntegration, GMAIL_INTEGRATION_TYPE, type MailboxConfig } from './service';
+import { getGmailMessage, listGmailMessages, refreshGmailToken } from './google';
+import type { SyncedEmail } from './types';
+
+export interface MailboxSyncResult {
+  threads: number;
+  messages: number;
+  skipped: number;
+  error?: string;
+}
+
+/** Which side of the conversation a message is on. */
+export function directionFor(fromEmail: string, mailboxEmail: string | undefined): 'inbound' | 'outbound' {
+  if (!mailboxEmail) return 'inbound';
+  return fromEmail.toLowerCase() === mailboxEmail.toLowerCase() ? 'outbound' : 'inbound';
+}
+
+/** The first address on the message that belongs to this mailbox, if any. */
+export function mailboxAddressOf(email: SyncedEmail, mailboxEmail: string | undefined): string | undefined {
+  if (!mailboxEmail) return undefined;
+  const owner = mailboxEmail.toLowerCase();
+  const all = [email.fromEmail, ...email.toEmails, ...email.ccEmails].map((e) => e.toLowerCase());
+  return all.includes(owner) ? mailboxEmail : undefined;
+}
+
+async function updateMailboxConfig(integrationId: string, config: MailboxConfig): Promise<void> {
+  await db.update(integrations)
+    .set({ config, updatedAt: new Date() })
+    .where(eq(integrations.id, integrationId));
+}
+
+async function currentAccessToken(integration: { id: string; config: unknown }): Promise<{ token: string | null; config: MailboxConfig }> {
+  const config = (integration.config ?? {}) as MailboxConfig;
+  const expires = config.expiresAt ? new Date(config.expiresAt) : null;
+  if (config.accessToken && (!expires || expires.getTime() > Date.now() + 60_000)) {
+    return { token: config.accessToken, config };
+  }
+  if (!config.refreshToken) return { token: null, config };
+
+  const refreshed = await refreshGmailToken(config.refreshToken);
+  const next: MailboxConfig = {
+    ...config,
+    accessToken: refreshed.accessToken,
+    expiresAt: refreshed.expiresAt?.toISOString(),
+  };
+  await updateMailboxConfig(integration.id, next);
+  return { token: refreshed.accessToken, config: next };
+}
+
+async function contactForEmail(tenantId: string, fromEmail: string): Promise<string | null> {
+  if (!fromEmail) return null;
+  const [contact] = await db
+    .select({ id: contacts.id })
+    .from(contacts)
+    .where(and(
+      eq(contacts.tenantId, tenantId),
+      sql`lower(${contacts.email}) = ${fromEmail.toLowerCase()}`,
+      sql`${contacts.deletedAt} IS NULL`,
+    ))
+    .limit(1);
+  return contact?.id ?? null;
+}
+
+async function storeMessage(
+  tenantId: string,
+  mailboxId: string,
+  mailboxEmail: string | undefined,
+  email: SyncedEmail,
+): Promise<{ threadStored: boolean; messageStored: boolean }> {
+  const contactId = await contactForEmail(tenantId, email.fromEmail);
+  const direction = directionFor(email.fromEmail, mailboxAddressOf(email, mailboxEmail));
+
+  // Idempotency: a re-sync must not inflate the thread counters. The provider
+  // id is the identity, and the partial unique index needs an explicit
+  // predicate on every conflict clause.
+  const [existingMessage] = await db
+    .select({ id: emailMessages.id })
+    .from(emailMessages)
+    .where(and(
+      eq(emailMessages.tenantId, tenantId),
+      eq(emailMessages.providerMessageId, email.providerMessageId),
+    ))
+    .limit(1);
+  const isNewMessage = !existingMessage;
+
+  const [thread] = await db
+    .insert(emailThreads)
+    .values({
+      tenantId,
+      mailboxId,
+      providerThreadId: email.providerThreadId,
+      subject: email.subject || null,
+      contactId,
+      lastMessageAt: email.sentAt,
+      messageCount: 1,
+      unreadCount: email.isRead ? 0 : 1,
+    })
+    .onConflictDoUpdate({
+      target: [emailThreads.mailboxId, emailThreads.providerThreadId],
+      targetWhere: sql`${emailThreads.deletedAt} IS NULL`,
+      set: {
+        // Keep the newest subject/time, never overwrite a contact link with null.
+        subject: sql`COALESCE(${email.subject || null}, ${emailThreads.subject})`,
+        lastMessageAt: sql`GREATEST(COALESCE(${emailThreads.lastMessageAt}, ${email.sentAt}), ${email.sentAt})`,
+        ...(isNewMessage ? {
+          messageCount: sql`${emailThreads.messageCount} + 1`,
+          unreadCount: sql`${emailThreads.unreadCount} + ${email.isRead ? 0 : 1}`,
+        } : {}),
+        contactId: sql`COALESCE(${emailThreads.contactId}, ${contactId})`,
+        updatedAt: new Date(),
+      },
+    })
+    .returning({ id: emailThreads.id });
+  if (!thread) return { threadStored: false, messageStored: false };
+
+  await db
+    .insert(emailMessages)
+    .values({
+      tenantId,
+      threadId: thread.id,
+      mailboxId,
+      providerMessageId: email.providerMessageId,
+      direction,
+      fromEmail: email.fromEmail,
+      toEmails: email.toEmails,
+      ccEmails: email.ccEmails,
+      subject: email.subject || null,
+      snippet: email.snippet || null,
+      bodyText: email.bodyText || null,
+      bodyHtml: email.bodyHtml,
+      sentAt: email.sentAt,
+      isRead: email.isRead,
+    })
+    .onConflictDoUpdate({
+      target: [emailMessages.tenantId, emailMessages.providerMessageId],
+      targetWhere: sql`${emailMessages.deletedAt} IS NULL`,
+      // A re-synced message may have changed read state; nothing else is
+      // rewritten from the provider.
+      set: { isRead: email.isRead, updatedAt: new Date() },
+    });
+
+  return { threadStored: true, messageStored: isNewMessage };
+}
+
+/** Pull recent messages for one connected mailbox. */
+export async function syncMailbox(
+  tenantId: string,
+  type: string = GMAIL_INTEGRATION_TYPE,
+  options: { maxMessages?: number; lookbackDays?: number } = {},
+): Promise<MailboxSyncResult> {
+  const result: MailboxSyncResult = { threads: 0, messages: 0, skipped: 0 };
+
+  const integration = await getMailboxIntegration(tenantId, type);
+  if (!integration) return { ...result, error: 'Mailbox is not connected' };
+
+  const { token, config } = await currentAccessToken(integration);
+  if (!token) return { ...result, error: 'Mailbox needs to be reconnected (no usable token)' };
+
+  const after = config.lastSyncAt
+    ? new Date(config.lastSyncAt)
+    : new Date(Date.now() - (options.lookbackDays ?? 7) * 86_400_000);
+
+  let messageIds: string[];
+  try {
+    ({ messageIds } = await listGmailMessages(token, { after, maxResults: options.maxMessages ?? 25 }));
+  } catch (err) {
+    void logError({ error: err, context: 'email-sync/list', tenantId });
+    return { ...result, error: err instanceof Error ? err.message : 'Could not list messages' };
+  }
+
+  for (const id of messageIds) {
+    try {
+      const email = await getGmailMessage(token, id);
+      const stored = await storeMessage(tenantId, integration.id, config.emailAddress, email);
+      if (stored.threadStored) result.threads++;
+      if (stored.messageStored) result.messages++;
+      else result.skipped++;
+    } catch (err) {
+      result.skipped++;
+      void logError({ error: err, context: 'email-sync/message', tenantId, metadata: { messageId: id } });
+    }
+  }
+
+  await updateMailboxConfig(integration.id, { ...config, lastSyncAt: new Date().toISOString() });
+  return result;
+}

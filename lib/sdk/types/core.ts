@@ -28,10 +28,20 @@ export interface ListOptions {
 
 // ─── Error ──────────────────────────────────────────────────────────────────
 
-export interface ApiError {
-  error: string;
+export interface ApiErrorDetail {
   code?: string;
-  status: number;
+  message?: string;
+  details?: unknown;
+}
+
+export interface ApiError {
+  /**
+   * Legacy bare string, or the canonical `error` object from
+   * `lib/api/api-envelope.ts` (`{ code, message, details? }`) (#3408).
+   */
+  error: string | ApiErrorDetail;
+  code?: string;
+  status?: number;
   details?: Record<string, unknown>;
 }
 

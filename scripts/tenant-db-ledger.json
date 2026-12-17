@@ -300,6 +300,8 @@
         "app/api/tenant/hierarchy/route.ts",
         "app/api/tenant/history/[entity]/route.ts",
         "app/api/tenant/import/route.ts",
+        "app/api/tenant/inbox/[threadId]/route.ts",
+        "app/api/tenant/inbox/route.ts",
         "app/api/tenant/industry-templates/route.ts",
         "app/api/tenant/integrations/[id]/route.ts",
         "app/api/tenant/integrations/route.ts",
@@ -594,6 +596,13 @@
         "lib/auth/middleware.ts",
         "lib/auth/password-reset.ts",
         "lib/auth/sso.ts"
+      ]
+    },
+    "lib/email-sync": {
+      "reason": "Mailbox sync runs only inside the cron sweep's per-tenant pin; every query filters on that tenant, and the integration update is keyed by the tenant-scoped mailbox id (#4762).",
+      "filedAs": "#4762",
+      "files": [
+        "lib/email-sync/sync.ts"
       ]
     },
     "lib/automation": {

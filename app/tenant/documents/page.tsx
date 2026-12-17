@@ -12,6 +12,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { verifyUploadedDocument } from '@/lib/documents/verify-upload';
+import { putToPresignedUrl } from '@/lib/documents/upload';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
 interface DocumentFile {
@@ -102,13 +103,9 @@ export default function DocumentsPage() {
         });
         // Upload file to presigned URL
         if (data.uploadUrl) {
-          const put = await fetch(data.uploadUrl, {
-            method: 'PUT',
-            body: file,
-            headers: { 'Content-Type': file.type || 'application/octet-stream' },
-          });
+          const put = await putToPresignedUrl(data.uploadUrl, file, file.type || 'application/octet-stream');
           if (!put.ok) {
-            throw new Error(`Could not store ${file.name} (${put.status})`);
+            throw new Error(`Could not store ${file.name}: ${put.error.message}`);
           }
           // #3297 — the row holds the size this page declared, not the size the
           // store received. Settle it, or the workspace keeps reporting a usage

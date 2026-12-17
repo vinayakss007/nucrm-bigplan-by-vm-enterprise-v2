@@ -15,6 +15,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { getSignedUrl, deleteObject } from '@/lib/storage/s3';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
 
 export const GET = withApiRoute(async (request: NextRequest,
@@ -44,7 +45,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     .limit(1);
 
   if (!row || row.tenantId !== ctx.tenantId) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return NextResponse.json(apiFail('DOCUMENT_NOT_FOUND', 'Not found'), { status: 404 });
   }
 
   let downloadUrl: string;
@@ -55,7 +56,7 @@ export const GET = withApiRoute(async (request: NextRequest,
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not sign URL';
     await logError({ error: err, context: 'tenant/documents/[id] GET sign URL', requestMethod: 'GET' });
-    return NextResponse.json({ error: msg }, { status: 502 });
+    return NextResponse.json(apiFail('DOWNLOAD_URL_SIGN_FAILED', msg), { status: 502 });
   }
 
   return NextResponse.json({
@@ -95,7 +96,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     .limit(1);
 
   if (!row || row.tenantId !== ctx.tenantId) {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return NextResponse.json(apiFail('DOCUMENT_NOT_FOUND', 'Not found'), { status: 404 });
   }
 
   // Best-effort S3 delete. If it fails we still soft-delete the row so
