@@ -10,6 +10,7 @@ import { logError } from '@/lib/errors-server';
 import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { callLogs, voiceCalls } from '@/drizzle/schema';
 import { mapCallStatus } from '@/lib/voice/twilio';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * Twilio Voice status + recording callback (#4764).
