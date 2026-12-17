@@ -122,9 +122,19 @@ const MEMBERS = {
   ],
 };
 const ORG = {
-  tenant: { name: 'Acme Studio', status: 'active', trial_ends_at: null },
-  plan: { name: 'Growth', price_monthly: 49, price_yearly: 490, max_users: 5, max_contacts: 1000, max_deals: 500, max_automations: 20 },
-  usage: { current_contacts: 12, current_deals: 3 },
+  // #4843: the workspace API answers one flat row.
+  name: 'Acme Studio',
+  status: 'active',
+  trial_ends_at: null,
+  plan_name: 'Growth',
+  price_monthly: 49,
+  price_yearly: 490,
+  max_users: 5,
+  max_contacts: 1000,
+  max_deals: 500,
+  max_automations: 20,
+  current_contacts: 12,
+  current_deals: 3,
 };
 
 const alerts = () =>
