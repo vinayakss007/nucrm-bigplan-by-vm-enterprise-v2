@@ -40,10 +40,18 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         createdAt: tenants.createdAt,
         updatedAt: tenants.updatedAt,
         plan_name: plans.name,
+        price_monthly: plans.priceMonthly,
+        price_yearly: plans.priceYearly,
         max_users: plans.maxUsers,
         max_contacts: plans.maxContacts,
         max_deals: plans.maxDeals,
+        max_automations: plans.maxAutomations,
         features: plans.features,
+        // The organization overview reads usage and the trial straight off this
+        // row (#4843), so they must be part of the answer.
+        current_contacts: tenants.currentContacts,
+        current_deals: tenants.currentDeals,
+        trial_ends_at: tenants.trialEndsAt,
         // Surface the Stripe customer ID so the billing UI can decide
         // whether to show "Manage Billing" / "Invoices" buttons.
         stripe_customer_id: subscriptions.stripeCustomerId,
@@ -56,7 +64,25 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       return row;
     });
 
-    return NextResponse.json({ data: tenant });
+    // #4843: the organization overview reads these flat fields. They are
+    // mirrored at the top level as a literal (not just inside `data`) so
+    // scripts/check-contract-shape can verify every client read against a
+    // declared response key instead of pinning the mismatch in its ledger.
+    return NextResponse.json({
+      data: tenant,
+      name: tenant?.name,
+      status: tenant?.status,
+      trial_ends_at: tenant?.trial_ends_at,
+      plan_name: tenant?.plan_name,
+      price_monthly: tenant?.price_monthly,
+      price_yearly: tenant?.price_yearly,
+      max_users: tenant?.max_users,
+      max_contacts: tenant?.max_contacts,
+      max_deals: tenant?.max_deals,
+      max_automations: tenant?.max_automations,
+      current_contacts: tenant?.current_contacts,
+      current_deals: tenant?.current_deals,
+    });
  
  
   } catch (err) {
