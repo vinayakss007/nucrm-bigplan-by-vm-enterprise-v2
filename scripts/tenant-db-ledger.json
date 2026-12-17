@@ -299,6 +299,8 @@
         "app/api/tenant/hierarchy/route.ts",
         "app/api/tenant/history/[entity]/route.ts",
         "app/api/tenant/import/route.ts",
+        "app/api/tenant/inbox/[threadId]/route.ts",
+        "app/api/tenant/inbox/route.ts",
         "app/api/tenant/industry-templates/route.ts",
         "app/api/tenant/integrations/[id]/route.ts",
         "app/api/tenant/integrations/route.ts",
