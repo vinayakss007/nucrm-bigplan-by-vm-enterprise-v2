@@ -12,6 +12,7 @@
  * sync upserts on the provider ids, so re-running it is idempotent.
  */
 import { pgTable, uuid, text, timestamp, boolean, integer, jsonb, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { integrations } from './comm';
 import { contacts } from './crm';
 import * as utils from './utils';
@@ -29,7 +30,7 @@ export const emailThreads = pgTable('email_threads', {
   ...utils.lifecycle(),
 }, (table) => ({
   tenantIdx: index('idx_email_threads_tenant').on(table.tenantId),
-  mailboxProviderIdx: uniqueIndex('uq_email_threads_mailbox_provider').on(table.mailboxId, table.providerThreadId),
+  mailboxProviderIdx: uniqueIndex('uq_email_threads_mailbox_provider').on(table.mailboxId, table.providerThreadId).where(sql`${table.deletedAt} IS NULL`),
   contactIdx: index('idx_email_threads_contact').on(table.tenantId, table.contactId),
 }));
 
@@ -52,6 +53,6 @@ export const emailMessages = pgTable('email_messages', {
   ...utils.lifecycle(),
 }, (table) => ({
   tenantIdx: index('idx_email_messages_tenant').on(table.tenantId),
-  providerMessageIdx: uniqueIndex('uq_email_messages_tenant_provider').on(table.tenantId, table.providerMessageId),
+  providerMessageIdx: uniqueIndex('uq_email_messages_tenant_provider').on(table.tenantId, table.providerMessageId).where(sql`${table.deletedAt} IS NULL`),
   threadIdx: index('idx_email_messages_thread').on(table.threadId, table.sentAt),
 }));

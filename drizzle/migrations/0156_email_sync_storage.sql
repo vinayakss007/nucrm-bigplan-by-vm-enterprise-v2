@@ -52,13 +52,13 @@ CREATE TABLE IF NOT EXISTS "email_messages" (
 --> statement-breakpoint
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_email_threads_tenant" ON "email_threads" ("tenant_id");
 --> statement-breakpoint
-CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "uq_email_threads_mailbox_provider" ON "email_threads" ("mailbox_id", "provider_thread_id");
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "uq_email_threads_mailbox_provider" ON "email_threads" ("mailbox_id", "provider_thread_id") WHERE "deleted_at" IS NULL;
 --> statement-breakpoint
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_email_threads_contact" ON "email_threads" ("tenant_id", "contact_id");
 --> statement-breakpoint
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_email_messages_tenant" ON "email_messages" ("tenant_id");
 --> statement-breakpoint
-CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "uq_email_messages_tenant_provider" ON "email_messages" ("tenant_id", "provider_message_id");
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "uq_email_messages_tenant_provider" ON "email_messages" ("tenant_id", "provider_message_id") WHERE "deleted_at" IS NULL;
 --> statement-breakpoint
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "idx_email_messages_thread" ON "email_messages" ("thread_id", "sent_at");
 --> statement-breakpoint

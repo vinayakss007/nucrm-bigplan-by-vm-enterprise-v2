@@ -107,6 +107,7 @@ async function storeMessage(
     })
     .onConflictDoUpdate({
       target: [emailThreads.mailboxId, emailThreads.providerThreadId],
+      targetWhere: sql`${emailThreads.deletedAt} IS NULL`,
       set: {
         // Keep the newest subject/time, never overwrite a contact link with null.
         subject: sql`COALESCE(${email.subject || null}, ${emailThreads.subject})`,
@@ -138,7 +139,7 @@ async function storeMessage(
       sentAt: email.sentAt,
       isRead: email.isRead,
     })
-    .onConflictDoNothing({ target: [emailMessages.tenantId, emailMessages.providerMessageId] })
+    .onConflictDoNothing({ target: [emailMessages.tenantId, emailMessages.providerMessageId], targetWhere: sql`${emailMessages.deletedAt} IS NULL` })
     .returning({ id: emailMessages.id });
 
   return { threadStored: true, messageStored: inserted.length > 0 };
