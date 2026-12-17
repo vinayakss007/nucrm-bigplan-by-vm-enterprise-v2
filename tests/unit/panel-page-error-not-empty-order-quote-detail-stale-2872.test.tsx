@@ -540,6 +540,14 @@ describe('the ratchet this slice is measured by (#2872)', () => {
     expect(quoteSrc.match(/invalidate\(\);/g)).toHaveLength(3);
   });
 
+  it('addresses the offer email to the address the dialog collected', () => {
+    // POST /api/tenant/offers/[quoteId]/send reads `to_email`; posting `email`
+    // sent the offer to the contact on file (or 400'd) instead.
+    const src = readFileSync(join(ROOT, QUOTE_FILE), 'utf8');
+    expect(src).toMatch(/body: JSON\.stringify\(\{ to_email: email \}\)/);
+    expect(src).not.toMatch(/JSON\.stringify\(\{ email \}\)/);
+  });
+
   it('keeps the mutation toasts the actions still need', () => {
     expect(readFileSync(join(ROOT, ORDER_FILE), 'utf8')).toMatch(/onError: \(e: Error\) => toast\.error\(e\.message \|\| 'Failed to update order'\)/);
     expect(readFileSync(join(ROOT, ORDER_FILE), 'utf8')).toMatch(/onError: \(e: Error\) => toast\.error\(e\.message \|\| 'Failed to change status'\)/);
