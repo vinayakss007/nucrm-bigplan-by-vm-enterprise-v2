@@ -58,7 +58,7 @@ function QuotesPageInner() {
   const initialContactId = searchParams.get('contactId') || '';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [showModal, setShowModal] = useState(false);
+  const [showModal, setShowModal] = useState(searchParams.get('new') === '1');
   const [contactFilter, setContactFilter] = useState(initialContactId);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');
