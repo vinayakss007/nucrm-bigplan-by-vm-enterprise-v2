@@ -55,7 +55,11 @@ const statusColors: Record<string, string> = {
   cancelled: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
 };
 
-const statusFlow = ['draft', 'confirmed', 'processing', 'shipped', 'delivered'];
+// The stages the API's transition map actually admits, in order. A new order is
+// written as `pending` (POST), while `draft` is the column default for the same
+// pre-processing state, so both resolve to the same position.
+const statusFlow = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
+const flowIndex = (status: string) => statusFlow.indexOf(status === 'draft' ? 'pending' : status);
 
 interface OrderResponse { data: Order }
 
@@ -165,7 +169,7 @@ export default function OrderDetailPage() {
 
   const getNextStatus = () => {
     if (!order) return null;
-    const idx = statusFlow.indexOf(order.status);
+    const idx = flowIndex(order.status);
     if (idx === -1 || idx >= statusFlow.length - 1) return null;
     return statusFlow[idx + 1];
   };
@@ -256,7 +260,7 @@ export default function OrderDetailPage() {
       <div className="admin-card p-4">
         <div className="flex items-center gap-2 overflow-x-auto">
           {statusFlow.map((status, idx) => {
-            const currentIdx = statusFlow.indexOf(order.status);
+            const currentIdx = flowIndex(order.status);
             const isComplete = idx <= currentIdx;
             const isCurrent = idx === currentIdx;
             return (
