@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { db } from '@/drizzle/db';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { approvalRequests } from '@/drizzle/schema/core';
 import { activities } from '@/drizzle/schema/infra';
 import { eq, and } from 'drizzle-orm';
@@ -114,7 +115,7 @@ export async function requestApproval(
   entityType: string,
   entityId: string,
   ruleId: string,
-  requestedBy: string,
+  requestedBy: string | null,
   /**
    * Optional ordered approval chain (#1632). Pass approver role slugs in the
    * order they must approve (e.g. ['manager','finance','vp']). Omitting this
@@ -122,7 +123,13 @@ export async function requestApproval(
    */
   chainRoles?: string[],
   /** #2597 A3: the staged mutation, applied only on final approval. */
-  pendingData?: unknown
+  pendingData?: unknown,
+  /**
+   * #4757: run on an existing client/transaction. The workflow executor
+   * already holds one (a request pins a single connection, so opening a
+   * second db.transaction there would nest BEGIN on the same client).
+   */
+  dbOrTx?: NodePgDatabase | typeof db,
 ): Promise<ApprovalRequest> {
   const steps: ApprovalStep[] = (chainRoles ?? [])
     .filter((role) => typeof role === 'string' && role.trim())
@@ -135,7 +142,7 @@ export async function requestApproval(
       reason: null,
     }));
 
-  const [result] = await db.transaction(async (tx) => {
+  const write = async (tx: NodePgDatabase | typeof db) => {
     const [r] = await tx.insert(approvalRequests).values({
       tenantId,
       entityType,
@@ -158,8 +165,10 @@ export async function requestApproval(
       metadata: { ruleId },
     });
 
-    return [r];
-  });
+    return r;
+  };
+
+  const result = dbOrTx ? await write(dbOrTx) : await db.transaction(write);
 
   return result as unknown as ApprovalRequest;
 }

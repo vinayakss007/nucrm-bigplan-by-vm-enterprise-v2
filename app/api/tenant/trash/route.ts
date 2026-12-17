@@ -5,18 +5,18 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
-import { requireAuth, requirePerm, type AuthContext } from '@/lib/auth/middleware';
-import { ownerScope } from '@/lib/api/owner-scope';
+import { apiFail } from '@/lib/api/api-envelope';
+import { can, requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { contacts, deals, tasks, companies, leads, projects, tenants } from '@/drizzle/schema';
-import { eq, and, isNotNull, sql, desc, type Column } from 'drizzle-orm';
+import { contacts, deals, tasks, companies, leads, projects } from '@/drizzle/schema';
+import { eq, and, isNotNull, sql, desc } from 'drizzle-orm';
 import { setIncludeDeleted, clearIncludeDeleted } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
-import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
-import { concurrencyGuard } from '@/lib/api/concurrency';
+import { validateBulkSize } from '@/lib/api/bulk-operations';
+import { MAX_BULK_RESTORE, TRASH_TABLES, restoreTrashRow, trashScope } from '@/lib/trash/restore';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 /** Unified row shape shared by all six trash queries in GET. */
@@ -29,48 +29,6 @@ interface TrashItem {
   name: string | null;
   extra: string | null;
   email: string | null;
-}
-
-/** The four columns PATCH/DELETE address dynamically across trash tables. */
-type TrashTable = AnyPgTable & {
-  id: PgColumn;
-  tenantId: PgColumn;
-  deletedAt: PgColumn;
-  updatedAt: PgColumn;
-};
-
-/**
- * One entry per `resource_type`, holding the relation PATCH restores through, the
- * permission that restore needs, and the row rule for the entity.
- *
- * Before #2716 this map was only the relation, and a single
- * `requirePerm(ctx, 'contacts.edit')` answered for all six types — so holding a
- * contacts permission let a caller restore a deal, a company or a project. Each
- * type now asks the permission its own record route asks for.
- *
- * `scope` is absent where there is nothing to scope on, and that is a documented
- * gap rather than an oversight: `companies.view_all` is defined
- * (`lib/permissions/definitions.ts:43`) and enforced nowhere (#2597), and the
- * catalogue has no `projects.*` id at all, so `projects` keeps the gate this
- * route already used instead of losing it.
- */
-const TRASH_TABLES: Record<string, {
-  table: TrashTable;
-  restorePerm: string;
-  scope?: { viewAll: string; columns: { assignedTo: Column; createdBy: Column } };
-}> = {
-  contact: { table: contacts, restorePerm: 'contacts.edit', scope: { viewAll: 'contacts.view_all', columns: contacts } },
-  company: { table: companies, restorePerm: 'companies.edit' },
-  deal: { table: deals, restorePerm: 'deals.edit', scope: { viewAll: 'deals.view_all', columns: deals } },
-  lead: { table: leads, restorePerm: 'leads.edit', scope: { viewAll: 'leads.view_all', columns: leads } },
-  task: { table: tasks, restorePerm: 'tasks.edit', scope: { viewAll: 'tasks.view_all', columns: tasks } },
-  project: { table: projects, restorePerm: 'contacts.edit' },
-};
-
-/** The row rule for a type, or nothing for the two entities that have none. */
-function trashScope(ctx: AuthContext, resourceType: string) {
-  const scope = TRASH_TABLES[resourceType]?.scope;
-  return scope ? ownerScope(ctx, scope.viewAll, scope.columns) : undefined;
 }
 
 export const GET = withApiRoute(async (req: NextRequest) => {
@@ -214,14 +172,97 @@ export const GET = withApiRoute(async (req: NextRequest) => {
   }
 });
 
+interface BulkRestoreItemResult {
+  index: number;
+  id: string;
+  resource_type: string;
+  status: 'restored' | 'denied' | 'not-found' | 'failed';
+  error?: string;
+}
+
+/**
+ * PATCH /api/tenant/trash
+ *
+ * Single row: `{ id, resource_type }` — the shape the per-row Restore button
+ * has always sent; its status codes (400/403/404/409/200) are unchanged.
+ *
+ * Bulk (#465): `{ items: [{ id, resource_type }, ...] }`, capped at
+ * `MAX_BULK_RESTORE`. Each item gets the same permission, row scope, RLS-armed
+ * transaction and plan-counter treatment as the single shape, and the response
+ * reports per item (`restored | denied | not-found | failed`) instead of
+ * failing the whole batch on one bad row.
+ */
 export const PATCH = withApiRoute(async (req: NextRequest) => {
   try {
-  const limited = await rateLimitMutating(req, 'trash', 'patch');
-  if (limited) return limited;
+    const limited = await rateLimitMutating(req, 'trash', 'patch');
+    if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
 
-    const { id, resource_type } = await readJsonBody(req);
+    const rawBody = await readJsonBody(req);
+
+    if (rawBody.items !== undefined) {
+      if (!Array.isArray(rawBody.items)) {
+        return NextResponse.json(apiFail('INVALID_BODY', 'items must be an array'), { status: 400 });
+      }
+      const oversized = validateBulkSize(rawBody.items, MAX_BULK_RESTORE);
+      if (oversized) return oversized;
+
+      const items: { id: string; resource_type: string }[] = [];
+      for (const raw of rawBody.items) {
+        const item = raw as { id?: unknown; resource_type?: unknown } | null;
+        if (!item || typeof item !== 'object' || typeof item.id !== 'string' || typeof item.resource_type !== 'string') {
+          return NextResponse.json(
+            apiFail('INVALID_BULK_ITEM', 'each item requires a string id and resource_type'),
+            { status: 400 },
+          );
+        }
+        items.push({ id: item.id, resource_type: item.resource_type });
+      }
+
+      const results: BulkRestoreItemResult[] = [];
+      for (const [index, item] of items.entries()) {
+        const { id, resource_type } = item;
+        const entry = TRASH_TABLES[resource_type];
+        if (!entry) {
+          results.push({ index, id, resource_type, status: 'failed', error: 'Invalid resource_type' });
+          continue;
+        }
+        // Same rule as the single shape (#2716): the permission belongs to the
+        // row being restored, so a mixed selection can partly succeed.
+        if (!can(ctx, entry.restorePerm)) {
+          results.push({ index, id, resource_type, status: 'denied', error: `Permission denied: ${entry.restorePerm} required` });
+          continue;
+        }
+        try {
+          const outcome = await restoreTrashRow(db, ctx, resource_type, id);
+          if (outcome.status === 'restored') {
+            results.push({ index, id, resource_type, status: 'restored' });
+          } else if (outcome.status === 'not-found') {
+            results.push({ index, id, resource_type, status: 'not-found' });
+          } else if (outcome.status === 'stale') {
+            results.push({ index, id, resource_type, status: 'failed', error: 'Stale data — this record was modified by another user. Please refresh and retry.' });
+          } else {
+            results.push({ index, id, resource_type, status: 'failed', error: outcome.error ?? 'Restore failed' });
+          }
+        } catch (err) {
+          results.push({ index, id, resource_type, status: 'failed', error: err instanceof Error ? err.message : 'Restore failed' });
+        }
+      }
+
+      await clearIncludeDeleted();
+      const summary = {
+        total: results.length,
+        restored: results.filter((r) => r.status === 'restored').length,
+        denied: results.filter((r) => r.status === 'denied').length,
+        notFound: results.filter((r) => r.status === 'not-found').length,
+        failed: results.filter((r) => r.status === 'failed').length,
+      };
+      await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'bulk_restore', entityType: 'trash', metadata: summary });
+      return NextResponse.json({ ok: true, results, summary });
+    }
+
+    const { id, resource_type } = rawBody;
     if (!id || !resource_type) return NextResponse.json({ error: 'id and resource_type required' }, { status: 400 });
 
     const entry = TRASH_TABLES[resource_type];
@@ -232,83 +273,19 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const deny = requirePerm(ctx, entry.restorePerm);
     if (deny) return deny;
 
-    const table = entry.table;
-    // A restore is an edit, so it takes the same row rule `deals/[id]` and
-    // `tasks/[id]` answer 404 on. Without it a `sales_rep` un-deleted any row in
-    // the workspace by id — and re-incremented the tenant's plan counter below
-    // while doing so.
-    const mine = trashScope(ctx, resource_type);
+    const outcome = await restoreTrashRow(db, ctx, resource_type, id);
+    await clearIncludeDeleted();
 
-    const updateData: Partial<typeof contacts.$inferInsert> = { deletedAt: null, deletedBy: null, updatedAt: new Date() };
-    if (resource_type === 'contact') updateData.isArchived = false;
-
-    // The restore reads the tombstoned row and writes through RLS-armed
-    // policies (migration 0145), so the GUC must be set INSIDE the transaction
-    // that does the work — SET LOCAL scopes it to the tx and clears at
-    // COMMIT/ROLLBACK, and the transaction's connection is the one that runs
-    // both the SELECT (USING) and the UPDATE (WITH CHECK). A session-scoped
-    // setIncludeDeleted() on the outer db client would not carry into the tx.
-    const row = await db.transaction(async (tx) => {
-      await setIncludeDeleted(tx);
-
-      const [current] = await tx
-        .select({ updatedAt: table.updatedAt })
-        .from(table)
-        .where(and(eq(table.id, id), eq(table.tenantId, ctx.tenantId), isNotNull(table.deletedAt), mine))
-        .limit(1);
-
-      // Row not in trash at all → 404 (tag with a symbol the outer handler
-      // distinguishes from a stale-write null returned by the update step).
-      if (!current) return { _notInTrash: true } as const;
-
-      // Resolve the concurrency guard from the pre-tx read, then run the guarded
-      // restore + tenant-counter re-increment atomically (H7). If the guarded
-      // update matches 0 rows the tx returns null and we roll back to the 409
-      // stale response — the counter must not be bumped without a restore.
-      // concurrencyGuard's loose-table overload is typed PgTableWithColumns<any>,
-      // which no any-free shape can satisfy structurally (its enableRLS/index
-      // members), so the dynamic table is handed over through `never`. Runtime
-      // behavior is unchanged: the guard only reads table.updatedAt.
-      const guard = concurrencyGuard(table as never, current.updatedAt as Date | string | null | undefined);
-      const conditions = [eq(table.id, id), eq(table.tenantId, ctx.tenantId), isNotNull(table.deletedAt), mine];
-      if (guard) conditions.push(guard);
-
-      const [restored] = await tx
-        .update(table)
-        .set(updateData)
-        .where(and(...conditions))
-        .returning({ id: table.id });
-
-      // Row was in trash but update returned 0 rows → stale write. Abort the
-      // tx so the counter update below never runs.
-      if (!restored) return null;
-
-      // Re-increment the tenant counter for the restored resource
-      if (resource_type === 'contact') {
-        await tx.update(tenants)
-          .set({ currentContacts: sql`${tenants.currentContacts} + 1` })
-          .where(eq(tenants.id, ctx.tenantId));
-      } else if (resource_type === 'deal') {
-        await tx.update(tenants)
-          .set({ currentDeals: sql`${tenants.currentDeals} + 1` })
-          .where(eq(tenants.id, ctx.tenantId));
-      }
-
-      return restored;
-    });
-
-    // Distinguish "not in trash" (404) from "stale write" (409): the tx tags
-    // a not-in-trash result with _notInTrash, a stale write returns null.
-    if (row && typeof row === 'object' && '_notInTrash' in row) {
-      await clearIncludeDeleted();
+    if (outcome.status === 'not-found') {
       return NextResponse.json({ error: 'Not found in trash' }, { status: 404 });
     }
-    if (!row) {
-      await clearIncludeDeleted();
+    if (outcome.status === 'stale') {
       return NextResponse.json({ error: 'Stale data — this record was modified by another user. Please refresh and retry.' }, { status: 409 });
     }
+    if (outcome.status !== 'restored') {
+      return NextResponse.json(apiFail('RESTORE_FAILED', outcome.error ?? 'Restore failed'), { status: 500 });
+    }
 
-    await clearIncludeDeleted();
     await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action:`restore`, entityType: resource_type, entityId: id });
     return NextResponse.json({ ok: true, message: `${resource_type} restored successfully` });
  

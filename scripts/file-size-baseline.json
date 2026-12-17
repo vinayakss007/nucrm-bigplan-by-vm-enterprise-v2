@@ -7,7 +7,6 @@
   "app/superadmin/selective-restore/page.tsx": 1017,
   "app/superadmin/templates/[id]/page.tsx": 564,
   "app/superadmin/tenants/page.tsx": 835,
-  "app/tenant/calendar/page.tsx": 540,
   "app/tenant/services/page.tsx": 587,
   "app/tenant/settings/backup/page.tsx": 570,
   "app/tenant/settings/custom-fields/page.tsx": 649,

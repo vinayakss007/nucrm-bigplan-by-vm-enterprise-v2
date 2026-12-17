@@ -45,7 +45,8 @@ vi.mock('@/drizzle/schema', () => ({
   callLogs: {},
 }));
 vi.mock('@/drizzle/relations', () => ({}));
-vi.mock('drizzle-orm', () => ({
+vi.mock('drizzle-orm', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('drizzle-orm')>()),
   eq: (a: unknown, b: unknown) => ({ __eq: [a, b] }),
   and: (...c: unknown[]) => ({ __and: c }),
 }));

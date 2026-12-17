@@ -15,6 +15,12 @@ import { readJsonBody } from '@/lib/api/validate';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { WORKFLOW_TRIGGER_TYPES, isWorkflowTriggerType } from '@/lib/automation/workflow-trigger';
+import { apiFail } from '@/lib/api/api-envelope';
+import {
+  WORKFLOW_STATUSES,
+  isWorkflowStatus,
+  resolveWorkflowLifecycle,
+} from '@/lib/automation/workflow-lifecycle';
 
 /**
  * GET /api/tenant/workflows/[id]
@@ -100,6 +106,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       name,
       description,
       status,
+      is_active,
       trigger_type,
       trigger_config,
       nodes,
@@ -122,8 +129,27 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       }, { status: 400 });
     }
 
+    // #4825: `status` is canonical and `is_active` is its derived mirror.
+    // Validate both spellings here so an unknown status is a 400 at the door
+    // rather than a 23514 from chk_workflows_status.
+    if (status !== undefined && !isWorkflowStatus(status)) {
+      return NextResponse.json(
+        apiFail('VALIDATION_ERROR', `status must be one of: ${WORKFLOW_STATUSES.join(', ')}`),
+        { status: 400 },
+      );
+    }
+    if (is_active !== undefined && typeof is_active !== 'boolean') {
+      return NextResponse.json(apiFail('VALIDATION_ERROR', 'is_active must be a boolean'), { status: 400 });
+    }
+    const lifecycle = resolveWorkflowLifecycle({
+      status,
+      isActive: is_active,
+      // An update that is switched off keeps its history: paused, not draft.
+      inactiveStatus: 'paused',
+    });
+
     // Validation before publishing
-    if (status === 'active') {
+    if (lifecycle?.status === 'active') {
       // #3407/#3408: scope the activation validation to THIS tenant's live
       // workflow. An unscoped read could be satisfied by another tenant's row,
       // and the write below (tenant-scoped) would then match zero rows while
@@ -161,7 +187,10 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       const updateData: Partial<typeof workflows.$inferInsert> = { updatedAt: new Date(), updatedBy: ctx.userId };
       if (name !== undefined) updateData.name = name;
       if (description !== undefined) updateData.description = description;
-      if (status !== undefined) updateData.status = status;
+      if (lifecycle) {
+        updateData.status = lifecycle.status;
+        updateData.isActive = lifecycle.isActive;
+      }
       if (trigger_type !== undefined) updateData.triggerType = trigger_type;
       if (trigger_config !== undefined) updateData.triggerConfig = trigger_config;
       if (nodes !== undefined) updateData.nodes = nodes;
