@@ -134,8 +134,21 @@
   background: var(--mk-panel);
   border: 1px solid var(--mk-line);
   border-radius: 18px;
-  backdrop-filter: blur(12px);
   transition: border-color 0.35s ease, background 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* #4860: the 12px backdrop blur was worn by every card on every marketing page
+   (95 usages), so the compositor re-sampled each backdrop on scroll and hover.
+   The border and panel tint carry the look on the non-home pages; the frosted
+   home hero keeps it, gated on support and opted out under reduced transparency. */
+@supports (backdrop-filter: blur(1px)) {
+  .mk-home .mk-card {
+    backdrop-filter: blur(12px);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mk-home .mk-card {
+    backdrop-filter: none;
+  }
 }
 .mk-card-hover:hover {
   background: var(--mk-panel-hi);
