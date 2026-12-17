@@ -27,6 +27,8 @@ import { activities, approvalRequests, approvalRules, companies, contacts, deals
 import { checkNeedsApproval, requestApproval, type ApprovalRule } from '@/lib/rbac/approval-workflows';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import type { AuthContext } from '@/lib/auth/middleware';
+import { executeAiAction } from '@/lib/ai/action-executors';
+import { isAiActionPending, type AiActionPendingData } from '@/lib/ai/write-guard';
 
 type EntityKey = 'deals' | 'contacts' | 'leads' | 'companies' | 'tasks';
 
@@ -102,7 +104,14 @@ export interface PendingData {
   baseUpdatedAt?: string;
 }
 
-function asPending(raw: unknown): PendingData | null {
+/**
+ * A unit of `approval_requests.pending_data`: a staged RBAC PATCH/create, or
+ * an AI proposal (#4738) replayed by lib/ai/action-executors.ts.
+ */
+export type StagedPendingData = PendingData | AiActionPendingData;
+
+function asPending(raw: unknown): StagedPendingData | null {
+  if (isAiActionPending(raw)) return raw;
   if (!raw || typeof raw !== 'object') return null;
   const p = raw as Partial<PendingData>;
   if (!p.body || typeof p.body !== 'object') return null;
@@ -409,9 +418,12 @@ export async function applyApprovedChange(
   approvedBy: string,
 ): Promise<{ applied: boolean; reason?: string }> {
   if (request.status !== 'approved') return { applied: false, reason: 'not_final' };
+  const pending = asPending(request.pendingData);
+  // #4738: an AI proposal names its own executor and entity, so it replays
+  // before the RBAC entity allowlist narrows the request.
+  if (pending?.kind === 'ai_action') return executeAiAction(request, pending, approvedBy);
   const entity = normalizeEntity(request.entityType);
   if (!entity) return { applied: false, reason: 'unsupported_entity' };
-  const pending = asPending(request.pendingData);
   if (!pending) return { applied: false, reason: 'no_staged_change' };
   if (pending.kind === 'create') return applyStagedCreate(entity, request, pending, approvedBy);
 

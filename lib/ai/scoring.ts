@@ -12,15 +12,24 @@
 import { logError } from '@/lib/errors-server';
 import { db } from '@/drizzle/db';
 import { leadScoringRules } from '@/drizzle/schema/ai';
+import { activities } from '@/drizzle/schema/activity';
 import { contacts, contactScores } from '@/drizzle/schema/crm';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { chat, GatewayError } from './gateway';
+import { getTenantAiActionPolicy, resolveAiActionMode } from './action-policy';
+import { authorizeAiWrite } from './write-guard';
+import { writeContactScore } from './score-write';
 
 export interface ScoringResult {
   contactId: string;
   score: number;
   reason: string;
   factors: Record<string, number>;
+  /** #4738: false when the policy queued or refused the write. */
+  applied: boolean;
+  mode: 'change' | 'recommend' | 'never';
+  approvalId?: string;
+  refused?: boolean;
 }
 
 /**
@@ -39,6 +48,31 @@ export async function scoreLead(tenantId: string, userId: string, contactId: str
   });
 
   if (!lead) throw new Error('Lead not found');
+
+  // #4738: when the workspace forbids AI writes for this kind, do not spend a
+  // provider call proposing one. The refusal is reported and nothing is written.
+  const policy = await getTenantAiActionPolicy(tenantId);
+  if (resolveAiActionMode(policy, 'update_field') === 'never') {
+    const reason = 'update_field actions by AI are disabled by this workspace\'s policy';
+    await db.insert(activities).values({
+      tenantId,
+      userId,
+      entityType: 'contact',
+      entityId: contactId,
+      eventType: 'ai_action_refused',
+      description: 'AI contact scoring refused by workspace policy',
+      metadata: { actionId: 'contact_score', actionKind: 'update_field', mode: 'never', stage: 'preflight' },
+    });
+    return {
+      contactId,
+      score: lead.score ?? 0,
+      reason,
+      factors: {},
+      applied: false,
+      mode: 'never',
+      refused: true,
+    };
+  }
 
   // 3. Prepare prompt
   const rulesText = rules.map(r => `- ${r.factor} (Weight: ${r.weight}): ${r.condition ?? 'N/A'}`).join('\n');
@@ -103,56 +137,62 @@ Format: {"score": number, "reason": "brief explanation", "factors": {"factor_nam
 
   const finalScore = Math.max(0, Math.min(100, Number(parsed.score) || 0));
 
-  // 6. Persist to DB + sync to contacts atomically
-  await db.transaction(async (tx) => {
-    // Acquire row-level lock to prevent concurrent scoring from overwriting each other
-    try {
-      await tx.execute(
-        sql`SELECT 1 FROM contact_scores WHERE contact_id = ${contactId} FOR UPDATE`
-      );
-    } catch {
-      // Row may not exist yet (first scoring) - that's fine, INSERT will serialize via unique constraint
-    }
-
-    // Also lock the contacts row to prevent concurrent writes to contacts.score
-    // from other transactions (e.g., manual score overrides, bulk updates)
-    try {
-      await tx.execute(
-        sql`SELECT 1 FROM contacts WHERE id = ${contactId} FOR UPDATE`
-      );
-    } catch {
-      // Defensive: if contacts row doesn't exist, the update below will be a no-op
-    }
-
-    await tx.insert(contactScores)
-      .values({
-        tenantId,
-        contactId,
-        overallScore: finalScore,
-        scoreFactors: parsed.factors || [],
-        lastCalculatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [contactScores.contactId],
-        set: {
-          overallScore: finalScore,
-          scoreFactors: parsed.factors || [],
-          lastCalculatedAt: new Date(),
-          updatedAt: new Date(),
-        },
-      });
-
-    // 7. Sync back to contacts table for fast list-view access
-    await tx.update(contacts)
-      .set({ score: finalScore, updatedAt: new Date() })
-      .where(eq(contacts.id, contactId));
+  // 6. #4738: the write goes through the tenant policy. `change` writes now,
+  // `recommend` stages exactly one approval request instead, `never` refuses.
+  const decision = await authorizeAiWrite({
+    tenantId,
+    userId,
+    actionKind: 'update_field',
+    actionId: 'contact_score',
+    entityType: 'contact',
+    entityId: contactId,
+    payload: { score: finalScore, factors: parsed.factors || [], reason: parsed.reason || '' },
+    summary: `Set contact score to ${finalScore}`,
+    baseUpdatedAt: lead.updatedAt ? new Date(lead.updatedAt).toISOString() : null,
+    model: resp.model,
+    inputSummary: `Contact score from ${rules.length} scoring rule(s)`,
   });
+
+  if (decision.mode === 'never') {
+    return {
+      contactId, score: lead.score ?? 0, reason: decision.reason,
+      factors: {}, applied: false, mode: 'never', refused: true,
+    };
+  }
+  if (decision.mode === 'recommend') {
+    return {
+      contactId, score: finalScore, reason: parsed.reason || '',
+      factors: parsed.factors || {}, applied: false, mode: 'recommend',
+      approvalId: decision.approvalId,
+    };
+  }
+
+  const write = await writeContactScore({
+    tenantId,
+    contactId,
+    score: finalScore,
+    factors: parsed.factors || [],
+    baseUpdatedAt: lead.updatedAt ?? null,
+  });
+  if (write.applied) {
+    await db.insert(activities).values({
+      tenantId,
+      userId,
+      entityType: 'contact',
+      entityId: contactId,
+      eventType: 'ai_action_applied',
+      description: `AI applied contact score ${finalScore}`,
+      metadata: { actionId: 'contact_score', mode: 'change', requestId: null },
+    });
+  }
 
   return {
     contactId,
     score: finalScore,
     reason: parsed.reason || '',
     factors: parsed.factors || {},
+    applied: write.applied,
+    mode: 'change',
   };
 }
 
@@ -201,6 +241,13 @@ export async function bulkScoreLeads(tenantId: string, userId: string, limit: nu
     try {
       const res = await scoreLead(tenantId, userId, lead.id);
       results.push(res);
+      // #4738: a `never` policy is a workspace-wide configuration state, like
+      // a missing provider key: the first refusal already applies to every
+      // remaining lead, so do not spend the rest of the batch repeating it.
+      if (res.mode === 'never') {
+        firstError ??= new Error(res.reason);
+        break;
+      }
     } catch (err) {
       firstError ??= err;
       // A tenant with no AI provider enabled fails every selected lead on the
@@ -223,7 +270,10 @@ export async function bulkScoreLeads(tenantId: string, userId: string, limit: nu
   // Partial failure still returns what scored. But when every selected lead
   // failed, an empty array is indistinguishable from "nothing was due" — the
   // cron reported ok:true through a tenant having no AI provider configured.
-  if (toScore.length > 0 && results.length === 0) {
+  // #4738: a queued proposal counts as handled; a policy refusal counts as a
+  // failure, so `never` cannot report a clean sweep that wrote nothing.
+  const handled = results.filter((r) => r.applied || r.mode === 'recommend').length;
+  if (toScore.length > 0 && handled === 0) {
     const reason = firstError instanceof Error ? `: ${firstError.message}` : '';
     throw new Error(`lead scoring failed for all ${toScore.length} leads${reason}`);
   }

@@ -59,6 +59,11 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       score: result.score,
       reason: result.reason,
       factors: result.factors,
+      // #4738: a policy that queued or refused the write must not look applied.
+      applied: result.applied,
+      mode: result.mode,
+      ...(result.approvalId ? { approval_id: result.approvalId, pending: true } : {}),
+      ...(result.refused ? { refused: true } : {}),
     });
  
  

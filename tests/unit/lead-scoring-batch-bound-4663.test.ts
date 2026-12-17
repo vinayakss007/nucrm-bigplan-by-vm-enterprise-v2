@@ -18,6 +18,8 @@ vi.mock('@/drizzle/db', () => ({
             limit: async () => [{ id: 'lead-1' }, { id: 'lead-2' }, { id: 'lead-3' }],
           }),
         }),
+        // #4738: the AI action policy read (tenants.settings) shares db.select().
+        where: () => ({ limit: async () => [{ settings: {} }] }),
       }),
     }),
     query: {
@@ -28,6 +30,7 @@ vi.mock('@/drizzle/db', () => ({
 }));
 vi.mock('@/drizzle/schema/ai', () => ({ leadScoringRules: {} }));
 vi.mock('@/drizzle/schema/crm', () => ({ contacts: {}, contactScores: {} }));
+vi.mock('@/drizzle/schema/activity', () => ({ activities: {} }));
 vi.mock('drizzle-orm', () => ({
   eq: () => ({}),
   and: () => ({}),

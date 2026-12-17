@@ -5,12 +5,27 @@ const mockDbFindMany = vi.fn();
 const mockDbFindFirst = vi.fn();
 const mockBulkSelect = vi.fn();
 
+// #4738: scoreLead reads the tenant's AI action policy before writing and
+// writeContactScore locks the contact row. Both go through db.select(); this
+// row satisfies the policy read (change = write directly) and the row lock.
+const policyRow = {
+  settings: { ai_action_policy: { default: 'change' } },
+  id: 'c1',
+  updatedAt: new Date('2026-01-01T00:00:00Z'),
+};
+const mkLimit = vi.fn(() => Promise.resolve([policyRow]));
+const mkWhere = vi.fn(() => ({
+  limit: mkLimit,
+  for: vi.fn(() => ({ limit: mkLimit })),
+}));
+
 const mkFrom = vi.fn(() => ({
   leftJoin: vi.fn(() => ({
     where: vi.fn(() => ({
       limit: vi.fn(() => mockBulkSelect()),
     })),
   })),
+  where: mkWhere,
 }));
 
 // Spread the real module so `GatewayError` is a genuine class: scoring.ts decides
@@ -58,6 +73,8 @@ vi.mock('@/drizzle/schema/crm', () => ({
   contacts: {},
   contactScores: {},
 }));
+
+vi.mock('@/drizzle/schema/activity', () => ({ activities: {} }));
 
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((...a: unknown[]) => ({ type: 'eq', args: a })),
