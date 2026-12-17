@@ -43,12 +43,25 @@ describe('#4509 impersonation restore credential', () => {
   it('writes the target session as its owner, then hands the console identity back (#4810)', () => {
     const targetInsert = start.indexOf('userId: targetUserId,');
     const adopt = start.indexOf('setUserContext(targetUserId, tx);');
-    const handBack = start.indexOf('setUserContext(ctx.userId, tx);');
+    const handBack = start.indexOf('setUserContext(ctx.userId, tx);', targetInsert);
     const restoreInsert = start.lastIndexOf('userId: ctx.userId,');
 
     expect(adopt).toBeGreaterThan(-1);
     expect(adopt).toBeLessThan(targetInsert);
     expect(handBack).toBeGreaterThan(targetInsert);
     expect(handBack).toBeLessThan(restoreInsert);
+  });
+
+  it('retires a superseded target session as that user, not as the admin (#4826)', () => {
+    // A filtered DELETE under sessions_user_own affects zero rows silently, so
+    // the pin is the identity window: adopt the prior target for the delete,
+    // then hand the console identity back.
+    const retire = start.indexOf('tx.delete(sessions).where(eq(sessions.tokenHash, priorNotes.tokenHash))');
+    const adopt = start.indexOf('setUserContext(prior.targetUserId, tx);');
+    const handBack = start.indexOf('setUserContext(ctx.userId, tx);', adopt);
+
+    expect(adopt).toBeGreaterThan(-1);
+    expect(adopt).toBeLessThan(retire);
+    expect(handBack).toBeGreaterThan(retire);
   });
 });

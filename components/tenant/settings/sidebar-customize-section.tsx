@@ -34,10 +34,8 @@ const CATALOG = [
     ['/tenant/calendar',   'Calendar'],
   ]},
   { section: 'Intelligence', items: [
+    // #4707: the AI Hub is the only AI nav entry; its cards reach the subpages.
     ['/tenant/ai',                'AI Hub'],
-    ['/tenant/ai/draft',          'Auto-Draft'],
-    ['/tenant/ai/lead-scoring',   'Lead Scoring'],
-    ['/tenant/ai/at-risk',        'At-Risk Deals'],
   ]},
   { section: 'Sales', items: [
     ['/tenant/quotes',        'Quotes'],
@@ -90,7 +88,7 @@ const PRESETS = [
     desc: 'Hide developer + analyze + data ops; keep core CRM + AI.',
     keep: [
       'Dashboard','Leads','Contacts','Companies','Deals','Tasks','Calendar',
-      'AI Hub','Auto-Draft','Lead Scoring','At-Risk Deals',
+      'AI Hub',
       'Quotes','Orders','Invoices',
       'Sequences','Forms','Email Templates',
     ],
@@ -102,7 +100,7 @@ const PRESETS = [
     desc: 'Pure outbound — leads, sequences, AI drafting, calendar.',
     keep: [
       'Dashboard','Leads','Contacts','Tasks','Calendar',
-      'AI Hub','Auto-Draft','Lead Scoring',
+      'AI Hub',
       'Sequences','Forms','Email Templates',
     ],
   },
@@ -113,7 +111,7 @@ const PRESETS = [
     desc: 'Renewal-side: contacts, helpdesk, tickets, KB, AI summaries.',
     keep: [
       'Dashboard','Contacts','Companies','Tasks','Calendar',
-      'AI Hub','Auto-Draft',
+      'AI Hub',
       'Helpdesk','Knowledge','Live Chat','SMS',
       'Subscriptions','Contracts','Invoices',
     ],
@@ -125,7 +123,7 @@ const PRESETS = [
     desc: 'Reps + analytics + leaderboards + automate + data ops.',
     keep: [
       'Dashboard','Leads','Contacts','Companies','Deals','Tasks','Calendar',
-      'AI Hub','Auto-Draft','Lead Scoring','At-Risk Deals',
+      'AI Hub',
       'Quotes','Orders','Contracts','Invoices','Subscriptions',
       'Reports','Analytics','Leaderboards',
       'Sequences','Workflows','Forms','Email Templates',

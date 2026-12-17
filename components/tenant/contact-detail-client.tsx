@@ -861,7 +861,7 @@ export default function ContactDetailClient({
           {activeTab === 'calls' && (
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-                <p className="text-sm font-semibold">Call Logs</p>
+                <p className="text-sm font-semibold">Call Logs <button onClick={() => router.push('/tenant/calls')} className="ml-2 text-xs font-normal text-muted-foreground hover:text-foreground">Open call log</button></p>
                 <CallLogger
                   contactId={contact.id}
                   companyId={contact.company_id ?? undefined}

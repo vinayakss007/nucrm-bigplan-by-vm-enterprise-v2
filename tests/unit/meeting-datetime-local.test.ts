@@ -77,11 +77,14 @@ describe('meeting schema vs datetime-local (the reported bug)', () => {
 });
 
 describe('every meeting create/edit surface converts at the boundary', () => {
-  it('meetings page, calendar form, and contact-detail form use localInputToIso', () => {
-    expect(read('app/tenant/meetings/page.tsx')).toContain('localInputToIso(form.start_time)');
-    const calendar = read('app/tenant/calendar/page.tsx');
-    expect(calendar).toContain('localInputToIso(form.start_time)');
-    expect(calendar).toContain('isoToLocalInput(editEvent?.start_time');
+  it('the shared meeting editor, the contact-detail form and announcements use localInputToIso', () => {
+    // #4707: Meetings and Calendar now mount one editor, so the conversion
+    // lives there once instead of being copy-pinned in both pages.
+    const editor = read('components/tenant/meetings/meeting-form-dialog.tsx');
+    expect(editor).toContain('localInputToIso(form.start_time)');
+    expect(editor).toContain('isoToLocalInput(initial?.start_time');
+    expect(read('app/tenant/meetings/page.tsx')).toContain('MeetingFormDialog');
+    expect(read('app/tenant/calendar/page.tsx')).toContain('MeetingFormDialog');
     expect(read('components/tenant/contact-detail-client.tsx')).toContain('localInputToIso(form.start_time)');
     expect(read('app/superadmin/announcements/page.tsx')).toContain('localInputToIso(form.ends_at)');
   });

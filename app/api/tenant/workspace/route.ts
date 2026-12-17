@@ -39,10 +39,18 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         customDomain: tenants.customDomain,
         createdAt: tenants.createdAt,
         updatedAt: tenants.updatedAt,
+        // #4843: the Organization overview reads these; without them it
+        // rendered blank names, "Free" prices and zero usage over a real tenant.
+        trial_ends_at: tenants.trialEndsAt,
+        current_contacts: tenants.currentContacts,
+        current_deals: tenants.currentDeals,
         plan_name: plans.name,
+        price_monthly: plans.priceMonthly,
+        price_yearly: plans.priceYearly,
         max_users: plans.maxUsers,
         max_contacts: plans.maxContacts,
         max_deals: plans.maxDeals,
+        max_automations: plans.maxAutomations,
         features: plans.features,
         // Surface the Stripe customer ID so the billing UI can decide
         // whether to show "Manage Billing" / "Invoices" buttons.

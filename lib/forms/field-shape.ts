@@ -41,6 +41,8 @@ export interface NormalizedFormField {
   label: string;
   /** Whether the field must be present in a submission. */
   required: boolean;
+  /** Authored field type (`checkbox`, `number`, ...), when it is a usable string. */
+  type?: string;
 }
 
 /**
@@ -80,19 +82,40 @@ export function normalizeFormFields(fields: unknown): NormalizedFormField[] {
     const identity = getFieldIdentity(raw);
     if (!identity) continue;
     const label = (raw as FormFieldLike).label;
+    const type = (raw as FormFieldLike).type;
     out.push({
       identity,
       label: typeof label === 'string' && label.trim().length > 0 ? label : identity,
       required: isFieldRequired(raw),
+      type: typeof type === 'string' && type.trim().length > 0 ? type.trim() : undefined,
     });
   }
   return out;
 }
 
 /**
+ * #4845: is this submitted value an actual answer?
+ *
+ * Required used to mean "not undefined/null/blank string", so an unchecked
+ * checkbox (`false`, what the tenant page and embed widget post) passed. The
+ * answer depends on the field's shape:
+ *   - `false` is missing for a checkbox (unchecked means "not agreed");
+ *   - `[]` is missing for any multi-value field (nothing was chosen);
+ *   - `0` stays present for a number — zero is a real answer, not "empty".
+ */
+function isMissingValue(value: unknown, type: string | undefined): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value === 'string') return value.trim() === '';
+  if (Array.isArray(value)) return value.length === 0;
+  if (value === false && type === 'checkbox') return true;
+  return false;
+}
+
+/**
  * #1160 + #2287: given a form's field definitions (BOTH shapes) and the
  * submitted data, return the labels of required fields that are
  * missing/empty. Pure + shared by the public submit route and tests.
+ * #4845: type-aware (see isMissingValue).
  */
 export function findMissingRequiredFields(
   fields: unknown,
@@ -100,9 +123,6 @@ export function findMissingRequiredFields(
 ): string[] {
   return normalizeFormFields(fields)
     .filter((f) => f.required)
-    .filter((f) => {
-      const val = formData[f.identity];
-      return val === undefined || val === null || (typeof val === 'string' && val.trim() === '');
-    })
+    .filter((f) => isMissingValue(formData[f.identity], f.type))
     .map((f) => f.label);
 }
