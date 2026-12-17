@@ -16,7 +16,7 @@
  * Storage, threading and the inbox UI land on top of this in follow-ups.
  */
 import { getAppUrl } from '@/lib/app-url';
-import type { MailboxTokens, SyncedEmail } from './types';
+import type { MailboxTokens, MailProvider, SyncedEmail } from './types';
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -228,3 +228,11 @@ export function parseGmailMessage(raw: unknown): SyncedEmail {
     isRead: !(message.labelIds ?? []).includes('UNREAD'),
   };
 }
+
+/** Gmail behind the provider-agnostic sync loop (#4762). Type literal matches GMAIL_INTEGRATION_TYPE. */
+export const gmailProvider: MailProvider = {
+  type: 'gmail',
+  refresh: refreshGmailToken,
+  list: async (accessToken, options) => (await listGmailMessages(accessToken, options)).messageIds,
+  get: getGmailMessage,
+};

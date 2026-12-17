@@ -22,8 +22,8 @@ import { contacts } from '@/drizzle/schema';
 import { emailMessages, emailThreads, integrations } from '@/drizzle/schema';
 import { logError } from '@/lib/errors-server';
 import { getMailboxIntegration, GMAIL_INTEGRATION_TYPE, type MailboxConfig } from './service';
-import { getGmailMessage, listGmailMessages, refreshGmailToken } from './google';
-import type { SyncedEmail } from './types';
+import { mailProviderFor } from './provider';
+import type { MailboxTokens, SyncedEmail } from './types';
 
 export interface MailboxSyncResult {
   threads: number;
@@ -52,7 +52,10 @@ async function updateMailboxConfig(integrationId: string, config: MailboxConfig)
     .where(eq(integrations.id, integrationId));
 }
 
-async function currentAccessToken(integration: { id: string; config: unknown }): Promise<{ token: string | null; config: MailboxConfig }> {
+async function currentAccessToken(
+  integration: { id: string; config: unknown },
+  refresh: (refreshToken: string) => Promise<MailboxTokens>,
+): Promise<{ token: string | null; config: MailboxConfig }> {
   const config = (integration.config ?? {}) as MailboxConfig;
   const expires = config.expiresAt ? new Date(config.expiresAt) : null;
   if (config.accessToken && (!expires || expires.getTime() > Date.now() + 60_000)) {
@@ -60,7 +63,7 @@ async function currentAccessToken(integration: { id: string; config: unknown }):
   }
   if (!config.refreshToken) return { token: null, config };
 
-  const refreshed = await refreshGmailToken(config.refreshToken);
+  const refreshed = await refresh(config.refreshToken);
   const next: MailboxConfig = {
     ...config,
     accessToken: refreshed.accessToken,
@@ -172,11 +175,13 @@ export async function syncMailbox(
   options: { maxMessages?: number; lookbackDays?: number } = {},
 ): Promise<MailboxSyncResult> {
   const result: MailboxSyncResult = { threads: 0, messages: 0, skipped: 0 };
+  const provider = mailProviderFor(type);
+  if (!provider) return { ...result, error: `Unknown mailbox provider: ${type}` };
 
   const integration = await getMailboxIntegration(tenantId, type);
   if (!integration) return { ...result, error: 'Mailbox is not connected' };
 
-  const { token, config } = await currentAccessToken(integration);
+  const { token, config } = await currentAccessToken(integration, provider.refresh);
   if (!token) return { ...result, error: 'Mailbox needs to be reconnected (no usable token)' };
 
   const after = config.lastSyncAt
@@ -185,7 +190,7 @@ export async function syncMailbox(
 
   let messageIds: string[];
   try {
-    ({ messageIds } = await listGmailMessages(token, { after, maxResults: options.maxMessages ?? 25 }));
+    messageIds = await provider.list(token, { after, maxResults: options.maxMessages ?? 25 });
   } catch (err) {
     void logError({ error: err, context: 'email-sync/list', tenantId });
     return { ...result, error: err instanceof Error ? err.message : 'Could not list messages' };
@@ -193,7 +198,7 @@ export async function syncMailbox(
 
   for (const id of messageIds) {
     try {
-      const email = await getGmailMessage(token, id);
+      const email = await provider.get(token, id);
       const stored = await storeMessage(tenantId, integration.id, config.emailAddress, email);
       if (stored.threadStored) result.threads++;
       if (stored.messageStored) result.messages++;

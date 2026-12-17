@@ -25,3 +25,11 @@ export interface MailboxTokens {
   expiresAt?: Date;
   emailAddress?: string;
 }
+
+/** One mailbox provider behind the sync loop (#4762). */
+export interface MailProvider {
+  type: string;
+  refresh(refreshToken: string): Promise<MailboxTokens>;
+  list(accessToken: string, options: { after?: Date; maxResults?: number }): Promise<string[]>;
+  get(accessToken: string, messageId: string): Promise<SyncedEmail>;
+}
