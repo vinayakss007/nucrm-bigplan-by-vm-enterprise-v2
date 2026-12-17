@@ -180,6 +180,19 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('offer detail: a refused refresh keeps the offer and stops announcing a load failure (#2872)', () => {
+  it('reads the { data, line_items } envelope the quotes route actually sends', () => {
+    // GET /api/tenant/quotes/[id] answers { data: row, line_items }, not the
+    // { quote, line_items } this page used to assume. Casting the envelope to
+    // Quote left every field undefined: no title, no status, no actions.
+    registry.byUrl = { [OFFER]: ok({ data: quote, line_items: lineItems.line_items }) };
+    mount();
+    expect(screen.getByText('Dock scanner rollout')).toBeTruthy();
+    expect(screen.getByText('Handheld scanner (rugged)')).toBeTruthy();
+    expect(screen.getByText('$18,900.00', { selector: 'tfoot td' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /cancel offer/i })).toBeTruthy();
+    expect(alerts()).toBe('');
+  });
+
   it('says nothing about freshness when the read answers', () => {
     registry.byUrl = { [OFFER]: ok(lineItems) };
     mount();
