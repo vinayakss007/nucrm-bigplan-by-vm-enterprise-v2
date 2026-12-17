@@ -2713,7 +2713,7 @@ backup_schedules=0, invoices=12, sla_breaches=0, contact_scores=0, lead_warming_
   no request line: 0 `api/cron` mentions in 72 h of app logs, which is why the evidence here is cadence and side effects, not
   request logs), `vercel.json`, `scripts/cron-scheduler.ts`, `ecosystem.config.cjs:178-217` (both ends re-pinned 2026-10-29 from `:150-175`: the **#3271** `web` env block and header note grew above this app; again on 2026-11-02 to these, which is where **#3253**'s `merge_logs`/`watch` keys and the `load-env.mjs` preload leave the cron app),
   `app/api/cron/{backup,auto-backup,sla-check,lead-warming,process-lead-scoring,recurring-invoice-generator}/route.ts`,
-  `lib/lead-warming/{engine.ts:154,index.ts:29}`, `lib/ai/scoring.ts:127-147`, `lib/sla.ts`,
+  `lib/lead-warming/{engine.ts:154,index.ts:29}`, `lib/ai/score-write.ts:35-80` (re-pinned 2026-12-17 from `:127-147` of lib/ai/scoring.ts, where #4738 moved the contact-score write into the shared writer the policy boundary and the approval replay both call), `lib/sla.ts`,
   `lib/backups/backup-service.ts:120,234-248` (re-pinned 2026-11-17 from `:122` — later edits shifted the refusal string up two lines; guard:register-drift; re-pinned 2026-11-13 from `:121` for **#3516**), `lib/backups/script-backup-record.ts:61`, `tests/unit/contract-renewal.test.ts`,
   `tests/unit/follow-up-cron.test.ts`, `logs/cron-error-5.log`. Related: **#50**, **#54**, **#79**, **#71**, **PP-048** (the
   single-role boundary the dump refusal is a symptom of), **PP-050** (the sweeps that are scheduled).

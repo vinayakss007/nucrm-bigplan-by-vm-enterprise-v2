@@ -176,6 +176,7 @@
         "app/api/tenant/admin/picklists/route.ts",
         "app/api/tenant/admin/tags/route.ts",
         "app/api/tenant/admin/user-defaults/route.ts",
+        "app/api/tenant/ai/action-policy/route.ts",
         "app/api/tenant/ai/activity/route.ts",
         "app/api/tenant/ai/draft/route.ts",
         "app/api/tenant/ai/email-draft/route.ts",
@@ -551,6 +552,8 @@
       "reason": "AI helpers read tenant rows inside a caller-supplied transaction; the GUC is already set by the route that invoked them.",
       "filedAs": "#3405",
       "files": [
+        "lib/ai/action-executors.ts",
+        "lib/ai/action-policy.ts",
         "lib/ai/auto-followup.ts",
         "lib/ai/common.ts",
         "lib/ai/credits-claim.ts",
@@ -560,10 +563,12 @@
         "lib/ai/lead-scoring.ts",
         "lib/ai/limits.ts",
         "lib/ai/plan-gate.ts",
+        "lib/ai/score-write.ts",
         "lib/ai/scoring.ts",
         "lib/ai/secrets.ts",
         "lib/ai/sentiment.ts",
-        "lib/ai/summarize.ts"
+        "lib/ai/summarize.ts",
+        "lib/ai/write-guard.ts"
       ]
     },
     "lib/analytics": {

@@ -18,6 +18,11 @@ vi.mock('@/drizzle/db', () => ({
             limit: async () => [{ id: 'lead-1' }, { id: 'lead-2' }, { id: 'lead-3' }],
           }),
         }),
+        // #4738: the AI action policy read (tenants.settings) and the pending
+        // proposal dedupe share db.select(); a row carrying both `settings`
+        // (default policy) and `id` (an approval already waiting) keeps this
+        // batch test on its own subject instead of filing approvals.
+        where: () => ({ limit: async () => [{ settings: {}, id: 'pending-approval' }] }),
       }),
     }),
     query: {
@@ -35,6 +40,7 @@ vi.mock('@/drizzle/db', () => ({
 }));
 vi.mock('@/drizzle/schema/ai', () => ({ leadScoringRules: {} }));
 vi.mock('@/drizzle/schema/crm', () => ({ contacts: {}, contactScores: {} }));
+vi.mock('@/drizzle/schema/activity', () => ({ activities: {} }));
 vi.mock('drizzle-orm', () => ({
   eq: () => ({}),
   and: () => ({}),
