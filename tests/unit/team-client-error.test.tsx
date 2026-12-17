@@ -151,6 +151,12 @@ describe('TeamSettingsClient error vs empty (#2231)', () => {
     const select = screen.getByDisplayValue('Sales Rep');
     fireEvent.change(select, { target: { value: 'viewer' } });
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    // #4847: the PATCH schema declares `role_slug`; sending `roleSlug` made zod
+    // strip the key and the handler answer 400 on every role change.
+    const patch = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH');
+    const body = JSON.parse(String((patch?.[1] as RequestInit).body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ action: 'change_role', role_slug: 'viewer' });
+    expect(body).not.toHaveProperty('roleSlug');
     // The roster state must be untouched, and the user must be told — the old
     // code had no catch, so a network drop was a silent no-op. #3408 routes the
     // failure through fetchJsonOrThrow, whose network message is canonical;

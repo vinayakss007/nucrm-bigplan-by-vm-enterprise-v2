@@ -256,7 +256,9 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
   // to be a silent unhandled rejection) from a non-2xx response (server error).
   const changeRole = async (memberId: string, roleSlug: string) => {
     try {
-      await fetchJsonOrThrow('/api/tenant/members',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberId,action:'change_role',roleSlug}) });
+      // The PATCH schema declares `role_slug`; a `roleSlug` key is stripped by zod
+      // and the handler answers 400 on every role change (#4847).
+      await fetchJsonOrThrow('/api/tenant/members',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberId,action:'change_role',role_slug:roleSlug}) });
       toast.success('Role updated'); reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Network error — role was not updated');
