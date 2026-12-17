@@ -144,8 +144,13 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
 
-    let body;
-    try { body = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    // #4841: "Clear all" sends a bodyless DELETE. Read a clone first so an
+    // empty body means the clear-all branch while malformed JSON is still 400.
+    let body: { id?: string; expectedUpdatedAt?: string } = {};
+    const rawBody = await request.clone().text();
+    if (rawBody.trim()) {
+      try { body = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    }
 
     if (body.id) {
       const concurrencyWhere = concurrencyGuard(notifications, body.expectedUpdatedAt);
