@@ -24,6 +24,48 @@ export interface ScoringResult {
 }
 
 /**
+ * Deterministic profile score (#4787) used when the AI gateway cannot answer.
+ *
+ * AI is not load-bearing: a provider timeout must not fail the lead or the
+ * batch. This is the same idea as the rule fallback in
+ * `lib/ai/lead-scoring.ts`, applied to the contact fields this scorer has.
+ */
+export function deterministicContactScore(contact: {
+  email?: string | null;
+  phone?: string | null;
+  jobTitle?: string | null;
+  leadStatus?: string | null;
+  lifecycleStage?: string | null;
+  tags?: string[] | null;
+}): { score: number; reason: string; factors: Record<string, number> } {
+  const factors: Record<string, number> = {};
+  if (contact.email) factors['has_email'] = 10;
+  if (contact.phone) factors['has_phone'] = 8;
+  if (contact.jobTitle) factors['has_title'] = 6;
+  if (contact.tags?.length) factors['has_tags'] = Math.min(6, contact.tags.length * 2);
+
+  const status = (contact.leadStatus ?? '').toLowerCase();
+  const statusPoints = status === 'qualified' ? 30
+    : status === 'contacted' ? 20
+      : status === 'new' ? 10
+        : status === 'unqualified' ? -20
+          : 0;
+  if (statusPoints) factors[`status_${status}`] = statusPoints;
+
+  const lifecycle = (contact.lifecycleStage ?? '').toLowerCase();
+  const lifecyclePoints = lifecycle === 'customer' ? 40
+    : lifecycle === 'opportunity' ? 30
+      : lifecycle === 'sql' ? 25
+        : lifecycle === 'mql' ? 20
+          : lifecycle === 'subscriber' ? 5
+            : 0;
+  if (lifecyclePoints) factors[`lifecycle_${lifecycle}`] = lifecyclePoints;
+
+  const score = Math.max(0, Math.min(100, Object.values(factors).reduce((sum, points) => sum + points, 0)));
+  return { score, reason: 'AI unavailable — deterministic profile score', factors };
+}
+
+/**
  * Score a single lead using active tenant rules.
  */
 export async function scoreLead(tenantId: string, userId: string, contactId: string): Promise<ScoringResult> {
@@ -62,46 +104,46 @@ Format: {"score": number, "reason": "brief explanation", "factors": {"factor_nam
 
   const userPrompt = `Rules:\n${rulesText}\n\nLead Data:\n${leadText}`;
 
-  // 4. Call AI Gateway
-  const resp = await chat({
-    tenantId,
-    userId,
-    action: 'score_lead',
-    system: systemPrompt,
-    messages: [{ role: 'user', content: userPrompt }],
-    entityType: 'contact',
-    entityId: contactId,
-    metadata: { rules_count: rules.length },
-  });
+  // 4. Ask the gateway and parse its answer. #4787: a provider timeout must
+  // not fail the lead (or the batch) — the deterministic profile score is the
+  // fallback. A tenant with no provider configured keeps its configuration
+  // error, which bulkScoreLeads reports once.
+  let finalScore: number;
+  let reason = '';
+  let factors: Record<string, number> = {};
 
-  // 5. Parse response
-  
-  
-  let parsed: { score?: number | string; reason?: string; factors?: Record<string, number> };
   try {
-    const jsonMatch = resp.text.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      parsed = JSON.parse(jsonMatch[0]);
-    } else {
-      // Try to extract score from plain text
-      const scoreMatch = resp.text.match(/(\d{1,3})/);
-      parsed = {
-        score: scoreMatch ? Math.min(100, parseInt(scoreMatch[1] ?? '50')) : 50,
-        reason: resp.text.slice(0, 500),
-        factors: {},
-      };
-    }
-  } catch {
-    // Last resort: extract any number as score
-    const scoreMatch = resp.text.match(/(\d{1,3})/);
-    parsed = {
-      score: scoreMatch ? Math.min(100, parseInt(scoreMatch[1] ?? '50')) : 50,
-      reason: resp.text.slice(0, 500),
-      factors: {},
-    };
-  }
+    const resp = await chat({
+      tenantId,
+      userId,
+      action: 'score_lead',
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }],
+      entityType: 'contact',
+      entityId: contactId,
+      metadata: { rules_count: rules.length },
+    });
 
-  const finalScore = Math.max(0, Math.min(100, Number(parsed.score) || 0));
+    const jsonMatch = resp.text.match(/\{[\s\S]*\}/);
+    const parsed = jsonMatch
+      ? JSON.parse(jsonMatch[0]) as { score?: number | string; reason?: string; factors?: Record<string, number> }
+      : {
+          score: Math.min(100, parseInt(resp.text.match(/(\d{1,3})/)?.[1] ?? '50')),
+          reason: resp.text.slice(0, 500),
+          factors: {},
+        };
+
+    finalScore = Math.max(0, Math.min(100, Number(parsed.score) || 0));
+    reason = parsed.reason ?? '';
+    factors = parsed.factors ?? {};
+  } catch (err) {
+    if (isProviderConfigState(err)) throw err;
+    await logError({ error: err, context: `ai-scoring: deterministic fallback lead=${contactId}`, level: 'warning' });
+    const fallback = deterministicContactScore(lead);
+    finalScore = fallback.score;
+    reason = fallback.reason;
+    factors = fallback.factors;
+  }
 
   // 6. Persist to DB + sync to contacts atomically
   await db.transaction(async (tx) => {
@@ -129,14 +171,14 @@ Format: {"score": number, "reason": "brief explanation", "factors": {"factor_nam
         tenantId,
         contactId,
         overallScore: finalScore,
-        scoreFactors: parsed.factors || [],
+        scoreFactors: factors,
         lastCalculatedAt: new Date(),
       })
       .onConflictDoUpdate({
         target: [contactScores.contactId],
         set: {
           overallScore: finalScore,
-          scoreFactors: parsed.factors || [],
+          scoreFactors: factors,
           lastCalculatedAt: new Date(),
           updatedAt: new Date(),
         },
@@ -151,8 +193,8 @@ Format: {"score": number, "reason": "brief explanation", "factors": {"factor_nam
   return {
     contactId,
     score: finalScore,
-    reason: parsed.reason || '',
-    factors: parsed.factors || {},
+    reason,
+    factors,
   };
 }
 
