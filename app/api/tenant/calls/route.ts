@@ -144,6 +144,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       notes: callLogs.notes,
       phoneNumber: callLogs.phoneNumber,
       recordedUrl: callLogs.recordedUrl,
+      metadata: callLogs.metadata,
       assignedTo: callLogs.assignedTo,
       createdAt: callLogs.createdAt,
       firstName: contacts.firstName,

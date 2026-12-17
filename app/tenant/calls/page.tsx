@@ -9,17 +9,19 @@ import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Phone, PhoneIncoming, PhoneOutgoing, Plus, Clock, X, Pencil, Trash2, Search } from 'lucide-react';
+import { Phone, PhoneIncoming, PhoneOutgoing, Plus, Clock, Pencil, Trash2, Search, X } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { CallTranscriptPanel } from '@/components/tenant/call-transcript';
 
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
+type CallContact = { id: string; firstName?: string; first_name?: string; lastName?: string; last_name?: string };
 
 interface CallLog {
   id: string;
@@ -27,13 +29,14 @@ interface CallLog {
   duration: number;
   notes: string | null;
   phoneNumber: string | null;
+  recordedUrl?: string | null;
+  metadata?: unknown;
   createdAt: string;
   firstName: string | null;
   lastName: string | null;
   companyName: string | null;
 }
-
-type CallContact = { id: string; firstName?: string; first_name?: string; lastName?: string; last_name?: string };
+const INPUT = 'w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500';
 
 const CALLS_QUERY = ['tenant', 'calls'] as const;
 const CALL_CONTACTS_QUERY = ['tenant', 'contacts', 'for-calls'] as const;
@@ -301,14 +304,115 @@ export default function CallsPage() {
           </table>
         </div>
       </div>
-
       {showForm && <LogCallModal contacts={contacts} contactsFailed={contactsFailed} contactsStale={contactsStale} contactsReason={contactsReason} onRetryContacts={() => void refetchContacts()} onSaved={onCallLogged} onClose={() => setShowForm(false)} />}
-      {editingCall && <EditCallModal call={editingCall} onSaved={onCallUpdated} onClose={() => setEditingCall(null)} />}
+      {editingCall && <EditCallModal call={editingCall} onSaved={onCallUpdated} onClose={() => setEditingCall(null)} onRefresh={reloadCalls} />}
     </div>
   );
 }
 
-function EditCallModal({ call, onSaved, onClose }: { call: CallLog; onSaved: (c: CallLog) => void; onClose: () => void }) {
+export function LogCallModal({ contacts, contactsFailed, contactsStale, contactsReason, onRetryContacts, onSaved, onClose }: { contacts: CallContact[]; contactsFailed: boolean; contactsStale: boolean; contactsReason: string; onRetryContacts?: () => void; onSaved: (c: CallLog) => void; onClose: () => void }) {
+  const [form, setForm] = useState({
+    contact_id: '',
+    direction: 'outbound',
+    duration: 0,
+    notes: '',
+    phone_number: '',
+  });
+  const [saving, setSaving] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const restoreFocus = useFocusRestore(dialogRef);
+  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
+  useEscapeKey(close);
+  useFocusTrap(dialogRef);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.contact_id) { toast.error('Contact is required'); return; }
+    setSaving(true);
+    try {
+      const { data } = await fetchJsonOrThrow<{ data: CallLog }>('/api/tenant/calls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      toast.success('Call logged');
+      onSaved(data);
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to log call'); }
+    setSaving(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={close} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <h2 id={titleId} className="font-semibold">Log Call</h2>
+          <button onClick={close} aria-label="Close log call" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
+        </div>
+        <form onSubmit={save} className="p-5 space-y-4">
+          <div>
+            <label htmlFor="log-call-contact" className="block text-xs font-medium text-muted-foreground mb-1">Contact *</label>
+            <select id="log-call-contact" required value={form.contact_id} onChange={e => setForm(p => ({ ...p, contact_id: e.target.value }))} className={INPUT}>
+              <option value="">Select contact</option>
+              {contacts.map(c => <option key={c.id} value={c.id}>{c.firstName || c.first_name} {c.lastName || c.last_name}</option>)}
+            </select>
+            {/* #2872: three states. The old single branch asserted "there is no contact to
+                log this call against" whenever `contactsError` was set — including while a
+                kept contact list was still populating the picker below. */}
+            {contactsFailed && (
+              <InlineErrorState
+                className="mt-2"
+                message={`The contact list did not load (${contactsReason}), so there is no contact to log this call against.`}
+                onRetry={onRetryContacts}
+              />
+            )}
+            {contactsStale && (
+              <InlineErrorState
+                className="mt-2"
+                message={`Could not refresh the contact list (${contactsReason}), so the contacts in the picker below are the last read: one added since then cannot be picked, and one deleted since then is still offered and the log will be refused on save.`}
+                onRetry={onRetryContacts}
+              />
+            )}
+          </div>
+          <div>
+            <span id="log-call-direction-label" className="block text-xs font-medium text-muted-foreground mb-1">Direction</span>
+            <div className="flex gap-3" role="group" aria-labelledby="log-call-direction-label">
+              {['outbound', 'inbound'].map(d => (
+                <label key={d} className={cn('flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer text-sm capitalize transition-colors',
+                  form.direction === d ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/20' : 'border-border')}>
+                  <input type="radio" name="direction" value={d} checked={form.direction === d} onChange={() => setForm(p => ({ ...p, direction: d }))} className="hidden" />
+                  {d === 'inbound' ? <PhoneIncoming className="w-3.5 h-3.5" /> : <PhoneOutgoing className="w-3.5 h-3.5" />}
+                  {d}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label htmlFor="log-call-duration" className="block text-xs font-medium text-muted-foreground mb-1">Duration (seconds)</label>
+            <input id="log-call-duration" type="number" min="0" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value) || 0 }))} className={INPUT} />
+          </div>
+          <div>
+            <label htmlFor="log-call-phone" className="block text-xs font-medium text-muted-foreground mb-1">Phone Number</label>
+            <input id="log-call-phone" value={form.phone_number} onChange={e => setForm(p => ({ ...p, phone_number: e.target.value }))} className={INPUT} placeholder="+1 555-0123" />
+          </div>
+          <div>
+            <label htmlFor="log-call-notes" className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
+            <textarea id="log-call-notes" value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={INPUT} rows={3} placeholder="Call summary..." />
+          </div>
+          <div className="flex gap-3">
+            <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
+            <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">
+              {saving ? 'Saving...' : 'Log Call'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function EditCallModal({ call, onSaved, onClose, onRefresh }: { call: CallLog; onSaved: (c: CallLog) => void; onClose: () => void; onRefresh?: () => void }) {
   const [form, setForm] = useState({
     direction: call.direction,
     duration: call.duration || 0,
@@ -316,7 +420,6 @@ function EditCallModal({ call, onSaved, onClose }: { call: CallLog; onSaved: (c:
     phone_number: call.phoneNumber || '',
   });
   const [saving, setSaving] = useState(false);
-  const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const restoreFocus = useFocusRestore(dialogRef);
@@ -370,125 +473,23 @@ function EditCallModal({ call, onSaved, onClose }: { call: CallLog; onSaved: (c:
           </div>
           <div>
             <label htmlFor="edit-call-duration" className="block text-xs font-medium text-muted-foreground mb-1">Duration (seconds)</label>
-            <input id="edit-call-duration" type="number" min="0" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value) || 0 }))} className={inp} />
+            <input id="edit-call-duration" type="number" min="0" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value) || 0 }))} className={INPUT} />
           </div>
           <div>
             <label htmlFor="edit-call-phone" className="block text-xs font-medium text-muted-foreground mb-1">Phone Number</label>
-            <input id="edit-call-phone" value={form.phone_number} onChange={e => setForm(p => ({ ...p, phone_number: e.target.value }))} className={inp} placeholder="+1 555-0123" />
+            <input id="edit-call-phone" value={form.phone_number} onChange={e => setForm(p => ({ ...p, phone_number: e.target.value }))} className={INPUT} placeholder="+1 555-0123" />
           </div>
           <div>
             <label htmlFor="edit-call-notes" className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
-            <textarea id="edit-call-notes" value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={inp} rows={3} placeholder="Call summary..." />
+            <textarea id="edit-call-notes" value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={INPUT} rows={3} placeholder="Call summary..." />
+          </div>
+          <div className="rounded-xl border border-border p-3">
+            <CallTranscriptPanel callId={call.id} recordedUrl={call.recordedUrl} metadata={call.metadata} onCompleted={onRefresh} />
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
             <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">
               {saving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-function LogCallModal({ contacts, contactsFailed, contactsStale, contactsReason, onRetryContacts, onSaved, onClose }: { contacts: { id: string; firstName?: string; first_name?: string; lastName?: string; last_name?: string }[]; contactsFailed: boolean; contactsStale: boolean; contactsReason: string; onRetryContacts?: () => void; onSaved: (c: CallLog) => void; onClose: () => void }) {
-  const [form, setForm] = useState({
-    contact_id: '',
-    direction: 'outbound',
-    duration: 0,
-    notes: '',
-    phone_number: '',
-  });
-  const [saving, setSaving] = useState(false);
-  const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const restoreFocus = useFocusRestore(dialogRef);
-  const close = useCallback(() => { onClose(); restoreFocus(); }, [onClose, restoreFocus]);
-  useEscapeKey(close);
-  useFocusTrap(dialogRef);
-
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.contact_id) { toast.error('Contact is required'); return; }
-    setSaving(true);
-    try {
-      const { data } = await fetchJsonOrThrow<{ data: CallLog }>('/api/tenant/calls', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      toast.success('Call logged');
-      onSaved(data);
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to log call'); }
-    setSaving(false);
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={close} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
-        <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 id={titleId} className="font-semibold">Log Call</h2>
-          <button onClick={close} aria-label="Close log call" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
-        </div>
-        <form onSubmit={save} className="p-5 space-y-4">
-          <div>
-            <label htmlFor="log-call-contact" className="block text-xs font-medium text-muted-foreground mb-1">Contact *</label>
-            <select id="log-call-contact" required value={form.contact_id} onChange={e => setForm(p => ({ ...p, contact_id: e.target.value }))} className={inp}>
-              <option value="">Select contact</option>
-              {contacts.map(c => <option key={c.id} value={c.id}>{c.firstName || c.first_name} {c.lastName || c.last_name}</option>)}
-            </select>
-            {/* #2872: three states, keyed on `contactsData` in the caller. The old
-                single branch asserted "there is no contact to log this call against"
-                whenever `contactsError` was set — including while a kept contact list
-                was still populating the picker below, which is the sentence this
-                slice exists to stop telling. */}
-            {contactsFailed && (
-              <InlineErrorState
-                className="mt-2"
-                message={`The contact list did not load (${contactsReason}), so there is no contact to log this call against.`}
-                onRetry={onRetryContacts}
-              />
-            )}
-            {contactsStale && (
-              <InlineErrorState
-                className="mt-2"
-                message={`Could not refresh the contact list (${contactsReason}), so the contacts in the picker below are the last read: one added since then cannot be picked, and one deleted since then is still offered and the log will be refused on save.`}
-                onRetry={onRetryContacts}
-              />
-            )}
-          </div>
-          <div>
-            <span id="log-call-direction-label" className="block text-xs font-medium text-muted-foreground mb-1">Direction</span>
-            <div className="flex gap-3" role="group" aria-labelledby="log-call-direction-label">
-              {['outbound', 'inbound'].map(d => (
-                <label key={d} className={cn('flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer text-sm capitalize transition-colors',
-                  form.direction === d ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/20' : 'border-border')}>
-                  <input type="radio" name="direction" value={d} checked={form.direction === d} onChange={() => setForm(p => ({ ...p, direction: d }))} className="hidden" />
-                  {d === 'inbound' ? <PhoneIncoming className="w-3.5 h-3.5" /> : <PhoneOutgoing className="w-3.5 h-3.5" />}
-                  {d}
-                </label>
-              ))}
-            </div>
-          </div>
-          <div>
-            <label htmlFor="log-call-duration" className="block text-xs font-medium text-muted-foreground mb-1">Duration (seconds)</label>
-            <input id="log-call-duration" type="number" min="0" value={form.duration} onChange={e => setForm(p => ({ ...p, duration: parseInt(e.target.value) || 0 }))} className={inp} />
-          </div>
-          <div>
-            <label htmlFor="log-call-phone" className="block text-xs font-medium text-muted-foreground mb-1">Phone Number</label>
-            <input id="log-call-phone" value={form.phone_number} onChange={e => setForm(p => ({ ...p, phone_number: e.target.value }))} className={inp} placeholder="+1 555-0123" />
-          </div>
-          <div>
-            <label htmlFor="log-call-notes" className="block text-xs font-medium text-muted-foreground mb-1">Notes</label>
-            <textarea id="log-call-notes" value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} className={inp} rows={3} placeholder="Call summary..." />
-          </div>
-          <div className="flex gap-3">
-            <button type="button" onClick={close} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
-            <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">
-              {saving ? 'Saving...' : 'Log Call'}
             </button>
           </div>
         </form>
