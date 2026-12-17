@@ -172,6 +172,7 @@ interface TeamSettingsClientProps {
 
 export default function TeamSettingsClient({ members: initialMembers, invitations: initialInvitations, roles, _tenantId, currentUserId }: TeamSettingsClientProps) {
   const [members, setMembers]         = useState(initialMembers ?? []);
+  const [roleSavingId, setRoleSavingId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState(initialInvitations ?? []);
   const [showInvite, setShowInvite]   = useState(false);
   const [mode, setMode]               = useState<'invite' | 'direct'>('invite');
@@ -255,11 +256,20 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
   // #2231: mutations must distinguish transport failure (network drop — used
   // to be a silent unhandled rejection) from a non-2xx response (server error).
   const changeRole = async (memberId: string, roleSlug: string) => {
+    if (roleSavingId) return;
+    const previous = members.find(m => m.id === memberId)?.role_slug;
+    setRoleSavingId(memberId);
+    // Optimistic so the select cannot sit on a value the server refused;
+    // rollback below puts the old role back on failure.
+    setMembers(ms => ms.map(m => m.id === memberId ? { ...m, role_slug: roleSlug } : m));
     try {
       await fetchJsonOrThrow('/api/tenant/members',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberId,action:'change_role',roleSlug}) });
       toast.success('Role updated'); reload();
     } catch (err) {
+      if (previous) setMembers(ms => ms.map(m => m.id === memberId ? { ...m, role_slug: previous } : m));
       toast.error(err instanceof Error ? err.message : 'Network error — role was not updated');
+    } finally {
+      setRoleSavingId(null);
     }
   };
 
@@ -437,7 +447,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
                 </div>
                 {/* Role selector */}
                 {!isMe && (
-                  <select value={m.role_slug} onChange={e=>changeRole(m.id, e.target.value)}
+                  <select value={m.role_slug} onChange={e=>changeRole(m.id, e.target.value)} disabled={roleSavingId === m.id}
                     className={cn('text-xs px-2 py-1.5 rounded-lg border border-border bg-transparent focus:outline-none focus:ring-1 focus:ring-violet-500', ROLE_COLORS[m.role_slug]||ROLE_COLORS["viewer"])}>
                     {roles.map((r: TeamRole) =>(
                       <option key={r.id} value={r.slug} className="bg-card text-foreground">{r.name}</option>
