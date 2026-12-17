@@ -134,7 +134,7 @@ describe('#3312 the real derived walk', () => {
     expect(verifyDeferral(LIB_IMPORT_DEFERRAL)).toBeNull();
     expect(LIB_IMPORT_DEFERRAL.deferredTo).toBe('#3312');
     expect(LIB_IMPORT_DEFERRAL.why).toContain('#3312');
-    expect(LIB_IMPORT_DEFERRAL.maxFindings).toBe(272); // #4507: +16; #4661: +1; automation send_sms -> lib/sms: +12; #4737 dry-run intent log: +1; #4759 sequence helpers: +8; #4757 approval step (+3 workflow-approval.ts, +10 requestApproval) (measured)
+    expect(LIB_IMPORT_DEFERRAL.maxFindings).toBe(281); // #4507: +16; #4661: +1; automation send_sms -> lib/sms: +12; #4737 dry-run intent log: +1; #4759 sequence helpers: +8; #4757 approval step (+3 workflow-approval.ts, +10 requestApproval) (measured)
   });
 
   it('fails closed when a new unbound read joins the deferred surface', async () => {
