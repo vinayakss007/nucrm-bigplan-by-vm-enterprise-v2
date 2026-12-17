@@ -17,12 +17,13 @@ import { sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('SUPER_ADMIN_REQUIRED', 'Super admin required'), { status: 403 });
 
     const today = new Date().toISOString().slice(0, 10);
 

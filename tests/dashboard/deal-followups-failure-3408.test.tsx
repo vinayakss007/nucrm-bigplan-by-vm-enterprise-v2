@@ -13,6 +13,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const refresh = vi.fn();
 
@@ -102,5 +104,19 @@ describe('#3408: the deal stage picker names a failed pipelines read', () => {
     mount();
     await waitFor(() => expect(screen.getByText('Negotiation')).toBeTruthy());
     expect(screen.queryByText(/Pipeline stages could not be loaded/)).toBeNull();
+  });
+
+  it('posts a stage the API can resolve and never sends an empty close date', () => {
+    // The select submitted a stage UUID under `stage`, which the API resolves as
+    // a stage NAME (400), and an untouched date input posted '' where the schema
+    // wants a date or null (400 on every save). Opening the Radix dropdown in
+    // jsdom is not worth the fragility, so the contract is pinned at the source
+    // that sends it.
+    const src = readFileSync(join(process.cwd(), 'components/tenant/deal-detail-client.tsx'), 'utf8');
+    expect(src).toMatch(/<option key=\{s\.id\} value=\{s\.label\}>/);
+    expect(src).toMatch(/value=\{editForm\.close_date \?\? ''\}/);
+    expect(src).toMatch(/close_date: e\.target\.value \|\| null/);
+    expect(src, 'the current-stage badge compared a stage NAME to stage ids')
+      .toMatch(/s\.label\.toLowerCase\(\) === \(deal\.stage \?\? ''\)\.toLowerCase\(\)/);
   });
 });

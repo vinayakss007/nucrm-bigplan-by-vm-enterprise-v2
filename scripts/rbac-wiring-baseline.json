@@ -3,7 +3,6 @@
   "exports": {
     "lib/rbac/approval-producer.ts:stageDealChange": "Composed inside lib/rbac/approval-producer.ts by the route-facing stageDealPatchResponse; tests call it directly to pin staging semantics.",
     "lib/rbac/approval-workflows.ts:checkNeedsApproval": "Composed inside lib/rbac/approval-producer.ts by the A3 producer; the route calls stageDealChange, so no caller outside lib/rbac is needed.",
-    "lib/rbac/approval-workflows.ts:requestApproval": "Composed inside lib/rbac/approval-producer.ts by the A3 producer together with checkNeedsApproval.",
     "lib/rbac/enforce.ts:__clearRoleIdCache": "Test-only cache reset called from tests/unit/rbac-field-enforcement-2597.test.ts; intentionally has no production caller.",
     "lib/rbac/enforce.ts:__clearFieldRestrictionsCache": "Test-only cache reset called from tests/unit/rbac-field-enforcement-2597.test.ts; intentionally has no production caller.",
     "lib/rbac/enforce.ts:getFieldRestrictions": "Internal helper composed only inside lib/rbac/enforce.ts by enforceFieldRead/Write; needs no caller outside the module.",

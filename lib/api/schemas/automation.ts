@@ -69,7 +69,10 @@ export const createWorkflowSchema = z.object({
   trigger_config: z.record(z.string(), z.unknown()).optional().default({}),
   nodes: z.array(z.record(z.string(), z.unknown())).optional().default([]),
   edges: z.array(z.record(z.string(), z.unknown())).optional().default([]),
-  is_active: z.boolean().optional().default(true),
+  // No default: an omitted `is_active` must not activate a new workflow. The
+  // POST route persists it only when the caller supplied it, together with
+  // `status` (#4825).
+  is_active: z.boolean().optional(),
 });
 
 export const updateWorkflowSchema = createWorkflowSchema.partial();

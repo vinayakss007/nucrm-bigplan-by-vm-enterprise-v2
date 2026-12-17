@@ -25,6 +25,12 @@ import {
 import { captureError } from '@/lib/capture-error';
 import { nodeData, nodeKind } from './workflow-node-shape';
 import { updateExecution } from './workflow-execution-status';
+import {
+  executeApprovalNode,
+  failRejectedApproval,
+  readApprovalDecision,
+  type ApprovalDecision,
+} from './workflow-approval';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 
 interface WorkflowNode {
@@ -71,7 +77,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
   }
 
   // Enrich context data
-  const ctx: Record<string, unknown> = { ...inputData, contact_id: contactId, deal_id: dealId, tenant_id: tenantId, user_id: userId };
+  const ctx: Record<string, unknown> = { ...inputData, contact_id: contactId, deal_id: dealId, tenant_id: tenantId, user_id: userId, workflow_id: workflowId };
 
   // Load contact data if available.
   // SECURITY: scope by tenantId. contactId originates from the caller-supplied
@@ -290,6 +296,13 @@ async function executeNode(
       break;
     }
 
+    case 'approval': {
+      await executeApprovalNode({
+        dbOrTx, data, executionId, tenantId, userId, ctx, nodeId, visited, actionFailures, dryRun,
+      });
+      break;
+    }
+
     default: {
       // Action nodes: action_send_email, action_create_task, etc.
       if (kind.startsWith('action_')) {
@@ -314,12 +327,17 @@ async function executeNode(
 export type WaitResumeOutcome = 'resumed' | 'resuspended' | 'skipped' | 'failed';
 
 /**
- * Continue a run suspended on a #4755 wait, if it is due.
+ * Continue a run suspended on a #4755 wait or a #4757 approval, if it is due.
  *
  * The execution row is locked with FOR UPDATE SKIP LOCKED for the whole resume
  * transaction: overlapping cron ticks cannot resume the same wait twice, and a
  * crash rolls everything back, leaving the wait pending for the next tick. The
  * actions themselves are at-least-once, like every run in this executor.
+ *
+ * A time wait is due at its `resumeAt`; an approval wait is due when its
+ * request is decided (approved continues, rejected fails the run with the
+ * reason). Both are found by the same sweep, so a decision whose immediate
+ * resume crashed is retried on the next tick instead of stranding the run.
  *
  * The saved context is JSON from the execution metadata, so Drizzle `Date`
  * values round-trip as ISO strings when the run resumes.
@@ -341,7 +359,18 @@ export async function resumeWaitingWorkflow(
     if (!row) return 'skipped';
 
     const state = readWaitState(row.metadata);
-    if (!state || new Date(state.resumeAt).getTime() > now.getTime()) return 'skipped';
+    if (!state) return 'skipped';
+
+    // #4757: an approval wait is due only once the request has been decided.
+    // Reading the decision inside the locked transaction means the run can
+    // neither continue on a pending request nor miss an approved one.
+    let approval: ApprovalDecision | undefined;
+    if (state.approvalRequestId) {
+      approval = await readApprovalDecision(tx, state.approvalRequestId, row.tenantId);
+      if (approval?.status === 'pending') return 'skipped';
+    } else if (!state.resumeAt || new Date(state.resumeAt).getTime() > now.getTime()) {
+      return 'skipped';
+    }
 
     // Consume the wait inside the transaction: a rollback restores it, a
     // re-suspension below writes a fresh one. Terminal paths cannot leave the
@@ -349,6 +378,13 @@ export async function resumeWaitingWorkflow(
     await tx.update(workflowExecutions)
       .set({ metadata: {} })
       .where(eq(workflowExecutions.id, row.id));
+
+    // #4757: a rejected approval stops the run and says why, both in the run
+    // log and on the execution row the runs page renders.
+    if (state.approvalRequestId && approval?.status !== 'approved') {
+      await failRejectedApproval(tx, row.id, row.tenantId, state.approvalRequestId, approval, state.ctx);
+      return 'failed';
+    }
 
     const [workflow] = await tx
       .select()

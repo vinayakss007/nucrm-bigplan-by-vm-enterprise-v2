@@ -12,7 +12,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import Link from 'next/link';
 import {
   ShieldCheck, Check, X, AlertCircle, RefreshCw, Filter, ExternalLink,
-  Loader2, FileText, Users, Building2, TrendingUp, CheckSquare, LifeBuoy,
+  Loader2, FileText, Users, Building2, TrendingUp, CheckSquare, LifeBuoy, GitBranch,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -31,6 +31,8 @@ type Row = {
   requested_by_name: string | null;
   requested_by_email: string | null;
   decided_by_name: string | null;
+  /** #4757: the workflow behind a workflow_execution request. */
+  workflow_name?: string | null;
 };
 
 type Resp = {
@@ -53,6 +55,7 @@ const ENTITY_ICONS: Record<string, typeof FileText> = {
   ticket:   LifeBuoy,
   quote:    FileText,
   offer:    FileText,
+  workflow_execution: GitBranch,
 };
 
 const ENTITY_HREFS: Record<string, (id: string) => string> = {
@@ -63,6 +66,7 @@ const ENTITY_HREFS: Record<string, (id: string) => string> = {
   ticket:  id => `/tenant/tickets/${id}`,
   quote:   id => `/tenant/offers/${id}`,
   offer:   id => `/tenant/offers/${id}`,
+  workflow_execution: () => '/tenant/automation/runs',
 };
 
 function fmtRelative(iso: string | null, now: number | null): string {
@@ -283,6 +287,11 @@ export default function ApprovalsPage() {
                   {' · '}
                   <span className="text-muted-foreground">{fmtRelative(row.requested_at, now)}</span>
                 </p>
+                {row.workflow_name && (
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Workflow: <span className="font-medium">{row.workflow_name}</span>
+                  </p>
+                )}
                 {row.status !== 'pending' && (
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {row.status === 'approved' ? 'Approved' : 'Rejected'} by{' '}

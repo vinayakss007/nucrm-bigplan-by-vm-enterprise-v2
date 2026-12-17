@@ -162,6 +162,29 @@ describe('a status change claims the vetted from-status (#3184)', () => {
 });
 
 describe('draft is a vetted key (#3184, the undefined-lookup half)', () => {
+  it('pending → confirmed is admitted (the "Move to confirmed" the detail page offers)', async () => {
+    state.orderRows = [orderRow({ status: 'pending' })];
+    state.updateReturns = [[{ id: ORDER }]];
+    const res = await put({ status: 'confirmed' });
+    expect(res.status, await res.text()).toBe(200);
+    expect(claimedStatus(state.updates[0])).toContain('pending');
+  });
+
+  it('confirmed → processing is admitted and claims confirmed', async () => {
+    state.orderRows = [orderRow({ status: 'confirmed' })];
+    state.updateReturns = [[{ id: ORDER }]];
+    const res = await put({ status: 'processing' });
+    expect(res.status, await res.text()).toBe(200);
+    expect(claimedStatus(state.updates[0])).toContain('confirmed');
+  });
+
+  it('draft → confirmed is admitted (same pre-processing state as pending)', async () => {
+    state.orderRows = [orderRow({ status: 'draft' })];
+    state.updateReturns = [[{ id: ORDER }]];
+    const res = await put({ status: 'confirmed' });
+    expect(res.status, await res.text()).toBe(200);
+  });
+
   it('draft → delivered is refused, not waved through by an undefined lookup', async () => {
     state.orderRows = [orderRow({ status: 'draft' })];
     const res = await put({ status: 'delivered' });

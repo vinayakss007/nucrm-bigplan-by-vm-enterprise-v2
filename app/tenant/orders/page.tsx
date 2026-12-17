@@ -54,6 +54,9 @@ function OrdersPageInner() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const initialContactId = searchParams.get('contactId') || '';
+  // Quote detail's "Convert to Order" links here with the quote id; this page
+  // used to ignore the parameter, so the button landed on an empty order list.
+  const fromQuoteId = searchParams.get('fromQuote') || '';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [contactFilter, setContactFilter] = useState(initialContactId);
@@ -70,6 +73,37 @@ function OrdersPageInner() {
     notes: '',
     items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
   });
+
+  // Prefill the create modal from the quote the "Convert to Order" button names.
+  // The read is the same `{ data, line_items }` the quote detail page consumes.
+  useEffect(() => {
+    if (!fromQuoteId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetchJsonOrThrow<{
+          data: { title: string; contactId: string | null };
+          line_items?: Array<{ description: string | null; quantity: string; unitPrice: string }>;
+        }>(`/api/tenant/quotes/${fromQuoteId}`);
+        if (cancelled) return;
+        setForm(f => ({
+          ...f,
+          title: res.data.title,
+          contactId: res.data.contactId || f.contactId,
+          items: (res.line_items ?? []).map(li => ({
+            rowId: crypto.randomUUID(),
+            description: li.description ?? '',
+            quantity: li.quantity,
+            unitPrice: li.unitPrice,
+          })),
+        }));
+        setShowModal(true);
+      } catch {
+        if (!cancelled) toast.error('Could not load the quote for this order');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [fromQuoteId]);
 
   // #1328: reads via TanStack Query (were raw fetch + useEffect).
   const { data: ordersData, isLoading: loading, error: ordersError, refetch: refetchOrders } = useApiQuery<{ orders?: Order[] }>(
@@ -215,6 +249,7 @@ function OrdersPageInner() {
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
             className="px-3 py-2 border border-border rounded-lg bg-card text-xs sm:text-sm">
             <option value="">All Status</option>
+            <option value="pending">Pending</option>
             <option value="draft">Draft</option>
             <option value="confirmed">Confirmed</option>
             <option value="processing">Processing</option>

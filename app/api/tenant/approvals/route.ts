@@ -25,7 +25,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { approvalRequests, users } from '@/drizzle/schema/core';
-import { eq, and, desc, sql, count } from 'drizzle-orm';
+import { workflowExecutions, workflows } from '@/drizzle/schema';
+import { eq, and, desc, sql, count, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -106,9 +107,28 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       if (row.status in summary) summary[row.status] = Number(row.n);
     }
 
+    // #4757: a workflow approval names the run as its entity. Resolve the
+    // workflow behind those runs so the inbox shows context, not a bare uuid.
+    const executionIds = rowsRaw
+      .filter(r => r.entity_type === 'workflow_execution')
+      .map(r => r.entity_id);
+    const workflowNames = new Map<string, string>();
+    if (executionIds.length > 0) {
+      const executions = await db
+        .select({ id: workflowExecutions.id, name: workflows.name })
+        .from(workflowExecutions)
+        .innerJoin(workflows, eq(workflowExecutions.workflowId, workflows.id))
+        .where(and(
+          eq(workflowExecutions.tenantId, ctx.tenantId),
+          inArray(workflowExecutions.id, executionIds),
+        ));
+      for (const execution of executions) workflowNames.set(execution.id, execution.name);
+    }
+
     const rows = rowsRaw.map(r => ({
       ...r,
       decided_by_name: r.status === 'approved' ? r.approver_name : r.status === 'rejected' ? r.rejecter_name : null,
+      workflow_name: workflowNames.get(r.entity_id) ?? null,
     }));
 
     return NextResponse.json({

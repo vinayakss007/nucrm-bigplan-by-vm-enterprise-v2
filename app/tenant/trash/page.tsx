@@ -8,9 +8,10 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Trash2, RotateCcw, AlertTriangle, X, Clock } from 'lucide-react';
+import { Trash2, RotateCcw, AlertTriangle, X, Clock, Check } from 'lucide-react';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { BulkActionBar } from '@/components/ui/bulk-action-bar';
 import toast from 'react-hot-toast';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
@@ -31,9 +32,24 @@ interface TrashItem {
   days_remaining: number;
 }
 
+/** One row of the bulk PATCH response (#465). */
+interface BulkRestoreResult {
+  index: number;
+  id: string;
+  resource_type: string;
+  status: 'restored' | 'denied' | 'not-found' | 'failed';
+  error?: string;
+}
+
+/** Items per PATCH; the server caps one request at 500. */
+const BULK_RESTORE_CHUNK = 100;
+
+const selectionKey = (item: Pick<TrashItem, 'id' | 'resource_type'>) => `${item.resource_type}:${item.id}`;
+
 export default function TrashPage() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState('all');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   // #1328: trash items via TanStack Query (was raw fetch + useEffect). filter is
   // part of the key so switching tabs refetches and caches per view.
@@ -92,6 +108,70 @@ export default function TrashPage() {
 
   const filtered = filter === 'all' ? items : items.filter(i => i.resource_type === filter);
 
+  // #465: the trash was the one list page whose only action was per row.
+  const selectedItems = filtered.filter(i => selected.has(selectionKey(i)));
+  const allOnPageSelected = filtered.length > 0 && filtered.every(i => selected.has(selectionKey(i)));
+  const toggleOne = (item: TrashItem) => setSelected(prev => {
+    const next = new Set(prev);
+    const key = selectionKey(item);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
+  const toggleAllOnPage = () => setSelected(prev => {
+    const next = new Set(prev);
+    if (allOnPageSelected) filtered.forEach(i => next.delete(selectionKey(i)));
+    else filtered.forEach(i => next.add(selectionKey(i)));
+    return next;
+  });
+
+  const bulkRestoreMutation = useMutation({
+    mutationFn: async (chosen: TrashItem[]) => {
+      const results: BulkRestoreResult[] = [];
+      // One PATCH per chunk, sequential: each item restores in its own server
+      // transaction, and the server caps a request at MAX_BULK_RESTORE.
+      for (let start = 0; start < chosen.length; start += BULK_RESTORE_CHUNK) {
+        const chunk = chosen.slice(start, start + BULK_RESTORE_CHUNK);
+        const res = await fetchJsonOrThrow<{ results?: BulkRestoreResult[] }>('/api/tenant/trash', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: chunk.map(i => ({ id: i.id, resource_type: i.resource_type })) }),
+        });
+        results.push(...(res.results ?? []));
+      }
+      return results;
+    },
+    onSuccess: (results) => {
+      const restored = results.filter(r => r.status === 'restored').length;
+      const denied = results.filter(r => r.status === 'denied').length;
+      const notFound = results.filter(r => r.status === 'not-found').length;
+      const failedCount = results.filter(r => r.status === 'failed').length;
+      const unresolved = results.length - restored;
+      if (unresolved === 0) {
+        toast.success(`${restored} item${restored === 1 ? '' : 's'} restored`);
+      } else {
+        const parts = [`${restored} restored`, `${unresolved} not restored`];
+        if (denied) parts.push(`${denied} denied`);
+        if (notFound) parts.push(`${notFound} not found`);
+        if (failedCount) parts.push(`${failedCount} failed`);
+        toast.error(parts.join(' · '));
+      }
+      // Keep only what did not restore, so a retry is one click.
+      const unresolvedKeys = new Set(results.filter(r => r.status !== 'restored').map(r => `${r.resource_type}:${r.id}`));
+      setSelected(prev => new Set([...prev].filter(k => unresolvedKeys.has(k))));
+      load();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const bulkRestoring = bulkRestoreMutation.isPending;
+  const bulkRestore = async () => {
+    if (!selectedItems.length) return;
+    await confirmThen(
+      `Restore ${selectedItems.length} selected item${selectedItems.length === 1 ? '' : 's'}?`,
+      async () => { bulkRestoreMutation.mutate(selectedItems); },
+      'danger_only',
+      'Restore',
+    );
+  };
+
   return (
     <div className="max-w-[1600px] mx-auto space-y-5 animate-fade-in">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -121,7 +201,7 @@ export default function TrashPage() {
       {/* Type filter tabs */}
       <div className="flex rounded-xl border border-border bg-muted/20 p-1 w-fit max-w-full overflow-x-auto gap-0.5">
         {['all', 'contact', 'deal', 'task', 'company'].map(t => (
-          <button key={t} onClick={() => setFilter(t)}
+          <button key={t} onClick={() => { setFilter(t); setSelected(new Set()); }}
             className={cn('px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors shrink-0 whitespace-nowrap',
               filter === t ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}>
             {t === 'all'
@@ -158,12 +238,43 @@ export default function TrashPage() {
         )
       ) : (
         <div className="admin-card overflow-hidden divide-y divide-border">
+          {/* #465: select-all for the rows on this page (the filtered view). */}
+          <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-muted/20">
+            <button
+              onClick={toggleAllOnPage}
+              aria-label={allOnPageSelected ? 'Deselect all items on this page' : 'Select all items on this page'}
+              aria-pressed={allOnPageSelected}
+              className={cn(
+                'w-5 h-5 rounded border-2 flex items-center justify-center transition-all shrink-0',
+                allOnPageSelected ? 'bg-violet-600 border-violet-600' : 'border-muted-foreground/30 hover:border-violet-400',
+              )}
+            >
+              {allOnPageSelected && <Check className="w-3 h-3 text-white" />}
+            </button>
+            <span className="text-xs text-muted-foreground font-medium">
+              {selectedItems.length > 0
+                ? `${selectedItems.length} of ${filtered.length} selected`
+                : `${filtered.length} item${filtered.length === 1 ? '' : 's'} on this page`}
+            </span>
+          </div>
           {filtered.map(item => {
             const cfg = TYPE_CONFIG[item.resource_type] ?? { label: 'Contact', color: 'text-violet-600 bg-violet-100 dark:bg-violet-900/20 dark:text-violet-400' };
             const urgent = item.days_remaining <= 3;
+            const isSelected = selected.has(selectionKey(item));
             return (
-              <div key={item.id} className={cn('flex items-center gap-4 p-4 hover:bg-accent/20 transition-colors', urgent && 'bg-red-50/50 dark:bg-red-950/10')}>
-                <span className={cn('text-[11px] font-bold px-2 py-1 rounded-full shrink-0', cfg.color)}>
+              <div key={selectionKey(item)} className={cn('flex items-center gap-4 p-4 hover:bg-accent/20 transition-colors', urgent && 'bg-red-50/50 dark:bg-red-950/10', isSelected && 'bg-violet-50 dark:bg-violet-950/10')}>
+                <button
+                  onClick={() => toggleOne(item)}
+                  aria-label={`Select ${item.name}`}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'w-5 h-5 rounded border-2 flex items-center justify-center transition-all shrink-0',
+                    isSelected ? 'bg-violet-600 border-violet-600' : 'border-muted-foreground/30 hover:border-violet-400',
+                  )}
+                >
+                  {isSelected && <Check className="w-3 h-3 text-white" />}
+                </button>
+                <span className={cn('text-[10px] font-bold px-2 py-1 rounded-full shrink-0', cfg.color)}>
                   {cfg.label}
                 </span>
                 <div className="flex-1 min-w-0">
@@ -199,6 +310,19 @@ export default function TrashPage() {
           })}
         </div>
       )}
+
+      <BulkActionBar
+        selectedCount={selectedItems.length}
+        onClear={() => setSelected(new Set())}
+        actions={[
+          {
+            label: `Restore ${selectedItems.length}`,
+            icon: RotateCcw,
+            onClick: () => void bulkRestore(),
+            disabled: bulkRestoring,
+          },
+        ]}
+      />
     </div>
   );
 }
