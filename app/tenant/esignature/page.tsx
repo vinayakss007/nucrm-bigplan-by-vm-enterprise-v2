@@ -75,11 +75,11 @@ export default function EsignaturePage() {
   // part of the key so each view refetches and caches independently.
   const params = new URLSearchParams();
   if (filter !== 'all') params.set('status', filter);
-  const { data, isLoading: loading, error, refetch } = useApiQuery<{ data?: SigningRequest[] }>(
+  const { data: listData, isLoading: loading, error, refetch } = useApiQuery<{ data?: SigningRequest[] }>(
     ['tenant', 'esignature', { filter }],
     `/api/tenant/esignature?${params}`,
   );
-  const requests: SigningRequest[] = data?.data ?? [];
+  const requests: SigningRequest[] = listData?.data ?? [];
   // #2872: creating a signing request invalidates the ['tenant', 'esignature'] prefix,
   // which matches this view's filter-carrying key — so the ordinary state right after
   // the write is kept rows plus a refused revalidation, and the only channel for it was
@@ -87,8 +87,8 @@ export default function EsignaturePage() {
   // The status column is the damage: envelopes the other side has since signed, viewed
   // or declined kept showing their old status. The filter lives in the query key, so a
   // view that never answered is `failed`, never a "last read" of some other tab.
-  const failed = Boolean(error) && !data;
-  const stale = Boolean(error) && Boolean(data);
+  const failed = Boolean(error) && !listData;
+  const stale = Boolean(error) && Boolean(listData);
   const reason = error?.message || 'no response from the server';
 
   const createRequest = useMutation({
