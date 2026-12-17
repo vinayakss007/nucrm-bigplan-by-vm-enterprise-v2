@@ -18,6 +18,7 @@ import { requireAuth, requirePerm, can } from '@/lib/auth/middleware';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { logError } from '@/lib/errors-server';
+import { apiFail, apiOk } from '@/lib/api/api-envelope';
 import { getCallTranscription, transcribeCall, type PipelineErrorCode } from '@/lib/calls/transcription-pipeline';
 
 const STATUS_BY_CODE: Record<PipelineErrorCode, number> = {
@@ -46,12 +47,15 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
 
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error.message, code: result.error.code, retryable: result.error.retryable },
+        apiFail(result.error.code, result.error.message, {
+          retryable: result.error.retryable,
+          ...(result.error.providerCode ? { provider_code: result.error.providerCode } : {}),
+        }),
         { status: STATUS_BY_CODE[result.error.code] },
       );
     }
 
-    return NextResponse.json({ data: result });
+    return NextResponse.json(apiOk(result));
   } catch (err: unknown) {
     void logError({ error: err, context: 'tenant/calls/[id]/transcribe POST' });
     return apiError(err);
@@ -73,8 +77,8 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       canViewAll: can(ctx, 'contacts.view_all'),
     });
 
-    if (!stored) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: stored });
+    if (!stored) return NextResponse.json(apiFail('not_found', 'Call log not found'), { status: 404 });
+    return NextResponse.json(apiOk(stored));
   } catch (err: unknown) {
     void logError({ error: err, context: 'tenant/calls/[id]/transcribe GET' });
     return apiError(err);

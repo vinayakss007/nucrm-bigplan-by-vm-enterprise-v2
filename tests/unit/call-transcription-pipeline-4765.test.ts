@@ -322,9 +322,9 @@ describe('a transcription failure is reported, logged and retryable (#4765)', ()
 
     const res = await post();
     expect(res.status).toBe(502);
-    const body = await res.json() as { code: string; retryable: boolean };
-    expect(body.code).toBe('transcription_failed');
-    expect(body.retryable).toBe(true);
+    const body = await res.json() as { error: { code: string; details: { retryable: boolean } } };
+    expect(body.error.code).toBe('transcription_failed');
+    expect(body.error.details.retryable).toBe(true);
     expect(call).not.toBeNull();
     expect(logError).toHaveBeenCalled();
 

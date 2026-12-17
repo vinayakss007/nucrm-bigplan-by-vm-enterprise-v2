@@ -89,7 +89,7 @@ export function readCallIntelligence(metadata: unknown): CallIntelligenceMetadat
   return record as unknown as CallIntelligenceMetadata;
 }
 
-function ownerScope(input: Pick<TranscribeCallInput, 'userId' | 'canViewAll'>) {
+function callOwnerFilter(input: Pick<TranscribeCallInput, 'userId' | 'canViewAll'>) {
   return input.canViewAll ? undefined : eq(callLogs.userId, input.userId);
 }
 
@@ -109,7 +109,7 @@ async function mergeCallMetadata(
       eq(callLogs.id, input.callId),
       eq(callLogs.tenantId, input.tenantId),
       isNull(callLogs.deletedAt),
-      ownerScope(input),
+      callOwnerFilter(input),
     ));
 }
 
@@ -279,7 +279,7 @@ export async function transcribeCall(input: TranscribeCallInput): Promise<Transc
       eq(callLogs.id, input.callId),
       eq(callLogs.tenantId, input.tenantId),
       isNull(callLogs.deletedAt),
-      ownerScope(input),
+      callOwnerFilter(input),
     ))
     .limit(1);
 
@@ -422,7 +422,7 @@ export async function getCallTranscription(input: {
       eq(callLogs.id, input.callId),
       eq(callLogs.tenantId, input.tenantId),
       isNull(callLogs.deletedAt),
-      ownerScope(input),
+      callOwnerFilter(input),
     ))
     .limit(1);
 
