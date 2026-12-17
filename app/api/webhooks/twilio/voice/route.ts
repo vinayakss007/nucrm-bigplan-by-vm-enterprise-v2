@@ -31,11 +31,11 @@ export async function POST(request: NextRequest) {
 
   if (!process.env['TWILIO_AUTH_TOKEN']) {
     void logError({ error: new Error('TWILIO_AUTH_TOKEN is not set. Rejecting voice webhook.'), context: 'twilio-voice-webhook config' });
-    return NextResponse.json({ error: 'Voice webhook secret not configured' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Voice webhook secret not configured'), { status: 403 });
   }
   const signature = request.headers.get('x-twilio-signature') || '';
   if (!validateTwilioSignature(signature, request.url, params)) {
-    return NextResponse.json({ error: 'Invalid signature' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Invalid signature'), { status: 403 });
   }
 
   const url = new URL(request.url);
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
   const callId = url.searchParams.get('call') || '';
   const action = url.searchParams.get('action') || 'status';
   if (!tenantId || !callId) {
-    return NextResponse.json({ error: 'Missing call reference' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'Missing call reference'), { status: 400 });
   }
 
   try {
@@ -105,6 +105,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     void logError({ error: err, context: 'webhooks/twilio-voice' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(apiFail('INTERNAL_ERROR', 'Internal server error'), { status: 500 });
   }
 }

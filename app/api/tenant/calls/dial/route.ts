@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { contacts, voiceCalls } from '@/drizzle/schema';
@@ -49,11 +50,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       .from(contacts)
       .where(and(eq(contacts.id, contact_id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
       .limit(1);
-    if (!contact) return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
+    if (!contact) return NextResponse.json(apiFail('NOT_FOUND', 'Contact not found'), { status: 404 });
 
     const phone = normalizePhone(to ?? contact.phone);
     if (!phone) {
-      return NextResponse.json({ error: 'No valid phone number for this contact' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No valid phone number for this contact'), { status: 400 });
     }
 
     const base = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
@@ -68,7 +69,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         metadata: { to: phone, message: message ?? null, userId: ctx.userId },
       })
       .returning({ id: voiceCalls.id });
-    if (!row) return NextResponse.json({ error: 'Could not create the call' }, { status: 500 });
+    if (!row) return NextResponse.json(apiFail('INTERNAL_ERROR', 'Could not create the call'), { status: 500 });
 
     const callback = `${base}/api/webhooks/twilio/voice?tenant=${ctx.tenantId}&call=${row.id}`;
     const placed = await placeOutboundCall({
@@ -87,7 +88,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           updatedAt: new Date(),
         })
         .where(and(eq(voiceCalls.id, row.id), eq(voiceCalls.tenantId, ctx.tenantId)));
-      return NextResponse.json({ error: placed.error }, { status: 502 });
+      return NextResponse.json(apiFail('BAD_GATEWAY', placed.error), { status: 502 });
     }
 
     const [updated] = await db

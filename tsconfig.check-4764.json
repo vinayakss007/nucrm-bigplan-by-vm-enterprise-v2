@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [],
+  "files": [
+    "lib/voice/twilio.ts",
+    "app/api/tenant/calls/dial/route.ts",
+    "app/api/webhooks/twilio/voice/route.ts",
+    "proxy.ts",
+    "components/tenant/call-logger.tsx"
+  ],
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "./tsconfig.check-4764.tsbuildinfo"
+  }
+}
