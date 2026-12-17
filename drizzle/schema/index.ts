@@ -6,6 +6,7 @@
 export * from './core';
 export * from './crm';
 export * from './comm';
+export * from './email-sync';
 export * from './automation';
 export * from './infra';
 export * from './tokens';

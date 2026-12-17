@@ -19,6 +19,7 @@ import { db } from '@/drizzle/db';
 import { approvalRequests } from '@/drizzle/schema/core';
 import { eq, and } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
 import { approveRequest, rejectRequest } from '@/lib/rbac/approval-workflows';
@@ -30,8 +31,10 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 interface PatchBody {
-  action?: 'approve' | 'reject';
+  action?: 'approve' | 'reject' | 'edit';
   reason?: string;
+  /** #4738: corrected AI proposal payload, stored for the approval to replay. */
+  payload?: Record<string, unknown>;
 }
 
 export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
@@ -48,8 +51,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     let body: PatchBody;
     try { body = await readJsonBody(req) as PatchBody; } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
     const action = body.action;
-    if (action !== 'approve' && action !== 'reject') {
-      return NextResponse.json({ error: "action must be 'approve' or 'reject'" }, { status: 400 });
+    if (action !== 'approve' && action !== 'reject' && action !== 'edit') {
+      return NextResponse.json({ error: "action must be 'approve', 'reject' or 'edit'" }, { status: 400 });
     }
     const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 1000) : '';
     if (action === 'reject' && !reason) {
@@ -75,6 +78,50 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     const expectedUpdatedAt: string | Date | null | undefined = (body as Record<string, unknown>).expectedUpdatedAt as string | Date | null ?? (body as Record<string, unknown>)._updated_at as string | Date | null ?? existing.updatedAt;
     const guard = await concurrencyGuard(db, approvalRequests, id, ctx.tenantId, expectedUpdatedAt);
     if (guard) return guard;
+
+    // #4738: a person correcting an AI proposal stores the correction on the
+    // request; approving later replays the corrected payload, and the history
+    // is the training signal the issue asks for.
+    if (action === 'edit') {
+      const pending = (existing.pendingData ?? null) as Record<string, unknown> | null;
+      if (!pending || pending['kind'] !== 'ai_action') {
+        return NextResponse.json(apiFail('VALIDATION_ERROR', 'Only AI proposals can be edited'), { status: 400 });
+      }
+      const payload = body.payload;
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        return NextResponse.json(apiFail('VALIDATION_ERROR', 'payload must be an object'), { status: 400 });
+      }
+      const entry = {
+        payload,
+        by: ctx.userId,
+        at: new Date().toISOString(),
+        ...(reason ? { reason } : {}),
+      };
+      const history = Array.isArray(pending['editHistory']) ? pending['editHistory'].slice(-19) : [];
+      const [edited] = await db.update(approvalRequests)
+        .set({
+          pendingData: { ...pending, edited: entry, editHistory: [...history, entry] },
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(approvalRequests.id, id),
+          eq(approvalRequests.tenantId, ctx.tenantId),
+          eq(approvalRequests.status, 'pending'),
+        ))
+        .returning({ id: approvalRequests.id });
+      if (!edited) {
+        return NextResponse.json(apiFail('CONFLICT', 'Approval request is no longer pending'), { status: 409 });
+      }
+      await logAudit({
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        action: 'approval_proposal_edited',
+        entityType: 'approval_request',
+        entityId: id,
+        newData: { reason, payload },
+      });
+      return NextResponse.json({ ok: true, id, edited: true });
+    }
 
     let result;
     let applied: { applied: boolean; reason?: string } | undefined;

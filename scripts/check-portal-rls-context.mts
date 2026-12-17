@@ -84,11 +84,11 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * 130 after #4497 put `/api/scim` in PUBLIC_PATHS (the two SCIM route files);
  * 131 after #4496 added app/auth/layout.tsx to the derived surface; 132 after
  * #4598 added the public form analytics route (count re-measured 2026-12-14);
- * 134 after #4766 added the two SCIM Groups route files; 144 after #4628 added
+ * 134 after #4766 added the two SCIM Groups route files; 146 after #4628 added
  * the public booking page, its two API routes and the booking library they
- * reach.
+ * reach (re-measured 2026-12-17 on the merged tree).
  */
-export const MIN_SCANNED_FILES = 144;
+export const MIN_SCANNED_FILES = 146;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this
@@ -114,9 +114,10 @@ export const MIN_TABLE_READS = 200;
  */
 export const CONTEXT_HELPERS = [
   'withTenantContext',
-  // #4628: the branded tenant client (lib/db/tenant-client.ts) IS withTenantContext
-  // with a narrower callback type. Omitting it made every read through it count as
-  // unbound once a public route reached a module that uses it.
+  // 2026-12-17 (#4628): the branded tenant client (lib/db/tenant-client.ts) IS
+  // withTenantContext with a narrower callback type. A public booking route
+  // reaches lib/calendar-sync/service.ts, which uses it, so omitting it counted
+  // every read through it as unbound and inflated the lib pin by 13.
   'withTenantDb',
   'withSecurityContext',
   'withUserContext',
@@ -125,8 +126,6 @@ export const CONTEXT_HELPERS = [
   'withTrackingLookupContext',
   'withPortalLookupContext',
   'withFormLookupContext',
-  // #4628: the anonymous booking-link slug lookup (lib/db/booking-lookup-context.ts).
-  'withBookingLookupContext',
   'withUnsubscribeContactContext',
   'withPluginWebhookLookupContext',
   'withQuoteWebhookLookupContext',
@@ -971,10 +970,10 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
 export const LIB_IMPORT_DEFERRAL: ScopeDeferral = {
   dir: 'lib',
   deferredTo: '#3312',
-  why: '#3312 ask 1: 272 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12; +1 when #4661 added the buy-signal owner resolver; +12 when automation send_sms was routed through canonical lib/sms sendSMS, re-measured 2026-12-15; +1 when #4737 logged a dry-run intent through the executor dbOrTx, re-measured 2026-12-16; +15 when #4763 public chat-widget message route reached lib/chat, re-measured 2026-12-16; +3 when #4754 wired the scheduled-workflow cron to the executor, re-measured 2026-12-16; +6 when #4755 added the wait resume sweep and its locked resume transaction, re-measured 2026-12-16; +8 when #4759 added the sequence claim/confirm helpers, re-measured 2026-12-16; +13 when #4757 added the approval step: workflow-approval.ts (3 reads) and requestApproval in lib/rbac/approval-workflows.ts (10 reads) joined the import-reachable surface, re-measured 2026-12-16) '
+  why: '#3312 ask 1: 285 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12; +1 when #4661 added the buy-signal owner resolver; +12 when automation send_sms was routed through canonical lib/sms sendSMS, re-measured 2026-12-15; +1 when #4737 logged a dry-run intent through the executor dbOrTx, re-measured 2026-12-16; +15 when #4763 public chat-widget message route reached lib/chat, re-measured 2026-12-16; +3 when #4754 wired the scheduled-workflow cron to the executor, re-measured 2026-12-16; +6 when #4755 added the wait resume sweep and its locked resume transaction, re-measured 2026-12-16; +8 when #4759 added the sequence claim/confirm helpers, re-measured 2026-12-16; +13 when #4757 added the approval step: workflow-approval.ts (3 reads) and requestApproval in lib/rbac/approval-workflows.ts (10 reads) joined the import-reachable surface, re-measured 2026-12-16; +9 when #4762 mailbox sync reached the storage and Gmail helpers, re-measured 2026-12-17; +3 when #4738 added the AI action policy read, the pending-proposal dedupe and the shared contact-score writer, re-measured 2026-12-17) '
     + 'routes through imports the old guard never followed. They are newly VISIBLE debt, deferred '
     + 'to #3312 for binding (or a per-file decision); the count is a ceiling that may only shrink.',
-  maxFindings: 272,
+  maxFindings: 285,
 };
 
 /** Floors for the import-following walk, re-pinned when #3312 widened the scope. */

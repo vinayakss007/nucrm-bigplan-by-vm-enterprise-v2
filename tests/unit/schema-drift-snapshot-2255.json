@@ -3738,6 +3738,40 @@
    "tenant_id",
    "updated_at",
    "updated_by"
+  ],
+  "email_threads": [
+   "contact_id",
+   "created_at",
+   "deleted_at",
+   "id",
+   "last_message_at",
+   "mailbox_id",
+   "message_count",
+   "provider_thread_id",
+   "subject",
+   "tenant_id",
+   "unread_count",
+   "updated_at"
+  ],
+  "email_messages": [
+   "body_html",
+   "body_text",
+   "cc_emails",
+   "created_at",
+   "deleted_at",
+   "direction",
+   "from_email",
+   "id",
+   "is_read",
+   "mailbox_id",
+   "provider_message_id",
+   "sent_at",
+   "snippet",
+   "subject",
+   "tenant_id",
+   "thread_id",
+   "to_emails",
+   "updated_at"
   ]
  },
  "indexes": [
@@ -4745,6 +4779,12 @@
   "users_deleted_by_fk_idx",
   "users_email_unique",
   "workflows_deleted_by_fk_idx",
-  "workflows_updated_by_fk_idx"
+  "workflows_updated_by_fk_idx",
+  "idx_email_threads_tenant",
+  "uq_email_threads_mailbox_provider",
+  "idx_email_threads_contact",
+  "idx_email_messages_tenant",
+  "uq_email_messages_tenant_provider",
+  "idx_email_messages_thread"
  ]
 }

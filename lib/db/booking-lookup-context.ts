@@ -14,7 +14,7 @@
  *
  * Same shape as #2446's `lib/db/portal-lookup-context.ts` and #3163's
  * `lib/db/form-capture-context.ts`: one GUC naming the single row the caller may
- * read, a SELECT-only policy behind it (migration 0156), the value
+ * read, a SELECT-only policy behind it (migration 0157), the value
  * transaction-local inside this scope, and the GUC listed in the reset on every
  * pooled checkout (`lib/db/pool.ts`, `lib/db/request-connection.ts`).
  *
@@ -27,7 +27,7 @@ import { sql } from 'drizzle-orm';
 import { hasTransaction, isMockClient, type RlsTransaction } from '@/lib/db/rls';
 import { BOOKING_SLUG_RE } from '@/lib/booking/slug';
 
-/** The GUC migration 0156's public lookup arm keys off. */
+/** The GUC migration 0157's public lookup arm keys off. */
 export const BOOKING_LOOKUP_SLUG_GUC = 'app.booking_lookup_slug';
 
 /**

@@ -185,7 +185,11 @@ describe('POST /api/tenant/documents/[id]/verify — the meter is the object, no
     const body = await res.json();
 
     expect(res.status).toBe(413);
-    expect(body.measuredBytes).toBe(104_857_600);
+    // #3408: the failure is the canonical envelope; the numbers a screen needs
+    // ride in `error.details`, not as loose top-level fields.
+    expect(body.ok).toBe(false);
+    expect(body.error.code).toBe('STORAGE_LIMIT_EXCEEDED');
+    expect(body.error.details.measuredBytes).toBe(104_857_600);
     expect(mockDeleteObject).toHaveBeenCalledWith(S3_KEY, 'nucrm-user-files');
     // Soft-delete, so the meter stops counting bytes the tenant cannot keep.
     expect(h.setArgs.at(-1)).toMatchObject({ deletedAt: expect.any(Date) });
@@ -210,6 +214,10 @@ describe('POST /api/tenant/documents/[id]/verify — the meter is the object, no
     expect(mockDeleteObject).not.toHaveBeenCalled();
     // Nothing was soft-deleted: `deletedAt` never appears in any SET.
     expect(h.setArgs.some((s) => 'deletedAt' in s)).toBe(false);
+    const body = await res.json();
+    expect(body.ok).toBe(false);
+    expect(body.error.code).toBe('STORAGE_MEASURE_FAILED');
+    expect(body.error.details.measured).toBe(false);
   });
 
   it('writes nothing when the declared size was already the truth', async () => {

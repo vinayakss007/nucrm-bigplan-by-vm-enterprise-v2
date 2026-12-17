@@ -11,7 +11,7 @@
  * matched by email (created once if absent), and the meeting/booking/activity/
  * follow-up task are inserted together. The final guarantee is not this check
  * but the partial unique index `bookings_host_start_confirmed_unique` in
- * migration 0156: two requests that pass the check at the same instant still
+ * migration 0157: two requests that pass the check at the same instant still
  * cannot both commit, and the loser gets a clean 409.
  *
  * Calendar push and confirmation email happen after commit and never undo the

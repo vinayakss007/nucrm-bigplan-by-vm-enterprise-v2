@@ -44,15 +44,28 @@ export async function verifyUploadedDocument(documentId: string): Promise<Verify
       method: 'POST',
       signal: AbortSignal.timeout(30_000),
     });
-    const body = await res.json().catch(() => ({} as Record<string, unknown>));
-    const data = (body.data ?? body) as Record<string, number | boolean | string>;
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    // #3408: the route answers the canonical failure envelope
+    // `{ ok:false, error:{ code, message, details? } }`. Read it first, and keep
+    // reading the legacy top-level fields so a body from an older build is not
+    // mistaken for a success (an unread failure is exactly what #3408 is about).
+    const failure = body.ok === false && body.error && typeof body.error === 'object'
+      ? (body.error as Record<string, unknown>)
+      : null;
+    const details = (failure?.details && typeof failure.details === 'object')
+      ? (failure.details as Record<string, unknown>)
+      : {};
+    const data = (body.data ?? (failure ? details : body)) as Record<string, unknown>;
+    const error = typeof failure?.message === 'string'
+      ? failure.message
+      : typeof body.error === 'string' ? body.error : undefined;
     return {
       status: res.status,
       adjusted: data.adjusted === true,
       declaredBytes: typeof data.declaredBytes === 'number' ? data.declaredBytes : undefined,
       measuredBytes: typeof data.measuredBytes === 'number' ? data.measuredBytes : undefined,
-      removed: res.status === 413 || res.status === 410 || body.removed === true,
-      error: typeof body.error === 'string' ? body.error : undefined,
+      removed: res.status === 413 || res.status === 410 || details.removed === true || body.removed === true,
+      ...(error ? { error } : {}),
     };
   } catch {
     return { status: 0, adjusted: false, removed: false };

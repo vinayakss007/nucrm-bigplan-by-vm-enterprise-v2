@@ -40,9 +40,9 @@ describe('booking slug contract', () => {
   });
 });
 
-describe('migration 0156', () => {
-  const up = read('drizzle/migrations/0156_booking_links.sql');
-  const down = read('drizzle/migrations/0156_booking_links.down.sql');
+describe('migration 0157', () => {
+  const up = read('drizzle/migrations/0157_booking_links.sql');
+  const down = read('drizzle/migrations/0157_booking_links.down.sql');
 
   it('forces RLS on both new tables', () => {
     expect(up).toMatch(/ALTER TABLE "booking_links" ENABLE ROW LEVEL SECURITY/);
