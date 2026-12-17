@@ -9,7 +9,7 @@ import {
   UserCheck, Trash2, Zap, Book,
   LifeBuoy, FileText, ShoppingCart, FileSignature, RefreshCw, Library,
   Database, Upload, Workflow, Mail, MessageSquare, MessageCircle,
-  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug, Phone,
+  Trophy, Wrench, Boxes, Sparkles, ListChecks, ArrowRightLeft, Tag, Send, ShieldCheck, FolderKanban, Video, Activity, PieChart, Plug, Phone, Inbox,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -54,6 +54,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href:'/tenant/follow-ups', label:'Follow-Ups', icon:ListChecks, keywords:'follow up missed overdue reminders' },
       { href:'/tenant/activities', label:'Activities', icon:Activity,       keywords:'activity timeline history log' },
       { href:'/tenant/calls',     label:'Calls',      icon:Phone,           keywords:'call log recording notes' },
+      { href:'/tenant/inbox',     label:'Inbox',      icon:Inbox,           keywords:'email inbox mailbox sync threads', module:'email-sync' },
       { href:'/tenant/emails',    label:'Emails',     icon:Mail,            keywords:'email compose send inbox' },
       { href:'/tenant/segments',  label:'Segments',   icon:PieChart,        keywords:'segment audience filter group targeting' },
     ],
