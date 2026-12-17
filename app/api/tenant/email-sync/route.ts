@@ -14,21 +14,32 @@ import { signOAuthState } from '@/lib/calendar-sync/state';
 import { cookieSecureForRequest } from '@/lib/auth/cookie-security';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { getGmailAuthUrl, isGmailConfigured } from '@/lib/email-sync/google';
+import { getOutlookAuthUrl, isOutlookConfigured } from '@/lib/email-sync/outlook';
 import {
   GMAIL_INTEGRATION_TYPE,
+  OUTLOOK_MAIL_INTEGRATION_TYPE,
   disconnectMailbox,
   getMailboxIntegration,
   type MailboxConfig,
 } from '@/lib/email-sync/service';
 
 /**
- * GET /api/tenant/email-sync
+ * GET /api/tenant/email-sync?provider=gmail|outlook
  *
- * #4762: starts the Gmail mailbox connection. The signed state is also stored
- * in an httpOnly cookie, which the callback compares (same contract as
+ * #4762: starts a mailbox connection. The signed state is also stored in an
+ * httpOnly cookie, which the provider's callback compares (same contract as
  * calendar-sync).
  */
-const emailSyncActionSchema = z.object({ action: z.enum(['status', 'disconnect']) });
+const PROVIDERS = {
+  gmail: { type: GMAIL_INTEGRATION_TYPE, configured: isGmailConfigured, authUrl: getGmailAuthUrl },
+  outlook: { type: OUTLOOK_MAIL_INTEGRATION_TYPE, configured: isOutlookConfigured, authUrl: getOutlookAuthUrl },
+} as const;
+type ProviderKey = keyof typeof PROVIDERS;
+
+const emailSyncActionSchema = z.object({
+  action: z.enum(['status', 'disconnect']),
+  provider: z.enum(['gmail', 'outlook']).optional(),
+});
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -37,12 +48,16 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'contacts.email');
     if (deny) return deny;
 
-    if (!isGmailConfigured()) {
+    const requested = new URL(request.url).searchParams.get('provider');
+    const provider: ProviderKey = requested === 'outlook' ? 'outlook' : 'gmail';
+    const config = PROVIDERS[provider];
+
+    if (!config.configured()) {
       return NextResponse.json(apiFail('SERVICE_UNAVAILABLE', 'Email sync is not configured on this deployment'), { status: 503 });
     }
 
     const state = signOAuthState(`${ctx.tenantId}:${ctx.userId}:${Date.now()}`);
-    const response = NextResponse.json({ authUrl: getGmailAuthUrl(state), state, provider: 'gmail' });
+    const response = NextResponse.json({ authUrl: config.authUrl(state), state, provider });
     response.cookies.set('oauth_state', state, {
       httpOnly: true,
       secure: cookieSecureForRequest(request),
@@ -60,7 +75,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 /**
  * POST /api/tenant/email-sync
  *
- * Body: `{ action: 'status' | 'disconnect' }`.
+ * Body: `{ action: 'status' | 'disconnect', provider?: 'gmail' | 'outlook' }`.
  */
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
@@ -74,14 +89,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const parsed = validateBody(emailSyncActionSchema, await readJsonBody(request));
     if (parsed instanceof NextResponse) return parsed;
-    const { action } = parsed.data;
+    const { action, provider = 'gmail' } = parsed.data;
 
     if (action === 'status') {
-      const integration = await getMailboxIntegration(ctx.tenantId, GMAIL_INTEGRATION_TYPE);
+      const integration = await getMailboxIntegration(ctx.tenantId, PROVIDERS[provider].type);
       const config = (integration?.config ?? {}) as MailboxConfig;
       return NextResponse.json({
         connected: Boolean(integration),
-        provider: 'gmail',
+        provider,
         emailAddress: config.emailAddress ?? null,
         syncEnabled: config.syncEnabled ?? false,
         lastSyncAt: config.lastSyncAt ?? null,
@@ -89,7 +104,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     if (action === 'disconnect') {
-      await disconnectMailbox(ctx.tenantId, GMAIL_INTEGRATION_TYPE);
+      await disconnectMailbox(ctx.tenantId, PROVIDERS[provider].type);
       return NextResponse.json({ ok: true });
     }
 
