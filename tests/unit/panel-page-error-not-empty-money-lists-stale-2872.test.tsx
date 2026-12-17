@@ -38,7 +38,7 @@
  * orders that have no contact.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -54,6 +54,8 @@ type QueryResult = {
 
 const registry = vi.hoisted(() => ({ byUrl: {} as Record<string, QueryResult> }));
 
+const nav = vi.hoisted(() => ({ search: new URLSearchParams() }));
+
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) =>
     registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, refetch: vi.fn() },
@@ -67,7 +69,7 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => nav.search,
   usePathname: () => '/tenant',
 }));
 
@@ -126,8 +128,28 @@ const wrapped = (node: ReactNode) => {
 };
 
 describe('orders: a refused refresh keeps the rows the operator just saved (#2872)', () => {
-  beforeEach(() => { registry.byUrl = {}; vi.clearAllMocks(); });
-  afterEach(cleanup);
+  beforeEach(() => { registry.byUrl = {}; nav.search = new URLSearchParams(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it('prefills the create dialog from the quote named by ?fromQuote', async () => {
+    // Quote detail's "Convert to Order" links here with the quote id. The
+    // parameter used to be ignored, so the button landed on an empty list.
+    nav.search = new URLSearchParams({ fromQuote: 'q1' });
+    registry.byUrl = { [ORDERS]: ok({ orders: [] }), [CONTACTS]: ok(contactRows) };
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: { title: 'Warehouse rollout', contactId: 'ct1' },
+        line_items: [{ description: 'Racking bay', quantity: '2', unitPrice: '150.00' }],
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchSpy);
+    wrapped(<OrdersPage />);
+    await waitFor(() => expect(screen.getByDisplayValue('Warehouse rollout')).toBeTruthy());
+    expect(screen.getByDisplayValue('Racking bay')).toBeTruthy();
+    expect(fetchSpy).toHaveBeenCalledWith('/api/tenant/quotes/q1', expect.anything());
+  });
 
   it('keeps the rows and calls them the last read, with the reason', () => {
     registry.byUrl = { [ORDERS]: staleRead(orderRows), [CONTACTS]: ok(contactRows) };

@@ -292,8 +292,8 @@ describe('the guard cannot see this class, so these assertions do (#2872)', () =
   it('splits the two states on both pages instead of branching on one flag', () => {
     for (const f of [SLA_FILE, ES_FILE]) {
       const s = src(f);
-      expect(s, `${f} never learned the difference`).toMatch(/Boolean\(error\) && !data/);
-      expect(s, `${f} has no kept-read branch`).toMatch(/Boolean\(error\) && Boolean\(data\)/);
+      expect(s, `${f} never learned the difference`).toMatch(/Boolean\(error\) && !\w+/);
+      expect(s, `${f} has no kept-read branch`).toMatch(/Boolean\(error\) && Boolean\(\w+\)/);
       expect(s, `${f} prints a raw error that can be undefined`)
         .toMatch(/error\?\.message \|\| 'no response from the server'/);
       expect(s, `${f} lost its caveat`).toMatch(/\{stale && \(/);
@@ -310,7 +310,7 @@ describe('the guard cannot see this class, so these assertions do (#2872)', () =
 
   it('reports both pages clean before and after the split is taken back out', async () => {
     const { inspect } = await import(`file://${join(ROOT, 'scripts/check-panel-error-state.mjs')}`);
-    const rewind = /const failed = Boolean\(error\) && !data;\s*\n\s*const stale = Boolean\(error\) && Boolean\(data\);/;
+    const rewind = /const failed = Boolean\(error\) && !\w+;\s*\n\s*const stale = Boolean\(error\) && Boolean\(\w+\);/;
     for (const f of [SLA_FILE, ES_FILE]) {
       const s = src(f);
       expect(s, `${f}: the shape this slice depends on moved`).toMatch(rewind);

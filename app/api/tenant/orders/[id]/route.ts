@@ -22,8 +22,14 @@ import { logError } from '@/lib/errors-server';
 // `undefined` and the vet was skipped entirely, admitting ANY target from a
 // brand-new order. It now mirrors `pending`, the other pre-processing state.
 const VALID_TRANSITIONS: Record<string, string[]> = {
-  draft: ['processing', 'cancelled'],
-  pending: ['processing', 'cancelled'],
+  // `draft` is the column default and `pending` is what POST writes, so both
+  // pre-processing states lead to the same next states. `confirmed` used to be
+  // missing as a key AND as a target: the detail page offers "Move to confirmed"
+  // from a new order and the route answered 400, while an order already in
+  // `confirmed` skipped the vet entirely (undefined lookup).
+  draft: ['confirmed', 'processing', 'cancelled'],
+  pending: ['confirmed', 'processing', 'cancelled'],
+  confirmed: ['processing', 'cancelled'],
   processing: ['shipped', 'cancelled'],
   shipped: ['delivered', 'cancelled'],
   delivered: [], // terminal state
