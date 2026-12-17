@@ -84,9 +84,11 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * 130 after #4497 put `/api/scim` in PUBLIC_PATHS (the two SCIM route files);
  * 131 after #4496 added app/auth/layout.tsx to the derived surface; 132 after
  * #4598 added the public form analytics route (count re-measured 2026-12-14);
- * 134 after #4766 added the two SCIM Groups route files.
+ * 134 after #4766 added the two SCIM Groups route files; 144 after #4628 added
+ * the public booking page, its two API routes and the booking library they
+ * reach.
  */
-export const MIN_SCANNED_FILES = 140;
+export const MIN_SCANNED_FILES = 144;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this
@@ -112,6 +114,10 @@ export const MIN_TABLE_READS = 200;
  */
 export const CONTEXT_HELPERS = [
   'withTenantContext',
+  // #4628: the branded tenant client (lib/db/tenant-client.ts) IS withTenantContext
+  // with a narrower callback type. Omitting it made every read through it count as
+  // unbound once a public route reached a module that uses it.
+  'withTenantDb',
   'withSecurityContext',
   'withUserContext',
   'withAuthLookupContext',
@@ -119,6 +125,8 @@ export const CONTEXT_HELPERS = [
   'withTrackingLookupContext',
   'withPortalLookupContext',
   'withFormLookupContext',
+  // #4628: the anonymous booking-link slug lookup (lib/db/booking-lookup-context.ts).
+  'withBookingLookupContext',
   'withUnsubscribeContactContext',
   'withPluginWebhookLookupContext',
   'withQuoteWebhookLookupContext',

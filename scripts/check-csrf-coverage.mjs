@@ -85,6 +85,7 @@ const EXEMPT_PREFIXES = [
   '/api/webhooks/',
   '/api/cron/',
   '/api/forms/',
+  '/api/public/booking/',
   '/api/tenant/forms/public/',
   '/api/leads/public/',
   '/api/setup/',

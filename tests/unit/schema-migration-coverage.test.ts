@@ -62,9 +62,11 @@ describe('Schema Migration Coverage (Issue #219)', () => {
   //             proves a cron job actually ran.
   // 227 -> 228: approval_rules (0148_approval_rules, #2597) — persisted RBAC
   //             approval rules replacing the settings tab's hardcoded empty list.
-  it('should have exactly 228 tables defined in schema', () => {
+  // 228 -> 230: booking_links + bookings (0156_booking_links, #4628) — public
+  //             booking pages built on the existing calendar sync.
+  it('should have exactly 230 tables defined in schema', () => {
     const schemaTables = extractPgTables(schemaDir);
-    expect(schemaTables.size).toBe(228);
+    expect(schemaTables.size).toBe(230);
   });
 
   it('migration 0036 should create all 4 missing tables', () => {

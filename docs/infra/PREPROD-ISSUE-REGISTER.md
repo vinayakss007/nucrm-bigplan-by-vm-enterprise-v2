@@ -5308,7 +5308,8 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   has ever inspected. Reachability is bounded, not zero: a cross-site page cannot set the header
   without a preflight, and the preflight only succeeds for an origin `setCORS` echoes
   (`proxy.ts:310-322`, re-pinned 2026-10-22: **#3076** shifted it from `:307-319`, from a
-  fail-closed `ALLOWED_ORIGINS` that `proxy.ts:285-287` — was `:282-284` — makes fatal as
+  fail-closed `ALLOWED_ORIGINS` that `proxy.ts:295-297` (re-pinned 2026-12-17: #4628 shifted it from
+  `:285-287`; #3076 had shifted that from `:282-284`) makes fatal as
   `*` in production) — so the reachable set is origins the deployment itself trusts, plus
   anything running on the site's own origin. Filed as **#2579** with the one-line fix; an
   in-handler check is what closes it per route, which is what #2561 asked for.

@@ -16,7 +16,7 @@ import {
   Tag, Library, ShieldUser, Crown, Receipt, Lock, ShieldCheck, KeyRound,
   Network, MapPin, Repeat, Timer, Mail, Webhook, History,
   Scale, Shield, Save, ArrowRightLeft, Upload, Send,   BrainCircuit, FileEdit, Target, AlertTriangle, Activity, Bot,
-  BarChart3, MessageSquare,
+  BarChart3, MessageSquare, CalendarDays,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -118,6 +118,7 @@ export const GROUPS: SettingsGroup[] = [
       { href: '/tenant/settings/email/warmup',    label: 'Email Warmup',     icon: Mail,        desc: 'Sender reputation ramp-up',       badge: 'new', keywords: 'warmup sender reputation deliverability ramp' },
       { href: '/tenant/settings/canned-responses', label: 'Canned Responses', icon: MessageSquare, desc: 'Reusable reply templates',      keywords: 'canned response template reply shortcut' },
       { href: '/tenant/settings/portal',          label: 'Customer Portal',  icon: Globe,       desc: 'Branding, access',              adminOnly: true, keywords: 'portal customer self-service' },
+      { href: '/tenant/settings/booking',         label: 'Booking Links',    icon: CalendarDays, desc: 'Public booking pages',         badge: 'new', keywords: 'booking schedule appointment calendar link public' },
     ],
   },
 

@@ -446,13 +446,13 @@ describe('#3244 follow-up — the reset-list count 02 quotes is the count the co
   // `app.whatsapp_phone_number_id` (0142), and #3303 appended
   // `app.scim_tenant` (0143). This test is the screen it was written for:
   // the docs move with the code.
-  it('clears twenty GUCs on each of the two lists', () => {
+  it('clears twenty-one GUCs on each of the two lists', () => {
     expect(read(POOL_RESET[0])[POOL_RESET[1] - 1]).toContain("set_config('app.current_tenant'");
     expect(read(RC_RESET[0])[RC_RESET[1] - 1]).toContain('SELECT set_config(');
     const poolN = configsAt(POOL_RESET);
     const rcN = configsAt(RC_RESET);
-    expect(poolN, `pool.ts:${POOL_RESET[1]} clears ${poolN}`).toBe(20);
-    expect(rcN, `request-connection.ts:${RC_RESET[1]} clears ${rcN}`).toBe(20);
+    expect(poolN, `pool.ts:${POOL_RESET[1]} clears ${poolN}`).toBe(21);
+    expect(rcN, `request-connection.ts:${RC_RESET[1]} clears ${rcN}`).toBe(21);
   });
 
   it('and the docs that state the operative count say twenty, not a remembered smaller number', () => {

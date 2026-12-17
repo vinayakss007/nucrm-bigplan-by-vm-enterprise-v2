@@ -228,10 +228,10 @@ The **GUCs**, and the file that actually writes each one (re-measured at
   `lib/db/audit-archival.ts:179`, gated by the 0042 trigger.
 
 Cleared on checkout/return as noted in 01: the two reset lists
-(`lib/db/pool.ts:241`, `lib/db/request-connection.ts:104`) carry **twenty** GUCs,
+(`lib/db/pool.ts:241`, `lib/db/request-connection.ts:104`) carry **twenty-one** GUCs,
 and `tests/unit/rls-unsubscribe-contact-guc-3237.test.ts:192-206` pins them equal
 to each other _and_ to that literal count. A new context GUC therefore means
-editing both lists **and** bumping the `toBe(20)`. Nothing checks the lists
+editing both lists **and** bumping the `toBe(21)`. Nothing checks the lists
 against the _writers_ above, so a GUC that is set but never reset still passes.
 
 ## Migrations

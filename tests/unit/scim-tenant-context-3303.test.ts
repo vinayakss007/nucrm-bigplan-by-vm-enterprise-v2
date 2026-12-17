@@ -237,9 +237,9 @@ describe('app.scim_tenant is cleared on both connection-reset lists (#2446)', ()
     expect(pool).toContain('app.scim_tenant');
   });
 
-  it('is the twentieth name, not a silent replacement of one', () => {
-    expect(resetLine('lib/db/pool.ts')).toHaveLength(20);
-    expect(resetLine('lib/db/request-connection.ts')).toHaveLength(20);
+  it('is the twenty-first name, not a silent replacement of one', () => {
+    expect(resetLine('lib/db/pool.ts')).toHaveLength(21);
+    expect(resetLine('lib/db/request-connection.ts')).toHaveLength(21);
   });
 });
 
