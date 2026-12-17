@@ -27,7 +27,9 @@ export default function PublicFormClient({ form }: { form: FormProps }) {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
-  const [formData, setFormData] = useState<Record<string, string>>({});
+  // #4845: checkboxes answer a boolean (their checked state); every other
+  // field answers a string.
+  const [formData, setFormData] = useState<Record<string, string | boolean>>({});
   const containerRef = useRef<HTMLFormElement>(null);
 
   // #1066: target the embedding page's specific origin instead of '*'.
@@ -112,8 +114,15 @@ export default function PublicFormClient({ form }: { form: FormProps }) {
     }
   };
 
-  const handleChange = (key: string, value: string) => {
+  const handleChange = (key: string, value: string | boolean) => {
     setFormData(prev => ({ ...prev, [key]: value }));
+  };
+
+  // Text-ish inputs read from the same record as checkboxes; a boolean there
+  // has no textual meaning.
+  const textValue = (key: string) => {
+    const value = formData[key];
+    return typeof value === 'string' ? value : '';
   };
 
   if (success) {
@@ -153,7 +162,7 @@ export default function PublicFormClient({ form }: { form: FormProps }) {
             <textarea id={`public-form-field-${fid}`}
               required={field.required}
               placeholder={field.placeholder}
-              value={formData[fid] || ''}
+              value={textValue(fid)}
               onChange={(e) => handleChange(fid, e.target.value)}
               className="w-full px-4 py-3 rounded-xl border border-border bg-muted/20 focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all min-h-[120px]"
             />
@@ -161,7 +170,7 @@ export default function PublicFormClient({ form }: { form: FormProps }) {
             <select
               id={`public-form-field-${fid}`}
               required={field.required}
-              value={formData[fid] || ''}
+              value={textValue(fid)}
               onChange={(e) => handleChange(fid, e.target.value)}
               className="w-full px-4 py-3 rounded-xl border border-border bg-muted/20 focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all"
             >
@@ -170,13 +179,25 @@ export default function PublicFormClient({ form }: { form: FormProps }) {
                 <option key={opt} value={opt}>{opt}</option>
               ))}
             </select>
+          ) : field.type === 'checkbox' ? (
+            // #4845: store the CHECKED state, not e.target.value (the value
+            // attribute, '' here) — that made a required checkbox permanently
+            // "missing" and unsubmittable.
+            <input
+              id={`public-form-field-${fid}`}
+              type="checkbox"
+              required={field.required}
+              checked={formData[fid] === true}
+              onChange={(e) => handleChange(fid, e.target.checked)}
+              className="h-4 w-4 rounded border-border text-violet-600 focus:ring-violet-500"
+            />
           ) : (
             <input
               id={`public-form-field-${fid}`}
               type={field.type}
               required={field.required}
               placeholder={field.placeholder}
-              value={formData[fid] || ''}
+              value={textValue(fid)}
               onChange={(e) => handleChange(fid, e.target.value)}
               className="w-full px-4 py-3 rounded-xl border border-border bg-muted/20 focus:outline-none focus:ring-2 focus:ring-violet-500 transition-all"
             />
