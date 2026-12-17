@@ -19,13 +19,14 @@
  * the BullMQ worker has no request pin of its own.
  */
 import { db } from '@/drizzle/db';
-import { workflows } from '@/drizzle/schema';
+import { workflowExecutions, workflows } from '@/drizzle/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { logError } from '@/lib/errors-server';
 import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
 import { evaluateAutomations, type TriggerPayload } from './engine';
 import { executeWorkflow } from './workflow-executor';
+import { goalMet, readTriggerPolicy } from './workflow-snapshot';
 
 /** Rules first (existing behaviour), then every event-triggered visual workflow. */
 export async function processTriggerEvent(payload: TriggerPayload): Promise<void> {
@@ -54,7 +55,7 @@ async function runEventWorkflowsInner(payload: TriggerPayload): Promise<void> {
 
   try {
     const matching = await db
-      .select({ id: workflows.id })
+      .select({ id: workflows.id, triggerConfig: workflows.triggerConfig })
       .from(workflows)
       .where(and(
         eq(workflows.tenantId, payload.tenantId),
@@ -68,6 +69,31 @@ async function runEventWorkflowsInner(payload: TriggerPayload): Promise<void> {
 
     for (const workflow of matching) {
       try {
+        // #4758: trigger policy. A record that already meets the workflow's
+        // goal does not enter it again, and a workflow can opt out of
+        // re-enrollment for the same record.
+        const policy = readTriggerPolicy(workflow.triggerConfig);
+        if (policy.goal && goalMet(policy.goal, payload.data)) {
+          void logError({
+            error: new Error('workflow goal already met; run skipped'),
+            context: `automation/workflow-goal ${workflow.id}`,
+            tenantId: payload.tenantId,
+            level: 'warning',
+            captureToSentry: false,
+          });
+          continue;
+        }
+        if (!policy.allowReenrollment && await hasPreviousExecution(payload, workflow.id)) {
+          void logError({
+            error: new Error('workflow re-enrollment is disabled; run skipped'),
+            context: `automation/workflow-reenroll ${workflow.id}`,
+            tenantId: payload.tenantId,
+            level: 'warning',
+            captureToSentry: false,
+          });
+          continue;
+        }
+
         await executeWorkflow({
           tenantId: payload.tenantId,
           userId: payload.userId,
@@ -102,7 +128,7 @@ export async function runWebhookWorkflows(payload: TriggerPayload): Promise<void
 async function runWebhookWorkflowsInner(payload: TriggerPayload): Promise<void> {
   try {
     const matching = await db
-      .select({ id: workflows.id })
+      .select({ id: workflows.id, triggerConfig: workflows.triggerConfig })
       .from(workflows)
       .where(and(
         eq(workflows.tenantId, payload.tenantId),
@@ -114,6 +140,31 @@ async function runWebhookWorkflowsInner(payload: TriggerPayload): Promise<void> 
 
     for (const workflow of matching) {
       try {
+        // #4758: trigger policy. A record that already meets the workflow's
+        // goal does not enter it again, and a workflow can opt out of
+        // re-enrollment for the same record.
+        const policy = readTriggerPolicy(workflow.triggerConfig);
+        if (policy.goal && goalMet(policy.goal, payload.data)) {
+          void logError({
+            error: new Error('workflow goal already met; run skipped'),
+            context: `automation/workflow-goal ${workflow.id}`,
+            tenantId: payload.tenantId,
+            level: 'warning',
+            captureToSentry: false,
+          });
+          continue;
+        }
+        if (!policy.allowReenrollment && await hasPreviousExecution(payload, workflow.id)) {
+          void logError({
+            error: new Error('workflow re-enrollment is disabled; run skipped'),
+            context: `automation/workflow-reenroll ${workflow.id}`,
+            tenantId: payload.tenantId,
+            level: 'warning',
+            captureToSentry: false,
+          });
+          continue;
+        }
+
         await executeWorkflow({
           tenantId: payload.tenantId,
           userId: payload.userId,
@@ -130,4 +181,31 @@ async function runWebhookWorkflowsInner(payload: TriggerPayload): Promise<void> 
   } catch (err) {
     void logError({ error: err, context: 'automation/runWebhookWorkflows', tenantId: payload.tenantId });
   }
+}
+
+/**
+ * Whether this record has been through the workflow before (#4758).
+ *
+ * Contacts match on the execution column; other records match the trigger
+ * payload id stored in `inputData`, which the executor records for every run.
+ */
+async function hasPreviousExecution(payload: TriggerPayload, workflowId: string): Promise<boolean> {
+  const recordId = payload.contactId
+    ?? payload.dealId
+    ?? (typeof payload.data['id'] === 'string' ? payload.data['id'] : undefined);
+  if (!recordId) return false;
+
+  const [previous] = await db
+    .select({ id: workflowExecutions.id })
+    .from(workflowExecutions)
+    .where(and(
+      eq(workflowExecutions.workflowId, workflowId),
+      eq(workflowExecutions.tenantId, payload.tenantId),
+      payload.contactId
+        ? eq(workflowExecutions.contactId, payload.contactId)
+        : sql`${workflowExecutions.inputData}->>'id' = ${recordId}`,
+    ))
+    .limit(1);
+
+  return Boolean(previous);
 }
