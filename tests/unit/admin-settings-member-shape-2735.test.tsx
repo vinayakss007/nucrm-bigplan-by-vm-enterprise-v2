@@ -41,12 +41,13 @@ const membersPayload = {
   tenantId: 't1',
 };
 
-function stubQueries(members: { data?: unknown } | undefined, plan: Record<string, unknown> = { name: 'Pro', max_users: 10 }) {
+function stubQueries(members: { data?: unknown } | undefined, plan: Record<string, unknown> = { plan_name: 'Pro', max_users: 10 }) {
   mockUseApiQuery.mockImplementation((key: readonly unknown[]) => {
     const name = (key ?? []).map(String).join('/');
     if (name.includes('members')) return { data: members, isLoading: false, error: null };
     return {
-      data: { tenant: { name: 'Acme', status: 'active' }, plan, usage: { current_contacts: 40, current_deals: 9 } },
+      // GET /api/tenant/workspace answers { data: flatRow } (#4843).
+      data: { data: { name: 'Acme', status: 'active', ...plan, current_contacts: 40, current_deals: 9 } },
       isLoading: false,
       error: null,
     };
@@ -82,7 +83,7 @@ describe('the Organization Settings team card reads the shape the API sends (#27
   // Controls — true today, must stay true.
   it('still renders the e-mail and counts every member row for the seat alert', () => {
     // The alert only appears above 90% usage, so the plan is cut to two seats.
-    stubQueries(membersPayload, { name: 'Pro', max_users: 2 });
+    stubQueries(membersPayload, { plan_name: 'Pro', max_users: 2 });
     render(<OrganizationAdminPage />);
     expect(screen.getByText('billing@corp.test')).toBeTruthy();
     expect(screen.getByText('ravi@corp.test')).toBeTruthy();
