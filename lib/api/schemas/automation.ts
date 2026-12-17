@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { uuidIdSchema } from '@/lib/validation/uuid';
+import { getFieldIdentity } from '@/lib/forms/field-shape';
 import { requiredString, uuid, urlField } from './common';
 
 // ── Automation schemas ──
@@ -69,7 +70,10 @@ export const createWorkflowSchema = z.object({
   trigger_config: z.record(z.string(), z.unknown()).optional().default({}),
   nodes: z.array(z.record(z.string(), z.unknown())).optional().default([]),
   edges: z.array(z.record(z.string(), z.unknown())).optional().default([]),
-  is_active: z.boolean().optional().default(true),
+  // No default: an omitted `is_active` must not activate a new workflow. The
+  // POST route persists it only when the caller supplied it, together with
+  // `status` (#4825).
+  is_active: z.boolean().optional(),
 });
 
 export const updateWorkflowSchema = createWorkflowSchema.partial();
@@ -79,13 +83,21 @@ export const createSequenceSchema = z.object({
   name: requiredString.max(200),
   description: z.string().trim().max(1000).nullable().optional(),
   status: z.enum(['draft', 'active', 'paused', 'completed']).optional().default('draft'),
+  // #4759: UTC delivery window stored on sequences.metadata.send_window.
+  send_window: z.object({
+    start_hour: z.coerce.number().int().min(0).max(23),
+    end_hour: z.coerce.number().int().min(0).max(23),
+    days: z.array(z.coerce.number().int().min(0).max(6)).min(1).optional(),
+  }).nullable().optional(),
   steps: z.array(z.object({
     // Must match chk_sequence_steps_step_type, which allows 'delay' (not 'wait').
-    type: z.enum(['email', 'task', 'delay']),
+    type: z.enum(['email', 'task', 'delay', 'whatsapp']),
     delay_minutes: z.coerce.number().int().min(0).optional().default(0),
     template_id: uuid,
     subject: z.string().max(200).optional(),
     body: z.string().max(10000).optional(),
+    // #4759: A/B variants and the branch target live in step metadata.
+    metadata: z.record(z.string(), z.unknown()).optional(),
   })).optional().default([]),
 });
 
@@ -103,21 +115,44 @@ export const createEmailTemplateSchema = z.object({
 export const updateEmailTemplateSchema = createEmailTemplateSchema.partial();
 
 // ── Form schemas ──
+/**
+ * #4832: a form field is stored in one of two shapes — legacy/builder rows carry
+ * `key`, API-created rows carry `id` — and every reader already normalizes them
+ * through getFieldIdentity (#2287). This boundary only accepted `id`, so the Forms
+ * page's own "New Form" dialog (which posts key-shaped fields) answered
+ * `400 Validation failed` on every create. Accept whichever identity is sent, and
+ * fill a missing `id` from it so stored rows keep the API shape.
+ */
+const formFieldId = z.string().regex(
+  /^[a-z0-9_-]{1,64}$/i,
+  'Field IDs must be 1-64 characters of letters, digits, "-" or "_"',
+);
+
+const formFieldSchema = z.object({
+  // #3296: the embed widget puts the identity into `id="…"`/`for="…"` on a page that is not ours.
+  // Escaping it there is necessary, and not sufficient on its own — legacy `key`-shaped rows were
+  // written before any schema existed and still stream out of the public form endpoint verbatim,
+  // so an identity that cannot carry markup is checked at the boundary as well. `key` gets the
+  // same rule because the widget resolves `key` before `id`.
+  id: formFieldId.optional(),
+  key: formFieldId.optional(),
+  name: formFieldId.optional(),
+  label: z.string(),
+  type: z.string(),
+  required: z.boolean().optional().default(false),
+  options: z.array(z.string()).optional(),
+})
+  .transform((field) => ({ ...field, id: field.id ?? field.key ?? field.name }))
+  .refine((field) => field.id !== undefined, { message: 'Each field needs an id, key or name' });
+
 export const createFormSchema = z.object({
   name: requiredString.max(200),
   description: z.string().trim().max(1000).nullable().optional(),
-  fields: z.array(z.object({
-    // #3296: the embed widget puts this into `id="…"`/`for="…"` on a page that is not ours. Escaping
-    // it there is necessary, and not sufficient on its own — legacy `key`-shaped rows were written
-    // before any schema existed and still stream out of the public form endpoint verbatim, so an
-    // id that cannot carry markup is checked at the boundary as well.
-    id: z.string().regex(/^[a-z0-9_-]{1,64}$/i, 'Field IDs must be 1-64 characters of letters, digits, "-" or "_"'),
-    label: z.string(),
-    type: z.string(),
-    required: z.boolean().optional().default(false),
-    options: z.array(z.string()).optional(),
-  })).min(1, 'At least one field required').refine(
-    (fields) => new Set(fields.map(f => f.id)).size === fields.length,
+  fields: z.array(formFieldSchema).min(1, 'At least one field required').refine(
+    // Which identity a field is addressed by is getFieldIdentity's rule (key wins),
+    // so two fields that would collide in a submission are duplicates even when one
+    // names itself with `id` and the other with `key`.
+    (fields) => new Set(fields.map((f) => getFieldIdentity(f))).size === fields.length,
     { message: 'Duplicate field IDs are not allowed' }
   ),
   is_active: z.boolean().optional().default(true),

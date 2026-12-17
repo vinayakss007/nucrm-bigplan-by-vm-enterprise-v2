@@ -16,6 +16,7 @@ import { SequenceBuilder, type Sequence } from './sequence-builder'
 import { AppErrorBoundary } from '@/components/shared/error-boundary'
 import { AlertTriangle } from 'lucide-react'
 import toast from 'react-hot-toast'
+import type { SendWindow } from '@/lib/cron/send-window'
 
 interface SequenceListItem {
   id: string
@@ -29,6 +30,7 @@ interface SequenceListItem {
   total_duration_days?: number
   enrollment_count?: number
   active_count?: number
+  metadata?: { send_window?: SendWindow | null } | null
 }
 
 interface EnrollmentSummary {
@@ -155,6 +157,7 @@ export default function SequencesClient({ sequences, permissions, _tenantId, _us
             status: (editingSequence.status as Sequence['status']),
             total_steps: editingSequence.total_steps ?? 0,
             total_duration_days: editingSequence.total_duration_days ?? 0,
+            send_window: editingSequence.metadata?.send_window ?? undefined,
           } : undefined}
           onSave={handleSaveSequence}
           onCancel={closeBuilder}

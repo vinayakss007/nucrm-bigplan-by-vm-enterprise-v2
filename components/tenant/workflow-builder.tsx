@@ -22,7 +22,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2
+  Plus, Save, Trash2, Mail, Bell, Users, Calendar, Zap, Tag, Clock, DollarSign, GitBranch, Loader2, X, Undo2, Redo2, ShieldCheck
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fetchJsonOrThrow } from '@/lib/fetch-json'
@@ -103,6 +103,7 @@ const NODE_PALETTE = [
   { type: 'action_fire_webhook', label: 'Fire Webhook', icon: GitBranch, color: 'bg-orange-500', textColor: 'text-orange-600', bgColor: 'bg-orange-50 dark:bg-orange-950/30', borderColor: 'border-orange-300 dark:border-orange-700' },
   { type: 'condition', label: 'Condition', icon: GitBranch, color: 'bg-yellow-500', textColor: 'text-yellow-600', bgColor: 'bg-yellow-50 dark:bg-yellow-950/30', borderColor: 'border-yellow-300 dark:border-yellow-700' },
   { type: 'wait', label: 'Wait', icon: Clock, color: 'bg-slate-500', textColor: 'text-slate-600', bgColor: 'bg-slate-50 dark:bg-slate-950/30', borderColor: 'border-slate-300 dark:border-slate-700' },
+  { type: 'approval', label: 'Approval', icon: ShieldCheck, color: 'bg-rose-500', textColor: 'text-rose-600', bgColor: 'bg-rose-50 dark:bg-rose-950/30', borderColor: 'border-rose-300 dark:border-rose-700' },
 ]
 
 // The trigger vocabulary is #2806's decision, kept in one client-safe module so
@@ -810,6 +811,23 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                           ))}
                           className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
                         />
+                      </div>
+                    )}
+
+                    {node.data.nodeType === 'approval' && (
+                      <div>
+                        <label htmlFor="wf-approver-roles" className="block text-xs font-medium text-muted-foreground mb-1">Approver roles</label>
+                        <input id="wf-approver-roles"
+                          value={cfg?.approver_roles || ''}
+                          onChange={e => setNodes(nds => nds.map(n =>
+                            n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, approver_roles: e.target.value } } } : n
+                          ))}
+                          className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                          placeholder="manager, finance"
+                        />
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Comma-separated role slugs, in approval order. The run pauses here until the request is approved or rejected in the Approvals inbox.
+                        </p>
                       </div>
                     )}
 

@@ -151,12 +151,23 @@
 .mk-glass {
   background: rgba(25, 22, 17, 0.94);
   border: 1px solid var(--mk-line);
-  /* The 0.95 alpha does the readability work (see comment above); the blur is
-     pure decoration. This surface is the full-width fixed header, so the blur
-     kernel is recomputed across the viewport as content scrolls beneath it.
-     An 8px radius at 150% saturation keeps the glass look while cutting the
-     per-frame blur cost measured for #4386. */
-  backdrop-filter: blur(8px) saturate(150%);
+}
+/* #4386: the blur is kept only on the transient mega-menu overlay. The fixed
+   header also carries .mk-glass, and it is the surface that made this
+   expensive: a full-viewport backdrop filter is recomputed on every scroll
+   frame, while the 0.94 alpha above is what actually carries readability. The
+   menu is small, exists only while the user is interacting, and reads as glass
+   when it floats over the hero, so it keeps an 8px blur wherever the browser
+   can composite one. */
+@supports (backdrop-filter: blur(1px)) {
+  .mk-overlay-glass {
+    backdrop-filter: blur(8px) saturate(150%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mk-overlay-glass {
+    backdrop-filter: none;
+  }
 }
 
 /* Hairline gradient edge used on hero panels and feature cards. */

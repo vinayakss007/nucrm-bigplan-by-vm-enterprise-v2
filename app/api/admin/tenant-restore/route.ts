@@ -20,6 +20,7 @@ import {
   type TenantRestoreLock,
 } from '@/lib/tenant-restore-lock';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const backupSchema = z.object({
   tenantId: z.string().min(1),
@@ -48,7 +49,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+      return NextResponse.json(apiFail('SUPER_ADMIN_ONLY', 'Super admin only'), { status: 403 });
     }
 
     const { searchParams } = new URL(req.url);
@@ -98,7 +99,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       });
       
       if (!result) {
-        return NextResponse.json({ error: 'Backup not found' }, { status: 404 });
+        return NextResponse.json(apiFail('BACKUP_NOT_FOUND', 'Backup not found'), { status: 404 });
       }
 
       // Manual join if needed for tenant info
@@ -115,7 +116,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       });
     }
 
-    return NextResponse.json({ error: 'Missing tenantId or listBackups parameter' }, { status: 400 });
+    return NextResponse.json(apiFail('MISSING_TENANTID_OR_LISTBACKUPS_PARAMETER', 'Missing tenantId or listBackups parameter'), { status: 400 });
   } catch (err: unknown) {
     void logError({ error: err, context: 'admin/tenant-restore GET' });
     return apiError(err instanceof Error ? err : new Error(String(err)));
@@ -126,7 +127,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   const ctx = await requireAuth(req);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+    return NextResponse.json(apiFail('SUPER_ADMIN_ONLY', 'Super admin only'), { status: 403 });
   }
 
   try {
@@ -141,7 +142,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     });
     
     if (!tenant) {
-      return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+      return NextResponse.json(apiFail('TENANT_NOT_FOUND', 'Tenant not found'), { status: 404 });
     }
 
     // Create backup record
@@ -156,7 +157,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (!backupRecord) {
-      return NextResponse.json({ error: 'Failed to create backup record' }, { status: 500 });
+      return NextResponse.json(apiFail('FAILED_TO_CREATE_BACKUP_RECORD', 'Failed to create backup record'), { status: 500 });
     }
 
     // Start async backup
@@ -179,7 +180,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
   const ctx = await requireAuth(req);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+    return NextResponse.json(apiFail('SUPER_ADMIN_ONLY', 'Super admin only'), { status: 403 });
   }
 
   try {
@@ -189,7 +190,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const { backupId, tenantId, restoreOptions } = validated.data;
 
     if (!backupId && !tenantId) {
-      return NextResponse.json({ error: 'backupId or tenantId is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BACKUPID_OR_TENANTID_IS_REQUIRED', 'backupId or tenantId is required'), { status: 400 });
     }
 
     // If backupId provided, restore from that specific backup
@@ -199,7 +200,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       });
 
       if (!backup) {
-        return NextResponse.json({ error: 'Backup not found or not completed' }, { status: 404 });
+        return NextResponse.json(apiFail('BACKUP_NOT_FOUND_OR_NOT_COMPLETED', 'Backup not found or not completed'), { status: 404 });
       }
 
       const targetTenantId = backup.tenantId!;
@@ -210,7 +211,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       });
       
       if (!tenant) {
-        return NextResponse.json({ error: 'Tenant no longer exists' }, { status: 404 });
+        return NextResponse.json(apiFail('TENANT_NO_LONGER_EXISTS', 'Tenant no longer exists'), { status: 404 });
       }
 
       // Start async restore under the per-tenant lock (409 if one is running)
@@ -232,7 +233,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       });
 
       if (!latestBackup) {
-        return NextResponse.json({ error: 'No completed backup found for this tenant' }, { status: 404 });
+        return NextResponse.json(apiFail('NO_COMPLETED_BACKUP_FOUND_FOR_THIS_TENANT', 'No completed backup found for this tenant'), { status: 404 });
       }
 
       const tenant = await db.query.tenants.findFirst({
@@ -240,7 +241,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       });
 
       if (!tenant) {
-        return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+        return NextResponse.json(apiFail('TENANT_NOT_FOUND', 'Tenant not found'), { status: 404 });
       }
 
       const started = await startTenantRestore(latestBackup.id, tenantId, restoreOptions || {}, ctx.userId);
@@ -253,7 +254,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       });
     }
 
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    return NextResponse.json(apiFail('INVALID_REQUEST', 'Invalid request'), { status: 400 });
   } catch (err: unknown) {
     void logError({ error: err, context: 'admin/tenant-restore PUT' });
     return apiError(err instanceof Error ? err : new Error(String(err)));
@@ -264,14 +265,14 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
   const ctx = await requireAuth(req);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+    return NextResponse.json(apiFail('SUPER_ADMIN_ONLY', 'Super admin only'), { status: 403 });
   }
 
   const { searchParams } = new URL(req.url);
   const backupId = searchParams.get('backupId');
 
   if (!backupId) {
-    return NextResponse.json({ error: 'backupId is required' }, { status: 400 });
+    return NextResponse.json(apiFail('BACKUPID_IS_REQUIRED', 'backupId is required'), { status: 400 });
   }
 
   try {
@@ -280,7 +281,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (!deleted) {
-      return NextResponse.json({ error: 'Backup not found' }, { status: 404 });
+      return NextResponse.json(apiFail('BACKUP_NOT_FOUND', 'Backup not found'), { status: 404 });
     }
 
     return NextResponse.json({ message: 'Backup deleted', backupId });

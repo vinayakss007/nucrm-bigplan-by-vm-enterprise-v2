@@ -133,7 +133,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       // leave the admin as a permanent tenant admin. Inherit what the open
       // session captured and retire it instead.
       const [prior] = await tx
-        .select({ id: impersonationSessions.id, notes: impersonationSessions.notes })
+        .select({ id: impersonationSessions.id, notes: impersonationSessions.notes, targetUserId: impersonationSessions.targetUserId })
         .from(impersonationSessions)
         .where(and(
           eq(impersonationSessions.impersonatorId, ctx.userId),
@@ -154,7 +154,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         // record alone, unlike the shared login session the old design parked.
         const priorNotes = parseImpersonationNotes(prior.notes);
         if (typeof priorNotes.tokenHash === 'string' && priorNotes.tokenHash.length > 0) {
+          // #4826: sessions_user_own filters DELETE by user_id =
+          // app.current_user, and this transaction runs as the ADMIN. The
+          // superseded impersonated row belongs to the prior target, so the
+          // delete is a silent no-op unless that identity is adopted for the
+          // statement (the same one-identity window #4810 needed for INSERT).
+          await setUserContext(prior.targetUserId, tx);
           await tx.delete(sessions).where(eq(sessions.tokenHash, priorNotes.tokenHash));
+          await setUserContext(ctx.userId, tx);
         }
         if (typeof priorNotes.adminTokenHash === 'string' && priorNotes.adminTokenHash.length > 0) {
           await tx.delete(sessions).where(eq(sessions.tokenHash, priorNotes.adminTokenHash));

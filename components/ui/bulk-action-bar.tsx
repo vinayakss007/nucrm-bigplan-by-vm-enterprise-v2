@@ -13,6 +13,8 @@ interface BulkAction {
   icon: LucideIcon;
   variant?: 'default' | 'danger';
   onClick: () => void;
+  /** Optional busy state: the action stays visible but cannot be fired twice. */
+  disabled?: boolean;
 }
 
 interface BulkActionBarProps {
@@ -36,8 +38,9 @@ export function BulkActionBar({ selectedCount, onClear, actions }: BulkActionBar
           <button
             key={action.label}
             onClick={action.onClick}
+            disabled={action.disabled}
             className={cn(
-              'flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-lg text-xs font-semibold transition-colors',
+              'flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none',
               action.variant === 'danger'
                 ? 'hover:bg-red-500/20 text-red-300 hover:text-red-200'
                 : 'hover:bg-background/10'

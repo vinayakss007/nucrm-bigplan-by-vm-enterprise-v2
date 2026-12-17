@@ -13,6 +13,7 @@ import { users } from '@/drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const schema = z.object({
   user_email: z.string().email(),
@@ -29,7 +30,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // Only super admins can disable 2FA for others
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+      return NextResponse.json(apiFail('SUPER_ADMIN_REQUIRED', 'Super admin required'), { status: 403 });
     }
 
     const body = await readJsonBody(request);
@@ -44,11 +45,11 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     });
 
     if (!userRow) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json(apiFail('USER_NOT_FOUND', 'User not found'), { status: 404 });
     }
 
     if (!userRow.totpEnabled) {
-      return NextResponse.json({ error: 'User does not have 2FA enabled' }, { status: 400 });
+      return NextResponse.json(apiFail('USER_DOES_NOT_HAVE_2FA_ENABLED', 'User does not have 2FA enabled'), { status: 400 });
     }
 
     // Disable 2FA for user

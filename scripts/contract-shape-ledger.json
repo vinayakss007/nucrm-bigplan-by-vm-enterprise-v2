@@ -26,9 +26,5 @@
   "app/tenant/quotes/[id]/page.tsx": [
     "invoiceId",
     "invoiceNumber"
-  ],
-  "app/tenant/settings/admin/page.tsx": [
-    "plan",
-    "usage"
   ]
 }

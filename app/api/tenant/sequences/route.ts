@@ -107,6 +107,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           name: name.trim(),
           description: description || null,
           status,
+          metadata: v.send_window !== undefined ? { send_window: v.send_window } : undefined,
           createdBy: ctx.userId,
         })
         .returning();
@@ -122,6 +123,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           stepType: step.type || 'email',
           subject: step.subject || null,
           body: step.body || null,
+          metadata: step.metadata ?? {},
           delayHours: Math.floor((step.delay_minutes || 0) / 60),
           delayMinutes: (step.delay_minutes || 0) % 60,
           delayDays: 0,

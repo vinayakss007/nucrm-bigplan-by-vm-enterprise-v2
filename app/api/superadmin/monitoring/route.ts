@@ -12,12 +12,13 @@ import { eq, and, sql, desc, gt, inArray } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { getTrackedCount, getLeakedConnections } from '@/lib/db/leak-detector';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     // Helper function for safe queries
     const safeQuery = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {

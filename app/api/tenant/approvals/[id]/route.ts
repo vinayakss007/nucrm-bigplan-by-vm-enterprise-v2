@@ -20,8 +20,10 @@ import { approvalRequests } from '@/drizzle/schema/core';
 import { eq, and } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
+import { logError } from '@/lib/errors-server';
 import { approveRequest, rejectRequest } from '@/lib/rbac/approval-workflows';
 import { applyApprovedChange } from '@/lib/rbac/approval-producer';
+import { resumeWaitingWorkflow } from '@/lib/automation/workflow-executor';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
@@ -87,6 +89,19 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       return NextResponse.json({ error: 'Failed to update approval request' }, { status: 500 });
     }
 
+    // #4757: a workflow approval step suspends its run, and this decision is
+    // what wakes it. An intermediate chain step leaves the request pending and
+    // the run keeps waiting. A resume failure must not undo the decision: the
+    // resume sweep retries it from the persisted state every five minutes.
+    let resumed: string | undefined;
+    if (existing.entityType === 'workflow_execution' && result.status !== 'pending') {
+      try {
+        resumed = await resumeWaitingWorkflow(existing.entityId);
+      } catch (err) {
+        void logError({ error: err, context: 'tenant/approvals PATCH resume workflow' });
+      }
+    }
+
     await logAudit({
       tenantId: ctx.tenantId,
       userId: ctx.userId,
@@ -102,6 +117,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       status: action === 'approve' ? 'approved' : 'rejected',
       reason: action === 'reject' ? reason : null,
       ...(applied ? { applied } : {}),
+      ...(resumed ? { workflow_resume: resumed } : {}),
     });
   } catch (err) {
     return apiError(err);

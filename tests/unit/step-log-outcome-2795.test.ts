@@ -211,11 +211,11 @@ describe('#2795 — a step the cron does not run is not logged as sent', () => {
   });
 
   it('logs a step type with no handler as failed, naming the type', async () => {
-    const logs = await runStep('whatsapp');
+    const logs = await runStep('call');
     expect(logs.map((l) => l.status)).not.toContain('sent');
     expect(logs).toHaveLength(1);
     expect(logs[0]!.status).toBe('failed');
-    expect(String(logs[0]!.errorMessage)).toContain('whatsapp');
+    expect(String(logs[0]!.errorMessage)).toContain('call');
   });
 
   it('control — a task step really did run, so it still logs sent', async () => {

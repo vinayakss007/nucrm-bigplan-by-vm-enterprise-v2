@@ -8,6 +8,7 @@ import { requireAuth } from '@/lib/auth/middleware';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { getAllFlags, isEnabled, setOverride, deleteOverride, DEFINED_FLAGS } from '@/lib/flags';
 import { readJsonBody } from '@/lib/api/validate';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // #1615: withApiRoute pins ONE connection for the whole handler body so the
 // auth check's setTenantContext() and every db query below share it and RLS
@@ -16,7 +17,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   const ctx = await requireAuth(request);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+    return NextResponse.json(apiFail('SUPER_ADMIN_ONLY', 'Super admin only'), { status: 403 });
   }
 
   const flags = await getAllFlags();
@@ -27,7 +28,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   const ctx = await requireAuth(request);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+    return NextResponse.json(apiFail('SUPER_ADMIN_ONLY', 'Super admin only'), { status: 403 });
   }
 
   const body = await readJsonBody(request);
@@ -50,12 +51,12 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
   const ctx = await requireAuth(request);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+    return NextResponse.json(apiFail('SUPER_ADMIN_ONLY', 'Super admin only'), { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);
   const key = searchParams.get('key');
-  if (!key) return NextResponse.json({ error: 'key required' }, { status: 400 });
+  if (!key) return NextResponse.json(apiFail('KEY_REQUIRED', 'key required'), { status: 400 });
 
   await deleteOverride(key);
   return NextResponse.json({ key, enabled: await isEnabled(key) });
