@@ -20,6 +20,11 @@ import {
   isWorkflowStatus,
   resolveWorkflowLifecycle,
 } from '@/lib/automation/workflow-lifecycle';
+import {
+  flowRecipeActionRows,
+  flowRecipeWorkflowInput,
+  getFlowRecipe,
+} from '@/lib/automation/flow-recipes';
 
 /**
  * GET /api/tenant/workflows
@@ -81,7 +86,22 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     const rawBody = await readJsonBody(request);
-    const validated = validateBody(createWorkflowSchema, rawBody);
+    // #4625: a recipe installs a ready-made draft graph through this same
+    // route instead of a second creation path. The request wins over the
+    // recipe for every field it supplies (the builder's picker sends only
+    // `{ recipe }`, so the recipe fills name/trigger/nodes/edges).
+    const recipeId = typeof rawBody?.recipe === 'string' ? rawBody.recipe : undefined;
+    const recipe = recipeId ? getFlowRecipe(recipeId) : undefined;
+    if (recipeId !== undefined && !recipe) {
+      return NextResponse.json(
+        apiFail('VALIDATION_ERROR', `Unknown workflow recipe: ${recipeId}`),
+        { status: 400 },
+      );
+    }
+    const validated = validateBody(
+      createWorkflowSchema,
+      recipe ? { ...flowRecipeWorkflowInput(recipe), ...rawBody } : rawBody,
+    );
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
     const {
@@ -101,7 +121,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       action_type?: string;
       action_config?: Record<string, unknown>;
       condition_config?: Record<string, unknown>;
-    }[] = rawBody.actions || [];
+    }[] = rawBody.actions || (recipe ? flowRecipeActionRows(recipe) : []);
 
     // #4825: `status` is not in createWorkflowSchema, so it is read from the
     // raw body. `is_active` comes from the validated data (no zod default), so

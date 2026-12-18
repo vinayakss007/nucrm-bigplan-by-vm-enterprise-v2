@@ -43,6 +43,7 @@ import { WorkflowPublishButton } from './workflow-publish-button'
 import { readTriggerPolicy } from '@/lib/automation/workflow-snapshot'
 import { workflowSummary } from '@/lib/automation/workflow-summary'
 import { WorkflowNodeHandles } from './workflow-node-handles'
+import { WorkflowRecipePicker } from './workflow-recipe-picker'
 
 // ─── Custom Node Data Type ─────────────────────────────────────────────────────
 
@@ -583,6 +584,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         {showPalette && (
           <div className="w-56 shrink-0 max-w-[70vw] border-r border-border bg-card overflow-y-auto max-md:absolute max-md:left-0 max-md:top-0 max-md:bottom-0 max-md:z-20 max-md:shadow-xl">
             <div className="p-3">
+              <WorkflowRecipePicker />
               <h3 className="text-sm font-semibold mb-3">Node Palette</h3>
               <div className="space-y-1.5">
                 {NODE_PALETTE.map(palette => {
