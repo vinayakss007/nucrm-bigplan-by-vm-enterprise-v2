@@ -25,6 +25,7 @@ import { createNotification } from '@/lib/notifications';
 import { safeFetch } from '@/lib/security/ssrf';
 import { runSmsChannelAction, runWhatsAppChannelAction } from './send-channels';
 import type { ConfigValue } from './types';
+import type { UndoRecord } from './workflow-undo';
 
 export async function executeActionNode(
   dbOrTx: NodePgDatabase | typeof db,
@@ -44,10 +45,13 @@ export async function executeActionNode(
     status: 'running' as string,
     startedAt: new Date(),
   };
+  // #4737: what reversing this action would take, recorded next to its result.
+  let undo: UndoRecord | null = null;
 
   try {
     // #4737: a dry run records the intent and performs nothing.
     if (dryRun) {
+      actionLog.status = 'skipped';
       await dbOrTx.insert(workflowExecutionLogs).values({ workflowExecutionId: executionId, tenantId, message: `[dry-run] would execute ${actionType}`, level: 'info', stepName: actionType });
       return;
     }
@@ -63,6 +67,7 @@ export async function executeActionNode(
           html: interpolateHtml((data.body as string) || '', ctx),
         });
         if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
+        undo = { kind: 'irreversible', reason: 'the email was already sent' };
         break;
       }
 
@@ -70,6 +75,7 @@ export async function executeActionNode(
         const to = (data.to as string) || (ctx.phone as string);
         if (!to) throw new Error('No phone number available for SMS');
         await runSmsChannelAction({ tenantId, contactId: ctx.contact_id as string | undefined, to, body: interpolate((data.body as string) || '', ctx) });
+        undo = { kind: 'irreversible', reason: 'the SMS was already sent' };
         break;
       }
 
@@ -77,12 +83,13 @@ export async function executeActionNode(
         const to = (data.to as string) || (ctx.phone as string);
         if (!to) throw new Error('No phone number available for WhatsApp');
         await runWhatsAppChannelAction({ tenantId, to, templateName: data.template_name as string | undefined, language: data.language as string | undefined, components: data.template_components as ConfigValue[] | undefined });
+        undo = { kind: 'irreversible', reason: 'the WhatsApp message was already sent' };
         break;
       }
 
       case 'create_task': {
         const contactId = ctx.contact_id as string;
-        await dbOrTx.insert(tasks).values({
+        const [created] = await dbOrTx.insert(tasks).values({
           tenantId,
           title: interpolate((data.title as string) || 'Follow up', ctx),
           priority: (data.priority as string) || 'medium',
@@ -91,19 +98,30 @@ export async function executeActionNode(
           assignedTo: (data.assigned_to as string) || (ctx.user_id as string) || null,
           createdBy: userId || null,
           completed: false,
-        });
+        }).returning({ id: tasks.id });
+        if (created?.id) undo = { kind: 'delete_task', taskId: created.id };
         break;
       }
 
       case 'update_contact': {
         const contactId = ctx.contact_id as string;
         if (!contactId) break;
+        const field = data.field as string | undefined;
         const updates: Record<string, unknown> = { updatedAt: new Date() };
-        if (data.field && data.value) {
-          updates[data.field as string] = data.value;
+        if (field && data.value) {
+          updates[field] = data.value;
         }
         await dbOrTx.update(contacts).set(updates)
           .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
+        if (field && data.value) {
+          // The hydrated contact is the row as it was before this update; if it
+          // is in hand, its value is the honest "previous".
+          const before = (ctx.contact as Record<string, unknown> | undefined)?.[field];
+          const known = ctx.contact && Object.prototype.hasOwnProperty.call(ctx.contact, field);
+          undo = known
+            ? { kind: 'restore_contact_fields', contactId, fields: { [field]: { previous: before ?? null, applied: data.value } } }
+            : { kind: 'unavailable', reason: `the previous value of "${field}" was not captured` };
+        }
         break;
       }
 
@@ -119,6 +137,7 @@ export async function executeActionNode(
         if (!currentTags.includes(tag)) {
           await dbOrTx.update(contacts).set({ tags: [...currentTags, tag], updatedAt: new Date() })
             .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
+          undo = { kind: 'remove_contact_tag', contactId, tag, previousTags: currentTags };
         }
         break;
       }
@@ -135,6 +154,7 @@ export async function executeActionNode(
           link: (data.link as string) || undefined,
         });
         if (!stored) throw new Error('notification was not persisted');
+        undo = { kind: 'irreversible', reason: 'the notification was already delivered' };
         break;
       }
 
@@ -153,13 +173,14 @@ export async function executeActionNode(
           signal: AbortSignal.timeout(10_000),
         });
         if (!res.ok) throw new Error(`webhook returned HTTP ${res.status}`);
+        undo = { kind: 'irreversible', reason: 'the webhook was already delivered' };
         break;
       }
 
       case 'create_deal': {
         const stageId = data.stage_id as string;
         if (!stageId) throw new Error('stage_id required for create_deal');
-        await dbOrTx.insert(deals).values({
+        const [created] = await dbOrTx.insert(deals).values({
           tenantId,
           title: interpolate((data.title as string) || 'New Deal', ctx),
           amount: (data.amount as string) || '0',
@@ -169,12 +190,13 @@ export async function executeActionNode(
           companyId: (ctx.company_id as string) || null,
           assignedTo: (data.assigned_to as string) || (ctx.user_id as string) || null,
           createdBy: userId || null,
-        });
+        }).returning({ id: deals.id });
         // #3409: count the deal this action just made — same reason as the
         // automation engine's identical branch, and the same counter.
         await dbOrTx.update(tenants)
           .set({ currentDeals: sql`COALESCE(${tenants.currentDeals}, 0) + 1` })
           .where(eq(tenants.id, tenantId));
+        if (created?.id) undo = { kind: 'delete_deal', dealId: created.id };
         break;
       }
 
@@ -182,15 +204,20 @@ export async function executeActionNode(
         const contactId = ctx.contact_id as string;
         const assignTo = (data.assigned_to as string) || (ctx.assigned_to as string);
         if (!contactId || !assignTo) break;
+        const contact = ctx.contact as Record<string, unknown> | undefined;
+        const previous = (contact?.assignedTo as string | null | undefined) ?? null;
         await dbOrTx.update(contacts).set({ assignedTo: assignTo, updatedAt: new Date() })
           .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
+        undo = contact
+          ? { kind: 'restore_contact_assignee', contactId, previous, applied: assignTo }
+          : { kind: 'unavailable', reason: 'the previous assignee was not captured' };
         break;
       }
 
       case 'log_call': {
         const contactId = ctx.contact_id as string;
         if (!contactId) break;
-        await dbOrTx.insert(callLogs).values({
+        const [created] = await dbOrTx.insert(callLogs).values({
           tenantId,
           contactId,
           userId: userId || null,
@@ -198,7 +225,8 @@ export async function executeActionNode(
           duration: (data.duration as number) || 0,
           notes: interpolate((data.notes as string) || 'Call logged by workflow', ctx),
           phoneNumber: (data.phone_number as string) || (ctx.phone as string) || null,
-        });
+        }).returning({ id: callLogs.id });
+        if (created?.id) undo = { kind: 'delete_call_log', callLogId: created.id };
         break;
       }
 
@@ -224,7 +252,7 @@ export async function executeActionNode(
     await dbOrTx.insert(workflowActionLogs).values({
       ...actionLog,
       completedAt: new Date(),
-      result: { actionType, data },
+      result: { actionType, data, ...(undo ? { undo } : {}) },
     });
   }
 }
