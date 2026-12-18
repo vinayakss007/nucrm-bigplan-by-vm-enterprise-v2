@@ -12,8 +12,9 @@
  */
 import { db } from '@/drizzle/db';
 import { chatSessions, chatMessages } from '@/drizzle/schema/chat';
-import { contacts, tenants } from '@/drizzle/schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc } from 'drizzle-orm';
+import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
+import { captureLead } from '@/lib/leads/capture';
 
 // ── Types ──────────────────────────────────────────────
 
@@ -158,52 +159,52 @@ export async function closeChatSession(sessionId: string, tenantId: string) {
 }
 
 /**
- * Convert a chat session into a CRM lead/contact.
+ * Convert a chat session into a CRM lead (and its linked contact).
+ *
+ * #4623: this used to insert a CONTACT, store its id in
+ * `chat_sessions.converted_lead_id` and return it as `leadId` — column, return
+ * value and record all disagreed, and the visitor never entered the lead
+ * pipeline. It now captures a real lead through the shared adapter and stores
+ * that lead id. The work runs in the tenant's RLS context: the old bare
+ * transaction could not even read the session under FORCE RLS.
  */
-export async function convertChatToLead(sessionId: string, tenantId: string) {
-  const session = await db.query.chatSessions.findFirst({
-    where: and(
-      eq(chatSessions.id, sessionId),
-      eq(chatSessions.tenantId, tenantId)
-    ),
-  });
+export async function convertChatToLead(sessionId: string, tenantId: string, actorId?: string) {
+  return withTenantContext(tenantId, actorId || NO_USER_SENTINEL, async (tx) => {
+    const session = await tx.query.chatSessions.findFirst({
+      where: and(
+        eq(chatSessions.id, sessionId),
+        eq(chatSessions.tenantId, tenantId)
+      ),
+    });
 
-  if (!session) {
-    return { success: false, error: 'Session not found' };
-  }
+    if (!session) {
+      return { success: false, error: 'Session not found' };
+    }
 
-  if (session.convertedLeadId) {
-    return { success: false, error: 'Session already converted', leadId: session.convertedLeadId };
-  }
+    if (session.convertedLeadId) {
+      return { success: false, error: 'Session already converted', leadId: session.convertedLeadId };
+    }
 
-  // Create contact and update session atomically
-  const contact = await db.transaction(async (tx) => {
-    const [c] = await tx.insert(contacts).values({
+    const name = session.visitorName?.trim() || 'Chat Visitor';
+    const [firstName, ...rest] = name.split(/\s+/);
+
+    const captured = await captureLead(tx, {
       tenantId,
-      firstName: session.visitorName || 'Chat Visitor',
-      email: session.visitorEmail || null,
-      leadSource: 'live_chat',
-      leadStatus: 'new',
-    }).returning();
+      source: 'live_chat',
+      email: session.visitorEmail,
+      firstName,
+      lastName: rest.join(' ') || null,
+      assignedTo: session.assignedTo ?? null,
+      actorId: actorId ?? null,
+      payload: { chat_session_id: sessionId, channel: session.channel ?? 'web' },
+    });
 
-    // Update session with converted lead reference
     await tx.update(chatSessions)
-      .set({ convertedLeadId: c!.id })
-      .where(eq(chatSessions.id, sessionId));
+      .set({ convertedLeadId: captured.leadId, updatedAt: new Date() })
+      .where(and(eq(chatSessions.id, sessionId), eq(chatSessions.tenantId, tenantId)));
 
-    // #3409: the contact this conversion admits is counted by the tenant's
-    // quota column, so it moves inside the same transaction. Leaving it out
-    // made the tenant look smaller than it was to every later `maxContacts`
-    // check, and a swallowed failure here would have done the same thing.
-    await tx
-      .update(tenants)
-      .set({ currentContacts: sql`COALESCE(${tenants.currentContacts}, 0) + 1` })
-      .where(eq(tenants.id, tenantId));
-
-    return c!;
+    return { success: true, leadId: captured.leadId, contactId: captured.contactId };
   });
-
-  return { success: true, leadId: contact.id };
 }
 
 /**

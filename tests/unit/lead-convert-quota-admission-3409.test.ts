@@ -101,6 +101,10 @@ const tx = {
     contacts: { findFirst: async () => state.existingContactByEmail },
     pipelines: { findFirst: async () => ({ id: 'pipeline-1' }) },
     dealStages: { findFirst: async () => ({ id: 'stage-1', order: 1 }) },
+    // #4623: conversion mirrors lead history onto the contact timeline.
+    // Empty history keeps the copy a no-op; the copy has its own test file.
+    leadActivities: { findMany: async () => [] },
+    activities: { findFirst: async () => null },
   },
   insert: (table: unknown) => ({
     values: () => {

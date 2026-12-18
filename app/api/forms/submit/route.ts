@@ -18,6 +18,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { findMissingRequiredFields } from '@/lib/forms/field-shape';
 import { isEntityId } from '@/lib/id';
 import { clientDbErrorResponse } from '@/lib/api/db-client-error';
+import { captureLead } from '@/lib/leads/capture';
 
 const formSubmitSchema = z.object({
   form_id: z.string().min(1, 'Form ID is required'),
@@ -228,6 +229,32 @@ export async function POST(req: NextRequest) {
               .where(eq(tenants.id, form.tenantId));
           }
         }
+      }
+
+      // #4623: capture a real lead for the same person, in the same
+      // transaction as the contact above, so a form submission feeds the lead
+      // pipeline (scoring, assignment, routing) instead of stopping at
+      // `contacts`. The adapter resolves the contact that was just written and
+      // applies the tenant's assignment rules. `capture_as: 'contact'` in the
+      // form settings keeps the old contact-only behaviour for a tenant that
+      // opted out; every other form captures a lead.
+      const captureAs = (form.settings as Record<string, unknown> | null)?.['capture_as'];
+      if (email && captureAs !== 'contact') {
+        const name = String(formData.name || '');
+        await captureLead(tx, {
+          tenantId: form.tenantId,
+          source: `Form: ${form.name}`,
+          email,
+          firstName: String(formData.first_name || name.split(' ')[0] || 'Unknown'),
+          lastName: String(formData.last_name || name.split(' ').slice(1).join(' ') || 'Lead'),
+          phone: String(formData.phone || formData.phone_number || ''),
+          companyName: String(formData.company || formData.company_name || ''),
+          message,
+          tags: ['Form Submission', `Form: ${form.name}`],
+          formId: form.id,
+          fallbackAssignee: form.owner_id,
+          payload: { form_id: form.id, form_name: form.name },
+        });
       }
 
       // 4. Record the submission

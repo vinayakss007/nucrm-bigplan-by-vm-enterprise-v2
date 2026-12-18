@@ -47,6 +47,9 @@ function makeSelectChain(label: string) {
     const b: Record<string, unknown> = {};
     for (const m of ['from', 'innerJoin', 'where']) b[m] = () => b;
     b['limit'] = () => Promise.resolve([{ ...formRow }]);
+    // Awaiting a drizzle query runs it; the OID allocation awaits `.where()`
+    // directly, so the chain has to be thenable like the real builder.
+    b['then'] = (resolve: (v: unknown) => unknown) => resolve([{ ...formRow }]);
     return b;
   };
 }
@@ -56,6 +59,10 @@ const txMock = {
   select: makeSelectChain('lookup'),
   query: {
     contacts: { findFirst: async () => null },
+    // #4623: form capture now funnels through lib/leads/capture, which
+    // dedupes against leads and resolves a company.
+    leads: { findFirst: async () => null },
+    companies: { findFirst: async () => null },
   },
   insert: () => {
     txCalls.push('insert');

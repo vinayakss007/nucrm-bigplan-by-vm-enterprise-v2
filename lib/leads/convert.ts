@@ -21,6 +21,7 @@ import { logAudit } from '@/lib/audit';
 import { fireWebhooks } from '@/lib/webhooks';
 import { createNotification } from '@/lib/notifications';
 import { logError } from '@/lib/errors-server';
+import { copyLeadHistoryToContact } from '@/lib/leads/convert-history';
 
 export interface ConvertLeadParams {
   tenantId: string;
@@ -361,6 +362,13 @@ export async function convertLeadCore(
       description: 'Lead converted to contact',
       activityData: { contact_id: contactId, created_by: actorId }
     }).catch((err) => logError({ error: err, context: "async-catch:leads/convert" }));
+
+    // #4623: the contact's timeline used to start empty on conversion because
+    // lead_activities rows die with the lead's own pipeline. Mirror them onto
+    // the contact once (marker-guarded), after the converted marker above.
+    if (contactId) {
+      await copyLeadHistoryToContact(tx, { tenantId, leadId: id, contactId, actorId });
+    }
 
     // ── 4. Optionally create a deal ─────────────────────────────────
     let dealId: string | null = null;

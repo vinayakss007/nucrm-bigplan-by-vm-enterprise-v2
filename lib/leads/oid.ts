@@ -24,10 +24,11 @@
 
 import { eq, sql } from 'drizzle-orm';
 import { leads } from '@/drizzle/schema';
-import type { db as dbType } from '@/drizzle/db';
+import type { TenantDb } from '@/lib/db';
+import type { RlsTransaction } from '@/lib/db/rls';
 
 export async function generateLeadOid(
-  tx: typeof dbType,
+  tx: RlsTransaction | TenantDb,
   tenantId: string,
   now: Date = new Date(),
 ): Promise<string> {

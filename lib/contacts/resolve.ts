@@ -31,7 +31,8 @@
 
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { contacts, companies, tenants } from '@/drizzle/schema';
-import type { db as dbType } from '@/drizzle/db';
+import type { TenantDb } from '@/lib/db';
+import type { RlsTransaction } from '@/lib/db/rls';
 
 export interface ResolveLeadInput {
   firstName?: string | null;
@@ -64,9 +65,9 @@ export interface ResolveResult {
  * Returns null if no companyName provided.
  */
 export async function resolveOrCreateCompany(
-  tx: typeof dbType,
+  tx: RlsTransaction | TenantDb,
   tenantId: string,
-  userId: string,
+  userId: string | null,
   lead: Pick<ResolveLeadInput, 'companyName' | 'companyId' | 'companyIndustry' | 'website'>,
 ): Promise<string | null> {
   if (lead.companyId) return lead.companyId;
@@ -90,7 +91,9 @@ export async function resolveOrCreateCompany(
       name,
       industry: lead.companyIndustry || null,
       website: lead.website || null,
-      createdBy: userId,
+      // Public capture paths (forms, chat, embed) have no authenticated actor.
+      // createdBy is an FK to users, so the nil sentinel must not be written.
+      createdBy: userId || undefined,
     })
     .returning({ id: companies.id });
 
@@ -105,9 +108,9 @@ export async function resolveOrCreateCompany(
  * we only fill blanks and bump score upward.
  */
 export async function resolveOrCreateContactForLead(
-  tx: typeof dbType,
+  tx: RlsTransaction | TenantDb,
   tenantId: string,
-  userId: string,
+  userId: string | null,
   lead: ResolveLeadInput,
 ): Promise<ResolveResult> {
   const companyId = await resolveOrCreateCompany(tx, tenantId, userId, lead);
@@ -160,7 +163,7 @@ export async function resolveOrCreateContactForLead(
       city: lead.city || null,
       linkedinUrl: lead.linkedinUrl || null,
       assignedTo: (lead.assignedTo as string | null) || null,
-      createdBy: userId,
+      createdBy: userId || undefined,
       notes: lead.internalNotes || null,
     })
     .returning({ id: contacts.id });

@@ -24,6 +24,7 @@ import { scheduleInboundWorkflows } from '@/lib/webhooks/inbound-workflows';
 // the #1843/#422 size ratchet — the same reason `lib/webhooks/inbound-auth.ts`
 // exists.
 import { resolveRequestedStage, resolveDefaultStage } from '@/lib/webhooks/inbound-stages';
+import { captureInboundLead } from '@/lib/webhooks/inbound-capture';
 import { logAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
 import { devLogger } from '@/lib/dev-logger';
@@ -545,15 +546,12 @@ async function handleLead(
     return { id: existing.id, action: 'updated' };
   }
 
-  const [newLead] = await tx.insert(leads).values({
-    ...leadData,
-    tenantId,
-    createdBy: userId,
-    ownerId: (d['ownerId'] as string) || userId,
-    createdAt: new Date(),
-  }).returning({ id: leads.id });
+  // #4623: creation goes through the shared capture adapter.
+  const capturedId = await captureInboundLead(tx, {
+    tenantId, userId, email, firstName, data: d, fields: leadData,
+  });
 
-  return { id: newLead?.id ?? null, action: 'created' };
+  return { id: capturedId, action: 'created' };
 }
 
 

@@ -11,6 +11,21 @@ const mockTxInsert = vi.fn(() => ({ values: mockTxValues }));
 const mockTxSet = vi.fn(() => ({ where: vi.fn() }));
 const mockTxUpdate = vi.fn(() => ({ set: mockTxSet }));
 
+// #4623: chat conversion now runs in a tenant RLS context and delegates the
+// actual capture to the shared lead adapter. Both are boundary mocks here;
+// the adapter's own behaviour is covered by its test file.
+const H = vi.hoisted(() => ({
+  captureLead: vi.fn(),
+  tx: {} as Record<string, unknown>,
+}));
+
+vi.mock('@/lib/leads/capture', () => ({ captureLead: H.captureLead }));
+vi.mock('@/lib/db/rls', () => ({
+  withTenantContext: async (_tenant: string, _user: string, fn: (tx: unknown) => Promise<unknown>) =>
+    fn(H.tx),
+  NO_USER_SENTINEL: '00000000-0000-0000-0000-000000000000',
+}));
+
 vi.mock('@/drizzle/db', () => ({
   db: {
     insert: (...args: unknown[]) => mockInsert(...args),
@@ -276,33 +291,54 @@ describe('Chat - closeChatSession', () => {
 describe('Chat - convertChatToLead', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    H.tx = {
+      query: { chatSessions: { findFirst: mockFindFirst } },
+      update: mockTxUpdate,
+    };
+    mockTxSet.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
   });
 
-  it('converts session to lead contact', async () => {
+  it('captures a real lead and stores the LEAD id on the session (#4623)', async () => {
     mockFindFirst.mockResolvedValue({
-      id: 'session-1', visitorName: 'Jane Doe', visitorEmail: 'jane@example.com', convertedLeadId: null,
+      id: 'session-1', visitorName: 'Jane Doe', visitorEmail: 'jane@example.com',
+      assignedTo: null, channel: 'web', convertedLeadId: null,
     });
-    mockTxReturning.mockResolvedValue([{ id: 'contact-1' }]);
-    mockTxSet.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+    H.captureLead.mockResolvedValue({
+      leadId: 'lead-1', contactId: 'contact-1', created: true, assignedTo: null,
+    });
 
     const result = await convertChatToLead('session-1', 'tenant-1');
 
     expect(result.success).toBe(true);
-    expect(result.leadId).toBe('contact-1');
-    // #3409 — the contact created here must pay for itself in tenants.current_contacts
-    expect(mockTxUpdate).toHaveBeenCalledWith(expect.objectContaining({ currentContacts: 'current_contacts' }));
+    expect(result.leadId).toBe('lead-1');
+    expect(H.captureLead).toHaveBeenCalledWith(
+      H.tx,
+      expect.objectContaining({
+        tenantId: 'tenant-1',
+        source: 'live_chat',
+        email: 'jane@example.com',
+        firstName: 'Jane',
+        lastName: 'Doe',
+        payload: expect.objectContaining({ chat_session_id: 'session-1' }),
+      })
+    );
+    expect(mockTxUpdate).toHaveBeenCalled();
+    expect(mockTxSet).toHaveBeenCalledWith(
+      expect.objectContaining({ convertedLeadId: 'lead-1' })
+    );
   });
 
   it('rejects conversion if already converted', async () => {
     mockFindFirst.mockResolvedValue({
-      id: 'session-1', convertedLeadId: 'existing-contact-1',
+      id: 'session-1', convertedLeadId: 'existing-lead-1',
     });
 
     const result = await convertChatToLead('session-1', 'tenant-1');
 
     expect(result.success).toBe(false);
     expect(result.error).toBe('Session already converted');
-    expect(result.leadId).toBe('existing-contact-1');
+    expect(result.leadId).toBe('existing-lead-1');
+    expect(H.captureLead).not.toHaveBeenCalled();
   });
 
   it('returns error when session not found', async () => {
@@ -312,18 +348,24 @@ describe('Chat - convertChatToLead', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toBe('Session not found');
+    expect(H.captureLead).not.toHaveBeenCalled();
   });
 
   it('uses default name when visitorName is missing', async () => {
     mockFindFirst.mockResolvedValue({
       id: 'session-1', visitorName: null, visitorEmail: null, convertedLeadId: null,
     });
-    mockTxReturning.mockResolvedValue([{ id: 'contact-2' }]);
-    mockTxSet.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+    H.captureLead.mockResolvedValue({
+      leadId: 'lead-2', contactId: null, created: true, assignedTo: null,
+    });
 
     const result = await convertChatToLead('session-1', 'tenant-1');
 
     expect(result.success).toBe(true);
+    expect(H.captureLead).toHaveBeenCalledWith(
+      H.tx,
+      expect.objectContaining({ firstName: 'Chat', lastName: 'Visitor' })
+    );
   });
 });
 

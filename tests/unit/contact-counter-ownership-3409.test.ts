@@ -104,7 +104,6 @@ describe('#3409 A — whoever inserts a contact owns the counter', () => {
       'app/api/tenant/contacts/route.ts',
       'app/api/v1/contacts/route.ts',
       'app/api/webhooks/inbound/route.ts',
-      'lib/chat.ts',
       'lib/contacts/resolve.ts',
       'lib/leads/convert.ts',
       'lib/import/contacts.ts',
@@ -136,7 +135,13 @@ describe('#3409 A — whoever inserts a contact owns the counter', () => {
 });
 
 describe('#3409 C — the resolver owns the bump its callers used to skip or duplicate', () => {
-  const RESOLVER_CALLERS = ['app/api/tenant/leads/import/route.ts', 'app/api/tenant/leads/route.ts'];
+  const RESOLVER_CALLERS = [
+    'app/api/tenant/leads/import/route.ts',
+    'app/api/tenant/leads/route.ts',
+    // #4623: the shared capture adapter is a third lead door, and it must let
+    // the resolver own the bump exactly like the other two.
+    'lib/leads/capture.ts',
+  ];
 
   it('is called from exactly the two lead doors that create contacts', () => {
     const found = filesUnder(ROOT, ['app', 'lib'])

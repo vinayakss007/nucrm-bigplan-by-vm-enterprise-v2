@@ -16,6 +16,7 @@ import {
   contacts,
   emailLog,
   emailTracking,
+  leads,
   leadWarmingMessages,
   leadWarmingReplies,
   meetings,
@@ -24,7 +25,7 @@ import {
   whatsappConversations,
   whatsappMessages,
 } from '@/drizzle/schema';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
@@ -222,9 +223,13 @@ export const GET = withApiRoute(async (request: NextRequest,
       })
         .from(chatMessages)
         .innerJoin(chatSessions, eq(chatSessions.id, chatMessages.sessionId))
+        // #4623: converted_lead_id now stores a LEAD id. Join it to reach the
+        // contact, and keep the legacy equality so sessions converted before
+        // the fix (which stored a contact id there) still show up.
+        .leftJoin(leads, eq(leads.id, chatSessions.convertedLeadId))
         .where(and(
           eq(chatMessages.tenantId, ctx.tenantId),
-          eq(chatSessions.convertedLeadId, id),
+          or(eq(leads.contactId, id), eq(chatSessions.convertedLeadId, id)),
           isNull(chatMessages.deletedAt),
         ))
         .orderBy(desc(chatMessages.createdAt))

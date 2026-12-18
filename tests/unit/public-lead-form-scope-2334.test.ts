@@ -68,6 +68,14 @@ vi.mock('@/drizzle/db', () => {
   };
   const makeTx = () => ({
     execute: async () => undefined,
+    // #4623: capture allocates a per-tenant lead OID (a locked tenant read) and
+    // asks the assignment resolver for a rule. The OID read answers one row; the
+    // rule read is left short so the resolver falls back to "no rule".
+    select: () => ({
+      from: () => ({
+        where: async () => [{ maxNum: 0 }],
+      }),
+    }),
     query: {
       leads: { findFirst: async () => harness.state.existingLead },
       contacts: { findFirst: async () => null },
@@ -229,15 +237,24 @@ describe('POST /api/leads/public — form scoping and submission integrity (#233
     const res = await (await handler())(post(capture({ form_id: FORM_ID })));
     expect(res.status).toBe(201);
     expect(harness.state.txInserts.map((i) => i.table)).toContain('form_submissions');
-    expect(harness.state.txUpdates.map((u) => u.table)).toEqual(['leads', 'forms']);
+    // #4623: the existing lead is backfilled with a contact link (the capture
+    // resolver creates the contact and pays the counter), then the form counter
+    // moves. The submission is still part of that same transaction.
+    expect(harness.state.txUpdates.map((u) => u.table)).toEqual(
+      expect.arrayContaining(['tenants', 'leads', 'forms'])
+    );
   });
 
-  it('is unchanged for the no-form capture path', async () => {
+  it('captures the lead through the shared adapter on the no-form path (#4623)', async () => {
     harness.state.formRow = undefined;
     const res = await (await handler())(post(capture()));
     expect(res.status).toBe(201);
     expect(harness.state.formLookupWhere).toEqual([]);
-    expect(harness.state.txInserts.map((i) => i.table)).toEqual(['leads', 'lead_activities']);
-    expect(harness.state.txUpdates).toEqual([]);
+    // One contact (resolved by the adapter), one lead, its history rows.
+    expect(harness.state.txInserts.map((i) => i.table)).toEqual([
+      'contacts', 'leads', 'lead_activities', 'activities',
+    ]);
+    // The contact resolver owns tenants.current_contacts; the route owns no bump.
+    expect(harness.state.txUpdates.map((u) => u.table)).toEqual(['tenants']);
   });
 });

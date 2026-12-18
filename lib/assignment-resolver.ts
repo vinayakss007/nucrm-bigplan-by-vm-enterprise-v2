@@ -27,7 +27,8 @@
 
 import { and, eq, desc, isNull } from 'drizzle-orm';
 import { assignmentRules, assignmentLogs, teamMembers } from '@/drizzle/schema';
-import type { db as dbType } from '@/drizzle/db';
+import type { TenantDb } from '@/lib/db';
+import type { RlsTransaction } from '@/lib/db/rls';
 import {
   roundRobin,
   territoryBased,
@@ -88,7 +89,7 @@ export interface ResolvedAssignment {
  * @returns the chosen assignment, or null if no rule could decide.
  */
 export async function resolveAssignee(
-  tx: typeof dbType,
+  tx: RlsTransaction | TenantDb,
   params: {
     tenantId: string;
     entityType: AssignableEntity;
