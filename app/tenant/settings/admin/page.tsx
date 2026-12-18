@@ -19,8 +19,6 @@ interface OrgTenant {
 }
 interface Org {
   tenant?: OrgTenant;
-  plan?: Plan;
-  usage?: Usage;
 }
 interface Plan {
   name?: string;
@@ -47,11 +45,26 @@ interface Usage {
   current_contacts?: number;
   current_deals?: number;
 }
+/** Flat shape GET /api/tenant/workspace actually answers (#4843). */
+interface Workspace {
+  name?: string;
+  status?: string;
+  trial_ends_at?: string | null;
+  plan_name?: string;
+  price_monthly?: string | number | null;
+  price_yearly?: string | number | null;
+  max_contacts?: number;
+  max_deals?: number;
+  max_users?: number;
+  max_automations?: number;
+  current_contacts?: number;
+  current_deals?: number;
+}
 
 export default function OrganizationAdminPage() {
   // #1328: load org overview + members via TanStack Query (was raw fetch +
   // useEffect + manual client cache + interval refetch).
-  const { data: orgData, isLoading: orgLoading, error: orgError, refetch: refetchOrg } = useApiQuery<Org & { plan?: Plan; usage?: Usage }>(
+  const { data: orgData, isLoading: orgLoading, error: orgError, refetch: refetchOrg } = useApiQuery<Workspace>(
     ['tenant', 'workspace'],
     '/api/tenant/workspace',
   );
@@ -61,10 +74,22 @@ export default function OrganizationAdminPage() {
   );
 
   const loading = orgLoading || membersLoading;
-  const org: Org | null = orgData ?? null;
-  const plan: Plan | null = orgData?.plan ?? {};
+  // #4843: shape the flat row into the view model instead of reading objects
+  // the endpoint never sends.
+  const org: Org | null = orgData
+    ? { tenant: { name: orgData?.name, status: orgData?.status, trial_ends_at: orgData?.trial_ends_at } }
+    : null;
+  const plan: Plan = {
+    name: orgData?.plan_name,
+    price_monthly: Number(orgData?.price_monthly ?? 0),
+    price_yearly: Number(orgData?.price_yearly ?? 0),
+    max_contacts: orgData?.max_contacts,
+    max_deals: orgData?.max_deals,
+    max_users: orgData?.max_users,
+    max_automations: orgData?.max_automations,
+  };
   const members: Member[] = membersData?.data ?? [];
-  const usage: Usage = orgData?.usage ?? {};
+  const usage: Usage = { current_contacts: orgData?.current_contacts, current_deals: orgData?.current_deals };
 
   // #2872: both reads bound their `error`, but the page branched on the bare flag — `orgError ||
   // membersError` — and threw the entire panel away for it. TanStack keeps `data` when a refresh of a

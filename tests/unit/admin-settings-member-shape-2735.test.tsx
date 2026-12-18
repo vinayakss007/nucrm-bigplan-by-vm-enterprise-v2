@@ -46,7 +46,20 @@ function stubQueries(members: { data?: unknown } | undefined, plan: Record<strin
     const name = (key ?? []).map(String).join('/');
     if (name.includes('members')) return { data: members, isLoading: false, error: null };
     return {
-      data: { tenant: { name: 'Acme', status: 'active' }, plan, usage: { current_contacts: 40, current_deals: 9 } },
+      data: {
+        name: 'Acme',
+        status: 'active',
+        trial_ends_at: null,
+        plan_name: plan['name'],
+        price_monthly: plan['price_monthly'] ?? 0,
+        price_yearly: plan['price_yearly'] ?? 0,
+        max_users: plan['max_users'],
+        max_contacts: plan['max_contacts'],
+        max_deals: plan['max_deals'],
+        max_automations: plan['max_automations'],
+        current_contacts: 40,
+        current_deals: 9,
+      },
       isLoading: false,
       error: null,
     };
