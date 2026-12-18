@@ -638,7 +638,7 @@ describe('the ratchet this slice is measured by (#2872)', () => {
     expect(src).not.toMatch(/new ApiQueryError\('not found'/);
     const fetcher = readFileSync(join(ROOT, 'lib/query/client.tsx'), 'utf8');
     expect(fetcher, 'apiFetcher no longer builds the status message the pages promise the customer')
-      .toMatch(/throw new ApiQueryError\(`Request failed \(\$\{res\.status\}\)`, res\.status, info\)/);
+      .toMatch(/throw new ApiQueryError\(`Request failed \(\$\{res\.status\}\)`, res\.status, body\)/);
   });
 
   it('is on `useApiQuery` now — the migration this ratchet reserved for its own issue', () => {
