@@ -84,9 +84,11 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * 130 after #4497 put `/api/scim` in PUBLIC_PATHS (the two SCIM route files);
  * 131 after #4496 added app/auth/layout.tsx to the derived surface; 132 after
  * #4598 added the public form analytics route (count re-measured 2026-12-14);
- * 134 after #4766 added the two SCIM Groups route files.
+ * 134 after #4766 added the two SCIM Groups route files; 146 after #4628 added
+ * the public booking page, its two API routes and the booking library they
+ * reach (re-measured 2026-12-17 on the merged tree).
  */
-export const MIN_SCANNED_FILES = 142;
+export const MIN_SCANNED_FILES = 146;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this
@@ -112,6 +114,11 @@ export const MIN_TABLE_READS = 200;
  */
 export const CONTEXT_HELPERS = [
   'withTenantContext',
+  // 2026-12-17 (#4628): the branded tenant client (lib/db/tenant-client.ts) IS
+  // withTenantContext with a narrower callback type. A public booking route
+  // reaches lib/calendar-sync/service.ts, which uses it, so omitting it counted
+  // every read through it as unbound and inflated the lib pin by 13.
+  'withTenantDb',
   'withSecurityContext',
   'withUserContext',
   'withAuthLookupContext',

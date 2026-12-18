@@ -47,3 +47,4 @@ export * from './analytics';
 export * from './record-links';
 export * from './teams';
 export * from './custom-entities';
+export * from './booking';
