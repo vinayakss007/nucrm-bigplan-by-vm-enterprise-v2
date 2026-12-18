@@ -7,11 +7,6 @@
     "errors",
     "summary"
   ],
-  "app/tenant/ai/draft/page.tsx": [
-    "companies",
-    "contacts",
-    "deals"
-  ],
   "app/tenant/ai/lead-scoring/page.tsx": [
     "leads"
   ],
