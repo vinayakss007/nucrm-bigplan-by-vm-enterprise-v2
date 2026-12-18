@@ -406,7 +406,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
 
       {/* Tabs */}
       <div className="flex items-center gap-2 border-b border-border overflow-x-auto">
-        <button
+        <button data-tab="overview"
           onClick={() => setActiveTab('overview')}
           className={cn(
             'px-4 py-2 text-sm font-medium transition-colors border-b-2 shrink-0 whitespace-nowrap',
@@ -417,7 +417,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
         >
           Overview
         </button>
-        <button
+        <button data-tab="activities"
           onClick={() => setActiveTab('activities')}
           className={cn(
             'px-4 py-2 text-sm font-medium transition-colors border-b-2 shrink-0 whitespace-nowrap',
@@ -426,9 +426,9 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               : 'border-transparent text-muted-foreground hover:text-foreground'
           )}
         >
-          Activities ({activities.length})
+          Conversation ({activities.length})
         </button>
-        <button
+        <button data-tab="notes"
           onClick={() => setActiveTab('notes')}
           className={cn(
             'px-4 py-2 text-sm font-medium transition-colors border-b-2 shrink-0 whitespace-nowrap',
