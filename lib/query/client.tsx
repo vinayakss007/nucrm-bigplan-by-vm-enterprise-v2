@@ -32,6 +32,23 @@ export class ApiQueryError extends Error {
     this.status = status;
     this.info = info;
   }
+
+  /**
+   * The server's own explanation, when the response body carried one
+   * (`{ error: "Module not active: sales-quotes" }`, `{ error: { message } }`
+   * or `{ message }`). Pages show this instead of a bare status code.
+   */
+  get serverMessage(): string | null {
+    const body = this.info;
+    if (!body || typeof body !== 'object') return null;
+    const { error, message } = body as { error?: unknown; message?: unknown };
+    if (typeof error === 'string' && error.trim()) return error;
+    if (error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string') {
+      return (error as { message: string }).message;
+    }
+    if (typeof message === 'string' && message.trim()) return message;
+    return null;
+  }
 }
 
 /**

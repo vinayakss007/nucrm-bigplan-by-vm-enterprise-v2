@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useApiQuery } from '@/lib/query/client';
+import { useApiQuery, ApiQueryError } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams } from 'next/navigation';
 import { Plus, Search, Package, X, FileText, Loader2 } from 'lucide-react';
@@ -119,7 +119,11 @@ function OrdersPageInner() {
   // working on, one second after they saved an order.
   const failed = Boolean(ordersError) && !ordersData;
   const stale = Boolean(ordersError) && Boolean(ordersData);
-  const reason = ordersError?.message || 'no response from the server';
+  const reason = (ordersError instanceof ApiQueryError ? ordersError.serverMessage : null)
+    || ordersError?.message || 'no response from the server';
+  const moduleBlocked = ordersError instanceof ApiQueryError
+    && ordersError.status === 403
+    && /module/i.test(ordersError.serverMessage ?? '');
 
   const { data: contactsData, error: contactsError, refetch: refetchContacts } = useApiQuery<{ data?: Array<{ id: string; first_name?: string | null; last_name?: string | null; email?: string | null }> }>(
     ORDER_CONTACTS_QUERY,
@@ -292,7 +296,15 @@ function OrdersPageInner() {
       {loading ? (
         <div className="flex items-center justify-center py-12 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin mr-2" />Loading orders...</div>
       ) : failed ? (
-        <InlineErrorState message={`Failed to load orders: ${reason}`} onRetry={refetchOrders} />
+        <div className="space-y-2">
+          <InlineErrorState message={`Failed to load orders: ${reason}`} onRetry={refetchOrders} />
+          {moduleBlocked && (
+            <p className="text-sm text-muted-foreground">
+              The Orders module is not enabled for this workspace.{' '}
+              <Link href="/tenant/modules" className="text-violet-600 hover:underline">Open Modules</Link>
+            </p>
+          )}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <Package className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />

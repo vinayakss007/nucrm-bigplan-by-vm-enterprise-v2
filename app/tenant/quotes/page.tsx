@@ -7,10 +7,11 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useApiQuery } from '@/lib/query/client';
+import { useApiQuery, ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Plus, Search, FileText, X, Send, Loader2 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import { quotePayload } from '@/lib/billing/create-payloads';
@@ -103,7 +104,13 @@ function QuotesPageInner() {
   // apart, and the list branch treated both as an outage.
   const failed = Boolean(quotesError) && !quotesData;
   const stale = Boolean(quotesError) && Boolean(quotesData);
-  const reason = quotesError?.message || 'no response from the server';
+  // Name the server's reason ("Module not active: sales-quotes") instead of
+  // only "Request failed (403)".
+  const reason = (quotesError instanceof ApiQueryError ? quotesError.serverMessage : null)
+    || quotesError?.message || 'no response from the server';
+  const moduleBlocked = quotesError instanceof ApiQueryError
+    && quotesError.status === 403
+    && /module/i.test(quotesError.serverMessage ?? '');
 
   const { data: contactsData, error: contactsError, refetch: refetchContacts } = useApiQuery<{ data?: Array<{ id: string; first_name?: string | null; last_name?: string | null; email?: string | null }> }>(
     QUOTE_CONTACTS_QUERY,
@@ -270,7 +277,15 @@ function QuotesPageInner() {
       {loading ? (
         <div className="flex items-center justify-center py-12 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin mr-2" />Loading quotes...</div>
       ) : failed ? (
-        <InlineErrorState message={`Failed to load quotes: ${reason}`} onRetry={refetchQuotes} />
+        <div className="space-y-2">
+          <InlineErrorState message={`Failed to load quotes: ${reason}`} onRetry={refetchQuotes} />
+          {moduleBlocked && (
+            <p className="text-sm text-muted-foreground">
+              The Quotes module is not enabled for this workspace.{' '}
+              <Link href="/tenant/modules" className="text-violet-600 hover:underline">Open Modules</Link>
+            </p>
+          )}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <FileText className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
