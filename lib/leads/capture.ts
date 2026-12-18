@@ -29,7 +29,7 @@
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { activities, leadActivities, leads } from '@/drizzle/schema';
-import type { db as dbType } from '@/drizzle/db';
+import type { RlsTransaction } from '@/lib/db/rls';
 import { resolveOrCreateContactForLead } from '@/lib/contacts/resolve';
 import { resolveAssignee } from '@/lib/assignment-resolver';
 
@@ -100,7 +100,7 @@ export interface CaptureLeadResult {
  * same person submitting through a second channel returns the same lead.
  */
 export async function captureLead(
-  tx: typeof dbType,
+  tx: RlsTransaction,
   input: CaptureLeadInput
 ): Promise<CaptureLeadResult> {
   const {

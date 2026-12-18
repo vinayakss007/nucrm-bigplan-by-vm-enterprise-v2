@@ -31,7 +31,7 @@
 
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { contacts, companies, tenants } from '@/drizzle/schema';
-import type { db as dbType } from '@/drizzle/db';
+import type { RlsTransaction } from '@/lib/db/rls';
 
 export interface ResolveLeadInput {
   firstName?: string | null;
@@ -64,7 +64,7 @@ export interface ResolveResult {
  * Returns null if no companyName provided.
  */
 export async function resolveOrCreateCompany(
-  tx: typeof dbType,
+  tx: RlsTransaction,
   tenantId: string,
   userId: string | null,
   lead: Pick<ResolveLeadInput, 'companyName' | 'companyId' | 'companyIndustry' | 'website'>,
@@ -109,7 +109,7 @@ export async function resolveOrCreateCompany(
  * and a sentinel uuid would violate it.
  */
 export async function resolveOrCreateContactForLead(
-  tx: typeof dbType,
+  tx: RlsTransaction,
   tenantId: string,
   userId: string | null,
   lead: ResolveLeadInput,
