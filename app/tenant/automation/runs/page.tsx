@@ -9,13 +9,14 @@
  * Run history for both automation engines (#4737).
  * Reads /api/tenant/automation/runs; nothing here writes.
  */
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import Link from 'next/link';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { formatDateTimeShort } from '@/lib/utils';
-import { ArrowLeft, CheckCircle2, Clock, History, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, Clock, History, XCircle } from 'lucide-react';
+import { WorkflowRunDetail } from '@/components/tenant/automation/workflow-run-detail';
 import type { RunEntry, RunsPage } from '@/lib/automation/runs';
 
 type SourceFilter = 'all' | RunEntry['source'];
@@ -44,6 +45,9 @@ function duration(run: RunEntry): string {
 
 export default function RunHistoryPage() {
   const [source, setSource] = useState<SourceFilter>('all');
+  // #4737: one expanded workflow run at a time; its detail (per-action
+  // outcomes, undo) loads from /api/tenant/workflows/executions/:id.
+  const [expanded, setExpanded] = useState<string | null>(null);
   const { data, isLoading, error, refetch } = useApiQuery<RunsPage>(
     ['tenant', 'automation', 'runs'],
     '/api/tenant/automation/runs?limit=100',
@@ -97,26 +101,49 @@ export default function RunHistoryPage() {
                 <th className="text-left px-3 py-2 font-semibold">Started</th>
                 <th className="text-left px-3 py-2 font-semibold">Duration</th>
                 <th className="text-left px-3 py-2 font-semibold">Error</th>
+                <th className="text-left px-3 py-2 font-semibold">Details</th>
               </tr>
             </thead>
             <tbody>
               {runs.map((run) => (
-                <tr key={`${run.source}-${run.id}`} className="border-t border-border/60 hover:bg-muted/20 align-top">
-                  <td className="px-3 py-2">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${statusStyle(run.status)}`}>
-                      {(run.status === 'success' || run.status === 'completed')
-                        ? <CheckCircle2 className="w-3 h-3" />
-                        : (run.status === 'failed' || run.status === 'error') ? <XCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                      {run.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 font-medium max-w-[220px] truncate">{run.name}</td>
-                  <td className="px-3 py-2 text-muted-foreground capitalize">{run.source}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{run.trigger ?? '—'}</td>
-                  <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{formatDateTimeShort(run.startedAt)}</td>
-                  <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{duration(run)}</td>
-                  <td className="px-3 py-2 text-red-600 dark:text-red-400 max-w-[280px] truncate" title={run.error ?? undefined}>{run.error ?? ''}</td>
-                </tr>
+                <Fragment key={`${run.source}-${run.id}`}>
+                  <tr className="border-t border-border/60 hover:bg-muted/20 align-top">
+                    <td className="px-3 py-2">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${statusStyle(run.status)}`}>
+                        {(run.status === 'success' || run.status === 'completed')
+                          ? <CheckCircle2 className="w-3 h-3" />
+                          : (run.status === 'failed' || run.status === 'error') ? <XCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                        {run.status}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 font-medium max-w-[220px] truncate">{run.name}</td>
+                    <td className="px-3 py-2 text-muted-foreground capitalize">{run.source}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{run.trigger ?? '—'}</td>
+                    <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{formatDateTimeShort(run.startedAt)}</td>
+                    <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">{duration(run)}</td>
+                    <td className="px-3 py-2 text-red-600 dark:text-red-400 max-w-[280px] truncate" title={run.error ?? undefined}>{run.error ?? ''}</td>
+                    <td className="px-3 py-2">
+                      {run.source === 'workflow' ? (
+                        <button
+                          type="button"
+                          aria-expanded={expanded === run.id}
+                          onClick={() => setExpanded(expanded === run.id ? null : run.id)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                        >
+                          {expanded === run.id ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                          {expanded === run.id ? 'Hide' : 'View'}
+                        </button>
+                      ) : <span className="text-xs text-muted-foreground">—</span>}
+                    </td>
+                  </tr>
+                  {expanded === run.id && run.source === 'workflow' && (
+                    <tr className="border-t border-border/60">
+                      <td colSpan={8}>
+                        <WorkflowRunDetail executionId={run.id} onChanged={() => { void refetch(); }} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

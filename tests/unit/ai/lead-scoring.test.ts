@@ -3,8 +3,24 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockChat = vi.fn();
 const mockDbFindFirst = vi.fn();
 const mockDbFindMany = vi.fn();
+const mockAuthorize = vi.fn();
+const mockWriteLeadScore = vi.fn();
 
 vi.mock('@/lib/ai/gateway', () => ({ chat: mockChat }));
+
+// #4738: the write boundary. Default to `change` so the pre-policy behaviour
+// these tests pin (the computed score is persisted) is what they still assert.
+vi.mock('@/lib/ai/action-policy', () => ({
+  getTenantAiActionPolicy: () => Promise.resolve({ default: 'change', actions: {} }),
+  resolveAiActionMode: (policy: { default: string; actions: Record<string, string> }, kind: string) =>
+    policy.actions[kind] ?? policy.default,
+}));
+vi.mock('@/lib/ai/write-guard', () => ({
+  authorizeAiWrite: (...args: unknown[]) => mockAuthorize(...args),
+}));
+vi.mock('@/lib/ai/lead-score-write', () => ({
+  writeLeadScore: (...args: unknown[]) => mockWriteLeadScore(...args),
+}));
 
 vi.mock('@/drizzle/db', () => ({
   db: {
@@ -18,10 +34,12 @@ vi.mock('@/drizzle/db', () => ({
     update: vi.fn(() => ({
       set: vi.fn(() => ({ where: vi.fn(() => Promise.resolve()) })),
     })),
+    insert: vi.fn(() => ({ values: vi.fn(() => Promise.resolve()) })),
   },
 }));
 
 vi.mock('@/drizzle/schema', () => ({
+  activities: {},
   leads: {},
   leadScoringRules: {},
 }));
@@ -39,6 +57,8 @@ describe('Lead Scoring Engine', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockAuthorize.mockResolvedValue({ mode: 'change' });
+    mockWriteLeadScore.mockResolvedValue({ applied: true });
     mod = await import('@/lib/ai/lead-scoring');
   });
 

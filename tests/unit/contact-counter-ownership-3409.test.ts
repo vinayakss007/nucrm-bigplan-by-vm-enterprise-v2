@@ -104,7 +104,6 @@ describe('#3409 A — whoever inserts a contact owns the counter', () => {
       'app/api/tenant/contacts/route.ts',
       'app/api/v1/contacts/route.ts',
       'app/api/webhooks/inbound/route.ts',
-      'lib/chat.ts',
       'lib/contacts/resolve.ts',
       'lib/leads/convert.ts',
       'lib/import/contacts.ts',
@@ -136,9 +135,11 @@ describe('#3409 A — whoever inserts a contact owns the counter', () => {
 });
 
 describe('#3409 C — the resolver owns the bump its callers used to skip or duplicate', () => {
-  const RESOLVER_CALLERS = ['app/api/tenant/leads/import/route.ts', 'app/api/tenant/leads/route.ts'];
+  // #4623 added the capture adapter as a third caller: it reuses the resolver
+  // for inbound channels (form, chat) instead of hand-rolling a contact insert.
+  const RESOLVER_CALLERS = ['app/api/tenant/leads/import/route.ts', 'app/api/tenant/leads/route.ts', 'lib/leads/capture.ts'];
 
-  it('is called from exactly the two lead doors that create contacts', () => {
+  it('is called from exactly the lead doors and the capture adapter', () => {
     const found = filesUnder(ROOT, ['app', 'lib'])
       .filter((rel) => !rel.endsWith('lib/contacts/resolve.ts'))
       .filter((rel) => CALLS_RESOLVER.test(readFileSync(join(ROOT, rel), 'utf8')))

@@ -74,8 +74,12 @@ function makeHarness(): DbHarness {
   const makeInsert = (table: unknown) => () => ({
     values: (vals: Record<string, unknown>) => {
       h.inserts.push({ table, values: vals });
-      const p: Promise<unknown[]> & { returning?: () => Promise<unknown[]> } = Promise.resolve([{ id: 'row-1' }]);
-      p.returning = () => Promise.resolve([{ id: 'exec-1' }]);
+      // The execution row is the run's handle and every test expects 'exec-1'
+      // back from it; any other insert returns a distinct row id so an action
+      // that captures what it created (undo, #4737) records the row's id.
+      const returnedId = (table as { id?: unknown })?.id === 'workflowExecutions.id' ? 'exec-1' : 'row-1';
+      const p: Promise<unknown[]> & { returning?: () => Promise<unknown[]> } = Promise.resolve([{ id: returnedId }]);
+      p.returning = () => Promise.resolve([{ id: returnedId }]);
       return p;
     },
   });
@@ -769,5 +773,83 @@ describe('approval steps (#4757)', () => {
     expect(rejectionLog).toBeTruthy();
     const failed = harness.updates.find((u) => u.set.status === 'failed');
     expect(failed?.set.errorMessage).toContain('amount too high');
+  });
+});
+
+describe('undo capture (#4737)', () => {
+  /** The `workflow_action_logs` row the executor wrote for the last action. */
+  const actionLogResult = () => {
+    const log = harness.inserts.find((i) => i.values.executionId === 'exec-1');
+    return log?.values.result as { actionType?: string; undo?: Record<string, unknown> } | undefined;
+  };
+
+  it('marks a sent email as irreversible', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_email', data: { to: 'x@x.com', subject: 's', body: 'b' } }],
+      [edge('trg', 'a')],
+    );
+    await run();
+    expect(actionLogResult()?.undo).toMatchObject({ kind: 'irreversible' });
+  });
+
+  it('records the created task id so the task can be deleted on undo', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_create_task', data: { title: 'Call' } }],
+      [edge('trg', 'a')],
+    );
+    await run();
+    // The harness answers every insert with row id 'row-1'.
+    expect(actionLogResult()?.undo).toMatchObject({ kind: 'delete_task', taskId: 'row-1' });
+  });
+
+  it('records the previous contact value for update_contact when the contact is hydrated', async () => {
+    harness.selectQueue.push([
+      { id: 'wf-1', tenantId: 't-1', name: 'WF', status: 'active',
+        nodes: [trigger, { id: 'a', type: 'action_update_contact', data: { field: 'leadStatus', value: 'qualified' } }],
+        edges: [edge('trg', 'a')] },
+    ]);
+    harness.selectQueue.push([{ id: 'c-1', tenantId: 't-1', email: 'c@c.com', leadStatus: 'new' }]);
+
+    await run({ contactId: 'c-1' });
+
+    expect(actionLogResult()?.undo).toMatchObject({
+      kind: 'restore_contact_fields',
+      contactId: 'c-1',
+      fields: { leadStatus: { previous: 'new', applied: 'qualified' } },
+    });
+  });
+
+  it('says the previous value was not captured when the contact is not hydrated', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_update_contact', data: { field: 'leadStatus', value: 'qualified' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ contactId: 'c-1' }); // contact select answers nothing
+    expect(actionLogResult()?.undo).toMatchObject({ kind: 'unavailable' });
+  });
+
+  it('records an added tag so undo can remove exactly that tag', async () => {
+    harness.selectQueue.push([
+      { id: 'wf-1', tenantId: 't-1', name: 'WF', status: 'active',
+        nodes: [trigger, { id: 'a', type: 'action_add_tag', data: { tag: 'vip' } }],
+        edges: [edge('trg', 'a')] },
+    ]);
+    harness.selectQueue.push([{ id: 'c-1', tenantId: 't-1', email: 'c@c.com' }]);
+    harness.selectQueue.push([{ tags: ['existing'] }]);
+
+    await run({ contactId: 'c-1' });
+
+    expect(actionLogResult()?.undo).toMatchObject({ kind: 'remove_contact_tag', tag: 'vip' });
+  });
+
+  it('writes a dry-run action as skipped, never as running or success', async () => {
+    queueWorkflow(
+      [trigger, { id: 'a', type: 'action_send_email', data: { to: 'x@x.com', subject: 's', body: 'b' } }],
+      [edge('trg', 'a')],
+    );
+    await run({ dryRun: true });
+    const log = harness.inserts.find((i) => i.values.executionId === 'exec-1');
+    expect(log?.values.status).toBe('skipped');
+    expect(actionLogResult()?.undo).toBeUndefined();
   });
 });

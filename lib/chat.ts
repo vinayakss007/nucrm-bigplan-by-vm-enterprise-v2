@@ -12,8 +12,9 @@
  */
 import { db } from '@/drizzle/db';
 import { chatSessions, chatMessages } from '@/drizzle/schema/chat';
-import { contacts, tenants } from '@/drizzle/schema';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc } from 'drizzle-orm';
+import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
+import { captureLead } from '@/lib/leads/capture';
 
 // ── Types ──────────────────────────────────────────────
 
@@ -158,7 +159,15 @@ export async function closeChatSession(sessionId: string, tenantId: string) {
 }
 
 /**
- * Convert a chat session into a CRM lead/contact.
+ * Convert a chat session into a CRM lead, with its visitor contact linked.
+ *
+ * #4623: this used to insert a CONTACT, return its id as `leadId`, and store
+ * that contact id in `chat_sessions.converted_lead_id` — so the column named
+ * "lead" held a contact and the lead pipeline (scoring, assignment, routing)
+ * never saw the visitor. It now goes through the shared capture adapter: the
+ * column holds a real lead id, the contact is linked to it, and a second
+ * conversion for the same e-mail updates the existing lead instead of
+ * duplicating it.
  */
 export async function convertChatToLead(sessionId: string, tenantId: string) {
   const session = await db.query.chatSessions.findFirst({
@@ -176,34 +185,25 @@ export async function convertChatToLead(sessionId: string, tenantId: string) {
     return { success: false, error: 'Session already converted', leadId: session.convertedLeadId };
   }
 
-  // Create contact and update session atomically
-  const contact = await db.transaction(async (tx) => {
-    const [c] = await tx.insert(contacts).values({
+  const actorId = session.assignedTo ?? NO_USER_SENTINEL;
+  const captured = await withTenantContext(tenantId, actorId, async (tx) => {
+    const result = await captureLead(tx, {
       tenantId,
+      actorId: session.assignedTo,
+      source: 'chat',
+      email: session.visitorEmail,
       firstName: session.visitorName || 'Chat Visitor',
-      email: session.visitorEmail || null,
-      leadSource: 'live_chat',
-      leadStatus: 'new',
-    }).returning();
+      metadata: { chat_session_id: sessionId },
+    });
 
-    // Update session with converted lead reference
     await tx.update(chatSessions)
-      .set({ convertedLeadId: c!.id })
+      .set({ convertedLeadId: result.leadId })
       .where(eq(chatSessions.id, sessionId));
 
-    // #3409: the contact this conversion admits is counted by the tenant's
-    // quota column, so it moves inside the same transaction. Leaving it out
-    // made the tenant look smaller than it was to every later `maxContacts`
-    // check, and a swallowed failure here would have done the same thing.
-    await tx
-      .update(tenants)
-      .set({ currentContacts: sql`COALESCE(${tenants.currentContacts}, 0) + 1` })
-      .where(eq(tenants.id, tenantId));
-
-    return c!;
+    return result;
   });
 
-  return { success: true, leadId: contact.id };
+  return { success: true, leadId: captured.leadId, contactId: captured.contactId };
 }
 
 /**
