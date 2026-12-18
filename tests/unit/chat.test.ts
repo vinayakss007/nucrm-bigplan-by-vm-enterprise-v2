@@ -4,6 +4,8 @@ const mockInsert = vi.fn();
 const mockUpdate = vi.fn();
 const mockSelect = vi.fn();
 const mockFindFirst = vi.fn();
+const mockLeadFindFirst = vi.fn();
+const mockContactFindFirst = vi.fn();
 
 const mockTxReturning = vi.fn();
 const mockTxValues = vi.fn(() => ({ returning: mockTxReturning }));
@@ -20,7 +22,25 @@ vi.mock('@/drizzle/db', () => ({
       chatSessions: { findFirst: (...args: unknown[]) => mockFindFirst(...args) },
     },
     transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => {
-      return await cb({ insert: mockTxInsert, update: mockTxUpdate });
+      return await cb({
+        execute: async () => ({ rows: [] }),
+        insert: mockTxInsert,
+        update: mockTxUpdate,
+        select: () => ({
+          from: () => ({
+            where: () => ({
+              orderBy: () => ({
+                limit: () => ({ for: async () => [] }),
+              }),
+            }),
+          }),
+        }),
+        query: {
+          contacts: { findFirst: (...args: unknown[]) => mockContactFindFirst(...args) },
+          companies: { findFirst: async () => null },
+          leads: { findFirst: (...args: unknown[]) => mockLeadFindFirst(...args) },
+        },
+      });
     }),
   },
 }));
@@ -38,8 +58,15 @@ vi.mock('@/drizzle/schema/chat', () => ({
 }));
 
 vi.mock('@/drizzle/schema', () => ({
-  contacts: { id: 'id', tenantId: 'tenant_id' },
+  contacts: { id: 'id', tenantId: 'tenant_id', email: 'email', deletedAt: 'deleted_at', score: 'score', phone: 'phone', jobTitle: 'job_title', companyId: 'company_id', linkedinUrl: 'linkedin_url' },
   tenants: { id: 'id', currentContacts: 'current_contacts' },
+  leads: { id: 'id', tenantId: 'tenant_id', email: 'email', deletedAt: 'deleted_at', contactId: 'contact_id', tags: 'tags', formSubmissionsCount: 'form_submissions_count', assignedTo: 'assigned_to' },
+  companies: { id: 'id', tenantId: 'tenant_id', name: 'name', deletedAt: 'deleted_at' },
+  leadActivities: { id: 'id' },
+  activities: { id: 'id' },
+  assignmentRules: { id: 'id' },
+  assignmentLogs: { id: 'id' },
+  teamMembers: { id: 'id' },
 }));
 
 vi.mock('drizzle-orm', () => ({
@@ -47,6 +74,7 @@ vi.mock('drizzle-orm', () => ({
   and: vi.fn((...args: unknown[]) => ['and', ...args]),
   desc: vi.fn((col: unknown) => ['desc', col]),
   ne: vi.fn((...args: unknown[]) => ['ne', ...args]),
+  isNull: vi.fn((col: unknown) => ['isNull', col]),
   sql: vi.fn(),
 }));
 
@@ -276,21 +304,42 @@ describe('Chat - closeChatSession', () => {
 describe('Chat - convertChatToLead', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockLeadFindFirst.mockResolvedValue(null);
+    mockContactFindFirst.mockResolvedValue(null);
   });
 
-  it('converts session to lead contact', async () => {
+  it('converts session to a real lead and links its contact', async () => {
     mockFindFirst.mockResolvedValue({
       id: 'session-1', visitorName: 'Jane Doe', visitorEmail: 'jane@example.com', convertedLeadId: null,
     });
-    mockTxReturning.mockResolvedValue([{ id: 'contact-1' }]);
+    mockTxReturning
+      .mockResolvedValueOnce([{ id: 'contact-1' }])
+      .mockResolvedValueOnce([{ id: 'lead-1' }]);
     mockTxSet.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
 
     const result = await convertChatToLead('session-1', 'tenant-1');
 
     expect(result.success).toBe(true);
-    expect(result.leadId).toBe('contact-1');
+    // #4623: the id is a lead id now, not a contact id wearing the name.
+    expect(result.leadId).toBe('lead-1');
+    expect(result.contactId).toBe('contact-1');
     // #3409 — the contact created here must pay for itself in tenants.current_contacts
     expect(mockTxUpdate).toHaveBeenCalledWith(expect.objectContaining({ currentContacts: 'current_contacts' }));
+  });
+
+  it('reuses the lead that already exists for the visitor e-mail', async () => {
+    mockFindFirst.mockResolvedValue({
+      id: 'session-2', visitorName: 'Jane Doe', visitorEmail: 'jane@example.com', convertedLeadId: null,
+    });
+    mockContactFindFirst.mockResolvedValue({ id: 'contact-9', score: 0, phone: null, jobTitle: null, companyId: null, linkedinUrl: null });
+    mockLeadFindFirst.mockResolvedValue({ id: 'lead-9', contactId: 'contact-9', assignedTo: null, tags: [], formSubmissionsCount: 0 });
+    mockTxSet.mockReturnValue({ where: vi.fn().mockResolvedValue([]) });
+
+    const result = await convertChatToLead('session-2', 'tenant-1');
+
+    expect(result).toMatchObject({ success: true, leadId: 'lead-9', contactId: 'contact-9' });
+    // No second lead/contact/history row for the same person.
+    expect(mockTxInsert).not.toHaveBeenCalled();
   });
 
   it('rejects conversion if already converted', async () => {
