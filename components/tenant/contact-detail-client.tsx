@@ -29,7 +29,7 @@ import type {
   ContactLeadRow, ContactTask, FollowUpRow, HistoryEntry, TicketRow,
 } from './contact-detail-types';
 import { QuickAddDeal } from './quick-add-deal';
-
+import { orderRecordTabs } from './records/record-tab-order';
 // ── Types ─────────────────────────────────────────────────────
 interface ContactFormState {
   [key: string]: unknown;
@@ -573,18 +573,18 @@ export default function ContactDetailClient({
         <div className="xl:col-span-3 space-y-4">
           {/* Tab bar */}
           <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 w-full max-w-full overflow-x-auto scrollbar-thin">
-            {[
-              { id:'activity', label:`Activity (${activities.length})` },
-              { id:'leads',    label:`Leads${contactLeads.length ? ` (${contactLeads.length})` : ''}` },
+            {orderRecordTabs([
+              { id:'activity', label:`Conversation (${activities.length})` },
               { id:'tasks',    label:`Tasks (${tasks.filter(t=>!t.completed).length} open)` },
               { id:'followups',label:followUpsLoadFailed?'Follow-ups':`Follow-ups (${followUps.filter(f=>f.status!=='completed'&&f.status!=='done').length} open)`, icon: ListChecks },
+              { id:'leads',    label:`Leads${contactLeads.length ? ` (${contactLeads.length})` : ''}` },
               { id:'deals',    label:`Deals (${deals.length})` },
               { id:'tickets',  label:ticketsLoadFailed?'Tickets':`Tickets (${tickets.filter(t=>t.status!=='closed'&&t.status!=='resolved').length} open)`, icon: Ticket },
               { id:'calls',    label:`Calls (${callLogs.length})`, icon: PhoneCall },
               { id:'billing',  label:billingLoadFailed?'Billing':`Billing (${invoices.length + orders.length + contracts.length + subscriptions.length + quotes.length})`, icon: DollarSign },
               { id:'history', label:'History', icon: History },
-            ].map(tab => (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+            ]).map(tab => (
+              <button key={tab.id} data-tab={tab.id} onClick={() => setActiveTab(tab.id)}
                 className={cn('px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap',
                   activeTab === tab.id ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}>
                 {tab.icon && <tab.icon className="w-3.5 h-3.5" />}

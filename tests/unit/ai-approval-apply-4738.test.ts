@@ -13,12 +13,14 @@ import type { AiActionPendingData } from '@/lib/ai/write-guard';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const CONTACT = '22222222-2222-4222-8222-222222222222';
+const LEAD = '33333333-3333-4333-8333-333333333333';
 const USER = '44444444-4444-4444-8444-444444444444';
 const BASE = '2026-01-01T00:00:00.000Z';
 
 const h = vi.hoisted(() => ({
   activities: [] as Record<string, unknown>[],
   writes: [] as Record<string, unknown>[],
+  leadWrites: [] as Record<string, unknown>[],
   writeResult: { applied: true } as { applied: boolean; reason?: string },
 }));
 
@@ -36,6 +38,13 @@ vi.mock('@/drizzle/db', () => ({
 vi.mock('@/lib/ai/score-write', () => ({
   writeContactScore: (input: Record<string, unknown>) => {
     h.writes.push(input);
+    return Promise.resolve(h.writeResult);
+  },
+}));
+
+vi.mock('@/lib/ai/lead-score-write', () => ({
+  writeLeadScore: (input: Record<string, unknown>) => {
+    h.leadWrites.push(input);
     return Promise.resolve(h.writeResult);
   },
 }));
@@ -64,6 +73,7 @@ const pending = (over: Partial<AiActionPendingData> = {}): AiActionPendingData =
 beforeEach(() => {
   h.activities = [];
   h.writes = [];
+  h.leadWrites = [];
   h.writeResult = { applied: true };
 });
 
@@ -87,6 +97,28 @@ describe('#4738 executeAiAction', () => {
       entityId: CONTACT,
       eventType: 'ai_action_applied',
     });
+  });
+
+  it('applies a lead score proposal through the shared lead writer', async () => {
+    const result = await executeAiAction(
+      { ...request, entityType: 'lead', entityId: LEAD },
+      pending({
+        actionId: 'lead_score',
+        payload: { score: 64, ai_analysis: { reason: 'engaged' } },
+        summary: 'Set lead score to 64',
+      }),
+      USER,
+    );
+    expect(result).toEqual({ applied: true });
+    expect(h.leadWrites).toHaveLength(1);
+    expect(h.leadWrites[0]).toMatchObject({
+      tenantId: TENANT,
+      leadId: LEAD,
+      score: 64,
+      aiAnalysis: { reason: 'engaged' },
+      baseUpdatedAt: BASE,
+    });
+    expect(h.writes).toHaveLength(0);
   });
 
   it('replays a stored human correction instead of the original payload', async () => {

@@ -27,6 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { orderRecordTabs } from '@/components/tenant/records/record-tab-order';
 
 const DEFAULT_STAGES = [
   { id: 'lead', label: 'Lead', color: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400' },
@@ -405,19 +406,18 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border overflow-x-auto">
-        {(['overview', 'tasks', 'activities', 'related', 'timeline', 'forecast', 'documents'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={cn(
-              'px-4 py-2 text-sm font-medium border-b-2 transition-colors capitalize shrink-0 whitespace-nowrap',
-              activeTab === tab
+        {orderRecordTabs([
+          { id: 'overview', label: 'Overview' }, { id: 'tasks', label: `Tasks (${tasks.length})` }, { id: 'activities', label: `Conversation (${activities.length})` },
+          { id: 'related', label: 'Related' }, { id: 'timeline', label: 'Timeline' }, { id: 'forecast', label: 'Forecast' }, { id: 'documents', label: 'Documents' },
+        ] as const).map(tab => (
+          <button key={tab.id} data-tab={tab.id} onClick={() => setActiveTab(tab.id)}
+            className={cn('px-4 py-2 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap',
+              activeTab === tab.id
                 ? 'border-violet-500 text-violet-600'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             )}
           >
-            {tab} {tab === 'tasks' && `(${tasks.length})`}
-            {tab === 'activities' && `(${activities.length})`}
+            {tab.label}
           </button>
         ))}
       </div>

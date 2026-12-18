@@ -117,7 +117,7 @@ const SEED = {
 const templatesPayload = { templates: [TEMPLATE], seeds: [SEED] };
 const emptyTemplates = { templates: [], seeds: [] };
 const searchPayload = {
-  contacts: [
+  data: [
     { id: 'cn-1', firstName: 'Ada', lastName: 'Oper', email: 'ada@acme.test' },
     { id: 'cn-2', firstName: 'Bo', lastName: 'Lin', email: 'bo@acme.test' },
   ],
@@ -330,7 +330,7 @@ describe('the entity typeahead read, which used to fail in silence (#2872)', () 
     // The typeahead answered "nothing matched", then this refresh was refused. That is the second
     // state, and it is not the first one: the page may not silently fall back to no message at all
     // (what base did with no `error` bound) nor to the outage banner.
-    registry.byUrl = { [TEMPLATES]: ok(templatesPayload), [SEARCH_CONTACTS]: staleRead({ contacts: [] }) };
+    registry.byUrl = { [TEMPLATES]: ok(templatesPayload), [SEARCH_CONTACTS]: staleRead({ data: [] }) };
     wrapped(<AIDraftPage />);
     expect(alerts()).toContain('Could not refresh the Contact search, so what is listed below is the last read: Request failed (504).');
     expect(claimsOutsideAlerts(/Failed to load the Contact search/)).toEqual([]);
@@ -369,7 +369,7 @@ describe('the entity typeahead read, which used to fail in silence (#2872)', () 
     expect(screen.getByRole('alert').textContent).toContain(
       'Failed to load the Deal search: Request failed (500). The match list is unanswered, and this is not a statement that nothing matched.',
     );
-    registry.byUrl[SEARCH_DEALS] = staleRead({ deals: [{ id: 'dl-1', title: 'Acme renewal' }] });
+    registry.byUrl[SEARCH_DEALS] = staleRead({ data: [{ id: 'dl-1', title: 'Acme renewal' }] });
     wrapped(<AIDraftPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Deal' }));
     expect(screen.getByText('Acme renewal')).toBeTruthy();
