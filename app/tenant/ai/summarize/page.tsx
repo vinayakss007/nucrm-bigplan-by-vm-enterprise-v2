@@ -70,7 +70,9 @@ export default function AISummarizePage() {
     { enabled: Boolean(debouncedSearch.trim()) },
   );
   const entityHits: EntityHit[] = useMemo(() => {
-    const list = searchData?.contacts ?? searchData?.deals ?? searchData?.companies ?? searchData?.data ?? [];
+    // The list routes answer `{ data: [...] }`; the entity-keyed reads were
+    // speculative and never matched (#4513).
+    const list = searchData?.data ?? [];
     return list.slice(0, 8).map((row): EntityHit => {
       if (entityType === 'contact') {
         return {
