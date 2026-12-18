@@ -329,9 +329,13 @@ export default function SuperAdminSettingsPage() {
         <Sec icon={AlertTriangle} title="Danger Zone" desc="Irreversible — use with caution">
           <div className="space-y-2">
             {[
-              { label:'Purge Trash (30+ days old)', action:async()=>{
-                await confirmThen('Permanently purge all trash items older than 30 days? This cannot be undone.', async()=>{
-                  try { const d=await fetchJsonOrThrow<{purged?:number}>('/api/tenant/trash',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({purge_all:true})}); toast.success(`Purged ${d.purged??0} items`); }
+              { label:'Purge Trash in My Workspace (30+ days old)', action:async()=>{
+                // PP-045: this button lives on the platform settings page but calls the
+                // tenant-scoped /api/tenant/trash, so it purges the signed-in admin's own
+                // workspace only. Say that plainly instead of widening a destructive
+                // action to every tenant (a product decision, tracked separately).
+                await confirmThen('Permanently purge trash items older than 30 days in YOUR workspace only? Other tenants are not touched. This cannot be undone.', async()=>{
+                  try { const d=await fetchJsonOrThrow<{purged?:number}>('/api/tenant/trash',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({purge_all:true})}); toast.success(`Purged ${d.purged??0} items from this workspace`); }
                   catch (err) { toast.error(err instanceof Error ? err.message : 'Purge failed'); }
                 });
               }},
