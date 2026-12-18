@@ -24,6 +24,7 @@ import {
 } from './workflow-values';
 import { captureError } from '@/lib/capture-error';
 import { nodeData, nodeKind } from './workflow-node-shape';
+import { readPublishedSnapshot } from './workflow-snapshot';
 import { updateExecution } from './workflow-execution-status';
 import {
   executeApprovalNode,
@@ -55,6 +56,8 @@ interface ExecuteWorkflowOptions {
   inputData?: Record<string, unknown>;
   /** #4737: walk the graph and log what would happen, performing no side effects. */
   dryRun?: boolean;
+  /** #4758: run the live draft (builder Run/Test) instead of the published snapshot. */
+  useDraft?: boolean;
 }
 
 /**
@@ -62,7 +65,7 @@ interface ExecuteWorkflowOptions {
  * All mutations are wrapped in a single transaction for atomicity.
  */
 export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<string> {
-  const { tenantId, userId, workflowId, contactId, dealId, inputData = {}, dryRun = false } = options;
+  const { tenantId, userId, workflowId, contactId, dealId, inputData = {}, dryRun = false, useDraft = false } = options;
 
   // Load workflow
   const [workflow] = await db
@@ -118,9 +121,9 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
     }
   }
 
-  // Parse nodes and edges from workflow
-  const nodes = (workflow.nodes as WorkflowNode[]) || [];
-  const edges = (workflow.edges as WorkflowEdge[]) || [];
+  const snapshot = useDraft ? null : readPublishedSnapshot(workflow.metadata);
+  const nodes = ((snapshot?.nodes ?? workflow.nodes) as WorkflowNode[]) || [];
+  const edges = ((snapshot?.edges ?? workflow.edges) as WorkflowEdge[]) || [];
 
   // Build adjacency map
   const children = new Map<string, { target: string; handle?: string }[]>();

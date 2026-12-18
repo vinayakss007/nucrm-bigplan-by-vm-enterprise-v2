@@ -56,6 +56,7 @@ describe('#4754 schedule and webhook triggers are executed', () => {
 
     const builder = read('components/tenant/workflow-builder.tsx');
     expect(builder).toContain('WorkflowTriggerControls');
-    expect(builder).toContain("{ cron: scheduleCron.trim() }");
+    expect(builder).toContain("buildTriggerConfig(");
+    expect(read("components/tenant/workflow-trigger-policy.tsx")).toContain("{ cron: input.cron.trim() }");
   });
 });

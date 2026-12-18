@@ -147,6 +147,8 @@ export interface CallLogRow {
   duration: number | null;
   notes: string | null;
   phoneNumber: string | null;
+  recordedUrl?: string | null;
+  metadata?: unknown;
   createdAt: string | Date;
   userName: string | null;
 }
