@@ -40,7 +40,11 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
   const [showProfile, setShowProfile] = useState(false);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const [notifError, setNotifError] = useState<string | null>(null);
-  const { theme, setTheme }       = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
+  // next-themes cannot know the theme during SSR; render a neutral label until
+  // the client has mounted, then the resolved (system-aware) one.
+  const [themeMounted, setThemeMounted] = useState(false);
+  useEffect(() => setThemeMounted(true), []);
   const router                    = useRouter();
   const { t }                     = useTranslation();
   const inputRef                  = useRef<HTMLInputElement>(null);
@@ -306,7 +310,9 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
 
         {/* Dark mode toggle */}
         <button onClick={async()=>{
-          const next = theme==='dark'?'light':'dark';
+          // resolvedTheme, not theme: with theme='system' the old code always
+          // picked 'dark', so on a dark OS the button did nothing.
+          const next = resolvedTheme === 'dark' ? 'light' : 'dark';
           setTheme(next);
           try {
             await fetchJsonOrThrow('/api/user/preferences', {
@@ -318,7 +324,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
           type="button"
           // Names the destination state, not the current one: "Switch to light
           // theme" tells the user what pressing it will do.
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          aria-label={themeMounted ? (resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme') : 'Toggle theme'}
           className="hidden sm:flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-accent transition-colors text-muted-foreground">
           <Sun className="w-4 h-4 hidden dark:block" aria-hidden="true" />
           <Moon className="w-4 h-4 block dark:hidden" aria-hidden="true" />
