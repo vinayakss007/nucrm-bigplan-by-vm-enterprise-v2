@@ -564,6 +564,7 @@
         "lib/ai/credits.ts",
         "lib/ai/draft.ts",
         "lib/ai/gateway.ts",
+        "lib/ai/lead-score-write.ts",
         "lib/ai/lead-scoring.ts",
         "lib/ai/limits.ts",
         "lib/ai/plan-gate.ts",
