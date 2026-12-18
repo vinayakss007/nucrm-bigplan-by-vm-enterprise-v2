@@ -16,6 +16,7 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import AiAutomationPrompt from '@/components/tenant/automation/ai-automation-prompt';
+import { WorkflowRecipePicker } from '@/components/tenant/workflow-recipe-picker';
 import {
   AUTOMATION_TRIGGER_LABELS as TRIGGER_LABELS,
   AUTOMATION_ACTION_LABELS as ACTION_LABELS,
@@ -352,6 +353,9 @@ export default function AutomationPage() {
       {/* Pre-built tab */}
       {tab === 'prebuilt' && (
         <div className="space-y-3">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <WorkflowRecipePicker />
+          </div>
           {workflowsStale && (
             <InlineErrorState message={`Could not refresh, so the ON/OFF states below are the last read: ${workflowsReason}. A pre-built you just turned on or off may still be shown the other way.`} onRetry={refetchWorkflows} />
           )}
