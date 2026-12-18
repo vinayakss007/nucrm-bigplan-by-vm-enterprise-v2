@@ -21,6 +21,7 @@ import { logAudit } from '@/lib/audit';
 import { fireWebhooks } from '@/lib/webhooks';
 import { createNotification } from '@/lib/notifications';
 import { logError } from '@/lib/errors-server';
+import { moveLeadHistoryToContact } from '@/lib/leads/conversion-history';
 
 export interface ConvertLeadParams {
   tenantId: string;
@@ -351,6 +352,11 @@ export async function convertLeadCore(
       lifecycleStage: 'opportunity',
       updatedAt: new Date()
     }).where(and(eq(leads.id, id), eq(leads.tenantId, tenantId)));
+
+    // #4623: history follows the customer (activities, lead_activities, tasks).
+    if (contactId) {
+      await moveLeadHistoryToContact(tx, { tenantId, leadId: id, contactId, actorId });
+    }
 
     // Log activity on the lead
     await tx.insert(leadActivities).values({
