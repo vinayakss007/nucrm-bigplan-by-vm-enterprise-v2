@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { randomUUID } from '@/lib/uuid';
 import { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -92,9 +93,9 @@ export default function SequencesPage() {
   const [form, setForm] = useState({
     name:'', description:'',
     steps:[
-      { rowId: crypto.randomUUID(), delay_days:0, action_type:'email', content:'', subject:'', body:'' },
-      { rowId: crypto.randomUUID(), delay_days:3, action_type:'task', content:'Follow up task', subject:'', body:'' },
-      { rowId: crypto.randomUUID(), delay_days:7, action_type:'email', content:'', subject:'', body:'' },
+      { rowId: randomUUID(), delay_days:0, action_type:'email', content:'', subject:'', body:'' },
+      { rowId: randomUUID(), delay_days:3, action_type:'task', content:'Follow up task', subject:'', body:'' },
+      { rowId: randomUUID(), delay_days:7, action_type:'email', content:'', subject:'', body:'' },
     ] as PageStep[],
   });
 
@@ -151,7 +152,7 @@ export default function SequencesPage() {
     });
   };
 
-  const addStep = () => setForm(f => ({...f, steps:[...f.steps, { rowId: crypto.randomUUID(), delay_days:f.steps.length*3, action_type:'email' as StepAction, content:'', subject:'', body:'' }]}));
+  const addStep = () => setForm(f => ({...f, steps:[...f.steps, { rowId: randomUUID(), delay_days:f.steps.length*3, action_type:'email' as StepAction, content:'', subject:'', body:'' }]}));
   const removeStep = (i: number) => setForm(f => ({...f, steps:f.steps.filter((_,idx) => idx !== i)}));
   const updateStep = (i: number, field: string, val: string|number) =>
     setForm(f => ({...f, steps: f.steps.map((s,idx) => idx === i ? {...s, [field]:val} : s)}));

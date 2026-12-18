@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { randomUUID } from '@/lib/uuid';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -64,7 +65,7 @@ function InvoicesPageInner() {
     issueDate: new Date().toISOString().split('T')[0],
     dueDate: '',
     notes: '',
-    items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
+    items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discountType: 'percentage',
     discountValue: '0',
     taxRate: '0',
@@ -113,7 +114,7 @@ function InvoicesPageInner() {
     onSuccess: () => {
       toast.success('Invoice created successfully');
       setShowModal(false);
-      setForm({ title: '', contactId: '', issueDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discountType: 'percentage', discountValue: '0', taxRate: '0' });
+      setForm({ title: '', contactId: '', issueDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discountType: 'percentage', discountValue: '0', taxRate: '0' });
       queryClient.invalidateQueries({ queryKey: INVOICES_QUERY });
     },
     onError: (err) => toast.error(err instanceof Error && err.message ? err.message : 'Failed to create invoice'),
@@ -126,7 +127,7 @@ function InvoicesPageInner() {
     createInvoice.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];

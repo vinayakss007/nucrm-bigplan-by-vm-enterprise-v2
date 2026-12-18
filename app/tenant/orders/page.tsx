@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { randomUUID } from '@/lib/uuid';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
@@ -71,7 +72,7 @@ function OrdersPageInner() {
     orderDate: new Date().toISOString().split('T')[0],
     expectedDeliveryDate: '',
     notes: '',
-    items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
+    items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
   });
 
   // Prefill the create modal from the quote the "Convert to Order" button names.
@@ -91,7 +92,7 @@ function OrdersPageInner() {
           title: res.data.title,
           contactId: res.data.contactId || f.contactId,
           items: (res.line_items ?? []).map(li => ({
-            rowId: crypto.randomUUID(),
+            rowId: randomUUID(),
             description: li.description ?? '',
             quantity: li.quantity,
             unitPrice: li.unitPrice,
@@ -152,7 +153,7 @@ function OrdersPageInner() {
     onSuccess: () => {
       toast.success('Order created successfully');
       setShowModal(false);
-      setForm({ title: '', contactId: '', orderDate: new Date().toISOString().split('T')[0], expectedDeliveryDate: '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
+      setForm({ title: '', contactId: '', orderDate: new Date().toISOString().split('T')[0], expectedDeliveryDate: '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
       queryClient.invalidateQueries({ queryKey: ORDERS_QUERY });
     },
     onError: () => toast.error('Failed to create order'),
@@ -163,7 +164,7 @@ function OrdersPageInner() {
     createOrder.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
@@ -349,7 +350,7 @@ function OrdersPageInner() {
                     <td className="px-4 py-3">
                       <button
                         onClick={() => {
-                          setForm({ title: order.title || '', contactId: order.contactId || '', orderDate: order.orderDate, expectedDeliveryDate: order.expectedDeliveryDate || '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
+                          setForm({ title: order.title || '', contactId: order.contactId || '', orderDate: order.orderDate, expectedDeliveryDate: order.expectedDeliveryDate || '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
                           setShowModal(true);
                         }}
                         className="p-1.5 hover:bg-accent rounded transition-colors text-violet-600" title="Create Invoice"

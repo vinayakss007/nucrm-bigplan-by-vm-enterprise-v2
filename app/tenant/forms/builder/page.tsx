@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { randomUUID } from '@/lib/uuid';
 
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -68,7 +69,7 @@ function FormBuilderInner() {
   const [activeTab, setActiveTab] = useState<'fields' | 'settings' | 'preview'>('fields');
 
   const addField = (template: { type: string; label: string }) => {
-    const id = crypto.randomUUID();
+    const id = randomUUID();
     const newField = {
       id,
       key: `${template.type}_${id}`,
