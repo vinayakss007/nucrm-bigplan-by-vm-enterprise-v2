@@ -17,6 +17,7 @@ import {
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import AiProposalCard, { type AiProposal } from '@/components/tenant/approvals/ai-proposal-card';
 
 type Row = {
   id: string;
@@ -33,6 +34,8 @@ type Row = {
   decided_by_name: string | null;
   /** #4757: the workflow behind a workflow_execution request. */
   workflow_name?: string | null;
+  /** #4738: an AI-proposed CRM write awaiting a decision. */
+  ai_proposal?: AiProposal | null;
 };
 
 type Resp = {
@@ -291,6 +294,14 @@ export default function ApprovalsPage() {
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Workflow: <span className="font-medium">{row.workflow_name}</span>
                   </p>
+                )}
+                {row.ai_proposal && (
+                  <AiProposalCard
+                    requestId={row.id}
+                    proposal={row.ai_proposal}
+                    pending={isPending}
+                    relativeTime={(iso) => fmtRelative(iso, now)}
+                  />
                 )}
                 {row.status !== 'pending' && (
                   <p className="text-xs text-muted-foreground mt-0.5">

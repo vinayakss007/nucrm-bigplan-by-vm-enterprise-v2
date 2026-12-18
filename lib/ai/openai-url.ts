@@ -26,6 +26,17 @@ export function openAIChatCompletionsUrl(baseUrl: string): string {
   return `${base}/v1/chat/completions`;
 }
 
+/** Build an OpenAI-compatible audio-transcriptions URL without duplicating `/v1` or `/vN`. */
+export function openAIAudioTranscriptionsUrl(baseUrl: string): string {
+  const base = apiRoot(baseUrl);
+  if (base.endsWith('/audio/transcriptions')) return base;
+  if (base.endsWith('/chat/completions')) {
+    return `${base.slice(0, -'/chat/completions'.length)}/audio/transcriptions`;
+  }
+  if (/\/v\d+$/.test(base)) return `${base}/audio/transcriptions`;
+  return `${base}/v1/audio/transcriptions`;
+}
+
 /** Build an OpenAI-compatible models URL without duplicating `/v1` or `/vN`. */
 export function openAIModelsUrl(baseUrl: string): string {
   const base = apiRoot(baseUrl);

@@ -62,6 +62,7 @@ interface OfferResponse {
   quote?: Quote;
   line_items?: LineItem[];
   lineItems?: LineItem[];
+  data?: Quote;
 }
 
 export default function OfferDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -80,8 +81,10 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
     { enabled: !!id },
   );
   const resp = data as OfferResponse | undefined;
+  // The route answers `{ data: row, line_items }`; `'quote' in resp` stays first so a
+  // genuine `{ quote: null }` still means "not found", not a truthy envelope object.
   const quote: Quote | undefined =
-    resp && 'quote' in resp ? resp.quote : (data as Quote | undefined);
+    resp && 'quote' in resp ? resp.quote : resp?.data ?? (data as Quote | undefined);
   const items: LineItem[] = resp?.line_items ?? resp?.lineItems ?? [];
 
   // #2872: the read and the writes used to share one displayed-error variable, the action's

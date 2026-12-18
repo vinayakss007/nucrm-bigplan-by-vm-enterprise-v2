@@ -263,7 +263,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
     // rollback below puts the old role back on failure.
     setMembers(ms => ms.map(m => m.id === memberId ? { ...m, role_slug: roleSlug } : m));
     try {
-      await fetchJsonOrThrow('/api/tenant/members',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberId,action:'change_role',roleSlug}) });
+      await fetchJsonOrThrow('/api/tenant/members',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberId,action:'change_role',role_slug:roleSlug}) });
       toast.success('Role updated'); reload();
     } catch (err) {
       if (previous) setMembers(ms => ms.map(m => m.id === memberId ? { ...m, role_slug: previous } : m));

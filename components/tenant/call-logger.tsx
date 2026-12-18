@@ -5,9 +5,10 @@
  */
 'use client';
 import { useState } from 'react';
-import { PhoneCall, PhoneIncoming, Clock, User, MessageSquare } from 'lucide-react';
+import { PhoneCall, PhoneIncoming, PhoneOutgoing, Clock, User, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { CallTranscriptPanel } from './call-transcript';
 
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -23,6 +24,8 @@ interface CallLog {
   duration: number | null;
   notes: string | null;
   phoneNumber: string | null;
+  recordedUrl?: string | null;
+  metadata?: unknown;
   createdAt: string | Date;
   userName: string | null;
 }
@@ -42,6 +45,7 @@ export function CallLogger({ contactId, companyId, teamMembers, onLogged }: {
     assigned_to: '',
   });
   const [saving, setSaving] = useState(false);
+  const [dialing, setDialing] = useState(false);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,15 +79,44 @@ export function CallLogger({ contactId, companyId, teamMembers, onLogged }: {
     setSaving(false);
   };
 
+  // #4764: place a real outbound call over the tenant's Twilio voice account.
+  // The contact's stored phone is resolved server-side.
+  const dial = async () => {
+    setDialing(true);
+    try {
+      await fetchJsonOrThrow('/api/tenant/calls/dial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact_id: contactId }),
+      });
+      toast.success('Call started — your phone will ring');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not start the call');
+    } finally {
+      setDialing(false);
+    }
+  };
+
   return (
     <div>
-      <button
-        onClick={() => setShowForm(o => !o)}
-        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-violet-600 transition-colors py-1"
-      >
-        <PhoneCall className="w-3.5 h-3.5" />
-        Log Call
-      </button>
+      <div className="flex items-center gap-4">
+        <button
+          onClick={() => setShowForm(o => !o)}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-violet-600 transition-colors py-1"
+        >
+          <PhoneCall className="w-3.5 h-3.5" />
+          Log Call
+        </button>
+        <button
+          type="button"
+          onClick={dial}
+          disabled={dialing}
+          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-emerald-600 transition-colors py-1 disabled:opacity-50"
+        >
+          <PhoneOutgoing className="w-3.5 h-3.5" />
+          {dialing ? 'Calling…' : 'Call'}
+        </button>
+      </div>
 
       {showForm && (
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5 animate-in slide-in-from-top-2">
@@ -148,23 +181,26 @@ export function CallLogList({ calls }: { calls: CallLog[] }) {
   return (
     <div className="space-y-1">
       {calls.map(call => (
-        <div key={call.id} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent/30 transition-colors">
-          <div className={cn('w-7 h-7 rounded-full flex items-center justify-center shrink-0',
-            call.direction === 'inbound' ? 'bg-green-100 dark:bg-green-900/30 text-green-600' : 'bg-violet-100 dark:bg-violet-900/30 text-violet-600')}>
-            {call.direction === 'inbound' ? <PhoneIncoming className="w-3.5 h-3.5" /> : <PhoneCall className="w-3.5 h-3.5" />}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium capitalize">{call.direction}</span>
-              {(call.duration ?? 0) > 0 && <span className="text-[11px] text-muted-foreground">{formatDuration(call.duration ?? 0)}</span>}
-              {call.userName && (
-                <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-                  <User className="w-2.5 h-2.5" />{call.userName}
-                </span>
-              )}
+        <div key={call.id} className="px-3 py-2 rounded-lg hover:bg-accent/30 transition-colors">
+          <div className="flex items-center gap-2.5">
+            <div className={cn('w-7 h-7 rounded-full flex items-center justify-center shrink-0',
+              call.direction === 'inbound' ? 'bg-green-100 dark:bg-green-900/30 text-green-600' : 'bg-violet-100 dark:bg-violet-900/30 text-violet-600')}>
+              {call.direction === 'inbound' ? <PhoneIncoming className="w-3.5 h-3.5" /> : <PhoneCall className="w-3.5 h-3.5" />}
             </div>
-            {call.notes && <p className="text-xs text-muted-foreground truncate mt-0.5">{call.notes}</p>}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium capitalize">{call.direction}</span>
+                {(call.duration ?? 0) > 0 && <span className="text-[10px] text-muted-foreground">{formatDuration(call.duration ?? 0)}</span>}
+                {call.userName && (
+                  <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                    <User className="w-2.5 h-2.5" />{call.userName}
+                  </span>
+                )}
+              </div>
+              {call.notes && <p className="text-xs text-muted-foreground truncate mt-0.5">{call.notes}</p>}
+            </div>
           </div>
+          <CallTranscriptPanel className="mt-1 ml-9" callId={call.id} recordedUrl={call.recordedUrl} metadata={call.metadata} />
         </div>
       ))}
     </div>

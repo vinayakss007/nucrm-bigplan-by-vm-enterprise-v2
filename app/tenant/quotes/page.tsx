@@ -60,8 +60,11 @@ function QuotesPageInner() {
   const initialDealId = searchParams.get('deal_id') || '';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  // "Create Quote" from a deal lands here with action=create&deal_id=… .
-  const [showModal, setShowModal] = useState(searchParams.get('action') === 'create' && !!initialDealId);
+  // Opened by "New offer" (?new=1) or "Create Quote" from a deal
+  // (action=create&deal_id=…).
+  const [showModal, setShowModal] = useState(
+    searchParams.get('new') === '1' || (searchParams.get('action') === 'create' && !!initialDealId),
+  );
   const [contactFilter, setContactFilter] = useState(initialContactId);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');

@@ -30,6 +30,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { SavedViews } from '@/components/tenant/saved-views';
 
 const STATUS_CONFIG: Record<string,{label:string;color:string;dot:string;icon:React.ComponentType<{className?:string}>}> = {
   new:         { label:'New',          color:'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',         dot:'bg-slate-400',   icon:Star },
@@ -196,7 +197,6 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
   const [showAdd, setShowAdd]   = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [loading, setLoading]   = useState(false);
-  const [_exporting, setExporting] = useState(false);
   const router = useRouter();
 
   // Open the create form when arriving via ⌘K "New Contact" (?action=create).
@@ -259,20 +259,6 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
       setSelectedIds(prev => { const next = new Set(prev); next.delete(id); return next; });
       load(offset);
     });
-  };
-
-  const _exportCSV = async () => {
-    setExporting(true);
-    const q = new URLSearchParams();
-    if (search) q.set('q', search);
-    const res = await apiFetch('/api/tenant/contacts/export?'+q);
-    if (!res.ok) { toast.error('Nothing to export'); setExporting(false); return; }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `contacts_${new Date().toISOString().split('T')[0]}.csv`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    URL.revokeObjectURL(url); toast.success('Exported contacts'); setExporting(false);
   };
 
   // ── Selection helpers ────────────────────────────────────────────────
@@ -441,6 +427,18 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
           <input aria-label="Search contacts by name, email, company" value={search} onChange={e=>handleSearch(e.target.value)} placeholder="Search by name, email, company..." className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40 shadow-sm"/>
           {search&&<button type="button" aria-label="Clear search" onClick={()=>handleSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-3.5 h-3.5"/></button>}
         </div>
+        {/* #4772: the same saved views advanced search uses, mapped onto this list's query params. */}
+        <SavedViews
+          entityType="contacts"
+          currentFilters={statusFilter !== 'all' ? { lead_status: statusFilter } : {}}
+          currentQuery={search}
+          onApplyView={(filters, q) => {
+            const status = typeof filters['lead_status'] === 'string' ? filters['lead_status'] : 'all';
+            setSearch(q ?? '');
+            setStatusFilter(status);
+            void load(0, q ?? '', status);
+          }}
+        />
       </div>
 
       {/* List view */}

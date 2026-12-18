@@ -176,6 +176,7 @@
         "app/api/tenant/admin/picklists/route.ts",
         "app/api/tenant/admin/tags/route.ts",
         "app/api/tenant/admin/user-defaults/route.ts",
+        "app/api/tenant/ai/action-policy/route.ts",
         "app/api/tenant/ai/activity/route.ts",
         "app/api/tenant/ai/draft/route.ts",
         "app/api/tenant/ai/email-draft/route.ts",
@@ -214,9 +215,13 @@
         "app/api/tenant/billing/subscription/resume/route.ts",
         "app/api/tenant/billing/subscription/route.ts",
         "app/api/tenant/billing/subscription/upgrade/route.ts",
+        "app/api/tenant/booking-links/[id]/route.ts",
+        "app/api/tenant/booking-links/route.ts",
+        "app/api/tenant/bookings/route.ts",
         "app/api/tenant/branding/route.ts",
         "app/api/tenant/calendar-sync/route.ts",
         "app/api/tenant/calls/[id]/route.ts",
+        "app/api/tenant/calls/dial/route.ts",
         "app/api/tenant/calls/route.ts",
         "app/api/tenant/canned-responses/[id]/route.ts",
         "app/api/tenant/canned-responses/route.ts",
@@ -298,6 +303,8 @@
         "app/api/tenant/hierarchy/route.ts",
         "app/api/tenant/history/[entity]/route.ts",
         "app/api/tenant/import/route.ts",
+        "app/api/tenant/inbox/[threadId]/route.ts",
+        "app/api/tenant/inbox/route.ts",
         "app/api/tenant/industry-templates/route.ts",
         "app/api/tenant/integrations/[id]/route.ts",
         "app/api/tenant/integrations/route.ts",
@@ -440,6 +447,7 @@
         "app/api/tenant/whatsapp/messages/route.ts",
         "app/api/tenant/whatsapp/send/route.ts",
         "app/api/tenant/whatsapp/templates/route.ts",
+        "app/api/tenant/workflows/[id]/publish/route.ts",
         "app/api/tenant/workflows/[id]/route.ts",
         "app/api/tenant/workflows/[id]/run/route.ts",
         "app/api/tenant/workflows/[id]/test/route.ts",
@@ -548,6 +556,8 @@
       "reason": "AI helpers read tenant rows inside a caller-supplied transaction; the GUC is already set by the route that invoked them.",
       "filedAs": "#3405",
       "files": [
+        "lib/ai/action-executors.ts",
+        "lib/ai/action-policy.ts",
         "lib/ai/auto-followup.ts",
         "lib/ai/common.ts",
         "lib/ai/credits-claim.ts",
@@ -557,10 +567,12 @@
         "lib/ai/lead-scoring.ts",
         "lib/ai/limits.ts",
         "lib/ai/plan-gate.ts",
+        "lib/ai/score-write.ts",
         "lib/ai/scoring.ts",
         "lib/ai/secrets.ts",
         "lib/ai/sentiment.ts",
-        "lib/ai/summarize.ts"
+        "lib/ai/summarize.ts",
+        "lib/ai/write-guard.ts"
       ]
     },
     "lib/analytics": {
@@ -590,6 +602,13 @@
         "lib/auth/sso.ts"
       ]
     },
+    "lib/email-sync": {
+      "reason": "Mailbox sync runs only inside the cron sweep's per-tenant pin; every query filters on that tenant, and the integration update is keyed by the tenant-scoped mailbox id (#4762).",
+      "filedAs": "#4762",
+      "files": [
+        "lib/email-sync/sync.ts"
+      ]
+    },
     "lib/automation": {
       "reason": "Automation executor walks workflows for one tenant and binds the context once per run before evaluating nodes. send-channels.ts is only called from those pinned contexts (engine fresh pin / dispatch pin / request pin) and its sole read is tenant-scoped by eq(tenantId). scheduled-workflows.ts is only called by the locked cron inside sweepTenants per-tenant pin, and every query filters on that tenant. workflow-action-node.ts is the executor action half (extracted under the file-size ratchet) and only receives the already-bound dbOrTx. workflow-approval.ts is the approval-step half (#4757): it takes the client in a type position only and files/reads approval_requests on the run's already-bound transaction.",
       "filedAs": "#3405",
@@ -613,6 +632,11 @@
         "lib/backups/backup-service.ts",
         "lib/backups/script-backup-record.ts"
       ]
+    },
+    "lib/calls": {
+      "reason": "Call transcription pipeline (#4765). It is only called from the withApiRoute-pinned /api/tenant/calls/[id]/transcribe handler, which sets the tenant GUC before any query; every statement filters tenant_id, plus the caller's own user_id when they lack contacts.view_all. It takes the raw client like the lib/ai gateway helpers instead of holding a transaction open across the 30 s provider call.",
+      "filedAs": "#3405",
+      "files": ["lib/calls/transcription-pipeline.ts"]
     },
     "lib/compliance": {
       "reason": "Retention/GDPR/SOC2 reporters read across tenants for one organization, binding the super-admin or tenant arm their caller established.",

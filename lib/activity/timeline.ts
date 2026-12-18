@@ -47,6 +47,15 @@ export interface TimelineItem {
 const iso = (d: Date | string | null | undefined): string =>
   d ? new Date(d).toISOString() : new Date(0).toISOString();
 
+/** Summary written by the call-transcription pipeline (#4765), if any. */
+function callSummary(metadata: unknown): string | null {
+  if (!metadata || typeof metadata !== 'object') return null;
+  const intelligence = (metadata as Record<string, unknown>)['conversation_intelligence'];
+  if (!intelligence || typeof intelligence !== 'object') return null;
+  const summary = (intelligence as Record<string, unknown>)['summary'];
+  return typeof summary === 'string' && summary.trim() ? summary.trim() : null;
+}
+
 async function safe<T>(p: Promise<T[]>): Promise<T[]> {
   try {
     return await p;
@@ -153,6 +162,7 @@ export async function getActivityTimeline(
             duration: callLogs.duration,
             notes: callLogs.notes,
             phoneNumber: callLogs.phoneNumber,
+            metadata: callLogs.metadata,
             createdAt: callLogs.createdAt,
             userId: callLogs.userId,
             full_name: users.fullName,
@@ -229,7 +239,12 @@ export async function getActivityTimeline(
     const when = iso(c.createdAt);
     const dir = c.direction === 'inbound' ? 'Inbound' : 'Outbound';
     const mins = c.duration ? ` (${Math.round((c.duration as number) / 60)}m)` : '';
-    const desc = c.notes ? c.notes : `${dir} call${c.phoneNumber ? ` · ${c.phoneNumber}` : ''}${mins}`;
+    const summary = callSummary(c.metadata);
+    const desc = summary
+      ? `${summary} · ${dir} call${mins}`
+      : c.notes
+        ? c.notes
+        : `${dir} call${c.phoneNumber ? ` · ${c.phoneNumber}` : ''}${mins}`;
     items.push({
       id: `call:${c.id}`,
       source: 'call',

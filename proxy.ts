@@ -234,7 +234,7 @@ const PUBLIC_PATHS = [
   // /api/tenant/visitors/track was the seventh hit and stays closed: it has no
   // credential and no limiter, so publishing it would be an unbounded anonymous
   // write. Pinned by tests/unit/proxy.test.ts.
-  '/api/webhooks/razorpay', '/api/webhooks/payu', '/api/webhooks/telegram/bot',
+  '/api/webhooks/razorpay', '/api/webhooks/payu', '/api/webhooks/telegram/bot', '/api/webhooks/twilio',
   '/api/tenant/plugins/webhook', '/api/tenant/chat/widget',
   '/api/auth/oauth/token', '/api/auth/oauth/revoke', '/api/scim', // #4497: SCIM bearer (<tenant>:<expiry>:<hmac>, lib/scim) is not a JWT/ak_ key and the route self-verifies it timing-safe, so the edge must not 401 it first
   '/api/health', '/api/track/click', '/api/track/open', '/api/track/event', '/api/unsubscribe',
@@ -243,6 +243,9 @@ const PUBLIC_PATHS = [
   '/api/setup/check', '/api/setup/create-admin', '/api/setup/status',
   '/api/public/tickets', '/api/public/invoices', '/api/public/kb', '/api/public/offers',
   '/api/public/quotes',
+  // Public booking pages (#4628): the slug is the only credential, same class
+  // as offers/sign. The page and its two APIs must be reachable with no session.
+  '/api/public/booking', '/book',
   // E-signature and CSAT links are opened from an email by someone with no
   // session at all: the 192-bit URL token is the only credential, so the edge
   // must not demand a JWT they cannot have (#2415 — absent from this list,

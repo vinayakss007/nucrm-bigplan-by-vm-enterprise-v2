@@ -73,8 +73,14 @@ if [ "$BRANCH" != "main" ]; then
     # an import TypeScript is happy with (#3303 hit this by moving, not adding).
     if [ -f "lib/${mod}.ts" ]; then
       echo "   ✅ lib/${mod}.ts exists"
+    elif [ -f "lib/${mod}.tsx" ]; then
+      # React helpers live in .tsx (lib/query/client.tsx): a new page importing
+      # one is a real module, and this gate used to stop every such PR.
+      echo "   ✅ lib/${mod}.tsx exists"
     elif [ -f "lib/${mod}/index.ts" ]; then
       echo "   ✅ lib/${mod}/index.ts exists"
+    elif [ -f "lib/${mod}/index.tsx" ]; then
+      echo "   ✅ lib/${mod}/index.tsx exists"
     else
       MISSING="${MISSING} lib/${mod}.ts"
     fi

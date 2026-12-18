@@ -16,7 +16,7 @@ import {
   Tag, Library, ShieldUser, Crown, Receipt, Lock, ShieldCheck, KeyRound,
   Network, MapPin, Repeat, Timer, Mail, Webhook, History,
   Scale, Shield, Save, ArrowRightLeft, Upload, Send,   BrainCircuit, FileEdit, Target, AlertTriangle, Activity, Bot,
-  BarChart3, MessageSquare,
+  BarChart3, MessageSquare, CalendarDays,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -118,6 +118,7 @@ export const GROUPS: SettingsGroup[] = [
       { href: '/tenant/settings/email/warmup',    label: 'Email Warmup',     icon: Mail,        desc: 'Sender reputation ramp-up',       badge: 'new', keywords: 'warmup sender reputation deliverability ramp' },
       { href: '/tenant/settings/canned-responses', label: 'Canned Responses', icon: MessageSquare, desc: 'Reusable reply templates',      keywords: 'canned response template reply shortcut' },
       { href: '/tenant/settings/portal',          label: 'Customer Portal',  icon: Globe,       desc: 'Branding, access',              adminOnly: true, keywords: 'portal customer self-service' },
+      { href: '/tenant/settings/booking',         label: 'Booking Links',    icon: CalendarDays, desc: 'Public booking pages',         badge: 'new', keywords: 'booking schedule appointment calendar link public' },
     ],
   },
 
@@ -135,6 +136,7 @@ export const GROUPS: SettingsGroup[] = [
     id: 'admin-ai', label: 'AI', scope: 'admin',
     items: [
       { href: '/tenant/settings/ai-providers',    label: 'AI Providers',     icon: BrainCircuit, desc: 'OpenAI / Anthropic / Groq / Ollama / OpenCode / Deepseek', adminOnly: true, badge: 'new', keywords: 'ai providers openai anthropic groq ollama opencode deepseek llm model api key gateway' },
+      { href: '/tenant/settings/ai-actions',      label: 'AI Actions & Approvals', icon: ShieldCheck, desc: 'Change / recommend / never per action', adminOnly: true, badge: 'new', keywords: 'ai actions approvals approval queue policy change recommend never write' },
       { href: '/tenant/settings/ai-templates',    label: 'Auto-Draft Templates', icon: FileEdit, desc: 'Email & message draft prompts',     adminOnly: true, badge: 'new', keywords: 'ai email draft template prompt followup' },
       { href: '/tenant/settings/lead-scoring',    label: 'Lead Scoring Rules', icon: Target,    desc: 'Factors, weights, recompute',       adminOnly: true, badge: 'new', keywords: 'ai lead score scoring rules factors weights' },
       { href: '/tenant/settings/at-risk-rules',   label: 'At-Risk Detection', icon: AlertTriangle, desc: 'Stalled deals & accounts',         adminOnly: true, badge: 'new', keywords: 'ai at risk deal stalled days inactivity' },

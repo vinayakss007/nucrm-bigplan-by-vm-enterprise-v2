@@ -144,7 +144,18 @@ export default function QuoteDetailPage() {
     }
   };
 
-  const handleSave = () => saveMutation.mutate(form);
+  const handleSave = () => {
+    const body: Partial<Quote> = { ...form };
+    // A cleared date input is '', not a timestamp: clearing means null. And the
+    // route's numeric validation rejects null money fields, so echoing an
+    // untouched null back (subtotal/discount/tax/totalAmount are nullable
+    // columns) turned "edit the title" into a 400.
+    if (!body.expiresAt) body.expiresAt = null;
+    for (const field of ['subtotal', 'discount', 'tax', 'totalAmount'] as const) {
+      if (body[field] == null) delete body[field];
+    }
+    saveMutation.mutate(body);
+  };
 
   const handleStatusChange = (newStatus: string) => statusMutation.mutate(newStatus);
 
@@ -463,6 +474,8 @@ export default function QuoteDetailPage() {
             await fetchJsonOrThrow(`/api/tenant/offers/${id}/send`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              // The route reads `to_email`; `email` was silently ignored, so the
+              // address the operator typed never reached the sender.
               body: JSON.stringify({ to_email: email }),
             });
             toast.success(`Quote sent to ${email}`);

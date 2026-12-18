@@ -139,6 +139,9 @@ export function needsCsrfValidation(method: string, path: string, authMethod?: s
   if (path.startsWith('/api/webhooks/')) return false;
   if (path.startsWith('/api/cron/')) return false;
   if (path.startsWith('/api/forms/')) return false;
+  // #4628: the public booking page is anonymous by design (the slug is the
+  // credential), so there is no session cookie a cross-site POST could ride.
+  if (path.startsWith('/api/public/booking/')) return false;
   // #4598: the embed widget's anonymous analytics POST lives under the tenant
   // tree (`/api/tenant/forms/public/<id>/analytics`); like `/api/forms/` it
   // has no session cookie to validate, and a cross-origin widget cannot

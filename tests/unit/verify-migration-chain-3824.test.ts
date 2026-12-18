@@ -64,8 +64,8 @@ describe('schema-equality gate (#3826)', () => {
 describe('verify-chain journal', () => {
   it('loads every journal entry the verifier must prove', () => {
     const entries = loadJournal();
-    expect(entries.length).toBe(158); // #4774 appended 0155
+    expect(entries.length).toBe(160); // #4628 appended 0157_booking_links
     expect(entries[0]?.tag).toBe('0000_init');
-    expect(entries.at(-1)?.tag).toBe('0155_search_trgm_index_gaps'); // #4774 appended 0155
+    expect(entries.at(-1)?.tag).toBe('0157_booking_links'); // #4628 appended 0157
   });
 });

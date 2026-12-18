@@ -48,7 +48,7 @@ export function MockFrame({
 }) {
   return (
     <div
-      className={`mk-edge overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0a1330]/90 shadow-[0_40px_100px_-40px_rgba(3,10,35,0.9)] backdrop-blur-xl ${className}`}
+      className={`mk-edge overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0a1330]/90 shadow-[0_40px_100px_-40px_rgba(3,10,35,0.9)] ${className}`}
     >
       <WindowChrome title={title} right={right} />
       {children}

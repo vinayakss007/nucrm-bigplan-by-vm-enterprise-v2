@@ -48,7 +48,7 @@ describe('journal', () => {
     const entries = readJournalEntries();
     expect(entries.length).toBeGreaterThan(126);
     expect(entries[0].tag).toBe('0000_init');
-    expect(entries[entries.length - 1].tag).toMatch(/^0155_/); // #4774 appended 0155_search_trgm_index_gaps
+    expect(entries[entries.length - 1].tag).toMatch(/^0157_/); // #4628 appended 0157_booking_links
   });
 });
 

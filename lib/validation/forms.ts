@@ -203,6 +203,9 @@ export interface PublicFormFieldDef {
   name?: string;
   label?: string;
   required?: boolean;
+  // #4845: decides the accepted value shape (a checkbox submits a boolean,
+  // everything else a string).
+  type?: string;
 }
 
 export function buildPublicFormSchema(
@@ -212,8 +215,16 @@ export function buildPublicFormSchema(
   for (const field of fields) {
     const identity = getFieldIdentity(field);
     if (!identity) continue;
-    if (field.required) {
-      const label = field.label || identity;
+    const label = field.label || identity;
+    if (field.type === 'checkbox') {
+      // #4845: a checkbox answers a boolean. Required means CHECKED (`true`),
+      // not merely present: `false` is what an unchecked box submits, and
+      // `''` is what the old generic input stored. Both are rejected with the
+      // field's label, same message as the string fields.
+      shape[identity] = field.required
+        ? z.literal(true, { message: `${label} is required` })
+        : z.boolean().optional();
+    } else if (field.required) {
       shape[identity] = z
         .string({ message: `${label} is required` })
         .trim()

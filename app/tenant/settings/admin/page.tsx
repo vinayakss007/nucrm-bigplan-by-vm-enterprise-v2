@@ -12,24 +12,25 @@ import Link from 'next/link';
 import SettingsEmptyState from '@/components/shared/settings-empty-state';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
-interface OrgTenant {
+// GET /api/tenant/workspace answers `{ data: flatRow }`: tenant columns are
+// camelCase aliases, the joined plan columns are snake_case (see
+// app/api/tenant/workspace/route.ts). This page used to type the response as a
+// nested `{ tenant, plan, usage }` object the endpoint has never returned, so
+// the org name, plan, prices and every usage bar rendered their fallbacks
+// (#4843, pinned in scripts/contract-shape-ledger.json).
+interface WorkspaceOverview {
   name?: string;
   status?: string;
   trial_ends_at?: string | null;
-}
-interface Org {
-  tenant?: OrgTenant;
-  plan?: Plan;
-  usage?: Usage;
-}
-interface Plan {
-  name?: string;
-  price_monthly?: number;
-  price_yearly?: number;
+  plan_name?: string;
+  price_monthly?: number | string | null;
+  price_yearly?: number | string | null;
   max_contacts?: number;
   max_deals?: number;
   max_users?: number;
   max_automations?: number;
+  current_contacts?: number;
+  current_deals?: number;
 }
 // #2735 — the keys GET /api/tenant/members actually returns
 // (app/api/tenant/members/route.ts:142-161). This interface used to carry the
@@ -43,15 +44,11 @@ interface Member {
   email?: string;
   roleSlug?: string | null;
 }
-interface Usage {
-  current_contacts?: number;
-  current_deals?: number;
-}
 
 export default function OrganizationAdminPage() {
   // #1328: load org overview + members via TanStack Query (was raw fetch +
   // useEffect + manual client cache + interval refetch).
-  const { data: orgData, isLoading: orgLoading, error: orgError, refetch: refetchOrg } = useApiQuery<Org & { plan?: Plan; usage?: Usage }>(
+  const { data: orgData, isLoading: orgLoading, error: orgError, refetch: refetchOrg } = useApiQuery<{ data?: WorkspaceOverview }>(
     ['tenant', 'workspace'],
     '/api/tenant/workspace',
   );
@@ -61,10 +58,8 @@ export default function OrganizationAdminPage() {
   );
 
   const loading = orgLoading || membersLoading;
-  const org: Org | null = orgData ?? null;
-  const plan: Plan | null = orgData?.plan ?? {};
+  const org: WorkspaceOverview | null = orgData?.data ?? null;
   const members: Member[] = membersData?.data ?? [];
-  const usage: Usage = orgData?.usage ?? {};
 
   // #2872: both reads bound their `error`, but the page branched on the bare flag — `orgError ||
   // membersError` — and threw the entire panel away for it. TanStack keeps `data` when a refresh of a
@@ -113,7 +108,7 @@ export default function OrganizationAdminPage() {
   }
 
   const currentUsers = members.length;
-  const maxUsers = plan?.max_users || 1;
+  const maxUsers = org?.max_users || 1;
   const userUsagePercent = maxUsers < 0 ? 0 : (currentUsers / maxUsers) * 100;
 
   return (
@@ -148,30 +143,30 @@ export default function OrganizationAdminPage() {
               <Building2 className="w-5 h-5 text-violet-600" />
             </div>
             <div>
-              <h3 className="font-semibold">{org?.tenant?.name}</h3>
+              <h3 className="font-semibold">{org?.name}</h3>
               <p className="text-xs text-muted-foreground">Organization</p>
             </div>
           </div>
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Plan</span>
-              <span className="font-medium capitalize">{plan?.name || 'Free'}</span>
+              <span className="font-medium capitalize">{org?.plan_name || 'Free'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Status</span>
               <span className={cn(
                 "font-medium capitalize",
-                org?.tenant?.status === 'active' ? 'text-emerald-600' :
-                org?.tenant?.status === 'trialing' ? 'text-amber-600' :
+                org?.status === 'active' ? 'text-emerald-600' :
+                org?.status === 'trialing' ? 'text-amber-600' :
                 'text-red-600'
               )}>
-                {org?.tenant?.status || 'active'}
+                {org?.status || 'active'}
               </span>
             </div>
-            {org?.tenant?.trial_ends_at && (
+            {org?.trial_ends_at && (
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Trial Ends</span>
-                <span className="font-medium">{formatDate(org.tenant.trial_ends_at)}</span>
+                <span className="font-medium">{formatDate(org.trial_ends_at)}</span>
               </div>
             )}
           </div>
@@ -224,13 +219,13 @@ export default function OrganizationAdminPage() {
             <div className="flex justify-between">
               <span className="text-muted-foreground">Monthly</span>
               <span className="font-medium">
-                {plan?.price_monthly ? formatCurrency(plan.price_monthly) : 'Free'}
+                {org?.price_monthly ? formatCurrency(org.price_monthly) : 'Free'}
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Yearly</span>
               <span className="font-medium">
-                {plan?.price_yearly ? formatCurrency(plan.price_yearly) : 'N/A'}
+                {org?.price_yearly ? formatCurrency(org.price_yearly) : 'N/A'}
               </span>
             </div>
             <Link href="/tenant/settings/billing" className="text-xs text-violet-600 hover:underline">
@@ -245,15 +240,15 @@ export default function OrganizationAdminPage() {
         <UsageStatCard
           icon={Users}
           label="Contacts"
-          current={usage.current_contacts || 0}
-          max={plan?.max_contacts || 500}
+          current={org?.current_contacts || 0}
+          max={org?.max_contacts || 500}
           color="violet"
         />
         <UsageStatCard
           icon={TrendingUp}
           label="Deals"
-          current={usage.current_deals || 0}
-          max={plan?.max_deals || 100}
+          current={org?.current_deals || 0}
+          max={org?.max_deals || 100}
           color="amber"
         />
         <UsageStatCard
@@ -267,7 +262,7 @@ export default function OrganizationAdminPage() {
           icon={Shield}
           label="Automations"
           current={0}
-          max={plan?.max_automations || 5}
+          max={org?.max_automations || 5}
           color="emerald"
         />
       </div>

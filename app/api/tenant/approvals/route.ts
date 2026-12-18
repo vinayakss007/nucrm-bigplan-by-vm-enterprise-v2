@@ -30,8 +30,32 @@ import { eq, and, desc, sql, count, inArray } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { isAiActionPending } from '@/lib/ai/write-guard';
 
 const VALID_STATUSES = new Set(['pending', 'approved', 'rejected', 'all']);
+
+/**
+ * #4738: the AI proposal a queue row carries, in the shape the approvals page
+ * renders. A staged RBAC PATCH has no such proposal and answers null (its
+ * pending body is not exposed to the client).
+ */
+function aiProposalOf(raw: unknown) {
+  if (!isAiActionPending(raw)) return null;
+  return {
+    action_id: raw.actionId,
+    action_kind: raw.actionKind,
+    summary: raw.summary,
+    payload: raw.edited?.payload ?? raw.payload,
+    original_payload: raw.payload,
+    base_updated_at: raw.baseUpdatedAt ?? null,
+    model: raw.model ?? null,
+    input_summary: raw.inputSummary ?? null,
+    edited_by: raw.edited?.by ?? null,
+    edited_at: raw.edited?.at ?? null,
+    edited_reason: raw.edited?.reason ?? null,
+    edit_count: Array.isArray(raw.editHistory) ? raw.editHistory.length : 0,
+  };
+}
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -73,6 +97,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
           requested_by_id: approvalRequests.requestedBy,
           approved_by_id: approvalRequests.approvedBy,
           rejected_by_id: approvalRequests.rejectedBy,
+          pending_data: approvalRequests.pendingData,
           requested_by_name: requester.fullName,
           requested_by_email: requester.email,
           approver_name: approver.fullName,
@@ -125,11 +150,16 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       for (const execution of executions) workflowNames.set(execution.id, execution.name);
     }
 
-    const rows = rowsRaw.map(r => ({
-      ...r,
-      decided_by_name: r.status === 'approved' ? r.approver_name : r.status === 'rejected' ? r.rejecter_name : null,
-      workflow_name: workflowNames.get(r.entity_id) ?? null,
-    }));
+    const rows = rowsRaw.map(r => {
+      // Drop the raw staged body: only a structured AI proposal is exposed.
+      const { pending_data, ...rest } = r;
+      return {
+        ...rest,
+        ai_proposal: aiProposalOf(pending_data),
+        decided_by_name: r.status === 'approved' ? r.approver_name : r.status === 'rejected' ? r.rejecter_name : null,
+        workflow_name: workflowNames.get(r.entity_id) ?? null,
+      };
+    });
 
     return NextResponse.json({
       rows,

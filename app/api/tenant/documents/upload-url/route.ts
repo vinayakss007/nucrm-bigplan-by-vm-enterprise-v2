@@ -26,6 +26,7 @@ import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
 
 const uploadUrlSchema = z.object({
@@ -71,7 +72,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   let raw;
   try {
     const rateLimited = await rateLimitMutating(request, 'documents', 'post');
-    if (rateLimited) return rateLimited; raw = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    if (rateLimited) return rateLimited; raw = await readJsonBody(request); } catch { return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 }); }
   const parsed = validateBody(uploadUrlSchema, raw);
   if (parsed instanceof NextResponse) return parsed;
   const { name: nameRaw, mime_type: mimeType, size_bytes: sizeBytes } = parsed.data;
@@ -79,16 +80,13 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
   if (sizeBytes > MAX_FILE_BYTES) {
     return NextResponse.json(
-      {
-        error: `File exceeds maximum size of ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB`,
-        limit_bytes: MAX_FILE_BYTES,
-      },
+      apiFail('FILE_TOO_LARGE', `File exceeds maximum size of ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB`, { limit_bytes: MAX_FILE_BYTES }),
       { status: 413 },
     );
   }
   if (!ALLOWED_MIME_TYPES.has(mimeType.toLowerCase())) {
     return NextResponse.json(
-      { error: `File type ${mimeType} is not allowed. Permitted: documents, images, archives.` },
+      apiFail('UNSUPPORTED_FILE_TYPE', `File type ${mimeType} is not allowed. Permitted: documents, images, archives.`),
       { status: 415 },
     );
   }
@@ -96,7 +94,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   const ext = extractExtension(name);
   if (BLOCKED_EXTENSIONS.has(ext)) {
     return NextResponse.json(
-      { error: 'This file extension is not allowed for security reasons' },
+      apiFail('BLOCKED_FILE_EXTENSION', 'This file extension is not allowed for security reasons'),
       { status: 415 },
     );
   }
@@ -122,7 +120,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not sign upload URL';
     await logError({ error: err, context: 'tenant/documents/upload-url sign URL' });
-    return NextResponse.json({ error: msg }, { status: 502 });
+    return NextResponse.json(apiFail('UPLOAD_URL_SIGN_FAILED', msg), { status: 502 });
   }
 
   return NextResponse.json({

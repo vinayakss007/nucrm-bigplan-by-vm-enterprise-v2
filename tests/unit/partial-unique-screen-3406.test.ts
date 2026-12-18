@@ -310,12 +310,15 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // makes it 154; #4430's 0152 (tenant update scope) makes it 155;
     // #4498's 0153 (credential digest backfill, no table/index change) made it 156;
     // #4660's 0154 (lead_warming_events policy split, no table/index change) made it 157;
-    // #4774's 0155 (trigram GIN indexes, no table/partial-unique change) makes it 158.
+    // #4774's 0155 (trigram GIN indexes, no table/partial-unique change) makes it 158;
+    // #4628's 0157 (booking_links + bookings, two soft-deletable tables with one
+    // partial unique surface each) plus main's 0156 (email storage) make it 160,
+    // softTables 209, uniqueOnSoft 64, partial 39.
     expect(report.totals).toEqual({
-      migrations: 158,
-      softTables: 205,
-      uniqueOnSoft: 60,
-      partial: 35,
+      migrations: 160,
+      softTables: 209,
+      uniqueOnSoft: 64,
+      partial: 39,
       absolute: 25,
       conflictSites: expect.any(Number),
     });
@@ -325,7 +328,7 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     const r = run(ROOT, '--json');
     expect(r.status, r.stderr).toBe(0);
     const parsed = JSON.parse(r.stdout);
-    expect(parsed.totals.partial).toBe(35);
+    expect(parsed.totals.partial).toBe(39);
     expect(parsed.findings).toEqual([]);
   });
 });
