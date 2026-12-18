@@ -10,10 +10,13 @@
  * defined in `lead_scoring_rules`.
  */
 import { db } from '@/drizzle/db';
-import { leads, leadScoringRules } from '@/drizzle/schema';
+import { activities, leads, leadScoringRules } from '@/drizzle/schema';
 import { eq, and, isNull, desc, sql } from 'drizzle-orm';
 import { chat } from './gateway';
 import { logger } from '@/lib/logger';
+import { getTenantAiActionPolicy, resolveAiActionMode } from './action-policy';
+import { authorizeAiWrite } from './write-guard';
+import { writeLeadScore } from './lead-score-write';
 
 export interface ScoreResult {
   score: number;
@@ -22,6 +25,11 @@ export interface ScoreResult {
     reason: string;
     next_action: string;
   };
+  /** #4738: false when the policy queued or refused the write. */
+  applied?: boolean;
+  mode?: 'change' | 'recommend' | 'never';
+  approvalId?: string;
+  refused?: boolean;
 }
 
 const clampScore = (n: number) => Math.min(100, Math.max(0, n));
@@ -100,6 +108,22 @@ export async function computeLeadScore(
   });
   if (!lead) throw new Error('Lead not found');
 
+  // #4738: when the workspace forbids AI writes for this kind, do not spend a
+  // provider call proposing one. The refusal is reported and nothing is written.
+  const policy = await getTenantAiActionPolicy(tenantId);
+  if (resolveAiActionMode(policy, 'update_field') === 'never') {
+    await db.insert(activities).values({
+      tenantId,
+      userId: opts.userId ?? null,
+      entityType: 'lead',
+      entityId: leadId,
+      eventType: 'ai_action_refused',
+      description: 'AI lead scoring refused by workspace policy',
+      metadata: { actionId: 'lead_score', actionKind: 'update_field', mode: 'never', stage: 'preflight' },
+    });
+    return { score: lead.score ?? 0, factors: [], applied: false, mode: 'never', refused: true };
+  }
+
   const rules = await db.query.leadScoringRules.findMany({
     where: and(
       eq(leadScoringRules.tenantId, tenantId), 
@@ -166,17 +190,51 @@ Notes: ${lead.notes?.slice(0, 500) || 'None'}` }],
     }
   }
 
-  // 4. Persist the score back to the lead
-  await db.update(leads)
-    .set({ 
-      score,
-      updatedAt: new Date(),
-      // We could store aiAnalysis in metadata if the schema supports it
-      metadata: sql`jsonb_set(COALESCE(${leads.metadata}, '{}'::jsonb), '{ai_scoring}', ${JSON.stringify(aiAnalysis)}::jsonb)`
-    })
-    .where(eq(leads.id, leadId));
+  // 4. #4738: the write goes through the tenant policy. `change` writes now,
+  // `recommend` stages exactly one approval request instead, `never` refuses.
+  const decision = await authorizeAiWrite({
+    tenantId,
+    userId: opts.userId ?? null,
+    actionKind: 'update_field',
+    actionId: 'lead_score',
+    entityType: 'lead',
+    entityId: leadId,
+    payload: { score, factors, ai_analysis: aiAnalysis ?? null },
+    summary: `Set lead score to ${score}`,
+    baseUpdatedAt: lead.updatedAt ? new Date(lead.updatedAt).toISOString() : null,
+    inputSummary: `Lead score from ${rules.length} scoring rule(s)`,
+  });
 
-  return { score, factors, ai_analysis: aiAnalysis };
+  if (decision.mode === 'never') {
+    return { score: lead.score ?? 0, factors: [], applied: false, mode: 'never', refused: true };
+  }
+  if (decision.mode === 'recommend') {
+    return {
+      score, factors, ai_analysis: aiAnalysis,
+      applied: false, mode: 'recommend', approvalId: decision.approvalId,
+    };
+  }
+
+  const write = await writeLeadScore({
+    tenantId,
+    leadId,
+    score,
+    aiAnalysis,
+    baseUpdatedAt: lead.updatedAt ?? null,
+  });
+  if (write.applied) {
+    await db.insert(activities).values({
+      tenantId,
+      userId: opts.userId ?? null,
+      entityType: 'lead',
+      entityId: leadId,
+      eventType: 'ai_action_applied',
+      description: `AI applied lead score ${score}`,
+      metadata: { actionId: 'lead_score', mode: 'change', requestId: null },
+    });
+  }
+
+  return { score, factors, ai_analysis: aiAnalysis, applied: write.applied, mode: 'change' };
 }
 
 /**
