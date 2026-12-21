@@ -135,7 +135,10 @@ export default function ErrorsPage() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => refetch()} aria-label="Refresh error logs" className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground transition-colors"><RefreshCw className="w-3.5 h-3.5"/></button>
-          {resolved==='false' && !failed && (
+          {/* Search is client-side only, so the server cannot resolve just the
+              matches. Hide the mass-resolve action rather than let it mark rows
+              the operator cannot see (same rule as a failed read). */}
+          {resolved==='false' && !failed && !search && (
             <button onClick={() => {
               // The PATCH route resolves by level when one is given; before
               // this, Resolve All ignored the active filter and mass-resolved
@@ -213,10 +216,22 @@ export default function ErrorsPage() {
         : failed ? (
           <InlineErrorState message={`Failed to load the ${scope}: ${reason}`} onRetry={refetch} />
         ) : errors.length === 0 ? (
-          <div className="text-center py-12">
-            <CheckCheck className="w-10 h-10 text-emerald-500/40 mx-auto mb-3"/>
-            <p className="text-muted-foreground text-sm">{resolved==='true'?'No resolved errors':'No unresolved errors — system is clean ✓'}</p>
-          </div>
+          search ? (
+            // A search miss is not an empty queue: the rows may exist outside
+            // the loaded page or simply not match. "System is clean" here was
+            // the same lie #2872 removed from the counters.
+            <div className="text-center py-12">
+              <Search className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3"/>
+              <p className="text-muted-foreground text-sm">No errors match “{search}”.</p>
+              <p className="text-xs text-muted-foreground/50 mt-1">This does not mean the queue is empty.</p>
+              <button onClick={()=>setSearch('')} className="mt-3 text-xs text-primary hover:underline">Clear search</button>
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <CheckCheck className="w-10 h-10 text-emerald-500/40 mx-auto mb-3"/>
+              <p className="text-muted-foreground text-sm">{resolved==='true'?'No resolved errors':'No unresolved errors — system is clean ✓'}</p>
+            </div>
+          )
         ) : (
           <div className="divide-y divide-border/50">
             {errors.map((e) => {
