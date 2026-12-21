@@ -34,6 +34,10 @@ interface ErrorsApiData {
     fatal_unresolved?: number;
     error_unresolved?: number;
     warn_unresolved?: number;
+    /** Unresolved entries from the last 24 hours — what the level cards show. */
+    fatal_recent?: number;
+    error_recent?: number;
+    warn_recent?: number;
     last_hour?: number;
     last_day?: number;
   };
@@ -138,11 +142,14 @@ export default function ErrorsPage() {
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {[
-          { label:'Fatal', desc:LEVEL_CFG['fatal']?.desc ?? '', value:failed?'—':s.fatal_unresolved??0, color:'text-red-400', bg:'bg-red-500/10', filter:'fatal' },
-          { label:'Error', desc:LEVEL_CFG['error']?.desc ?? '', value:failed?'—':s.error_unresolved??0, color:'text-orange-400', bg:'bg-orange-500/10', filter:'error' },
-          { label:'Warn', desc:LEVEL_CFG['warning']?.desc ?? '', value:failed?'—':s.warn_unresolved??0, color:'text-amber-400', bg:'bg-amber-500/10', filter:'warning' },
-          { label:'Last hour', desc:'Errors in the last 60 minutes', value:failed?'—':s.last_hour??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
-          { label:'Last 24h', desc:'Errors in the last 24 hours', value:failed?'—':s.last_day??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
+          // The three level cards are scoped to the same 24-hour window as
+          // last_day. They used to count the all-time unresolved backlog, so a
+          // resolved incident from months ago still read as a current error.
+          { label:'Fatal', desc:LEVEL_CFG['fatal']?.desc ?? '', value:failed?'—':s.fatal_recent??0, color:'text-red-400', bg:'bg-red-500/10', filter:'fatal' },
+          { label:'Error', desc:LEVEL_CFG['error']?.desc ?? '', value:failed?'—':s.error_recent??0, color:'text-orange-400', bg:'bg-orange-500/10', filter:'error' },
+          { label:'Warn', desc:LEVEL_CFG['warning']?.desc ?? '', value:failed?'—':s.warn_recent??0, color:'text-amber-400', bg:'bg-amber-500/10', filter:'warning' },
+          { label:'Last hour', desc:'All entries in the last 60 minutes, resolved or not', value:failed?'—':s.last_hour??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
+          { label:'Last 24h', desc:'All entries in the last 24 hours, resolved or not', value:failed?'—':s.last_day??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
         ].map(m => (
           <button key={m.label} disabled={!m.filter} onClick={()=>m.filter&&setLevel(level===m.filter?'':m.filter)}
             className={cn('rounded-xl border border-border p-3 text-left transition-all',m.bg,m.filter&&level===m.filter&&'border-primary/30',!m.filter&&'cursor-default')}
@@ -152,6 +159,9 @@ export default function ErrorsPage() {
           </button>
         ))}
       </div>
+      <p className="text-[10px] text-muted-foreground/60 -mt-2">
+        Fatal / Error / Warn: unresolved entries from the last 24 hours. Last hour / Last 24h: every entry in that window, resolved or not.
+      </p>
 
       {/* Filters */}
       <div className="flex gap-3 flex-wrap items-center">
