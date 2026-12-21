@@ -34,4 +34,13 @@ describe('writes are not reported as success when they failed (#3864)', () => {
     expect(plans).toContain('if (!auditLogged)');
     expect(plans).toContain('await db.delete(plans).where(eq(plans.id, row.id));');
   });
+
+  it('does not write plan defaults the caller never sent', () => {
+    // updatePlanSchema is createPlanSchema.partial(), and Zod keeps the inner
+    // defaults, so a {id, name} PATCH parses with price_monthly: 0 etc. The
+    // route must write only keys present in the raw body.
+    expect(plans).toContain("const given = (key: string) => Object.prototype.hasOwnProperty.call(rawBody, key);");
+    expect(plans).toMatch(/if \(given\('price_monthly'\) && v\.price_monthly !== undefined\)/);
+    expect(plans).toMatch(/if \(given\('max_users'\) && v\.max_users !== undefined\)/);
+  });
 });

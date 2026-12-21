@@ -29,11 +29,28 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
     
-    const data = await db
+    const rows = await db
       .select()
       .from(plans)
       .orderBy(asc(plans.sortOrder));
-    
+
+    // The console form (and the PATCH body) speak snake_case; the Drizzle
+    // row is camelCase. Without these aliases the form seeded every field
+    // with its `|| 0` default and the next save wrote those zeros back.
+    const data = rows.map((p) => ({
+      ...p,
+      price_monthly: Number(p.priceMonthly ?? 0),
+      price_yearly: Number(p.priceYearly ?? 0),
+      max_users: p.maxUsers,
+      max_contacts: p.maxContacts,
+      max_deals: p.maxDeals,
+      max_storage_gb: Number(p.maxStorageGb ?? 0),
+      max_automations: p.maxAutomations,
+      max_forms: p.maxForms,
+      max_api_calls_day: p.maxApiCallsDay,
+      sort_order: p.sortOrder,
+    }));
+
     return NextResponse.json({ data });
  
   } catch (err) {
@@ -127,30 +144,35 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     if (guardResponse) return guardResponse;
 
     const updateData: Partial<typeof plans.$inferInsert> = { updatedAt: new Date() };
-    
-    if (v.name !== undefined) {
+    // updatePlanSchema is createPlanSchema.partial(), and Zod keeps the inner
+    // DEFAULT on an optional field: parsing { id } still yields price_monthly: 0,
+    // max_users: 5, features: [] … So "!== undefined" wrote every default over the
+    // stored plan. Only keys the caller actually sent are written.
+    const given = (key: string) => Object.prototype.hasOwnProperty.call(rawBody, key);
+
+    if (given('name') && v.name !== undefined) {
       updateData.name = v.name;
       updateData.slug = v.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
     }
-    if (v.price_monthly !== undefined) {
+    if (given('price_monthly') && v.price_monthly !== undefined) {
       updateData.priceMonthly = v.price_monthly.toString();
       updateData.price = v.price_monthly.toString();
       updateData.priceCents = Math.round(v.price_monthly * 100);
     }
-    if (v.price_yearly !== undefined) {
+    if (given('price_yearly') && v.price_yearly !== undefined) {
       updateData.priceYearly = v.price_yearly.toString();
     }
-    if (v.max_users !== undefined) updateData.maxUsers = v.max_users;
-    if (v.max_contacts !== undefined) updateData.maxContacts = v.max_contacts;
-    if (v.max_deals !== undefined) updateData.maxDeals = v.max_deals;
-    if (v.max_storage_gb !== undefined) updateData.maxStorageGb = v.max_storage_gb.toString();
-    if (v.max_automations !== undefined) updateData.maxAutomations = v.max_automations;
-    if (v.max_forms !== undefined) updateData.maxForms = v.max_forms;
-    if (v.max_api_calls_day !== undefined) updateData.maxApiCallsDay = v.max_api_calls_day;
-    if (v.features !== undefined) updateData.features = v.features;
-    if (v.sort_order !== undefined) updateData.sortOrder = v.sort_order;
+    if (given('max_users') && v.max_users !== undefined) updateData.maxUsers = v.max_users;
+    if (given('max_contacts') && v.max_contacts !== undefined) updateData.maxContacts = v.max_contacts;
+    if (given('max_deals') && v.max_deals !== undefined) updateData.maxDeals = v.max_deals;
+    if (given('max_storage_gb') && v.max_storage_gb !== undefined) updateData.maxStorageGb = v.max_storage_gb.toString();
+    if (given('max_automations') && v.max_automations !== undefined) updateData.maxAutomations = v.max_automations;
+    if (given('max_forms') && v.max_forms !== undefined) updateData.maxForms = v.max_forms;
+    if (given('max_api_calls_day') && v.max_api_calls_day !== undefined) updateData.maxApiCallsDay = v.max_api_calls_day;
+    if (given('features') && v.features !== undefined) updateData.features = v.features;
+    if (given('sort_order') && v.sort_order !== undefined) updateData.sortOrder = v.sort_order;
     if (rawBody.is_active !== undefined) updateData.isActive = rawBody.is_active;
-    if (v.description !== undefined) updateData.description = v.description;
+    if (given('description') && v.description !== undefined) updateData.description = v.description;
 
     const updatedAtGuard = concurrencyGuard(plans, expectedUpdatedAt);
 
