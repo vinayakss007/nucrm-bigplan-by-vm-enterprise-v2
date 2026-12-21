@@ -408,6 +408,7 @@ async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals
   if (row.contactId) {
     try {
       const { sendEmail } = await import('@/lib/email/service');
+      const { renderEmailLayout } = await import('@/lib/email/layout');
       const [contactData] = await db
         .select({
           email: contacts.email,
@@ -435,13 +436,13 @@ async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals
         const emailResult = await sendEmail({
           to: contactData.email,
           subject: `Great news from ${contactData.tenantName}!`,
-          html: `<div style="font-family:sans-serif;max-width:600px">
+          html: renderEmailLayout({ title: `Great news from ${contactData.tenantName}!`, bodyHtml: `<div>
             <p>Hi ${contactData.firstName || 'there'},</p>
             <p>We're excited to move forward — your deal <strong>${row!.title}</strong> has been marked as <strong>Won</strong>!</p>
             <p>Our team will be in touch shortly with next steps.</p>
             <br/>
             <p>Best regards,<br/>${contactData.tenantName} Team</p>
-          </div>`,
+          </div>` }),
         });
         if (!emailResult.success) {
           await logError({ error: new Error(`Deal-won email rejected: ${emailResult.error ?? 'provider failure'}`), context: 'tenant/deals/[id] deal-won email' });

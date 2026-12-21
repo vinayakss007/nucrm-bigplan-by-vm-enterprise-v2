@@ -12,6 +12,7 @@ import { tenants } from '@/drizzle/schema';
 import { and, isNull, sql } from 'drizzle-orm';
 import { getAtRiskDeals, AtRiskResult } from '@/lib/ai/at-risk';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { formatCurrency } from '@/lib/utils';
 import { apiError } from '@/lib/api-error';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
@@ -83,8 +84,8 @@ async function cronRouteHandler(request: NextRequest) {
           const result = await sendEmail({
           to: email,
           subject: `⚠️ Daily Digest: ${deals.length} At-Risk Deals in your Pipeline`,
-          html: `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #374151;">
+          html: renderEmailLayout({ title: `At-Risk Deals: ${deals.length}`, bodyHtml: `
+            <div style="max-width: 600px; margin: 0 auto; padding: 20px; color: #374151;">
               <h2 style="color: #d97706; margin-bottom: 8px;">At-Risk Deals Warning</h2>
               <p style="font-size: 16px; margin-bottom: 24px;">Hi ${name}, NuCRM identified ${deals.length} deals in your pipeline that require immediate attention.</p>
               
@@ -116,7 +117,7 @@ async function cronRouteHandler(request: NextRequest) {
                 </a>
               </div>
             </div>
-          `,
+          ` }),
           text: `Hi ${name}, you have ${deals.length} at-risk deals. View them at ${process.env.NEXT_PUBLIC_APP_URL}/tenant/ai/at-risk`
           });
           if (!result.success) {

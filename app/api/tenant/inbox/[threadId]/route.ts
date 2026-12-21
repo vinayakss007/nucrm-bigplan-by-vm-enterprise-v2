@@ -17,6 +17,7 @@ import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { isEntityId } from '@/lib/id';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { counterpartyEmail, replySubject } from '@/lib/email-sync/inbox';
 
@@ -145,7 +146,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     const sent = await sendEmail({
       to,
       subject,
-      html: `<div style="font-family:sans-serif">${escapeHtml(parsed.data.body).replace(/\n/g, '<br>')}</div>`,
+      html: renderEmailLayout({ bodyHtml: `<div>${escapeHtml(parsed.data.body).replace(/\n/g, '<br>')}</div>` }),
     });
     if (!sent.success) {
       return NextResponse.json(apiFail('BAD_GATEWAY', sent.error ?? 'email provider rejected the reply'), { status: 502 });

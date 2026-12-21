@@ -22,6 +22,7 @@ import { and, eq, isNull, lt, gt, sql } from 'drizzle-orm';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { syncMeetingToCalendar } from '@/lib/calendar-sync/service';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { logError } from '@/lib/errors-server';
 import { sanitizeHTMLServer } from '@/lib/sanitize';
 import {
@@ -328,13 +329,13 @@ async function sendConfirmation(committed: BookingCommitted, input: CreateBookin
     const result = await sendEmail({
       to: input.guestEmail.trim().toLowerCase(),
       subject: `Booking confirmed: ${committed.title}`,
-      html: `
+      html: renderEmailLayout({ title: `Booking confirmed: ${committed.title}`, bodyHtml: `
         <p>Hi ${safeName},</p>
         <p>Your booking with <strong>${safeTenant}</strong> is confirmed.</p>
         <p><strong>${safeTitle}</strong><br/>${safeWhen}</p>
         ${committed.hostName ? `<p>Host: ${sanitizeHTMLServer(committed.hostName)}</p>` : ''}
         <p style="color:#6b7280;font-size:13px;margin-top:24px">If you need to change this booking, reply to this email and the team will help.</p>
-      `,
+      ` }),
       text: `Your booking "${committed.title}" with ${committed.tenantName} is confirmed for ${when}.`,
     });
     if (!result.success) {

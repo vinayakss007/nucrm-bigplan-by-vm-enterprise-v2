@@ -10,6 +10,7 @@ import { users, passwordResets } from '@/drizzle/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { randomBytes, createHash } from 'crypto';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { checkRateLimit, limiters, getRateLimitHeaders } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/client-ip';
 import { logError } from '@/lib/errors-server';
@@ -118,7 +119,7 @@ export async function POST(request: NextRequest) {
         const emailResult = await sendEmail({
           to: email,
           subject: 'Reset your NuCRM password',
-          html: `
+          html: renderEmailLayout({ bodyHtml: `
         <div style="font-family:sans-serif;max-width:520px;margin:0 auto">
           <div style="height:4px;background:linear-gradient(90deg,#7c3aed,#4f46e5);border-radius:4px 4px 0 0"></div>
           <div style="padding:40px 32px;background:#fff;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px">
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest) {
             <a href="${resetUrl}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600">Reset Password →</a>
             <p style="color:#9ca3af;font-size:12px;margin-top:24px">If you didn't request this, ignore this email. Your password won't change.</p>
           </div>
-        </div>`,
+        </div>` }),
           text: `Reset your NuCRM password: ${resetUrl} (expires in 1 hour)`,
         });
         if (!emailResult.success) {

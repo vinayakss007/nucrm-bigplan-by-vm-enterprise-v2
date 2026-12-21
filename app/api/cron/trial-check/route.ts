@@ -10,6 +10,7 @@ import { db } from '@/drizzle/db';
 import { tenants, users, activities } from '@/drizzle/schema';
 import { eq, and, lt, sql, notExists, inArray } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { withSecurityContext } from '@/lib/db/rls';
@@ -70,12 +71,12 @@ async function cronRouteHandler(request: NextRequest) {
         const result = await sendEmail({
           to,
           subject: `Your NuCRM trial has ended — upgrade to keep access`,
-          html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px">
+          html: renderEmailLayout({ title: 'Your free trial has ended', bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px">
               <h2 style="color:#111827">Your free trial has ended</h2>
               <p style="color:#6b7280">Hi ${owner?.ownerName||'there'}, your ${t.name} workspace trial has expired.</p>
               <p style="color:#6b7280">Your data is safe — upgrade within 30 days to regain full access.</p>
               <a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/settings/billing" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">Upgrade Now →</a>
-            </div>`,
+            </div>` }),
           text: `Your NuCRM trial for ${t.name} has ended. Upgrade: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/settings/billing`,
         });
         if (!result.success) {
@@ -134,12 +135,12 @@ async function cronRouteHandler(request: NextRequest) {
         const result = await sendEmail({
           to,
           subject: `⏰ Your NuCRM trial expires in ${daysLeft} day${daysLeft>1?'s':''}`,
-          html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px">
+          html: renderEmailLayout({ title: `Trial expires in ${daysLeft} day${daysLeft>1?'s':''}`, bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px">
             <h2 style="color:#d97706">Trial expiring in ${daysLeft} day${daysLeft>1?'s':''}</h2>
             <p style="color:#6b7280">Hi ${t.ownerName||'there'}, your ${t.name} workspace trial ends in ${daysLeft} day${daysLeft>1?'s':''}.</p>
             <p style="color:#6b7280">Upgrade now to keep all your data and team access.</p>
             <a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/settings/billing" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Plans →</a>
-          </div>`,
+          </div>` }),
           text: `Your NuCRM trial for ${t.name} expires in ${daysLeft} day(s). Upgrade: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/settings/billing`,
         });
         if (!result.success) {

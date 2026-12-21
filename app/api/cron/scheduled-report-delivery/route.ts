@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyCronSecret } from '@/lib/auth/cron';
 import { generateExportData } from '@/lib/export';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import type { EmailAttachment } from '@/lib/email/service';
 import { renderReportPdf } from '@/lib/pdf/render';
 import { logError } from '@/lib/errors-server';
@@ -280,7 +281,7 @@ async function cronRouteHandler(req: NextRequest) {
               to: recipients,
               subject: `Scheduled report: ${report.name} (${report.format?.toUpperCase?.() ?? 'CSV'})`,
               text: `Your scheduled report ${report.name} (${report.type}) is attached.`,
-              html: `<p>Your scheduled report <strong>${escapeHtml(report.name)}</strong> (${escapeHtml(report.type)}) is attached.</p>`,
+              html: renderEmailLayout({ title: report.name, bodyHtml: `<p>Your scheduled report <strong>${escapeHtml(report.name)}</strong> (${escapeHtml(report.type)}) is attached.</p>` }),
               attachments: [attachment],
             });
             // #2998: sendEmail reports provider rejection as {success:false}

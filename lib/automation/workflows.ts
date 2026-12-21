@@ -11,6 +11,7 @@
 
 import { Workflow, WorkflowEventData } from './types';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { logError } from '@/lib/errors-server';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { createNotification } from '@/lib/notifications';
@@ -35,13 +36,13 @@ export const PREBUILT_WORKFLOWS: Workflow[] = [
           const sent = await sendEmail({
             to,
             subject: `Welcome to ${data.tenant?.name ?? ''}!`,
-            html: `
+            html: renderEmailLayout({ bodyHtml: `
               <p>Hi ${firstName},</p>
               <p>Welcome to ${tenantName}! We're excited to work with you.</p>
               <p>Our team will be in touch soon.</p>
               <br/>
               <p>Best regards,<br/>${tenantName} Team</p>
-            `
+            ` }),
           });
           // #3408: a provider rejection resolves {success:false} rather than
           // throwing, so an undelivered welcome email has to be read off the

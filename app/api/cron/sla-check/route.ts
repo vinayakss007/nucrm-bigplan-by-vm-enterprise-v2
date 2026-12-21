@@ -12,6 +12,7 @@ import { eq, and, isNull, gt, inArray, sql } from 'drizzle-orm';
 import { createNotification } from '@/lib/notifications';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { checkSLABreach, DEFAULT_SLA_TIMES, type SLADefinition } from '@/lib/sla';
@@ -347,14 +348,14 @@ async function sendBreachNotification(
       const emailResult = await sendEmail({
         to: user.email,
         subject: `[SLA ${severity}] ${breachLabel} overdue: ${ticket.subject}`,
-        html: `<div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:32px">
+        html: renderEmailLayout({ title: `SLA ${breachLabel} overdue: ${ticket.subject}`, bodyHtml: `<div style="max-width:600px;margin:0 auto;padding:32px">
           <h3 style="color:#dc2626">SLA ${breachLabel} breach</h3>
           <p><strong>Ticket:</strong> ${ticket.subject}</p>
           <p><strong>Priority:</strong> ${ticket.priority}</p>
           <p><strong>Overdue by:</strong> ${minutesOverdue} minutes</p>
           <p><strong>Escalation level:</strong> ${escalationLevel}</p>
           <a href="${process.env['NEXT_PUBLIC_APP_URL'] ?? ''}/tenant/support" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Ticket →</a>
-        </div>`,
+        </div>` }),
       });
       if (!emailResult.success) void logError({ error: new Error(`SLA escalation email rejected: ${emailResult.error ?? 'provider failure'}`), context: 'cron/sla-check escalation email' });
     }

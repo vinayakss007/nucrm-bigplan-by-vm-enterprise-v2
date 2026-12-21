@@ -12,6 +12,7 @@ import { emailWarmupConfigs, emailWarmupPool, emailWarmupLogs } from '@/drizzle/
 import { tenants } from '@/drizzle/schema';
 import { eq, and, sql, lt, asc, or } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 
 // ─── Warm-Up Email Templates ──────────────────────────────────────────────
 
@@ -139,7 +140,7 @@ export async function processWarmUp(): Promise<WarmUpResult> {
             const sent = await sendEmail({
               to: participant.participantEmail,
               subject,
-              html: body.replace(/\n/g, '<br>'),
+              html: renderEmailLayout({ bodyHtml: body.replace(/\n/g, '<br>') }),
               text: body,
             });
 

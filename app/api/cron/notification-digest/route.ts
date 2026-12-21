@@ -18,6 +18,7 @@ import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import {
   buildDigestRecipients,
   type UnreadNotificationRow,
@@ -89,7 +90,7 @@ async function cronRouteHandler(request: NextRequest) {
           const result = await sendEmail({
             to: recipient.email,
             subject: recipient.subject,
-            html: recipient.html,
+            html: renderEmailLayout({ bodyHtml: recipient.html, title: recipient.subject }),
             text: recipient.text,
           });
           if (!result.success) {

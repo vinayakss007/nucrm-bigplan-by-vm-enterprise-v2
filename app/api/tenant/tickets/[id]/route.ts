@@ -22,6 +22,7 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, isNull, or, asc, desc } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { logger } from '@/lib/logger';
 import { randomBytes } from 'crypto';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
@@ -342,8 +343,8 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       void sendEmail({
         to: surveyContactEmail,
         subject: `How was your support experience? — ${ticketSubject}`,
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px;">
+        html: renderEmailLayout({ title: 'How was your support experience?', bodyHtml: `
+          <div style="max-width: 600px; margin: 0 auto; padding: 8px;">
             <h2 style="color: #1a1a1a; margin-bottom: 8px;">Hi ${name},</h2>
             <p style="color: #555; margin-bottom: 24px;">Your support ticket <strong>${ticketSubject}</strong> has been resolved. We'd love to hear your feedback!</p>
             <div style="background: #f8f8f8; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 24px;">
@@ -356,7 +357,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
             </div>
             <p style="color: #999; font-size: 12px;">Your feedback helps us improve our support quality.</p>
           </div>
-        `,
+        ` }),
       }).then((result) => {
         if (!result.success) {
           logger.warn('[ticket-survey] Survey email rejected by provider', {

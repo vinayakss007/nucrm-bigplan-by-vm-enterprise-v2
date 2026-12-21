@@ -13,6 +13,7 @@ import { db } from '@/drizzle/db';
 import { tenants, invitations, users, tenantMembers } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
@@ -132,7 +133,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const sent = await sendEmail({
       to: emailLower,
       subject: `${inviter?.fullName ?? 'Someone'} invited you to join ${tenantRow?.name} on NuCRM`,
-      html: `
+      html: renderEmailLayout({ bodyHtml: `
         <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto">
           <div style="height:4px;background:linear-gradient(90deg,${accent},#4f46e5);border-radius:4px 4px 0 0"></div>
           <div style="padding:40px 32px;background:#fff;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px">
@@ -153,7 +154,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
               <a href="${inviteUrl}" style="color:${accent};word-break:break-all">${inviteUrl}</a>
             </p>
           </div>
-        </div>`,
+        </div>` }),
       text: `${inviter?.fullName} invited you to ${tenantRow?.name} on NuCRM. Accept: ${inviteUrl}`,
     });
       emailFailed = !sent?.success;

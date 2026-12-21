@@ -12,6 +12,7 @@ import { generateCsrfToken, setCsrfCookie } from '@/lib/auth/csrf';
 import { cookieSecureForRequest, requestIsHttps } from '@/lib/auth/cookie-security';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { sendEmail, sendWebhookNotification, sendTelegram } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { sendAdminTelegram } from '@/lib/telegram-admin';
 import { devLogger } from '@/lib/dev-logger';
 import { logger } from '@/lib/logger';
@@ -452,9 +453,9 @@ export async function POST_signup(request: NextRequest) {
           void sendEmail({
             to: email,
             subject: 'Verify your email address — NuCRM',
-            html: `<p>Welcome to NuCRM! Click the link below to verify your email address:</p>
+            html: renderEmailLayout({ bodyHtml: `<p>Welcome to NuCRM! Click the link below to verify your email address:</p>
                    <a href="${verifyUrl}">${verifyUrl}</a>
-                   <p>This link expires in 24 hours.</p>`,
+                   <p>This link expires in 24 hours.</p>` }),
           }).then((result) => {
             if (!result.success) devLogger.error(new Error(result.error ?? 'provider failure'), '[auth/signup] Verification email NOT sent');
           });

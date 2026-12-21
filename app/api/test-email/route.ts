@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { redactEmail } from '@/lib/logger/pii';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { requireAuth } from '@/lib/auth/middleware';
@@ -89,7 +90,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const result = await sendEmail({
       to,
       subject: '🧪 NuCRM Email Test',
-      html: `
+      html: renderEmailLayout({ bodyHtml: `
         <div style="font-family:sans-serif;max-width:520px;margin:0 auto">
           <div style="height:4px;background:linear-gradient(90deg,#7c3aed,#4f46e5);border-radius:4px 4px 0 0"></div>
           <div style="padding:40px 32px;background:#fff;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px">
@@ -109,7 +110,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             </p>
           </div>
         </div>
-      `,
+      ` }),
       text: `🧪 Email Test Successful!\n\nYour NuCRM email system is working correctly.\nSent at: ${new Date().toLocaleString()}\nTo: ${to}`,
     });
     

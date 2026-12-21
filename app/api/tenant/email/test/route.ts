@@ -10,6 +10,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { testEmailSchema } from '@/lib/api/schemas';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
@@ -35,7 +36,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const result = await sendEmail({
       to,
       subject: 'NuCRM Email Test ✅',
-      html: `
+      html: renderEmailLayout({ bodyHtml: `
         <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:40px 20px">
           <div style="background:linear-gradient(135deg,#7c3aed,#4f46e5);height:4px;border-radius:4px;margin-bottom:32px"></div>
           <h2 style="margin:0 0 8px;color:#111827;font-size:20px">Email delivery is working! 🎉</h2>
@@ -45,7 +46,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             <strong>Sent at:</strong> ${new Date().toLocaleString()}
           </div>
           <p style="color:#9ca3af;font-size:12px;margin-top:24px">This is a test email from NuCRM.</p>
-        </div>`,
+        </div>` }),
       text: `NuCRM email test — Your email configuration is working! Sent at ${new Date().toLocaleString()}`,
     });
 
