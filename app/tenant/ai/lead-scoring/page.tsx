@@ -210,7 +210,7 @@ function LeadCard({ lead, rank }: { lead: Lead; rank: number }) {
             "border-zinc-300 text-zinc-500 dark:border-zinc-800"
           )}>
             <span className="text-xl font-black leading-none">{score}</span>
-            <span className="text-[8px] uppercase font-bold">score</span>
+            <span className="text-[10px] uppercase font-bold">score</span>
           </div>
           <div className="mt-2 flex items-center gap-1">
             {score >= 80 ? <TrendingUp className="w-3 h-3 text-emerald-500" /> : 

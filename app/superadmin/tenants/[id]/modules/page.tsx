@@ -130,17 +130,17 @@ export default function TenantModulesPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-semibold text-white">{mod.name}</p>
-                      <span className={cn('text-[9px] font-bold px-1.5 py-0.5 rounded-full capitalize', CAT_COLORS[mod.category ?? 'utility'] || CAT_COLORS['utility'])}>
+                      <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded-full capitalize', CAT_COLORS[mod.category ?? 'utility'] || CAT_COLORS['utility'])}>
                         {mod.category}
                       </span>
                     </div>
                     <p className="text-xs text-white/40 mt-0.5">{mod.description}</p>
                     <div className="flex flex-wrap gap-1 mt-1.5">
                       {mod.features?.slice(0, 4).map((f: string) => (
-                        <span key={f} className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-white/30">{f}</span>
+                        <span key={f} className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-white/30">{f}</span>
                       ))}
                       {mod.features && mod.features.length > 4 && (
-                        <span className="text-[9px] text-white/20">+{mod.features.length - 4} more</span>
+                        <span className="text-[10px] text-white/20">+{mod.features.length - 4} more</span>
                       )}
                     </div>
                   </div>

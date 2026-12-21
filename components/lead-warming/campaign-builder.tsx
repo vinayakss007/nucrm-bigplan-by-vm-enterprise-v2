@@ -284,7 +284,7 @@ function AudienceStep({ data, update, events, eventsError }: { data: CampaignDat
               )}
             >
               <span className="truncate">{ev.name}</span>
-              {ev.is_system && <span className="text-[9px] opacity-50 shrink-0">SYS</span>}
+              {ev.is_system && <span className="text-[10px] opacity-50 shrink-0">SYS</span>}
             </button>
           ))}
           {events.length === 0 && (

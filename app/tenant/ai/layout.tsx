@@ -65,7 +65,7 @@ export default function AILayout({ children }: { children: React.ReactNode }) {
                 <Icon className="w-3.5 h-3.5" />
                 {item.label}
                 {item.badge === 'beta' && (
-                  <span className="text-[8px] px-1 rounded bg-amber-500 text-white font-bold uppercase">Beta</span>
+                  <span className="text-[10px] px-1 rounded bg-amber-500 text-white font-bold uppercase">Beta</span>
                 )}
               </Link>
             );
@@ -101,7 +101,7 @@ export default function AILayout({ children }: { children: React.ReactNode }) {
                     <div className="flex items-center gap-1.5">
                       <span className="truncate">{item.label}</span>
                       {item.badge === 'beta' && (
-                        <span className="text-[8px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
+                        <span className="text-[10px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
                       )}
                       {item.adminOnly && (
                         <ShieldCheck className="w-2.5 h-2.5 text-amber-500" />
