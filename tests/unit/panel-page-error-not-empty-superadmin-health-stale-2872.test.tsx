@@ -277,7 +277,7 @@ describe('the ratchet this slice is measured by (#2872)', () => {
     expect(errors, 'the summary cards print a 0 the read never established')
       .toMatch(/summaryUnread\s*\?\s*'—'\s*:\s*\(?\s?s\.\w+/);
     expect(errors, 'a failed counter read is not folded into the unread state')
-      .toMatch(/summaryUnread = failed \|\| Boolean\(data\?\.summary_failed\)/);
+      .toMatch(/summaryUnread = failed \|\| \(Boolean\(data\) && !data\?\.summary\)/);
     expect(errors, 'Resolve All is still offered over a queue the page cannot see')
       .toMatch(/!failed && \(\s*\n\s*<button[^>]*resolveAll|Resolve All/);
     expect(errors).toMatch(/resolved==='false' && !failed/);

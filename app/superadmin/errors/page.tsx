@@ -42,8 +42,6 @@ interface ErrorsApiData {
     last_hour?: number;
     last_day?: number;
   };
-  /** The counter read failed; `summary` is absent rather than zeros. */
-  summary_failed?: boolean;
   errors: ErrorData[];
 }
 
@@ -97,8 +95,9 @@ export default function ErrorsPage() {
   const failed = Boolean(fetchError) && !data;
   const stale = Boolean(fetchError) && Boolean(data);
   // A refusal and a failed counter read are both "unread": rendering either
-  // as a firm 0 is the lie #2872 removed from the level cards.
-  const summaryUnread = failed || Boolean(data?.summary_failed);
+  // as a firm 0 is the lie #2872 removed from the level cards. The route omits
+  // `summary` when the count read failed, so its absence is the signal.
+  const summaryUnread = failed || (Boolean(data) && !data?.summary);
   const reason = fetchError || 'no response from the server';
   // Which queue was asked for, so a failure names the queue it could not read.
   const scope = resolved === 'false' ? 'unresolved errors' : resolved === 'true' ? 'resolved errors' : 'errors';

@@ -81,12 +81,12 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .then(rows => rows[0])
         .catch((e) => {
           void logError({ error: e, context: 'superadmin/errors summary query' });
-          // Not five zeros: a failed count read is unknown, and the page must
-          // be able to say so. `summary_failed` carries that below.
+          // Not five zeros: a failed count read is unknown, and the page can
+          // tell by the field being absent (the contract may only shrink, so
+          // there is no extra flag to add).
           return null;
         }),
     ]);
-    const summaryFailed = summary === null;
 
     // #1093: standard { data, meta, ... } envelope; legacy errors/summary kept
     // for backwards compatibility with existing error-log consumers.
@@ -128,10 +128,9 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       data: enrichedErrors,
       meta: summary ?? undefined,
       errors: enrichedErrors,
-      // Absent (not zeros) when the count read failed, and flagged so the
-      // cards can render “unread” instead of a firm 0.
+      // Absent (not zeros) when the count read failed, so the cards can render
+      // “unread” instead of a firm 0.
       summary: summary ?? undefined,
-      summary_failed: summaryFailed,
       github,
     });
  

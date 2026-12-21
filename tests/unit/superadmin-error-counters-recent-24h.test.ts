@@ -87,7 +87,7 @@ async function getErrors() {
     new NextRequest('http://localhost/api/superadmin/errors?resolved=false'),
   );
   expect(res.status).toBe(200);
-  return (await res.json()) as { summary?: typeof SUMMARY; summary_failed?: boolean };
+  return (await res.json()) as { summary?: typeof SUMMARY };
 }
 
 beforeEach(() => {
@@ -132,7 +132,6 @@ describe('Error Logs summary counters', () => {
   it('reports a failed counter read instead of five firm zeros', async () => {
     summaryOutcome = 'fail';
     const json = await getErrors();
-    expect(json.summary_failed).toBe(true);
     expect(json.summary, 'a failed read must not arrive as a zeroed object').toBeUndefined();
   });
 
