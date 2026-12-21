@@ -183,7 +183,7 @@ export default function TenantFeaturesPanel({ tenantId, tenantName, plan, onClos
                           </div>
                           <span className="flex-1 truncate">{feat}</span>
                           {isOverridden && (
-                            <span className="text-[8px] px-1 py-0.5 rounded bg-violet-500/20 text-violet-400 font-bold uppercase shrink-0">
+                            <span className="text-[10px] px-1 py-0.5 rounded bg-violet-500/20 text-violet-400 font-bold uppercase shrink-0">
                               Override
                             </span>
                           )}

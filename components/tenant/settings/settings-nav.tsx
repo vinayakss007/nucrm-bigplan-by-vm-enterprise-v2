@@ -145,10 +145,10 @@ export default function SettingsNav() {
                           <div className="flex items-center gap-1.5">
                             <span className="truncate">{item.label}</span>
                             {item.badge === 'new' && (
-                              <span className="text-[8px] px-1 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider">New</span>
+                              <span className="text-[10px] px-1 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider">New</span>
                             )}
                             {item.badge === 'beta' && (
-                              <span className="text-[8px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
+                              <span className="text-[10px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
                             )}
                           </div>
                           {item.desc && (
