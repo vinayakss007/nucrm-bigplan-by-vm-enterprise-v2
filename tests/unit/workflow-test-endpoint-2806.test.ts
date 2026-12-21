@@ -89,12 +89,18 @@ describe('POST /api/tenant/workflows/[id]/test (#2806)', () => {
     expect(engineCalls).toHaveLength(1);
   });
 
-  it('carries tenant, user, and workflow through, flagged as a test', async () => {
-    await test({});
+  it('carries tenant, user, and workflow through, flagged as a dry run', async () => {
+    await test({ dry_run: true, trigger_entity_type: 'contact', trigger_entity_id: CONTACT });
     expect(engineCalls[0]).toMatchObject({
       tenantId: TENANT, userId: USER, workflowId: WF,
-      inputData: { test: true },
+      contactId: CONTACT, dryRun: true,
     });
+    expect(engineCalls[0]!.inputData).toMatchObject({ trigger_type: 'contact', trigger_entity_id: CONTACT });
+  });
+
+  it('does not dry-run unless the caller flags it', async () => {
+    await test({});
+    expect(engineCalls[0]).toMatchObject({ dryRun: false });
   });
 
   it('maps a contact entity onto contactId, not dealId', async () => {

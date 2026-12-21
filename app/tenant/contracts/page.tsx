@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useEffect, useMemo, Suspense } from 'react';
+import Link from 'next/link';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -255,21 +256,21 @@ function ContractsPageInner() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((contract) => (
-            <div key={contract.id} className="admin-card p-4 hover:border-violet-300 transition-all">
+            <Link key={contract.id} href={`/tenant/contracts/${contract.id}`} className="admin-card p-4 hover:border-violet-300 transition-all block">
               <div className="flex items-start justify-between mb-3">
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold text-sm truncate">{contract.title}</h3>
                   <p className="text-xs text-muted-foreground capitalize">{contract.contractType}</p>
                   <p className="flex items-center gap-1 text-xs text-muted-foreground mt-1"><User className="w-3 h-3 shrink-0" /> <span className="truncate">{getContactName(contract.contactId)}</span></p>
                 </div>
-                <span className={`px-2 py-1 text-[10px] rounded-full font-medium shrink-0 ml-2 ${statusColors[contract.status]}`}>{contract.status}</span>
+                <span className={`px-2 py-1 text-[11px] rounded-full font-medium shrink-0 ml-2 ${statusColors[contract.status]}`}>{contract.status}</span>
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground mb-2">
                 <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {formatDate(contract.startDate)}</span>
                 {contract.totalValue && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3 shrink-0" /> ${parseFloat(contract.totalValue).toFixed(2)}</span>}
               </div>
               {contract.endDate && <p className="text-xs text-muted-foreground">Expires: {formatDate(contract.endDate)}</p>}
-            </div>
+            </Link>
           ))}
         </div>
       )}

@@ -264,11 +264,11 @@ export default function NotificationsPage() {
             return (
               <div key={ch} className="flex flex-col items-center gap-0.5">
                 <Icon className="w-3.5 h-3.5" />
-                <span className="text-[10px] normal-case font-semibold">{CHANNEL_META[ch].label}</span>
+                <span className="text-[11px] normal-case font-semibold">{CHANNEL_META[ch].label}</span>
               </div>
             );
           })}
-          <div className="text-center text-[10px] normal-case font-semibold">Row</div>
+          <div className="text-center text-[11px] normal-case font-semibold">Row</div>
         </div>
 
         {/* `query` filters the static GROUPS list and is not part of the query key, so a miss is a
@@ -305,7 +305,7 @@ export default function NotificationsPage() {
                       <button
                         onClick={() => toggleRow(ev.key, allOff ? true : !allOn)}
                         title={allOff ? 'Enable all' : allOn ? 'Disable all' : 'Toggle all'}
-                        className="text-[10px] text-muted-foreground hover:text-foreground font-medium px-1.5 py-0.5 rounded hover:bg-accent transition-colors">
+                        className="text-[11px] text-muted-foreground hover:text-foreground font-medium px-1.5 py-0.5 rounded hover:bg-accent transition-colors">
                         {allOff ? 'On' : allOn ? 'Off' : '~'}
                       </button>
                     </div>

@@ -113,7 +113,7 @@ export default function KBArticlePage() {
 
       <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
         {article.categoryName && (
-          <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{article.categoryName}</span>
+          <span className="text-[11px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{article.categoryName}</span>
         )}
         <h1 className="text-2xl font-bold mt-2 mb-3">{article.title}</h1>
         {article.excerpt && <p className="text-sm text-muted-foreground mb-4">{article.excerpt}</p>}

@@ -126,12 +126,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
   const edges = ((snapshot?.edges ?? workflow.edges) as WorkflowEdge[]) || [];
 
   // Build adjacency map
-  const children = new Map<string, { target: string; handle?: string }[]>();
-  for (const edge of edges) {
-    const list = children.get(edge.source) || [];
-    list.push({ target: edge.target, handle: edge.sourceHandle });
-    children.set(edge.source, list);
-  }
+  const children = buildChildren(edges);
 
   // Create execution record (outside transaction so failed attempts are never lost)
   const [execution] = await db
@@ -154,6 +149,8 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
     const actionFailures: string[] = [];
 
     // Wrap node execution + status update in a transaction for atomicity
+    // A parked wait unwinds the walk with a sentinel; the holder lets TS see
+    // the value assigned inside the transaction callback.
     await db.transaction(async (tx) => {
       // Find trigger node (entry point) — builder nodes name their kind in
       // `data.nodeType`, API-created ones in `type` (see nodeKind).
@@ -267,8 +264,13 @@ async function executeNode(
     }
 
     case 'wait': {
-      const { duration, unit } = data as { duration?: number; unit?: string };
-      const { delayMs, effectiveDelayMs, capped } = waitDelayMs(duration, unit);
+      const { duration, unit, seconds } = data as { duration?: number; unit?: string; seconds?: number };
+      // The builder's wait editor writes `config.seconds`; API-created nodes
+      // write duration/unit. Read both or a builder wait is always zero.
+      const { delayMs, effectiveDelayMs, capped } = waitDelayMs(
+        duration ?? seconds,
+        unit ?? (seconds !== undefined ? 'seconds' : undefined),
+      );
       if (effectiveDelayMs > 0) {
         // #4755: a wait longer than the inline cap suspends the run instead of
         // silently shortening it; the resume cron continues from this node.
@@ -278,9 +280,9 @@ async function executeNode(
           workflowExecutionId: executionId,
           tenantId,
           message: durable
-            ? `Wait step: ${duration} ${unit} exceeds the inline cap — suspended until ${resumeAt}`
+            ? `Wait step: ${duration ?? seconds} ${unit ?? 'seconds'} exceeds the inline cap — suspended until ${resumeAt}`
             : capped
-              ? `Wait step: ${duration} ${unit} exceeds 60s cap — waiting 60s instead`
+              ? `Wait step: ${duration ?? seconds} ${unit ?? 'seconds'} exceeds 60s cap — waiting 60s instead`
               : `Wait step: waiting ${effectiveDelayMs / 1000}s`,
           level: durable || capped ? 'warn' : 'info',
           stepName: 'wait',
@@ -396,12 +398,7 @@ export async function resumeWaitingWorkflow(
     }
 
     const nodes = (workflow.nodes as WorkflowNode[]) || [];
-    const children = new Map<string, { target: string; handle?: string }[]>();
-    for (const edge of (workflow.edges as WorkflowEdge[]) || []) {
-      const list = children.get(edge.source) || [];
-      list.push({ target: edge.target, handle: edge.sourceHandle });
-      children.set(edge.source, list);
-    }
+    const children = buildChildren((workflow.edges as WorkflowEdge[]) || []);
 
     const visited = new Set(state.visited);
     const actionFailures = [...state.actionFailures];
@@ -477,4 +474,15 @@ export async function resumeDueWorkflowWaits(now = new Date()): Promise<WaitResu
   result.tenantsSkipped = sweep.skipped.length;
   result.tenantsFailed = sweep.failed.length;
   return result;
+}
+
+/** Adjacency map for the graph walk: source node id → outgoing edges. */
+function buildChildren(edges: WorkflowEdge[]): Map<string, { target: string; handle?: string }[]> {
+  const children = new Map<string, { target: string; handle?: string }[]>();
+  for (const edge of edges) {
+    const list = children.get(edge.source) || [];
+    list.push({ target: edge.target, handle: edge.sourceHandle });
+    children.set(edge.source, list);
+  }
+  return children;
 }

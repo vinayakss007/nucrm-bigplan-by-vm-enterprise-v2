@@ -356,7 +356,9 @@ describe('action: db-mutating branches', () => {
       [edge('trg', 'a')],
     );
     await run({ contactId: 'c-1', inputData: {} });
-    const upd = harness.updates.find((u) => u.set.lead_status === 'qualified');
+    // The executor writes the Drizzle property name (leadStatus), not the
+    // database column name (lead_status).
+    const upd = harness.updates.find((u) => u.set.leadStatus === 'qualified');
     expect(upd).toBeTruthy();
     expect(upd!.set.updatedAt).toBeInstanceOf(Date);
   });

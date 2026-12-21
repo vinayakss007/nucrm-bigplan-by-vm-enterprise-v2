@@ -166,7 +166,7 @@ export default function ForecastPage() {
               <div className={cn('w-7 h-7 rounded-lg flex items-center justify-center', s.bg)}>
                 <s.icon className={cn('w-3.5 h-3.5', s.color)} />
               </div>
-              <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">{s.label}</span>
+              <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">{s.label}</span>
             </div>
             <p className="text-lg font-bold">{s.value}</p>
           </div>

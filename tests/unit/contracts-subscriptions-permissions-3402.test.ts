@@ -231,5 +231,17 @@ describe('PR-2E (#3402 Batch 2) — contracts & subscriptions permission gates',
       const res = await getSubscriptions(req);
       expect(res.status).toBe(200);
     });
+
+    it('rejects a malformed contactId instead of silently ignoring it', async () => {
+      mockAuthCtx.permissions = { 'subscriptions.view': true };
+      const req = makeRequest('/api/tenant/subscriptions?contactId=not-a-uuid');
+      const res = await getSubscriptions(req);
+      expect(res.status).toBe(400);
+      const data = await res.json();
+      // The route answers with the canonical failure envelope (#3408).
+      expect(data.ok).toBe(false);
+      expect(data.error.code).toBe('INVALID_CONTACT_ID');
+      expect(data.error.message).toMatch(/contactId/i);
+    });
   });
 });

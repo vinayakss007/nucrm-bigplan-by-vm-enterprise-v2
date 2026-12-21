@@ -353,8 +353,8 @@ async function sendWarmingMessage(
         channel: 'email',
         subject: message.subject,
         body: message.body,
-        aiGenerated: campaign.aiGenerateMessages,
-        aiModel: message.model || null,
+        aiGenerated: message.generatedBy === 'ai',
+        aiModel: message.generatedBy === 'ai' ? (message.model || null) : null,
         status: 'queued',
         eventName: event.name,
         personalizedFor: event.name,
@@ -423,8 +423,8 @@ async function sendWarmingMessage(
         channel: 'whatsapp',
         body: message.body,
         templateUsed: event.defaultWhatsappTemplate || null,
-        aiGenerated: campaign.aiGenerateMessages,
-        aiModel: message.model || null,
+        aiGenerated: message.generatedBy === 'ai',
+        aiModel: message.generatedBy === 'ai' ? (message.model || null) : null,
         status: 'queued',
         eventName: event.name,
         personalizedFor: event.name,
@@ -529,6 +529,8 @@ interface GeneratedMessage {
   subject: string;
   body: string;
   model?: string;
+  /** How the text was actually produced, not how it was requested. */
+  generatedBy?: 'ai' | 'template';
 }
 
 async function generateAIMessage(
@@ -595,10 +597,11 @@ Rules:
       subject: parsed.subject || event.defaultEmailSubject || `${event.name} Greetings!`,
       body: parsed.body || getDefaultMessage(contact, event).body,
       model: response.model,
+      generatedBy: 'ai',
     };
   } catch (err) {
     console.warn('[lead-warming] AI message generation failed, using default:', err instanceof Error ? err.message : String(err));
-    return getDefaultMessage(contact, event);
+    return { ...getDefaultMessage(contact, event), generatedBy: 'template' };
   }
 }
 

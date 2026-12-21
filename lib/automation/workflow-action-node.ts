@@ -106,21 +106,35 @@ export async function executeActionNode(
       case 'update_contact': {
         const contactId = ctx.contact_id as string;
         if (!contactId) break;
+        // Same allowlist as the rules engine (lib/automation/engine.ts): a
+        // workflow must not be able to clear doNotContact/unsubscribed or
+        // rewrite an owner by naming the column. Both spellings are accepted
+        // and written as the Drizzle property name.
+        const allowedFields: Record<string, string> = {
+          lead_status: 'leadStatus', leadStatus: 'leadStatus',
+          lifecycle_stage: 'lifecycleStage', lifecycleStage: 'lifecycleStage',
+          assigned_to: 'assignedTo', assignedTo: 'assignedTo',
+          score: 'score', tags: 'tags',
+        };
         const field = data.field as string | undefined;
+        const column = field ? allowedFields[field] : undefined;
+        if (field && !column) {
+          throw new Error(`Field "${field}" is not updatable by a workflow`);
+        }
         const updates: Record<string, unknown> = { updatedAt: new Date() };
-        if (field && data.value) {
-          updates[field] = data.value;
+        if (column && data.value) {
+          updates[column] = data.value;
         }
         await dbOrTx.update(contacts).set(updates)
           .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, tenantId)));
-        if (field && data.value) {
+        if (column && data.value) {
           // The hydrated contact is the row as it was before this update; if it
           // is in hand, its value is the honest "previous".
-          const before = (ctx.contact as Record<string, unknown> | undefined)?.[field];
-          const known = ctx.contact && Object.prototype.hasOwnProperty.call(ctx.contact, field);
+          const before = (ctx.contact as Record<string, unknown> | undefined)?.[column];
+          const known = ctx.contact && Object.prototype.hasOwnProperty.call(ctx.contact, column);
           undo = known
-            ? { kind: 'restore_contact_fields', contactId, fields: { [field]: { previous: before ?? null, applied: data.value } } }
-            : { kind: 'unavailable', reason: `the previous value of "${field}" was not captured` };
+            ? { kind: 'restore_contact_fields', contactId, fields: { [column]: { previous: before ?? null, applied: data.value } } }
+            : { kind: 'unavailable', reason: `the previous value of "${column}" was not captured` };
         }
         break;
       }

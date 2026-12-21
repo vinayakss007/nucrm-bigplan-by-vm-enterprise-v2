@@ -14,6 +14,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
 import { Plus, Mail, Send } from 'lucide-react';
+import { RecordPicker } from '@/components/tenant/record-picker';
 
 interface EmailRecord {
   id: string;
@@ -34,7 +35,7 @@ const EMAILS_QUERY = ['tenant', 'email', 'tracking'] as const;
 export default function EmailsPage() {
   const queryClient = useQueryClient();
   const [showCompose, setShowCompose] = useState(false);
-  const [form, setForm] = useState({ to: '', subject: '', body: '' });
+  const [form, setForm] = useState({ to: '', subject: '', body: '', contactId: '' });
 
   // #1328: list via TanStack Query. What this call used to do with its failure was decided
   // by a comment: "the tracking endpoint may 404 on older deploys; treat any error as an
@@ -64,13 +65,13 @@ export default function EmailsPage() {
       await fetchJsonOrThrow('/api/tenant/email/test-send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: form.to, subject: form.subject, body: form.body }),
+        body: JSON.stringify({ to: form.to, subject: form.subject, body: form.body, contact_id: form.contactId || undefined }),
       });
     },
     onSuccess: () => {
       toast.success('Email sent');
       setShowCompose(false);
-      setForm({ to: '', subject: '', body: '' });
+      setForm({ to: '', subject: '', body: '', contactId: '' });
       queryClient.invalidateQueries({ queryKey: EMAILS_QUERY });
     },
     onError: (e: Error) => toast.error(e.message || 'Send failed'),
@@ -95,6 +96,16 @@ export default function EmailsPage() {
         <div className="border rounded-lg p-4 space-y-3 bg-card">
           <h2 className="font-semibold">Compose Email</h2>
           <input aria-label="To (email) *" className="w-full border rounded px-3 py-2 bg-background" placeholder="To (email) *" value={form.to} onChange={e => setForm({...form, to: e.target.value})} />
+          <div>
+            <span className="block text-xs font-medium text-muted-foreground mb-1">Link to contact (optional)</span>
+            <RecordPicker
+              kind="contact"
+              value={form.contactId}
+              onChange={(id) => setForm({ ...form, contactId: id })}
+              placeholder="Search contacts…"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">Links this email to the contact&apos;s timeline and sent-mail log.</p>
+          </div>
           <input aria-label="Subject *" className="w-full border rounded px-3 py-2 bg-background" placeholder="Subject *" value={form.subject} onChange={e => setForm({...form, subject: e.target.value})} />
           <textarea aria-label="Body" className="w-full border rounded px-3 py-2 bg-background min-h-[120px]" placeholder="Body" value={form.body} onChange={e => setForm({...form, body: e.target.value})} />
           <div className="flex gap-2">

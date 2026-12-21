@@ -249,7 +249,7 @@ export default function LeadWarmingPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold truncate">{campaign.name}</span>
-                        <span className={cn('text-[10px] px-1.5 py-0.5 rounded font-bold uppercase', statusCfg.bg, statusCfg.color)}>
+                        <span className={cn('text-[11px] px-1.5 py-0.5 rounded font-bold uppercase', statusCfg.bg, statusCfg.color)}>
                           {StatusIcon && <StatusIcon className="w-2.5 h-2.5 inline mr-0.5" />}
                           {statusCfg.label}
                         </span>
@@ -280,7 +280,7 @@ export default function LeadWarmingPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
                     <span>Sent: <span className="font-bold text-foreground">{campaign.totalSent}</span></span>
                     <span>Replies: <span className="font-bold text-foreground">{campaign.totalReplies}</span></span>
                     <span>Positive: <span className="font-bold text-foreground">{campaign.totalPositiveIntent}</span></span>
@@ -346,14 +346,14 @@ export default function LeadWarmingPage() {
                       <div className="flex items-center gap-2 min-w-0">
                         <ChannelIcon className="w-4 h-4 text-muted-foreground shrink-0" />
                         <span className="text-sm font-semibold truncate">{reply.contactName}</span>
-                        <span className={cn('text-[10px] px-1.5 py-0.5 rounded font-bold uppercase', intentCfg.bg, intentCfg.color)}>
+                        <span className={cn('text-[11px] px-1.5 py-0.5 rounded font-bold uppercase', intentCfg.bg, intentCfg.color)}>
                           {intentCfg.label}
                         </span>
                         {reply.requiresFollowUp && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold">Follow-up</span>
+                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold">Follow-up</span>
                         )}
                       </div>
-                      <span className="text-[10px] text-muted-foreground shrink-0">
+                      <span className="text-[11px] text-muted-foreground shrink-0">
                         {new Date(reply.receivedAt).toLocaleDateString()}
                       </span>
                     </div>
@@ -399,7 +399,7 @@ function StatCard({ icon: Icon, label, value, accent }: { icon: typeof Mail; lab
       accent === 'amber' ? 'border-amber-300/80 bg-amber-50/40 dark:bg-amber-950/20' :
       'border-border/80 bg-card',
     )}>
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">
+      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">
         <Icon className="w-3 h-3" /> <span className="truncate">{label}</span>
       </div>
       <p className="text-2xl font-black tabular-nums mt-1">{value}</p>
@@ -419,7 +419,7 @@ function FilterPill({ label, count, active, onClick }: { label: string; count: n
       )}
     >
       {label}
-      <span className="text-[10px] opacity-60">{count}</span>
+      <span className="text-[11px] opacity-60">{count}</span>
     </button>
   );
 }

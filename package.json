@@ -171,6 +171,7 @@
     "test:integration": "vitest run tests/integration",
     "test:storage-live": "vitest run tests/integration/s3-storage-live.test.ts",
     "test:e2e": "playwright test",
+    "test:e2e:lambdatest": "playwright test --config=playwright.lambdatest.config.ts",
     "test:e2e:ui": "playwright test --ui",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage tests/unit",

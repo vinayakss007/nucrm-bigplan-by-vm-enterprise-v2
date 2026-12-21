@@ -227,11 +227,11 @@ export default function IntegrationsPage() {
                 </div>
                 <div className="flex flex-wrap gap-1.5 mt-3">
                   {provider.capabilities.map(c => (
-                    <span key={c.action} className="text-[10px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{c.label}</span>
+                    <span key={c.action} className="text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{c.label}</span>
                   ))}
                   {provider.docsUrl && (
                     <a href={provider.docsUrl} target="_blank" rel="noopener noreferrer"
-                      className="text-[10px] px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/20 text-sky-600 flex items-center gap-0.5">
+                      className="text-[11px] px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/20 text-sky-600 flex items-center gap-0.5">
                       Docs <ExternalLink className="w-2.5 h-2.5" />
                     </a>
                   )}

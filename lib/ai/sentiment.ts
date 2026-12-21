@@ -16,6 +16,8 @@ export interface SentimentResult {
   label: SentimentLabel;
   confidence: number;
   summary: string;
+  /** 'rules' means the AI provider failed and a keyword heuristic answered. */
+  source: 'ai' | 'rules';
 }
 
 /**
@@ -74,6 +76,7 @@ function parseSentimentResponse(raw: string): SentimentResult {
       label: validateLabel(parsed.label),
       confidence: clamp(parsed.confidence ?? 50, 0, 100),
       summary: String(parsed.summary ?? '').slice(0, 300),
+      source: 'ai',
     };
   } catch (e) {
     logger.error('[sentiment] Failed to parse AI response', { error: e instanceof Error ? e.message : String(e) });
@@ -99,7 +102,8 @@ function fallbackSentiment(text: string): SentimentResult {
     score,
     label: score > 60 ? 'positive' : score < 40 ? 'negative' : 'neutral',
     confidence: 40,
-    summary: 'Rule-based fallback sentiment analysis',
+    summary: 'Rule-based fallback sentiment analysis (AI unavailable)',
+    source: 'rules',
   };
 }
 
@@ -193,7 +197,10 @@ export async function analyzeSentimentForContact(
 ): Promise<{ sentiment: SentimentResult; dealsUpdated: number } | null> {
   try {
     const sentiment = await analyzeSentiment(text, tenantId, userId);
-    const dealsUpdated = await updateContactDealsSentiment(contactId, tenantId, sentiment);
+    // A heuristic fallback is not AI output: never stamp it onto deals.
+    const dealsUpdated = sentiment.source === 'ai'
+      ? await updateContactDealsSentiment(contactId, tenantId, sentiment)
+      : 0;
     return { sentiment, dealsUpdated };
   } catch (err) {
     logger.error('[sentiment] analyzeSentimentForContact failed', { tenantId, error: err instanceof Error ? err.message : String(err) });

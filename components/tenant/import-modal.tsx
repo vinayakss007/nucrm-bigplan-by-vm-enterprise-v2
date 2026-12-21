@@ -185,7 +185,7 @@ export default function ImportModal({ onDone, onClose }: Props) {
                     </span>
                   ))}
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-1">* required</p>
+                <p className="text-[11px] text-muted-foreground mt-1">* required</p>
               </div>
             </div>
           )}

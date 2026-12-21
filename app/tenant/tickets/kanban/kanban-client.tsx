@@ -80,7 +80,7 @@ const TicketCard = memo(function TicketCard({ ticket, isDragging }: { ticket: Ti
         </button>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium line-clamp-2">{ticket.subject}</p>
-          <span className={cn('inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full', PRIORITY_COLORS[ticket.priority] || PRIORITY_COLORS['low'])}>
+          <span className={cn('inline-block mt-1 text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full', PRIORITY_COLORS[ticket.priority] || PRIORITY_COLORS['low'])}>
             {ticket.priority}
           </span>
         </div>

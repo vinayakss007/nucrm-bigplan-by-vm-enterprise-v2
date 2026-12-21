@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { randomUUID } from '@/lib/uuid';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -64,7 +65,7 @@ function InvoicesPageInner() {
     issueDate: new Date().toISOString().split('T')[0],
     dueDate: '',
     notes: '',
-    items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
+    items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discountType: 'percentage',
     discountValue: '0',
     taxRate: '0',
@@ -113,7 +114,7 @@ function InvoicesPageInner() {
     onSuccess: () => {
       toast.success('Invoice created successfully');
       setShowModal(false);
-      setForm({ title: '', contactId: '', issueDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discountType: 'percentage', discountValue: '0', taxRate: '0' });
+      setForm({ title: '', contactId: '', issueDate: new Date().toISOString().split('T')[0], dueDate: '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discountType: 'percentage', discountValue: '0', taxRate: '0' });
       queryClient.invalidateQueries({ queryKey: INVOICES_QUERY });
     },
     onError: (err) => toast.error(err instanceof Error && err.message ? err.message : 'Failed to create invoice'),
@@ -126,7 +127,7 @@ function InvoicesPageInner() {
     createInvoice.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
@@ -168,7 +169,7 @@ function InvoicesPageInner() {
   };
 
   const SortHeader = ({ field, children }: { field: string; children: React.ReactNode }) => (
-    <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
+    <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
       <span className="inline-flex items-center gap-1">{children}{sortBy === field ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}</span>
     </th>
   );
@@ -277,12 +278,12 @@ function InvoicesPageInner() {
               <thead className="border-b border-border bg-muted/30">
                 <tr>
                   <SortHeader field="invoiceNumber">Invoice #</SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
                   <SortHeader field="title"><span className="hidden sm:inline">Title</span></SortHeader>
                   <SortHeader field="issueDate"><span className="hidden md:inline">Date</span></SortHeader>
                   <SortHeader field="totalAmount">Amount</SortHeader>
                   <SortHeader field="status"><span className="hidden sm:inline">Status</span></SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -294,7 +295,7 @@ function InvoicesPageInner() {
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(invoice.issueDate)}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(invoice.totalAmount).toFixed(2)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[invoice.status] || 'bg-muted text-muted-foreground'}`}>
+                      <span className={`px-2 py-1 text-[11px] rounded-full font-medium ${statusColors[invoice.status] || 'bg-muted text-muted-foreground'}`}>
                         {invoice.status}
                       </span>
                     </td>

@@ -121,7 +121,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (configRejected) return configRejected;
 
     if (body.test_only) {
-      return NextResponse.json({ success: true, message: 'Connection validated', provider });
+      // Shape-only check: this branch validates the config against the
+      // provider's declared fields; it does not make a network request. Say
+      // that instead of "Connection validated", which claimed a probe we never
+      // ran. The tenant UI currently posts test_only:false, but the API is
+      // live surface for any caller.
+      return NextResponse.json({ success: true, message: 'Configuration is valid (no connection was tested)', provider });
     }
 
     const [row] = await db.insert(integrations).values({

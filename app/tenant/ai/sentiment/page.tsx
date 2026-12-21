@@ -116,7 +116,7 @@ export default function SentimentPage() {
               style={{ width: `${result.score}%` }}
             />
           </div>
-          <div className="flex justify-between text-[10px] text-muted-foreground">
+          <div className="flex justify-between text-[11px] text-muted-foreground">
             <span>0 — Extremely Negative</span>
             <span>50 — Neutral</span>
             <span>100 — Extremely Positive</span>

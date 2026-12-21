@@ -30,7 +30,7 @@ export type DueEnrollment = {
   currentStep: number;
   nextStepAt: Date;
   status: string;
-  contact: { email: string | null; phone: string | null; doNotContact: boolean } | null;
+  contact: { email: string | null; phone: string | null; doNotContact: boolean; unsubscribed?: boolean; firstName: string | null; lastName: string | null } | null;
   /** Optional delivery window from `sequences.metadata.send_window` (#4759). */
   sendWindow: SendWindow | null;
   /** Enrollment metadata; A/B attribution is written here (#4759). */
@@ -46,7 +46,7 @@ export type DueEnrollment = {
  */
 export type SequenceStepRow = Pick<
   typeof sequenceSteps.$inferSelect,
-  'id' | 'sequenceId' | 'stepNumber' | 'stepType' | 'subject' | 'body' | 'content' | 'metadata'
+  'id' | 'sequenceId' | 'stepNumber' | 'stepType' | 'subject' | 'body' | 'content' | 'metadata' | 'templateId'
 >;
 export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -211,7 +211,7 @@ export function dueEnrollmentsSql(tenantId: string, limit = 100) {
  */
 export function contactLookupSql(tenantId: string, contactIds: readonly string[]) {
   return sql`
-    SELECT id, email, phone, do_not_contact FROM contacts
+    SELECT id, email, phone, do_not_contact, unsubscribed, first_name, last_name FROM contacts
     WHERE tenant_id = ${tenantId}::uuid
       AND deleted_at IS NULL
       AND id IN (${sql.join(contactIds.map(id => sql`${id}::uuid`), sql`, `)})
@@ -309,17 +309,36 @@ export function buildSequenceEmailPayload(
   // that /api/unsubscribe requires and verifies it.
   const unsubToken = generateUnsubscribeToken(enrollment.contactId);
   const unsubLink = `${APP_URL}/api/unsubscribe?contact=${encodeURIComponent(enrollment.contactId)}&seq=${encodeURIComponent(enrollment.sequenceId)}&token=${unsubToken}`;
-  const emailBody = sanitizeHTMLServer(variant?.body ?? step.body ?? step.content ?? '');
+  const emailBody = sanitizeHTMLServer(interpolateContactFields(variant?.body ?? step.body ?? step.content ?? '', enrollment.contact));
   const html = `<div style="font-family:sans-serif;max-width:600px">${emailBody.replace(/\n/g,'<br>')}<br><br><hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0"><p style="font-size:11px;color:#9ca3af">You received this email because you are enrolled in a follow-up sequence. <a href="${unsubLink}" style="color:#9ca3af">Unsubscribe</a></p></div>`;
   return {
     stepId: step.id,
     to: enrollment.contact?.email ?? '',
-    subject: variant?.subject ?? step.subject ?? 'Follow up',
+    subject: interpolateContactFields(variant?.subject ?? step.subject ?? 'Follow up', enrollment.contact),
     html,
     text: emailBody + `\n\nUnsubscribe: ${unsubLink}`,
     bodyText: emailBody,
     branchStep: readGotoStep(step.metadata) ?? undefined,
   };
+}
+
+/**
+ * Replace the {{first_name}} / {{last_name}} / {{email}} placeholders the
+ * sequence builder advertises. Unknown placeholders are left untouched so a
+ * typo stays visible instead of silently rendering empty. The result is
+ * sanitized by the caller, so contact-supplied text cannot inject HTML.
+ */
+export function interpolateContactFields(template: string, contact: DueEnrollment['contact']): string {
+  if (!contact) return template;
+  const values: Record<string, string> = {
+    first_name: contact.firstName ?? '',
+    last_name: contact.lastName ?? '',
+    email: contact.email ?? '',
+  };
+  return template.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (match, rawKey: string) => {
+    const key = rawKey.toLowerCase();
+    return Object.prototype.hasOwnProperty.call(values, key) ? values[key]! : match;
+  });
 }
 
 /**
@@ -427,12 +446,14 @@ export async function finalizeStepLog(
     ));
 
   if (outcome === 'failed') {
-    // If step failed, reschedule it for 1 hour later
+    // Stop the enrollment instead of pushing nextStepAt forward forever. The
+    // old "retry in 1h" left the log 'failed', and the next sweep saw an
+    // existing non-pending log and returned noop: the contact silently stopped
+    // receiving the rest of the sequence with no terminal state to notice.
+    // Email-provider rejections are retried separately (they revert the claim
+    // to pending); this branch is for steps the cron could not run at all.
     await tx.update(sequenceEnrollments)
-      .set({
-        nextStepAt: new Date(Date.now() + 3600000),
-        updatedAt: new Date()
-      })
+      .set({ status: 'error', nextStepAt: null, updatedAt: new Date() })
       .where(and(eq(sequenceEnrollments.id, enrollment.id), eq(sequenceEnrollments.tenantId, tenantId)));
     return false;
   }

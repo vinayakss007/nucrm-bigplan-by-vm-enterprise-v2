@@ -265,11 +265,11 @@ function Card({ t, busy, onEdit, onDelete }: { t: Template; busy: string | null;
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
+            <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
               {t.kind}
             </span>
-            {!t.active && <span className="text-[10px] uppercase tracking-wider text-muted-foreground">disabled</span>}
-            <code className="text-[10px] font-mono text-muted-foreground/60 truncate">{t.slug}</code>
+            {!t.active && <span className="text-[11px] uppercase tracking-wider text-muted-foreground">disabled</span>}
+            <code className="text-[11px] font-mono text-muted-foreground/60 truncate">{t.slug}</code>
           </div>
           <p className="text-sm font-bold mt-1 truncate">{t.name}</p>
           {t.description && <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{t.description}</p>}
@@ -302,10 +302,10 @@ function SeedCard({ t, busy, onInstall }: { t: Template; busy: string | null; on
     <div className="rounded-xl border border-dashed border-border bg-card p-4 flex flex-col gap-2">
       <div>
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+          <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
             {t.kind}
           </span>
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">starter</span>
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">starter</span>
         </div>
         <p className="text-sm font-bold mt-1">{t.name}</p>
         {t.description && <p className="text-xs text-muted-foreground mt-0.5">{t.description}</p>}

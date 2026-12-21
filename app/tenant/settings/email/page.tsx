@@ -9,10 +9,18 @@ import { useMutation } from '@tanstack/react-query';
 import { Mail, Loader2, CheckCircle, AlertTriangle, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { useApiQuery } from '@/lib/query/client';
 
 export default function EmailSettingsPage() {
   const [testEmail, setTestEmail] = useState('');
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
+
+  // Real provider state instead of a hardcoded green check.
+  const { data: statusData, isLoading: statusLoading, error: statusError } = useApiQuery<{ data?: { configured: boolean; provider: string } }>(
+    ['tenant', 'email', 'status'],
+    '/api/tenant/email/status',
+  );
+  const providerStatus = statusData?.data;
 
   // #1328: test-send via useMutation (was raw fetch + useState flags).
   // A 200 with {ok:false} is thrown so the error branch owns the 'fail' state.
@@ -36,11 +44,11 @@ export default function EmailSettingsPage() {
   };
 
   const EMAIL_EVENTS = [
-    { id:'invite', label:'Team Invitation', desc:'Sent when you invite a team member', status:'active' },
-    { id:'verify', label:'Email Verification', desc:'Sent on signup to verify email address', status:'active' },
-    { id:'reset',  label:'Password Reset', desc:'Sent when user requests password reset', status:'active' },
-    { id:'task_reminder', label:'Task Reminders', desc:'Daily email for overdue tasks', status:'active' },
-    { id:'deal_won', label:'Deal Won', desc:'Notification when a deal is won', status:'inactive' },
+    { id:'invite', label:'Team Invitation', desc:'Sent when you invite a team member' },
+    { id:'verify', label:'Email Verification', desc:'Sent on signup to verify email address' },
+    { id:'reset',  label:'Password Reset', desc:'Sent when user requests password reset' },
+    { id:'task_reminder', label:'Task Reminders', desc:'Daily email for overdue tasks' },
+    { id:'deal_won', label:'Deal Won', desc:'Notification when a deal is won' },
   ];
 
   return (
@@ -54,12 +62,31 @@ export default function EmailSettingsPage() {
       <div className="admin-card p-4">
         <p className="text-sm font-semibold mb-3">Email Provider</p>
         <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-xl">
-          <div className="w-8 h-8 bg-emerald-100 dark:bg-emerald-950/30 rounded-full flex items-center justify-center">
-            <CheckCircle className="w-4 h-4 text-emerald-600" />
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center ${providerStatus?.configured ? 'bg-emerald-100 dark:bg-emerald-950/30' : 'bg-amber-100 dark:bg-amber-950/30'}`}>
+            {statusLoading
+              ? <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              : providerStatus?.configured
+                ? <CheckCircle className="w-4 h-4 text-emerald-600" />
+                : <AlertTriangle className="w-4 h-4 text-amber-600" />}
           </div>
           <div>
-            <p className="text-sm font-medium">Email provider configured</p>
-            <p className="text-xs text-muted-foreground">Set via environment variables: RESEND_API_KEY or SMTP_HOST</p>
+            {statusError ? (
+              <>
+                <p className="text-sm font-medium text-amber-700 dark:text-amber-300">Provider status could not be read</p>
+                <p className="text-xs text-muted-foreground">{statusError.message || 'No response from the server'}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-medium">
+                  {statusLoading ? 'Checking email provider…' : providerStatus?.configured ? `Email provider configured (${providerStatus.provider})` : 'No email provider configured'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {providerStatus?.configured
+                    ? 'Set via environment variables: RESEND_API_KEY or SMTP_HOST'
+                    : 'Set RESEND_API_KEY or SMTP_HOST. Until then, production emails (invites, resets) cannot be delivered.'}
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -98,9 +125,6 @@ export default function EmailSettingsPage() {
                 <p className="text-sm font-medium">{ev.label}</p>
                 <p className="text-xs text-muted-foreground">{ev.desc}</p>
               </div>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${ev.status==='active'?'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400':'bg-muted text-muted-foreground'}`}>
-                {ev.status}
-              </span>
             </div>
           ))}
         </div>

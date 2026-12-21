@@ -4,12 +4,12 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import Link from 'next/link';
-import { ArrowLeft, Edit2, Trash2, Save, X, FileText, Send, CheckCircle, XCircle, Calendar, Download, Mail, DollarSign } from 'lucide-react';
+import { ArrowLeft, Edit2, Trash2, Save, X, FileText, Send, CheckCircle, XCircle, Calendar, Download, Mail, DollarSign, AlertTriangle } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { cn, formatDate } from '@/lib/utils';
@@ -72,16 +72,19 @@ export default function InvoiceDetailPage() {
   const [showEmailDialog, setShowEmailDialog] = useState(false);
 
   // #1328: detail read via TanStack Query.
-  const { data, isLoading: loading, error } = useApiQuery<InvoiceResponse>(
+  const { data, isLoading: loading, error, refetch } = useApiQuery<InvoiceResponse>(
     INVOICE_QUERY(id),
     `/api/tenant/invoices/${id}`,
     { enabled: !!id },
   );
   const invoice = data?.data;
 
-  useEffect(() => {
-    if (error) toast.error('Failed to load invoice');
-  }, [error]);
+  // A refused read is not "this invoice does not exist": 404 is the only
+  // answer that means that (the route scopes by tenant and 404s on no match).
+  const failed = Boolean(error) && !data;
+  const notFound = failed && error?.status === 404;
+  const stale = Boolean(error) && Boolean(data);
+  const reason = error?.message || 'no response from the server';
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: INVOICE_QUERY(id) });
 
@@ -99,7 +102,7 @@ export default function InvoiceDetailPage() {
       toast.success('Invoice updated');
       invalidate();
     },
-    onError: () => toast.error('Failed to update invoice'),
+    onError: (e: Error) => toast.error(e.message || 'Failed to update invoice'),
   });
 
   const statusMutation = useMutation({
@@ -192,6 +195,20 @@ export default function InvoiceDetailPage() {
     );
   }
 
+  if (failed && !notFound) {
+    return (
+      <div className="text-center py-12">
+        <AlertTriangle className="w-12 h-12 mx-auto mb-3 text-amber-500/60" />
+        <p className="text-lg font-semibold">Invoice could not be loaded</p>
+        <p className="text-sm text-muted-foreground mt-1">{reason}</p>
+        <div className="flex items-center justify-center gap-3 mt-4">
+          <button onClick={() => refetch()} className="text-sm px-3 py-2 rounded-lg border border-border hover:bg-accent">Try again</button>
+          <Link href="/tenant/invoices" className="text-sm text-violet-600 hover:underline">Back to invoices</Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!invoice) {
     return (
       <div className="text-center py-12">
@@ -206,6 +223,11 @@ export default function InvoiceDetailPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
+      {stale && (
+        <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
+          Could not refresh this invoice ({reason}) — showing the last read.
+        </div>
+      )}
       {/* Back button */}
       <Link href="/tenant/invoices" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors">
         <ArrowLeft className="w-4 h-4" /> Back to Invoices
@@ -332,8 +354,8 @@ export default function InvoiceDetailPage() {
             <button onClick={() => setEditing(false)} className="flex items-center gap-1.5 px-4 py-2 border border-border rounded-lg text-sm hover:bg-accent">
               <X className="w-3.5 h-3.5" /> Cancel
             </button>
-            <button onClick={handleSave} className="flex items-center gap-1.5 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700">
-              <Save className="w-3.5 h-3.5" /> Save Changes
+            <button onClick={handleSave} disabled={saveMutation.isPending} className="flex items-center gap-1.5 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700 disabled:opacity-60 disabled:cursor-not-allowed">
+              <Save className="w-3.5 h-3.5" /> {saveMutation.isPending ? 'Saving…' : 'Save Changes'}
             </button>
           </div>
         </div>

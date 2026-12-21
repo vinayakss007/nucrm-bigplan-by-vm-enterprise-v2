@@ -76,6 +76,9 @@ export interface DataTableProps<TData extends RowData, TValue> {
   onPageSizeChange?: (size: number) => void
   globalFilter?: string
   onGlobalFilterChange?: (filter: string) => void
+  /** Debounce for onGlobalFilterChange, in ms. Server-backed tables should not
+   *  fire a request per keystroke. Defaults to 300; pass 0 for instant. */
+  searchDebounceMs?: number
   enableRowSelection?: boolean
   onRowSelectionChange?: (selection: RowSelectionState) => void
   enableBulkActions?: boolean
@@ -133,6 +136,7 @@ export function DataTable<TData extends RowData, TValue>({
   onPageSizeChange,
   globalFilter: externalGlobalFilter,
   onGlobalFilterChange,
+  searchDebounceMs = 300,
   enableRowSelection = false,
   onRowSelectionChange,
   enableBulkActions = false,
@@ -159,6 +163,12 @@ export function DataTable<TData extends RowData, TValue>({
   const [internalPageSize, setInternalPageSize] = React.useState(pageSize)
   const [bulkActionInput, setBulkActionInput] = React.useState<Record<string, string>>({})
   const [activeBulkAction, setActiveBulkAction] = React.useState<string | null>(null)
+  const searchDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Drop a pending debounced search on unmount (e.g. navigating away).
+  React.useEffect(() => () => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+  }, [])
 
   const pageIndex = externalPageIndex ?? internalPageIndex
   const currentPageSize = onPageSizeChange ? pageSize : internalPageSize
@@ -232,6 +242,11 @@ export function DataTable<TData extends RowData, TValue>({
       },
     },
     manualPagination,
+    // When the parent owns the search (onGlobalFilterChange), the server has
+    // already filtered the page. Re-running the filter client-side can hide
+    // every returned row, because the searchable accessor keys do not always
+    // exist on the row objects (e.g. deals' contact_name vs first_name).
+    manualFiltering: !!onGlobalFilterChange,
     rowCount: total ?? data.length,
     enableRowSelection,
     enableMultiRowSelection: enableRowSelection,
@@ -350,13 +365,22 @@ const handleRowClick = (event: React.MouseEvent, rowOriginal: unknown) => { if (
                   onChange={(e) => {
                     const value = e.target.value
                     setGlobalFilter(value)
-                    onGlobalFilterChange?.(value)
+                    if (!onGlobalFilterChange) return
+                    // Server-backed tables: one request after typing settles,
+                    // not one per keystroke (which flashed the skeleton).
+                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
+                    if (searchDebounceMs <= 0) {
+                      onGlobalFilterChange(value)
+                    } else {
+                      searchDebounceRef.current = setTimeout(() => onGlobalFilterChange(value), searchDebounceMs)
+                    }
                   }}
                   className="pl-9"
                 />
                 {globalFilter && (
                   <button
                     onClick={() => {
+                      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
                       setGlobalFilter("")
                       onGlobalFilterChange?.("")
                     }}
@@ -619,8 +643,14 @@ const handleRowClick = (event: React.MouseEvent, rowOriginal: unknown) => { if (
                             data-state={row.getIsSelected() && "selected"}
                             data-row-index={virtualRow.index}
                             onClick={(e) => handleRowClick(e, row.original)}
-                            tabIndex={0}
-                            className="focus:outline-none focus:bg-accent/50 cursor-pointer"
+                            tabIndex={onRowClick ? 0 : undefined}
+                            onKeyDown={onRowClick ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onRowClick(row.original);
+                              }
+                            } : undefined}
+                            className={onRowClick ? "focus:outline-none focus:bg-accent/50 cursor-pointer" : undefined}
                           >
                             {row.getVisibleCells().map((cell) => (
                               <TableCell key={cell.id}>
@@ -640,8 +670,14 @@ const handleRowClick = (event: React.MouseEvent, rowOriginal: unknown) => { if (
                     data-state={row.getIsSelected() && "selected"}
                     data-row-index={idx}
                     onClick={(e) => handleRowClick(e, row.original)}
-                    tabIndex={0}
-                    className="focus:outline-none focus:bg-accent/50 cursor-pointer"
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={onRowClick ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onRowClick(row.original);
+                      }
+                    } : undefined}
+                    className={onRowClick ? "focus:outline-none focus:bg-accent/50 cursor-pointer" : undefined}
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id}>

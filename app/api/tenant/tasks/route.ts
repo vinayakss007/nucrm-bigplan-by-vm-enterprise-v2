@@ -221,7 +221,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         title: `Task assigned: ${v.title}`,
         body: v.description?.slice(0, 150) ?? '',
         entity_type: 'task',
-        link: `/tenant/tasks`,
+        link: `/tenant/tasks/${newTask.id}`,
       }).catch((err) => logError({ error: err, context: 'tenant/tasks async side-effect' }));
     }
 

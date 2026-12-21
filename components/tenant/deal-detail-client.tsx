@@ -193,12 +193,17 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
   const handleSave = async () => {
     setSaving(true);
     try {
+      // stage may be an id (from the picker) or a legacy name; send the field
+      // the API expects for each so a picked stage cannot be read as a name.
+      const { stage: stageValue, ...rest } = editForm;
+      const stageIsId = stages.some(s => s.id === stageValue);
       // #3408: a refused edit throws with the server's reason and keeps the dialog open.
       await fetchJsonOrThrow(`/api/tenant/deals/${deal.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...editForm,
+          ...rest,
+          ...(stageIsId ? { stage_id: stageValue } : { stage: stageValue }),
           value: Number(editForm.value) || 0,
           probability: Number(editForm.probability) || 10,
         }),
@@ -343,7 +348,26 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {permissions.canEdit && (
-              <DropdownMenuItem onClick={() => setShowEdit(true)}>
+              <DropdownMenuItem onClick={() => router.push(`/tenant/quotes?action=create&deal_id=${deal.id}`)}>
+                <FileText className="mr-2 h-4 w-4" /> Create Quote
+              </DropdownMenuItem>
+            )}
+            {permissions.canEdit && (
+              <DropdownMenuItem onClick={() => {
+                // Re-seed from the current deal and resolve its stage name to
+                // the picker's stage id, so the select shows the real stage.
+                setEditForm({
+                  title: deal.title || '',
+                  value: deal.value?.toString() || '0',
+                  stage: stages.find(s => s.id === deal.stage)?.id
+                    ?? stages.find(s => s.label?.toLowerCase() === String(deal.stage ?? '').toLowerCase())?.id
+                    ?? (deal.stage || 'lead'),
+                  probability: deal.probability?.toString() || '10',
+                  close_date: deal.closeDate ? new Date(deal.closeDate).toISOString().split('T')[0] : '',
+                  description: deal.description || deal.notes || '',
+                });
+                setShowEdit(true);
+              }}>
                 <Edit className="mr-2 h-4 w-4" /> Edit
               </DropdownMenuItem>
             )}
@@ -474,7 +498,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                             </p>
                           )}
                         </div>
-                        <Badge className={cn('text-[10px] font-semibold', sCfg.color)}>{sCfg.label}</Badge>
+                        <Badge className={cn('text-[11px] font-semibold', sCfg.color)}>{sCfg.label}</Badge>
                         <span className={cn('text-xs font-semibold', pCfg.color)}>{pCfg.label}</span>
                       </div>
                     );

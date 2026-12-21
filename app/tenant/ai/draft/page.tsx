@@ -278,10 +278,10 @@ export default function AIDraftPage() {
                     )}
                   >
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
+                      <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">
                         {t.kind}
                       </span>
-                      {t.seed && <span className="text-[10px] uppercase tracking-wider text-muted-foreground">starter</span>}
+                      {t.seed && <span className="text-[11px] uppercase tracking-wider text-muted-foreground">starter</span>}
                     </div>
                     <p className="text-sm font-semibold">{t.name}</p>
                     {t.description && <p className="text-xs text-muted-foreground line-clamp-1">{t.description}</p>}
@@ -369,7 +369,7 @@ export default function AIDraftPage() {
         <div className="space-y-3">
           <Card title="Draft" extra={
             draft && (
-              <div className="flex items-center gap-2 text-[10px] text-muted-foreground font-mono">
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
                 <span>{draft.provider}</span>
                 <span>·</span>
                 <span>{draft.tokens_used ?? '—'} tokens</span>

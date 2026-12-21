@@ -91,14 +91,22 @@ export default function BillingPage() {
   const plansStale = Boolean(plansError) && Boolean(plansData);
   const plansReason = plansError?.message || 'no response from the server';
 
-  // Not data fetching — the ?upgraded query-param success toast (kept as-is).
+  // Not data fetching — the ?upgraded query param only means the browser came
+  // back from checkout; it is not proof the payment succeeded. Wait for the
+  // workspace read and report the plan that actually loaded.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('upgraded')) {
-      toast.success('Payment successful! Your plan has been upgraded.');
-      window.history.replaceState({}, '', '/tenant/settings/billing');
+    if (!params.get('upgraded')) return;
+    if (!wsData && !wsError) return;
+    if (workspaceFailed) {
+      toast.error('Returned from checkout, but your plan could not be read.');
+    } else if (workspaceStale) {
+      toast('Returned from checkout. Plan details may be out of date.');
+    } else if (workspace) {
+      toast(`Returned from checkout. Current plan: ${workspace.plan_id}.`);
     }
-  }, []);
+    window.history.replaceState({}, '', '/tenant/settings/billing');
+  }, [wsData, wsError, workspace, workspaceFailed, workspaceStale]);
 
   // #1328: checkout/portal are fire-and-forget navigations (not cached reads).
   // Kept as mutations only for the isPending busy state — no cache to invalidate.
@@ -250,7 +258,7 @@ export default function BillingPage() {
                     <p className="font-semibold capitalize">{plan.name}</p>
                     <p className="text-lg font-bold text-violet-600">{formatCurrency(plan.price_monthly)}<span className="text-xs font-normal text-muted-foreground">/mo</span></p>
                   </div>
-                  {plan.id==='pro' && <span className="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full font-semibold">Popular</span>}
+                  {plan.id==='pro' && <span className="text-[11px] bg-violet-600 text-white px-2 py-0.5 rounded-full font-semibold">Popular</span>}
                 </div>
                 <p className="text-xs text-muted-foreground mb-3">
                   {plan.max_contacts<0?'Unlimited':plan.max_contacts.toLocaleString()} contacts · {plan.max_users<0?'Unlimited':plan.max_users} users

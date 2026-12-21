@@ -76,7 +76,7 @@ export type NotificationEntityType = typeof NOTIFICATION_ENTITY_TYPES[number];
  * Every route below is backed by a real page file:
  *   contact      -> app/tenant/contacts/[id]/page.tsx
  *   deal         -> app/tenant/deals/[id]/page.tsx
- *   task         -> app/tenant/tasks/page.tsx       (list route, see note)
+ *   task         -> app/tenant/tasks/[id]/page.tsx
  *   company      -> app/tenant/companies/[id]/page.tsx
  *   lead         -> app/tenant/leads/[id]/page.tsx
  *   sequence     -> app/tenant/sequences/page.tsx   (list route, see note)
@@ -84,13 +84,13 @@ export type NotificationEntityType = typeof NOTIFICATION_ENTITY_TYPES[number];
  *   contract     -> app/tenant/contracts/[id]/page.tsx
  *   subscription -> app/tenant/subscriptions/[id]/page.tsx
  *
- * `task` and `sequence` deliberately drop the id: neither has a per-record page
- * reachable from a notification, so linking to the list beats a 404.
+ * `sequence` deliberately drops the id: it has no per-record page reachable
+ * from a notification, so linking to the list beats a 404.
  */
 const ENTITY_LINK_BUILDERS: Record<NotificationEntityType, (entityId: string) => string> = {
   contact:      (entityId) => `/tenant/contacts/${entityId}`,
   deal:         (entityId) => `/tenant/deals/${entityId}`,
-  task:         () => `/tenant/tasks`,
+  task:         (entityId) => `/tenant/tasks/${entityId}`,
   company:      (entityId) => `/tenant/companies/${entityId}`,
   lead:         (entityId) => `/tenant/leads/${entityId}`,
   sequence:     () => `/tenant/sequences`,

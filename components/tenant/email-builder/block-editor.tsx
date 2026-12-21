@@ -38,7 +38,7 @@ export default function BlockEditor({ block, onChange, onClose }: BlockEditorPro
 }
 
 const inp = "w-full px-2.5 py-1.5 rounded-lg border border-border bg-transparent text-xs focus:outline-none focus:ring-1 focus:ring-violet-500";
-const lbl = "text-[10px] font-semibold text-muted-foreground uppercase tracking-wider";
+const lbl = "text-[11px] font-semibold text-muted-foreground uppercase tracking-wider";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <div><label htmlFor="block-editor-label" className={lbl + ' mb-1 block'}>{label}</label>{children}</div>;

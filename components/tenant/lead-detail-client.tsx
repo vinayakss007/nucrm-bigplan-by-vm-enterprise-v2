@@ -21,8 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const PIPELINE_CONFIG = {
   new: { label: 'New Lead', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: Star },
@@ -90,8 +90,22 @@ interface Props {
 export default function LeadDetailClient({ lead, activities, relatedContacts, teamMembers, followUps = [], followUpsLoadFailed = false }: Props) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'overview' | 'activities' | 'notes'>('overview');
-  const [_showEdit, setShowEdit] = useState(false);
-  const [_editData, _setEditData] = useState(lead);
+  const [showEdit, setShowEdit] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editForm, setEditForm] = useState({
+    first_name: lead.first_name ?? '',
+    last_name: lead.last_name ?? '',
+    email: lead.email ?? '',
+    phone: lead.phone ?? '',
+    title: lead.title ?? '',
+    company_name: lead.company_name ?? '',
+  });
+  const [showAddNote, setShowAddNote] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [showAddActivity, setShowAddActivity] = useState(false);
+  const [activityDraft, setActivityDraft] = useState({ type: 'call', description: '' });
+  const [activitySaving, setActivitySaving] = useState(false);
   const [editingBant, setEditingBant] = useState(false);
   const [bantSaving, setBantSaving] = useState(false);
   const [bantDraft, setBantDraft] = useState({
@@ -128,6 +142,82 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
       toast.error(err instanceof Error && err.message ? err.message : 'Failed to update');
     }
     setBantSaving(false);
+  };
+
+  const openEdit = () => {
+    setEditForm({
+      first_name: lead.first_name ?? '',
+      last_name: lead.last_name ?? '',
+      email: lead.email ?? '',
+      phone: lead.phone ?? '',
+      title: lead.title ?? '',
+      company_name: lead.company_name ?? '',
+    });
+    setShowEdit(true);
+  };
+
+  const saveEdit = async () => {
+    setEditSaving(true);
+    try {
+      await fetchJsonOrThrow(`/api/tenant/leads/${lead.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editForm),
+      });
+      toast.success('Lead updated');
+      setShowEdit(false);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Failed to update lead');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const saveNote = async () => {
+    const text = noteText.trim();
+    if (!text) return;
+    setNoteSaving(true);
+    try {
+      // The Notes tab renders leads.notes, so append to it (with a stamp)
+      // instead of writing an activity the tab would never show.
+      const stamped = `[${new Date().toLocaleString()}] ${text}`;
+      const nextNotes = lead.notes ? `${lead.notes}\n\n${stamped}` : stamped;
+      await fetchJsonOrThrow(`/api/tenant/leads/${lead.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: nextNotes }),
+      });
+      toast.success('Note added');
+      setNoteText('');
+      setShowAddNote(false);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Failed to add note');
+    } finally {
+      setNoteSaving(false);
+    }
+  };
+
+  const saveActivity = async () => {
+    const description = activityDraft.description.trim();
+    if (!description) return;
+    setActivitySaving(true);
+    try {
+      await fetchJsonOrThrow('/api/tenant/activities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: activityDraft.type, description, lead_id: lead.id }),
+      });
+      toast.success('Activity logged');
+      setActivityDraft({ type: 'call', description: '' });
+      setShowAddActivity(false);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Failed to log activity');
+    } finally {
+      setActivitySaving(false);
+    }
   };
 
   const [showConvert, setShowConvert] = useState(false);
@@ -315,7 +405,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline" onClick={() => setShowEdit(true)}>
+          <Button variant="outline" onClick={openEdit}>
             <Edit className="w-4 h-4 mr-2" />
             Edit
           </Button>
@@ -763,7 +853,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
         <div className="admin-card">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <h3 className="font-semibold">Activity Timeline</h3>
-            <Button size="sm">
+            <Button size="sm" onClick={() => setShowAddActivity(true)}>
               <Plus className="w-4 h-4 mr-2" />
               Add Activity
             </Button>
@@ -799,7 +889,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
         <div className="admin-card">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <h3 className="font-semibold">Notes</h3>
-            <Button size="sm">
+            <Button size="sm" onClick={() => setShowAddNote(true)}>
               <Plus className="w-4 h-4 mr-2" />
               Add Note
             </Button>
@@ -843,7 +933,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                     <p className={cn('text-sm font-medium', done && 'line-through text-muted-foreground')}>{f.title}</p>
                     {f.description && <p className="text-xs text-muted-foreground truncate">{f.description}</p>}
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
+                      <span className={cn('text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
                         done ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
                              : overdue ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
                                        : 'bg-muted text-muted-foreground')}>
@@ -1065,6 +1155,93 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
           </DialogContent>
         </Dialog>
       )}
+      {/* Edit lead dialog */}
+      <Dialog open={showEdit} onOpenChange={(open) => { if (!editSaving) setShowEdit(open); }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit lead</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="lead-edit-first" className="text-xs font-semibold text-muted-foreground block mb-1">First name</label>
+                <input id="lead-edit-first" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.first_name} onChange={(e) => setEditForm((f) => ({ ...f, first_name: e.target.value }))} />
+              </div>
+              <div>
+                <label htmlFor="lead-edit-last" className="text-xs font-semibold text-muted-foreground block mb-1">Last name</label>
+                <input id="lead-edit-last" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.last_name} onChange={(e) => setEditForm((f) => ({ ...f, last_name: e.target.value }))} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="lead-edit-email" className="text-xs font-semibold text-muted-foreground block mb-1">Email</label>
+              <input id="lead-edit-email" type="email" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.email} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="lead-edit-phone" className="text-xs font-semibold text-muted-foreground block mb-1">Phone</label>
+                <input id="lead-edit-phone" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} />
+              </div>
+              <div>
+                <label htmlFor="lead-edit-title" className="text-xs font-semibold text-muted-foreground block mb-1">Job title</label>
+                <input id="lead-edit-title" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="lead-edit-company" className="text-xs font-semibold text-muted-foreground block mb-1">Company</label>
+              <input id="lead-edit-company" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.company_name} onChange={(e) => setEditForm((f) => ({ ...f, company_name: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" disabled={editSaving} onClick={() => setShowEdit(false)}>Cancel</Button>
+            <Button size="sm" disabled={editSaving} onClick={() => void saveEdit()}>{editSaving ? 'Saving…' : 'Save'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add note dialog */}
+      <Dialog open={showAddNote} onOpenChange={(open) => { if (!noteSaving) setShowAddNote(open); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add note</DialogTitle>
+          </DialogHeader>
+          <div>
+            <label htmlFor="lead-note" className="text-xs font-semibold text-muted-foreground block mb-1">Note</label>
+            <textarea id="lead-note" rows={5} className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" placeholder="What happened?" value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" disabled={noteSaving} onClick={() => setShowAddNote(false)}>Cancel</Button>
+            <Button size="sm" disabled={noteSaving || !noteText.trim()} onClick={() => void saveNote()}>{noteSaving ? 'Saving…' : 'Add note'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add activity dialog */}
+      <Dialog open={showAddActivity} onOpenChange={(open) => { if (!activitySaving) setShowAddActivity(open); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Log activity</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="lead-activity-type" className="text-xs font-semibold text-muted-foreground block mb-1">Type</label>
+              <select id="lead-activity-type" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm" value={activityDraft.type} onChange={(e) => setActivityDraft((d) => ({ ...d, type: e.target.value }))}>
+                <option value="call">Call</option>
+                <option value="email">Email</option>
+                <option value="meeting">Meeting</option>
+                <option value="note">Note</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="lead-activity-description" className="text-xs font-semibold text-muted-foreground block mb-1">Description</label>
+              <textarea id="lead-activity-description" rows={4} className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" placeholder="e.g. Called about pricing — wants a demo next week." value={activityDraft.description} onChange={(e) => setActivityDraft((d) => ({ ...d, description: e.target.value }))} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" disabled={activitySaving} onClick={() => setShowAddActivity(false)}>Cancel</Button>
+            <Button size="sm" disabled={activitySaving || !activityDraft.description.trim()} onClick={() => void saveActivity()}>{activitySaving ? 'Saving…' : 'Log activity'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

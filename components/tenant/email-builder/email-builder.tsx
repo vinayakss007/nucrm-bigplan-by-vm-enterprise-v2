@@ -114,7 +114,7 @@ export default function EmailBuilder({ initialBlocks = [], onChange }: EmailBuil
         <div className="w-full lg:w-44 shrink-0 space-y-2">
           <BlockPalette />
           <div className="border-t border-border pt-2 mt-2">
-            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-2">Quick Add</p>
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-2">Quick Add</p>
             {(['heading', 'text', 'image', 'button', 'divider', 'spacer'] as BlockType[]).map(type => (
               <button
                 key={type}

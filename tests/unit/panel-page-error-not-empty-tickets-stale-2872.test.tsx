@@ -468,7 +468,12 @@ describe('the ratchet this slice is measured by (#2872)', () => {
     // `invalidate()` matches TICKET_QUERY exactly and there is nothing else to invalidate.
     expect(src.match(/useApiQuery</g)).toHaveLength(1);
     expect(src.match(/invalidateQueries\(\{ queryKey: TICKET_QUERY \}\)/g)).toHaveLength(1);
-    expect(src).toMatch(/onSuccess: \(\) => \{ toast\.success\('Reply sent'\); setReplyText\(''\); invalidate\(\); \}/);
+    // The reply is saved even when the outbound email is not: only claim
+    // "sent" when the route says the mail went out, and always reset + invalidate.
+    expect(src).toMatch(/onSuccess: \(res\) => \{/);
+    expect(src).toMatch(/if \(res\?\.email_sent\) \{/);
+    expect(src).toMatch(/toast\.success\('Reply sent to the customer'\)/);
+    expect(src).toMatch(/setReplyText\(''\); invalidate\(\);/);
     expect(src).toMatch(/onSuccess: \(status\) => \{ toast\.success\(`Status: \$\{status\}`\); invalidate\(\); \}/);
   });
 

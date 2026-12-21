@@ -93,7 +93,7 @@ const TaskCard = memo(function TaskCard({ task, isDragging }: { task: Task; isDr
         </button>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium line-clamp-2">{task.title}</p>
-          <span className={cn('inline-block mt-1 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full', PRIORITY_COLORS[task.priority] || PRIORITY_COLORS['medium'])}>
+          <span className={cn('inline-block mt-1 text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full', PRIORITY_COLORS[task.priority] || PRIORITY_COLORS['medium'])}>
             {task.priority}
           </span>
         </div>

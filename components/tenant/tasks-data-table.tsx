@@ -269,7 +269,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
                 <CheckCircle className="mr-2 h-4 w-4" />
                 Mark {task.completed ? 'Incomplete' : 'Complete'}
               </DropdownMenuItem>
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push(`/tenant/tasks/${task.id}`)}>
                 <Edit className="mr-2 h-4 w-4" />
                 Edit
               </DropdownMenuItem>
@@ -288,7 +288,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
         )
       },
     },
-  ], [deleteEntity, today])
+  ], [deleteEntity, today, router])
 
   // ── Bulk actions ──────────────────────────────────────────
   const { customFields, segments, optionErrors, retry: retryOptions } = useEntityBulkOptions('task')

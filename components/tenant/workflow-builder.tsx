@@ -306,6 +306,7 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
         } else {
           const triggerNode = makeTriggerNode(triggerDescription(wf.triggerType, triggerEventFromConfig(wf.triggerConfig)))
           setNodes([triggerNode])
+          setEdges([])
         }
       } catch (err: unknown) {
         toast.error(errorMessage(err, 'Failed to load workflow'))
@@ -637,15 +638,15 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
               </h4>
               <ul className="space-y-3">
                 <li className="text-[11px] text-muted-foreground flex gap-2.5 items-start">
-                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[10px] font-bold">1</span>
+                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[11px] font-bold">1</span>
                   <span>Add blocks from the <b>Palette</b> on the left.</span>
                 </li>
                 <li className="text-[11px] text-muted-foreground flex gap-2.5 items-start">
-                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[10px] font-bold">2</span>
+                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[11px] font-bold">2</span>
                   <span>Connect blocks by dragging between the <b>purple dots</b>.</span>
                 </li>
                 <li className="text-[11px] text-muted-foreground flex gap-2.5 items-start">
-                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[10px] font-bold">3</span>
+                  <span className="flex-shrink-0 w-4 h-4 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-600 flex items-center justify-center text-[11px] font-bold">3</span>
                   <span>Click any block to <b>Configure</b> its specific settings.</span>
                 </li>
               </ul>
@@ -831,6 +832,47 @@ export default function WorkflowBuilder({ workflowId, onSave }: Props) {
                           className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
                         />
                       </div>
+                    )}
+
+                    {node.data.nodeType === 'condition' && (
+                      <>
+                        <div>
+                          <label htmlFor="wf-cond-field" className="block text-xs font-medium text-muted-foreground mb-1">Field</label>
+                          <input id="wf-cond-field"
+                            value={String(cfg?.field ?? '')}
+                            onChange={e => setNodes(nds => nds.map(n =>
+                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, field: e.target.value } } } : n
+                            ))}
+                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                            placeholder="e.g. score"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="wf-cond-operator" className="block text-xs font-medium text-muted-foreground mb-1">Operator</label>
+                          <select id="wf-cond-operator"
+                            value={String(cfg?.operator ?? 'equals')}
+                            onChange={e => setNodes(nds => nds.map(n =>
+                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, operator: e.target.value } } } : n
+                            ))}
+                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                          >
+                            {['equals', 'not_equals', 'contains', 'not_contains', 'greater_than', 'less_than', 'is_empty', 'is_not_empty'].map(op => (
+                              <option key={op} value={op}>{op.replace(/_/g, ' ')}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="wf-cond-value" className="block text-xs font-medium text-muted-foreground mb-1">Value</label>
+                          <input id="wf-cond-value"
+                            value={String(cfg?.value ?? '')}
+                            onChange={e => setNodes(nds => nds.map(n =>
+                              n.id === selectedNode ? { ...n, data: { ...n.data, config: { ...n.data.config, value: e.target.value } } } : n
+                            ))}
+                            className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
+                            disabled={cfg?.operator === 'is_empty' || cfg?.operator === 'is_not_empty'}
+                          />
+                        </div>
+                      </>
                     )}
 
                     {node.data.nodeType === 'approval' && (

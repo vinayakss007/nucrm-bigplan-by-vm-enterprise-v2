@@ -13,6 +13,10 @@ import {
 import { cn, formatCurrency } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import Link from 'next/link';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import toast from 'react-hot-toast';
 
 type AtRiskDeal = {
   id: string;
@@ -32,6 +36,29 @@ type AtRiskDeal = {
 
 export default function AIAtRiskPage() {
   const [q, setQ] = useState('');
+  const [noteDeal, setNoteDeal] = useState<AtRiskDeal | null>(null);
+  const [noteText, setNoteText] = useState('');
+  const [noteSaving, setNoteSaving] = useState(false);
+
+  const saveNote = async () => {
+    const description = noteText.trim();
+    if (!noteDeal || !description) return;
+    setNoteSaving(true);
+    try {
+      await fetchJsonOrThrow('/api/tenant/activities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'note', description, deal_id: noteDeal.id }),
+      });
+      toast.success('Note added to the deal');
+      setNoteDeal(null);
+      setNoteText('');
+    } catch (err) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Failed to add note');
+    } finally {
+      setNoteSaving(false);
+    }
+  };
 
   // #1328: at-risk deals via TanStack Query (was raw fetch + useEffect).
   const { data, isLoading: loading, isFetching, error, refetch } = useApiQuery<{ data?: AtRiskDeal[] }>(
@@ -226,7 +253,7 @@ export default function AIAtRiskPage() {
                         <div className="text-xs text-muted-foreground">
                           {deal.contactName} @ {deal.companyName || "Unknown"}
                         </div>
-                        <div className="inline-flex px-2 py-0.5 rounded-md bg-muted text-[10px] font-bold uppercase tracking-wider border">
+                        <div className="inline-flex px-2 py-0.5 rounded-md bg-muted text-[11px] font-bold uppercase tracking-wider border">
                           {deal.stageName}
                         </div>
                       </div>
@@ -247,7 +274,7 @@ export default function AIAtRiskPage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-4">
                         <div className="text-center" title="Days since activity">
-                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                          <div className="text-[11px] font-bold text-muted-foreground uppercase">
                             Idle
                           </div>
                           <div
@@ -262,7 +289,7 @@ export default function AIAtRiskPage() {
                           </div>
                         </div>
                         <div className="text-center" title="Days in stage">
-                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                          <div className="text-[11px] font-bold text-muted-foreground uppercase">
                             Stuck
                           </div>
                           <div className="text-sm font-bold">
@@ -270,7 +297,7 @@ export default function AIAtRiskPage() {
                           </div>
                         </div>
                         <div className="text-center" title="AI Sentiment Score">
-                          <div className="text-[10px] font-bold text-muted-foreground uppercase">
+                          <div className="text-[11px] font-bold text-muted-foreground uppercase">
                             Mood
                           </div>
                           <div
@@ -291,15 +318,19 @@ export default function AIAtRiskPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                        <button
+                        <Link
+                          href={`/tenant/deals/${deal.id}`}
                           className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
-                          title="Nudge Owner"
+                          title="Open deal"
+                          aria-label={`Open deal ${deal.title}`}
                         >
                           <ArrowUpRight className="w-4 h-4" />
-                        </button>
+                        </Link>
                         <button
+                          onClick={() => { setNoteDeal(deal); setNoteText(''); }}
                           className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
                           title="Quick Note"
+                          aria-label={`Add a note to ${deal.title}`}
                         >
                           <MessageSquare className="w-4 h-4" />
                         </button>
@@ -312,6 +343,28 @@ export default function AIAtRiskPage() {
           </div>
         </div>
       )}
+
+      <Dialog open={!!noteDeal} onOpenChange={(open) => { if (!open && !noteSaving) setNoteDeal(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Quick note{noteDeal ? ` — ${noteDeal.title}` : ''}</DialogTitle>
+          </DialogHeader>
+          <textarea
+            aria-label="Note"
+            rows={4}
+            className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40"
+            placeholder="What should the team know about this deal?"
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+          />
+          <DialogFooter>
+            <Button variant="outline" size="sm" disabled={noteSaving} onClick={() => setNoteDeal(null)}>Cancel</Button>
+            <Button size="sm" disabled={noteSaving || !noteText.trim()} onClick={() => void saveNote()}>
+              {noteSaving ? 'Saving…' : 'Add note'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -299,6 +299,41 @@ describe('process-sequences cron — per-tenant sweep', () => {
     expect(tables).toContain('sequence_enrollments');
   });
 
+  it('does not email a contact who only carries the unsubscribed flag', async () => {
+    mockState.dueRows = [{
+      id: 'e1',
+      tenant_id: TENANT_A,
+      sequence_id: 'seq1',
+      contact_id: 'c1',
+      current_step: 1,
+      next_step_at: new Date(),
+      status: 'active',
+    }];
+    // Unsubscribe normally sets do_not_contact too, but imports and manual
+    // edits can leave only `unsubscribed` — mailing them is a breach.
+    mockState.contactRows = [{ id: 'c1', email: 'still@example.com', do_not_contact: false, unsubscribed: true }];
+    mockState.steps = [{
+      id: 'step1',
+      sequenceId: 'seq1',
+      stepNumber: 1,
+      stepType: 'email',
+      subject: 'Follow up',
+      body: 'Body',
+      content: null,
+    }];
+    mockState.recheckRows = [{ id: 'e1', status: 'active', current_step: 1 }];
+    mockState.nextDateRows = [];
+
+    const { POST } = await import('@/app/api/cron/process-sequences/route');
+    const { sendEmail } = await import('@/lib/email/service');
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(200);
+    expect(sendEmail).not.toHaveBeenCalled();
+    const skipped = mockState.updates.find((u) => u.set.status === 'skipped');
+    expect(String(skipped?.set.errorMessage)).toContain('unsubscribed');
+  });
+
   it('reports tenant counts and flips ok when a tenant fails or is skipped', async () => {
     mockSweepTenants.mockImplementationOnce(async () => ({
       visited: 1,

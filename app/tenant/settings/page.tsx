@@ -208,7 +208,7 @@ function ScopeColumn({ scope, groups, statuses }: {
         </div>
         <div className="flex-1 min-w-0">
           <h2 className="text-sm font-bold uppercase tracking-wider">{scope.label}</h2>
-          <p className="text-[10px] text-muted-foreground">{scope.desc} · {totalItems} item{totalItems === 1 ? '' : 's'}</p>
+          <p className="text-[11px] text-muted-foreground">{scope.desc} · {totalItems} item{totalItems === 1 ? '' : 's'}</p>
         </div>
       </div>
 
@@ -216,7 +216,7 @@ function ScopeColumn({ scope, groups, statuses }: {
       {groups.map(group => (
         <div key={group.id} className="rounded-xl border border-border bg-card overflow-hidden">
           <div className="px-4 py-2.5 border-b border-border bg-muted/30">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{group.label}</p>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{group.label}</p>
           </div>
           <div className="divide-y divide-border">
             {group.items.map(item => (
