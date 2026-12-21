@@ -131,7 +131,13 @@ export default function ErrorsPage() {
         <div className="flex items-center gap-2">
           <button onClick={() => refetch()} aria-label="Refresh error logs" className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground transition-colors"><RefreshCw className="w-3.5 h-3.5"/></button>
           {resolved==='false' && !failed && (
-            <button onClick={() => confirmThen('Mark all unresolved errors as resolved?', () => resolve(undefined, true))}
+            <button onClick={() => {
+              // The PATCH route resolves by level when one is given; before
+              // this, Resolve All ignored the active filter and mass-resolved
+              // every level while the list showed only one.
+              const scope = level ? `all unresolved ${LEVEL_CFG[level]?.label ?? level} errors` : 'all unresolved errors';
+              confirmThen(`Mark ${scope} as resolved?`, () => resolve(undefined, true, level || undefined));
+            }}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 text-xs font-medium hover:bg-emerald-600/30 transition-colors">
               <CheckCheck className="w-3.5 h-3.5"/>Resolve All
             </button>
