@@ -14,6 +14,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { logAudit } from '@/lib/audit';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { sendEmail } from '@/lib/email/service';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { z } from 'zod';
@@ -54,7 +55,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         .from(contacts)
         .where(and(eq(contacts.id, contact_id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
         .limit(1);
-      if (!row) return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
+      if (!row) return NextResponse.json(apiFail('CONTACT_NOT_FOUND', 'Contact not found'), { status: 404 });
       contact = row;
     }
 
@@ -89,7 +90,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     });
 
     if (!result.success) {
-      return NextResponse.json({ error: result.error || 'Send failed' }, { status: 502 });
+      return NextResponse.json(apiFail('EMAIL_SEND_FAILED', result.error || 'Send failed'), { status: 502 });
     }
 
     // Put the send on the contact's timeline, the way quote/offer sends do.
