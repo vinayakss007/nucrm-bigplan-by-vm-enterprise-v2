@@ -497,6 +497,7 @@ export default function TenantBackupSettingsPage() {
           <p className="text-sm font-semibold">Backup History</p>
           <button
             onClick={reloadBackups}
+            aria-label="Reload backup history"
             className="text-muted-foreground hover:text-foreground transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />

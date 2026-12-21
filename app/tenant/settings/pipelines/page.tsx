@@ -156,10 +156,10 @@ export default function PipelinesSettingsPage() {
         <div className="rounded-xl border border-border bg-card p-4 flex gap-3">
           <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Pipeline name" className={inp + " flex-1"} autoFocus
             onKeyDown={e=>{ if(e.key==='Enter') createPipeline(); if(e.key==='Escape') setCreating(false); }} />
-          <button onClick={createPipeline} disabled={saving||!newName.trim()} className="px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold disabled:opacity-50">
+          <button onClick={createPipeline} aria-label="Create pipeline" disabled={saving||!newName.trim()} className="px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold disabled:opacity-50">
             {saving ? <Loader2 className="w-4 h-4 animate-spin"/> : <Check className="w-4 h-4"/>}
           </button>
-          <button onClick={()=>setCreating(false)} className="p-2 rounded-xl hover:bg-accent"><X className="w-4 h-4"/></button>
+          <button onClick={()=>setCreating(false)} aria-label="Cancel" className="p-2 rounded-xl hover:bg-accent"><X className="w-4 h-4"/></button>
         </div>
       )}
 

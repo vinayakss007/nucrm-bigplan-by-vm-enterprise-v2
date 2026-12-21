@@ -199,7 +199,7 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
                   onFocus={() => setShowContactDropdown(true)}
                 />
                 {selectedContactId && (
-                  <button type="button" onClick={clearContact} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <button type="button" aria-label="Clear contact" onClick={clearContact} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                     <X className="w-4 h-4"/>
                   </button>
                 )}
@@ -779,7 +779,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                     <td className="px-4 py-3">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <button className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all hover:opacity-80',cfg.color)}>
+                          <button aria-label={`Change status, currently ${cfg.label}`} className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all hover:opacity-80',cfg.color)}>
                             <StatusIcon className="w-3 h-3"/>{cfg.label}<ChevronDown className="w-2.5 h-2.5 opacity-60"/>
                           </button>
                         </DropdownMenuTrigger>
