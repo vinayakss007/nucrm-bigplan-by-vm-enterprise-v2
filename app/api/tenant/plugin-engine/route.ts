@@ -16,6 +16,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { splitConfigCredentials, mergeKeepingSecretKeys } from '@/lib/integrations/config-credentials';
 import { integrationConfigResponse } from '@/lib/integrations/config-policy';
+import { setIncludeDeleted } from '@/lib/db/rls';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -250,10 +251,15 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
 
-    await db.update(integrations)
-      .set({ deletedAt: new Date() })
-      .where(and(eq(integrations.tenantId, ctx.tenantId), eq(integrations.id, id)));
+    const result = await db.transaction(async (tx) => {
+      // Soft delete: the RLS WITH CHECK needs app.include_deleted (0145).
+      await setIncludeDeleted(tx);
+      return tx.update(integrations)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(integrations.tenantId, ctx.tenantId), eq(integrations.id, id)));
+    });
 
+    if (result.rowCount === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({ success: true });
  
  

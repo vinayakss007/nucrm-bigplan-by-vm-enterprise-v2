@@ -16,6 +16,7 @@ import { updateWebhookSchema } from '@/lib/api/schemas';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { checkSaveTimeUrlSafety } from '@/lib/security/ssrf';
+import { setIncludeDeleted } from '@/lib/db/rls';
 
 /**
  * #2276: the signing secret is shown exactly once (at creation, POST).
@@ -147,6 +148,12 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     // own completion write is the truth — or will never be sent, and the sweep
     // already refuses to retry a row whose parent is gone.
     const drained = await db.transaction(async (tx) => {
+      // A soft delete sets deleted_at, and the tenant_isolation WITH CHECK only
+      // admits that when app.include_deleted is set for this transaction
+      // (migration 0145). Without it the UPDATE fails with 42501 and the delete
+      // answers 500. SET LOCAL clears at COMMIT.
+      await setIncludeDeleted(tx);
+
       const [tombstone] = await tx.update(integrations)
         .set({ deletedAt: new Date(), updatedAt: new Date() })
         .where(and(

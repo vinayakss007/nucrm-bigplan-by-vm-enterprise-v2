@@ -13,6 +13,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { setIncludeDeleted } from '@/lib/db/rls';
 
 export const PATCH = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -64,12 +65,18 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
     
     const { id } = await params;
-    const result = await db.update(integrations)
-      .set({ deletedAt: new Date() })
-      .where(and(
-        eq(integrations.id, id), 
-        eq(integrations.tenantId, ctx.tenantId)
-      ));
+    // A soft delete sets deleted_at, which the tenant_isolation WITH CHECK only
+    // admits when app.include_deleted is set for the transaction (0145).
+    // SET LOCAL clears at COMMIT.
+    const result = await db.transaction(async (tx) => {
+      await setIncludeDeleted(tx);
+      return tx.update(integrations)
+        .set({ deletedAt: new Date(), updatedAt: new Date() })
+        .where(and(
+          eq(integrations.id, id),
+          eq(integrations.tenantId, ctx.tenantId)
+        ));
+    });
 
     if (result.rowCount === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({ ok: true });
