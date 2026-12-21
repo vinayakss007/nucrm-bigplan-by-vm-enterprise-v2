@@ -30,6 +30,7 @@ import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { logAudit } from '@/lib/audit';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { sanitizeHTMLServer } from '@/lib/sanitize';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -96,7 +97,9 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       emailResult = await sendEmail({
         to: toEmail,
         subject: `Invoice: ${invoice.title || invoice.invoiceNumber}`,
-        html: `
+        html: renderEmailLayout({
+          title: `Invoice: ${invoice.title || invoice.invoiceNumber}`,
+          bodyHtml: `
           <p>Hi ${safeContactName},</p>
           <p>Please find your invoice <strong>${safeInvoiceNumber || safeInvoiceTitle}</strong> for <strong>$${Number(invoice.totalAmount).toFixed(2)}</strong>.</p>
           ${body.message ? `<p>${sanitizeHTMLServer(body.message)}</p>` : ''}
@@ -104,6 +107,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
           ${invoice.dueDate ? `<p style="color:#6b7280;font-size:13px;margin-top:16px">Due date: ${new Date(invoice.dueDate).toLocaleDateString()}</p>` : ''}
           <p style="color:#6b7280;font-size:13px;margin-top:24px">If the button doesn't work, paste this link into your browser:<br/>${pdfUrl}</p>
         `,
+        }),
         text: `Invoice ${invoice.invoiceNumber || invoice.title} for $${Number(invoice.totalAmount).toFixed(2)}: ${pdfUrl}`,
       });
     } catch (err) {

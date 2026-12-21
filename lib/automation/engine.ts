@@ -29,6 +29,7 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { sendSmsViaService, sendWhatsAppViaIntegration } from './send-channels';
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
@@ -196,10 +197,11 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       if (!to) return;
       // #2422/#3045: sendEmail never throws on a provider 4xx/5xx, it returns
       // `{ success: false, error }` — this awaited it and dropped the result.
+      const subject = config.subject || 'Automated message from NuCRM';
       const sent = await sendEmail({
         to,
-        subject: config.subject || 'Automated message from NuCRM',
-        html: interpolateHtml(config.body || '', enrichedData),
+        subject,
+        html: renderEmailLayout({ bodyHtml: interpolateHtml(config.body || '', enrichedData), title: subject }),
       });
       if (!sent.success) actionFailures.push(`send_email: ${sent.error ?? 'email provider rejected the automated send'}`);
       break;

@@ -16,6 +16,7 @@ import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { sendEmail } from '@/lib/email/service';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { z } from 'zod';
 
 const sendSchema = z.object({
@@ -62,7 +63,10 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       to,
       subject,
       text: body,
-      html: `<div style="font-family:sans-serif;white-space:pre-wrap">${escapeHtml(body)}</div>`,
+      html: renderEmailLayout({
+        bodyHtml: `<div style="white-space:pre-wrap">${escapeHtml(body)}</div>`,
+        title: subject,
+      }),
     });
 
     const [logged] = await db.insert(emailLog).values({

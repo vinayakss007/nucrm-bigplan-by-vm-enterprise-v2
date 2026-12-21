@@ -31,6 +31,7 @@ import { apiError } from '@/lib/api-error';
 import { apiFail } from '@/lib/api/api-envelope';
 import { logAudit } from '@/lib/audit';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { sanitizeHTMLServer } from '@/lib/sanitize';
 import {
   generatePublicToken,
@@ -195,13 +196,16 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       emailResult = await sendEmail({
         to: toEmail,
         subject: `Your offer: ${quote.title}`,
-        html: `
+        html: renderEmailLayout({
+          title: `Your offer: ${quote.title}`,
+          bodyHtml: `
           <p>Hi ${safeContactName},</p>
           <p>Your offer for <strong>${safeQuoteTitle}</strong> is ready to review.</p>
           ${body.message ? `<p>${sanitizeHTMLServer(body.message)}</p>` : ''}
           <p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#7c3aed;color:#fff;border-radius:8px;text-decoration:none;font-weight:600">View offer</a></p>
           <p style="color:#6b7280;font-size:13px;margin-top:24px">If the button doesn't work, paste this link into your browser:<br/>${link}</p>
         `,
+        }),
         text: `Your offer "${quote.title}" is ready to review: ${link}`,
       });
     } catch (err) {
