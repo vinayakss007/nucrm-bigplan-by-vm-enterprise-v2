@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import {
-  sessions, invitations, passwordResets,
+  sessions, invitations, passwordResets, errorLogs,
   contacts, deals, companies, tasks, leads,
 } from '@/drizzle/schema';
 import { lt, and, isNull, eq, sql } from 'drizzle-orm';
@@ -156,6 +156,30 @@ const cronRouteHandler = withApiRoute(async (request: NextRequest) => {
       if (removed === 0) break;
     }
     r['cron_runs'] = cronRunsPruned;
+
+    // 2c. Error-log retention. error_logs is append-only telemetry with no
+    // other prune, so the superadmin panel's backlog only ever grows. Only
+    // RESOLVED rows are deleted, and only after 30 days: an unresolved row is
+    // evidence of a problem nobody has closed yet. Bounded batches for the
+    // same lock reason as sessions.
+    let errorLogsPruned = 0;
+    for (let i = 0; i < MAX_SESSION_ITERATIONS; i++) {
+      const removed = await withSecurityContext(async (tx) => {
+        const batch = await tx.execute(sql`
+          DELETE FROM ${errorLogs}
+          WHERE ${errorLogs.id} IN (
+            SELECT ${errorLogs.id} FROM ${errorLogs}
+            WHERE ${errorLogs.resolved} = true
+              AND ${errorLogs.createdAt} < NOW() - interval '30 days'
+            LIMIT ${SESSION_BATCH}
+          )
+        `);
+        return batch.rowCount ?? 0;
+      });
+      errorLogsPruned += removed;
+      if (removed === 0) break;
+    }
+    r['error_logs'] = errorLogsPruned;
 
     // 3. Tenant-scoped work: expired invitations and the permanent trash purge.
     // Downgrade the connection BEFORE the sweep (same set_config the pool's own
