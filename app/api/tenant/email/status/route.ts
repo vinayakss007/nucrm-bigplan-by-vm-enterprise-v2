@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { getEmailProviderStatus } from '@/lib/email/service';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
 
 /**
@@ -28,6 +29,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     return NextResponse.json({ data: getEmailProviderStatus() });
   } catch (err) {
     void logError({ error: err, context: 'tenant/email/status GET' });
-    return NextResponse.json({ error: 'Failed to read email provider status' }, { status: 500 });
+    return NextResponse.json(apiFail('EMAIL_STATUS_READ_FAILED', 'Failed to read email provider status'), { status: 500 });
   }
 });

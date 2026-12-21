@@ -238,7 +238,10 @@ describe('PR-2E (#3402 Batch 2) — contracts & subscriptions permission gates',
       const res = await getSubscriptions(req);
       expect(res.status).toBe(400);
       const data = await res.json();
-      expect(String(data.error)).toMatch(/contactId/i);
+      // The route answers with the canonical failure envelope (#3408).
+      expect(data.ok).toBe(false);
+      expect(data.error.code).toBe('INVALID_CONTACT_ID');
+      expect(data.error.message).toMatch(/contactId/i);
     });
   });
 });

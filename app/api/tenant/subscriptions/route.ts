@@ -12,6 +12,7 @@ import { eq, and, desc, sql, type SQL } from 'drizzle-orm';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
 import { uuidIdSchema } from '@/lib/validation/uuid';
 
@@ -38,7 +39,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       // listed the whole workspace's subscriptions.
       const parsedContact = uuidIdSchema.safeParse(contactIdParam);
       if (!parsedContact.success) {
-        return NextResponse.json({ error: 'Invalid contactId' }, { status: 400 });
+        return NextResponse.json(apiFail('INVALID_CONTACT_ID', 'Invalid contactId'), { status: 400 });
       }
       conditions.push(eq(serviceSubscriptions.contactId, parsedContact.data));
     }

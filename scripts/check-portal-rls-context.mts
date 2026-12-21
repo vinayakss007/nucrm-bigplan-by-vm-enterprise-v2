@@ -950,8 +950,11 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
       + 'the per-tenant context loop is the work #2539 tracks, and these reads are its, not a route '
       + 'that forgot withTenantContext(). #3741 added one more: the default sla_policies row is '
       + 'inserted inside sweepTenants, which sets the tenant GUC on the pinned connection, so the '
-      + 'write is context-bound at runtime even though a static walk cannot see it.',
-    maxFindings: 55,
+      + 'write is context-bound at runtime even though a static walk cannot see it. #4886 added '
+      + 'one more: process-sequences resolves a named email template with emailTemplates.tenantId '
+      + 'bound inside the same tenant transaction, again context-bound at runtime but invisible to '
+      + 'the static walk.',
+    maxFindings: 56,
   },
 ];
 
@@ -970,10 +973,10 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
 export const LIB_IMPORT_DEFERRAL: ScopeDeferral = {
   dir: 'lib',
   deferredTo: '#3312',
-  why: '#3312 ask 1: 285 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12; +1 when #4661 added the buy-signal owner resolver; +12 when automation send_sms was routed through canonical lib/sms sendSMS, re-measured 2026-12-15; +1 when #4737 logged a dry-run intent through the executor dbOrTx, re-measured 2026-12-16; +15 when #4763 public chat-widget message route reached lib/chat, re-measured 2026-12-16; +3 when #4754 wired the scheduled-workflow cron to the executor, re-measured 2026-12-16; +6 when #4755 added the wait resume sweep and its locked resume transaction, re-measured 2026-12-16; +8 when #4759 added the sequence claim/confirm helpers, re-measured 2026-12-16; +13 when #4757 added the approval step: workflow-approval.ts (3 reads) and requestApproval in lib/rbac/approval-workflows.ts (10 reads) joined the import-reachable surface, re-measured 2026-12-16; +9 when #4762 mailbox sync reached the storage and Gmail helpers, re-measured 2026-12-17; +3 when #4738 added the AI action policy read, the pending-proposal dedupe and the shared contact-score writer, re-measured 2026-12-17) '
+  why: '#3312 ask 1: 279 tenant-keyed reads across lib/ files are reachable from anonymous ' + '(197 originally; +16 when #4507 wired engine -> sms.ts delivery in, re-measured 2026-12-12; +1 when #4661 added the buy-signal owner resolver; +12 when automation send_sms was routed through canonical lib/sms sendSMS, re-measured 2026-12-15; +1 when #4737 logged a dry-run intent through the executor dbOrTx, re-measured 2026-12-16; +15 when #4763 public chat-widget message route reached lib/chat, re-measured 2026-12-16; +3 when #4754 wired the scheduled-workflow cron to the executor, re-measured 2026-12-16; +6 when #4755 added the wait resume sweep and its locked resume transaction, re-measured 2026-12-16; +8 when #4759 added the sequence claim/confirm helpers, re-measured 2026-12-16; +13 when #4757 added the approval step: workflow-approval.ts (3 reads) and requestApproval in lib/rbac/approval-workflows.ts (10 reads) joined the import-reachable surface, re-measured 2026-12-16; +9 when #4762 mailbox sync reached the storage and Gmail helpers, re-measured 2026-12-17; +3 when #4738 added the AI action policy read, the pending-proposal dedupe and the shared contact-score writer, re-measured 2026-12-17; -7 net after #4623 typed the capture adapter and the shared helpers it reaches (contacts/resolve, assignment-resolver) as RlsTransaction, so their reads are bound and the old chat contact/tenant writes moved into the resolver, re-measured 2026-12-18) '
     + 'routes through imports the old guard never followed. They are newly VISIBLE debt, deferred '
     + 'to #3312 for binding (or a per-file decision); the count is a ceiling that may only shrink.',
-  maxFindings: 286,
+  maxFindings: 279,
 };
 
 /** Floors for the import-following walk, re-pinned when #3312 widened the scope. */

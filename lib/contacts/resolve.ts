@@ -31,7 +31,7 @@
 
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { contacts, companies, tenants } from '@/drizzle/schema';
-import type { db as dbType } from '@/drizzle/db';
+import type { RlsTransaction } from '@/lib/db/rls';
 
 export interface ResolveLeadInput {
   firstName?: string | null;
@@ -64,9 +64,9 @@ export interface ResolveResult {
  * Returns null if no companyName provided.
  */
 export async function resolveOrCreateCompany(
-  tx: typeof dbType,
+  tx: RlsTransaction,
   tenantId: string,
-  userId: string,
+  userId: string | null,
   lead: Pick<ResolveLeadInput, 'companyName' | 'companyId' | 'companyIndustry' | 'website'>,
 ): Promise<string | null> {
   if (lead.companyId) return lead.companyId;
@@ -103,11 +103,15 @@ export async function resolveOrCreateCompany(
  * Email is the dedup key (lower-cased + trimmed). When merging into an
  * existing contact we DON'T overwrite fields the contact already has —
  * we only fill blanks and bump score upward.
+ *
+ * `userId` is nullable because public capture (a form submission or a chat
+ * visitor, #4623) has no authenticated actor: the audit column is a nullable FK
+ * and a sentinel uuid would violate it.
  */
 export async function resolveOrCreateContactForLead(
-  tx: typeof dbType,
+  tx: RlsTransaction,
   tenantId: string,
-  userId: string,
+  userId: string | null,
   lead: ResolveLeadInput,
 ): Promise<ResolveResult> {
   const companyId = await resolveOrCreateCompany(tx, tenantId, userId, lead);
