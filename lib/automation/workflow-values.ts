@@ -36,6 +36,21 @@ export function getNestedValue(obj: Record<string, unknown>, path: string): unkn
   }, obj);
 }
 
+/**
+ * Add snake_case aliases for camelCase keys (`firstName` → `first_name`).
+ *
+ * Event payloads are raw Drizzle rows (camelCase), while conditions and the
+ * `{{first_name}}` placeholders users write are snake_case. Existing keys win.
+ */
+export function withSnakeAliases(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...data };
+  for (const [key, value] of Object.entries(data)) {
+    const snake = key.replace(/([A-Z])/g, '_$1').toLowerCase();
+    if (snake !== key && !(snake in out)) out[snake] = value;
+  }
+  return out;
+}
+
 export function interpolate(template: string, data: Record<string, unknown>, opts?: { escapeValues?: boolean }): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     const value = String(data[key] ?? '');

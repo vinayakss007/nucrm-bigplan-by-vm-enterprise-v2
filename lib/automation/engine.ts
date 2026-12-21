@@ -35,7 +35,7 @@ import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
-import { interpolate, interpolateHtml } from './workflow-values';
+import { interpolate, interpolateHtml, withSnakeAliases } from './workflow-values';
 import { runAiDraft } from './ai-draft-action';
 import type { AutomationCondition, AutomationAction } from './types';
 
@@ -82,7 +82,7 @@ async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> 
 
     for (const automation of activeAutomations) {
       try {
-        const enrichedData = withSnakeAliases({
+       const enrichedData = withSnakeAliases({
           ...payload.data,
           contact_id: payload.contactId ?? payload.data?.['contact_id'],
           deal_id: payload.dealId ?? payload.data?.['deal_id'],
@@ -173,15 +173,6 @@ function str(data: Record<string, unknown>, key: string): string | undefined {
  * aliases a condition on `lead_status` read `undefined` and never matched, and
  * every snake_case variable interpolated to an empty string. Existing keys win.
  */
-function withSnakeAliases(data: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...data };
-  for (const [key, value] of Object.entries(data)) {
-    const snake = key.replace(/([A-Z])/g, '_$1').toLowerCase();
-    if (snake !== key && !(snake in out)) out[snake] = value;
-  }
-  return out;
-}
-
 /**
  * Run one configured action. `actionFailures` receives a reason for any action
  * that failed WITHOUT throwing (#3131) — a refused mail must not abort the
@@ -197,7 +188,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       if (!to) return;
       // #2422/#3045: sendEmail never throws on a provider 4xx/5xx, it returns
       // `{ success: false, error }` — this awaited it and dropped the result.
-      const subject = config.subject || 'Automated message from NuCRM';
+      const subject = interpolate(config.subject || 'Automated message from NuCRM', enrichedData);
       const sent = await sendEmail({
         to,
         subject,

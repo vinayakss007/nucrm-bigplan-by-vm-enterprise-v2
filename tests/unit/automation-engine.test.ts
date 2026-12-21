@@ -96,7 +96,7 @@ describe('Automation Engine', () => {
       const callArgs = (sendEmail as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
       expect(callArgs.to).toBe('test@example.com');
       // Subject is not interpolated (by design - only body is)
-      expect(callArgs.subject).toBe('Hello {{name}}');
+      expect(callArgs.subject).toBe('Hello John');
     });
 
     it('skips automation when conditions not met', async () => {
@@ -148,8 +148,8 @@ describe('Automation Engine', () => {
       expect(sendEmail).toHaveBeenCalled();
       const callArgs = (sendEmail as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
       expect(callArgs.to).toBe('vp@co.com');
-      // Subject template is passed through (interpolation only on body)
-      expect(callArgs.subject).toBe('Big deal: {{title}}');
+      // Subject is interpolated like the body (the UI advertises variables for both).
+      expect(callArgs.subject).toBe('Big deal: Enterprise Contract');
     });
 
     it('matches snake_case conditions and placeholders against camelCase payloads', async () => {
