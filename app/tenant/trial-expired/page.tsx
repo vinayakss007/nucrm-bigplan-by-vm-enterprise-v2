@@ -28,8 +28,8 @@ export default function TrialExpiredPage() {
             className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold shadow-lg shadow-violet-500/25 transition-colors">
             <Crown className="w-4 h-4" />View Plans & Upgrade <ArrowUpRight className="w-4 h-4" />
           </Link>
-          <Link href="/tenant/dashboard" className="px-6 py-3 rounded-xl border border-border hover:bg-accent font-medium transition-colors text-sm">
-            Continue to Dashboard
+          <Link href="/tenant/settings" className="px-6 py-3 rounded-xl border border-border hover:bg-accent font-medium transition-colors text-sm">
+            Workspace Settings
           </Link>
         </div>
         <p className="text-xs text-muted-foreground mt-6">

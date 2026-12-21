@@ -172,6 +172,10 @@ function buildCsp(nonce: string): string {
 function nextWithRequestId(request: NextRequest, requestId: string): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-request-id', requestId);
+  // The tenant layout uses the pathname to exempt /tenant/trial-expired and
+  // /tenant/settings from the trial guard; Next no longer exposes the old
+  // x-invoke-path/next-url headers, so forward it explicitly.
+  requestHeaders.set('x-pathname', request.nextUrl.pathname);
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
@@ -190,6 +194,7 @@ function nextWithCsp(request: NextRequest, requestId: string): NextResponse {
   requestHeaders.set('content-security-policy', csp);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('x-request-id', requestId);
+  requestHeaders.set('x-pathname', request.nextUrl.pathname);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('content-security-policy', csp);

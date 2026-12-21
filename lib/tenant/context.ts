@@ -163,7 +163,13 @@ async function requireTenantCtxInner(): Promise<TenantContext> {
     const { headers } = await import('next/headers');
     try {
       const headersList = await headers();
-      const pathname = headersList.get('x-invoke-path') ?? headersList.get('next-url') ?? '';
+      // x-pathname is set by proxy.ts; the old Next headers are kept as a
+      // fallback but no longer exist in Next 16, which made every path look
+      // non-exempt and sent even /tenant/trial-expired back to itself.
+      const pathname = headersList.get('x-pathname')
+        ?? headersList.get('x-invoke-path')
+        ?? headersList.get('next-url')
+        ?? '';
       const isExempt = pathname.startsWith('/tenant/settings') || pathname.startsWith('/tenant/trial-expired') || pathname.startsWith('/api/');
       if (!isExempt) redirect('/tenant/trial-expired');
     } catch {
