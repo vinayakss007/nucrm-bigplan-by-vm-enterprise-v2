@@ -58,26 +58,29 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .leftJoin(users, eq(users.id, errorLogs.userId))
         .where(and(...filters))
         .orderBy(desc(errorLogs.createdAt))
-        .limit(limit)
-        .catch((e) => {
-          void logError({ error: e, context: 'superadmin/errors list query' });
-          return [];
-        }),
+        .limit(limit),
 
-      db
-        .select({
-          fatal_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal')::int`,
-          error_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error')::int`,
-          warn_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning')::int`,
-          last_hour: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '1 hour')::int`,
-          last_day: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
-        })
-        .from(errorLogs)
-        .then(rows => rows[0])
-        .catch((e) => {
-          void logError({ error: e, context: 'superadmin/errors summary query' });
-          return { fatal_unresolved: 0, error_unresolved: 0, warn_unresolved: 0, last_hour: 0, last_day: 0 };
-        }),
+      // The cards follow the list's level filter: clicking "Fatal" used to
+      // filter the list while the cards kept showing global counts.
+      (level
+        ? db.select({
+            fatal_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal')::int`,
+            error_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error')::int`,
+            warn_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning')::int`,
+            last_hour: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '1 hour')::int`,
+            last_day: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
+          })
+          .from(errorLogs)
+          .where(eq(errorLogs.level, level))
+        : db.select({
+            fatal_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal')::int`,
+            error_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error')::int`,
+            warn_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning')::int`,
+            last_hour: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '1 hour')::int`,
+            last_day: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
+          })
+          .from(errorLogs)
+      ).then(rows => rows[0]),
     ]);
 
     // #1093: standard { data, meta, ... } envelope; legacy errors/summary kept
