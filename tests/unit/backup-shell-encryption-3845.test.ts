@@ -15,7 +15,10 @@ describe('shell backup refuses to leave plaintext offsite (#3845)', () => {
   });
 
   it('restricts the local dump to the owner', () => {
-    expect(SCRIPT).toContain('chmod 600 "${BACKUP_DIR}/${BACKUP_FILE}"');
+    const chmodIdx = SCRIPT.indexOf('chmod 600 "$partial"');
+    const mvIdx = SCRIPT.indexOf('mv "$partial" "${BACKUP_DIR}/${BACKUP_FILE}"');
+    expect(chmodIdx).toBeGreaterThanOrEqual(0);
+    expect(chmodIdx).toBeLessThan(mvIdx);
   });
 
   it('refuses a missing or template-placeholder encryption key', () => {
