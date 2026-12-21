@@ -12,6 +12,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { clientLogError } from '@/lib/client-logger';
+import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   Clock,
@@ -27,7 +28,6 @@ import {
   BarChart3,
   Settings,
   Loader2,
-  Plus,
   Eye,
 } from 'lucide-react';
 
@@ -35,51 +35,47 @@ import {
 
 interface BackupSchedule {
   id: string;
-  tenant_id?: string;
-  schedule_type: 'daily' | 'weekly' | 'monthly';
-  backup_type: 'full' | 'critical_only';
-  retention_days: number;
+  tenantId?: string;
+  scheduleType: 'daily' | 'weekly' | 'monthly';
+  backupType: 'full' | 'critical_only';
+  retentionDays: number;
   enabled: boolean;
-  last_run_at?: string;
-  next_run_at?: string;
+  lastRunAt?: string;
+  nextRunAt?: string;
+  tenantName?: string;
 }
 
 interface BackupRecord {
   id: string;
-  tenant_id: string;
-  tenant_name?: string;
+  tenantId?: string;
+  tenantName?: string;
   status: 'pending' | 'running' | 'completed' | 'failed';
-  backup_type: string;
-  table_count: number;
-  record_count: number;
-  data_size: number;
-  initiated_auto: boolean;
-  retention_days: number;
-  created_at: string;
-  expires_at: string;
-  completed_at?: string;
-  error_message?: string;
+  backupType: string;
+  sizeBytes?: number | null;
+  createdAt: string;
+  expiresAt: string;
+  completedAt?: string;
+  errorMessage?: string;
 }
 
 interface CriticalBackup {
   id: string;
-  tenant_id: string;
-  table_name: string;
-  record_id: string;
-  backup_data: Record<string, unknown>;
+  tenantId: string;
+  tableName: string;
+  recordId: string;
   operation: 'insert' | 'update' | 'delete';
-  backed_up_at: string;
-  retained_until: string;
-  deleted_by?: string;
-  can_restore: boolean;
+  backedUpAt: string;
+  retainedUntil: string;
+  canRestore: boolean;
+  backupData?: Record<string, unknown>;
 }
 
 interface CriticalStats {
-  total_backups: number;
+  totalBackups: number;
   restorable: number;
-  deleted_records: number;
-  updated_records: number;
-  by_table: { table_name: string; count: number }[];
+  deletedRecords: number;
+  updatedRecords: number;
+  by_table: { tableName: string; count: number }[];
 }
 
 // ── Main Page ────────────────────────────────────────────────────────────────
@@ -88,7 +84,6 @@ export default function SuperAdminBackups() {
   const now = useHydratedNow();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'schedules' | 'history' | 'deleted'>('schedules');
-  const [_showScheduleModal, setShowScheduleModal] = useState(false);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
   const [selectedBackup, setSelectedBackup] = useState<CriticalBackup | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -129,6 +124,8 @@ export default function SuperAdminBackups() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ backup_type: 'full' }),
+        // A full pg_dump outlives the 30s default JSON deadline.
+        signal: AbortSignal.timeout(10 * 60_000),
       });
     },
     onSuccess: () => { setBackupError(null); loadBackups(); },
@@ -142,11 +139,11 @@ export default function SuperAdminBackups() {
       await fetchJsonOrThrow('/api/superadmin/backups', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scheduleId, enabled }),
+        body: JSON.stringify({ id: scheduleId, enabled }),
       });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: SCHEDULES_QUERY }),
-    onError: (err) => clientLogError('backups:toggle-schedule', err),
+    onError: (err: Error) => { clientLogError('backups:toggle-schedule', err); toast.error(err.message || 'Schedule could not be updated'); },
   });
   const toggleSchedule = (scheduleId: string, enabled: boolean) => {
     toggleScheduleMutation.mutate({ scheduleId, enabled });
@@ -158,6 +155,8 @@ export default function SuperAdminBackups() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'restore', backupId }),
+        // A restore outlives the 30s default JSON deadline.
+        signal: AbortSignal.timeout(10 * 60_000),
       });
       if (!data.success) throw new Error('Restore failed');
       return data;
@@ -167,7 +166,7 @@ export default function SuperAdminBackups() {
       setSelectedBackup(null);
       loadCriticalData();
     },
-    onError: (err) => clientLogError('backups:restore', err),
+    onError: (err: Error) => { clientLogError('backups:restore', err); toast.error(err.message || 'Restore failed'); },
   });
   const restoreDeletedData = (backupId: string) => restoreMutation.mutate(backupId);
 
@@ -225,10 +224,10 @@ export default function SuperAdminBackups() {
       {/* Critical Data Stats */}
       {criticalStats && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatCard icon={<Shield className="w-5 h-5" />} label="Total Backups" value={criticalStats.total_backups} color="blue" />
+          <StatCard icon={<Shield className="w-5 h-5" />} label="Total Backups" value={criticalStats.totalBackups} color="blue" />
           <StatCard icon={<CheckCircle className="w-5 h-5" />} label="Restorable" value={criticalStats.restorable} color="green" />
-          <StatCard icon={<Trash2 className="w-5 h-5" />} label="Deleted Records" value={criticalStats.deleted_records} color="amber" />
-          <StatCard icon={<RefreshCw className="w-5 h-5" />} label="Updated Records" value={criticalStats.updated_records} color="purple" />
+          <StatCard icon={<Trash2 className="w-5 h-5" />} label="Deleted Records" value={criticalStats.deletedRecords} color="amber" />
+          <StatCard icon={<RefreshCw className="w-5 h-5" />} label="Updated Records" value={criticalStats.updatedRecords} color="purple" />
         </div>
       )}
 
@@ -262,13 +261,6 @@ export default function SuperAdminBackups() {
               <Settings className="w-5 h-5" />
               Backup Schedules
             </h2>
-            <button
-              onClick={() => setShowScheduleModal(true)}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm text-white flex items-center gap-1"
-            >
-              <Plus className="w-4 h-4" />
-              Add Schedule
-            </button>
           </div>
 
           {schedules.length === 0 ? (
@@ -293,24 +285,24 @@ export default function SuperAdminBackups() {
                     </div>
                     <div>
                       <p className="text-white font-medium">
-                        {schedule.tenant_id ? 'Per-Tenant Backup' : 'Global Backup (All Tenants)'}
+                        {schedule.tenantId ? 'Per-Tenant Backup' : 'Global Backup (All Tenants)'}
                       </p>
                       <div className="flex items-center gap-3 mt-1 text-sm text-gray-400">
-                        <span className="capitalize">{schedule.schedule_type}</span>
+                        <span className="capitalize">{schedule.scheduleType}</span>
                         <span>•</span>
-                        <span className="capitalize">{schedule.backup_type.replace('_', ' ')}</span>
+                        <span className="capitalize">{schedule.backupType.replace('_', ' ')}</span>
                         <span>•</span>
-                        <span>{schedule.retention_days}-day retention</span>
+                        <span>{schedule.retentionDays}-day retention</span>
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="text-right text-sm text-gray-400">
-                      {schedule.next_run_at && (
-                        <p>Next: {timeAgo(schedule.next_run_at)}</p>
+                      {schedule.nextRunAt && (
+                        <p>Next: {timeAgo(schedule.nextRunAt)}</p>
                       )}
-                      {schedule.last_run_at && (
-                        <p>Last: {timeAgo(schedule.last_run_at)}</p>
+                      {schedule.lastRunAt && (
+                        <p>Last: {timeAgo(schedule.lastRunAt)}</p>
                       )}
                     </div>
                     <button
@@ -374,8 +366,6 @@ export default function SuperAdminBackups() {
                   <tr className="border-b border-gray-800">
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tables</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Records</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Size</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Expires</th>
@@ -387,25 +377,15 @@ export default function SuperAdminBackups() {
                       <td className="px-4 py-3">
                         <BackupStatusBadge status={backup.status} />
                       </td>
-                      <td className="px-4 py-3 text-sm text-gray-300">
-                        {backup.initiated_auto ? (
-                          <span className="flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> Auto
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1">
-                            <Play className="w-3 h-3" /> Manual
-                          </span>
-                        )}
+                      <td className="px-4 py-3 text-sm text-gray-300 capitalize">
+                        {backup.backupType}
                       </td>
-                      <td className="px-4 py-3 text-sm text-gray-300">{backup.table_count}</td>
-                      <td className="px-4 py-3 text-sm text-gray-300">{backup.record_count?.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-sm text-gray-300">{formatSize(backup.data_size || 0)}</td>
-                      <td className="px-4 py-3 text-xs text-gray-500">{timeAgo(backup.created_at)}</td>
+                      <td className="px-4 py-3 text-sm text-gray-300">{formatSize(backup.sizeBytes || 0)}</td>
+                      <td className="px-4 py-3 text-xs text-gray-500">{timeAgo(backup.createdAt)}</td>
                       <td className="px-4 py-3 text-xs">
-                        {backup.expires_at ? (
-                          <span className={daysUntilExpiry(backup.expires_at) < 7 ? 'text-red-400' : 'text-gray-500'}>
-                            {daysUntilExpiry(backup.expires_at)}d left
+                        {backup.expiresAt ? (
+                          <span className={daysUntilExpiry(backup.expiresAt) < 7 ? 'text-red-400' : 'text-gray-500'}>
+                            {daysUntilExpiry(backup.expiresAt)}d left
                           </span>
                         ) : '—'}
                       </td>
@@ -452,8 +432,8 @@ export default function SuperAdminBackups() {
               </h3>
               <div className="flex flex-wrap gap-2">
                 {criticalStats.by_table.map(item => (
-                  <span key={item.table_name} className="px-3 py-1.5 bg-gray-800 rounded-lg text-sm text-gray-300 flex items-center gap-2">
-                    {item.table_name}
+                  <span key={item.tableName} className="px-3 py-1.5 bg-gray-800 rounded-lg text-sm text-gray-300 flex items-center gap-2">
+                    {item.tableName}
                     <span className="text-white font-medium">{item.count}</span>
                   </span>
                 ))}
@@ -489,17 +469,17 @@ export default function SuperAdminBackups() {
                   {deletedData
                     .filter(d =>
                       !searchQuery ||
-                      d.table_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                      d.record_id.toLowerCase().includes(searchQuery.toLowerCase())
+                      d.tableName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                      d.recordId.toLowerCase().includes(searchQuery.toLowerCase())
                     )
                     .map(backup => (
                       <tr key={backup.id} className="hover:bg-gray-800/30">
                         <td className="px-4 py-3">
                           <span className="px-2 py-0.5 bg-blue-900/50 text-blue-300 rounded text-xs font-mono">
-                            {backup.table_name}
+                            {backup.tableName}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-400 font-mono">{backup.record_id.slice(0, 8)}…</td>
+                        <td className="px-4 py-3 text-xs text-gray-400 font-mono">{backup.recordId.slice(0, 8)}…</td>
                         <td className="px-4 py-3">
                           <span className={`px-2 py-0.5 rounded text-xs ${
                             backup.operation === 'delete' ? 'bg-red-900/50 text-red-300' :
@@ -509,11 +489,11 @@ export default function SuperAdminBackups() {
                             {backup.operation}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-xs text-gray-500">{timeAgo(backup.backed_up_at)}</td>
+                        <td className="px-4 py-3 text-xs text-gray-500">{timeAgo(backup.backedUpAt)}</td>
                         <td className="px-4 py-3 text-xs">
-                          {daysUntilExpiry(backup.retained_until) > 0 ? (
-                            <span className={daysUntilExpiry(backup.retained_until) < 7 ? 'text-red-400' : 'text-gray-500'}>
-                              {daysUntilExpiry(backup.retained_until)} days
+                          {daysUntilExpiry(backup.retainedUntil) > 0 ? (
+                            <span className={daysUntilExpiry(backup.retainedUntil) < 7 ? 'text-red-400' : 'text-gray-500'}>
+                              {daysUntilExpiry(backup.retainedUntil)} days
                             </span>
                           ) : (
                             <span className="text-red-400">Expired</span>
@@ -523,7 +503,7 @@ export default function SuperAdminBackups() {
                           <div className="flex items-center gap-1">
                             <button
                               onClick={() => { setSelectedBackup(backup); setShowRestoreModal(true); }}
-                              disabled={!backup.can_restore}
+                              disabled={!backup.canRestore}
                               className="p-1.5 hover:bg-gray-700 rounded disabled:opacity-30 disabled:cursor-not-allowed"
                               title="Preview & Restore"
                             >
@@ -560,26 +540,26 @@ export default function SuperAdminBackups() {
 
             {/* Record Info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <InfoField label="Table" value={selectedBackup.table_name} />
-              <InfoField label="Record ID" value={selectedBackup.record_id} />
-              <InfoField label="Deleted At" value={new Date(selectedBackup.backed_up_at).toLocaleString()} />
-              <InfoField label="Retained Until" value={new Date(selectedBackup.retained_until).toLocaleString()} />
+              <InfoField label="Table" value={selectedBackup.tableName} />
+              <InfoField label="Record ID" value={selectedBackup.recordId} />
+              <InfoField label="Deleted At" value={new Date(selectedBackup.backedUpAt).toLocaleString()} />
+              <InfoField label="Retained Until" value={new Date(selectedBackup.retainedUntil).toLocaleString()} />
               <InfoField label="Operation" value={selectedBackup.operation} />
-              <InfoField label="Days Remaining" value={String(daysUntilExpiry(selectedBackup.retained_until))} />
+              <InfoField label="Days Remaining" value={String(daysUntilExpiry(selectedBackup.retainedUntil))} />
             </div>
 
             {/* Data Preview */}
             <div>
               <label className="text-xs text-gray-500 uppercase mb-2 block">Saved Data Snapshot</label>
               <pre className="bg-gray-800 border border-gray-700 rounded-lg p-4 text-xs text-gray-300 overflow-auto max-h-60">
-                {JSON.stringify(selectedBackup.backup_data, null, 2)}
+                {JSON.stringify(selectedBackup.backupData, null, 2)}
               </pre>
             </div>
 
             <div className="bg-amber-900/20 border border-amber-800/50 rounded-lg p-3 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
               <p className="text-amber-300 text-sm">
-                This will re-insert the record into the <strong>{selectedBackup.table_name}</strong> table.
+                This will re-insert the record into the <strong>{selectedBackup.tableName}</strong> table.
                 If a record with this ID already exists, it will be skipped.
               </p>
             </div>
