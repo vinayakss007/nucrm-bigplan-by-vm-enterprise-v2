@@ -27,6 +27,7 @@ import {
   type DueEnrollment,
   type StepLogOutcome,
 } from '@/lib/cron/sequence-steps';
+import { toTimestampDate } from '@/lib/cron/raw-timestamp';
 import { logger } from '@/lib/logger';
 import { apiFail } from '@/lib/api/api-envelope';
 import { buildSequenceWhatsAppPayload, claimStepLog, confirmStepSend } from '@/lib/cron/sequence-send';
@@ -96,7 +97,9 @@ async function cronRouteHandler(req: NextRequest) {
             sequenceId: r.sequence_id as string,
             contactId: r.contact_id as string,
             currentStep: r.current_step as number,
-            nextStepAt: r.next_step_at as Date,
+            // #4887: raw-SQL rows are untyped; a string here crashed the
+            // driver's toISOString() when the claim log was inserted.
+            nextStepAt: toTimestampDate(r.next_step_at),
             status: r.status as string,
             contact: cMap.get(r.contact_id as string) ?? null,
             sendWindow: readSendWindow(r.sequence_metadata),
