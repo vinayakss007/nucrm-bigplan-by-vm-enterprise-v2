@@ -35,7 +35,18 @@ export const GET = withApiRoute(async (req: NextRequest,
       return NextResponse.json({ error: 'Template not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ data: template });
+    // The editor and the PATCH contract speak snake_case for the three JSON
+    // arrays (`custom_fields`, `pipelines`, `automations`), while the Drizzle
+    // row exposes camelCase properties. Without these aliases the editor read
+    // `undefined.length` and crashed on every template.
+    return NextResponse.json({
+      data: {
+        ...template,
+        custom_fields: template.customFields,
+        pipelines: template.pipelines,
+        automations: template.automations,
+      },
+    });
   } catch (err: unknown) {
     await logError({ error: err, context: 'superadmin/templates/[id] GET', requestMethod: 'GET' });
     return apiError(err);
