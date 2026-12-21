@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { randomUUID } from '@/lib/uuid';
 
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -68,7 +69,7 @@ function FormBuilderInner() {
   const [activeTab, setActiveTab] = useState<'fields' | 'settings' | 'preview'>('fields');
 
   const addField = (template: { type: string; label: string }) => {
-    const id = crypto.randomUUID();
+    const id = randomUUID();
     const newField = {
       id,
       key: `${template.type}_${id}`,
@@ -209,7 +210,7 @@ function FormBuilderInner() {
                   
                   <div className="grid grid-cols-12 gap-4">
                     <div className="col-span-12 md:col-span-5">
-                      <label htmlFor="fb-label" className="block text-[10px] font-bold text-muted-foreground uppercase mb-1">Label</label>
+                      <label htmlFor="fb-label" className="block text-[11px] font-bold text-muted-foreground uppercase mb-1">Label</label>
                       <input id="fb-label" 
                         value={field.label}
                         onChange={(e) => updateField(field.id, { label: e.target.value })}
@@ -219,13 +220,13 @@ function FormBuilderInner() {
                       />
                     </div>
                     <div className="col-span-6 md:col-span-3">
-                      <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1">Type</label>
+                      <label className="block text-[11px] font-bold text-muted-foreground uppercase mb-1">Type</label>
                       <div className="px-3 py-2 rounded-lg bg-muted/50 text-xs font-medium text-muted-foreground border border-transparent capitalize">
                         {field.type}
                       </div>
                     </div>
                     <div className="col-span-6 md:col-span-2">
-                      <span className="block text-[10px] font-bold text-muted-foreground uppercase mb-1" aria-hidden="true">Required</span>
+                      <span className="block text-[11px] font-bold text-muted-foreground uppercase mb-1" aria-hidden="true">Required</span>
                       <button 
                         aria-label={`Required field: ${field.label || field.type}`}
                         aria-pressed={field.required}
@@ -328,7 +329,7 @@ function FormBuilderInner() {
                   </button>
                 </div>
               </div>
-              <p className="text-center text-[10px] text-muted-foreground mt-6 uppercase tracking-widest">
+              <p className="text-center text-[11px] text-muted-foreground mt-6 uppercase tracking-widest">
                 Powered by abetworks.in — NuCRM
               </p>
             </div>

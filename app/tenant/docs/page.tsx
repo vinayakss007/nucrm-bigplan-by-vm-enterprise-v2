@@ -162,7 +162,7 @@ export default function DocsPage() {
             className="flex items-center justify-between w-full px-5 py-3.5 hover:bg-accent/50 transition-colors">
             <h2 className="font-semibold text-sm">{section.section}</h2>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] text-muted-foreground">{section.routes.length} routes</span>
+              <span className="text-[11px] text-muted-foreground">{section.routes.length} routes</span>
               <ChevronDown className={cn('w-4 h-4 text-muted-foreground transition-transform',
                 sections[section.section] && 'rotate-180')} />
             </div>
@@ -172,7 +172,7 @@ export default function DocsPage() {
               {section.routes.map(route => (
                 <div key={route.path} className="px-5 py-3 hover:bg-accent/20 transition-colors">
                   <div className="flex items-center gap-3 mb-1">
-                    <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', METHOD_COLORS[route.method])}>
+                    <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full', METHOD_COLORS[route.method])}>
                       {route.method}
                     </span>
                     <code className="text-xs font-mono text-foreground flex-1">{route.path}</code>

@@ -369,7 +369,7 @@ function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
 
         <div className="flex-1 overflow-y-auto scrollbar-thin p-5 space-y-4">
           {!role && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="roles-role-name" className="block text-xs font-medium text-muted-foreground mb-1">Role Name</label>
                 <input id="roles-role-name"

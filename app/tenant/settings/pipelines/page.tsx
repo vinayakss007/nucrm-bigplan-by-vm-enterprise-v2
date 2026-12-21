@@ -173,7 +173,7 @@ export default function PipelinesSettingsPage() {
       {failed ? (
         <InlineErrorState message={`Failed to load pipelines: ${reason}`} onRetry={refetch} />
       ) : (
-      <div className="grid grid-cols-[200px_1fr] gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-5">
         {/* Pipeline list */}
         <div className="space-y-2">
           {!pipelines.length ? (
@@ -186,7 +186,7 @@ export default function PipelinesSettingsPage() {
               className={cn('w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-colors',
                 selected?.id===p.id ? 'bg-violet-100 dark:bg-violet-950/40 text-violet-700 dark:text-violet-400' : 'hover:bg-accent text-muted-foreground')}>
               {p.name}
-              {p.is_default && <span className="ml-1.5 text-[10px] font-bold text-muted-foreground">default</span>}
+              {p.is_default && <span className="ml-1.5 text-[11px] font-bold text-muted-foreground">default</span>}
             </button>
           ))}
         </div>

@@ -256,7 +256,7 @@ export default function PluginsPage() {
                           {plugin.actions.map((action) => (
                             <div key={action.id} className="flex items-center justify-between bg-card border border-border rounded-lg px-3 py-2">
                               <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-muted">{action.method}</span>
+                                <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-muted">{action.method}</span>
                                 <span className="text-sm">{action.name}</span>
                                 <span className="text-xs text-muted-foreground">{action.path}</span>
                               </div>
@@ -454,7 +454,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
             {form.actions.map((action, idx) => (
               <div key={action.id} className="flex items-center justify-between bg-muted rounded-lg px-3 py-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-card">{action.method}</span>
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-card">{action.method}</span>
                   <span className="text-sm font-medium">{action.name}</span>
                   <span className="text-xs text-muted-foreground">{action.path}</span>
                 </div>

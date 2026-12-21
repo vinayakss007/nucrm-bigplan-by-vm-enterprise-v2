@@ -346,11 +346,11 @@ export default function SuperAdminDashboardClient({
               {recentBillingEvents.length > 0 ? recentBillingEvents.map(e => (
                 <div key={e.id} className="flex items-center gap-2 py-1.5">
                   <div className={cn('w-1.5 h-1.5 rounded-full shrink-0',
-                    e.event_type.includes('paid') || e.event_type === 'upgrade' ? 'bg-emerald-500' :
-                    e.event_type.includes('fail') || e.event_type === 'cancelled' ? 'bg-red-500' : 'bg-amber-500'
+                    e.eventType.includes('paid') || e.eventType === 'upgrade' ? 'bg-emerald-500' :
+                    e.eventType.includes('fail') || e.eventType === 'cancelled' ? 'bg-red-500' : 'bg-amber-500'
                   )} />
-                  <span className="text-xs text-foreground flex-1 truncate">{e.tenant_name ?? 'Unknown'}</span>
-                  <span className="text-[10px] text-muted-foreground">{e.event_type.replace(/_/g, ' ')}</span>
+                  <span className="text-xs text-foreground flex-1 truncate">{e.tenantName ?? 'Unknown'}</span>
+                  <span className="text-[10px] text-muted-foreground">{e.eventType.replace(/_/g, ' ')}</span>
                 </div>
               )) : <p className="text-xs text-muted-foreground">No recent events</p>}
             </div>

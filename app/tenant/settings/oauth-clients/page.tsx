@@ -200,7 +200,7 @@ export default function OAuthClientsPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold">{c.name}</p>
-                    {c.is_active === false && <span className="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full font-bold">Disabled</span>}
+                    {c.is_active === false && <span className="text-[11px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full font-bold">Disabled</span>}
                   </div>
                   <button onClick={() => copy(`id:${c.id}`, c.client_id)} aria-label={`Copy client id for ${c.name}`} className="text-xs font-mono text-muted-foreground mt-0.5 hover:text-foreground flex items-center gap-1.5">
                     {c.client_id}
@@ -208,7 +208,7 @@ export default function OAuthClientsPage() {
                   </button>
                   <div className="flex flex-wrap gap-1 mt-1.5">
                     {(c.redirect_uris ?? []).map((u) => (
-                      <span key={u} className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full font-mono break-all">{u}</span>
+                      <span key={u} className="text-[11px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full font-mono break-all">{u}</span>
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">Registered {formatDate(c.created_at)}</p>

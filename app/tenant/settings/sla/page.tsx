@@ -317,7 +317,7 @@ export default function SlaPage() {
                   {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="sla-response-time-min" className="block text-xs font-medium text-muted-foreground mb-1">Response Time (min)</label>
                   <input id="sla-response-time-min" type="number" min={1} max={525600} value={form.responseTimeMinutes} onChange={e => setForm(f => ({ ...f, responseTimeMinutes: Number(e.target.value) }))} className={inp} />

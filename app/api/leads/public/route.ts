@@ -151,8 +151,8 @@ export async function POST(request: NextRequest) {
     await withTenantContext(tenant_id, NO_USER_SENTINEL, async (tx) => {
       // #4623: one capture adapter for every door. It serializes concurrent
       // submissions for the same (tenant, email), dedupes against leads,
-      // resolves-or-creates the contact (the resolver owns the contact
-      // counter), applies assignment rules and records the lead history.
+      // resolves-or-creates the contact and its company (the resolver owns the
+      // contact counter), applies assignment rules and records the history.
       const captured = await captureLead(tx, {
         tenantId: tenant_id,
         source: safeSource,

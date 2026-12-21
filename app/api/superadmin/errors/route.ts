@@ -66,9 +66,18 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
       db
         .select({
+          // All-time backlog. Kept in the payload for existing consumers, but no
+          // longer what the summary cards show: an unresolved row from months
+          // ago says nothing about the incident in front of the operator.
           fatal_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal')::int`,
           error_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error')::int`,
           warn_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning')::int`,
+          // What the cards count: unresolved, same 24-hour window as last_day.
+          // Without the window a cron failing every minute for a week read as
+          // thousands of "current" errors.
+          fatal_recent: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal' AND ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
+          error_recent: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error' AND ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
+          warn_recent: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning' AND ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
           last_hour: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '1 hour')::int`,
           last_day: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
         })
@@ -76,7 +85,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .then(rows => rows[0])
         .catch((e) => {
           void logError({ error: e, context: 'superadmin/errors summary query' });
-          return { fatal_unresolved: 0, error_unresolved: 0, warn_unresolved: 0, last_hour: 0, last_day: 0 };
+          return {
+            fatal_unresolved: 0, error_unresolved: 0, warn_unresolved: 0,
+            fatal_recent: 0, error_recent: 0, warn_recent: 0,
+            last_hour: 0, last_day: 0,
+          };
         }),
     ]);
 

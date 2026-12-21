@@ -195,13 +195,13 @@ function ChatInner() {
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-sm truncate">{s.visitorName || s.visitorId}</span>
-                    <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded-full', cfg.color)}>
+                    <span className={cn('text-[11px] font-bold px-1.5 py-0.5 rounded-full', cfg.color)}>
                       {s.status}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="text-[10px] text-muted-foreground capitalize">{s.channel || 'web'}</span>
-                    <span className="text-[10px] text-muted-foreground">{formatDate(s.createdAt)}</span>
+                    <span className="text-[11px] text-muted-foreground capitalize">{s.channel || 'web'}</span>
+                    <span className="text-[11px] text-muted-foreground">{formatDate(s.createdAt)}</span>
                   </div>
                   {s.visitorEmail && (
                     <p className="text-xs text-muted-foreground mt-1 truncate">{s.visitorEmail}</p>
@@ -276,12 +276,12 @@ function ChatInner() {
                           <div className="flex items-center gap-1.5 mb-0.5">
                             {isVisitor && <User className="w-3 h-3" />}
                             {isBot && <Bot className="w-3 h-3" />}
-                            <span className="text-[10px] font-medium opacity-70">
+                            <span className="text-[11px] font-medium opacity-70">
                               {msg.senderType}
                             </span>
                           </div>
                           <p className="text-sm">{msg.content}</p>
-                          <p className={cn('text-[10px] mt-1 opacity-60', isVisitor ? '' : 'text-right')}>
+                          <p className={cn('text-[11px] mt-1 opacity-60', isVisitor ? '' : 'text-right')}>
                             {formatDate(msg.createdAt)}
                           </p>
                         </div>

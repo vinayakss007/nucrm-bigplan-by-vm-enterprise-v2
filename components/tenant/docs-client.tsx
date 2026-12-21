@@ -4188,7 +4188,7 @@ export default function DocsClient({ initialDoc: initialDocProp }: { initialDoc?
                             {data.items.slice(0, 3).map((item) => (
                               <div key={item.slug} className="text-xs text-muted-foreground flex items-center justify-between">
                                 <span className="truncate">{item.title}</span>
-                                <span className="text-[10px] bg-muted px-1 rounded">{item.time}</span>
+                                <span className="text-[11px] bg-muted px-1 rounded">{item.time}</span>
                               </div>
                             ))}
                             {data.items.length > 3 && (

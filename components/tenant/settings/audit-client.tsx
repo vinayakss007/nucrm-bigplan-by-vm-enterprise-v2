@@ -251,14 +251,14 @@ export default function AuditLogClient() {
                   <div key={log.id} className={cn('hover:bg-accent/20 transition-colors', hasDetail ? 'cursor-pointer' : undefined)}
                   onClick={() => hasDetail && setExpanded(isOpen ? null : log.id)}>
                   <div className="flex items-start gap-3 px-5 py-3">
-                    <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide shrink-0 mt-0.5 whitespace-nowrap', cfg.bg, cfg.color)}>
+                    <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide shrink-0 mt-0.5 whitespace-nowrap', cfg.bg, cfg.color)}>
                       {log.action?.replace(/_/g,' ')}
                     </span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-medium capitalize">{log.resource_type ?? '—'}</p>
                         {log.resource_id && (
-                          <span className="text-[10px] font-mono text-muted-foreground/60">{log.resource_id?.slice(0,8)}…</span>
+                          <span className="text-[11px] font-mono text-muted-foreground/60">{log.resource_id?.slice(0,8)}…</span>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
@@ -271,7 +271,7 @@ export default function AuditLogClient() {
                       <p className="text-xs text-muted-foreground" title={new Date(log.created_at).toLocaleString()}>
                         {formatRelativeTime(log.created_at)}
                       </p>
-                      <p className="text-[10px] text-muted-foreground/40">{formatDateTimeShort(log.created_at)}</p>
+                      <p className="text-[11px] text-muted-foreground/40">{formatDateTimeShort(log.created_at)}</p>
                     </div>
                     {hasDetail && (
                       <ChevronDown className={cn('w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform', isOpen && 'rotate-180')} />
@@ -282,18 +282,18 @@ export default function AuditLogClient() {
                       {/* Field-level diffs */}
                       {log.field_changes?.length > 0 && (
                         <div>
-                          <p className="text-[10px] font-semibold text-muted-foreground mb-2">Field Changes</p>
+                          <p className="text-[11px] font-semibold text-muted-foreground mb-2">Field Changes</p>
                           <div className="space-y-1.5">
                             {log.field_changes.map((fc) => (
                               <div key={fc.id} className="flex items-center gap-2 text-xs">
                                 <span className="font-medium text-foreground min-w-[120px] shrink-0">
                                   {fc.field_label ?? fc.field_name}
                                 </span>
-                                <span className="text-red-600 dark:text-red-400 line-through font-mono text-[10px]">
+                                <span className="text-red-600 dark:text-red-400 line-through font-mono text-[11px]">
                                   {fc.old_value ?? '—'}
                                 </span>
                                 <ArrowRight className="w-3 h-3 text-muted-foreground shrink-0" />
-                                <span className="text-emerald-600 dark:text-emerald-400 font-mono text-[10px]">
+                                <span className="text-emerald-600 dark:text-emerald-400 font-mono text-[11px]">
                                   {fc.new_value ?? '—'}
                                 </span>
                               </div>
@@ -306,14 +306,14 @@ export default function AuditLogClient() {
                         <div className="grid grid-cols-2 gap-3">
                           {log.old_data && (
                             <div>
-                              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Before (Raw)</p>
-                              <pre className="text-[10px] font-mono bg-muted/40 rounded-lg p-2 overflow-x-auto text-muted-foreground">{JSON.stringify(log.old_data, null, 2)}</pre>
+                              <p className="text-[11px] font-semibold text-muted-foreground mb-1">Before (Raw)</p>
+                              <pre className="text-[11px] font-mono bg-muted/40 rounded-lg p-2 overflow-x-auto text-muted-foreground">{JSON.stringify(log.old_data, null, 2)}</pre>
                             </div>
                           )}
                           {log.new_data && (
                             <div>
-                              <p className="text-[10px] font-semibold text-muted-foreground mb-1">After (Raw)</p>
-                              <pre className="text-[10px] font-mono bg-muted/40 rounded-lg p-2 overflow-x-auto text-muted-foreground">{JSON.stringify(log.new_data, null, 2)}</pre>
+                              <p className="text-[11px] font-semibold text-muted-foreground mb-1">After (Raw)</p>
+                              <pre className="text-[11px] font-mono bg-muted/40 rounded-lg p-2 overflow-x-auto text-muted-foreground">{JSON.stringify(log.new_data, null, 2)}</pre>
                             </div>
                           )}
                         </div>

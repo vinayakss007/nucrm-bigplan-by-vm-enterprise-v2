@@ -151,7 +151,7 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
           <Filter className="w-3.5 h-3.5" />
           Filters
           {activeFilterCount > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[9px] font-bold">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-bold">
               {activeFilterCount}
             </span>
           )}
@@ -191,7 +191,7 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
             if (!value || (Array.isArray(value) && value.length === 0)) return null;
             if (Array.isArray(value)) {
               return value.map(v => (
-                <span key={`${key}-${v}`} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 text-[10px] font-semibold">
+                <span key={`${key}-${v}`} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 text-[11px] font-semibold">
                   <span className="capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}: {v}</span>
                   <button onClick={() => handleFilterToggle(key, v)} className="hover:text-red-500">
                     <X className="w-2.5 h-2.5" />
@@ -200,7 +200,7 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
               ));
             }
             return (
-              <span key={key} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 text-[10px] font-semibold">
+              <span key={key} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 text-[11px] font-semibold">
                 <span className="capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}: {String(value)}</span>
                 <button onClick={() => onFiltersChange({ ...filters, [key]: undefined })} className="hover:text-red-500">
                   <X className="w-2.5 h-2.5" />
@@ -218,7 +218,7 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
             {/* Category filters */}
             {filterGroups.map(group => (
               <div key={group.label}>
-                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 block">
+                <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-2 block">
                   {group.label}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
@@ -250,7 +250,7 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
 
             {/* Date range */}
             <div>
-              <label htmlFor="advanced-searc-date-range" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+              <label htmlFor="advanced-searc-date-range" className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
                 <Calendar className="w-3 h-3" /> Date Range
               </label>
               <div className="flex gap-2">
@@ -272,7 +272,7 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
             {/* Value range (deals only) */}
             {type === 'deals' && (
               <div>
-                <label htmlFor="advanced-searc-deal-value" className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                <label htmlFor="advanced-searc-deal-value" className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
                   <DollarSign className="w-3 h-3" /> Deal Value
                 </label>
                 <div className="flex gap-2">

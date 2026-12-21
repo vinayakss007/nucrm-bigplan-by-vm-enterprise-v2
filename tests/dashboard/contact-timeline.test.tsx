@@ -89,8 +89,8 @@ describe('ContactTimeline', () => {
   it('merges every source into one stream', async () => {
     mockEndpoints({
       activities: [{ id: 'a1', action: 'Note added', created_at: '2026-01-01T00:00:00Z' }],
-      tasks: [{ id: 't1', title: 'Follow up', status: 'open', created_at: '2026-01-04T00:00:00Z' }],
-      deals: [{ id: 'd1', title: 'Renewal', amount: 5000, created_at: '2026-01-05T00:00:00Z' }],
+      tasks: [{ id: 't1', contactId: 'c1', title: 'Follow up', status: 'open', created_at: '2026-01-04T00:00:00Z' }],
+      deals: [{ id: 'd1', contactId: 'c1', title: 'Renewal', amount: 5000, created_at: '2026-01-05T00:00:00Z' }],
       conversation: [
         { id: 'c1', source: 'call', channel: 'call', direction: 'inbound', body: 'inbound call (120s)', occurredAt: '2026-01-02T00:00:00Z' },
         { id: 'm1', source: 'meeting', channel: 'meeting', direction: 'outbound', body: 'Kickoff', occurredAt: '2026-01-03T00:00:00Z' },

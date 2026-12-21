@@ -9,8 +9,8 @@ import { createEmailTracking, addTracking, recordEmailMessageId } from '@/lib/em
 import { logError } from '@/lib/errors-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/drizzle/db';
-import { sequenceEnrollments, tasks, sequenceStepLogs } from '@/drizzle/schema';
-import { eq, and } from 'drizzle-orm';
+import { sequenceEnrollments, tasks, sequenceStepLogs, emailTemplates } from '@/drizzle/schema';
+import { eq, and, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
 import { acquireLock, releaseLock } from '@/lib/cache';
 import { instrumentCronRun, cronLockRefusalResponse } from '@/lib/cron/cron-lock';
@@ -73,13 +73,16 @@ async function cronRouteHandler(req: NextRequest) {
           dueEnrollmentRows.rows.map(r => (r as Record<string, unknown>).contact_id as string)
         )];
         const contactRows = await tx.execute(contactLookupSql(tenantId, contactIds));
-        const cMap = new Map<string, { email: string | null; phone: string | null; doNotContact: boolean }>();
+        const cMap = new Map<string, { email: string | null; phone: string | null; doNotContact: boolean; unsubscribed: boolean; firstName: string | null; lastName: string | null }>();
         for (const cr of contactRows.rows) {
           const c = cr as Record<string, unknown>;
           cMap.set(c.id as string, {
             email: c.email as string | null,
             phone: c.phone as string | null,
             doNotContact: c.do_not_contact as boolean,
+            unsubscribed: c.unsubscribed as boolean,
+            firstName: (c.first_name as string | null) ?? null,
+            lastName: (c.last_name as string | null) ?? null,
           });
         }
 
@@ -104,13 +107,14 @@ async function cronRouteHandler(req: NextRequest) {
         // Batch-fetch all steps upfront to avoid N+1 queries
         const uniqueSequenceIds = [...new Set(enrollments.map(e => e.sequenceId))];
         const allSteps = await tx.query.sequenceSteps.findMany({
-          // 7 of `sequence_steps`' 17 columns: exactly what `SequenceStepRow`
+          // 8 of `sequence_steps`' 17 columns: exactly what `SequenceStepRow`
           // (lib/cron/sequence-steps.ts) is allowed to read. `delay_*`,
-          // `template_id`, `metadata` and the lifecycle columns are either
-          // WHERE-only or never touched.
+          // `metadata` and the lifecycle columns are either WHERE-only or never
+          // touched; `template_id` is read so a template-only step is not sent
+          // empty.
           columns: {
             id: true, sequenceId: true, stepNumber: true, stepType: true,
-            subject: true, body: true, content: true, metadata: true,
+            subject: true, body: true, content: true, templateId: true, metadata: true,
           },
           where: activeStepWhere(tenantId, uniqueSequenceIds),
         });
@@ -187,7 +191,13 @@ async function cronRouteHandler(req: NextRequest) {
             }
 
             const channel = step.stepType === 'email'
-              ? (enrollment.contact?.email && !enrollment.contact?.doNotContact ? 'email' : null)
+              ? (enrollment.contact?.email
+                  && !enrollment.contact?.doNotContact
+                  // Unsubscribe sets both flags, but an imported or hand-edited
+                  // contact can carry only `unsubscribed`; mailing them is a
+                  // compliance breach, so both are gated here.
+                  && !enrollment.contact?.unsubscribed
+                  ? 'email' : null)
               : step.stepType === 'whatsapp'
                 ? (enrollment.contact?.phone && !enrollment.contact?.doNotContact ? 'whatsapp' : null)
                 : null;
@@ -212,8 +222,32 @@ async function cronRouteHandler(req: NextRequest) {
                   .where(and(eq(sequenceEnrollments.id, enrollment.id), eq(sequenceEnrollments.tenantId, tenantId)));
               }
 
+              // A step that only names a template has no copy of its own;
+              // resolve it (tenant-scoped) so the send is not empty.
+              let template: { subject: string; bodyHtml: string } | undefined;
+              if (step.stepType === 'email' && !step.body && !step.content && step.templateId) {
+                const [tpl] = await tx.select({
+                  subject: emailTemplates.subject,
+                  bodyHtml: emailTemplates.bodyHtml,
+                })
+                  .from(emailTemplates)
+                  .where(and(
+                    eq(emailTemplates.id, step.templateId),
+                    eq(emailTemplates.tenantId, tenantId),
+                    isNull(emailTemplates.deletedAt),
+                  ))
+                  .limit(1);
+                template = tpl;
+              }
+              const sendVariant = (variant || template)
+                ? {
+                    subject: variant?.subject ?? (step.subject ? undefined : template?.subject),
+                    body: variant?.body ?? template?.bodyHtml,
+                  }
+                : undefined;
+
               return channel === 'email'
-                ? { kind: 'send_email', message: buildSequenceEmailPayload(enrollment, step, variant ?? undefined) }
+                ? { kind: 'send_email', message: buildSequenceEmailPayload(enrollment, step, sendVariant) }
                 : { kind: 'send_whatsapp', message: buildSequenceWhatsAppPayload(enrollment, step, variant ?? undefined) };
             }
 
@@ -235,14 +269,19 @@ async function cronRouteHandler(req: NextRequest) {
             let errorMessage: string | null =
               `Sequence step type "${step.stepType}" has no handler in cron/process-sequences`;
 
-            if ((step.stepType === 'email' || step.stepType === 'whatsapp') && enrollment.contact?.doNotContact) {
-              // Contact has doNotContact flag - skip this step and log it
-              logger.info(`[Sequence Processor] Skipping ${step.stepType} step for enrollment ${enrollment.id}: contact ${enrollment.contactId} has doNotContact=true`);
+            const optOutReason = step.stepType === 'email' && enrollment.contact?.unsubscribed
+              ? 'unsubscribed'
+              : (step.stepType === 'email' || step.stepType === 'whatsapp') && enrollment.contact?.doNotContact
+                ? 'doNotContact'
+                : null;
+            if (optOutReason) {
+              // Contact opted out - skip this step and log it
+              logger.info(`[Sequence Processor] Skipping ${step.stepType} step for enrollment ${enrollment.id}: contact ${enrollment.contactId} has ${optOutReason}=true`);
               await tx.update(sequenceStepLogs)
                 .set({
                   status: 'skipped',
                   executedAt: new Date(),
-                  errorMessage: 'Contact has doNotContact flag set - email step skipped',
+                  errorMessage: `Contact has ${optOutReason} flag set - ${step.stepType} step skipped`,
                   updatedAt: new Date()
                 })
                 .where(and(
@@ -252,7 +291,7 @@ async function cronRouteHandler(req: NextRequest) {
                   eq(sequenceStepLogs.tenantId, tenantId)
                 ));
               outcome = 'skipped';
-              errorMessage = `Contact has doNotContact flag set - ${step.stepType} step skipped`;
+              errorMessage = `Contact has ${optOutReason} flag set - ${step.stepType} step skipped`;
               // Do not mark as failed - continue to advance to next step
             } else if (step.stepType === 'delay') {
               // A delay step exists only to hold the enrollment, and the wait

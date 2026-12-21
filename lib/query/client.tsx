@@ -32,6 +32,23 @@ export class ApiQueryError extends Error {
     this.status = status;
     this.info = info;
   }
+
+  /**
+   * The server's own explanation, when the response body carried one
+   * (`{ error: "Module not active: sales-quotes" }`, `{ error: { message } }`
+   * or `{ message }`). Pages show this instead of a bare status code.
+   */
+  get serverMessage(): string | null {
+    const body = this.info;
+    if (!body || typeof body !== 'object') return null;
+    const { error, message } = body as { error?: unknown; message?: unknown };
+    if (typeof error === 'string' && error.trim()) return error;
+    if (error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string') {
+      return (error as { message: string }).message;
+    }
+    if (typeof message === 'string' && message.trim()) return message;
+    return null;
+  }
 }
 
 /**
@@ -102,8 +119,9 @@ export async function apiFetcher<T = unknown>(url: string, headers?: Record<stri
   const res = await fetch(url, { ...(headers ? { headers } : {}), signal: AbortSignal.timeout(30_000) });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const info = await res.json().catch(() => ({}));
-    throw new ApiQueryError(`Request failed (${res.status})`, res.status, info);
+    // `body` was already consumed above; reading res.json() again always
+    // rejected, so callers lost the server's message and info.
+    throw new ApiQueryError(`Request failed (${res.status})`, res.status, body);
   }
   // A 200 is not proof of success: see failureFromBody above.
   const failure = failureFromBody(body, res.status);

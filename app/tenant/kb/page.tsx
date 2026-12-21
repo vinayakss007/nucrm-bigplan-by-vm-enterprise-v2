@@ -194,11 +194,11 @@ export default function KBPage() {
             <div className="flex items-start justify-between">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  {a.categoryName && <span className="text-[10px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{a.categoryName}</span>}
+                  {a.categoryName && <span className="text-[11px] font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{a.categoryName}</span>}
                 </div>
                 <h3 className="font-semibold group-hover:text-violet-600 transition-colors">{a.title}</h3>
                 {a.excerpt && <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{a.excerpt}</p>}
-                <div className="flex items-center gap-3 mt-2 text-[10px] text-muted-foreground">
+                <div className="flex items-center gap-3 mt-2 text-[11px] text-muted-foreground">
                   <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{formatDate(a.createdAt)}</span>
                   <span className="flex items-center gap-1"><Eye className="w-3 h-3" />{a.views || 0}</span>
                   {(a.helpful ?? 0) > 0 && <span className="flex items-center gap-1"><ThumbsUp className="w-3 h-3" />{a.helpful}%</span>}

@@ -4,18 +4,21 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { randomUUID } from '@/lib/uuid';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useApiQuery } from '@/lib/query/client';
+import { useApiQuery, ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Plus, Search, FileText, X, Send, Loader2 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import { quotePayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { RecordPicker } from '@/components/tenant/record-picker';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Quote {
@@ -56,9 +59,14 @@ function QuotesPageInner() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const initialContactId = searchParams.get('contactId') || '';
+  const initialDealId = searchParams.get('deal_id') || '';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [showModal, setShowModal] = useState(searchParams.get('new') === '1');
+  // Opened by "New offer" (?new=1) or "Create Quote" from a deal
+  // (action=create&deal_id=…).
+  const [showModal, setShowModal] = useState(
+    searchParams.get('new') === '1' || (searchParams.get('action') === 'create' && !!initialDealId),
+  );
   const [contactFilter, setContactFilter] = useState(initialContactId);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');
@@ -79,8 +87,8 @@ function QuotesPageInner() {
   };
   const pageSize = 25;
   const [form, setForm] = useState({
-    title: '', contactId: initialContactId, dealId: '', expiresAt: '',
-    notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
+    title: '', contactId: initialContactId, dealId: initialDealId, expiresAt: '',
+    notes: '', terms: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
     discount: '0', tax: '0',
   });
 
@@ -97,7 +105,13 @@ function QuotesPageInner() {
   // apart, and the list branch treated both as an outage.
   const failed = Boolean(quotesError) && !quotesData;
   const stale = Boolean(quotesError) && Boolean(quotesData);
-  const reason = quotesError?.message || 'no response from the server';
+  // Name the server's reason ("Module not active: sales-quotes") instead of
+  // only "Request failed (403)".
+  const reason = (quotesError instanceof ApiQueryError ? quotesError.serverMessage : null)
+    || quotesError?.message || 'no response from the server';
+  const moduleBlocked = quotesError instanceof ApiQueryError
+    && quotesError.status === 403
+    && /module/i.test(quotesError.serverMessage ?? '');
 
   const { data: contactsData, error: contactsError, refetch: refetchContacts } = useApiQuery<{ data?: Array<{ id: string; first_name?: string | null; last_name?: string | null; email?: string | null }> }>(
     QUOTE_CONTACTS_QUERY,
@@ -122,7 +136,7 @@ function QuotesPageInner() {
     onSuccess: () => {
       toast.success('Quote created');
       setShowModal(false);
-      setForm({ title: '', contactId: '', dealId: '', expiresAt: '', notes: '', terms: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discount: '0', tax: '0' });
+      setForm({ title: '', contactId: '', dealId: '', expiresAt: '', notes: '', terms: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }], discount: '0', tax: '0' });
       queryClient.invalidateQueries({ queryKey: QUOTES_QUERY });
     },
     onError: (e: Error) => toast.error(e.message || 'Failed to create quote'),
@@ -133,7 +147,7 @@ function QuotesPageInner() {
     createQuote.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
@@ -173,7 +187,7 @@ function QuotesPageInner() {
   };
 
   const SortHeader = ({ field, children }: { field: string; children: React.ReactNode }) => (
-    <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
+    <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
       <span className="inline-flex items-center gap-1">{children}{sortBy === field ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}</span>
     </th>
   );
@@ -264,7 +278,15 @@ function QuotesPageInner() {
       {loading ? (
         <div className="flex items-center justify-center py-12 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin mr-2" />Loading quotes...</div>
       ) : failed ? (
-        <InlineErrorState message={`Failed to load quotes: ${reason}`} onRetry={refetchQuotes} />
+        <div className="space-y-2">
+          <InlineErrorState message={`Failed to load quotes: ${reason}`} onRetry={refetchQuotes} />
+          {moduleBlocked && (
+            <p className="text-sm text-muted-foreground">
+              The Quotes module is not enabled for this workspace.{' '}
+              <Link href="/tenant/modules" className="text-violet-600 hover:underline">Open Modules</Link>
+            </p>
+          )}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <FileText className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
@@ -283,12 +305,12 @@ function QuotesPageInner() {
               <thead className="border-b border-border bg-muted/30">
                 <tr>
                   <SortHeader field="quoteNumber">Quote #</SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
                   <SortHeader field="title"><span className="hidden sm:inline">Title</span></SortHeader>
                   <SortHeader field="totalAmount">Amount</SortHeader>
                   <SortHeader field="expiresAt"><span className="hidden md:inline">Expires</span></SortHeader>
                   <SortHeader field="status"><span className="hidden sm:inline">Status</span></SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -300,7 +322,7 @@ function QuotesPageInner() {
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(quote.totalAmount || '0').toFixed(2)}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{quote.expiresAt ? formatDate(quote.expiresAt) : '-'}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[quote.status] || 'bg-muted text-muted-foreground'}`}>{quote.status}</span>
+                      <span className={`px-2 py-1 text-[11px] rounded-full font-medium ${statusColors[quote.status] || 'bg-muted text-muted-foreground'}`}>{quote.status}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
@@ -369,6 +391,15 @@ function QuotesPageInner() {
                   </>
                 )}
               </div>
+              <div>
+                <span className="block text-sm font-medium mb-1">Deal</span>
+                <RecordPicker
+                  kind="deal"
+                  value={form.dealId}
+                  onChange={(id) => setForm({ ...form, dealId: id })}
+                  placeholder="Link a deal (optional)…"
+                />
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="qtl-title" className="block text-sm font-medium mb-1">Title *</label>
@@ -421,7 +452,7 @@ function QuotesPageInner() {
 
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="flex-1 px-4 py-2 border border-border rounded-lg text-sm font-medium hover:bg-accent">Cancel</button>
-                <button type="submit" className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700">Create Quote</button>
+                <button type="submit" disabled={createQuote.isPending} className="flex-1 px-4 py-2 bg-violet-600 text-white rounded-lg text-sm font-semibold hover:bg-violet-700 disabled:opacity-60 disabled:cursor-not-allowed">{createQuote.isPending ? 'Creating…' : 'Create Quote'}</button>
               </div>
             </form>
         </DialogContent>

@@ -215,6 +215,9 @@
         "app/api/tenant/billing/subscription/resume/route.ts",
         "app/api/tenant/billing/subscription/route.ts",
         "app/api/tenant/billing/subscription/upgrade/route.ts",
+        "app/api/tenant/booking-links/[id]/route.ts",
+        "app/api/tenant/booking-links/route.ts",
+        "app/api/tenant/bookings/route.ts",
         "app/api/tenant/branding/route.ts",
         "app/api/tenant/calendar-sync/route.ts",
         "app/api/tenant/calls/[id]/route.ts",
@@ -448,6 +451,7 @@
         "app/api/tenant/workflows/[id]/route.ts",
         "app/api/tenant/workflows/[id]/run/route.ts",
         "app/api/tenant/workflows/[id]/test/route.ts",
+        "app/api/tenant/workflows/executions/[id]/route.ts",
         "app/api/tenant/workflows/route.ts",
         "app/api/tenant/workspace/route.ts"
       ]
@@ -561,6 +565,7 @@
         "lib/ai/credits.ts",
         "lib/ai/draft.ts",
         "lib/ai/gateway.ts",
+        "lib/ai/lead-score-write.ts",
         "lib/ai/lead-scoring.ts",
         "lib/ai/limits.ts",
         "lib/ai/plan-gate.ts",

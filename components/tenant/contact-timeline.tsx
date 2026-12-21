@@ -61,8 +61,11 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
         // yet." as a genuinely quiet contact. Read each outcome separately.
         const [actRes, taskRes, dealRes, convRes] = await Promise.all([
           fetchJsonSafe<TimelinePayload>(`/api/tenant/activities?contact_id=${contactId}`, { signal }),
-          fetchJsonSafe<TimelinePayload>(`/api/tenant/tasks?contact_id=${contactId}`, { signal }),
-          fetchJsonSafe<TimelinePayload>(`/api/tenant/deals?contact_id=${contactId}`, { signal }),
+          // The tasks/deals routes ignore contact_id, so their rows are
+          // narrowed on the contact below. Without that filter every contact's
+          // timeline listed other customers' records.
+          fetchJsonSafe<TimelinePayload>(`/api/tenant/tasks?contact_id=${contactId}&limit=200`, { signal }),
+          fetchJsonSafe<TimelinePayload>(`/api/tenant/deals?contact_id=${contactId}&limit=200`, { signal }),
           fetchJsonSafe<{ data?: ConversationEntry[] }>(`/api/tenant/contacts/${contactId}/conversation?limit=20`, { signal }),
         ]);
         if (signal.aborted) return;
@@ -81,19 +84,23 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
           created_at: (a.created_at ?? a.createdAt) as string,
         }));
 
-        const taskEntries: TimelineEntry[] = rows(taskRes, 'tasks').map((t) => ({
-          id: t.id as string, type: 'task' as const,
-          title: (t.title ?? 'Task') as string,
-          description: `Status: ${t.status ?? 'pending'}`,
-          created_at: (t.created_at ?? t.createdAt) as string,
-        }));
+        const taskEntries: TimelineEntry[] = rows(taskRes, 'tasks')
+          .filter((t) => (t.contactId ?? t.contact_id) === contactId)
+          .map((t) => ({
+            id: t.id as string, type: 'task' as const,
+            title: (t.title ?? 'Task') as string,
+            description: `Status: ${t.status ?? 'pending'}`,
+            created_at: (t.created_at ?? t.createdAt) as string,
+          }));
 
-        const dealEntries: TimelineEntry[] = rows(dealRes, 'deals').map((d) => ({
-          id: d.id as string, type: 'deal' as const,
-          title: (d.title ?? 'Deal') as string,
-          description: d.amount ? `$${Number(d.amount).toLocaleString()}` : undefined,
-          created_at: (d.created_at ?? d.createdAt) as string,
-        }));
+        const dealEntries: TimelineEntry[] = rows(dealRes, 'deals')
+          .filter((d) => (d.contactId ?? d.contact_id) === contactId)
+          .map((d) => ({
+            id: d.id as string, type: 'deal' as const,
+            title: (d.title ?? 'Deal') as string,
+            description: d.amount ? `$${Number(d.amount).toLocaleString()}` : undefined,
+            created_at: (d.created_at ?? d.createdAt) as string,
+          }));
 
         const merged = [...activities, ...taskEntries, ...dealEntries]
           .filter(e => e.created_at)
@@ -144,7 +151,7 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
       )}
       {conversation.length > 0 && (
         <div className="space-y-1 pb-2 mb-2 border-b border-border">
-          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide px-2.5 pt-1">Conversations</p>
+          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide px-2.5 pt-1">Conversations</p>
           {conversation.map(message => {
             const style = CHANNEL_STYLE[message.channel] ?? CHANNEL_STYLE.email;
             const Icon = style.icon;
@@ -156,14 +163,14 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-sm font-medium truncate">{message.subject || message.body || 'Message'}</p>
-                    <span className="text-[10px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{message.direction}</span>
+                    <span className="text-[11px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{message.direction}</span>
                     {message.intent && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">{message.intent}</span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">{message.intent}</span>
                     )}
                   </div>
                   {message.subject && message.body && <p className="text-xs text-muted-foreground truncate mt-0.5">{message.body}</p>}
                   {message.aiSummary && <p className="text-xs text-muted-foreground mt-0.5">{message.aiSummary}</p>}
-                  <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                  <p className="text-[11px] text-muted-foreground/60 mt-0.5">
                     {new Date(message.occurredAt).toLocaleString()} · {message.channel}
                     {message.status ? ` · ${message.status}` : ''}
                   </p>
@@ -184,10 +191,10 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <p className="text-sm font-medium truncate">{entry.title}</p>
-                <span className="text-[10px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{entry.type}</span>
+                <span className="text-[11px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{entry.type}</span>
               </div>
               {entry.description && <p className="text-xs text-muted-foreground truncate mt-0.5">{entry.description}</p>}
-              <p className="text-[10px] text-muted-foreground/60 mt-0.5">{new Date(entry.created_at).toLocaleString()}</p>
+              <p className="text-[11px] text-muted-foreground/60 mt-0.5">{new Date(entry.created_at).toLocaleString()}</p>
             </div>
           </div>
         );

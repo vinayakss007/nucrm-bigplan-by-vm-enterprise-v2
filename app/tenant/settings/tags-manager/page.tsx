@@ -249,7 +249,7 @@ export default function TagsManagerPage() {
         <div className="overflow-x-auto">
           <table className="w-full hidden sm:table min-w-[640px]">
             <thead>
-              <tr className="border-b border-border bg-muted/20 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border bg-muted/20 text-[11px] uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-2.5 w-8">
                   {filtered.length > 0 && (
                     <input

@@ -18,6 +18,7 @@
 import { db } from '@/drizzle/db';
 import { activities } from '@/drizzle/schema/activity';
 import { writeContactScore } from './score-write';
+import { writeLeadScore } from './lead-score-write';
 import { effectiveAiPayload, type AiActionPendingData } from './write-guard';
 
 export interface AiActionRequestLike {
@@ -64,8 +65,25 @@ async function executeContactScore({ request, pending }: ExecutorArgs): Promise<
   });
 }
 
+/** `lead_score` writes the lead's score through the shared writer. */
+async function executeLeadScore({ request, pending }: ExecutorArgs): Promise<AiActionExecutionResult> {
+  const payload = effectiveAiPayload(pending);
+  const score = boundedNumber(payload['score'], 0, 100);
+  if (score === null) return { applied: false, reason: 'invalid_payload' };
+
+  const aiAnalysis = payload['ai_analysis'] ?? null;
+  return writeLeadScore({
+    tenantId: request.tenantId,
+    leadId: request.entityId,
+    score,
+    aiAnalysis,
+    baseUpdatedAt: pending.baseUpdatedAt ?? null,
+  });
+}
+
 const EXECUTORS: Record<string, AiActionExecutor> = {
   contact_score: executeContactScore,
+  lead_score: executeLeadScore,
 };
 
 export function hasAiActionExecutor(action: string): boolean {

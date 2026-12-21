@@ -13,6 +13,138 @@
 
 ---
 
+## v1.0.0 blockers — measured status (2026-12-21)
+
+The 1.0.0 go-live plan (#2543) names five blockers. None of them can be closed by a
+PR: they are GitHub admin settings, host access, or account rotations. This table is
+the current measurement; the commands for each are below.
+
+| Blocker                         | Measured status                                                                                                                                                                   | What remains                                                                                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **#2299** deploy hop            | **OPEN.** Latest Deploy run `50054780135` (2026-12-17) failed at pre-flight with `DEPLOY_HOST is unset or empty`. Earlier runs died on `TCP :22 … NO reply` (stale host address). | Re-point the three `DEPLOY_*` secrets at the current host, confirm the host topology, re-run Deploy.      |
+| **#2302** abandoned credentials | **OPEN.** Tracked tree re-scanned clean on 2026-12-14 and 2026-12-18 (no live-looking credential). No rotation of the exposed admin login / DB superuser / setup key is recorded. | Rotate them and prove the old values fail. #4384 tracks the rotation/scrub.                               |
+| **#2305** branch protection     | **OPEN.** Protection API measured 404 on 2026-10-03; an agent token gets 403, so re-check as a repo admin.                                                                        | Apply the `main-green-only` ruleset (or classic protection).                                              |
+| **#1477** billing E2E           | **OPEN.** The harness exists (`docs/billing-lifecycle-test.md`); no run against a live instance is recorded.                                                                      | Needs a running instance (#2299) plus Stripe TEST keys; run `npm run test:billing` and record the output. |
+
+Adjacent items, not among the five: the **live** migration-backlog apply is still
+pending a maintenance window (§7a; the repo-side runner is merged in #3783), and
+**#2542** (alert delivery / release identity) still needs the Sentry token and a
+live host.
+
+### #2299 — make the deploy hop work
+
+The Deploy workflow targets a **pm2 + git checkout** host: it expects a working copy
+at `$HOME/nucrm-bigplan-by-vm-enterprise-v2` and restarts the pm2 apps. `AGENTS.md`
+describes the current host as running the app in **Docker Compose** instead. Confirm
+the shape before setting the secrets, or SSH will succeed and the workflow will abort
+with its explicit "deployment-model mismatch" message.
+
+```bash
+# 1. On the deploy target: decide the topology and get its CURRENT address.
+#    The address is EPHEMERAL (changes on reboot); if SSH to it does not answer,
+#    it may be a NAT-gateway address rather than the instance's public IP (#3270).
+curl -s ifconfig.me
+docker ps --format '{{.Names}}'      # Docker shape: app runs as containers
+pm2 list                           # pm2 shape: web/worker/cron/realtime
+
+# 2. As a repo admin, point the secrets at that host. Values are write-only;
+#    `gh secret list` only ever shows the names. If they are scoped to the
+#    `production` environment (the deploy job names it), add --env production.
+gh secret set DEPLOY_HOST --body "<VM_PUBLIC_IP>"
+gh secret set DEPLOY_USER --body "<ssh user>"
+gh secret set DEPLOY_SSH_KEY < ~/.ssh/<deploy key>
+gh secret list
+
+# 3. Prove SSH and the target layout before dispatching (no 30s masked timeout):
+ssh -i ~/.ssh/<deploy key> <ssh user>@<VM_PUBLIC_IP> \
+  'echo ok; test -d $HOME/nucrm-bigplan-by-vm-enterprise-v2/.git && echo repo-ok; command -v pm2'
+
+# 4. Re-run Deploy for main and watch it.
+gh workflow run deploy.yml --ref main
+gh run watch
+```
+
+If step 1 shows Docker and no pm2, decide first: point `DEPLOY_HOST` at the pm2 VM,
+or move the deploy job to `docker compose up -d --build`. The workflow refuses to
+pretend otherwise.
+
+Acceptance (#2299): a merge to main turns Deploy green and the host's
+`/api/health` reports the new build.
+
+### #2302 (rotation half) — retire the burned credentials
+
+The file half is done: no tracked file carries the old host or login (guarded by
+`tests/unit/deploy-host-literals-2302.test.ts`). Redaction cannot un-leak a value that
+is in public git history, so the old ones stay compromised until rotated. Do these in
+one window:
+
+1. **Application admin login** (the shared account): change its password on every
+   environment it ever worked in, and enable MFA. Proof is a **failed** login with
+   the old password, not a grep.
+2. **Database / migration superuser**: rotate at the provider console, then update
+   the owner-side secrets that use it (deploy host, `BACKUP_DATABASE_URL`-style
+   environments).
+3. **Access token in the deploy host's git remote**: on that host run `git remote -v`
+   (never paste the URL anywhere public). If it embeds a token, replace it and revoke
+   the token in GitHub → Settings → Developer settings:
+
+   ```bash
+   # on the deploy host, inside the checkout:
+   git remote set-url origin https://github.com/vinayakss007/nucrm-bigplan-by-vm-enterprise-v2.git
+   ```
+
+4. **Make reuse visible**: enable `log_connections` on Postgres and keep it 7 days.
+5. **History / visibility decision** (record it in #1479): leave the history and
+   accept the values as burnt (rotation makes it harmless), or rewrite and force-push.
+   #4384 tracks the rotation/scrub.
+
+### #2305 / `main-green-only` ruleset
+
+Current policy (`AGENTS.md`) expects a `main-green-only` ruleset: PR required,
+**0 approvals**, all 22 `ci.yml` jobs plus `Codacy Security Scan` required. The older
+`docs/runbooks/branch-protection.md` describes a 1-approval classic rule; pick one
+model deliberately. Bots cannot do this (403), so it must be applied as an admin.
+
+```bash
+# Verify as admin first: 404 = unprotected, 403 = your token is not admin.
+gh api repos/vinayakss007/nucrm-bigplan-by-vm-enterprise-v2/rulesets \
+  --jq '.[] | "\(.id) \(.name) \(.enforcement)"'
+gh api repos/vinayakss007/nucrm-bigplan-by-vm-enterprise-v2/branches/main/protection \
+  --jq '{admins: .enforce_admins.enabled, checks: .required_status_checks.contexts}'
+```
+
+Apply it with the command in `docs/runbooks/branch-protection.md` (Option A) or the
+GitHub UI (Option B).
+
+Acceptance: the API returns 200, a direct push to `main` is rejected, and a PR with a
+red required check cannot merge.
+
+### #1477 — verify billing end-to-end (Stripe TEST mode)
+
+The harness is `npm run test:billing`; field notes live in
+`docs/billing-lifecycle-test.md`. It needs a **running instance** (so it sits behind
+#2299) with a seeded admin and tenant, plus Stripe TEST keys. It refuses `sk_live_`.
+
+```bash
+export STRIPE_TEST_SECRET_KEY="sk_test_..."     # must start with sk_test_
+export STRIPE_WEBHOOK_SECRET="whsec_..."
+export APP_URL="https://<running instance>"
+export TEST_ADMIN_EMAIL="<seeded admin email>"
+export TEST_ADMIN_PASSWORD="<its password>"     # the SEED_PASSWORD it was seeded with
+export SUPERADMIN_EMAIL="<superadmin>"          # recommended: uncached tenant reads
+export SUPERADMIN_PASSWORD="<...>"
+export TEST_TENANT_ID="<real tenants.id>"       # pin it: never the subscriptions row id
+export STRIPE_PRICE_STARTER_MONTHLY="price_..." # optional plan-mapping assertions
+npm run test:billing
+```
+
+Record the final `Passed / Failed / Total` line and the date in #1477. Step 6b
+(dunning retry cap) SKIPs unless the tenant has a `subscriptions` row; seed one first
+if you want it exercised. Acceptance: exit code 0 with every step PASS, or a
+documented list of failing steps with fixes linked.
+
+---
+
 ## Blockers this runbook clears
 
 | Item  | Blocker                                      | Script / action                            |
@@ -23,7 +155,7 @@
 | #1474 | DB TLS not enforced in prod template         | verify `.env` (template already fixed)     |
 | #1038 | No database backups                          | `deploy/scripts/backup.sh` + cron          |
 | #1476 | No **restore drill** (backups unverified)    | restore into a scratch DB (below)          |
-| #1475 | Branch protection on `main` (**repo owner**) | `docs/runbooks/branch-protection.md`       |
+| #2305 | Branch protection on `main` (**repo owner**) | see "v1.0.0 blockers" above                |
 
 Do them **in order** — later steps assume the stack from earlier steps is up.
 
@@ -267,7 +399,7 @@ from `docs/infra/PREPROD-ISSUE-REGISTER.md` before calling the host fixed.
 
 ---
 
-## 8. #1475 — Branch protection on `main` (REPO OWNER, one-time)
+## 8. #2305 (was #1475) — Branch protection on `main` (REPO OWNER, one-time)
 
 Not on the VM — done in GitHub settings by the repo owner. Follow
 `docs/runbooks/branch-protection.md` (require PR review + status checks, block

@@ -6,6 +6,7 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   ArrowLeft, Mail, Phone, Globe, Contact, Building2, Edit, Save, Target,
   MessageSquare, PhoneCall, AtSign, Calendar, Briefcase, X, Trash2,
@@ -28,7 +29,7 @@ import type {
   ContactLeadRow, ContactTask, FollowUpRow, HistoryEntry, TicketRow,
 } from './contact-detail-types';
 import { QuickAddDeal } from './quick-add-deal';
-
+import { orderRecordTabs } from './records/record-tab-order';
 // ── Types ─────────────────────────────────────────────────────
 interface ContactFormState {
   [key: string]: unknown;
@@ -178,8 +179,8 @@ function QuickAddMeeting({ contactId, onAdded }: {
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
           <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Meeting title..." className={inp} autoFocus />
           <div className="grid grid-cols-2 gap-2">
-            <div><label htmlFor="cdc-start" className="block text-[10px] text-muted-foreground mb-0.5">Start</label><input id="cdc-start" type="datetime-local" value={form.start_time} onChange={e=>setForm(f=>({...f,start_time:e.target.value}))} required className={inp} /></div>
-            <div><label htmlFor="cdc-end" className="block text-[10px] text-muted-foreground mb-0.5">End</label><input id="cdc-end" type="datetime-local" value={form.end_time} onChange={e=>setForm(f=>({...f,end_time:e.target.value}))} className={inp} /></div>
+            <div><label htmlFor="cdc-start" className="block text-[11px] text-muted-foreground mb-0.5">Start</label><input id="cdc-start" type="datetime-local" value={form.start_time} onChange={e=>setForm(f=>({...f,start_time:e.target.value}))} required className={inp} /></div>
+            <div><label htmlFor="cdc-end" className="block text-[11px] text-muted-foreground mb-0.5">End</label><input id="cdc-end" type="datetime-local" value={form.end_time} onChange={e=>setForm(f=>({...f,end_time:e.target.value}))} className={inp} /></div>
           </div>
           <input value={form.location} onChange={e=>setForm(f=>({...f,location:e.target.value}))} placeholder="Location (optional)" className={inp} />
           <input value={form.meeting_url} onChange={e=>setForm(f=>({...f,meeting_url:e.target.value}))} placeholder="Meeting URL (Zoom/Meet)" className={inp} />
@@ -228,6 +229,7 @@ export default function ContactDetailClient({
   const [noteType, setNoteType]     = useState('note');
   const [addingNote, setAddingNote] = useState(false);
   const [showStatusMenu, setShowStatusMenu] = useState(false);
+  const statusMenuRef = useRef<HTMLDivElement>(null);
   const [statusReason, setStatusReason]     = useState('');
   const [pendingStatus, setPendingStatus]   = useState<string|null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -253,6 +255,23 @@ export default function ContactDetailClient({
       return () => abort.abort();
     }
   }, [activeTab, contact.id, history.length]);
+
+  // Status menu: close on outside click or Escape, like the header dropdowns.
+  useEffect(() => {
+    if (!showStatusMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (!statusMenuRef.current?.contains(e.target as Node)) setShowStatusMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowStatusMenu(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [showStatusMenu]);
 
   // Fetch the contact's leads (one contact, many leads) on first open
   useEffect(() => {
@@ -368,7 +387,11 @@ export default function ContactDetailClient({
           <h1 className="text-xl font-bold truncate">{contact.first_name} {contact.last_name}</h1>
           <div className="flex items-center gap-2 flex-wrap mt-0.5">
             {contact.company_name && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="w-3 h-3" />{contact.company_name}</span>
+              contact.company_id ? (
+                <Link href={`/tenant/companies/${contact.company_id}`} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-violet-600 transition-colors"><Building2 className="w-3 h-3" />{contact.company_name}</Link>
+              ) : (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="w-3 h-3" />{contact.company_name}</span>
+              )
             )}
             {contact.email && (
               <a href={`mailto:${contact.email}`} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-violet-600 transition-colors"><Mail className="w-3 h-3" />{contact.email}</a>
@@ -389,8 +412,10 @@ export default function ContactDetailClient({
           </div>
         </div>
         {/* Status pill */}
-        <div className="relative shrink-0">
+        <div className="relative shrink-0" ref={statusMenuRef}>
           <button onClick={() => setShowStatusMenu(s => !s)}
+            aria-expanded={showStatusMenu}
+            aria-haspopup="menu"
             className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border-2 border-transparent transition-all', curStatus.color)}>
             {curStatus.label}<ChevronDown className="w-3 h-3" />
           </button>
@@ -402,7 +427,7 @@ export default function ContactDetailClient({
                     disabled={contact.lead_status === s.id}
                     className={cn('w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-left transition-colors hover:bg-accent disabled:opacity-40 disabled:cursor-default')}>
                     <span className={cn('px-2 py-0.5 rounded-full', s.color)}>{s.label}</span>
-                    {contact.lead_status === s.id && <span className="ml-auto text-[10px] text-muted-foreground">current</span>}
+                    {contact.lead_status === s.id && <span className="ml-auto text-[11px] text-muted-foreground">current</span>}
                   </button>
                 ))}
               </div>
@@ -460,30 +485,30 @@ export default function ContactDetailClient({
                 ['lead_source','Lead Source'],
               ].map(([f, lbl]) => (
                 <div key={f}>
-                  <label htmlFor={`cdc-edit-${f}`} className="block text-[10px] font-medium text-muted-foreground mb-0.5">{lbl}</label>
+                  <label htmlFor={`cdc-edit-${f}`} className="block text-[11px] font-medium text-muted-foreground mb-0.5">{lbl}</label>
                    <input id={`cdc-edit-${f}`} value={String(editForm[f as string] ?? '')} onChange={e => {  setEditForm((prev) => ({ ...prev, [f as string]: e.target.value }))}} className={inp} />
                 </div>
               ))}
               <div>
-                <label htmlFor="cdc-tags-comma-separated" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Tags (comma separated)</label>
+                <label htmlFor="cdc-tags-comma-separated" className="block text-[11px] font-medium text-muted-foreground mb-0.5">Tags (comma separated)</label>
                 <input id="cdc-tags-comma-separated" value={editForm.tags || ''} onChange={e => {  setEditForm((prev) => ({ ...prev, tags: e.target.value }))}} className={inp} />
               </div>
               <div>
-                <label htmlFor="cdc-company" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Company</label>
+                <label htmlFor="cdc-company" className="block text-[11px] font-medium text-muted-foreground mb-0.5">Company</label>
                 <select id="cdc-company" value={editForm.company_id||''} onChange={e => {  setEditForm((p) => ({...p, company_id: e.target.value||null}))}} className={inp}>
                   <option value="">No company</option>
                   {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div>
-                <label htmlFor="cdc-assigned-to" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Assigned To</label>
+                <label htmlFor="cdc-assigned-to" className="block text-[11px] font-medium text-muted-foreground mb-0.5">Assigned To</label>
                 <select id="cdc-assigned-to" value={editForm.assigned_to||''} onChange={e => {  setEditForm((p) => ({...p, assigned_to: e.target.value||null}))}} className={inp}>
                   <option value="">Unassigned</option>
             {teamMembers.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
                 </select>
               </div>
               <div>
-                <label htmlFor="cdc-notes" className="block text-[10px] font-medium text-muted-foreground mb-0.5">Notes</label>
+                <label htmlFor="cdc-notes" className="block text-[11px] font-medium text-muted-foreground mb-0.5">Notes</label>
                 <textarea id="cdc-notes" value={editForm.notes||''} onChange={e => {  setEditForm((p) => ({...p, notes: e.target.value}))}} rows={3} className={inp+' resize-none'} />
               </div>
               <div className="flex gap-2 pt-1">
@@ -511,7 +536,7 @@ export default function ContactDetailClient({
                   return (
                     <div className={cn('mt-2 p-2 rounded-lg', cfg.bg)}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className={cn('text-[10px] font-bold uppercase', cfg.color)}>{cfg.label}</span>
+                        <span className={cn('text-[11px] font-bold uppercase', cfg.color)}>{cfg.label}</span>
                         <span className={cn('text-xs font-bold', cfg.color)}>{score}/100</span>
                       </div>
                       <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
@@ -525,7 +550,7 @@ export default function ContactDetailClient({
               {(contact.tags ?? []).length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-2 border-t border-border">
                   {(contact.tags ?? []).map((t) => (
-                    <span key={t} className="text-[10px] bg-violet-100 dark:bg-violet-900/20 text-violet-700 dark:text-violet-400 px-2 py-0.5 rounded-full">{t}</span>
+                    <span key={t} className="text-[11px] bg-violet-100 dark:bg-violet-900/20 text-violet-700 dark:text-violet-400 px-2 py-0.5 rounded-full">{t}</span>
                   ))}
                 </div>
               )}
@@ -548,18 +573,18 @@ export default function ContactDetailClient({
         <div className="xl:col-span-3 space-y-4">
           {/* Tab bar */}
           <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 w-full max-w-full overflow-x-auto scrollbar-thin">
-            {[
-              { id:'activity', label:`Activity (${activities.length})` },
-              { id:'leads',    label:`Leads${contactLeads.length ? ` (${contactLeads.length})` : ''}` },
+            {orderRecordTabs([
+              { id:'activity', label:`Conversation (${activities.length})` },
               { id:'tasks',    label:`Tasks (${tasks.filter(t=>!t.completed).length} open)` },
               { id:'followups',label:followUpsLoadFailed?'Follow-ups':`Follow-ups (${followUps.filter(f=>f.status!=='completed'&&f.status!=='done').length} open)`, icon: ListChecks },
+              { id:'leads',    label:`Leads${contactLeads.length ? ` (${contactLeads.length})` : ''}` },
               { id:'deals',    label:`Deals (${deals.length})` },
               { id:'tickets',  label:ticketsLoadFailed?'Tickets':`Tickets (${tickets.filter(t=>t.status!=='closed'&&t.status!=='resolved').length} open)`, icon: Ticket },
               { id:'calls',    label:`Calls (${callLogs.length})`, icon: PhoneCall },
               { id:'billing',  label:billingLoadFailed?'Billing':`Billing (${invoices.length + orders.length + contracts.length + subscriptions.length + quotes.length})`, icon: DollarSign },
               { id:'history', label:'History', icon: History },
-            ].map(tab => (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+            ]).map(tab => (
+              <button key={tab.id} data-tab={tab.id} onClick={() => setActiveTab(tab.id)}
                 className={cn('px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap',
                   activeTab === tab.id ? 'bg-card shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground')}>
                 {tab.icon && <tab.icon className="w-3.5 h-3.5" />}
@@ -640,11 +665,11 @@ export default function ContactDetailClient({
                                 <span>{formatRelativeTime(a.created_at)}</span>
                               </span>
                               {isStatusChange && (
-                                <span className="text-[10px] bg-blue-100 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded-full font-semibold">
+                                <span className="text-[11px] bg-blue-100 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded-full font-semibold">
                                   Status Change
                                 </span>
                               )}
-                              <span className={cn('text-[10px] px-1.5 py-0.5 rounded-full font-semibold capitalize', colorCls)}>
+                              <span className={cn('text-[11px] px-1.5 py-0.5 rounded-full font-semibold capitalize', colorCls)}>
                                 {a.type?.replace('_',' ')}
                               </span>
                             </div>
@@ -706,9 +731,11 @@ export default function ContactDetailClient({
                           </div>
                         </button>
                         <div className="flex-1 min-w-0">
-                          <p className={cn('text-sm font-medium', t.completed && 'line-through text-muted-foreground')}>{t.title}</p>
+                          <p className={cn('text-sm font-medium', t.completed && 'line-through text-muted-foreground')}>
+                            <Link href={`/tenant/tasks/${t.id}`} className="hover:underline">{t.title}</Link>
+                          </p>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                            <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
+                            <span className={cn('text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
                               t.priority==='high' ? 'text-red-600 bg-red-100 dark:bg-red-900/20' :
                               t.priority==='medium' ? 'text-amber-600 bg-amber-100 dark:bg-amber-900/20' :
                               'text-slate-500 bg-slate-100 dark:bg-slate-800')}>
@@ -742,11 +769,11 @@ export default function ContactDetailClient({
               ) : (
                 <div className="divide-y divide-border">
                   {deals.map((d) => (
-                    <div key={d.id} className="flex items-center gap-4 px-5 py-4 hover:bg-accent/20 transition-colors">
+                    <Link key={d.id} href={`/tenant/deals/${d.id}`} className="flex items-center gap-4 px-5 py-4 hover:bg-accent/20 transition-colors">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold">{d.title}</p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize', STAGE_COLORS[d.stage ?? 'lead'] ?? STAGE_COLORS["lead"])}>{d.stage ?? ''}</span>
+                          <span className={cn('text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize', STAGE_COLORS[d.stage ?? 'lead'] ?? STAGE_COLORS["lead"])}>{d.stage ?? ''}</span>
                           {d.close_date && <span className="text-xs text-muted-foreground flex items-center gap-1"><Calendar className="w-3 h-3" />Close: {formatDate(d.close_date)}</span>}
                         </div>
                       </div>
@@ -754,7 +781,7 @@ export default function ContactDetailClient({
                         <p className="text-base font-bold text-violet-600">{formatCurrency(Number(d.value))}</p>
                         <p className="text-xs text-muted-foreground">{formatRelativeTime(d.created_at)}</p>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                   <div className="px-5 py-3 bg-muted/20 flex items-center justify-between">
                     <span className="text-xs font-semibold text-muted-foreground">Total pipeline</span>
@@ -790,7 +817,7 @@ export default function ContactDetailClient({
                           <p className={cn('text-sm font-semibold', done && 'line-through text-muted-foreground')}>{f.title}</p>
                           {f.description && <p className="text-xs text-muted-foreground truncate">{f.description}</p>}
                           <div className="flex items-center gap-2 mt-0.5">
-                            <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
+                            <span className={cn('text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize',
                               done ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
                                    : overdue ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
                                              : 'bg-muted text-muted-foreground')}>
@@ -841,10 +868,10 @@ export default function ContactDetailClient({
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold truncate">{t.subject}</p>
                           <div className="flex items-center gap-2 mt-0.5">
-                            <span className={cn('text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full', statusColor[t.status] ?? statusColor['open'])}>
+                            <span className={cn('text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full', statusColor[t.status] ?? statusColor['open'])}>
                               {String(t.status).replace('_',' ')}
                             </span>
-                            {t.priority && <span className={cn('text-[10px] font-semibold uppercase', t.priority==='urgent'?'text-red-600':t.priority==='high'?'text-orange-600':'text-muted-foreground')}>{t.priority}</span>}
+                            {t.priority && <span className={cn('text-[11px] font-semibold uppercase', t.priority==='urgent'?'text-red-600':t.priority==='high'?'text-orange-600':'text-muted-foreground')}>{t.priority}</span>}
                             {t.category && <span className="text-xs text-muted-foreground">· {t.category}</span>}
                           </div>
                         </div>
@@ -924,16 +951,16 @@ export default function ContactDetailClient({
                               <span className="text-xs font-mono text-muted-foreground">
                                 {l.lead_oid ?? l.id.slice(0, 8)}
                               </span>
-                              <span className={cn('inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold', status.color)}>
+                              <span className={cn('inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold', status.color)}>
                                 {status.label}
                               </span>
                               {l.product_id && (
-                                <span className="text-[10px] font-semibold uppercase tracking-wide text-violet-600 bg-violet-50 dark:bg-violet-900/20 px-2 py-0.5 rounded-full">
+                                <span className="text-[11px] font-semibold uppercase tracking-wide text-violet-600 bg-violet-50 dark:bg-violet-900/20 px-2 py-0.5 rounded-full">
                                   {l.product_id}
                                 </span>
                               )}
                               {l.lifecycle_stage && (
-                                <span className="text-[10px] capitalize text-muted-foreground">
+                                <span className="text-[11px] capitalize text-muted-foreground">
                                   · {l.lifecycle_stage.replace(/_/g, ' ')}
                                 </span>
                               )}
@@ -969,14 +996,14 @@ export default function ContactDetailClient({
                           <div className="text-right shrink-0">
                             {offerLabel && (
                               <div>
-                                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Open offers</p>
+                                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Open offers</p>
                                 <p className="text-sm font-bold text-violet-600">{offerLabel}</p>
-                                <p className="text-[10px] text-muted-foreground">{l.offer_count} item{l.offer_count === 1 ? '' : 's'}</p>
+                                <p className="text-[11px] text-muted-foreground">{l.offer_count} item{l.offer_count === 1 ? '' : 's'}</p>
                               </div>
                             )}
                             {!offerLabel && l.value && (
                               <div>
-                                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Estimated value</p>
+                                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Estimated value</p>
                                 <p className="text-sm font-bold text-violet-600">
                                   {l.budget_currency || 'USD'} {Number(l.value).toLocaleString()}
                                 </p>
@@ -1123,9 +1150,9 @@ export default function ContactDetailClient({
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{entry.type}</span>
+                                <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{entry.type}</span>
                                 {entry.number && <span className="text-xs font-mono text-muted-foreground">{entry.number}</span>}
-                                <span className="px-2 py-0.5 text-[10px] rounded-full font-semibold capitalize" style={{ backgroundColor: 'var(--muted)', color: 'var(--foreground)' }}>{entry.status}</span>
+                                <span className="px-2 py-0.5 text-[11px] rounded-full font-semibold capitalize" style={{ backgroundColor: 'var(--muted)', color: 'var(--foreground)' }}>{entry.status}</span>
                               </div>
                               <p className="text-sm font-medium mt-0.5">{entry.label}</p>
                               <div className="flex items-center gap-3 mt-1">

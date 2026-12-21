@@ -262,14 +262,14 @@ export default function AIActivityPage() {
                   </td>
                   <td className="px-3 py-2 font-medium">{row.action}</td>
                   <td className="px-3 py-2">
-                    <span className={cn('text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded',
+                    <span className={cn('text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded',
                       PROVIDER_COLORS[row.provider] ?? 'bg-muted text-muted-foreground')}>
                       {row.provider}
                     </span>
                   </td>
                   <td className="px-3 py-2 text-xs text-muted-foreground font-mono">{row.model ?? '—'}</td>
                   <td className="px-3 py-2">
-                    <span className={cn('text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded',
+                    <span className={cn('text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded',
                       STATUS_COLORS[row.status] ?? 'bg-muted text-muted-foreground')}>
                       {row.status}
                     </span>
@@ -338,9 +338,9 @@ export default function AIActivityPage() {
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
     <div className="rounded-xl border-2 border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
-      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
       <p className="text-3xl font-black mt-1 tabular-nums text-foreground">{value}</p>
-      {hint && <p className="text-[10px] font-medium text-muted-foreground/60 mt-1">{hint}</p>}
+      {hint && <p className="text-[11px] font-medium text-muted-foreground/60 mt-1">{hint}</p>}
     </div>
   );
 }

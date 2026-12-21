@@ -50,6 +50,8 @@ export interface ReplyAnalysis {
   suggestedAction: string;        // What the sales rep should do next
   extractedEntities: Record<string, string>;
   requiresFollowUp: boolean;
+  /** 'rules' when the AI provider failed and keywords classified the reply. */
+  analyzedBy: 'ai' | 'rules';
 }
 
 export interface AnalyzeReplyInput {
@@ -127,7 +129,7 @@ export async function analyzeReply(input: AnalyzeReplyInput): Promise<ReplyAnaly
   } catch (err) {
     logger.error('[lead-warming] AI reply analysis failed', { error: err instanceof Error ? err.message : String(err) });
     // Fallback: rule-based analysis
-    return fallbackAnalysis(input.replyContent);
+    return ruleBasedAnalysis(input.replyContent);
   }
 }
 
@@ -167,19 +169,25 @@ function parseAIResponse(raw: string, replyContent: string): ReplyAnalysis {
       suggestedAction: String(parsed.suggested_action || 'Review manually').slice(0, 300),
       extractedEntities: cleanEntities(parsed.extracted_entities),
       requiresFollowUp: Boolean(parsed.requires_follow_up),
+      analyzedBy: 'ai',
     };
   } catch {
     logger.error('[lead-warming] Failed to parse AI response', { raw: raw.slice(0, 200) });
     // #3726: `raw` is the PROVIDER's body. Keyword-scanning it means an error
     // page ("unable to answer", "out of office") decides the lead's intent.
     // Classify what the lead actually wrote, as the throw path above does.
-    return fallbackAnalysis(replyContent);
+    return ruleBasedAnalysis(replyContent);
   }
+}
+
+/** Keyword fallback, explicitly labelled so callers never store it as AI output. */
+function ruleBasedAnalysis(content: string): ReplyAnalysis {
+  return { ...fallbackAnalysis(content), analyzedBy: 'rules' };
 }
 
 // ── Fallback Rule-Based Analysis ──────────────────────────────────────────
 
-function fallbackAnalysis(content: string): ReplyAnalysis {
+function fallbackAnalysis(content: string): Omit<ReplyAnalysis, 'analyzedBy'> {
   const lower = content.toLowerCase();
 
   // Out of office patterns
@@ -352,7 +360,7 @@ export async function processIncomingReply(input: ProcessReplyInput): Promise<Re
           channel: input.channel,
           replyContent: input.replyContent,
           receivedAt: new Date(),
-          aiAnalyzed: true,
+          aiAnalyzed: analysis.analyzedBy === 'ai',
           aiAnalyzedAt: new Date(),
           intent: analysis.intent,
           intentConfidence: analysis.intentConfidence,
@@ -385,16 +393,20 @@ export async function processIncomingReply(input: ProcessReplyInput): Promise<Re
     // Propagate sentiment to linked deals (separate — involves external API)
     try {
       const mappedScore = clamp((analysis.sentimentScore + 100) / 2, 0, 100);
-      const updatedCount = await updateContactDealsSentiment(
-        originalMessage.contactId,
-        input.tenantId,
-        {
-          score: mappedScore,
-          label: analysis.sentiment,
-          confidence: analysis.intentConfidence,
-          summary: `Reply analysis: ${analysis.summary}`,
-        },
-      );
+      // A keyword fallback is not AI sentiment; never stamp it onto deals.
+      const updatedCount = analysis.analyzedBy === 'ai'
+        ? await updateContactDealsSentiment(
+            originalMessage.contactId,
+            input.tenantId,
+            {
+              score: mappedScore,
+              label: analysis.sentiment,
+              confidence: analysis.intentConfidence,
+              summary: `Reply analysis: ${analysis.summary}`,
+              source: 'ai',
+            },
+          )
+        : 0;
       if (updatedCount > 0) {
         console.log(`[lead-warming] Updated sentiment on ${updatedCount} deal(s) for contact ${originalMessage.contactId}`);
       }

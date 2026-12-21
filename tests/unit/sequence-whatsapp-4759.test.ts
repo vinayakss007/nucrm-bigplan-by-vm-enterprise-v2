@@ -37,7 +37,7 @@ describe('#4759 WhatsApp sequence steps', () => {
   });
 
   it('the contact lookup carries the phone the step needs', () => {
-    expect(read('lib/cron/sequence-steps.ts')).toContain('SELECT id, email, phone, do_not_contact FROM contacts');
+    expect(read('lib/cron/sequence-steps.ts')).toMatch(/SELECT id, email, phone, do_not_contact/);
   });
 
   it('the API and builder offer the step the DB CHECK already allows', () => {

@@ -215,7 +215,7 @@ export default function SuperAdminSettingsPage() {
       <form onSubmit={save} className="space-y-4">
         {/* General */}
         <Sec icon={Globe} title="General" desc="Platform identity and public-facing settings">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label htmlFor="sa-platform-name" className={lbl}>Platform Name</label><input id="sa-platform-name" value={s['platform_name']||''} onChange={set('platform_name')} className={inp} placeholder="NuCRM"/></div>
             <div><label htmlFor="sa-support-email" className={lbl}>Support Email</label><input id="sa-support-email" type="email" value={s['support_email']||''} onChange={set('support_email')} className={inp} placeholder="support@yourcrm.com"/></div>
             <div className="col-span-2"><label htmlFor="sa-app-url-used-in-emails" className={lbl}>App URL <span className="text-white/20">(used in emails)</span></label><input id="sa-app-url-used-in-emails" value={s['app_url']||''} onChange={set('app_url')} className={inp} placeholder="https://app.yourcrm.com"/></div>
@@ -232,7 +232,7 @@ export default function SuperAdminSettingsPage() {
           <Tog k="allow_signups" label="Allow Public Signups" desc="Anyone can create an account at /auth/signup"/>
           <Tog k="require_email_verify" label="Require Email Verification" desc="Users must verify before accessing the app"/>
           <Tog k="maintenance_mode" label="Maintenance Mode" desc="Shows maintenance page to all non-super-admin users"/>
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/5">
             <div><label htmlFor="sa-session-duration-days" className={lbl}>Session Duration (days)</label><input id="sa-session-duration-days" type="number" value={s['session_duration_days']||'30'} onChange={set('session_duration_days')} min="1" max="365" className={inp}/></div>
             <div><label htmlFor="sa-max-sessions-per-user" className={lbl}>Max Sessions per User</label><input id="sa-max-sessions-per-user" type="number" value={s['max_sessions_per_user']||'10'} onChange={set('max_sessions_per_user')} min="1" max="100" className={inp}/></div>
           </div>
@@ -240,7 +240,7 @@ export default function SuperAdminSettingsPage() {
 
         {/* Billing */}
         <Sec icon={CreditCard} title="Billing & Plans" desc="Defaults for new signups and trial settings" badge="Affects new accounts">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label htmlFor="sa-default-plan" className={lbl}>Default Plan</label>
               <select id="sa-default-plan" value={s['default_plan']||'free'} onChange={set('default_plan')} className={inp}>
                 {PLANS.map(p=><option key={p} value={p} className="bg-slate-900 capitalize">{p}</option>)}
@@ -268,7 +268,7 @@ export default function SuperAdminSettingsPage() {
           <p className="text-xs text-white/40 bg-white/5 rounded-lg p-3">Configure via environment variables for security. Use test button to verify.</p>
           <div className="space-y-3">
             <div><label htmlFor="sa-resend-api-key-preferred" className={lbl}>Resend API Key <span className="text-white/20">(preferred)</span></label><PwdInp id="sa-resend-api-key-preferred" k="resend_api_key" placeholder="re_..."/></div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label htmlFor="sa-smtp-host-fallback" className={lbl}>SMTP Host <span className="text-white/20">(fallback)</span></label><input id="sa-smtp-host-fallback" value={s['smtp_host']||''} onChange={set('smtp_host')} className={inp} placeholder="smtp.gmail.com"/></div>
               <div><label htmlFor="sa-smtp-port" className={lbl}>SMTP Port</label><input id="sa-smtp-port" value={s['smtp_port']||'587'} onChange={set('smtp_port')} className={inp}/></div>
               <div><label htmlFor="sa-smtp-username" className={lbl}>SMTP Username</label><input id="sa-smtp-username" value={s['smtp_user']||''} onChange={set('smtp_user')} className={inp} placeholder="user@gmail.com"/></div>
@@ -296,7 +296,7 @@ export default function SuperAdminSettingsPage() {
 
         {/* Backups */}
         <Sec icon={Database} title="Backup Configuration" desc="Automated backup settings">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label htmlFor="sa-retention-days" className={lbl}>Retention (days)</label><input id="sa-retention-days" type="number" value={s['backup_retention_days']||'30'} onChange={set('backup_retention_days')} min="1" max="365" className={inp}/></div>
             <div><label htmlFor="sa-s3-r2-bucket-name" className={lbl}>S3/R2 Bucket Name</label><input id="sa-s3-r2-bucket-name" value={s['backup_bucket']||''} onChange={set('backup_bucket')} className={inp} placeholder="my-crm-backups"/></div>
           </div>
@@ -305,7 +305,7 @@ export default function SuperAdminSettingsPage() {
         {/* GitHub Error Reporting */}
         <Sec icon={GitBranch} title="GitHub Error Reporting" desc="Automatically or manually file runtime errors as GitHub Issues">
           <Tog k="github_issues_auto_report" label="Auto-File Runtime Errors to GitHub" desc="Automatically open deduplicated GitHub issues when server errors occur"/>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="sa-target-repository-owner-repo" className={lbl}>Target Repository (owner/repo)</label>
               <input id="sa-target-repository-owner-repo" value={s['github_issues_repo']||''} onChange={set('github_issues_repo')} className={inp} placeholder="owner/repo"/>
@@ -329,9 +329,13 @@ export default function SuperAdminSettingsPage() {
         <Sec icon={AlertTriangle} title="Danger Zone" desc="Irreversible — use with caution">
           <div className="space-y-2">
             {[
-              { label:'Purge Trash (30+ days old)', action:async()=>{
-                await confirmThen('Permanently purge all trash items older than 30 days? This cannot be undone.', async()=>{
-                  try { const d=await fetchJsonOrThrow<{purged?:number}>('/api/tenant/trash',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({purge_all:true})}); toast.success(`Purged ${d.purged??0} items`); }
+              { label:'Purge Trash in My Workspace (30+ days old)', action:async()=>{
+                // PP-045: this button lives on the platform settings page but calls the
+                // tenant-scoped /api/tenant/trash, so it purges the signed-in admin's own
+                // workspace only. Say that plainly instead of widening a destructive
+                // action to every tenant (a product decision, tracked separately).
+                await confirmThen('Permanently purge trash items older than 30 days in YOUR workspace only? Other tenants are not touched. This cannot be undone.', async()=>{
+                  try { const d=await fetchJsonOrThrow<{purged?:number}>('/api/tenant/trash',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({purge_all:true})}); toast.success(`Purged ${d.purged??0} items from this workspace`); }
                   catch (err) { toast.error(err instanceof Error ? err.message : 'Purge failed'); }
                 });
               }},

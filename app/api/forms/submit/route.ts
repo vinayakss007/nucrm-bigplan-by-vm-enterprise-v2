@@ -147,7 +147,12 @@ export async function POST(req: NextRequest) {
     // 3. Process contact creation/update
     const email = String(formData.email || formData.email_address || formData.Email || '').trim().toLowerCase();
     const message = String(formData.message || formData.notes || formData.Message || '');
+    const name = String(formData.name || '');
+    const firstName = String(formData.first_name || name.split(' ')[0] || 'Unknown');
+    const lastName = String(formData.last_name || name.split(' ').slice(1).join(' ') || 'Lead');
+    const phone = String(formData.phone || formData.phone_number || '');
     let contactId: string | null = null;
+    let capturedLeadId: string | null = null;
 
     await withTenantContext(form.tenantId, NO_USER_SENTINEL, async (tx) => {
       if (email) {
@@ -188,17 +193,13 @@ export async function POST(req: NextRequest) {
             description: `Submitted form "${form.name}"`
           });
         } else {
-          const name = String(formData.name || '');
-          const firstName = String(formData.first_name || name.split(' ')[0] || 'Unknown');
-          const lastName = String(formData.last_name || name.split(' ').slice(1).join(' ') || 'Lead');
-
           const [newContact] = await tx.insert(contacts)
             .values({
               tenantId: form.tenantId,
               firstName,
               lastName,
               email,
-              phone: String(formData.phone || formData.phone_number || ''),
+              phone,
               leadStatus: 'new',
               leadSource: `Form: ${form.name}`,
               notes: message,
@@ -231,30 +232,26 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // #4623: capture a real lead for the same person, in the same
-      // transaction as the contact above, so a form submission feeds the lead
-      // pipeline (scoring, assignment, routing) instead of stopping at
-      // `contacts`. The adapter resolves the contact that was just written and
-      // applies the tenant's assignment rules. `capture_as: 'contact'` in the
-      // form settings keeps the old contact-only behaviour for a tenant that
-      // opted out; every other form captures a lead.
-      const captureAs = (form.settings as Record<string, unknown> | null)?.['capture_as'];
-      if (email && captureAs !== 'contact') {
-        const name = String(formData.name || '');
-        await captureLead(tx, {
+      // #4623: every inbound channel feeds the same capture adapter. The
+      // contact above stays this route's job; capture links a lead to it,
+      // de-duplicates by e-mail and runs the tenant's assignment rules.
+      // `capture_as: 'contact'` in the form settings preserves the old
+      // contact-only behavior for forms that opt out of lead capture.
+      if (email && contactId && (form.settings as Record<string, unknown>)?.capture_as !== 'contact') {
+        const captured = await captureLead(tx, {
           tenantId: form.tenantId,
-          source: `Form: ${form.name}`,
+          actorId: null,
+          source: 'form',
           email,
-          firstName: String(formData.first_name || name.split(' ')[0] || 'Unknown'),
-          lastName: String(formData.last_name || name.split(' ').slice(1).join(' ') || 'Lead'),
-          phone: String(formData.phone || formData.phone_number || ''),
-          companyName: String(formData.company || formData.company_name || ''),
-          message,
-          tags: ['Form Submission', `Form: ${form.name}`],
+          firstName,
+          lastName,
+          phone,
+          notes: message || null,
+          contactId,
           formId: form.id,
-          fallbackAssignee: form.owner_id,
-          payload: { form_id: form.id, form_name: form.name },
+          metadata: { form_name: form.name },
         });
+        capturedLeadId = captured.leadId;
       }
 
       // 4. Record the submission
@@ -344,6 +341,7 @@ export async function POST(req: NextRequest) {
         form_id: form.id, 
         form_name: form.name,
         contact_id: contactId,
+        lead_id: capturedLeadId,
         ...formData 
       }).catch(err => void logError({ error: err, context: 'forms/submit fire-webhooks', tenantId: form.tenantId, level: 'warning' }));
 

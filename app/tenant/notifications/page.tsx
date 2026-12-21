@@ -256,7 +256,7 @@ export default function NotificationsPage() {
                     </div>
                     {n.body && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>}
                     <div className="flex items-center gap-2 mt-1">
-                      <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded-full', cfg.bg, cfg.color)}>{cfg.label}</span>
+                      <span className={cn('text-[11px] font-semibold px-1.5 py-0.5 rounded-full', cfg.bg, cfg.color)}>{cfg.label}</span>
                       <span className="text-xs text-muted-foreground">
                         {formatRelativeTime(n.created_at)}
                       </span>

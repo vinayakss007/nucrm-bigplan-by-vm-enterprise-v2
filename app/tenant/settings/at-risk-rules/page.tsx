@@ -251,7 +251,7 @@ export default function AtRiskRulesPage() {
                         onChange={e => setEditing({ ...editing, maxDaysIdle: parseInt(e.target.value) })}
                         className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
                       />
-                      <p className="text-[10px] text-muted-foreground italic">
+                      <p className="text-[11px] text-muted-foreground italic">
                         Deals untouched for this long will be flagged.
                       </p>
                     </div>
@@ -277,7 +277,7 @@ export default function AtRiskRulesPage() {
                         onChange={e => setEditing({ ...editing, maxDaysInStage: parseInt(e.target.value) || null })}
                         className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
                       />
-                      <p className="text-[10px] text-muted-foreground italic">
+                      <p className="text-[11px] text-muted-foreground italic">
                         Deals stuck here too long will be flagged regardless of activity.
                       </p>
                     </div>
@@ -303,7 +303,7 @@ export default function AtRiskRulesPage() {
                         onChange={e => setEditing({ ...editing, sentimentThreshold: parseInt(e.target.value) })}
                         className="w-full h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
                       />
-                      <p className="text-[10px] text-muted-foreground italic">
+                      <p className="text-[11px] text-muted-foreground italic">
                         AI analyzes latest email reply sentiment. 100% is very positive.
                       </p>
                     </div>
@@ -358,10 +358,10 @@ export default function AtRiskRulesPage() {
                         {stage ? stage.name : 'Global Fallback'}
                       </h3>
                       {!rule.active && (
-                        <span className="px-2 py-0.5 rounded-full bg-muted text-[10px] font-bold uppercase tracking-wider">Inactive</span>
+                        <span className="px-2 py-0.5 rounded-full bg-muted text-[11px] font-bold uppercase tracking-wider">Inactive</span>
                       )}
                       {stage && (
-                        <span className="text-[10px] text-muted-foreground px-2 py-0.5 bg-muted/50 rounded-md border">
+                        <span className="text-[11px] text-muted-foreground px-2 py-0.5 bg-muted/50 rounded-md border">
                           {stage.pipelineName}
                         </span>
                       )}
@@ -391,7 +391,7 @@ export default function AtRiskRulesPage() {
                   <div className="flex items-center gap-3 p-3 bg-amber-50 dark:bg-amber-950/20 rounded-xl border border-amber-100 dark:border-amber-900/30">
                     <Clock className="w-5 h-5 text-amber-500 shrink-0" />
                     <div>
-                      <div className="text-[10px] font-bold text-amber-600/70 uppercase tracking-tight">Idle Limit</div>
+                      <div className="text-[11px] font-bold text-amber-600/70 uppercase tracking-tight">Idle Limit</div>
                       <div className="text-sm font-semibold">{rule.maxDaysIdle} days</div>
                     </div>
                   </div>
@@ -399,7 +399,7 @@ export default function AtRiskRulesPage() {
                   <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-xl border border-blue-100 dark:border-blue-900/30">
                     <Zap className="w-5 h-5 text-blue-500 shrink-0" />
                     <div>
-                      <div className="text-[10px] font-bold text-blue-600/70 uppercase tracking-tight">Stage Limit</div>
+                      <div className="text-[11px] font-bold text-blue-600/70 uppercase tracking-tight">Stage Limit</div>
                       <div className="text-sm font-semibold">{rule.maxDaysInStage || 'No limit'}</div>
                     </div>
                   </div>
@@ -407,7 +407,7 @@ export default function AtRiskRulesPage() {
                   <div className="flex items-center gap-3 p-3 bg-purple-50 dark:bg-purple-950/20 rounded-xl border border-purple-100 dark:border-purple-900/30">
                     <MessageSquare className="w-5 h-5 text-purple-500 shrink-0" />
                     <div>
-                      <div className="text-[10px] font-bold text-purple-600/70 uppercase tracking-tight">Sentiment</div>
+                      <div className="text-[11px] font-bold text-purple-600/70 uppercase tracking-tight">Sentiment</div>
                       <div className="text-sm font-semibold">{rule.sentimentThreshold || 0}% threshold</div>
                     </div>
                   </div>

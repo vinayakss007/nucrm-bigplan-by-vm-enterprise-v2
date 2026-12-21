@@ -142,7 +142,7 @@ export default function WebhookDLQPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-sm font-semibold">{entry.jobType}</span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400">
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400">
                       {entry.status}
                     </span>
                     <span className="text-xs text-muted-foreground">
@@ -151,7 +151,7 @@ export default function WebhookDLQPage() {
                   </div>
                   <p className="text-xs font-mono text-red-500 mb-2">{entry.errorMessage}</p>
                   {entry.payload && (
-                    <pre className="text-[10px] font-mono bg-muted rounded-lg p-2 overflow-x-auto text-muted-foreground max-h-24 overflow-y-auto">
+                    <pre className="text-[11px] font-mono bg-muted rounded-lg p-2 overflow-x-auto text-muted-foreground max-h-24 overflow-y-auto">
                       {JSON.stringify(entry.payload, null, 2)}
                     </pre>
                   )}

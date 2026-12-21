@@ -84,7 +84,7 @@ const ENTITY = '33333333-3333-3333-3333-333333333333';
 const EXPECTED_LINKS: Record<string, string> = {
   contact:      `/tenant/contacts/${ENTITY}`,
   deal:         `/tenant/deals/${ENTITY}`,
-  task:         `/tenant/tasks`,
+  task:         `/tenant/tasks/${ENTITY}`,
   company:      `/tenant/companies/${ENTITY}`,
   lead:         `/tenant/leads/${ENTITY}`,
   sequence:     `/tenant/sequences`,

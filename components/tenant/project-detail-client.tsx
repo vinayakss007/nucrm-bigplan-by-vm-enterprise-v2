@@ -502,7 +502,7 @@ export default function ProjectDetailClient({
                       className="w-full text-left px-3 py-2 rounded-lg hover:bg-muted text-sm flex items-center justify-between transition-colors"
                     >
                       <span className="truncate">{task.title}</span>
-                      <Badge className={cn('text-[10px]', tsCfg.badge)}>
+                      <Badge className={cn('text-[11px]', tsCfg.badge)}>
                         {tsCfg.label}
                       </Badge>
                     </button>
@@ -544,10 +544,10 @@ export default function ProjectDetailClient({
                         </Link>
                       </td>
                       <td className="py-2 px-3">
-                        <Badge className={cn('text-[10px]', sCfg.badge)}>{sCfg.label}</Badge>
+                        <Badge className={cn('text-[11px]', sCfg.badge)}>{sCfg.label}</Badge>
                       </td>
                       <td className="py-2 px-3">
-                        <Badge className={cn('text-[10px]', pCfg.badge)}>{pCfg.label}</Badge>
+                        <Badge className={cn('text-[11px]', pCfg.badge)}>{pCfg.label}</Badge>
                       </td>
                       <td className="py-2 px-3 text-muted-foreground">
                         {task.assignee_name || '-'}

@@ -118,12 +118,12 @@ export default function SubscriptionPlanComparison({
                       </p>
                     </div>
                     {plan.id === 'pro' && !isCurrentPlan && (
-                      <span className="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full font-semibold">
+                      <span className="text-[11px] bg-violet-600 text-white px-2 py-0.5 rounded-full font-semibold">
                         Popular
                       </span>
                     )}
                     {isCurrentPlan && (
-                      <span className="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-semibold">
+                      <span className="text-[11px] bg-emerald-600 text-white px-2 py-0.5 rounded-full font-semibold">
                         Current
                       </span>
                     )}

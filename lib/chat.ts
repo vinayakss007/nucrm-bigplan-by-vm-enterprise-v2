@@ -159,52 +159,51 @@ export async function closeChatSession(sessionId: string, tenantId: string) {
 }
 
 /**
- * Convert a chat session into a CRM lead (and its linked contact).
+ * Convert a chat session into a CRM lead, with its visitor contact linked.
  *
- * #4623: this used to insert a CONTACT, store its id in
- * `chat_sessions.converted_lead_id` and return it as `leadId` — column, return
- * value and record all disagreed, and the visitor never entered the lead
- * pipeline. It now captures a real lead through the shared adapter and stores
- * that lead id. The work runs in the tenant's RLS context: the old bare
- * transaction could not even read the session under FORCE RLS.
+ * #4623: this used to insert a CONTACT, return its id as `leadId`, and store
+ * that contact id in `chat_sessions.converted_lead_id` — so the column named
+ * "lead" held a contact and the lead pipeline (scoring, assignment, routing)
+ * never saw the visitor. It now goes through the shared capture adapter: the
+ * column holds a real lead id, the contact is linked to it, and a second
+ * conversion for the same e-mail updates the existing lead instead of
+ * duplicating it.
  */
-export async function convertChatToLead(sessionId: string, tenantId: string, actorId?: string) {
-  return withTenantContext(tenantId, actorId || NO_USER_SENTINEL, async (tx) => {
-    const session = await tx.query.chatSessions.findFirst({
-      where: and(
-        eq(chatSessions.id, sessionId),
-        eq(chatSessions.tenantId, tenantId)
-      ),
-    });
+export async function convertChatToLead(sessionId: string, tenantId: string) {
+  const session = await db.query.chatSessions.findFirst({
+    where: and(
+      eq(chatSessions.id, sessionId),
+      eq(chatSessions.tenantId, tenantId)
+    ),
+  });
 
-    if (!session) {
-      return { success: false, error: 'Session not found' };
-    }
+  if (!session) {
+    return { success: false, error: 'Session not found' };
+  }
 
-    if (session.convertedLeadId) {
-      return { success: false, error: 'Session already converted', leadId: session.convertedLeadId };
-    }
+  if (session.convertedLeadId) {
+    return { success: false, error: 'Session already converted', leadId: session.convertedLeadId };
+  }
 
-    const name = session.visitorName?.trim() || 'Chat Visitor';
-    const [firstName, ...rest] = name.split(/\s+/);
-
-    const captured = await captureLead(tx, {
+  const actorId = session.assignedTo ?? NO_USER_SENTINEL;
+  const captured = await withTenantContext(tenantId, actorId, async (tx) => {
+    const result = await captureLead(tx, {
       tenantId,
-      source: 'live_chat',
+      actorId: session.assignedTo,
+      source: 'chat',
       email: session.visitorEmail,
-      firstName,
-      lastName: rest.join(' ') || null,
-      assignedTo: session.assignedTo ?? null,
-      actorId: actorId ?? null,
-      payload: { chat_session_id: sessionId, channel: session.channel ?? 'web' },
+      firstName: session.visitorName || 'Chat Visitor',
+      metadata: { chat_session_id: sessionId },
     });
 
     await tx.update(chatSessions)
-      .set({ convertedLeadId: captured.leadId, updatedAt: new Date() })
-      .where(and(eq(chatSessions.id, sessionId), eq(chatSessions.tenantId, tenantId)));
+      .set({ convertedLeadId: result.leadId })
+      .where(eq(chatSessions.id, sessionId));
 
-    return { success: true, leadId: captured.leadId, contactId: captured.contactId };
+    return result;
   });
+
+  return { success: true, leadId: captured.leadId, contactId: captured.contactId };
 }
 
 /**

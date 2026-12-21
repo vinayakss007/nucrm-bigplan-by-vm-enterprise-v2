@@ -56,10 +56,14 @@ const registry = vi.hoisted(() => ({ byUrl: {} as Record<string, QueryResult> })
 
 const nav = vi.hoisted(() => ({ search: new URLSearchParams() }));
 
-vi.mock('@/lib/query/client', () => ({
-  useApiQuery: (_key: unknown, url: string) =>
-    registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, refetch: vi.fn() },
-}));
+vi.mock('@/lib/query/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/query/client')>();
+  return {
+    ...actual,
+    useApiQuery: (_key: unknown, url: string) =>
+      registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, refetch: vi.fn() },
+  };
+});
 vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));

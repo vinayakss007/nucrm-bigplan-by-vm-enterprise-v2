@@ -238,7 +238,7 @@ export default function LoginPolicyPage() {
       {/* Password */}
       <Section icon={KeyRound} title="Password policy" extra={
         <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60">Strength</span>
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground/60">Strength</span>
           <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
             <div className={cn('h-full rounded-full transition-all', passwordStrength.bar)} style={{ width: `${passwordStrength.pct}%` }} />
           </div>

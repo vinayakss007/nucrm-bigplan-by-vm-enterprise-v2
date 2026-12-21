@@ -18,6 +18,8 @@ const T = {
   activities: { __t: 'activities' },
   dealStages: { __t: 'dealStages' },
   tenants: { __t: 'tenants' },
+  plans: { __t: 'plans' },
+  tasks: { __t: 'tasks' },
 };
 
 vi.mock('@/drizzle/schema', () => T);
@@ -72,14 +74,12 @@ const tx = {
     contacts: { findFirst: async () => ({ id: 'contact-1', score: 0 }) },
     pipelines: { findFirst: async () => ({ id: 'pipeline-1' }) },
     dealStages: { findFirst: async () => ({ id: 'stage-1' }) },
-    // #4623: conversion mirrors the lead's history onto the contact timeline.
-    // This fixture has no history, so the copy is a no-op here; the copy itself
-    // is covered by tests/unit/lead-conversion-history-4623.test.ts.
-    leadActivities: { findMany: async () => [] },
-    activities: { findFirst: async () => null },
   },
   insert: (table: { __t: string }) => makeInsertChain(table),
   update: () => makeUpdateChain(),
+  // #4623 history move reads lead_activities; this lead has none. The lock read
+  // in convert also chains `.limit()` off the same handle.
+  select: () => ({ from: () => ({ where: () => Object.assign(Promise.resolve([]), { limit: async () => [] }) }) }),
 };
 
 vi.mock('@/drizzle/db', () => ({

@@ -328,7 +328,7 @@ export default function WarmupDashboardPage() {
               <DialogTitle className="text-lg font-bold">Setup Email Warmup</DialogTitle>
             </DialogHeader>
             <form onSubmit={submitSetup} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="wu-from-email" className="block text-xs font-medium text-muted-foreground mb-1">From Email *</label>
                   <input id="wu-from-email" type="email" value={form.from_email} onChange={e => setForm(f => ({ ...f, from_email: e.target.value }))} required className={inp} placeholder="you@domain.com" />

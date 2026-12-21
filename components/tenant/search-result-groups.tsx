@@ -107,7 +107,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
                     {c.company_name && <span className="text-xs text-muted-foreground">· <Highlight text={c.company_name} query={query} /></span>}
                   </div>
                 </div>
-                <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', STATUS_COLORS[c.lead_status] ?? STATUS_COLORS["new"])}>
+                <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', STATUS_COLORS[c.lead_status] ?? STATUS_COLORS["new"])}>
                   {c.lead_status}
                 </span>
               </Link>
@@ -140,7 +140,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
                     {l.company_name && <span className="text-xs text-muted-foreground">· <Highlight text={l.company_name} query={query} /></span>}
                   </div>
                 </div>
-                <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', STATUS_COLORS[l.lead_status] ?? STATUS_COLORS["new"])}>
+                <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize shrink-0', STATUS_COLORS[l.lead_status] ?? STATUS_COLORS["new"])}>
                   {l.lead_status}
                 </span>
               </Link>
@@ -159,7 +159,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
           </div>
           <div className="admin-card divide-y divide-border overflow-hidden">
             {groups.deals?.map((d: SearchResultDeal) => (
-              <Link key={d.id} href="/tenant/deals"
+              <Link key={d.id} href={`/tenant/deals/${d.id}`}
                 className="flex items-center gap-3 px-4 py-3 hover:bg-accent/30 transition-colors">
                 <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center shrink-0">
                   <TrendingUp className="w-4 h-4 text-amber-600" />
@@ -172,7 +172,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value))}</span>
-                  <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize', STAGE_COLORS[d.stage] ?? STAGE_COLORS["lead"])}>{d.stage}</span>
+                  <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize', STAGE_COLORS[d.stage] ?? STAGE_COLORS["lead"])}>{d.stage}</span>
                 </div>
               </Link>
             ))}
@@ -218,7 +218,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
             {groups.tasks?.map((t: SearchResultTask) => {
               const overdue = !t.completed && t.due_date && t.due_date < new Date().toLocaleDateString('en-CA');
               return (
-                <Link key={t.id} href="/tenant/tasks"
+                <Link key={t.id} href={`/tenant/tasks/${t.id}`}
                   className="flex items-center gap-3 px-4 py-3 hover:bg-accent/30 transition-colors">
                   <div className={cn('w-2 h-2 rounded-full shrink-0',
                     t.priority==='high' ? 'bg-red-500' : t.priority==='medium' ? 'bg-amber-500' : 'bg-slate-400')} />

@@ -4,26 +4,32 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { Activity } from 'lucide-react';
-import AIComingSoon from '@/components/tenant/ai/ai-coming-soon';
 
+import Link from 'next/link';
+import { Activity, ArrowRight } from 'lucide-react';
+
+/**
+ * Settings entry for the AI activity log.
+ *
+ * This page used to render the "coming soon" placeholder even though the real,
+ * fully implemented log lives at /tenant/ai/activity (filters, cost, ratings).
+ * Point at the real thing instead of claiming the feature does not exist.
+ */
 export default function AIActivityLogPage() {
   return (
-    <AIComingSoon
-      icon={Activity}
-      title="AI Activity Log"
-      blurb="Auditable record of every AI invocation. Required for governance, billing transparency, and trust — your customers can see exactly what AI did."
-      capabilities={[
-        'Per-user, per-capability, per-provider breakdown',
-        'Token spend with model-level cost mapping',
-        'Acceptance rate (kept vs. discarded)',
-        'CSV export for finance / DPA reviews',
-        'Configurable retention (30/90/365 days)',
-      ]}
-      depends_on={[
-        { label: 'AI Providers', href: '/tenant/settings/ai-providers', ready: false },
-      ]}
-      cta={{ label: 'Connect AI Providers', href: '/tenant/settings/ai-providers' }}
-    />
+    <div className="admin-card p-6">
+      <h1 className="text-lg font-bold flex items-center gap-2">
+        <Activity className="w-5 h-5" /> AI Activity Log
+      </h1>
+      <p className="text-sm text-muted-foreground mt-1">
+        Every AI invocation is recorded in the AI Activity Log with filters, cost and ratings.
+      </p>
+      <Link
+        href="/tenant/ai/activity"
+        className="inline-flex items-center gap-1.5 mt-4 text-sm font-semibold text-violet-600 hover:underline"
+      >
+        Open the AI Activity Log <ArrowRight className="w-4 h-4" />
+      </Link>
+    </div>
   );
 }

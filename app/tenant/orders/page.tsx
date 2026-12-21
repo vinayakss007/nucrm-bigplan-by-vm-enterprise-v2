@@ -4,10 +4,12 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { randomUUID } from '@/lib/uuid';
 import { useState, useEffect, useMemo, Suspense } from 'react';
+import Link from 'next/link';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useApiQuery } from '@/lib/query/client';
+import { useApiQuery, ApiQueryError } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams } from 'next/navigation';
 import { Plus, Search, Package, X, FileText, Loader2 } from 'lucide-react';
@@ -70,7 +72,7 @@ function OrdersPageInner() {
     orderDate: new Date().toISOString().split('T')[0],
     expectedDeliveryDate: '',
     notes: '',
-    items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
+    items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
   });
 
   // Prefill the create modal from the quote the "Convert to Order" button names.
@@ -90,7 +92,7 @@ function OrdersPageInner() {
           title: res.data.title,
           contactId: res.data.contactId || f.contactId,
           items: (res.line_items ?? []).map(li => ({
-            rowId: crypto.randomUUID(),
+            rowId: randomUUID(),
             description: li.description ?? '',
             quantity: li.quantity,
             unitPrice: li.unitPrice,
@@ -118,7 +120,11 @@ function OrdersPageInner() {
   // working on, one second after they saved an order.
   const failed = Boolean(ordersError) && !ordersData;
   const stale = Boolean(ordersError) && Boolean(ordersData);
-  const reason = ordersError?.message || 'no response from the server';
+  const reason = (ordersError instanceof ApiQueryError ? ordersError.serverMessage : null)
+    || ordersError?.message || 'no response from the server';
+  const moduleBlocked = ordersError instanceof ApiQueryError
+    && ordersError.status === 403
+    && /module/i.test(ordersError.serverMessage ?? '');
 
   const { data: contactsData, error: contactsError, refetch: refetchContacts } = useApiQuery<{ data?: Array<{ id: string; first_name?: string | null; last_name?: string | null; email?: string | null }> }>(
     ORDER_CONTACTS_QUERY,
@@ -147,7 +153,7 @@ function OrdersPageInner() {
     onSuccess: () => {
       toast.success('Order created successfully');
       setShowModal(false);
-      setForm({ title: '', contactId: '', orderDate: new Date().toISOString().split('T')[0], expectedDeliveryDate: '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
+      setForm({ title: '', contactId: '', orderDate: new Date().toISOString().split('T')[0], expectedDeliveryDate: '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
       queryClient.invalidateQueries({ queryKey: ORDERS_QUERY });
     },
     onError: () => toast.error('Failed to create order'),
@@ -158,7 +164,7 @@ function OrdersPageInner() {
     createOrder.mutate();
   };
 
-  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
+  const addItem = () => setForm({ ...form, items: [...form.items, { rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' } as { rowId: string; description: string; quantity: string; unitPrice: string }] });
   const removeItem = (idx: number) => setForm({ ...form, items: form.items.filter((_, i) => i !== idx) });
   const updateItem = (idx: number, field: string, value: string) => {
     const items = [...form.items];
@@ -198,7 +204,7 @@ function OrdersPageInner() {
   };
 
   const SortHeader = ({ field, children }: { field: string; children: React.ReactNode }) => (
-    <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
+    <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider cursor-pointer select-none hover:text-foreground transition-colors" onClick={() => toggleSort(field)}>
       <span className="inline-flex items-center gap-1">{children}{sortBy === field ? (sortOrder === 'asc' ? ' ▲' : ' ▼') : ''}</span>
     </th>
   );
@@ -291,7 +297,15 @@ function OrdersPageInner() {
       {loading ? (
         <div className="flex items-center justify-center py-12 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin mr-2" />Loading orders...</div>
       ) : failed ? (
-        <InlineErrorState message={`Failed to load orders: ${reason}`} onRetry={refetchOrders} />
+        <div className="space-y-2">
+          <InlineErrorState message={`Failed to load orders: ${reason}`} onRetry={refetchOrders} />
+          {moduleBlocked && (
+            <p className="text-sm text-muted-foreground">
+              The Orders module is not enabled for this workspace.{' '}
+              <Link href="/tenant/modules" className="text-violet-600 hover:underline">Open Modules</Link>
+            </p>
+          )}
+        </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-12 text-muted-foreground">
           <Package className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
@@ -310,31 +324,33 @@ function OrdersPageInner() {
               <thead className="border-b border-border bg-muted/30">
                 <tr>
                   <SortHeader field="orderNumber">Order #</SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Contact</th>
                   <SortHeader field="title"><span className="hidden sm:inline">Title</span></SortHeader>
                   <SortHeader field="orderDate"><span className="hidden md:inline">Date</span></SortHeader>
                   <SortHeader field="totalAmount">Amount</SortHeader>
                   <SortHeader field="status"><span className="hidden sm:inline">Status</span></SortHeader>
-                  <th className="px-4 py-3 text-left text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {paginated.map((order) => (
                   <tr key={order.id} className="hover:bg-accent/30 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs">{order.orderNumber}</td>
+                    <td className="px-4 py-3 font-mono text-xs">
+                      <Link href={`/tenant/orders/${order.id}`} className="text-violet-600 hover:underline">{order.orderNumber}</Link>
+                    </td>
                     <td className="px-4 py-3 text-xs">{getContactName(order.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{order.title || '-'}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(order.orderDate)}</td>
                     <td className="px-4 py-3 text-xs font-semibold">${parseFloat(order.totalAmount).toFixed(2)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
-                      <span className={`px-2 py-1 text-[10px] rounded-full font-medium ${statusColors[order.status] || 'bg-muted text-muted-foreground'}`}>
+                      <span className={`px-2 py-1 text-[11px] rounded-full font-medium ${statusColors[order.status] || 'bg-muted text-muted-foreground'}`}>
                         {order.status}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       <button
                         onClick={() => {
-                          setForm({ title: order.title || '', contactId: order.contactId || '', orderDate: order.orderDate, expectedDeliveryDate: order.expectedDeliveryDate || '', notes: '', items: [{ rowId: crypto.randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
+                          setForm({ title: order.title || '', contactId: order.contactId || '', orderDate: order.orderDate, expectedDeliveryDate: order.expectedDeliveryDate || '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
                           setShowModal(true);
                         }}
                         className="p-1.5 hover:bg-accent rounded transition-colors text-violet-600" title="Create Invoice"

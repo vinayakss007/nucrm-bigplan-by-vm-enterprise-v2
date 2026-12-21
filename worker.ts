@@ -613,8 +613,15 @@ const tenantCleanupWorker = new Worker(
     logger.info(`[Tenant Cleanup Worker] Processing job: ${job.id} - Cleaning up tenant ${tenantId}`);
     try {
       const { processTenantCleanup } = await import('@/lib/tenant-cleanup');
-      await processTenantCleanup(tenantId);
-      return { cleaned: true, tenantId };
+      const result = await processTenantCleanup(tenantId);
+      if (result.needsManual.length > 0) {
+        logger.warn(
+          `[Tenant Cleanup Worker] Tenant ${tenantId} still has external resources: ${result.needsManual.join(', ')}`,
+        );
+      }
+      // Report what happened, not what we wish happened. The old hardcoded
+      // { cleaned: true } hid live Stripe/S3/OAuth resources for deleted tenants.
+      return result;
     } catch (error) {
       logger.error(`[Tenant Cleanup Worker] Failed to clean up tenant:`, { error: errorText(error) });
       throw error;

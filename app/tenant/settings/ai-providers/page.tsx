@@ -239,11 +239,11 @@ export default function AIProvidersPage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-semibold">{getProviderLabel(p)}</p>
-                      {isCustom && <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300">Custom</span>}
-                      {ready && <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">Ready</span>}
-                      {cfg.enabled && !ready && <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">Missing key</span>}
+                      {isCustom && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300">Custom</span>}
+                      {ready && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">Ready</span>}
+                      {cfg.enabled && !ready && <span className="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">Missing key</span>}
                       {keyTypeInfo && (
-                        <span className={cn('text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded inline-flex items-center gap-1', keyTypeInfo.color)}>
+                        <span className={cn('text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded inline-flex items-center gap-1', keyTypeInfo.color)}>
                           <keyTypeInfo.icon className="w-2.5 h-2.5" />
                           {keyTypeInfo.label}
                         </span>
@@ -254,7 +254,7 @@ export default function AIProvidersPage() {
                     </p>
                     {preset?.site && (
                       <a href={`https://${preset.site}`} target="_blank" rel="noreferrer"
-                         className="text-[10px] text-muted-foreground/70 hover:text-violet-600 inline-flex items-center gap-0.5 mt-0.5">
+                         className="text-[11px] text-muted-foreground/70 hover:text-violet-600 inline-flex items-center gap-0.5 mt-0.5">
                         <ExternalLink className="w-2.5 h-2.5" /> {preset.site}
                       </a>
                     )}
@@ -339,8 +339,8 @@ export default function AIProvidersPage() {
                           {isLoadingModels ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
                         </button>
                       </div>
-                      {modelErr && <p className="text-[10px] text-amber-600 mt-1">{modelErr}</p>}
-                      {models.length > 0 && !modelErr && <p className="text-[10px] text-emerald-600 mt-1">{models.length} models available</p>}
+                      {modelErr && <p className="text-[11px] text-amber-600 mt-1">{modelErr}</p>}
+                      {models.length > 0 && !modelErr && <p className="text-[11px] text-emerald-600 mt-1">{models.length} models available</p>}
                     </div>
                   </Field>
                 </div>
@@ -457,9 +457,9 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground mb-1">{label}</label>
+      <label htmlFor={id} className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground mb-1">{label}</label>
       {labelFieldControl(id, label, children)}
-      {hint && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{hint}</p>}
+      {hint && <p className="text-[11px] text-muted-foreground/70 mt-0.5">{hint}</p>}
     </div>
   );
 }

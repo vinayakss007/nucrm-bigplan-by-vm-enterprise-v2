@@ -68,7 +68,7 @@ that made field_permissions a no-op on leads/contacts/companies/tasks until
   GUCs are cleared, not the statement; re-pinned 2026-10-25 @ `2ff3e88b5` from
   `:97-98,245`, which was itself a re-pin of `:93-94,241`) and by PgBouncer
   `server_reset_query='DISCARD ALL'` (`rls.ts:10-17`). Each of those reset
-  statements clears **twenty** `set_config`s in the tree measured here:
+  statements clears **twenty-one** `set_config`s in the tree measured here:
   tenant/user/super-admin, the `app.auth_lookup` + `app.tracking_lookup` lookups,
   the three `app.portal_lookup_*` GUCs plus `app.form_lookup_id`, and the five
   credential GUCs — `app.token_issue`, `app.token_credential`,

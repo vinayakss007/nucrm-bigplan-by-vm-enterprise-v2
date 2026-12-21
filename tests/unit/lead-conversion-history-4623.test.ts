@@ -1,95 +1,134 @@
-/**
- * #4623 — conversion history follows the customer.
- *
- * `lead_activities.lead_id` is NOT NULL/FK-bound to `leads`, so conversion
- * cannot re-point the rows. It mirrors them onto the contact timeline
- * (`activities`, which carries both lead_id and contact_id) exactly once,
- * marker-guarded so a retry does not duplicate the timeline.
+/*!
+ * NuCRM Enterprise — Property of abetworks.in
+ * Copyright (c) 2026 abetworks.in. All Rights Reserved.
+ * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
-import { copyLeadHistoryToContact, LEAD_HISTORY_EVENT } from '@/lib/leads/convert-history';
+/**
+ * #4623 — after lead → contact conversion the contact timeline is not empty.
+ *
+ * `convertLeadCore` merges notes but the history stayed on the lead:
+ * unified activities kept `contact_id` null, `lead_activities` were never
+ * copied and tasks stayed reachable only from the lead. This holds the move
+ * helper that runs inside the conversion transaction.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const TENANT = '10000000-0000-4000-8000-000000000001';
-const LEAD = '40000000-0000-4000-8000-000000000001';
-const CONTACT = 'c0000000-0000-4000-8000-000000000001';
-const ACTOR = '20000000-0000-4000-8000-000000000001';
+const T = {
+  activities: { __t: 'activities', id: 'id', tenantId: 'tenant_id', leadId: 'lead_id', contactId: 'contact_id' },
+  leadActivities: { __t: 'leadActivities', id: 'id', tenantId: 'tenant_id', leadId: 'lead_id', deletedAt: 'deleted_at', activityType: 'activity_type', description: 'description', subject: 'subject', body: 'body', activityData: 'activity_data', performedBy: 'performed_by', performedAt: 'performed_at' },
+  tasks: { __t: 'tasks', id: 'id', tenantId: 'tenant_id', leadId: 'lead_id', contactId: 'contact_id' },
+};
 
-function makeHarness() {
-  let marker: { id: string } | null = null;
-  const inserts: Array<Record<string, unknown>> = [];
-  const history = [
-    {
-      id: 'la-1', activityType: 'created', description: 'Lead captured via Form',
-      subject: null, body: null, activityData: { form_id: 'f-1' },
-      performedBy: ACTOR, performedAt: new Date('2026-01-01T10:00:00Z'), createdAt: new Date('2026-01-01T10:00:00Z'),
-    },
-    {
-      id: 'la-2', activityType: 'note', description: null,
-      subject: 'Called back', body: null, activityData: null,
-      performedBy: null, performedAt: null, createdAt: new Date('2026-01-02T10:00:00Z'),
-    },
-  ];
+vi.mock('@/drizzle/schema', () => T);
+
+vi.mock('drizzle-orm', () => ({
+  eq: (...a: unknown[]) => ['eq', ...a],
+  and: (...a: unknown[]) => ['and', ...a],
+  isNull: (c: unknown) => ['isNull', c],
+}));
+
+vi.mock('@/drizzle/db', () => ({ db: {} }));
+
+interface UpdateRecord { table: string; patch: Record<string, unknown>; whereText: string }
+
+function makeFakeTx(historyRows: Array<Record<string, unknown>>) {
+  const state = {
+    updates: [] as UpdateRecord[],
+    inserted: [] as Array<{ table: string; rows: Array<Record<string, unknown>> }>,
+    selectWhereTexts: [] as string[],
+  };
 
   const tx = {
-    query: {
-      activities: {
-        findFirst: async () => marker,
-      },
-      leadActivities: {
-        findMany: async () => history,
-      },
-    },
-    insert: () => ({
-      values: (rows: Array<Record<string, unknown>>) => {
-        inserts.push(...rows);
-        marker = { id: 'marker-1' };
-        return { then: (res?: (v: unknown) => unknown) => Promise.resolve(undefined).then(res) };
+    update: (table: { __t: string }) => ({
+      set: (patch: Record<string, unknown>) => ({
+        where: async (where: unknown) => {
+          state.updates.push({ table: table.__t, patch, whereText: JSON.stringify(where) });
+          return { rowCount: 2 };
+        },
+      }),
+    }),
+    select: () => ({
+      from: () => ({
+        where: async (where: unknown) => {
+          state.selectWhereTexts.push(JSON.stringify(where));
+          return historyRows;
+        },
+      }),
+    }),
+    insert: (table: { __t: string }) => ({
+      values: async (rows: Array<Record<string, unknown>> | Record<string, unknown>) => {
+        state.inserted.push({ table: table.__t, rows: Array.isArray(rows) ? rows : [rows] });
       },
     }),
   };
 
-  return { tx, inserts, history };
+  return { state, tx };
 }
 
-describe('#4623 copyLeadHistoryToContact', () => {
-  let h: ReturnType<typeof makeHarness>;
+const TENANT = '10000000-0000-4000-8000-000000000001';
+const LEAD = '50000000-0000-4000-8000-000000000001';
+const CONTACT = 'c0000000-0000-4000-8000-000000000001';
+const ACTOR = '20000000-0000-4000-8000-000000000001';
 
-  beforeEach(() => {
-    h = makeHarness();
+describe('#4623 moveLeadHistoryToContact', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('re-points unified activities and tasks, and copies lead activities onto the contact', async () => {
+    const { moveLeadHistoryToContact } = await import('@/lib/leads/conversion-history');
+    const { state, tx } = makeFakeTx([
+      { id: 'la-1', activityType: 'note', description: 'Called back', subject: null, body: 'voicemail', activityData: { channel: 'phone' }, performedBy: null, performedAt: new Date('2026-01-02T00:00:00Z') },
+      { id: 'la-2', activityType: 'email', description: 'Sent quote', subject: 'Quote', body: null, activityData: {}, performedBy: ACTOR, performedAt: null },
+    ]);
+
+    const result = await moveLeadHistoryToContact(tx as never, {
+      tenantId: TENANT,
+      leadId: LEAD,
+      contactId: CONTACT,
+      actorId: ACTOR,
+    });
+
+    expect(result.copied).toBe(2);
+
+    // Both relation columns are moved under the tenant predicate.
+    const repoint = state.updates.find(u => u.table === 'activities');
+    expect(repoint?.patch).toEqual({ contactId: CONTACT });
+    expect(repoint?.whereText).toContain(TENANT);
+    expect(repoint?.whereText).toContain(LEAD);
+
+    const taskMove = state.updates.find(u => u.table === 'tasks');
+    expect(taskMove?.patch).toEqual({ contactId: CONTACT });
+    expect(taskMove?.whereText).toContain(TENANT);
+
+    // The read that feeds the copy is tenant- and lead-scoped.
+    expect(state.selectWhereTexts[0]).toContain(TENANT);
+    expect(state.selectWhereTexts[0]).toContain(LEAD);
+
+    const copies = state.inserted.filter(i => i.table === 'activities').flatMap(i => i.rows);
+    expect(copies).toHaveLength(3); // two history rows + the conversion entry
+    expect(copies[0]).toMatchObject({
+      tenantId: TENANT,
+      contactId: CONTACT,
+      leadId: LEAD,
+      eventType: 'note',
+      action: 'lead_history',
+      description: 'Called back',
+    });
+    expect(copies[0]!.metadata).toMatchObject({ migrated_from_lead_activity_id: 'la-1', channel: 'phone', body: 'voicemail' });
+    // Anonymous lead history rows still land on a real actor column.
+    expect(copies[0]!.userId).toBe(ACTOR);
+    expect(copies[1]!.userId).toBe(ACTOR);
+    expect(copies[2]).toMatchObject({ eventType: 'converted', action: 'convert', contactId: CONTACT });
   });
 
-  it('mirrors every lead activity onto the contact timeline', async () => {
-    const copied = await copyLeadHistoryToContact(h.tx as never, {
+  it('does nothing beyond the merge entry when the lead has no history', async () => {
+    const { moveLeadHistoryToContact } = await import('@/lib/leads/conversion-history');
+    const { state, tx } = makeFakeTx([]);
+
+    const result = await moveLeadHistoryToContact(tx as never, {
       tenantId: TENANT, leadId: LEAD, contactId: CONTACT, actorId: ACTOR,
     });
 
-    expect(copied).toBe(2);
-    expect(h.inserts).toHaveLength(2);
-    for (const row of h.inserts) {
-      expect(row.tenantId).toBe(TENANT);
-      expect(row.leadId).toBe(LEAD);
-      expect(row.contactId).toBe(CONTACT);
-      expect(row.entityType).toBe('lead');
-      expect(row.entityId).toBe(LEAD);
-      expect(row.eventType).toBe(LEAD_HISTORY_EVENT);
-      expect(row.metadata).toMatchObject({ source: 'lead_conversion' });
-    }
-    // The conversation is not stamped with the conversion time.
-    expect(h.inserts[0]!.createdAt).toEqual(new Date('2026-01-01T10:00:00Z'));
-    // A missing performer falls back to the converting actor.
-    expect(h.inserts[1]!.userId).toBe(ACTOR);
-    expect(h.inserts[1]!.description).toBe('Called back');
-  });
-
-  it('is idempotent: a second conversion attempt copies nothing', async () => {
-    await copyLeadHistoryToContact(h.tx as never, {
-      tenantId: TENANT, leadId: LEAD, contactId: CONTACT, actorId: ACTOR,
-    });
-    const second = await copyLeadHistoryToContact(h.tx as never, {
-      tenantId: TENANT, leadId: LEAD, contactId: CONTACT, actorId: ACTOR,
-    });
-
-    expect(second).toBe(0);
-    expect(h.inserts).toHaveLength(2);
+    expect(result.copied).toBe(0);
+    expect(state.inserted.find(i => i.table === 'activities')?.rows).toHaveLength(1);
   });
 });

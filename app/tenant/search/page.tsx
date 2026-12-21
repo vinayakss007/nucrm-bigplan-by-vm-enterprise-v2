@@ -295,7 +295,7 @@ function SearchPageContent() {
                 activeType === t.id ? 'bg-violet-600 text-white border-violet-600' : 'border-border hover:bg-accent')}>
               {t.icon && <t.icon className="w-3.5 h-3.5" />}
               {t.label}
-              {t.count > 0 && <span className={cn('px-1.5 py-0.5 rounded-full text-[10px] font-bold', activeType === t.id ? 'bg-white/20' : 'bg-muted')}>{t.count}</span>}
+              {t.count > 0 && <span className={cn('px-1.5 py-0.5 rounded-full text-[11px] font-bold', activeType === t.id ? 'bg-white/20' : 'bg-muted')}>{t.count}</span>}
             </button>
           ))}
         </div>

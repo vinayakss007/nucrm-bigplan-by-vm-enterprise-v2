@@ -213,9 +213,6 @@ beforeEach(() => {
     contacts: { findFirst: vi.fn(() => Promise.resolve(undefined)) },
     pipelines: { findFirst: vi.fn(() => Promise.resolve(undefined)) },
     dealStages: { findFirst: vi.fn(() => Promise.resolve(undefined)) },
-    // #4623: conversion mirrors lead history onto the contact timeline.
-    leadActivities: { findMany: vi.fn(() => Promise.resolve([])) },
-    activities: { findFirst: vi.fn(() => Promise.resolve(null)) },
   };
 });
 

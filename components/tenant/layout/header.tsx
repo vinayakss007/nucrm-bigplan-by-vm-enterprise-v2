@@ -40,7 +40,11 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
   const [showProfile, setShowProfile] = useState(false);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const [notifError, setNotifError] = useState<string | null>(null);
-  const { theme, setTheme }       = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
+  // next-themes cannot know the theme during SSR; render a neutral label until
+  // the client has mounted, then the resolved (system-aware) one.
+  const [themeMounted, setThemeMounted] = useState(false);
+  useEffect(() => setThemeMounted(true), []);
   const router                    = useRouter();
   const { t }                     = useTranslation();
   const inputRef                  = useRef<HTMLInputElement>(null);
@@ -61,6 +65,20 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, []);
+
+  // Escape closes the header dropdowns. The shortcuts modal advertises
+  // "ESC — Close modal/dropdown", but only the search box implemented it.
+  useEffect(() => {
+    if (!showDrop && !showProfile && !showNotifPanel) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setShowDrop(false);
+      setShowProfile(false);
+      setShowNotifPanel(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showDrop, showProfile, showNotifPanel]);
 
   // #1460: clear the pending search debounce on unmount. The header is chrome
   // that unmounts on many route transitions; without this, a 250ms setTimeout
@@ -218,7 +236,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
             ) : (
               <>
                 {(results?.leads?.length ?? 0) > 0 && <>
-                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[10px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><UserCheck className="w-3 h-3"/>Leads</div>
+                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[11px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><UserCheck className="w-3 h-3"/>Leads</div>
                   {results!.leads!.map((l)=>(
                     <Link key={l.id} href={`/tenant/leads/${l.id}`} onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent transition-colors">
@@ -228,7 +246,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                   ))}
                 </>}
                 {(results?.contacts?.length ?? 0) > 0 && <>
-                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[10px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><Users className="w-3 h-3"/>Contacts</div>
+                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[11px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><Users className="w-3 h-3"/>Contacts</div>
                   {results!.contacts!.map((c)=>(
                     <Link key={c.id} href={`/tenant/contacts/${c.id}`} onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent transition-colors">
@@ -238,9 +256,9 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                   ))}
                 </>}
                 {(results?.deals?.length ?? 0) > 0 && <>
-                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[10px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><TrendingUp className="w-3 h-3"/>Deals</div>
+                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[11px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><TrendingUp className="w-3 h-3"/>Deals</div>
                   {results!.deals!.map((d)=>(
-                    <Link key={d.id} href="/tenant/deals" onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
+                    <Link key={d.id} href={`/tenant/deals/${d.id}`} onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent transition-colors">
                       <TrendingUp className="w-4 h-4 text-amber-500 shrink-0"/>
                       <div className="flex-1 min-w-0"><p className="text-sm truncate">{d.title}</p></div>
@@ -249,7 +267,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                   ))}
                 </>}
                 {(results?.companies?.length ?? 0) > 0 && <>
-                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[10px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><Building2 className="w-3 h-3"/>Companies</div>
+                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[11px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><Building2 className="w-3 h-3"/>Companies</div>
                   {results!.companies!.map((c)=>(
                     <Link key={c.id} href={`/tenant/companies/${c.id}`} onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent transition-colors">
@@ -259,9 +277,9 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                   ))}
                 </>}
                 {(results?.tasks?.length ?? 0) > 0 && <>
-                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[10px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><CheckSquare className="w-3 h-3"/>Tasks</div>
+                  <div className="px-4 py-1.5 bg-muted/30 border-b border-border text-[11px] font-bold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5"><CheckSquare className="w-3 h-3"/>Tasks</div>
                   {results!.tasks!.map((t)=>(
-                    <Link key={t.id} href="/tenant/tasks" onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
+                    <Link key={t.id} href={`/tenant/tasks/${t.id}`} onClick={()=>{setShowDrop(false);setQuery('');setResults(null);}}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent transition-colors">
                       <div className={cn('w-2 h-2 rounded-full shrink-0', t.priority==='high' ? 'bg-red-500' : t.priority==='medium' ? 'bg-amber-500' : 'bg-slate-400')} />
                       <p className="text-sm flex-1 truncate">{t.title}</p>
@@ -292,7 +310,9 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
 
         {/* Dark mode toggle */}
         <button onClick={async()=>{
-          const next = theme==='dark'?'light':'dark';
+          // resolvedTheme, not theme: with theme='system' the old code always
+          // picked 'dark', so on a dark OS the button did nothing.
+          const next = resolvedTheme === 'dark' ? 'light' : 'dark';
           setTheme(next);
           try {
             await fetchJsonOrThrow('/api/user/preferences', {
@@ -304,7 +324,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
           type="button"
           // Names the destination state, not the current one: "Switch to light
           // theme" tells the user what pressing it will do.
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          aria-label={themeMounted ? (resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme') : 'Toggle theme'}
           className="hidden sm:flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-accent transition-colors text-muted-foreground">
           <Sun className="w-4 h-4 hidden dark:block" aria-hidden="true" />
           <Moon className="w-4 h-4 block dark:hidden" aria-hidden="true" />
@@ -320,7 +340,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
             aria-expanded={showNotifPanel}
             className={cn("relative min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-accent transition-colors", showNotifPanel ? "bg-accent text-violet-600" : "text-muted-foreground")}>
             <Bell className="w-4 h-4" aria-hidden="true"/>
-            {unread > 0 && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-violet-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center animate-in zoom-in">{unread > 99 ? '99+' : unread}</span>}
+            {unread > 0 && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-violet-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center animate-in zoom-in">{unread > 99 ? '99+' : unread}</span>}
           </button>
 
           {showNotifPanel && (
@@ -338,7 +358,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                   }
                   setNotifications(prev => prev.map(n => ({ ...n, read_at: n.read_at || new Date().toISOString() })));
                   setLocalUnread(0);
-                }} className="text-[10px] font-bold text-violet-600 hover:text-violet-700 uppercase tracking-wider">Mark all read</button>}
+                }} className="text-[11px] font-bold text-violet-600 hover:text-violet-700 uppercase tracking-wider">Mark all read</button>}
               </div>
               
               <div className="max-h-[350px] overflow-y-auto">
@@ -364,8 +384,8 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className={cn("text-xs leading-normal", isUnread ? "font-bold text-foreground" : "font-medium text-muted-foreground")}>{n.title || n.message || n.body || ''}</p>
-                            {n.body && <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>}
-                            <p className="text-[9px] text-muted-foreground mt-1 flex items-center gap-1.5 font-medium">
+                            {n.body && <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-2">{n.body}</p>}
+                            <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-1.5 font-medium">
                               <span className="w-1 h-1 rounded-full bg-border"/> {formatRelativeTime(n.created_at)}
                             </p>
                           </div>
@@ -396,7 +416,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
             </div>
             <div className="hidden sm:block text-left">
               <p className="text-xs font-semibold leading-tight max-w-[100px] truncate">{profile?.full_name?.split(' ')[0] || 'User'}</p>
-              <p className="text-[10px] text-muted-foreground leading-tight capitalize">{roleSlug?.replace(/_/g,' ')}</p>
+              <p className="text-[11px] text-muted-foreground leading-tight capitalize">{roleSlug?.replace(/_/g,' ')}</p>
             </div>
             <ChevronDown className={cn('w-3 h-3 text-muted-foreground transition-transform', showProfile && 'rotate-180')}/>
           </button>

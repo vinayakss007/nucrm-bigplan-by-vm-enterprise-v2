@@ -172,6 +172,7 @@ interface TeamSettingsClientProps {
 
 export default function TeamSettingsClient({ members: initialMembers, invitations: initialInvitations, roles, _tenantId, currentUserId }: TeamSettingsClientProps) {
   const [members, setMembers]         = useState(initialMembers ?? []);
+  const [roleSavingId, setRoleSavingId] = useState<string | null>(null);
   const [invitations, setInvitations] = useState(initialInvitations ?? []);
   const [showInvite, setShowInvite]   = useState(false);
   const [mode, setMode]               = useState<'invite' | 'direct'>('invite');
@@ -255,11 +256,20 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
   // #2231: mutations must distinguish transport failure (network drop — used
   // to be a silent unhandled rejection) from a non-2xx response (server error).
   const changeRole = async (memberId: string, roleSlug: string) => {
+    if (roleSavingId) return;
+    const previous = members.find(m => m.id === memberId)?.role_slug;
+    setRoleSavingId(memberId);
+    // Optimistic so the select cannot sit on a value the server refused;
+    // rollback below puts the old role back on failure.
+    setMembers(ms => ms.map(m => m.id === memberId ? { ...m, role_slug: roleSlug } : m));
     try {
       await fetchJsonOrThrow('/api/tenant/members',{ method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({memberId,action:'change_role',role_slug:roleSlug}) });
       toast.success('Role updated'); reload();
     } catch (err) {
+      if (previous) setMembers(ms => ms.map(m => m.id === memberId ? { ...m, role_slug: previous } : m));
       toast.error(err instanceof Error ? err.message : 'Network error — role was not updated');
+    } finally {
+      setRoleSavingId(null);
     }
   };
 
@@ -308,7 +318,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {Object.entries(ROLE_DESCRIPTIONS).map(([slug,desc]) => (
             <div key={slug} className="flex items-start gap-2">
-              <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 mt-0.5 capitalize', ROLE_COLORS[slug]||ROLE_COLORS["viewer"])}>
+              <span className={cn('text-[11px] font-bold px-1.5 py-0.5 rounded-full shrink-0 mt-0.5 capitalize', ROLE_COLORS[slug]||ROLE_COLORS["viewer"])}>
                 {slug.replace('_',' ')}
               </span>
               <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
@@ -323,13 +333,13 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
           <div className="flex items-center justify-between border-b border-border pb-3">
             <div>
               <p className="text-sm font-semibold">{mode === 'invite' ? 'Invite Team Member' : 'Create Team Member'}</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">
+              <p className="text-[11px] text-muted-foreground mt-0.5">
                 {mode === 'invite' ? 'User will receive an email to join' : 'User account will be created immediately'}
               </p>
             </div>
             <div className="flex items-center gap-1.5 p-1 bg-muted rounded-lg shrink-0">
-              <button type="button" onClick={() => setMode('invite')} className={cn('px-3 py-1 text-[10px] font-bold rounded-md transition-all', mode === 'invite' ? 'bg-background shadow-sm text-violet-600' : 'text-muted-foreground')}>INVITE</button>
-              <button type="button" onClick={() => setMode('direct')} className={cn('px-3 py-1 text-[10px] font-bold rounded-md transition-all', mode === 'direct' ? 'bg-background shadow-sm text-violet-600' : 'text-muted-foreground')}>DIRECT</button>
+              <button type="button" onClick={() => setMode('invite')} className={cn('px-3 py-1 text-[11px] font-bold rounded-md transition-all', mode === 'invite' ? 'bg-background shadow-sm text-violet-600' : 'text-muted-foreground')}>INVITE</button>
+              <button type="button" onClick={() => setMode('direct')} className={cn('px-3 py-1 text-[11px] font-bold rounded-md transition-all', mode === 'direct' ? 'bg-background shadow-sm text-violet-600' : 'text-muted-foreground')}>DIRECT</button>
             </div>
           </div>
 
@@ -394,7 +404,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
           </div>
 
           <div className="flex items-center justify-between gap-4 pt-2">
-            <p className="text-[10px] text-muted-foreground flex-1">
+            <p className="text-[11px] text-muted-foreground flex-1">
               {ROLE_DESCRIPTIONS[inviteRole] || 'Custom role permissions will apply.'}
             </p>
             <div className="flex gap-2 shrink-0">
@@ -424,11 +434,11 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-sm font-medium">{m.full_name||'—'}</p>
-                    {isMe && <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">You</span>}
-                    {m.email_verified === false && <span className="text-[10px] bg-amber-100 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400 px-1.5 py-0.5 rounded-full">Unverified</span>}
+                    {isMe && <span className="text-[11px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">You</span>}
+                    {m.email_verified === false && <span className="text-[11px] bg-amber-100 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400 px-1.5 py-0.5 rounded-full">Unverified</span>}
                   </div>
                   <p className="text-xs text-muted-foreground">{m.email}</p>
-                  <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground">
+                  <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground">
                     {(m.contact_count??0) > 0 && <span>{m.contact_count??0} contacts</span>}
                     {(m.deal_count??0) > 0 && <span>{m.deal_count??0} deals</span>}
                     {(m.task_count??0) > 0 && <span>{m.task_count??0} tasks</span>}
@@ -437,7 +447,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
                 </div>
                 {/* Role selector */}
                 {!isMe && (
-                  <select value={m.role_slug} onChange={e=>changeRole(m.id, e.target.value)}
+                  <select value={m.role_slug} onChange={e=>changeRole(m.id, e.target.value)} disabled={roleSavingId === m.id}
                     className={cn('text-xs px-2 py-1.5 rounded-lg border border-border bg-transparent focus:outline-none focus:ring-1 focus:ring-violet-500', ROLE_COLORS[m.role_slug]||ROLE_COLORS["viewer"])}>
                     {roles.map((r: TeamRole) =>(
                       <option key={r.id} value={r.slug} className="bg-card text-foreground">{r.name}</option>

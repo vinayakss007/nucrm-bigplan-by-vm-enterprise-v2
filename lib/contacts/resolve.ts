@@ -31,7 +31,6 @@
 
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { contacts, companies, tenants } from '@/drizzle/schema';
-import type { TenantDb } from '@/lib/db';
 import type { RlsTransaction } from '@/lib/db/rls';
 
 export interface ResolveLeadInput {
@@ -65,7 +64,7 @@ export interface ResolveResult {
  * Returns null if no companyName provided.
  */
 export async function resolveOrCreateCompany(
-  tx: RlsTransaction | TenantDb,
+  tx: RlsTransaction,
   tenantId: string,
   userId: string | null,
   lead: Pick<ResolveLeadInput, 'companyName' | 'companyId' | 'companyIndustry' | 'website'>,
@@ -91,9 +90,7 @@ export async function resolveOrCreateCompany(
       name,
       industry: lead.companyIndustry || null,
       website: lead.website || null,
-      // Public capture paths (forms, chat, embed) have no authenticated actor.
-      // createdBy is an FK to users, so the nil sentinel must not be written.
-      createdBy: userId || undefined,
+      createdBy: userId,
     })
     .returning({ id: companies.id });
 
@@ -106,9 +103,13 @@ export async function resolveOrCreateCompany(
  * Email is the dedup key (lower-cased + trimmed). When merging into an
  * existing contact we DON'T overwrite fields the contact already has —
  * we only fill blanks and bump score upward.
+ *
+ * `userId` is nullable because public capture (a form submission or a chat
+ * visitor, #4623) has no authenticated actor: the audit column is a nullable FK
+ * and a sentinel uuid would violate it.
  */
 export async function resolveOrCreateContactForLead(
-  tx: RlsTransaction | TenantDb,
+  tx: RlsTransaction,
   tenantId: string,
   userId: string | null,
   lead: ResolveLeadInput,
@@ -163,7 +164,7 @@ export async function resolveOrCreateContactForLead(
       city: lead.city || null,
       linkedinUrl: lead.linkedinUrl || null,
       assignedTo: (lead.assignedTo as string | null) || null,
-      createdBy: userId || undefined,
+      createdBy: userId,
       notes: lead.internalNotes || null,
     })
     .returning({ id: contacts.id });

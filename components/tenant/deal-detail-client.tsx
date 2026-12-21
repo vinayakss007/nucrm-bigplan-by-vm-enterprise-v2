@@ -27,6 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { orderRecordTabs } from '@/components/tenant/records/record-tab-order';
 
 const DEFAULT_STAGES = [
   { id: 'lead', label: 'Lead', color: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400' },
@@ -192,12 +193,17 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
   const handleSave = async () => {
     setSaving(true);
     try {
+      // stage may be an id (from the picker) or a legacy name; send the field
+      // the API expects for each so a picked stage cannot be read as a name.
+      const { stage: stageValue, ...rest } = editForm;
+      const stageIsId = stages.some(s => s.id === stageValue);
       // #3408: a refused edit throws with the server's reason and keeps the dialog open.
       await fetchJsonOrThrow(`/api/tenant/deals/${deal.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...editForm,
+          ...rest,
+          ...(stageIsId ? { stage_id: stageValue } : { stage: stageValue }),
           value: Number(editForm.value) || 0,
           probability: Number(editForm.probability) || 10,
         }),
@@ -342,7 +348,26 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {permissions.canEdit && (
-              <DropdownMenuItem onClick={() => setShowEdit(true)}>
+              <DropdownMenuItem onClick={() => router.push(`/tenant/quotes?action=create&deal_id=${deal.id}`)}>
+                <FileText className="mr-2 h-4 w-4" /> Create Quote
+              </DropdownMenuItem>
+            )}
+            {permissions.canEdit && (
+              <DropdownMenuItem onClick={() => {
+                // Re-seed from the current deal and resolve its stage name to
+                // the picker's stage id, so the select shows the real stage.
+                setEditForm({
+                  title: deal.title || '',
+                  value: deal.value?.toString() || '0',
+                  stage: stages.find(s => s.id === deal.stage)?.id
+                    ?? stages.find(s => s.label?.toLowerCase() === String(deal.stage ?? '').toLowerCase())?.id
+                    ?? (deal.stage || 'lead'),
+                  probability: deal.probability?.toString() || '10',
+                  close_date: deal.closeDate ? new Date(deal.closeDate).toISOString().split('T')[0] : '',
+                  description: deal.description || deal.notes || '',
+                });
+                setShowEdit(true);
+              }}>
                 <Edit className="mr-2 h-4 w-4" /> Edit
               </DropdownMenuItem>
             )}
@@ -381,19 +406,18 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border overflow-x-auto">
-        {(['overview', 'tasks', 'activities', 'related', 'timeline', 'forecast', 'documents'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={cn(
-              'px-4 py-2 text-sm font-medium border-b-2 transition-colors capitalize shrink-0 whitespace-nowrap',
-              activeTab === tab
+        {orderRecordTabs([
+          { id: 'overview', label: 'Overview' }, { id: 'tasks', label: `Tasks (${tasks.length})` }, { id: 'activities', label: `Conversation (${activities.length})` },
+          { id: 'related', label: 'Related' }, { id: 'timeline', label: 'Timeline' }, { id: 'forecast', label: 'Forecast' }, { id: 'documents', label: 'Documents' },
+        ] as const).map(tab => (
+          <button key={tab.id} data-tab={tab.id} onClick={() => setActiveTab(tab.id)}
+            className={cn('px-4 py-2 text-sm font-medium border-b-2 transition-colors shrink-0 whitespace-nowrap',
+              activeTab === tab.id
                 ? 'border-violet-500 text-violet-600'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             )}
           >
-            {tab} {tab === 'tasks' && `(${tasks.length})`}
-            {tab === 'activities' && `(${activities.length})`}
+            {tab.label}
           </button>
         ))}
       </div>
@@ -474,7 +498,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                             </p>
                           )}
                         </div>
-                        <Badge className={cn('text-[10px] font-semibold', sCfg.color)}>{sCfg.label}</Badge>
+                        <Badge className={cn('text-[11px] font-semibold', sCfg.color)}>{sCfg.label}</Badge>
                         <span className={cn('text-xs font-semibold', pCfg.color)}>{pCfg.label}</span>
                       </div>
                     );

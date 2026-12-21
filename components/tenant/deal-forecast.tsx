@@ -112,7 +112,7 @@ export default function DealForecast({ dealId }: { dealId: string }) {
     return (
       <div className="space-y-4">
         <h3 className="text-sm font-semibold">Edit Forecast</h3>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="df-expected-close-date" className="text-xs text-muted-foreground block mb-1">Expected Close Date</label>
             <input id="df-expected-close-date" type="date" className="w-full px-3 py-2 border rounded-lg bg-background text-sm" value={form.expected_close_date} onChange={e => setForm({ ...form, expected_close_date: e.target.value })} />

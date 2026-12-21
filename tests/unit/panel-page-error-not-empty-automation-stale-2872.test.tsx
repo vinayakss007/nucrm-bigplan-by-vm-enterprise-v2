@@ -62,11 +62,15 @@ const AUTOMATIONS = '/api/tenant/automations';
 const SEQUENCES = '/api/tenant/sequences';
 
 const NOW = '2026-03-04T10:00:00.000Z';
-// One of the five pre-builts is ON in the tenant's rows; the other four are off.
+// The real API returns the five prebuilt DEFINITIONS merged with this tenant's
+// enabled flags (lib/automation/workflows.ts + automation_workflows). One is ON.
 const workflowRows = {
   data: [
-    { workflow_id: 'welcome-email', enabled: true, run_count: 12, last_run_at: NOW },
-    { workflow_id: 'task-due-reminder', enabled: false, run_count: 0, last_run_at: null },
+    { id: 'welcome-email', name: 'Welcome Email', description: 'Send welcome email when contact is created', trigger: { type: 'contact.created' }, category: 'Email', enabled: true, run_count: 12, last_run_at: NOW },
+    { id: 'task-due-reminder', name: 'Task Due Reminder', description: 'Remind when task is due today (runs daily 9AM)', trigger: { type: 'schedule.daily' }, category: 'Notifications', enabled: false, run_count: 0, last_run_at: null },
+    { id: 'deal-stage-change', name: 'Deal Stage Alert', description: 'Notify team when deal moves to a new stage', trigger: { type: 'deal.stage_changed' }, category: 'Notifications', enabled: false, run_count: 0, last_run_at: null },
+    { id: 'lead-assignment', name: 'Lead Assignment Notice', description: 'Notify rep when a lead is assigned to them', trigger: { type: 'contact.updated' }, category: 'Assignment', enabled: false, run_count: 0, last_run_at: null },
+    { id: 'follow-up-reminder', name: 'Follow-up Reminder', description: 'Remind when a follow-up is due', trigger: { type: 'schedule.daily' }, category: 'Notifications', enabled: false, run_count: 0, last_run_at: null },
   ],
 };
 const automationRows = {
@@ -125,7 +129,7 @@ describe('automation: the pre-built read keeps its switches and its counter (#28
     wrapped(<AutomationPage />);
     expect(tabLabel('Pre-built')).toBe('Pre-built (1/5)');
     expect(screen.getByText('Welcome Email')).toBeTruthy();
-    expect(screen.getByText('Deal Won Celebration')).toBeTruthy();
+    expect(screen.getByText('Follow-up Reminder')).toBeTruthy();
     expect(screen.getAllByText('ON').length).toBeGreaterThan(0);
     expect(alerts()).toMatch(/last read/i);
     expect(alerts()).toMatch(/Request failed \(504\)/);

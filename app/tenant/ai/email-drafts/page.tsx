@@ -199,7 +199,7 @@ export default function AIEmailDraftsPage() {
             </button>
           </div>
           <p className="text-sm text-foreground whitespace-pre-wrap mt-3">{result.body}</p>
-          <p className="text-[10px] text-muted-foreground mt-3">{result.provider} · {result.model} · saved to drafts</p>
+          <p className="text-[11px] text-muted-foreground mt-3">{result.provider} · {result.model} · saved to drafts</p>
         </div>
       )}
 

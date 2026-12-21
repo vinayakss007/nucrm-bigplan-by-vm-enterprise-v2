@@ -253,7 +253,7 @@ export default function TenantBackupSettingsPage() {
                 className={inp}
                 placeholder="https://<account-id>.r2.cloudflarestorage.com (leave blank for AWS S3)"
               />
-              <p className="text-[10px] text-muted-foreground mt-0.5">
+              <p className="text-[11px] text-muted-foreground mt-0.5">
                 Leave empty for standard AWS S3. Set for R2, MinIO, or compatible services.
               </p>
             </div>
@@ -372,7 +372,7 @@ export default function TenantBackupSettingsPage() {
               <option value="0 */6 * * *">Every 6 hours</option>
               <option value="0 */12 * * *">Every 12 hours</option>
             </select>
-            <p className="text-[10px] text-muted-foreground mt-1">Current: {config.schedule}</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Current: {config.schedule}</p>
           </div>
 
           {/* Retention days */}
@@ -393,7 +393,7 @@ export default function TenantBackupSettingsPage() {
               <option value="180">180 days</option>
               <option value="365">1 year</option>
             </select>
-            <p className="text-[10px] text-muted-foreground mt-1">Auto-delete backups older than {config.retention_days} days</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Auto-delete backups older than {config.retention_days} days</p>
           </div>
 
           {/* Point in time recovery */}
@@ -520,24 +520,24 @@ export default function TenantBackupSettingsPage() {
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-medium capitalize">{b.backup_type} Backup</p>
                       {b.initiated_auto && (
-                        <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">
+                        <span className="text-[11px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">
                           auto
                         </span>
                       )}
-                      <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded-full capitalize', s.bg, s.color)}>
+                      <span className={cn('text-[11px] font-bold px-1.5 py-0.5 rounded-full capitalize', s.bg, s.color)}>
                         {b.status}
                       </span>
                     </div>
                     {b.error_message && (
-                      <p className="text-[10px] text-red-600 mt-0.5 truncate">{b.error_message}</p>
+                      <p className="text-[11px] text-red-600 mt-0.5 truncate">{b.error_message}</p>
                     )}
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-xs text-foreground/70">{formatBytes(b.size_bytes)}</p>
                     {b.duration_ms && (
-                      <p className="text-[10px] text-muted-foreground">{(b.duration_ms / 1000).toFixed(1)}s</p>
+                      <p className="text-[11px] text-muted-foreground">{(b.duration_ms / 1000).toFixed(1)}s</p>
                     )}
-                    <p className="text-[10px] text-muted-foreground">{formatRelativeTime(b.created_at, now)}</p>
+                    <p className="text-[11px] text-muted-foreground">{formatRelativeTime(b.created_at, now)}</p>
                   </div>
                 </div>
               );

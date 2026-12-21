@@ -239,18 +239,18 @@ export default function ModulesPage() {
                     : 'border-border bg-card hover:border-violet-200 dark:hover:border-violet-700'
                 )}>
                 {isActive && (
-                  <div className="absolute top-3 right-3 flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 dark:text-emerald-400 px-2 py-0.5 rounded-full">
+                  <div className="absolute top-3 right-3 flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 dark:text-emerald-400 px-2 py-0.5 rounded-full">
                     <Check className="w-3 h-3" />Installed
                   </div>
                 )}
                 {isDisabled && (
-                  <div className="absolute top-3 right-3 text-[10px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Disabled</div>
+                  <div className="absolute top-3 right-3 text-[11px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">Disabled</div>
                 )}
                 <div className="flex items-start gap-3 mb-3">
                   <span className="text-3xl">{mod.icon}</span>
                   <div>
                     <h3 className="font-semibold text-sm">{mod.name}</h3>
-                    <span className={cn('text-[10px] font-medium px-1.5 py-0.5 rounded', CATEGORY_COLORS[mod.category] ?? '')}>
+                    <span className={cn('text-[11px] font-medium px-1.5 py-0.5 rounded', CATEGORY_COLORS[mod.category] ?? '')}>
                       {CATEGORY_LABELS[mod.category] ?? mod.category}
                     </span>
                   </div>
@@ -291,7 +291,7 @@ export default function ModulesPage() {
                 <span className="text-3xl">{selected.icon}</span>
                 <div>
                   <DialogTitle className="font-bold">{selected.name}</DialogTitle>
-                  <span className={cn('text-[10px] font-medium px-1.5 py-0.5 rounded', CATEGORY_COLORS[selected.category] ?? '')}>
+                  <span className={cn('text-[11px] font-medium px-1.5 py-0.5 rounded', CATEGORY_COLORS[selected.category] ?? '')}>
                     {CATEGORY_LABELS[selected.category]}
                   </span>
                 </div>

@@ -170,14 +170,14 @@ export default function APIKeysPage() {
             {keys.map(k=>(
               <div key={k.id} className="flex items-start gap-4 px-5 py-4">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2"><p className="text-sm font-semibold">{k.name}</p>{!k.is_active&&<span className="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full font-bold">Revoked</span>}</div>
+                  <div className="flex items-center gap-2"><p className="text-sm font-semibold">{k.name}</p>{!k.is_active&&<span className="text-[11px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded-full font-bold">Revoked</span>}</div>
                   <p className="text-xs font-mono text-muted-foreground mt-0.5">{k.key_prefix}</p>
                   <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                     <span>Created {formatDate(k.created_at)}</span>
                     {k.last_used_at&&<span>Last used {formatRelativeTime(k.last_used_at)}</span>}
                     {k.expires_at&&<span>Expires {formatDate(k.expires_at)}</span>}
                   </div>
-                  {(k.scopes?.length ?? 0) > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{k.scopes?.map((s:string)=><span key={s} className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">{s}</span>)}</div>}
+                  {(k.scopes?.length ?? 0) > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{k.scopes?.map((s:string)=><span key={s} className="text-[11px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">{s}</span>)}</div>}
                 </div>
                 <button onClick={()=>del(k.id)} className="p-1.5 rounded hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors shrink-0">
                   <Trash2 className="w-4 h-4" />

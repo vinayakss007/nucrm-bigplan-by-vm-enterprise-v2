@@ -22,7 +22,7 @@ export interface HealthCheck {
 
 export interface RevenueData {
   mrr?: { mrr?: number; paying?: number; trialing?: number; free_tier?: number };
-  events?: { id: string; event_type: string; tenant_name?: string; amount?: number; created_at: string }[];
+  events?: { id: string; eventType: string; tenantName?: string; amount?: number; createdAt: string }[];
 }
 
 export interface UsageData {

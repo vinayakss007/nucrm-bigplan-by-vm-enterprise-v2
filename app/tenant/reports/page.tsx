@@ -163,7 +163,7 @@ export default function ReportsPage() {
                 <r.icon className={cn('w-4 h-4 mt-0.5 shrink-0', selectedType === r.id ? 'text-violet-600' : 'text-muted-foreground')} />
                 <div>
                   <p className={cn('text-sm font-medium', selectedType === r.id && 'text-violet-600 dark:text-violet-400')}>{r.label}</p>
-                  <p className="text-[10px] text-muted-foreground">{r.desc}</p>
+                  <p className="text-[11px] text-muted-foreground">{r.desc}</p>
                 </div>
               </button>
             ))}

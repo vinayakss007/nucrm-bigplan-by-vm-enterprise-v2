@@ -158,7 +158,7 @@ function CalendarInner() {
               </div>
               <div>
                 <p className="text-lg font-bold">{s.value}</p>
-                <p className="text-[10px] text-muted-foreground">{s.label}</p>
+                <p className="text-[11px] text-muted-foreground">{s.label}</p>
               </div>
             </div>
           </div>
@@ -191,7 +191,7 @@ function CalendarInner() {
                 }} aria-label={viewMode === 'day' ? 'Next day' : viewMode === 'week' ? 'Next week' : 'Next month'} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent transition-colors"><ChevronRight className="w-4 h-4" /></button>
               </div>
             </div>
-            <div className="grid grid-cols-7 min-w-[560px] border-b border-border">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} className="p-1.5 sm:p-2 text-center text-[10px] sm:text-xs font-semibold text-muted-foreground">{d}</div>)}</div>
+            <div className="grid grid-cols-7 min-w-[560px] border-b border-border">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} className="p-1.5 sm:p-2 text-center text-[11px] sm:text-xs font-semibold text-muted-foreground">{d}</div>)}</div>
             {loading ? (
               <div className="grid grid-cols-7 min-w-[560px]">
                 {Array.from({ length: 35 }).map((_, i) => (
@@ -220,7 +220,7 @@ function CalendarInner() {
                           <e.icon className="w-2 h-2 shrink-0" />
                           {e.time && <span className="opacity-75 hidden sm:inline">{e.time} </span>}{e.title}
                         </button>
-                      ))}{de.length > 4 && <div className="text-[8px] sm:text-[9px] text-muted-foreground">+{de.length - 4} more</div>}</div>
+                      ))}{de.length > 4 && <div className="text-[8px] sm:text-[10px] text-muted-foreground">+{de.length - 4} more</div>}</div>
                     </div>
                   );
                 })}
@@ -239,7 +239,7 @@ function CalendarInner() {
                         const hasEvent = hourEvents.length > 0;
                         return (
                           <div key={h} className={cn('flex items-stretch border-b border-border min-h-[40px]', hasEvent && 'bg-violet-50 dark:bg-violet-950/10')}>
-                            <div className="w-14 sm:w-16 shrink-0 px-2 py-2 text-[10px] sm:text-xs text-muted-foreground font-medium border-r border-border">
+                            <div className="w-14 sm:w-16 shrink-0 px-2 py-2 text-[11px] sm:text-xs text-muted-foreground font-medium border-r border-border">
                               {h > 12 ? `${h - 12} PM` : h === 12 ? '12 PM' : `${h} AM`}
                             </div>
                             <div className="flex-1 px-2 py-1 flex flex-wrap gap-1 items-center">
@@ -276,7 +276,7 @@ function CalendarInner() {
                           <e.icon className="w-2 h-2 shrink-0" />
                           {e.time && <span className="opacity-75 hidden sm:inline">{e.time} </span>}{e.title}
                         </button>
-                      ))}{de.length > 2 && <div className="text-[8px] sm:text-[9px] text-muted-foreground">+{de.length - 2}</div>}</div>
+                      ))}{de.length > 2 && <div className="text-[8px] sm:text-[10px] text-muted-foreground">+{de.length - 2}</div>}</div>
                     </div>
                   );
                 })}
@@ -310,9 +310,9 @@ function CalendarInner() {
                           <e.icon className="w-3 h-3 text-muted-foreground shrink-0" />
                           <p className="text-xs font-medium truncate">{e.title}</p>
                         </div>
-                        {e.time && <p className="text-[10px] text-muted-foreground mt-0.5"><Clock className="w-2.5 h-2.5 inline mr-0.5" />{e.time}</p>}
-                        {e.contact && <p className="text-[10px] text-muted-foreground">{e.contact}</p>}
-                        <div className="hidden group-hover:flex items-center gap-1 mt-1 text-[10px] text-violet-600 font-medium">
+                        {e.time && <p className="text-[11px] text-muted-foreground mt-0.5"><Clock className="w-2.5 h-2.5 inline mr-0.5" />{e.time}</p>}
+                        {e.contact && <p className="text-[11px] text-muted-foreground">{e.contact}</p>}
+                        <div className="hidden group-hover:flex items-center gap-1 mt-1 text-[11px] text-violet-600 font-medium">
                           <ExternalLink className="w-2.5 h-2.5" />Open {e.type}
                         </div>
                       </div>
@@ -325,8 +325,8 @@ function CalendarInner() {
                           <e.icon className="w-3 h-3 text-muted-foreground shrink-0" />
                           <p className="text-xs font-medium truncate">{e.title}</p>
                         </div>
-                        {e.time && <p className="text-[10px] text-muted-foreground mt-0.5"><Clock className="w-2.5 h-2.5 inline mr-0.5" />{e.time}</p>}
-                        {e.contact && <p className="text-[10px] text-muted-foreground">{e.contact}</p>}
+                        {e.time && <p className="text-[11px] text-muted-foreground mt-0.5"><Clock className="w-2.5 h-2.5 inline mr-0.5" />{e.time}</p>}
+                        {e.contact && <p className="text-[11px] text-muted-foreground">{e.contact}</p>}
                       </div>
                     </div>
                   )}
@@ -351,7 +351,7 @@ function CalendarInner() {
                       <div className={cn('w-1.5 h-1.5 rounded-full mt-1 shrink-0', e.color)} />
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-medium truncate">{e.title}</p>
-                        <p className="text-[10px] text-muted-foreground">{format(new Date(e.date), 'MMM d')}{e.time ? ` at ${e.time}` : ''}</p>
+                        <p className="text-[11px] text-muted-foreground">{format(new Date(e.date), 'MMM d')}{e.time ? ` at ${e.time}` : ''}</p>
                       </div>
                     </Link>
                   ) : (
@@ -359,7 +359,7 @@ function CalendarInner() {
                       <div className={cn('w-1.5 h-1.5 rounded-full mt-1 shrink-0', e.color)} />
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-medium truncate">{e.title}</p>
-                        <p className="text-[10px] text-muted-foreground">{format(new Date(e.date), 'MMM d')}{e.time ? ` at ${e.time}` : ''}</p>
+                        <p className="text-[11px] text-muted-foreground">{format(new Date(e.date), 'MMM d')}{e.time ? ` at ${e.time}` : ''}</p>
                       </div>
                     </div>
                   )}
@@ -395,8 +395,8 @@ function CalendarInner() {
                         <e.icon className="w-3 h-3 text-muted-foreground shrink-0" />
                         <p className="text-xs font-medium truncate">{e.title}</p>
                       </div>
-                      {e.time && <p className="text-[10px] text-muted-foreground mt-0.5"><Clock className="w-2.5 h-2.5 inline mr-0.5" />{e.time}</p>}
-                      {e.contact && <p className="text-[10px] text-muted-foreground">{e.contact}</p>}
+                      {e.time && <p className="text-[11px] text-muted-foreground mt-0.5"><Clock className="w-2.5 h-2.5 inline mr-0.5" />{e.time}</p>}
+                      {e.contact && <p className="text-[11px] text-muted-foreground">{e.contact}</p>}
                     </div>
                   </Link>
                 ) : (
@@ -407,8 +407,8 @@ function CalendarInner() {
                         <e.icon className="w-3 h-3 text-muted-foreground shrink-0" />
                         <p className="text-xs font-medium truncate">{e.title}</p>
                       </div>
-                      {e.time && <p className="text-[10px] text-muted-foreground mt-0.5"><Clock className="w-2.5 h-2.5 inline mr-0.5" />{e.time}</p>}
-                      {e.contact && <p className="text-[10px] text-muted-foreground">{e.contact}</p>}
+                      {e.time && <p className="text-[11px] text-muted-foreground mt-0.5"><Clock className="w-2.5 h-2.5 inline mr-0.5" />{e.time}</p>}
+                      {e.contact && <p className="text-[11px] text-muted-foreground">{e.contact}</p>}
                     </div>
                   </div>
                 )}
@@ -433,7 +433,7 @@ function CalendarInner() {
                     <div className={cn('w-1.5 h-1.5 rounded-full mt-1 shrink-0', e.color)} />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium truncate">{e.title}</p>
-                      <p className="text-[10px] text-muted-foreground">{format(new Date(e.date), 'MMM d')}{e.time ? ` at ${e.time}` : ''}</p>
+                      <p className="text-[11px] text-muted-foreground">{format(new Date(e.date), 'MMM d')}{e.time ? ` at ${e.time}` : ''}</p>
                     </div>
                   </Link>
                 ) : (
@@ -441,7 +441,7 @@ function CalendarInner() {
                     <div className={cn('w-1.5 h-1.5 rounded-full mt-1 shrink-0', e.color)} />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium truncate">{e.title}</p>
-                      <p className="text-[10px] text-muted-foreground">{format(new Date(e.date), 'MMM d')}{e.time ? ` at ${e.time}` : ''}</p>
+                      <p className="text-[11px] text-muted-foreground">{format(new Date(e.date), 'MMM d')}{e.time ? ` at ${e.time}` : ''}</p>
                     </div>
                   </div>
                 )}

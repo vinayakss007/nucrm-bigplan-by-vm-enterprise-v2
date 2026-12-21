@@ -90,7 +90,7 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium line-clamp-2">{deal.title}</p>
           {deal.contactName && (
-            <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+            <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
               <User className="w-2.5 h-2.5" /> {deal.contactName}
             </p>
           )}
@@ -117,11 +117,11 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
             <div className="w-12 h-1 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
               <div className="h-full bg-violet-500 rounded-full" style={{ width: `${deal.probability}%` }} />
             </div>
-            <span className="text-[10px] text-muted-foreground">{deal.probability}%</span>
+            <span className="text-[11px] text-muted-foreground">{deal.probability}%</span>
           </div>
         )}
         {deal.assignedName && (
-          <span className="text-[10px] text-muted-foreground">{deal.assignedName.split(' ')[0]}</span>
+          <span className="text-[11px] text-muted-foreground">{deal.assignedName.split(' ')[0]}</span>
         )}
       </div>
     </div>

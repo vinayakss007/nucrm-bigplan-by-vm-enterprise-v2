@@ -45,11 +45,12 @@ function makeSelectChain(label: string) {
   return () => {
     txCalls.push(label);
     const b: Record<string, unknown> = {};
-    for (const m of ['from', 'innerJoin', 'where']) b[m] = () => b;
-    b['limit'] = () => Promise.resolve([{ ...formRow }]);
-    // Awaiting a drizzle query runs it; the OID allocation awaits `.where()`
-    // directly, so the chain has to be thenable like the real builder.
-    b['then'] = (resolve: (v: unknown) => unknown) => resolve([{ ...formRow }]);
+    for (const m of ['from', 'innerJoin', 'where', 'orderBy']) b[m] = () => b;
+    const rows = Promise.resolve([{ ...formRow }]) as Promise<unknown[]> & { for?: () => Promise<unknown[]> };
+    // Assignment rules ask for the row lock after limit(); the fake answers
+    // the same rows either way, which is enough for the route (no rule match).
+    rows.for = () => rows;
+    b['limit'] = () => rows;
     return b;
   };
 }
@@ -59,10 +60,8 @@ const txMock = {
   select: makeSelectChain('lookup'),
   query: {
     contacts: { findFirst: async () => null },
-    // #4623: form capture now funnels through lib/leads/capture, which
-    // dedupes against leads and resolves a company.
-    leads: { findFirst: async () => null },
     companies: { findFirst: async () => null },
+    leads: { findFirst: async () => null },
   },
   insert: () => {
     txCalls.push('insert');

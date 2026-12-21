@@ -256,7 +256,7 @@ export default function WebhooksPage() {
               <div className="space-y-3" role="group" aria-labelledby="wh-events-create">
                 {WEBHOOK_EVENT_GROUPS.map(group => (
                   <div key={group.label}>
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{group.label}</p>
+                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{group.label}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {group.events.map(event => (
                         <label key={event} className={cn('flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm',
@@ -308,7 +308,7 @@ export default function WebhooksPage() {
               <div className="space-y-3" role="group" aria-labelledby="wh-events-edit">
                 {WEBHOOK_EVENT_GROUPS.map(group => (
                   <div key={group.label}>
-                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{group.label}</p>
+                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">{group.label}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {group.events.map(event => (
                         <label key={event} className={cn('flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm',
@@ -386,7 +386,7 @@ export default function WebhooksPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="font-semibold text-sm">{wh.name}</p>
-                      <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full',
+                      <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full',
                         wh.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>
                         {wh.is_active ? 'Active' : 'Paused'}
                       </span>

@@ -23,8 +23,8 @@ export function getProvider(type: 'google' | 'outlook'): CalendarProvider {
 }
 
 export async function getIntegrationConfig(tenantId: string, providerType: 'google' | 'outlook') {
-  const [integration] = await withTenantDb(tenantId, NO_USER_SENTINEL, async (db) =>
-    db
+  const [integration] = await withTenantDb(tenantId, NO_USER_SENTINEL, async (tx) =>
+    tx
       .select()
       .from(integrations)
       .where(
@@ -127,8 +127,8 @@ export async function syncCalendarEvents(
   const externalEvents = await provider.listEvents(accessToken, from, to);
 
   // Get existing meetings in the time range
-  const existingMeetings = await withTenantDb(tenantId, userId, async (db) =>
-    db
+  const existingMeetings = await withTenantDb(tenantId, userId, async (tx) =>
+    tx
       .select()
       .from(meetings)
       .where(
@@ -246,8 +246,8 @@ export async function pushMeetingToCalendar(
     accessToken = tokens.accessToken;
   }
 
-  const [meeting] = await withTenantDb(tenantId, NO_USER_SENTINEL, async (db) =>
-    db
+  const [meeting] = await withTenantDb(tenantId, NO_USER_SENTINEL, async (tx) =>
+    tx
       .select()
       .from(meetings)
       .where(and(eq(meetings.id, meetingId), eq(meetings.tenantId, tenantId)))
@@ -275,8 +275,8 @@ export async function pushMeetingToCalendar(
   }
 
   // Update meeting with sync info
-  await withTenantDb(tenantId, NO_USER_SENTINEL, async (db) =>
-    db
+  await withTenantDb(tenantId, NO_USER_SENTINEL, async (tx) =>
+    tx
       .update(meetings)
       .set({
         externalId,
@@ -319,8 +319,8 @@ export async function syncMeetingToCalendar(tenantId: string, meetingId: string)
  * sync columns. No-op for meetings that were never pushed.
  */
 export async function removeMeetingFromCalendar(tenantId: string, meetingId: string): Promise<boolean> {
-  const [meeting] = await withTenantDb(tenantId, NO_USER_SENTINEL, async (db) =>
-    db
+  const [meeting] = await withTenantDb(tenantId, NO_USER_SENTINEL, async (tx) =>
+    tx
       .select({ externalId: meetings.externalId, syncProvider: meetings.syncProvider })
       .from(meetings)
       .where(and(eq(meetings.id, meetingId), eq(meetings.tenantId, tenantId)))
@@ -340,8 +340,8 @@ export async function removeMeetingFromCalendar(tenantId: string, meetingId: str
 
   await getProvider(providerType).deleteEvent(accessToken, meeting.externalId);
 
-  await withTenantDb(tenantId, NO_USER_SENTINEL, async (db) =>
-    db
+  await withTenantDb(tenantId, NO_USER_SENTINEL, async (tx) =>
+    tx
       .update(meetings)
       .set({ externalId: null, syncProvider: null, syncDirection: null, syncedAt: null, updatedAt: new Date() })
       .where(eq(meetings.id, meetingId)));

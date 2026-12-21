@@ -281,7 +281,7 @@ export default function TenantMcpPage() {
                   <span className="text-xs font-mono font-semibold text-foreground">{tool.name}</span>
                   <span
                     className={cn(
-                      'text-[10px] px-2 py-0.5 rounded-full font-medium',
+                      'text-[11px] px-2 py-0.5 rounded-full font-medium',
                       tool.readOnly ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500',
                     )}
                   >
@@ -290,7 +290,7 @@ export default function TenantMcpPage() {
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">{tool.description}</p>
                 {(tool.permission || tool.apiScope) && (
-                  <p className="text-[10px] font-mono text-muted-foreground/70 mt-1">
+                  <p className="text-[11px] font-mono text-muted-foreground/70 mt-1">
                     {tool.permission ? `perm: ${tool.permission}` : ''}
                     {tool.permission && tool.apiScope ? ' · ' : ''}
                     {tool.apiScope ? `scope: ${tool.apiScope}` : ''}
