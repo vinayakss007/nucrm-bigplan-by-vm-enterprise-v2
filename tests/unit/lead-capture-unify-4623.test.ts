@@ -108,6 +108,7 @@ function makeFakeTx() {
     insert,
     update,
     select: selectChain,
+    execute: async () => undefined,
   };
 
   return { state, tx };

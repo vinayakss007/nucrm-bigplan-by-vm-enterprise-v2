@@ -74,15 +74,29 @@ export interface CaptureLeadInput {
   lastName?: string | null;
   phone?: string | null;
   companyName?: string | null;
+  /** Company already resolved by the caller (the public lead door owns this). */
+  companyId?: string | null;
+  /** Lead title (webhook payloads carry one). */
+  title?: string | null;
   notes?: string | null;
+  /** Free-text message; stored in `leads.notes` on create. */
+  message?: string | null;
   /** A contact the caller already resolved (forms own their contact upsert). */
   contactId?: string | null;
   /** Explicit assignee. When absent the tenant's assignment rules decide. */
   assignedTo?: string | null;
+  /** Default owner when no explicit assignee and no rule decides. */
+  fallbackAssignee?: string | null;
+  /** Re-open a lost/unqualified lead when the same person comes back. */
+  reactivate?: boolean;
   formId?: string | null;
   tags?: string[];
   /** Extra capture detail kept in `leads.metadata` (never credentials). */
   metadata?: Record<string, unknown>;
+  /** Provenance merged into the capture metadata (webhook/public payloads). */
+  payload?: Record<string, unknown>;
+  /** Columns the calling door owns (custom fields, lifecycle stage, owner...). */
+  extraLeadFields?: Partial<typeof leads.$inferInsert>;
   /** Set false to skip the assignment engine (e.g. a caller replaying a lead). */
   applyAssignment?: boolean;
 }
@@ -111,10 +125,16 @@ export async function captureLead(
     lastName,
     phone,
     companyName,
+    companyId,
+    title,
     notes,
+    message,
     formId,
     tags,
     metadata,
+    payload,
+    fallbackAssignee,
+    reactivate,
     applyAssignment = true,
   } = input;
 
@@ -126,6 +146,7 @@ export async function captureLead(
   //    owned in one place. Forms already resolved theirs, so they pass it in.
   let contactId = input.contactId ?? null;
   let isNewContact = false;
+  let resolvedCompanyId = companyId ?? null;
   if (!contactId) {
     const resolved = await resolveOrCreateContactForLead(tx, tenantId, actorId, {
       firstName: firstName ?? null,
@@ -136,13 +157,23 @@ export async function captureLead(
       source: normalizedSource,
       tags: tags ?? null,
       internalNotes: notes ?? null,
-      assignedTo: input.assignedTo ?? null,
+      assignedTo: input.assignedTo ?? fallbackAssignee ?? null,
     });
     contactId = resolved.contactId;
     isNewContact = resolved.isNewContact;
+    resolvedCompanyId = resolvedCompanyId ?? resolved.companyId;
   }
 
-  // 2. Lead: de-duplicate by tenant + e-mail (case-insensitive, live rows).
+  // 2. Serialize concurrent captures for the same person: the duplicate check
+  //    below and the insert must be atomic, or two submissions both pass the
+  //    check and create two leads (#1061, #2530). Held to transaction end.
+  if (email) {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${tenantId} || ':' || ${email}, 0))`
+    );
+  }
+
+  // 3. Lead: de-duplicate by tenant + e-mail (case-insensitive, live rows).
   const existingLead = email
     ? await tx.query.leads.findFirst({
         where: and(
@@ -155,6 +186,7 @@ export async function captureLead(
           contactId: true,
           assignedTo: true,
           tags: true,
+          leadStatus: true,
           formSubmissionsCount: true,
         },
       })
@@ -165,6 +197,7 @@ export async function captureLead(
       source: normalizedSource,
       form_id: formId ?? null,
       ...(metadata ?? {}),
+      ...(payload ?? {}),
     },
   };
 
@@ -174,6 +207,10 @@ export async function captureLead(
       .set({
         contactId: existingLead.contactId ?? contactId,
         tags: mergedTags,
+        leadStatus:
+          reactivate && ['lost', 'unqualified'].includes(existingLead.leadStatus ?? '')
+            ? 'new'
+            : undefined,
         formSubmissionsCount: formId
           ? sql`COALESCE(${leads.formSubmissionsCount}, 0) + 1`
           : existingLead.formSubmissionsCount,
@@ -191,35 +228,44 @@ export async function captureLead(
     };
   }
 
-  // 3. New lead. No lead_oid here: allocation locks the tenant row, and public
+  // 4. New lead. No lead_oid here: allocation locks the tenant row, and public
   //    capture must not serialise every submission on that lock. The column is
   //    nullable and the public lead endpoint leaves it null too.
+  const doorFields = input.extraLeadFields ?? {};
+  const doorStatus = doorFields.leadStatus as string | undefined;
+  const doorLifecycle = doorFields.lifecycleStage as string | undefined;
+  const doorOwner = doorFields.ownerId as string | undefined;
   const [created] = await tx.insert(leads).values({
+    // Door-specific columns (custom fields, webhook status, owner, ...) go
+    // first; the shared defaults below only fill what the door left unset.
+    ...doorFields,
     tenantId,
     firstName: firstName?.trim() || 'Unknown',
     lastName: lastName?.trim() || '',
     email,
     phone: phone?.trim() || null,
+    title: title ?? null,
     companyName: companyName?.trim() || null,
+    companyId: resolvedCompanyId,
     source: normalizedSource,
-    leadStatus: 'new',
-    lifecycleStage: 'lead',
+    leadStatus: doorStatus ?? 'new',
+    lifecycleStage: doorLifecycle ?? 'lead',
     contactId,
     formId: formId ?? null,
-    notes: notes ?? null,
+    notes: message ?? notes ?? null,
     tags: tags ?? [],
-    assignedTo: input.assignedTo ?? null,
+    assignedTo: input.assignedTo ?? fallbackAssignee ?? null,
     createdBy: actorId,
-    ownerId: actorId,
+    ownerId: doorOwner ?? actorId,
     lastActivityAt: now,
     metadata: leadMetadata,
   }).returning({ id: leads.id });
 
   if (!created) throw new Error('Failed to capture lead');
 
-  // 4. Assignment rules run after the row exists (they log against its id).
-  let assignedTo = input.assignedTo ?? null;
-  if (!assignedTo && applyAssignment) {
+  // 5. Assignment rules run after the row exists (they log against its id).
+  let assignedTo = input.assignedTo ?? fallbackAssignee ?? null;
+  if (!input.assignedTo && applyAssignment) {
     const resolved = await resolveAssignee(tx, {
       tenantId,
       entityType: 'lead',
@@ -234,7 +280,7 @@ export async function captureLead(
     }
   }
 
-  // 5. History: one creation entry per lead, in the legacy lead timeline and
+  // 6. History: one creation entry per lead, in the legacy lead timeline and
   //    in the unified contact timeline. Repeats update the lead above instead
   //    of appending a second "created" row.
   await tx.insert(leadActivities).values({

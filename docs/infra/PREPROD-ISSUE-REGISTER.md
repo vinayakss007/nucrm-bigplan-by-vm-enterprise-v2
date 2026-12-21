@@ -5545,7 +5545,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
 - **Found by** reading **#3303**'s report against the tree rather than against its own numbers. The
   report's shape is right and one of its three routes was already fixed by other work:
   `app/api/webhooks/inbound/route.ts` now runs inside `withTenantScope`
-  (`app/api/webhooks/inbound/route.ts:829` (re-pinned 2026-12-17 from :828), `:1105`, imported at `:7` — re-pinned 2026-11-13 for **#3516**; earlier re-pinned 2026-11-11: **#3246**'s
+  (`app/api/webhooks/inbound/route.ts:827` (re-pinned 2026-12-18 from :829; earlier 2026-12-17 from :828), `:1103` (re-pinned 2026-12-18 from :1105), imported at `:7` — re-pinned 2026-11-13 for **#3516**; earlier re-pinned 2026-11-11: **#3246**'s
   tenant-bound transaction landed above both and its stage lookups moved to `lib/webhooks/inbound-stages.ts`;
   was `:876`/`:1145`, imported at `:9`) and adopts the workspace
   inside its authenticator (`setTenantContext(row.tenantId, row.userId ?? NO_USER_SENTINEL)` at
@@ -5670,7 +5670,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
 - **Found by** re-measuring **#3403**'s own file list against this tree instead of trusting it, the way
   **PP-080** did. Seven files sit under `app/api/webhooks/`, and five were already covered:
   `inbound` adopts the workspace inside its authenticator (`withTenantScope` at
-  `app/api/webhooks/inbound/route.ts:829` (re-pinned 2026-12-17 from :828)/`:1105` — re-pinned 2026-11-13 by **#3516**; earlier re-pinned 2026-11-11 by **#3246**, whose tenant-bound
+  `app/api/webhooks/inbound/route.ts:827` (re-pinned 2026-12-18 from :829; earlier 2026-12-17 from :828)/`:1103` (re-pinned 2026-12-18 from :1105) — re-pinned 2026-11-13 by **#3516**; earlier re-pinned 2026-11-11 by **#3246**, whose tenant-bound
   transaction and stage-module split moved both; was `:876`/`:1145` — `setTenantContext(row.tenantId, row.userId ?? NO_USER_SENTINEL)`
   at `lib/webhooks/inbound-auth.ts:71`), `payu` already runs **every** write inside
   `withTenantContext(owner.tenantId, NO_USER_SENTINEL, …)` (`app/api/webhooks/payu/route.ts:159` (re-pinned 2026-12-17 from :158; prior re-pin from `:157` on 2026-11-12 — **#3246**) — the
