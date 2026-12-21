@@ -33,12 +33,12 @@ interface MonitoringData {
     total_users?: number;
     unresolved_errors?: number;
   };
-  planDist?: Array<{ name: string; tenant_count: number; price_monthly: number }>;
+  planDist?: Array<{ name: string; tenantCount: number; priceMonthly: number }>;
   tenantGrowth?: Array<{ day: string; count: number }>;
   backupStatus?: { total?: number; completed?: number; failed?: number; running?: number };
   restoreStatus?: { total?: number; pending?: number; running?: number; completed?: number; failed?: number };
-  recentBackups?: Array<{ id: string; status: string; backup_name?: string; size_bytes?: number; created_at: string }>;
-  recentErrors?: Array<{ id: string; level: string; message: string; created_at: string }>;
+  recentBackups?: Array<{ id: string; status: string; backupName?: string; sizeBytes?: number; createdAt: string }>;
+  recentErrors?: Array<{ id: string; level: string; message: string; createdAt: string }>;
 }
 
 const CHART_STYLE = { background:'transparent' };
@@ -146,8 +146,8 @@ export default function MonitoringPage() {
 
   // Plan distribution
   const planDist = (data?.planDist||[]).map((p) => ({
-    name: p.name, count: p.tenant_count,
-    revenue: Number(p.price_monthly) * Number(p.tenant_count),
+    name: p.name, count: p.tenantCount,
+    revenue: Number(p.priceMonthly) * Number(p.tenantCount),
   }));
 
   // Tenant growth — fill missing days
@@ -314,11 +314,11 @@ export default function MonitoringPage() {
                     b.status === 'failed' ? 'bg-red-500/20 text-red-400' :
                     'bg-blue-500/20 text-blue-400'
                   )}>{b.status}</span>
-                  <span className="text-white/60">{b.backup_name || 'Backup'}</span>
+                  <span className="text-white/60">{b.backupName || 'Backup'}</span>
                 </div>
                 <div className="flex items-center gap-4 text-white/30">
-                  <span>{b.size_bytes ? `${(b.size_bytes / 1024 / 1024).toFixed(1)} MB` : '—'}</span>
-                  <span>{formatRelativeTime(b.created_at)}</span>
+                  <span>{b.sizeBytes ? `${(b.sizeBytes / 1024 / 1024).toFixed(1)} MB` : '—'}</span>
+                  <span>{formatRelativeTime(b.createdAt)}</span>
                 </div>
               </div>
             ))}
@@ -389,7 +389,7 @@ export default function MonitoringPage() {
               <div key={e.id} className="flex items-start gap-3 text-xs">
                 <span className={cn('px-1.5 py-0.5 rounded font-bold shrink-0 uppercase',e.level==='fatal'?'bg-red-500/20 text-red-400':'bg-amber-500/20 text-amber-400')}>{e.level}</span>
                 <span className="text-white/60 flex-1 truncate">{e.message}</span>
-                <span className="text-white/30 shrink-0">{formatRelativeTime(e.created_at)}</span>
+                <span className="text-white/30 shrink-0">{formatRelativeTime(e.createdAt)}</span>
               </div>
             ))}
           </div>
