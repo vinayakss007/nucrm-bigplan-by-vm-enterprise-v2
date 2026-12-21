@@ -24,12 +24,30 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { logError } from '@/lib/errors-server';
 import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
+import { uuidIdSchema } from '@/lib/validation/uuid';
 import { evaluateAutomations, type TriggerPayload } from './engine';
 import { executeWorkflow } from './workflow-executor';
 import { goalMet, readTriggerPolicy } from './workflow-snapshot';
 
+/**
+ * A tenant id that is not a uuid is a caller bug (a fixture or a slug passed
+ * as an id), not a database failure. Left ungated it reached Postgres and was
+ * filed as `22P02 invalid input syntax for type uuid` (#4913).
+ */
+function isUuidTenant(tenantId: string, context: string): boolean {
+  if (uuidIdSchema.safeParse(tenantId).success) return true;
+  void logError({
+    error: new Error(`tenantId is not a uuid: ${tenantId}`),
+    context,
+    level: 'warning',
+    captureToSentry: false,
+  });
+  return false;
+}
+
 /** Rules first (existing behaviour), then every event-triggered visual workflow. */
 export async function processTriggerEvent(payload: TriggerPayload): Promise<void> {
+  if (!isUuidTenant(payload.tenantId, 'automation/processTriggerEvent')) return;
   // #4754: an inbound webhook is a trigger KIND. It must reach `webhook`
   // workflows, and must not be evaluated as an entity event (there is no
   // entity called "webhook").
@@ -42,6 +60,7 @@ export async function processTriggerEvent(payload: TriggerPayload): Promise<void
 }
 
 export async function runEventWorkflows(payload: TriggerPayload): Promise<void> {
+  if (!isUuidTenant(payload.tenantId, 'automation/runEventWorkflows')) return;
   await withFreshTenantPin(
     payload.tenantId,
     payload.userId ?? getTenantCarrier()?.userId,
@@ -118,6 +137,7 @@ async function runEventWorkflowsInner(payload: TriggerPayload): Promise<void> {
 
 /** Run every active `webhook`-kind workflow for an inbound webhook request (#4754). */
 export async function runWebhookWorkflows(payload: TriggerPayload): Promise<void> {
+  if (!isUuidTenant(payload.tenantId, 'automation/runWebhookWorkflows')) return;
   await withFreshTenantPin(
     payload.tenantId,
     payload.userId ?? getTenantCarrier()?.userId,
