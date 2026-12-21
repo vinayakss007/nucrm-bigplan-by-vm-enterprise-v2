@@ -103,11 +103,11 @@ export default function ErrorsPage() {
   const scope = resolved === 'false' ? 'unresolved errors' : resolved === 'true' ? 'resolved errors' : 'errors';
 
   const resolveMutation = useMutation({
-    mutationFn: async ({ id, resolveAll, lvl }: { id?: string; resolveAll?: boolean; lvl?: string }) => {
+    mutationFn: async ({ id, ids, resolveAll, lvl }: { id?: string; ids?: string[]; resolveAll?: boolean; lvl?: string }) => {
       // #3408: canonical client throws on a refused resolve with the server's message.
       await fetchJsonOrThrow('/api/superadmin/errors', {
         method:'PATCH', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ id, resolveAll, level: lvl }),
+        body: JSON.stringify({ id, ids, resolveAll, level: lvl }),
       });
       return !!resolveAll;
     },
@@ -118,13 +118,26 @@ export default function ErrorsPage() {
     onError: (err: Error) => toast.error(err.message || 'Failed to resolve'),
   });
   const resolving = resolveMutation.isPending ? (resolveMutation.variables?.id ?? null) : null;
-  const resolve = (id?: string, resolveAll?: boolean, lvl?: string) => resolveMutation.mutate({ id, resolveAll, lvl });
+  const resolve = (opts: { id?: string; ids?: string[]; resolveAll?: boolean; lvl?: string }) => resolveMutation.mutate(opts);
 
   const s = data?.summary ?? {};
   const errors = (data?.errors ?? []).filter((e) =>
     !search || e.message?.toLowerCase()?.includes(search.toLowerCase()) || e.code?.toLowerCase()?.includes(search.toLowerCase())
   );
   const hasUnreported = errors.some((e) => !e.resolved && !e.github_issue_url);
+  // One row per fingerprint: the same error retried 40 times is one problem,
+  // not 40. The list is newest-first, so the first row of a group is the latest
+  // occurrence, and `ids` carries every loaded occurrence for the resolve.
+  const groups = (() => {
+    const byFingerprint = new Map<string, { error: ErrorData; ids: string[] }>();
+    for (const e of errors) {
+      const key = e.fingerprint ?? e.id;
+      const existing = byFingerprint.get(key);
+      if (existing) existing.ids.push(e.id);
+      else byFingerprint.set(key, { error: e, ids: [e.id] });
+    }
+    return [...byFingerprint.values()];
+  })();
 
   return (
     <div className="space-y-5 max-w-6xl">
@@ -144,7 +157,7 @@ export default function ErrorsPage() {
               // this, Resolve All ignored the active filter and mass-resolved
               // every level while the list showed only one.
               const scope = level ? `all unresolved ${LEVEL_CFG[level]?.label ?? level} errors` : 'all unresolved errors';
-              confirmThen(`Mark ${scope} as resolved?`, () => resolve(undefined, true, level || undefined));
+              confirmThen(`Mark ${scope} as resolved?`, () => resolve({ resolveAll: true, lvl: level || undefined }));
             }}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 text-xs font-medium hover:bg-emerald-600/30 transition-colors">
               <CheckCheck className="w-3.5 h-3.5"/>Resolve All
@@ -234,12 +247,12 @@ export default function ErrorsPage() {
           )
         ) : (
           <div className="divide-y divide-border/50">
-            {errors.map((e) => {
+            {groups.map(({ error: e, ids }) => {
               const cfg = LEVEL_CFG[e.level] || LEVEL_CFG['info'];
               if (!cfg) return null;
               const isExpanded = expanded === e.id;
               return (
-                <div key={e.id} className="hover:bg-muted/20 transition-colors">
+                <div key={e.fingerprint ?? e.id} className="hover:bg-muted/20 transition-colors">
                   <div className="flex items-start gap-3 px-5 py-3.5 cursor-pointer" onClick={()=>setExpanded(isExpanded?null:e.id)}>
                     <div className={cn('w-3 h-3 rounded-full mt-1 shrink-0', cfg.dot)} title={cfg.desc}/>
                     <div className="flex-1 min-w-0">
@@ -247,6 +260,9 @@ export default function ErrorsPage() {
                         <span className={cn('text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wide', cfg.badge)} title={cfg.desc}>{cfg.label}</span>
                         {e.code && <span className="text-[10px] font-mono text-muted-foreground/50">{e.code}</span>}
                         {e.tenant_name && <span className="text-[10px] text-muted-foreground/40">{e.tenant_name}</span>}
+                        {ids.length > 1 && (
+                          <span className="text-[10px] font-semibold text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded-full" title={`${ids.length} occurrences grouped in this view`}>×{ids.length}</span>
+                        )}
                         {e.resolved && <span className="text-[10px] bg-emerald-500/15 text-emerald-400 px-1.5 py-0.5 rounded-full">Resolved</span>}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5 font-mono">{cfg.desc}</p>
@@ -260,9 +276,10 @@ export default function ErrorsPage() {
                         onReported={() => { queryClient.invalidateQueries({ queryKey }); }}
                       />
                       {!e.resolved && (
-                        <button onClick={ev=>{ev.stopPropagation();resolve(e.id);}} disabled={resolving===e.id}
+                        <button onClick={ev=>{ev.stopPropagation();resolve({ id: e.id, ids });}} disabled={resolving===e.id}
+                          title={ids.length > 1 ? `Resolve all ${ids.length} occurrences in this view` : 'Resolve this error'}
                           className="px-2.5 py-1 rounded-lg border border-emerald-500/20 text-[10px] text-emerald-400 hover:bg-emerald-500/10 transition-colors disabled:opacity-40">
-                          {resolving===e.id?'...':'Resolve'}
+                          {resolving===e.id?'...':ids.length > 1 ? `Resolve ×${ids.length}` : 'Resolve'}
                         </button>
                       )}
                       <button type="button" aria-expanded={isExpanded} aria-label={`Toggle error details: ${e.message}`} onClick={(ev)=>{ev.stopPropagation();setExpanded(isExpanded?null:e.id);}} className="shrink-0 p-1 -m-1 rounded text-muted-foreground/40 hover:text-foreground">
