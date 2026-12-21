@@ -292,7 +292,7 @@ export default function WebhooksPage() {
         <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold">Edit Webhook</h3>
-            <button onClick={() => { setShowEdit(false); setEditingWebhook(null); }}><X className="w-4 h-4 text-muted-foreground" /></button>
+            <button aria-label="Close" onClick={() => { setShowEdit(false); setEditingWebhook(null); }}><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={edit} className="space-y-4">
             <div>
