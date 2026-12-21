@@ -51,7 +51,9 @@ import { materializeFileSecrets } from '@/lib/secrets-file';
 // captured below, so realtime can run without secrets in container metadata.
 materializeFileSecrets();
 
-const PORT = Number(process.env['REALTIME_PORT'] ?? 4001);
+// `||`, not `??`: the env files define REALTIME_PORT as an EMPTY string, and
+// Number('') is 0 — the server then bound a random port nothing proxies to.
+const PORT = Number(process.env['REALTIME_PORT'] || 4001);
 // Bind to loopback by default so the realtime port is never exposed on the
 // VM's public interface (#1042). nginx proxies /socket.io/ to it over the
 // internal network. In Docker it must bind 0.0.0.0 to be reachable across the
