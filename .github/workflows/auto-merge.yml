@@ -21,11 +21,15 @@ name: Auto-merge
 # Fallback (observed 2026-12-12): GitHub rejects enablePullRequestAutoMerge
 # while main has no protection/ruleset ("Protected branch rules not
 # configured"), which left this workflow red on every green PR and merging
-# nothing. On exactly that error it falls back to a direct squash merge via
-# the REST API pinned to the head SHA verified green in the loop above —
-# the merge refuses if the head moved, so the verified-green gate is
-# unchanged; only the mechanism differs while the #4464 admin ruleset is
-# pending. Once the ruleset exists, --auto succeeds and the fallback is inert.
+# nothing. It rejects an already-mergeable PR the same way ("Pull request is
+# in clean status", observed 2026-12-18 on #4875) — a race with GitHub's
+# mergeability computation, since a sibling PR was enabled at the same time
+# while its mergeability was still unknown. On either error it falls back to
+# a direct squash merge via the REST API pinned to the head SHA verified
+# green in the loop above — the merge refuses if the head moved, so the
+# verified-green gate is unchanged; only the mechanism differs while the
+# #4464 admin ruleset is pending. Once the ruleset exists, --auto succeeds
+# and the fallback is inert.
 on:
   workflow_run:
     workflows: ["CI"]
@@ -193,12 +197,15 @@ jobs:
               # (the #4464 admin step), enablePullRequestAutoMerge rejects with
               # "Protected branch rules not configured for this branch" — the
               # enabler then went red on every green PR and merged nothing.
+              # Observed 2026-12-18 (#4875): it also rejects an already-clean PR
+              # with "Pull request is in clean status" — a race with GitHub's
+              # mergeability computation, not a red check.
               # Fall back to a direct squash merge pinned to the SHA this
               # workflow just verified green: the REST merge refuses (409) if
               # the head moved since verification, so the green gate this
               # workflow exists to provide is preserved without protection.
-              if grep -qi "Protected branch rules not configured" "$ENABLE_ERR"; then
-                echo "::warning::auto-merge unavailable for #$PR (no branch protection/ruleset on main; #4464 admin step pending) - falling back to SHA-pinned squash merge at verified-green $SHA."
+              if grep -qiE "Protected branch rules not configured|Pull request is in clean status" "$ENABLE_ERR"; then
+                echo "::warning::auto-merge unavailable for #$PR (clean status or no branch protection/ruleset on main) - falling back to SHA-pinned squash merge at verified-green $SHA."
                 gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge" -f sha="$SHA" -f merge_method=squash \
                   || abort "SHA-pinned squash merge failed for #$PR at $SHA"
                 echo "Merged #$PR at verified-green SHA $SHA via enabler fallback."

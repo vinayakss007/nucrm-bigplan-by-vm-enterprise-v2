@@ -18,6 +18,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { findMissingRequiredFields } from '@/lib/forms/field-shape';
 import { isEntityId } from '@/lib/id';
 import { clientDbErrorResponse } from '@/lib/api/db-client-error';
+import { captureLead } from '@/lib/leads/capture';
 
 const formSubmitSchema = z.object({
   form_id: z.string().min(1, 'Form ID is required'),
@@ -146,7 +147,12 @@ export async function POST(req: NextRequest) {
     // 3. Process contact creation/update
     const email = String(formData.email || formData.email_address || formData.Email || '').trim().toLowerCase();
     const message = String(formData.message || formData.notes || formData.Message || '');
+    const name = String(formData.name || '');
+    const firstName = String(formData.first_name || name.split(' ')[0] || 'Unknown');
+    const lastName = String(formData.last_name || name.split(' ').slice(1).join(' ') || 'Lead');
+    const phone = String(formData.phone || formData.phone_number || '');
     let contactId: string | null = null;
+    let capturedLeadId: string | null = null;
 
     await withTenantContext(form.tenantId, NO_USER_SENTINEL, async (tx) => {
       if (email) {
@@ -187,17 +193,13 @@ export async function POST(req: NextRequest) {
             description: `Submitted form "${form.name}"`
           });
         } else {
-          const name = String(formData.name || '');
-          const firstName = String(formData.first_name || name.split(' ')[0] || 'Unknown');
-          const lastName = String(formData.last_name || name.split(' ').slice(1).join(' ') || 'Lead');
-
           const [newContact] = await tx.insert(contacts)
             .values({
               tenantId: form.tenantId,
               firstName,
               lastName,
               email,
-              phone: String(formData.phone || formData.phone_number || ''),
+              phone,
               leadStatus: 'new',
               leadSource: `Form: ${form.name}`,
               notes: message,
@@ -228,6 +230,28 @@ export async function POST(req: NextRequest) {
               .where(eq(tenants.id, form.tenantId));
           }
         }
+      }
+
+      // #4623: every inbound channel feeds the same capture adapter. The
+      // contact above stays this route's job; capture links a lead to it,
+      // de-duplicates by e-mail and runs the tenant's assignment rules.
+      // `capture_as: 'contact'` in the form settings preserves the old
+      // contact-only behavior for forms that opt out of lead capture.
+      if (email && contactId && (form.settings as Record<string, unknown>)?.capture_as !== 'contact') {
+        const captured = await captureLead(tx, {
+          tenantId: form.tenantId,
+          actorId: null,
+          source: 'form',
+          email,
+          firstName,
+          lastName,
+          phone,
+          notes: message || null,
+          contactId,
+          formId: form.id,
+          metadata: { form_name: form.name },
+        });
+        capturedLeadId = captured.leadId;
       }
 
       // 4. Record the submission
@@ -317,6 +341,7 @@ export async function POST(req: NextRequest) {
         form_id: form.id, 
         form_name: form.name,
         contact_id: contactId,
+        lead_id: capturedLeadId,
         ...formData 
       }).catch(err => void logError({ error: err, context: 'forms/submit fire-webhooks', tenantId: form.tenantId, level: 'warning' }));
 

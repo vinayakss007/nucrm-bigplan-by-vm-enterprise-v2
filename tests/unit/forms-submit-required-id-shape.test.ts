@@ -45,8 +45,12 @@ function makeSelectChain(label: string) {
   return () => {
     txCalls.push(label);
     const b: Record<string, unknown> = {};
-    for (const m of ['from', 'innerJoin', 'where']) b[m] = () => b;
-    b['limit'] = () => Promise.resolve([{ ...formRow }]);
+    for (const m of ['from', 'innerJoin', 'where', 'orderBy']) b[m] = () => b;
+    const rows = Promise.resolve([{ ...formRow }]) as Promise<unknown[]> & { for?: () => Promise<unknown[]> };
+    // Assignment rules ask for the row lock after limit(); the fake answers
+    // the same rows either way, which is enough for the route (no rule match).
+    rows.for = () => rows;
+    b['limit'] = () => rows;
     return b;
   };
 }
@@ -56,6 +60,8 @@ const txMock = {
   select: makeSelectChain('lookup'),
   query: {
     contacts: { findFirst: async () => null },
+    companies: { findFirst: async () => null },
+    leads: { findFirst: async () => null },
   },
   insert: () => {
     txCalls.push('insert');

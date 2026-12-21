@@ -18,6 +18,8 @@ const T = {
   activities: { __t: 'activities' },
   dealStages: { __t: 'dealStages' },
   tenants: { __t: 'tenants' },
+  plans: { __t: 'plans' },
+  tasks: { __t: 'tasks' },
 };
 
 vi.mock('@/drizzle/schema', () => T);
@@ -75,6 +77,9 @@ const tx = {
   },
   insert: (table: { __t: string }) => makeInsertChain(table),
   update: () => makeUpdateChain(),
+  // #4623 history move reads lead_activities; this lead has none. The lock read
+  // in convert also chains `.limit()` off the same handle.
+  select: () => ({ from: () => ({ where: () => Object.assign(Promise.resolve([]), { limit: async () => [] }) }) }),
 };
 
 vi.mock('@/drizzle/db', () => ({

@@ -654,6 +654,7 @@ describe('the ratchet (#2872)', () => {
     expect(importers.sort()).toEqual([
       'panel-page-error-not-empty-superadmin-monitoring-probe-3095.test.tsx',
       'panel-page-error-not-empty-superadmin-settings-monitoring-stale-2872.test.tsx',
+      'superadmin-purge-trash-scope-label-pp045.test.tsx',
     ]);
   });
 });
