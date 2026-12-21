@@ -327,7 +327,7 @@ export default function LeadScoringRulesPage() {
                 />
                 <p className="text-[11px] text-muted-foreground italic">SQL-like or prompt hint condition.</p>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label htmlFor="ls-sort-order" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Sort Order</label>
                   <input id="ls-sort-order"

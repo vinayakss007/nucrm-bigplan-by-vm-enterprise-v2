@@ -70,7 +70,7 @@ function RoleEditor({ role, onSave, onClose }: {
           <button onClick={close} aria-label="Close role editor" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto scrollbar-thin p-5 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label htmlFor="role-name" className="block text-xs font-medium text-muted-foreground mb-1">Role Name</label><input id="role-name" value={name} onChange={e => setName(e.target.value)} disabled={role?.slug==='admin'} className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-60" /></div>
             <div><label htmlFor="role-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label><input id="role-description" value={description} onChange={e => setDescription(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" /></div>
           </div>

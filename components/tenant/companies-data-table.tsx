@@ -371,7 +371,7 @@ export default function CompaniesDataTable({ initialCompanies, initialTotal, per
       {showForm && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <h3 className="font-semibold">New Company</h3>
-          <form onSubmit={addCompany} className="grid grid-cols-2 gap-3">
+          <form onSubmit={addCompany} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2">
               <label htmlFor="cdt-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
               <input id="cdt-name"

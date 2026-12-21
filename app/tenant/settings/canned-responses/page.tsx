@@ -128,7 +128,7 @@ export default function CannedResponsesPage() {
             <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} aria-label="Close canned response form"><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={submit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="cr-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
                 <select id="cr-category" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} className={inp}>

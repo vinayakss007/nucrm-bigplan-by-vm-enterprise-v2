@@ -439,7 +439,7 @@ export default function ServicesPage() {
                 <textarea id="svc-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3}
                   className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="svc-category" className="block text-sm font-medium mb-1">Category</label>
                   <input id="svc-category" type="text" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}
@@ -456,7 +456,7 @@ export default function ServicesPage() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {form.pricingType === 'fixed' && (
                   <div>
                     <label htmlFor="svc-unit-price" className="block text-sm font-medium mb-1">Unit Price</label>
@@ -486,7 +486,7 @@ export default function ServicesPage() {
                   </div>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="svc-duration" className="block text-sm font-medium mb-1">Duration (minutes)</label>
                   <input id="svc-duration" type="number" min="0" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })}
@@ -498,7 +498,7 @@ export default function ServicesPage() {
                     className="w-full px-3 py-2 border border-border rounded-lg bg-transparent" />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="svc-contact" className="block text-sm font-medium mb-1">Link to Contact (Optional)</label>
                   <div className="flex gap-2">
@@ -544,7 +544,7 @@ export default function ServicesPage() {
               <DialogTitle className="text-lg">Create New Contact</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleCreateContact} className="p-4 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="svc-contact-first-name" className="block text-sm font-medium mb-1">First Name *</label>
                   <input id="svc-contact-first-name" autoComplete="given-name" type="text" value={contactForm.firstName} onChange={(e) => setContactForm({ ...contactForm, firstName: e.target.value })} required

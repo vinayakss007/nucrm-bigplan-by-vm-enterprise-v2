@@ -86,7 +86,7 @@ function TemplateEditor({ template, onSave, onCancel }: EditorProps) {
         </DialogHeader>
 
         <div className="p-6 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="et-template-name" className="text-sm font-medium mb-1.5 block">Template Name</label>
               <input id="et-template-name"
