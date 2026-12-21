@@ -20,7 +20,21 @@ import { apiFail } from '@/lib/api/api-envelope';
 // app.is_super_admin='false') these INSERTs raise 42501, so the job that exists to report
 // a missing backup died on its own alert insert and returned a 500 instead.
 const insertAlert = (alertType: string, message: string) =>
-  withSecurityContext((tx) => tx.insert(backupAlerts).values({ alertType, message }));
+  withSecurityContext(async (tx) => {
+    const [row] = await tx.insert(backupAlerts).values({ alertType, message }).returning({ id: backupAlerts.id });
+    return row?.id ?? null;
+  });
+
+/**
+ * An alert row whose notification could not be delivered must not suppress the
+ * next attempt: the 6-hour "already alerted" check keys on unresolved rows, so
+ * a failed send would otherwise silence the alert until the window passed.
+ */
+const dropUndeliveredAlert = (alertId: string | null) =>
+  alertId
+    ? withSecurityContext((tx) =>
+        tx.update(backupAlerts).set({ resolved: true, resolvedAt: new Date() }).where(eq(backupAlerts.id, alertId)))
+    : Promise.resolve();
 
 // Runs every 6 hours — checks backup health and alerts if backup is overdue
 async function cronRouteHandler(request: NextRequest) {
@@ -57,11 +71,12 @@ async function cronRouteHandler(request: NextRequest) {
         )
       });
       if (!alreadyAlerted) {
-        await insertAlert('no_backup', 'No backup has ever been completed');
+        const alertId = await insertAlert('no_backup', 'No backup has ever been completed');
         const alerted = await alertSuperAdmin(
           'WARNING: No database backup has ever been run',
           'Please configure automated backups immediately.\n\nVisit: /superadmin/backups'
         );
+        if (!alerted.success) await dropUndeliveredAlert(alertId);
         return NextResponse.json({
           ok: false,
           alert: 'no_backup_ever',
@@ -84,7 +99,7 @@ async function cronRouteHandler(request: NextRequest) {
         )
       });
       if (!alreadyAlerted) {
-        await insertAlert(
+        const alertId = await insertAlert(
           'no_backup',
           `No backup in ${Math.floor(hoursSinceBackup)} hours. Last backup: ${lastBackup.completedAt.toISOString()}`,
         );
@@ -93,6 +108,7 @@ async function cronRouteHandler(request: NextRequest) {
           `Last successful backup: ${lastBackup.completedAt.toISOString()}\nStorage: ${lastBackup.storagePath}\nSize: ${lastBackup.sizeBytes ? (lastBackup.sizeBytes/1024/1024).toFixed(1)+'MB' : 'unknown'}\n\nPlease check the backup cron job.`
         );
         if (!alerted.success) {
+          await dropUndeliveredAlert(alertId);
           return NextResponse.json({
             ok: false,
             hours_since_backup: hoursSinceBackup,
