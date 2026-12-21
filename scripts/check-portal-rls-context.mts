@@ -950,8 +950,11 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
       + 'the per-tenant context loop is the work #2539 tracks, and these reads are its, not a route '
       + 'that forgot withTenantContext(). #3741 added one more: the default sla_policies row is '
       + 'inserted inside sweepTenants, which sets the tenant GUC on the pinned connection, so the '
-      + 'write is context-bound at runtime even though a static walk cannot see it.',
-    maxFindings: 55,
+      + 'write is context-bound at runtime even though a static walk cannot see it. #4886 added '
+      + 'one more: process-sequences resolves a named email template with emailTemplates.tenantId '
+      + 'bound inside the same tenant transaction, again context-bound at runtime but invisible to '
+      + 'the static walk.',
+    maxFindings: 56,
   },
 ];
 

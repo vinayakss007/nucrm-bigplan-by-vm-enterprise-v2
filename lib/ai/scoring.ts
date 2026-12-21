@@ -20,6 +20,18 @@ import { getTenantAiActionPolicy, resolveAiActionMode } from './action-policy';
 import { authorizeAiWrite } from './write-guard';
 import { writeContactScore } from './score-write';
 
+/** The model answered, but not with a score. Distinct from a provider failure:
+ *  #4787's deterministic fallback is for the gateway, not for prose that would
+ *  otherwise be persisted as the model's judgement. */
+class ScoringParseError extends Error {}
+
+/** The shape a model answer must carry before it can become a score. */
+interface ParsedScore {
+  score?: number | string;
+  reason?: string;
+  factors?: Record<string, number>;
+}
+
 export interface ScoringResult {
   contactId: string;
   score: number;
@@ -159,20 +171,31 @@ Format: {"score": number, "reason": "brief explanation", "factors": {"factor_nam
       metadata: { rules_count: rules.length },
     });
 
+    // A malformed answer is a failure, not a score: pulling the first number
+    // out of prose (a year, "top 50") invented a lead score and persisted it
+    // as the model's judgement.
     const jsonMatch = resp.text.match(/\{[\s\S]*\}/);
-    const parsed = jsonMatch
-      ? JSON.parse(jsonMatch[0]) as { score?: number | string; reason?: string; factors?: Record<string, number> }
-      : {
-          score: Math.min(100, parseInt(resp.text.match(/(\d{1,3})/)?.[1] ?? '50')),
-          reason: resp.text.slice(0, 500),
-          factors: {},
-        };
+    if (!jsonMatch) {
+      throw new ScoringParseError(`AI scoring returned no JSON object: ${resp.text.slice(0, 200)}`);
+    }
+    let parsed: ParsedScore;
+    try {
+      parsed = JSON.parse(jsonMatch[0]) as ParsedScore;
+    } catch {
+      throw new ScoringParseError(`AI scoring returned unparseable JSON: ${jsonMatch[0].slice(0, 200)}`);
+    }
+    if (parsed.score === undefined || Number.isNaN(Number(parsed.score))) {
+      throw new ScoringParseError('AI scoring response has no numeric score');
+    }
 
     model = resp.model;
     finalScore = Math.max(0, Math.min(100, Number(parsed.score) || 0));
     reason = parsed.reason ?? '';
     factors = parsed.factors ?? {};
   } catch (err) {
+    // The gateway failing is what the fallback is for; an unparseable model
+    // answer must surface instead of being laundered into a made-up score.
+    if (err instanceof ScoringParseError) throw err;
     if (isProviderConfigState(err)) throw err;
     await logError({ error: err, context: `ai-scoring: deterministic fallback lead=${contactId}`, level: 'warning' });
     const fallback = deterministicContactScore(lead);

@@ -456,12 +456,7 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
           </div>
           <div>
             <span className="block text-xs font-medium text-muted-foreground mb-1">Customer (contact)</span>
-            <RecordPicker
-              kind="contact"
-              value={form.contact_id}
-              onChange={(id) => setForm(p => ({ ...p, contact_id: id }))}
-              placeholder="Link a contact (optional)…"
-            />
+            <RecordPicker kind="contact" value={form.contact_id} onChange={(id) => setForm(p => ({ ...p, contact_id: id }))} placeholder="Link a contact (optional)…" />
             <p className="text-[11px] text-muted-foreground mt-1">Without a contact the ticket has no customer history or email to reply to.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">

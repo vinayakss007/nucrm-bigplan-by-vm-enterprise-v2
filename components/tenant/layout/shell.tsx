@@ -118,9 +118,9 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
   // Close mobile sidebar on navigation
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
-  // Reset the scroll position on navigation. <main> is the scroll container
-  // (not the window) and it persists across routes, so without this every new
-  // page opened at the previous page's scroll offset.
+  // Reset the scroll position on navigation. The main landmark is the scroll
+  // container (not the window) and it persists across routes, so without this
+  // every new page opened at the previous page's scroll offset.
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [pathname]);

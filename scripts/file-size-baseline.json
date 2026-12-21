@@ -13,7 +13,6 @@
   "app/tenant/settings/custom-fields/page.tsx": 649,
   "app/tenant/settings/preferences/page.tsx": 504,
   "app/tenant/settings/security/page.tsx": 700,
-  "app/tenant/tickets/page.tsx": 502,
   "components/marketing/mocks.tsx": 729,
   "components/tenant/contact-detail-client.tsx": 1182,
   "components/tenant/contacts-client.tsx": 787,
