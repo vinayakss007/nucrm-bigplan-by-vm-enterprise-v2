@@ -275,7 +275,9 @@ describe('the ratchet this slice is measured by (#2872)', () => {
     expect(tickets).toMatch(/failed\s*\?\s*'—'/);
     const errors = readFileSync(join(ROOT, 'app/superadmin/errors/page.tsx'), 'utf8');
     expect(errors, 'the summary cards print a 0 the read never established')
-      .toMatch(/failed\s*\?\s*'—'\s*:\s*\(?\s?s\.\w+/);
+      .toMatch(/summaryUnread\s*\?\s*'—'\s*:\s*\(?\s?s\.\w+/);
+    expect(errors, 'a failed counter read is not folded into the unread state')
+      .toMatch(/summaryUnread = failed \|\| Boolean\(data\?\.summary_failed\)/);
     expect(errors, 'Resolve All is still offered over a queue the page cannot see')
       .toMatch(/!failed && \(\s*\n\s*<button[^>]*resolveAll|Resolve All/);
     expect(errors).toMatch(/resolved==='false' && !failed/);

@@ -58,11 +58,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .leftJoin(users, eq(users.id, errorLogs.userId))
         .where(and(...filters))
         .orderBy(desc(errorLogs.createdAt))
-        .limit(limit)
-        .catch((e) => {
-          void logError({ error: e, context: 'superadmin/errors list query' });
-          return [];
-        }),
+        .limit(limit),
 
       db
         .select({
@@ -85,13 +81,12 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .then(rows => rows[0])
         .catch((e) => {
           void logError({ error: e, context: 'superadmin/errors summary query' });
-          return {
-            fatal_unresolved: 0, error_unresolved: 0, warn_unresolved: 0,
-            fatal_recent: 0, error_recent: 0, warn_recent: 0,
-            last_hour: 0, last_day: 0,
-          };
+          // Not five zeros: a failed count read is unknown, and the page must
+          // be able to say so. `summary_failed` carries that below.
+          return null;
         }),
     ]);
+    const summaryFailed = summary === null;
 
     // #1093: standard { data, meta, ... } envelope; legacy errors/summary kept
     // for backwards compatibility with existing error-log consumers.
@@ -131,9 +126,12 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     return NextResponse.json({
       data: enrichedErrors,
-      meta: summary,
+      meta: summary ?? undefined,
       errors: enrichedErrors,
-      summary,
+      // Absent (not zeros) when the count read failed, and flagged so the
+      // cards can render “unread” instead of a firm 0.
+      summary: summary ?? undefined,
+      summary_failed: summaryFailed,
       github,
     });
  

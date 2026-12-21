@@ -30,7 +30,8 @@ interface ErrorData {
 }
 
 interface ErrorsApiData {
-  summary: {
+  /** Absent when the server could not read the counters. */
+  summary?: {
     fatal_unresolved?: number;
     error_unresolved?: number;
     warn_unresolved?: number;
@@ -41,6 +42,8 @@ interface ErrorsApiData {
     last_hour?: number;
     last_day?: number;
   };
+  /** The counter read failed; `summary` is absent rather than zeros. */
+  summary_failed?: boolean;
   errors: ErrorData[];
 }
 
@@ -93,6 +96,9 @@ export default function ErrorsPage() {
   // the one control that mass-marks resolved errors the page cannot currently see.
   const failed = Boolean(fetchError) && !data;
   const stale = Boolean(fetchError) && Boolean(data);
+  // A refusal and a failed counter read are both "unread": rendering either
+  // as a firm 0 is the lie #2872 removed from the level cards.
+  const summaryUnread = failed || Boolean(data?.summary_failed);
   const reason = fetchError || 'no response from the server';
   // Which queue was asked for, so a failure names the queue it could not read.
   const scope = resolved === 'false' ? 'unresolved errors' : resolved === 'true' ? 'resolved errors' : 'errors';
@@ -145,11 +151,11 @@ export default function ErrorsPage() {
           // The three level cards are scoped to the same 24-hour window as
           // last_day. They used to count the all-time unresolved backlog, so a
           // resolved incident from months ago still read as a current error.
-          { label:'Fatal', desc:LEVEL_CFG['fatal']?.desc ?? '', value:failed?'—':s.fatal_recent??0, color:'text-red-400', bg:'bg-red-500/10', filter:'fatal' },
-          { label:'Error', desc:LEVEL_CFG['error']?.desc ?? '', value:failed?'—':s.error_recent??0, color:'text-orange-400', bg:'bg-orange-500/10', filter:'error' },
-          { label:'Warn', desc:LEVEL_CFG['warning']?.desc ?? '', value:failed?'—':s.warn_recent??0, color:'text-amber-400', bg:'bg-amber-500/10', filter:'warning' },
-          { label:'Last hour', desc:'All entries in the last 60 minutes, resolved or not', value:failed?'—':s.last_hour??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
-          { label:'Last 24h', desc:'All entries in the last 24 hours, resolved or not', value:failed?'—':s.last_day??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
+          { label:'Fatal', desc:LEVEL_CFG['fatal']?.desc ?? '', value:summaryUnread?'—':s.fatal_recent??0, color:'text-red-400', bg:'bg-red-500/10', filter:'fatal' },
+          { label:'Error', desc:LEVEL_CFG['error']?.desc ?? '', value:summaryUnread?'—':s.error_recent??0, color:'text-orange-400', bg:'bg-orange-500/10', filter:'error' },
+          { label:'Warn', desc:LEVEL_CFG['warning']?.desc ?? '', value:summaryUnread?'—':s.warn_recent??0, color:'text-amber-400', bg:'bg-amber-500/10', filter:'warning' },
+          { label:'Last hour', desc:'All entries in the last 60 minutes, resolved or not', value:summaryUnread?'—':s.last_hour??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
+          { label:'Last 24h', desc:'All entries in the last 24 hours, resolved or not', value:summaryUnread?'—':s.last_day??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
         ].map(m => (
           <button key={m.label} disabled={!m.filter} onClick={()=>m.filter&&setLevel(level===m.filter?'':m.filter)}
             className={cn('rounded-xl border border-border p-3 text-left transition-all',m.bg,m.filter&&level===m.filter&&'border-primary/30',!m.filter&&'cursor-default')}
