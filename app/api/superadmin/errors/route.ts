@@ -10,7 +10,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { errorLogs, tenants, users } from '@/drizzle/schema';
-import { eq, and, sql, desc } from 'drizzle-orm';
+import { eq, and, sql, desc, inArray } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { parseLimitOffset } from '@/lib/api/query-params';
@@ -152,6 +152,9 @@ const createErrorSchema = z.object({
 
 const resolveErrorSchema = z.object({
   id: z.string().optional(),
+  // A grouped row resolves every occurrence it shows in one request. Bounded
+  // to the list's own maximum page size so one body cannot name the table.
+  ids: z.array(z.string()).max(200).optional(),
   resolveAll: z.boolean().optional(),
   level: z.string().optional(),
 });
@@ -193,7 +196,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const body = await readJsonBody(request);
     const validated = validateBody(resolveErrorSchema, body);
     if (validated instanceof NextResponse) return validated;
-    const { id, resolveAll, level } = validated.data;
+    const { id, ids, resolveAll, level } = validated.data;
     
     if (resolveAll) {
       const filters = [eq(errorLogs.resolved, false)];
@@ -203,6 +206,12 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
         .update(errorLogs)
         .set({ resolved: true, resolvedAt: new Date(), resolvedBy: ctx.userId })
         .where(and(...filters));
+    } else if (ids?.length) {
+      // Grouped row: resolve every occurrence the operator was shown.
+      await db
+        .update(errorLogs)
+        .set({ resolved: true, resolvedAt: new Date(), resolvedBy: ctx.userId })
+        .where(inArray(errorLogs.id, ids));
     } else if (id) {
       await db
         .update(errorLogs)
