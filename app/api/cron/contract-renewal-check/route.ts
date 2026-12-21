@@ -13,7 +13,7 @@ import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
 import { reminderWindows, utcDateStr } from '@/lib/cron/renewal-windows';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/drizzle/db';
-import { contracts, users, activities } from '@/drizzle/schema';
+import { contracts, tenants, users, activities } from '@/drizzle/schema';
 import { eq, and, isNull, lte, sql } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
 import { sendEmail } from '@/lib/email/service';
@@ -105,6 +105,21 @@ async function cronRouteHandler(request: NextRequest) {
           sql`tm.user_id = ${users.id}`
         )
         .where(eq(users.isSuperAdmin, false));
+        // The active-member join can answer empty for a tenant that still has
+        // a responsible person: the owner may not be in tenant_members, or may
+        // be the only member and a super admin (excluded above). Fall back to
+        // the owner rather than declaring the tenant unreachable.
+        if (members.length === 0) {
+          const owners = await db.select({
+            userId: users.id,
+            email: users.email,
+            fullName: users.fullName,
+          })
+          .from(tenants)
+          .innerJoin(users, eq(users.id, tenants.ownerId))
+          .where(eq(tenants.id, tid));
+          members.push(...owners);
+        }
         membersByTenant.set(tid, members);
       }));
       let recipientWarningLogged = false;
@@ -129,9 +144,14 @@ async function cronRouteHandler(request: NextRequest) {
           remindersWithoutRecipient++;
           if (!recipientWarningLogged) {
             recipientWarningLogged = true;
+            // Not an error-level exception: the tenant has no member AND no
+            // owner to notify. The run already reports ok:false and the count,
+            // so a warning keeps it visible without filing a GitHub issue.
             void logError({
               error: new Error(`No active member to receive the contract renewal reminders for this tenant`),
               context: `cron/contract-renewal-check recipients tenant=${tenantId}`,
+              level: 'warning',
+              captureToSentry: false,
             });
           }
           continue;
