@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextResponse } from 'next/server';
-import { contracts, activities, users } from '@/drizzle/schema';
+import { contracts, activities, tenants, users } from '@/drizzle/schema';
 import { CRON_JOBS } from '@/lib/cron/jobs';
 
 // The route modules under test are also imported by the pre-existing checks
@@ -370,8 +370,34 @@ describe('POST /api/cron/contract-renewal-check', () => {
     // retry once the tenant gets a member back.
     expect(inserts).toHaveLength(0);
     expect(mockLogError).toHaveBeenCalledWith(
-      expect.objectContaining({ context: expect.stringContaining('recipients') }),
+      expect.objectContaining({
+        context: expect.stringContaining('recipients'),
+        // A tenant state, not a platform exception: visible as WARN, no
+        // Sentry capture, no auto-filed error issue.
+        level: 'warning',
+        captureToSentry: false,
+      }),
     );
+  });
+
+  it('falls back to the tenant owner when there is no active member (#4894)', async () => {
+    rowsByTable.set(contracts, [contractRow({})]);
+    rowsByTable.set(activities, []);
+    rowsByTable.set(users, []);
+    rowsByTable.set(tenants, [{ userId: 'owner-1', email: 'owner@example.com', fullName: 'Owner' }]);
+
+    const res = await runCron();
+
+    expect(mockCreateNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 'owner-1',
+      tenantId: TENANT_ID,
+    }));
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    expect(res.body).toMatchObject({
+      ok: true,
+      remindersSent: 1,
+      reminders_without_recipient: 0,
+    });
   });
 
   it('is not ok when a tenant failed, and still reports what was processed', async () => {
