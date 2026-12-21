@@ -451,7 +451,7 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
       {showAdd && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <h3 className="font-semibold">New Deal</h3>
-          <form onSubmit={addDeal} className="grid grid-cols-2 gap-3">
+          <form onSubmit={addDeal} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2">
               <label htmlFor="ddt-title" className="block text-sm font-bold text-foreground/80 mb-1">Title *</label>
               <input id="ddt-title"

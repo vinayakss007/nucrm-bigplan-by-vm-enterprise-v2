@@ -49,7 +49,7 @@ export function QuickAddDeal({ contactId, _companies, onAdded }: {
       {open && (
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
           <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Deal title..." className={inp} autoFocus />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input type="number" min="0" step="any" value={form.value} onChange={e=>setForm(f=>({...f,value:e.target.value}))} placeholder="Value ($)" className={inp} />
             <select value={form.stage} onChange={e=>setForm(f=>({...f,stage:e.target.value}))} className={inp}>
               {['lead','qualified','proposal','negotiation','won','lost'].map(s => <option key={s} className="capitalize">{s}</option>)}

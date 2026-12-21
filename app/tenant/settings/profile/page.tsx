@@ -178,7 +178,7 @@ export default function ProfileSettingsPage() {
           </div>
         </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="col-span-2"><label htmlFor="prof-full-name" className="block text-xs font-medium text-muted-foreground mb-1">Full Name</label><input id="prof-full-name" value={profile.full_name} onChange={e=>setProfile(p=>({...p,full_name:e.target.value}))} required className={inp}/></div>
           <div><label htmlFor="prof-phone" className="block text-xs font-medium text-muted-foreground mb-1">Phone</label><input id="prof-phone" value={profile.phone} onChange={e=>setProfile(p=>({...p,phone:e.target.value}))} className={inp} placeholder="+1 555 0100"/></div>
           <div><label htmlFor="prof-timezone" className="block text-xs font-medium text-muted-foreground mb-1"><Clock className="w-3 h-3 inline mr-1"/>Timezone</label>
@@ -203,7 +203,7 @@ export default function ProfileSettingsPage() {
               <button type="button" onClick={()=>setShowPass(s=>!s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{showPass?<EyeOff className="w-4 h-4"/>:<Eye className="w-4 h-4"/>}</button>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label htmlFor="prof-new-password" className="block text-xs font-medium text-muted-foreground mb-1">New Password</label><input id="prof-new-password" type={showPass?'text':'password'} value={password.newPass} onChange={e=>setPassword(p=>({...p,newPass:e.target.value}))} required minLength={12} className={inp} placeholder="12+ chars, uppercase, number, special"/></div>
             <div><label htmlFor="prof-confirm" className="block text-xs font-medium text-muted-foreground mb-1">Confirm</label><input id="prof-confirm" type={showPass?'text':'password'} value={password.confirm} onChange={e=>setPassword(p=>({...p,confirm:e.target.value}))} required className={inp} placeholder="Repeat"/></div>
           </div>
