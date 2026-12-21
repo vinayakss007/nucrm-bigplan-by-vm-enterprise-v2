@@ -81,7 +81,13 @@ const ticketRows = {
   counts: { open: 2, in_progress: 1, resolved: 12, critical: 1 },
 };
 const errorRows = {
-  summary: { fatal_unresolved: 3, error_unresolved: 7, warn_unresolved: 11, last_hour: 2, last_day: 26 },
+  // The all-time backlog and the 24-hour window deliberately disagree: the
+  // level cards must show the recent counts (2/5/9), not the backlog (3/7/11).
+  summary: {
+    fatal_unresolved: 3, error_unresolved: 7, warn_unresolved: 11,
+    fatal_recent: 2, error_recent: 5, warn_recent: 9,
+    last_hour: 2, last_day: 26,
+  },
   errors: [
     { id: 'e1', level: 'fatal', code: 'P1001', message: 'Connection terminated unexpectedly', created_at: NOW, resolved: false, tenant_name: 'Kestrel Logistics' },
     { id: 'e2', level: 'error', code: 'ESMTP', message: 'SMTP relay refused the message', created_at: NOW, resolved: false },
@@ -197,7 +203,8 @@ describe('errors: the summary cards stop reporting zero for a queue that was not
     expect(alerts()).toContain('Could not refresh the unresolved errors, so the list below is the last read: Request failed (504)');
     expect(alerts()).toMatch(/new errors .*not on screen/i);
     expect(screen.queryByText('—')).toBeNull();
-    expect(card('Fatal')).toContain('3');
+    // Recent, not the all-time backlog: the card reads the 24h count.
+    expect(card('Fatal')).toContain('2');
     // The action is still honest here: the queue is on screen, so what the operator resolves is
     // what they can see.
     expect(screen.getByRole('button', { name: /resolve all/i })).toBeTruthy();
@@ -210,7 +217,7 @@ describe('errors: the summary cards stop reporting zero for a queue that was not
     wrapped(<ErrorsPage />);
     expect(screen.getByText(/system is clean/)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(card('Fatal')).toContain('3');
+    expect(card('Fatal')).toContain('2');
   });
 });
 
