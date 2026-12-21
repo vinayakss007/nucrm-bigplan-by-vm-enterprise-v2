@@ -424,11 +424,14 @@ describe('the tickets panel stops giving the all-clear it never earned (#2829)',
     expect(card('Resolved')).toContain('2');
   });
 
-  it('searches its own list without inventing an outage', () => {
+  it('searches its own list without inventing an outage or an all-clear', () => {
     registry.byUrl = { [TICKETS]: ok(ticketPayload) };
     wrapped(<TicketsPage />);
     fireEvent.change(screen.getByPlaceholderText('Search tickets...'), { target: { value: 'no such subject' } });
-    expect(screen.getByText(/No tickets found/)).toBeTruthy();
+    // A search miss names the search; the green-tick "No tickets found" is
+    // reserved for a queue that genuinely came back empty.
+    expect(screen.getByText(/No tickets match/)).toBeTruthy();
+    expect(screen.queryByText(/No tickets found/)).toBeNull();
     expect(alerts()).toBe('');
   });
 });
