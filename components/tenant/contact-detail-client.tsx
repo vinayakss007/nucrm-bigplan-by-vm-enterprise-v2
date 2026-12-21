@@ -178,7 +178,7 @@ function QuickAddMeeting({ contactId, onAdded }: {
       {open && (
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
           <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Meeting title..." className={inp} autoFocus />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div><label htmlFor="cdc-start" className="block text-[11px] text-muted-foreground mb-0.5">Start</label><input id="cdc-start" type="datetime-local" value={form.start_time} onChange={e=>setForm(f=>({...f,start_time:e.target.value}))} required className={inp} /></div>
             <div><label htmlFor="cdc-end" className="block text-[11px] text-muted-foreground mb-0.5">End</label><input id="cdc-end" type="datetime-local" value={form.end_time} onChange={e=>setForm(f=>({...f,end_time:e.target.value}))} className={inp} /></div>
           </div>

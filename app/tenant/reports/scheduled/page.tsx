@@ -220,7 +220,7 @@ function CreateScheduledReport({ onClose, onCreated }: { onClose: () => void; on
             <label htmlFor="rs-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
             <input id="rs-name" required value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className={inp} placeholder="e.g. Weekly Contacts Report" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="rs-report-type" className="block text-xs font-medium text-muted-foreground mb-1">Report Type</label>
               <select id="rs-report-type" value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))} className={inp}>

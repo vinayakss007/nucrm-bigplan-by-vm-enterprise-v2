@@ -675,7 +675,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
               <label htmlFor="deal-title" className={lbl}>Title *</label>
               <input id="deal-title" className={inp} value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} required />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="deal-value" className={lbl}>Value</label>
                 <input id="deal-value" type="number" className={inp} value={editForm.value} onChange={e => setEditForm(f => ({ ...f, value: e.target.value }))} />
@@ -685,7 +685,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                 <input id="deal-probability" type="number" className={inp} value={editForm.probability} onChange={e => setEditForm(f => ({ ...f, probability: e.target.value }))} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="deal-stage" className={lbl}>Stage</label>
                 <select id="deal-stage" className={inp} value={editForm.stage} onChange={e => setEditForm(f => ({ ...f, stage: e.target.value }))}>

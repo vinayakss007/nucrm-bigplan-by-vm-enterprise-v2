@@ -274,7 +274,7 @@ function AddRelationshipModal({
               </div>
               <div>
                 <span id="hier-permissions-label" className="block text-xs font-medium text-muted-foreground mb-3">Permissions</span>
-                <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="hier-permissions-label">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-labelledby="hier-permissions-label">
                   {AVAILABLE_PERMISSIONS.map(perm => (
                     <label key={perm} className={cn('flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm',
                       form.permissions.includes(perm) ? 'border-violet-300 bg-violet-50 dark:border-violet-700 dark:bg-violet-950/20' : 'border-border hover:bg-accent')}>

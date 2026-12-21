@@ -276,7 +276,7 @@ function CreateArticleModal({
             <label htmlFor="kbl-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
             <input id="kbl-title" required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} placeholder="Article title" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="kbl-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
               <select id="kbl-category" value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))} className={inp}>

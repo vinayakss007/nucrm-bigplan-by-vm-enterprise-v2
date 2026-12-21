@@ -292,7 +292,7 @@ export default function AutomationPage() {
               trigger_type: plan.trigger_type,
               actions: plan.actions,
             }))} />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="col-span-2">
                 <label htmlFor="auto-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
                 <input id="auto-name" value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} required className={inp} placeholder="e.g. Follow up after deal won" autoFocus />

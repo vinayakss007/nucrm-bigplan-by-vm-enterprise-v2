@@ -239,7 +239,7 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
           </div>
           <div>
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><User className="w-3.5 h-3.5"/>Identity</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label htmlFor="lead-first-name" className={lbl}>First Name *</label><input id="lead-first-name" autoComplete="given-name" className={inp} value={data.first_name} onChange={e=>setData(p=>({...p,first_name:e.target.value}))} required/></div>
               <div><label htmlFor="lead-last-name" className={lbl}>Last Name</label><input id="lead-last-name" autoComplete="family-name" className={inp} value={data.last_name} onChange={e=>setData(p=>({...p,last_name:e.target.value}))}/></div>
               <div><label htmlFor="lead-email" className={lbl}>Email *</label><input id="lead-email" autoComplete="email" className={inp} type="email" value={data.email} onChange={e=>setData(p=>({...p,email:e.target.value}))} required/></div>
@@ -274,7 +274,7 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
           </div>
           <div className="border-t border-border/50 pt-4">
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><BarChart3 className="w-3.5 h-3.5"/>Qualification (BANT)</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label htmlFor="lead-budget" className={lbl}>Budget (USD)</label><input id="lead-budget" min="0" step="any" className={inp} type="number" placeholder="e.g. 50000" value={data.budget} onChange={e=>setData(p=>({...p,budget:e.target.value}))}/></div>
               <div><label htmlFor="lead-authority" className={lbl}>Authority Level</label>
                 <select id="lead-authority" className={inp} value={data.authority_level} onChange={e=>setData(p=>({...p,authority_level:e.target.value}))}>

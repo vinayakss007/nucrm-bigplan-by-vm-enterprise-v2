@@ -251,7 +251,7 @@ export default function AssignmentRulesPage() {
                 <label htmlFor="asg-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
                 <input id="asg-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Round Robin for Leads" />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="asg-type" className="block text-xs font-medium text-muted-foreground mb-1">Type *</label>
                   <select id="asg-type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className={inp}>

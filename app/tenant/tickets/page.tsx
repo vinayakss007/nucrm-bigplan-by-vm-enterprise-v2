@@ -459,7 +459,7 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
             <RecordPicker kind="contact" value={form.contact_id} onChange={(id) => setForm(p => ({ ...p, contact_id: id }))} placeholder="Link a contact (optional)…" />
             <p className="text-[11px] text-muted-foreground mt-1">Without a contact the ticket has no customer history or email to reply to.</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="tk-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
               <select id="tk-priority" value={form.priority} onChange={e => setForm(p => ({ ...p, priority: e.target.value }))} className={inp}>
