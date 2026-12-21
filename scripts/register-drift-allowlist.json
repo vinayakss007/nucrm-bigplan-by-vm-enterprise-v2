@@ -127,11 +127,6 @@
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
     },
     {
-      "cite": "proxy.ts:285",
-      "regLines": [5311],
-      "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
-    },
-    {
       "cite": "proxy.ts:310",
       "regLines": [92, 5310],
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
