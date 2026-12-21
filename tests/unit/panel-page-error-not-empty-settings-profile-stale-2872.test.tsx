@@ -291,7 +291,10 @@ describe('profile: the editor that made an outage look like a load that never fi
   });
 
   it('is claimed by exactly this suite', () => {
-    const others = spawnSync('grep', ['-rl', 'settings/profile/page', 'tests/unit'], { cwd: ROOT, encoding: 'utf8' });
+    // A claim is an import of the page's component: a text-scanning ratchet
+    // (e.g. the mobile-layout batch) may name the file without owning its
+    // error-state slice.
+    const others = spawnSync('grep', ['-rl', "from '@/app/tenant/settings/profile/page'", 'tests/unit'], { cwd: ROOT, encoding: 'utf8' });
     const files = (others.stdout ?? '').trim().split('\n').filter(Boolean);
     expect(files).toEqual(['tests/unit/panel-page-error-not-empty-settings-profile-stale-2872.test.tsx']);
   });
