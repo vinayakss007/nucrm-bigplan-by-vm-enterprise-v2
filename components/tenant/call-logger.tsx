@@ -132,7 +132,7 @@ export function CallLogger({ contactId, companyId, teamMembers, onLogged }: {
               <PhoneIncoming className="w-3 h-3" /> Inbound
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               <input aria-label="Duration (sec)" type="number" placeholder="Duration (sec)" value={form.duration}

@@ -186,7 +186,7 @@ function CreateTicketModal({ onClose, onCreated, sessionEmail }: { onClose: () =
             <label htmlFor="ticket-subject" className="block text-xs font-medium text-muted-foreground mb-1">Subject *</label>
             <input id="ticket-subject" required value={form.subject} onChange={e => setForm(p => ({ ...p, subject: e.target.value }))} className={inp} placeholder="How can we help?" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="ticket-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
               <select id="ticket-category" value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))} className={inp}>

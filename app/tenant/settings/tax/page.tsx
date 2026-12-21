@@ -329,7 +329,7 @@ function TaxRateDialog({
             <label htmlFor="tax-name" className="block text-xs font-medium text-muted-foreground mb-1">Name *</label>
             <input id="tax-name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required className={inp} placeholder="e.g. Standard VAT" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="tax-rate" className="block text-xs font-medium text-muted-foreground mb-1">Rate *</label>
               <input id="tax-rate" type="number" step="0.01" min={0} max={form.type === 'percentage' ? 100 : undefined} value={form.rate} onChange={e => setForm(f => ({ ...f, rate: Number(e.target.value) }))} required className={inp} />
@@ -342,7 +342,7 @@ function TaxRateDialog({
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="tax-country" className="block text-xs font-medium text-muted-foreground mb-1">Country</label>
               <input id="tax-country" value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} className={inp} placeholder="e.g. US" />
