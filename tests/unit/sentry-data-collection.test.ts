@@ -3,11 +3,12 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import type { DataCollection } from '@sentry/core';
 import { DATA_COLLECTION } from '@/sentry-data-collection';
 
 /**
@@ -20,19 +21,34 @@ import { DATA_COLLECTION } from '@/sentry-data-collection';
  */
 // The resolver is internal (package `exports` exposes only `.`, `./server`,
 // `./browser`), so it is imported by absolute path from the installed package.
-// Sentry 11.15 dropped the CJS build of its internal utils; the ESM file exists
-// in both the old and new versions, so importing it works across the bump.
+// Sentry 11.15 dropped the CJS build of its internal utils; 11.28 then stopped
+// shipping per-file ESM at all (everything is bundled into build/esm/chunks),
+// so the file is located best-effort and the runtime checks below are skipped
+// when it is gone. The version-proof half is the compile-time exhaustiveness
+// check on the public `DataCollection` type.
 const require_ = createRequire(import.meta.url);
-const resolverPath = join(
-  dirname(require_.resolve('@sentry/core/package.json')),
+const SENTRY_CORE_ROOT = dirname(require_.resolve('@sentry/core/package.json'));
+const RESOLVER_CANDIDATES = [
   'build/esm/utils/data-collection/resolveDataCollectionOptions.js',
-);
+  'build/esm-flat/utils/data-collection/resolveDataCollectionOptions.js',
+];
+const resolverPath =
+  RESOLVER_CANDIDATES.map((p) => join(SENTRY_CORE_ROOT, p)).find(existsSync) ?? null;
 
-type Resolve = (options: { dataCollection?: unknown }) => Record<string, unknown>;
+type Resolve = (options: { dataCollection?: DataCollection }) => Record<string, unknown>;
 
-const { resolveDataCollectionOptions: resolveDataCollection } = (await import(
-  resolverPath
-)) as { resolveDataCollectionOptions: Resolve };
+const resolveDataCollection: Resolve | null = resolverPath
+  ? ((await import(/* @vite-ignore */ resolverPath)) as {
+      resolveDataCollectionOptions: Resolve;
+    }).resolveDataCollectionOptions
+  : null;
+
+// Compile-time exhaustiveness: if the SDK adds a top-level collector,
+// `Uncovered` stops being `never` and this line fails `tsc --noEmit` in CI,
+// even on an SDK version whose internal resolver cannot be imported.
+type Uncovered = Exclude<keyof DataCollection, keyof typeof DATA_COLLECTION>;
+const exhaustive: Uncovered extends never ? true : Uncovered = true;
+void exhaustive;
 
 /** Every path in a resolved options object that would cause data to be sent. */
 function collectingPaths(value: unknown, prefix = ''): string[] {
@@ -46,7 +62,8 @@ function collectingPaths(value: unknown, prefix = ''): string[] {
 }
 
 describe('Sentry dataCollection opt-out', () => {
-  it('documents that the SDK default is to collect everything', () => {
+  it.skipIf(!resolveDataCollection)('documents that the SDK default is to collect everything', () => {
+    if (!resolveDataCollection) return;
     // The hazard itself. If this ever comes back empty, Sentry changed defaults
     // upstream and the object below is no longer load-bearing — delete it then.
     expect(collectingPaths(resolveDataCollection({}))).toEqual(
@@ -72,12 +89,20 @@ describe('Sentry dataCollection opt-out', () => {
   });
 
   it('turns every collector off', () => {
-    expect(collectingPaths(resolveDataCollection({ dataCollection: DATA_COLLECTION }))).toEqual([]);
+    // With the resolver, this proves the SDK's resolved defaults are all off;
+    // without it (bundled SDK), it still proves our object itself collects
+    // nothing.
+    const resolved = resolveDataCollection
+      ? resolveDataCollection({ dataCollection: DATA_COLLECTION })
+      : DATA_COLLECTION;
+    expect(collectingPaths(resolved)).toEqual([]);
   });
 
-  it('covers every field the installed resolver knows about', () => {
+  it.skipIf(!resolveDataCollection)('covers every field the installed resolver knows about', () => {
+    if (!resolveDataCollection) return;
     // A Sentry upgrade that adds a collector must be added to DATA_COLLECTION;
-    // without this, the new field silently defaults to on.
+    // without this, the new field silently defaults to on. On SDKs that bundle
+    // the resolver away, the compile-time `exhaustive` check above is the gate.
     const sdkFields = Object.keys(resolveDataCollection({})).sort();
     expect(Object.keys(DATA_COLLECTION).sort()).toEqual(sdkFields);
   });
