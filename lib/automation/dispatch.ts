@@ -28,8 +28,23 @@ import { evaluateAutomations, type TriggerPayload } from './engine';
 import { executeWorkflow } from './workflow-executor';
 import { goalMet, readTriggerPolicy } from './workflow-snapshot';
 
+/** Tenant ids are UUID columns; a queue payload can still carry anything. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Rules first (existing behaviour), then every event-triggered visual workflow. */
 export async function processTriggerEvent(payload: TriggerPayload): Promise<void> {
+  // A malformed tenant id is not a platform incident and must not reach a
+  // uuid column (22P02 from the workflows query, filed as an error). Drop it
+  // with a warning: no tenant context, no query, no Sentry capture.
+  if (!UUID_RE.test(payload.tenantId)) {
+    void logError({
+      error: new Error('automation trigger dropped: tenantId is not a UUID'),
+      context: 'automation/processTriggerEvent',
+      level: 'warning',
+      captureToSentry: false,
+    });
+    return;
+  }
   // #4754: an inbound webhook is a trigger KIND. It must reach `webhook`
   // workflows, and must not be evaluated as an entity event (there is no
   // entity called "webhook").

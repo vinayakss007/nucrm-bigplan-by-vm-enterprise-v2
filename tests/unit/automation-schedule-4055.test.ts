@@ -48,13 +48,19 @@ vi.mock('@/drizzle/db', () => ({
   },
 }));
 
+// Real id shapes: the dispatcher refuses a tenant id that is not a UUID before
+// it pins a tenant context (#4913), and these ids reach uuid columns.
+const TENANT = '11111111-1111-4111-8111-111111111111';
+const USER = '22222222-2222-4222-8222-222222222222';
+const CONTACT = '33333333-3333-4333-8333-333333333333';
+const DEAL = '44444444-4444-4444-8444-444444444444';
 const PAYLOAD = {
-  tenantId: 'tenant-1',
-  userId: 'user-1',
+  tenantId: TENANT,
+  userId: USER,
   event: 'deal.stage_changed' as const,
-  data: { id: 'deal-1', stage_name: 'Won' },
-  contactId: 'contact-1',
-  dealId: 'deal-1',
+  data: { id: DEAL, stage_name: 'Won' },
+  contactId: CONTACT,
+  dealId: DEAL,
 };
 
 describe('automation/scheduleAutomations (#4055)', () => {
@@ -71,12 +77,12 @@ describe('automation/scheduleAutomations (#4055)', () => {
 
     expect(mockAddJob).toHaveBeenCalledTimes(1);
     expect(mockAddJob).toHaveBeenCalledWith('run-automation', {
-      tenantId: 'tenant-1',
-      userId: 'user-1',
+      tenantId: TENANT,
+      userId: USER,
       eventType: 'deal.stage_changed',
-      triggerData: { id: 'deal-1', stage_name: 'Won' },
-      contactId: 'contact-1',
-      dealId: 'deal-1',
+      triggerData: { id: DEAL, stage_name: 'Won' },
+      contactId: CONTACT,
+      dealId: DEAL,
     });
     expect(mockFindMany).not.toHaveBeenCalled();
   });

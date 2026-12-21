@@ -81,6 +81,22 @@ describe('processTriggerEvent (#4624)', () => {
     }));
   });
 
+  it('drops a payload whose tenantId is not a UUID before any tenant-scoped query (#4913)', async () => {
+    const { processTriggerEvent } = await import('@/lib/automation/dispatch');
+
+    await processTriggerEvent({ tenantId: 'test-tenant-001', event: 'contact.created', data: {} });
+
+    // Nothing reached the database: no uuid cast, no automation rules, no workflows.
+    expect(h.where).toBeNull();
+    expect(h.evaluateAutomations).not.toHaveBeenCalled();
+    expect(h.executeWorkflow).not.toHaveBeenCalled();
+    expect(h.logError).toHaveBeenCalledWith(expect.objectContaining({
+      context: 'automation/processTriggerEvent',
+      level: 'warning',
+      captureToSentry: false,
+    }));
+  });
+
   it('selects only active event workflows in this tenant for this exact event', async () => {
     h.workflows = [{ id: 'wf-1' }];
     const { runEventWorkflows } = await import('@/lib/automation/dispatch');
