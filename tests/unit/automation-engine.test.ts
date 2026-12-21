@@ -152,6 +152,34 @@ describe('Automation Engine', () => {
       expect(callArgs.subject).toBe('Big deal: {{title}}');
     });
 
+    it('matches snake_case conditions and placeholders against camelCase payloads', async () => {
+      const { evaluateAutomations } = await import('@/lib/automation/engine');
+      const { db } = await import('@/drizzle/db');
+      const { createNotification } = await import('@/lib/notifications');
+
+      (db.query.automations.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([{
+        id: 'auto-snake',
+        name: 'Hot lead',
+        tenantId: 'tenant-1',
+        triggerType: 'contact.created',
+        isActive: true,
+        // The condition editor writes snake_case; the event payload is a
+        // camelCase Drizzle row.
+        conditions: [{ field: 'lead_status', operator: 'equals', value: 'hot' }],
+        actions: [{ type: 'send_notification', config: { user_id: 'user-abc', title: 'Hot {{first_name}}' } }],
+      }]);
+
+      await evaluateAutomations({
+        tenantId: 'tenant-1',
+        event: 'contact.created',
+        data: { id: 'c1', firstName: 'Ada', leadStatus: 'hot' },
+      });
+
+      expect(createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Hot Ada' }),
+      );
+    });
+
     it('handles send_notification action', async () => {
       const { evaluateAutomations } = await import('@/lib/automation/engine');
       const { db } = await import('@/drizzle/db');

@@ -81,11 +81,11 @@ async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> 
 
     for (const automation of activeAutomations) {
       try {
-        const enrichedData = {
+        const enrichedData = withSnakeAliases({
           ...payload.data,
           contact_id: payload.contactId ?? payload.data?.['contact_id'],
           deal_id: payload.dealId ?? payload.data?.['deal_id'],
-        };
+        });
 
         if (!meetsConditions(automation.conditions as AutomationCondition[], enrichedData)) continue;
 
@@ -162,6 +162,23 @@ function getNestedValue(obj: Record<string, unknown>, path: string): unknown {
 function str(data: Record<string, unknown>, key: string): string | undefined {
   const v = data[key];
   return v == null ? undefined : String(v);
+}
+
+/**
+ * Add snake_case aliases for camelCase keys (`firstName` → `first_name`).
+ *
+ * Event payloads are raw Drizzle rows (camelCase), while the condition editor
+ * and the `{{first_name}}` placeholders are written in snake_case. Without the
+ * aliases a condition on `lead_status` read `undefined` and never matched, and
+ * every snake_case variable interpolated to an empty string. Existing keys win.
+ */
+function withSnakeAliases(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...data };
+  for (const [key, value] of Object.entries(data)) {
+    const snake = key.replace(/([A-Z])/g, '_$1').toLowerCase();
+    if (snake !== key && !(snake in out)) out[snake] = value;
+  }
+  return out;
 }
 
 /**

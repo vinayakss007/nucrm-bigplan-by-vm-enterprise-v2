@@ -50,6 +50,9 @@ async function cronRouteHandler(req: NextRequest) {
   try {
     let processed = 0;
     let emailsRejected = 0;
+    // Enrollments whose processing threw and were rescheduled. They used to be
+    // invisible: the catch pushed nextStepAt +1h and the response still said ok.
+    let failedEnrollments = 0;
 
     // sequence_enrollments, sequence_steps, sequence_step_logs and tasks enforce
     // plain tenant_isolation with no super-admin branch, so this job has to run
@@ -455,6 +458,7 @@ async function cronRouteHandler(req: NextRequest) {
 
         } catch (err) {
           void logError({ error: err, context: 'cron/process-sequences enrollment', metadata: { enrollmentId: enrollment.id } });
+          failedEnrollments++;
           // Reschedule for 1 hour later in a separate statement (outside the failed tx)
           await db.update(sequenceEnrollments)
             .set({ nextStepAt: new Date(Date.now() + 3600000), updatedAt: new Date() })
@@ -469,8 +473,9 @@ async function cronRouteHandler(req: NextRequest) {
     });
 
     return NextResponse.json({
-      ok: sweep.failed.length === 0 && emailsRejected === 0,
+      ok: sweep.failed.length === 0 && emailsRejected === 0 && failedEnrollments === 0,
       emails_rejected: emailsRejected,
+      failed_enrollments: failedEnrollments,
       processed,
       tenants_checked: sweep.visited,
       tenants_skipped: sweep.skipped.length,
