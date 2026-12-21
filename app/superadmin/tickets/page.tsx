@@ -186,8 +186,23 @@ export default function TicketsPage() {
           />
         ) : (
           <div className="text-center py-12 rounded-xl border border-white/10 bg-white/[0.02]">
-            <CheckCircle className="w-10 h-10 text-emerald-500/30 mx-auto mb-3"/>
-            <p className="text-white/30 text-sm">No tickets found</p>
+            {search ? (
+              // A search miss is not an empty queue: the rows may exist outside
+              // the loaded page or simply not match. The green tick and
+              // "No tickets found" were the same all-clear #2829 removed from
+              // the unread branch.
+              <>
+                <Search className="w-10 h-10 text-white/20 mx-auto mb-3"/>
+                <p className="text-white/40 text-sm">No tickets match “{search}”.</p>
+                <p className="text-xs text-white/20 mt-1">This does not mean the queue is empty.</p>
+                <button onClick={()=>setSearch('')} className="mt-3 text-xs text-violet-400 hover:underline">Clear search</button>
+              </>
+            ) : (
+              <>
+                <CheckCircle className="w-10 h-10 text-emerald-500/30 mx-auto mb-3"/>
+                <p className="text-white/30 text-sm">No tickets found</p>
+              </>
+            )}
           </div>
         )}
       </div>
