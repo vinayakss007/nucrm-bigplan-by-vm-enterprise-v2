@@ -309,7 +309,10 @@ d('#2402 sequence_enrollments.status admits every value the code writes', () => 
     // test cannot pass by matching nothing. `paused` is the reply-stop write
     // (lib/replies/stop-on-reply.ts): a client answer parks the drip instead
     // of cancelling it, and the live constraint already admits the value.
-    expect([...writers.keys()].sort()).toEqual(['cancelled', 'completed', 'paused']);
+    // `error` is the terminal state finalizeStepLog now parks a step in when
+    // the cron could not run it at all (lib/cron/sequence-steps.ts) instead of
+    // silently rescheduling forever; the vocabulary has always admitted it.
+    expect([...writers.keys()].sort()).toEqual(['cancelled', 'completed', 'error', 'paused']);
     const cancelledBy = [...writers.get('cancelled')!].sort();
     // #2392 moved the un-enroll route's write into the shared helper, so the
     // list is the two remaining direct writers plus that helper. It is a move,
