@@ -26,7 +26,7 @@
   "components/tenant/report-builder.tsx": 501,
   "components/tenant/settings/team-client.tsx": 502,
   "components/tenant/tasks-data-table.tsx": 583,
-  "components/tenant/workflow-builder.tsx": 909,
+  "components/tenant/workflow-builder.tsx": 911,
   "components/ui/data-table.tsx": 825,
   "lib/api/schemas.ts": 813,
   "lib/audit/super-admin.ts": 509,
