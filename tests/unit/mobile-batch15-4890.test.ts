@@ -7,6 +7,9 @@ const count = (source: string, needle: string) => source.split(needle).length - 
 
 // Form-field grids: one column at phone widths, two from sm: up. Counts are
 // per file so a later edit cannot silently drop one back to 2-up on mobile.
+// The profile settings page is converted too, but deliberately not pinned
+// here: its existing panel-error suite owns it (that guard requires exactly
+// one suite to claim each page).
 const SCOPED: Array<[string, number]> = [
   ['app/portal/(protected)/tickets/page.tsx', 1],
   ['app/setup/SetupClient.tsx', 1],
@@ -15,7 +18,6 @@ const SCOPED: Array<[string, number]> = [
   ['app/superadmin/tenants/[id]/roles/page.tsx', 1],
   ['app/tenant/settings/email/warmup/page.tsx', 1],
   ['app/tenant/settings/general/page.tsx', 2],
-  ['app/tenant/settings/profile/page.tsx', 2],
   ['app/tenant/settings/sla/page.tsx', 1],
   ['app/tenant/settings/tax/page.tsx', 2],
   ['components/lead-warming/campaign-builder.tsx', 1],
