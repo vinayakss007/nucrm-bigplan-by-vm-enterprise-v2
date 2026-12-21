@@ -50,11 +50,15 @@ const WIDGET_MAP: Record<string, ComponentType<WidgetProps>> = {
   'notifications-list': NotificationsWidget,
 };
 
+// Spans only apply from md up: below that the grid is a single column, and a
+// col-span-2 there creates an IMPLICIT second column (overflowing the phone
+// while squeezing the neighbour to a sliver). Row spans likewise only matter
+// once there is more than one column.
 const SIZE_CLASSES: Record<string, string> = {
-  '1x1': 'col-span-1 row-span-1',
-  '2x1': 'col-span-2 row-span-1',
-  '1x2': 'col-span-1 row-span-2',
-  '2x2': 'col-span-2 row-span-2',
+  '1x1': '',
+  '2x1': 'md:col-span-2',
+  '1x2': 'md:row-span-2',
+  '2x2': 'md:col-span-2 md:row-span-2',
 };
 
 interface WidgetGridProps {
