@@ -12,6 +12,7 @@ import { apiFetch } from '@/lib/utils';
 export default function ImpersonationBanner() {
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [stopping, setStopping] = useState(false);
   const _router = useRouter();
 
   useEffect(() => {
@@ -21,13 +22,16 @@ export default function ImpersonationBanner() {
   }, []);
 
   const stopImpersonation = async () => {
+    if (stopping) return;
     // The session id is resolved server-side from the admin's own cookie; it is
     // cleared locally here so a stale value cannot outlive the session.
     setError(null);
+    setStopping(true);
     const res = await apiFetch('/api/superadmin/impersonate/stop', { method: 'POST' });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
       setError(body?.error || 'Could not end the impersonation — sign out to drop the tenant session');
+      setStopping(false);
       return;
     }
     // apiFetch reloads nothing: the response already swapped the httpOnly session
@@ -49,16 +53,18 @@ export default function ImpersonationBanner() {
       </div>
       <div className="flex items-center gap-2">
         <button
-          onClick={() => { window.location.href = '/superadmin/tenants'; }}
-          className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-amber-600/30 hover:bg-amber-600/50 transition-colors"
+          onClick={() => { void stopImpersonation(); }}
+          disabled={stopping}
+          className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-amber-600/30 hover:bg-amber-600/50 transition-colors disabled:opacity-50"
         >
           <ArrowLeft className="w-3 h-3" /> Back to Super Admin
         </button>
         <button
-          onClick={stopImpersonation}
-          className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-amber-600/30 hover:bg-amber-600/50 transition-colors"
+          onClick={() => { void stopImpersonation(); }}
+          disabled={stopping}
+          className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-amber-600/30 hover:bg-amber-600/50 transition-colors disabled:opacity-50"
         >
-          <X className="w-3 h-3" /> Stop Impersonation
+          <X className="w-3 h-3" /> {stopping ? 'Ending…' : 'Stop Impersonation'}
         </button>
       </div>
       {error && (
