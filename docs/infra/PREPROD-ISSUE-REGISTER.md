@@ -2358,7 +2358,7 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
   `{ok:true,skipped:true,reason:'lock-held'}` (the three coordinates are read at `2d037d6a`: `auto-backup/route.ts:53-55 (re-pinned 2026-12-17 from :52-54)`,
   `cleanup/route.ts:89-91 (re-pinned 2026-12-17 from :88-90; the cited 401 statement was rewritten to apiFail and shifted one line)`, `backup-verify/route.ts:180-181` (re-pinned 2026-12-17 from :179-180; prior re-pin 2026-11-17 from `:180-181` — a dedup-guard comment was added above the lock check; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first re-pinned 2026-10-15 for **#2539**/**#2575**) — each the acquire line plus its `if (!lock.acquired)` block, and **#2539** later replaced all three with one shared-module call on the same lines) and **2** told the
   same lie with a different string, `reason:'Another instance running'`
-  (`process-sequences/route.ts:44-46` (re-pinned 2026-12-17 from :41-43; prior re-pin 2026-12-12 from `:40-42` — #4511 logger import above it; re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:160-162` (re-pinned 2026-12-16 from `:159-161`: **#3408**'s envelope import)).
+  (`process-sequences/route.ts:44-46` (re-pinned 2026-12-17 from :41-43; prior re-pin 2026-12-12 from `:40-42` — #4511 logger import above it; re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:163-165` (re-pinned 2026-12-21 from `:160-162`: the lock skip now answers `cronLockRefusalResponse` instead of a 200 lie; re-pinned 2026-12-16 from `:159-161`: **#3408**'s envelope import)).
   PP-030's "20 of 22" is right about the string and short by two about the behaviour: **all 22 misreported
   `unavailable` as a benign skip.** _(measured at the found revision; re-pinned 2026-10-10 by this PR — the two
   `Another instance running` sites each gained one import line, so `process-sequences` moved `:38-40` → `:39-41`
@@ -2641,7 +2641,7 @@ entry ships nothing.
   `lead-warming/route.ts:12` "Schedule: Daily at 9:00 AM", `backup/route.ts:20` "Called daily by cron — runs pg_dump",
   `sla-check/route.ts:22` (re-pinned 2026-12-17 from :21) "Runs periodically (e.g., every 5-10 minutes)", `process-lead-scoring/route.ts:8` "Cron: Nightly
   Lead Scoring Recompute". And nothing else calls them: `checkSLABreach`'s only non-test consumer is
-  `app/api/cron/sla-check/route.ts:190 (re-pinned 2026-12-16 from `:189` for **#3408**'s envelope import; re-pinned 2026-11-21 from `:156` — #3741 added the real-policy-UUID resolver above the breach check; re-pinned 2026-10-28 from `:150`: **#3315** added the recipient-reporting counters
+  `app/api/cron/sla-check/route.ts:191 (re-pinned 2026-12-21 from :190; re-pinned 2026-12-16 from `:189` for **#3408**'s envelope import; re-pinned 2026-11-21 from `:156` — #3741 added the real-policy-UUID resolver above the breach check; re-pinned 2026-10-28 from `:150`: **#3315** added the recipient-reporting counters
   above the scan loop); `bulkScoreLeads`'s only non-test consumer is `process-lead-scoring`;
   `processLeadWarming` is reached only through `lib/lead-warming/index.ts` and its own route. A repo-wide grep for
   `/api/cron/<name>` across these five returns tests, the dead scheduler and `postman/full-test-suite.sh` — **no UI caller, no
@@ -3682,7 +3682,7 @@ database`, and exactly two FAILs:
   `lib/email/resend-event-handlers.ts:91` and `:272` each set `status: 'cancelled'` (re-pinned 2026-10-31 from the route's old `:261`/`:435`, which **#3246 step 4b**'s handler split moved into the lib; those in turn re-pinned on
   2026-10-08 from `:212`/`:368`, which **#2425**'s tenant attribution moved out from under this entry —
   and since **#2392** the
-  shared helper `cancelOpenEnrollments` (`lib/cron/sequence-steps.ts:106` (re-pinned 2026-12-17 from :100), writing at `:114`, `:377`, `:386` — re-pinned
+  shared helper `cancelOpenEnrollments` (`lib/cron/sequence-steps.ts:107` (re-pinned 2026-12-21 from :106; prior re-pin 2026-12-17 from :100), writing at `:120`, `:133` (re-pinned 2026-12-21 from :114, :377, :386) — re-pinned
   2026-10-17 from 74/88/340/349, which **#2796**'s `stepDelayMs` helper pushed down by 26; those were the 2026-10-09 re-pin of 64/78/330/339, moved by **#2473**'s `SequenceStepRow` block)
   is the only place that literal is issued: the un-enroll route calls it
   (`app/api/tenant/contacts/[id]/enroll/route.ts:149` (re-pinned 2026-12-05 from `:145`: #4270's explicit isEntityId guard and canonical apiFail import added four lines above the call), re-pinned 2026-10-24 from `:123`: **#3193** grew that route's derive-and-count path above the call, moving it down 22; again 2026-10-17 from `:127`: **#2796** folded that route's two-line first-step delay sum into one `stepDelayMs` call; again 2026-10-18 from `:126`: **#2740** added its partial-index note 6 lines above and **#2813** replaced the 12-line steps pre-read with 3) and no longer contains the value itself. Which is why
@@ -3814,7 +3814,7 @@ CONSTRAINT` + `ADD CONSTRAINT` widenings, so they are not exposed to PP-058's RL
   literal counts + `pg_get_constraintdef`, `drizzle.__drizzle_migrations` row count, `INVOICE_STATUSES`
   (`lib/api/schemas/billing.ts:42-52`), `app/api/tenant/invoices/[id]/route.ts:141,166` (the first re-pinned 2026-10-22 from `:139`, same #2973 shift),
   `app/api/unsubscribe/route.ts:42-67,132-134` (the first range re-pinned 2026-10-25 from `:42-56` and the second from `:121-123`, both for **#3237**'s claim transaction), `lib/email/resend-event-handlers.ts:91,272` (re-pinned 2026-10-31 from the route's old `:261,435` after **#3246** split the handlers into the lib),
-  `lib/cron/sequence-steps.ts:106,120,405,415` (re-pinned 2026-12-17 from :100,114,377,386), `app/api/tenant/contacts/[id]/enroll/route.ts:149` (re-pinned 2026-12-05 from `:145`: #4270's explicit isEntityId guard and canonical apiFail import added four lines above the call) (re-pinned 2026-10-24 from `:123` for **#3193**'s 22-line grow above the call; `:123` from `:126` 2026-10-18 for **#2740**/**#2813**),
+  `lib/cron/sequence-steps.ts:107,120,133` (re-pinned 2026-12-21 from :106,120,405,415; prior re-pin 2026-12-17 from :100,114,377,386), `app/api/tenant/contacts/[id]/enroll/route.ts:149` (re-pinned 2026-12-05 from `:145`: #4270's explicit isEntityId guard and canonical apiFail import added four lines above the call) (re-pinned 2026-10-24 from `:123` for **#3193**'s 22-line grow above the call; `:123` from `:126` 2026-10-18 for **#2740**/**#2813**),
   `lib/api/db-client-error.ts:83,105-111,145`,
   `docker exec nucrm-app printenv DATABASE_URL`, `nucrm-pgbouncer` `[databases]` stanza,
   `git cat-file -e ecbba74e:app/api/unsubscribe/route.ts`, `git log -S` provenance, `package.json` script
@@ -4068,7 +4068,7 @@ not wired in).
 - **What opening them does *not* buy — and a claim this entry had to retract.** The first version of
   the test I wrote for this asserted that the newly public paths would fall under the edge's
   anonymous budget: 30/min/IP (`proxy.ts:30`) applied at `proxy.ts:421`. **That assertion failed.** [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :418->:421]
-  `proxy.ts:400` short-circuits on `shouldBypassRateLimit`, and `lib/rate-limit-edge.ts:110` matches [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :397->:400]
+  `proxy.ts:415` (re-pinned 2026-12-21 from :400) short-circuits on `shouldBypassRateLimit`, and `lib/rate-limit-edge.ts:110` matches [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :397->:400]
   the webhook prefixes *deliberately* — provider retries must not be throttled away. So these paths
   are exempt from the edge counter, and the only ceilings are the per-handler ones listed above. The
   weakest of them is the plugin receiver: `app/api/tenant/plugins/webhook/[id]/route.ts:53` (re-pinned 2026-10-25 from `:57`) is an
@@ -5308,7 +5308,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   has ever inspected. Reachability is bounded, not zero: a cross-site page cannot set the header
   without a preflight, and the preflight only succeeds for an origin `setCORS` echoes
   (`proxy.ts:310-322`, re-pinned 2026-10-22: **#3076** shifted it from `:307-319`, from a
-  fail-closed `ALLOWED_ORIGINS` that `proxy.ts:295-297` (re-pinned 2026-12-17: #4628 shifted it from
+  fail-closed `ALLOWED_ORIGINS` that `proxy.ts:300-302` (re-pinned 2026-12-21 from :295-297; re-pinned 2026-12-17: #4628 shifted it from
   `:285-287`; #3076 had shifted that from `:282-284`) makes fatal as
   `*` in production) — so the reachable set is origins the deployment itself trusts, plus
   anything running on the site's own origin. Filed as **#2579** with the one-line fix; an

@@ -81,7 +81,8 @@ describe('#3252 the premise — nginx really does route /socket.io/ somewhere', 
   it('points at a process the repo actually contains', () => {
     expect(existsSync(join(ROOT, `${UPSTREAM.host}.ts`))).toBe(true);
     // the entry point binds this port itself, so the pm2 app cannot invent another
-    expect(REALTIME_TS).toMatch(/process\.env\['REALTIME_PORT'\]\s*\?\?\s*4001/);
+    // (`||` is deliberate: the env files define REALTIME_PORT as an empty string)
+    expect(REALTIME_TS).toMatch(/process\.env\['REALTIME_PORT'\]\s*(\?\?|\|\|)\s*4001/);
   });
 });
 

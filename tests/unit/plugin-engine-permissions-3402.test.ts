@@ -51,8 +51,9 @@ vi.mock('@/lib/auth/middleware', async (importOriginal) => {
   };
 });
 
-vi.mock('@/drizzle/db', () => ({
-  db: {
+vi.mock('@/drizzle/db', () => {
+  const db: Record<string, unknown> = {
+    execute: async () => ({ rows: [] }),
     select: () => {
       harness.selects += 1;
       return {
@@ -98,8 +99,11 @@ vi.mock('@/drizzle/db', () => ({
         }),
       };
     },
-  },
-}));
+  };
+  // The soft-delete path runs inside db.transaction (SET LOCAL include_deleted).
+  db.transaction = (fn: (tx: unknown) => Promise<unknown>) => fn(db);
+  return { db };
+});
 
 vi.mock('@/lib/integrations/registry', () => ({
   getAllProviders: vi.fn(() => []),
@@ -115,6 +119,7 @@ vi.mock('@/lib/integrations/config-policy', () => ({
 vi.mock('@/lib/api/concurrency', () => ({ concurrencyGuard: vi.fn(async () => null) }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: vi.fn(async () => null) }));
 vi.mock('@/lib/api/validate', () => ({
+  InvalidJsonBodyError: class InvalidJsonBodyError extends Error {},
   readJsonBody: vi.fn(async () => ({ provider_id: 'mailgun', name: 'Mailgun', id: ROW_ID })),
   validateBody: vi.fn(() => ({ data: {} })),
 }));
@@ -132,6 +137,8 @@ vi.mock('@/lib/usage/api-key-quota', () => ({ checkApiKeyCallQuota: vi.fn(async 
 vi.mock('@/lib/db/rls', () => ({
   setTenantContext: vi.fn(async () => undefined),
   setSuperAdminContext: vi.fn(async () => undefined),
+  // The soft-delete path opts into tombstone writes.
+  setIncludeDeleted: vi.fn(async () => undefined),
   withUserContext: <T,>(fn: () => T): T => fn(),
   NO_TENANT_SENTINEL: '00000000-0000-0000-0000-000000000000',
 }));

@@ -42,6 +42,8 @@ vi.mock('@/drizzle/db', () => ({
 vi.mock('@/lib/auth/middleware', () => ({
   requireAuth: vi.fn(async () => ({ tenantId: 't1', userId: 'u1' })),
   requireModule: vi.fn(async () => null),
+  // The list route now enforces automations.view. Synchronous, like the real one.
+  requirePerm: vi.fn(() => null),
 }));
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <H>(handler: H): H => handler }));
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }));

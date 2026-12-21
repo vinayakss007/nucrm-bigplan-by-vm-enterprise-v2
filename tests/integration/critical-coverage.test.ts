@@ -538,12 +538,23 @@ describe('env - 100% coverage', () => {
     });
 
     it('shows test mode email message', async () => {
-      const { initEnv } = await import('@/lib/env');
-      initEnv();
-      
-      expect(console.log).toHaveBeenCalledWith(
-        expect.stringContaining('Email: Not configured')
-      );
+      // Hermetic: a developer's .env.local may point SMTP at a local sink.
+      const saved = { host: process.env.SMTP_HOST, port: process.env.SMTP_PORT, resend: process.env.RESEND_API_KEY };
+      delete process.env.SMTP_HOST;
+      delete process.env.SMTP_PORT;
+      delete process.env.RESEND_API_KEY;
+      try {
+        const { initEnv } = await import('@/lib/env');
+        initEnv();
+
+        expect(console.log).toHaveBeenCalledWith(
+          expect.stringContaining('Email: Not configured')
+        );
+      } finally {
+        if (saved.host !== undefined) process.env.SMTP_HOST = saved.host;
+        if (saved.port !== undefined) process.env.SMTP_PORT = saved.port;
+        if (saved.resend !== undefined) process.env.RESEND_API_KEY = saved.resend;
+      }
     });
   });
 });

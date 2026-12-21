@@ -115,9 +115,9 @@ const tenantRow = {
 };
 const scheduleRow = {
   id: 's1',
-  schedule_type: 'daily' as const,
-  backup_type: 'full' as const,
-  retention_days: 7,
+  scheduleType: 'daily' as const,
+  backupType: 'full' as const,
+  retentionDays: 7,
   enabled: true,
 };
 
