@@ -31,19 +31,28 @@ const SUMMARY = {
 /** Every selection object the route handed to `db.select`, in call order. */
 const selections: Record<string, unknown>[] = [];
 
+/** Which read the next call should fail, so the failure paths are exercised. */
+let summaryOutcome: 'ok' | 'fail' = 'ok';
+let listOutcome: 'ok' | 'fail' = 'ok';
+
 const mockDb = {
   select: vi.fn((fields: Record<string, unknown>) => {
     selections.push(fields);
     if ('fatal_recent' in fields) {
       return {
         from: () => ({
-          then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([SUMMARY]).then(resolve),
+          then: (resolve: (rows: unknown[]) => unknown, reject: (err: unknown) => unknown) =>
+            (summaryOutcome === 'fail'
+              ? Promise.reject(new Error('counts unavailable'))
+              : Promise.resolve([SUMMARY])
+            ).then(resolve, reject),
         }),
       };
     }
     const chain: Record<string, unknown> = {};
     for (const m of ['from', 'leftJoin', 'where', 'orderBy']) chain[m] = () => chain;
-    chain.limit = () => Promise.resolve([]);
+    chain.limit = () =>
+      listOutcome === 'fail' ? Promise.reject(new Error('list unavailable')) : Promise.resolve([]);
     return chain;
   }),
 };
@@ -78,27 +87,29 @@ async function getErrors() {
     new NextRequest('http://localhost/api/superadmin/errors?resolved=false'),
   );
   expect(res.status).toBe(200);
-  return (await res.json()) as { summary: typeof SUMMARY };
+  return (await res.json()) as { summary?: typeof SUMMARY };
 }
 
 beforeEach(() => {
   selections.length = 0;
+  summaryOutcome = 'ok';
+  listOutcome = 'ok';
   vi.clearAllMocks();
 });
 
 describe('Error Logs summary counters', () => {
   it('keeps the all-time backlog in the payload for existing consumers', async () => {
     const json = await getErrors();
-    expect(json.summary.fatal_unresolved).toBe(30);
-    expect(json.summary.error_unresolved).toBe(70);
-    expect(json.summary.warn_unresolved).toBe(110);
+    expect(json.summary?.fatal_unresolved).toBe(30);
+    expect(json.summary?.error_unresolved).toBe(70);
+    expect(json.summary?.warn_unresolved).toBe(110);
   });
 
   it('answers the level cards with the recent window', async () => {
     const json = await getErrors();
-    expect(json.summary.fatal_recent).toBe(3);
-    expect(json.summary.error_recent).toBe(7);
-    expect(json.summary.warn_recent).toBe(11);
+    expect(json.summary?.fatal_recent).toBe(3);
+    expect(json.summary?.error_recent).toBe(7);
+    expect(json.summary?.warn_recent).toBe(11);
   });
 
   it('renders the 24-hour window into each recent counter only', async () => {
@@ -116,5 +127,23 @@ describe('Error Logs summary counters', () => {
       const { sql } = dialect.sqlToQuery(summary?.[key] as never);
       expect(sql, `${key} is supposed to stay all-time`).not.toContain("interval '24 hours'");
     }
+  });
+
+  it('reports a failed counter read instead of five firm zeros', async () => {
+    summaryOutcome = 'fail';
+    const json = await getErrors();
+    expect(json.summary, 'a failed read must not arrive as a zeroed object').toBeUndefined();
+  });
+
+  it('fails the request when the list cannot be read, so the page cannot call it clean', async () => {
+    listOutcome = 'fail';
+    (requireAuth as ReturnType<typeof vi.fn>).mockResolvedValue({
+      userId: USER, tenantId: null, isSuperAdmin: true, isAdmin: true,
+      roleSlug: 'super_admin', permissions: {},
+    });
+    const res = await (GET as (r: NextRequest) => Promise<Response>)(
+      new NextRequest('http://localhost/api/superadmin/errors?resolved=false'),
+    );
+    expect(res.status).toBe(500);
   });
 });

@@ -58,11 +58,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .leftJoin(users, eq(users.id, errorLogs.userId))
         .where(and(...filters))
         .orderBy(desc(errorLogs.createdAt))
-        .limit(limit)
-        .catch((e) => {
-          void logError({ error: e, context: 'superadmin/errors list query' });
-          return [];
-        }),
+        .limit(limit),
 
       db
         .select({
@@ -85,11 +81,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .then(rows => rows[0])
         .catch((e) => {
           void logError({ error: e, context: 'superadmin/errors summary query' });
-          return {
-            fatal_unresolved: 0, error_unresolved: 0, warn_unresolved: 0,
-            fatal_recent: 0, error_recent: 0, warn_recent: 0,
-            last_hour: 0, last_day: 0,
-          };
+          // Not five zeros: a failed count read is unknown, and the page can
+          // tell by the field being absent (the contract may only shrink, so
+          // there is no extra flag to add).
+          return null;
         }),
     ]);
 
@@ -131,9 +126,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     return NextResponse.json({
       data: enrichedErrors,
-      meta: summary,
+      meta: summary ?? undefined,
       errors: enrichedErrors,
-      summary,
+      // Absent (not zeros) when the count read failed, so the cards can render
+      // “unread” instead of a firm 0.
+      summary: summary ?? undefined,
       github,
     });
  
