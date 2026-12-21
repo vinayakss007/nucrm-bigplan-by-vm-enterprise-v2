@@ -17,6 +17,9 @@
  */
 import { escapeHtml } from './escape-html';
 
+/** The company behind the product, shown in every email footer. */
+const ABETWORKS_URL = 'https://abetworks.in';
+
 export interface EmailLayoutOptions {
   bodyHtml: string;
   /** Document title and hidden preheader. */
@@ -54,7 +57,7 @@ export function renderEmailLayout({ bodyHtml, title, footerHtml, brandName }: Em
         <tr>
           <td style="padding:16px 24px;border-top:1px solid #e5e7eb;color:#9ca3af;font-size:12px;line-height:1.5;">
             ${footerHtml ?? `Sent by ${safeBrand}.`}
-            <p style="margin:8px 0 0;">&copy; ${year} ${safeBrand}</p>
+            <p style="margin:8px 0 0;">&copy; ${year} ${safeBrand} &middot; <a href="${ABETWORKS_URL}" style="color:#9ca3af;text-decoration:underline;">abetworks.in</a></p>
           </td>
         </tr>
       </table>

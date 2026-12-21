@@ -27,4 +27,10 @@ describe('renderEmailLayout', () => {
     const html = renderEmailLayout({ bodyHtml: 'x', footerHtml: '<a href="/u">Unsubscribe</a>' });
     expect(html).toContain('<a href="/u">Unsubscribe</a>');
   });
+
+  it('names abetworks.in in the footer', () => {
+    const html = renderEmailLayout({ bodyHtml: 'x' });
+    expect(html).toContain('abetworks.in');
+    expect(html).toContain('https://abetworks.in');
+  });
 });
