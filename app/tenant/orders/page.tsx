@@ -446,7 +446,7 @@ function OrdersPageInner() {
                         className="w-20 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
                       <input aria-label={`Line item ${idx + 1} unit price`} type="number" min="0" step="any" placeholder="$" value={item.unitPrice} onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
                         className="w-24 px-3 py-2 border border-border rounded-lg bg-card text-sm" />
-                      <button type="button" onClick={() => removeItem(idx)} className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
+                      <button type="button" onClick={() => removeItem(idx)} aria-label="Remove line item" className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"><X className="w-4 h-4" /></button>
                     </div>
                   </div>
                 ))}

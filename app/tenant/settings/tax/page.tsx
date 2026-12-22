@@ -249,12 +249,14 @@ export default function TaxSettingsPage() {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => openEdit(r)}
+                          aria-label="Edit tax rate"
                           className="text-muted-foreground hover:text-violet-600"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => del(r.id)}
+                          aria-label="Delete tax rate"
                           className="text-muted-foreground hover:text-red-500"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

@@ -239,6 +239,7 @@ function FormBuilderInner() {
                     <div className="col-span-12 md:col-span-2 flex items-end justify-end">
                       <button 
                         onClick={() => removeField(field.id)}
+                        aria-label="Delete field"
                         className="p-2 hover:bg-red-50 text-muted-foreground hover:text-red-500 rounded-lg transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />

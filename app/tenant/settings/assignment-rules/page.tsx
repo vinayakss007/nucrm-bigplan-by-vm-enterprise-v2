@@ -230,7 +230,7 @@ export default function AssignmentRulesPage() {
                   <button onClick={() => openEdit(r)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">
                     Edit
                   </button>
-                  <button onClick={() => del(r.id)} className="text-muted-foreground hover:text-red-500">
+                  <button onClick={() => del(r.id)} aria-label="Delete assignment rule" className="text-muted-foreground hover:text-red-500">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>

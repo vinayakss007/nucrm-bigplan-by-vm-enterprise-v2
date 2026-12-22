@@ -108,10 +108,10 @@ export default function KBCategoriesPage() {
                 </div>
               </div>
               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                <button onClick={() => setEditing(c.id)} className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground">
+                <button onClick={() => setEditing(c.id)} aria-label="Edit category" className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground">
                   <Settings className="w-3.5 h-3.5" />
                 </button>
-                <button onClick={() => deleteCategory(c.id)} className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600">
+                <button onClick={() => deleteCategory(c.id)} aria-label="Delete category" className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>

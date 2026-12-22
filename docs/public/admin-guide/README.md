@@ -17,6 +17,7 @@ administration — it does not cover operating the platform itself (that's the
 | Make NuCRM look and behave like your business | [Branding & Customization](./branding-and-customization.md) |
 | Connect email, messaging, calendar, and other tools | [Integrations](./integrations.md) |
 | Enforce security and access policies | [Security Settings](./security-settings.md) |
+| Track your own record types with custom fields | [Custom Entities](./custom-entities.md) |
 
 ---
 

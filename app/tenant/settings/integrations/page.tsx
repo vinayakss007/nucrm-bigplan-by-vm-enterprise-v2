@@ -267,7 +267,7 @@ export default function IntegrationsPage() {
                       className={cn('flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors', i.isActive?'border-emerald-300 text-emerald-700 bg-emerald-50 dark:border-emerald-700 dark:text-emerald-400 dark:bg-emerald-950/20':'border-border text-muted-foreground hover:bg-accent')}>
                       {i.isActive?<><CheckCircle className="w-3 h-3"/>Active</>:<><XCircle className="w-3 h-3"/>Inactive</>}
                     </button>
-                    <button onClick={()=>del(i.id)} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors">
+                    <button onClick={()=>del(i.id)} aria-label="Delete integration" className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors">
                       <Trash2 className="w-3.5 h-3.5"/>
                     </button>
                   </div>

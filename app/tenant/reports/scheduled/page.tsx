@@ -170,7 +170,7 @@ export default function ScheduledReportsPage() {
                   className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground transition-colors">
                   {r.status === 'active' ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                 </button>
-                <button onClick={() => deleteReport(r.id)}
+                <button onClick={() => deleteReport(r.id)} aria-label="Delete scheduled report"
                   className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600 transition-colors">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

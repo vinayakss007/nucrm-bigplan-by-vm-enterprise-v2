@@ -177,6 +177,7 @@ export default function DocsPage() {
                     </span>
                     <code className="text-xs font-mono text-foreground flex-1">{route.path}</code>
                     <button onClick={() => { navigator.clipboard.writeText(route.path); toast.success('Copied'); }}
+                      aria-label={`Copy path ${route.path}`}
                       className="p-1 rounded hover:bg-accent text-muted-foreground transition-colors">
                       <Copy className="w-3.5 h-3.5" />
                     </button>

@@ -453,7 +453,7 @@ function ImportExportInner() {
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={resetImportState} className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-accent">Import more</button>
-                <button onClick={() => setResult(null)} className="p-1 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
+                <button onClick={() => setResult(null)} aria-label="Dismiss import result" className="p-1 rounded hover:bg-black/5"><X className="w-3.5 h-3.5" /></button>
               </div>
             </div>
           )}

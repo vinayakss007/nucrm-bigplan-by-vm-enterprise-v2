@@ -230,7 +230,7 @@ export default function SequencesPage() {
                       </div>
                     </div>
                     {form.steps.length > 1 && (
-                      <button type="button" onClick={() => removeStep(i)} className="mt-2 text-muted-foreground hover:text-red-500">
+                      <button type="button" onClick={() => removeStep(i)} aria-label="Remove step" className="mt-2 text-muted-foreground hover:text-red-500">
                         <X className="w-4 h-4" />
                       </button>
                     )}
@@ -283,7 +283,7 @@ export default function SequencesPage() {
                 <p className="text-xs text-muted-foreground">{seq.description || `${Array.isArray(seq.steps) ? seq.steps.length : 0} steps · ${seq.enrollCount ?? 0} enrolled`}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button onClick={() => del(seq.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-500">
+                <button onClick={() => del(seq.id)} aria-label={`Delete sequence ${seq.name}`} className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-500">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
