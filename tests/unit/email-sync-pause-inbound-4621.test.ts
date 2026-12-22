@@ -28,6 +28,7 @@ describe('pausing a drip when a synced email arrives (#4621)', () => {
     const source = readFileSync('lib/email-sync/sync.ts', 'utf8')
     const block = source.slice(source.indexOf('shouldPauseSequences({ direction'))
     expect(block).toContain("status: 'paused'")
+    expect(block).toContain('withTenantContext(tenantId, NO_USER_SENTINEL')
     expect(block).toContain('eq(sequenceEnrollments.tenantId, tenantId)')
     expect(block).toContain("eq(sequenceEnrollments.status, 'active')")
   })

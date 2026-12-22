@@ -19,6 +19,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/drizzle/db';
 import { contacts, sequenceEnrollments } from '@/drizzle/schema';
+import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { emailMessages, emailThreads, integrations } from '@/drizzle/schema';
 import { logError } from '@/lib/errors-server';
 import { getMailboxIntegration, GMAIL_INTEGRATION_TYPE, type MailboxConfig } from './service';
@@ -194,14 +195,15 @@ async function storeMessage(
     contactId &&
     shouldPauseSequences({ direction, isNewMessage, contactId, mailboxKnown: Boolean(mailboxEmail) })
   ) {
-    await db
-      .update(sequenceEnrollments)
-      .set({ status: 'paused', updatedAt: new Date() })
-      .where(and(
-        eq(sequenceEnrollments.tenantId, tenantId),
-        eq(sequenceEnrollments.contactId, contactId),
-        eq(sequenceEnrollments.status, 'active'),
-      ));
+    await withTenantContext(tenantId, NO_USER_SENTINEL, (tx) =>
+      tx
+        .update(sequenceEnrollments)
+        .set({ status: 'paused', updatedAt: new Date() })
+        .where(and(
+          eq(sequenceEnrollments.tenantId, tenantId),
+          eq(sequenceEnrollments.contactId, contactId),
+          eq(sequenceEnrollments.status, 'active'),
+        )));
   }
 
   return { threadStored: true, messageStored: isNewMessage };
