@@ -15,6 +15,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // Order status state machine - defines valid transitions
 // #3184: `draft` is the column default (`drizzle/schema/billing.ts`), so it is
@@ -58,7 +59,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     return NextResponse.json({ data: row });
  
@@ -90,10 +91,10 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       if (body[field] !== undefined) {
         const v = parseFloat(body[field]);
         if (isNaN(v)) {
-          return NextResponse.json({ error: `${field} must be a valid number` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be a valid number`), { status: 400 });
         }
         if (v < 0) {
-          return NextResponse.json({ error: `${field} must be non-negative` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be non-negative`), { status: 400 });
         }
         body[field] = v;
       }
@@ -126,7 +127,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
         )
         .limit(1);
 
-      if (!current) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!current) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
       claimStatus = current.status;
       const currentStatus = current.status || 'pending';
@@ -153,7 +154,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     }
 
     if (Object.keys(allowedFields).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
     // If we haven't already fetched the existing record (no status change), check existence
@@ -170,7 +171,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
         )
         .limit(1);
 
-      if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     // Optimistic concurrency: reject if another update happened since client read
     const expectedUpdatedAt = body.expectedUpdatedAt ?? body._updated_at;
     const guard = await concurrencyGuard(db, orders, orderId, ctx.tenantId, expectedUpdatedAt);
@@ -247,7 +248,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       )
       .returning({ id: orders.id });
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     await logAudit({
       tenantId: ctx.tenantId,
