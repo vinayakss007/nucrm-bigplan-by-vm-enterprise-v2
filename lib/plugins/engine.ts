@@ -24,6 +24,8 @@ import { pluginExecutionLogs, customPlugins } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 import { logError } from '@/lib/errors-server';
+import { encryptAuthConfig } from './crypto';
+import { isAccessTokenFresh, refreshAccessToken } from './oauth';
 import type {
   PluginDefinition,
   PluginAction,
@@ -81,6 +83,15 @@ async function resolveAuth(
       break;
     }
 
+    case 'oauth2_authorization_code':
+      // Freshness is handled before execution (refreshOAuthToken). If no token
+      // is stored the request goes out unauthenticated and the provider's 401
+      // is the honest answer shown to the user.
+      if (authConfig.accessToken) {
+        headers['Authorization'] = `Bearer ${authConfig.accessToken}`;
+      }
+      break;
+
     case 'none':
       break;
   }
@@ -126,6 +137,46 @@ async function fetchOAuth2Token(
 }
 
 /**
+ * Refresh an expired three-legged OAuth access token and persist the rotated
+ * values back into the encrypted authConfig. Returns an error message (also
+ * written to `lastError`) instead of throwing, so callers answer directly.
+ */
+async function refreshOAuthToken(plugin: PluginDefinition, force = false): Promise<string | null> {
+  const config = plugin.authConfig;
+  if (config.type !== 'oauth2_authorization_code') return null;
+  if (!force && isAccessTokenFresh(config)) return null;
+
+  if (!config.refreshToken) {
+    return 'Plugin is not connected: run the OAuth connect flow from the plugins page.';
+  }
+
+  try {
+    const tokens = await refreshAccessToken(config);
+    if (!tokens.accessToken) return 'OAuth token refresh returned no access_token.';
+    const updated = {
+      ...config,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken ?? config.refreshToken,
+      expiresAt: tokens.expiresAt,
+    };
+    plugin.authConfig = updated;
+    await withTenantDb(plugin.tenantId, plugin.userId, async (tx) => {
+      await tx
+        .update(customPlugins)
+        .set({ authConfig: encryptAuthConfig(updated), lastError: null })
+        .where(eq(customPlugins.id, plugin.id));
+    });
+    return null;
+  } catch (err) {
+    const message = `OAuth token refresh failed: ${err instanceof Error ? err.message : 'unknown error'}`;
+    await withTenantDb(plugin.tenantId, plugin.userId, async (tx) => {
+      await tx.update(customPlugins).set({ lastError: message }).where(eq(customPlugins.id, plugin.id));
+    }).catch(() => undefined);
+    return message;
+  }
+}
+
+/**
  * Execute a plugin action.
  */
 export async function executePluginAction(
@@ -146,51 +197,71 @@ export async function executePluginAction(
   let requestBody: unknown = undefined;
 
   try {
-    // Build the full URL with interpolated path
-    const interpolatedPath = interpolate(action.path, params);
-    const fullUrl = new URL(interpolatedPath, plugin.baseUrl);
-    requestUrl = fullUrl.toString();
+    const oauthError = await refreshOAuthToken(plugin);
+    if (oauthError) return { success: false, error: oauthError };
 
-    // Resolve auth
-    const authResult = await resolveAuth(plugin.authConfig, fullUrl);
-    requestHeaders = { ...authResult.headers };
-    const resolvedUrl = authResult.url;
+    // Build one attempt: URL, auth headers, body, send. Extracted so a 401 can
+    // refresh the token and retry exactly once without duplicating this.
+    const buildAndSend = async (): Promise<Response> => {
+      const interpolatedPath = interpolate(action.path, params);
+      const fullUrl = new URL(interpolatedPath, plugin.baseUrl);
+      requestUrl = fullUrl.toString();
 
-    // Add custom headers
-    for (const [key, value] of Object.entries(plugin.customHeaders)) {
-      requestHeaders[key] = value;
-    }
+      // Resolve auth
+      const authResult = await resolveAuth(plugin.authConfig, fullUrl);
+      requestHeaders = { ...authResult.headers };
 
-    // Build request body from template if not GET/DELETE
-    if (action.method !== 'GET' && action.method !== 'DELETE' && action.bodyTemplate) {
-      const interpolatedBody = interpolate(action.bodyTemplate, params);
-      try {
-        requestBody = JSON.parse(interpolatedBody);
-      } catch {
-        // Fallback to default on corrupted storage data
-        requestBody = interpolatedBody;
+      // Add custom headers
+      for (const [key, value] of Object.entries(plugin.customHeaders)) {
+        requestHeaders[key] = value;
       }
-      if (!requestHeaders['Content-Type']) {
-        requestHeaders['Content-Type'] = 'application/json';
-      }
-    }
 
-    // Execute the HTTP call
-    const fetchOptions: RequestInit = {
-      method: action.method,
-      headers: requestHeaders,
-      signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+      // Build request body from template if not GET/DELETE
+      requestBody = undefined;
+      if (action.method !== 'GET' && action.method !== 'DELETE' && action.bodyTemplate) {
+        const interpolatedBody = interpolate(action.bodyTemplate, params);
+        try {
+          requestBody = JSON.parse(interpolatedBody);
+        } catch {
+          // Fallback to default on corrupted storage data
+          requestBody = interpolatedBody;
+        }
+        if (!requestHeaders['Content-Type']) {
+          requestHeaders['Content-Type'] = 'application/json';
+        }
+      }
+
+      // Execute the HTTP call
+      const fetchOptions: RequestInit = {
+        method: action.method,
+        headers: requestHeaders,
+        signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+      };
+
+      if (requestBody !== undefined) {
+        fetchOptions.body = typeof requestBody === 'string' ? requestBody : JSON.stringify(requestBody);
+      }
+
+      // plugin.baseUrl is tenant-supplied: safeFetch refuses private/reserved
+      // targets and re-validates redirects (SSRF protection).
+      return safeFetch(authResult.url.toString(), fetchOptions, {
+        timeoutMs: DEFAULT_TIMEOUT_MS,
+      });
     };
 
-    if (requestBody !== undefined) {
-      fetchOptions.body = typeof requestBody === 'string' ? requestBody : JSON.stringify(requestBody);
-    }
+    let response = await buildAndSend();
 
-    // plugin.baseUrl is tenant-supplied: safeFetch refuses private/reserved
-    // targets and re-validates redirects (SSRF protection).
-    const response = await safeFetch(resolvedUrl.toString(), fetchOptions, {
-      timeoutMs: DEFAULT_TIMEOUT_MS,
-    });
+    // A token can be revoked before its recorded expiry, or the provider may
+    // not send expires_in at all. One 401 means "refresh and retry once"
+    // rather than failing an action the connect flow could have fixed.
+    if (
+      response.status === 401 &&
+      plugin.authConfig.type === 'oauth2_authorization_code' &&
+      plugin.authConfig.refreshToken
+    ) {
+      const refreshError = await refreshOAuthToken(plugin, true);
+      if (!refreshError) response = await buildAndSend();
+    }
     responseStatus = response.status;
     responseBody = await response.text();
 
@@ -201,7 +272,7 @@ export async function executePluginAction(
     // #3405: the plugin row names the tenant/user this execution belongs to.
     await withTenantDb(plugin.tenantId, plugin.userId, async (tx) => {
       await logExecution(tx, plugin, action, {
-        requestUrl: resolvedUrl.toString(),
+        requestUrl: requestUrl,
         requestHeaders,
         requestBody,
         responseStatus,
@@ -270,6 +341,9 @@ export async function testPluginConnection(plugin: PluginDefinition): Promise<Pl
   const startTime = Date.now();
 
   try {
+    const oauthError = await refreshOAuthToken(plugin);
+    if (oauthError) return { success: false, message: oauthError };
+
     const url = new URL(plugin.baseUrl);
     const authResult = await resolveAuth(plugin.authConfig, url);
 

@@ -85,4 +85,11 @@ describe('#3408: plugin mutations surface failures', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(screen.getByRole('alert').textContent).toContain('Upstream returned 401');
   });
+
+  it('reports the OAuth callback outcome once and drops the query', async () => {
+    window.history.replaceState({}, '', '/tenant/plugins?oauth=connected');
+    mount(resp({ data: data.plugins }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('OAuth connected'));
+    expect(window.location.search).toBe('');
+  });
 });

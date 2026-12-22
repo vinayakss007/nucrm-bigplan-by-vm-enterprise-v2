@@ -100,6 +100,17 @@ export function redactAuthConfig(authConfig: unknown): unknown {
         tokenUrl: config['tokenUrl'],
         scope: config['scope'],
       };
+    case 'oauth2_authorization_code':
+      return {
+        type: 'oauth2_authorization_code',
+        clientId: config['clientId'],
+        clientSecret: maskCredential(String(config['clientSecret'] ?? '')),
+        authorizeUrl: config['authorizeUrl'],
+        tokenUrl: config['tokenUrl'],
+        scope: config['scope'],
+        // Never the tokens themselves: only whether a connect has happened.
+        connected: Boolean(config['accessToken']),
+      };
     case 'none':
     default:
       return authConfig;
