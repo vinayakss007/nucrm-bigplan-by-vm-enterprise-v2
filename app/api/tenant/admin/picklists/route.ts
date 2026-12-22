@@ -33,6 +33,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export type PicklistEntry = { value: string; label: string; color?: string };
 export type PicklistCategory = 'lead_sources' | 'loss_reasons' | 'win_reasons' | 'activity_types' | 'deal_types' | 'industries';
@@ -127,13 +128,13 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const incoming = body.picklists;
     if (!incoming || typeof incoming !== 'object')
-      return NextResponse.json({ error: 'picklists object required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'picklists object required'), { status: 400 });
 
     const expectedUpdatedAt = body.expectedUpdatedAt ?? body._updated_at;
 
@@ -145,9 +146,9 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     for (const cat of CATEGORIES) {
       if (incoming[cat] === undefined) continue;
       if (!Array.isArray(incoming[cat]))
-        return NextResponse.json({ error: `${cat} must be an array` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `${cat} must be an array`), { status: 400 });
       if (incoming[cat].length > 100)
-        return NextResponse.json({ error: `${cat}: max 100 entries` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `${cat}: max 100 entries`), { status: 400 });
 
       const seen = new Set<string>();
       const cleaned: PicklistEntry[] = [];
@@ -156,20 +157,20 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
         const value = String(raw.value ?? '').trim();
         const label = String(raw.label ?? '').trim();
         if (!value || !label)
-          return NextResponse.json({ error: `${cat}: value and label required` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${cat}: value and label required`), { status: 400 });
         const v = normalize(value);
         if (!VALUE_RE.test(v))
-          return NextResponse.json({ error: `${cat}: invalid value "${value}"` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${cat}: invalid value "${value}"`), { status: 400 });
         if (label.length > 80)
-          return NextResponse.json({ error: `${cat}: label too long` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${cat}: label too long`), { status: 400 });
         if (seen.has(v))
-          return NextResponse.json({ error: `${cat}: duplicate value "${v}"` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${cat}: duplicate value "${v}"`), { status: 400 });
         seen.add(v);
 
         const entry: PicklistEntry = { value: v, label };
         if (raw.color && typeof raw.color === 'string') {
           if (!COLOR_RE.test(raw.color))
-            return NextResponse.json({ error: `${cat}: color must be #RRGGBB` }, { status: 400 });
+            return NextResponse.json(apiFail('BAD_REQUEST', `${cat}: color must be #RRGGBB`), { status: 400 });
           entry.color = raw.color;
         }
         cleaned.push(entry);
@@ -178,7 +179,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     }
 
     if (Object.keys(safe).length === 0)
-      return NextResponse.json({ error: 'No categories provided' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No categories provided'), { status: 400 });
 
     const updatedAtGuard = concurrencyGuard(tenants, expectedUpdatedAt);
 
@@ -197,7 +198,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       .where(and(eq(tenants.id, ctx.tenantId), ...(updatedAtGuard ? [updatedAtGuard] : [])))
       .returning({ id: tenants.id });
 
-    if (!updated) return NextResponse.json({ error: 'Conflicts with another update' }, { status: 409 });
+    if (!updated) return NextResponse.json(apiFail('CONFLICT', 'Conflicts with another update'), { status: 409 });
 
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,

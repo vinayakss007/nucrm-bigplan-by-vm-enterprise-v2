@@ -66,6 +66,11 @@ import { and, eq } from 'drizzle-orm';
 import { ssoProviders, fileAttachments } from '@/drizzle/schema';
 import type { AuthContext } from '@/lib/auth/middleware';
 
+/** The canonical envelope nests the message; older handlers still answer a string. */
+const errorMessage = (body: { error?: unknown }): string =>
+  typeof body.error === 'string' ? body.error : String((body.error as { message?: unknown } | undefined)?.message ?? '');
+
+
 // RFC 2606 `.test` fixtures and TEST-NET-style UUIDs only — this repo is public.
 const TENANT = '22222222-2222-4222-8222-222222222222';
 const OTHER_TENANT = '99999999-9999-4999-8999-999999999999';
@@ -329,7 +334,7 @@ describe('#3194 — the writes name the tenant the read vetted against', () => {
     const res = await deleteProvider();
     const said = await res.text();
     expect(res.status, said).toBe(404);
-    expect(JSON.parse(said).error).toMatch(/not found/i);
+    expect(errorMessage(JSON.parse(said))).toMatch(/not found/i);
   });
 
   it('files DELETE: the hard DELETE names the tenant AND reads the row back', async () => {
@@ -364,7 +369,7 @@ describe('#3194 — the writes name the tenant the read vetted against', () => {
     const res = await deleteFile();
     const said = await res.text();
     expect(res.status, said).toBe(404);
-    expect(JSON.parse(said).error).toMatch(/not found/i);
+    expect(errorMessage(JSON.parse(said))).toMatch(/not found/i);
     expect(state.txDeletes).toHaveLength(1);
     assertTenantClaimed('files', state.txDeletes[0]);
     expect(state.txUpdates, 'the counter decrement ran for a row the delete did not remove').toEqual([]);

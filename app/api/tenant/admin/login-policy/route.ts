@@ -22,6 +22,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const DEFAULTS = {
   password: {
@@ -100,13 +101,13 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const incoming = body.login_policy;
     if (!incoming || typeof incoming !== 'object')
-      return NextResponse.json({ error: 'login_policy object required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'login_policy object required'), { status: 400 });
 
     const expectedUpdatedAt = body.expectedUpdatedAt ?? body._updated_at;
 
@@ -120,13 +121,13 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       const p = incoming.password;
       const minLen = Number(p.min_length ?? DEFAULTS.password.min_length);
       if (!Number.isInteger(minLen) || minLen < 6 || minLen > 128)
-        return NextResponse.json({ error: 'password.min_length must be 6-128' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'password.min_length must be 6-128'), { status: 400 });
       const maxAge = Number(p.max_age_days ?? 0);
       if (!Number.isInteger(maxAge) || maxAge < 0 || maxAge > 3650)
-        return NextResponse.json({ error: 'password.max_age_days must be 0-3650' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'password.max_age_days must be 0-3650'), { status: 400 });
       const reuse = Number(p.prevent_reuse_count ?? 0);
       if (!Number.isInteger(reuse) || reuse < 0 || reuse > 24)
-        return NextResponse.json({ error: 'password.prevent_reuse_count must be 0-24' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'password.prevent_reuse_count must be 0-24'), { status: 400 });
       safe['password'] = {
         min_length: minLen,
         require_uppercase: p.require_uppercase === true,
@@ -141,10 +142,10 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (incoming.two_factor && typeof incoming.two_factor === 'object') {
       const t = incoming.two_factor;
       if (t.enforcement && !VALID_2FA.includes(t.enforcement))
-        return NextResponse.json({ error: `two_factor.enforcement must be one of ${VALID_2FA.join(', ')}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `two_factor.enforcement must be one of ${VALID_2FA.join(', ')}`), { status: 400 });
       const grace = Number(t.grace_period_days ?? DEFAULTS.two_factor.grace_period_days);
       if (!Number.isInteger(grace) || grace < 0 || grace > 90)
-        return NextResponse.json({ error: 'two_factor.grace_period_days must be 0-90' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'two_factor.grace_period_days must be 0-90'), { status: 400 });
       safe['two_factor'] = {
         enforcement: t.enforcement ?? DEFAULTS.two_factor.enforcement,
         grace_period_days: grace,
@@ -156,13 +157,13 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       const s = incoming.session;
       const idle = Number(s.idle_timeout_minutes ?? 0);
       if (!Number.isInteger(idle) || idle < 0 || idle > 1440)
-        return NextResponse.json({ error: 'session.idle_timeout_minutes must be 0-1440' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'session.idle_timeout_minutes must be 0-1440'), { status: 400 });
       const life = Number(s.max_lifetime_hours ?? 24);
       if (!Number.isInteger(life) || life < 1 || life > 720)
-        return NextResponse.json({ error: 'session.max_lifetime_hours must be 1-720' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'session.max_lifetime_hours must be 1-720'), { status: 400 });
       const conc = Number(s.max_concurrent ?? 0);
       if (!Number.isInteger(conc) || conc < 0 || conc > 50)
-        return NextResponse.json({ error: 'session.max_concurrent must be 0-50' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'session.max_concurrent must be 0-50'), { status: 400 });
       safe['session'] = { idle_timeout_minutes: idle, max_lifetime_hours: life, max_concurrent: conc };
     }
 
@@ -175,11 +176,11 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
         const v = String(raw).trim();
         if (!v) continue;
         if (!isCIDR(v))
-          return NextResponse.json({ error: `IP/CIDR not valid: ${v}` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `IP/CIDR not valid: ${v}`), { status: 400 });
         cleaned.push(v);
       }
       if (cleaned.length > 200)
-        return NextResponse.json({ error: 'Max 200 IP entries' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'Max 200 IP entries'), { status: 400 });
       safe['network'] = {
         ip_allowlist_enabled: n.ip_allowlist_enabled === true,
         ip_allowlist: cleaned,
@@ -194,7 +195,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       for (const d of [...allowed, ...blocked]) {
         const v = String(d).trim().toLowerCase();
         if (v && !isDomain(v))
-          return NextResponse.json({ error: `Email domain not valid: ${d}` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `Email domain not valid: ${d}`), { status: 400 });
       }
       safe['login'] = {
         allow_self_signup: l.allow_self_signup === true,
@@ -220,7 +221,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       .where(and(eq(tenants.id, ctx.tenantId), ...(updatedAtGuard ? [updatedAtGuard] : [])))
       .returning({ id: tenants.id });
 
-    if (!updated) return NextResponse.json({ error: 'Conflicts with another update' }, { status: 409 });
+    if (!updated) return NextResponse.json(apiFail('CONFLICT', 'Conflicts with another update'), { status: 409 });
 
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,

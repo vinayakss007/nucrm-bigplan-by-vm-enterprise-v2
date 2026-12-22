@@ -27,6 +27,7 @@ import { enforceFieldWrite } from '@/lib/rbac/enforce';
 import { wonAtPatch } from '@/lib/deals/won-stage';
 import { restoreBulkDeals } from '@/lib/deals/bulk-restore';
 import { limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const MAX_BULK = 500;
 
@@ -64,13 +65,13 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       }
       const matched = await db.select({ id: deals.id }).from(deals).where(and(mine, ...whereConditions));
       deal_ids = matched.map(r => r.id);
-      if (!deal_ids.length) return NextResponse.json({ error: 'No deals match the provided filters' }, { status: 404 });
-      if (deal_ids.length > MAX_BULK) return NextResponse.json({ error: `Max ${MAX_BULK} deals per bulk operation (matched ${deal_ids.length})` }, { status: 400 });
+      if (!deal_ids.length) return NextResponse.json(apiFail('NOT_FOUND', 'No deals match the provided filters'), { status: 404 });
+      if (deal_ids.length > MAX_BULK) return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} deals per bulk operation (matched ${deal_ids.length})`), { status: 400 });
     } else {
       if (!Array.isArray(deal_ids) || !deal_ids.length)
-        return NextResponse.json({ error: 'deal_ids array required' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'deal_ids array required'), { status: 400 });
       if (deal_ids.length > MAX_BULK)
-        return NextResponse.json({ error: `Max ${MAX_BULK} deals per bulk operation` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} deals per bulk operation`), { status: 400 });
     }
 
     // Validate IDs belong to this tenant
@@ -91,7 +92,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // above (deletedAt IS NULL) never matches — it resolves its own set of
     // restorable ids, so don't bail out here for that action.
     if (!validIds.length && action !== 'restore')
-      return NextResponse.json({ error: 'No valid deals found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'No valid deals found'), { status: 404 });
 
     let affected = 0, auditIds: string[] = validIds; // #3220: the audit names what the action wrote, not the request
 
@@ -126,7 +127,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'deals.assign');
         if (deny) return deny;
         const assignTo = payload.assigned_to as string | undefined;
-        if (!assignTo) return NextResponse.json({ error: 'assigned_to required' }, { status: 400 });
+        if (!assignTo) return NextResponse.json(apiFail('BAD_REQUEST', 'assigned_to required'), { status: 400 });
 
         // Verify assignee is a member of this tenant
         const [member] = await db
@@ -140,7 +141,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
             )
           )
           .limit(1);
-        if (!member) return NextResponse.json({ error: 'Assignee not found in this workspace' }, { status: 404 });
+        if (!member) return NextResponse.json(apiFail('NOT_FOUND', 'Assignee not found in this workspace'), { status: 404 });
 
         const res = await db
           .update(deals)
@@ -163,7 +164,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'deals.edit');
         if (deny) return deny;
         const stageId = payload.stage_id as string | undefined;
-        if (!stageId) return NextResponse.json({ error: 'stage_id required' }, { status: 400 });
+        if (!stageId) return NextResponse.json(apiFail('BAD_REQUEST', 'stage_id required'), { status: 400 });
 
         // Verify stage belongs to a pipeline owned by this tenant
         const [stage] = await db
@@ -177,7 +178,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
             )
           )
           .limit(1);
-        if (!stage) return NextResponse.json({ error: 'Stage not found in this workspace' }, { status: 404 });
+        if (!stage) return NextResponse.json(apiFail('NOT_FOUND', 'Stage not found in this workspace'), { status: 404 });
 
         const res = await db
           .update(deals)
@@ -204,7 +205,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const stageId = payload.stage_id as string | undefined;
         const reason = (payload.reason as string | undefined)?.trim() || null;
         const outcome = payload.outcome as string | undefined; // 'won' | 'lost'
-        if (!stageId) return NextResponse.json({ error: 'stage_id required' }, { status: 400 });
+        if (!stageId) return NextResponse.json(apiFail('BAD_REQUEST', 'stage_id required'), { status: 400 });
 
         const [stage] = await db
           .select({ id: dealStages.id, name: dealStages.name })
@@ -217,7 +218,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
             )
           )
           .limit(1);
-        if (!stage) return NextResponse.json({ error: 'Stage not found in this workspace' }, { status: 404 });
+        if (!stage) return NextResponse.json(apiFail('NOT_FOUND', 'Stage not found in this workspace'), { status: 404 });
 
         // #3112 — the stage decides the win, not `payload.outcome`, which is the
         // caller's label; both now go through wonAtPatch, as PATCH does.
@@ -293,7 +294,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'deals.edit');
         if (deny) return deny;
         const tag = (payload.tag as string | undefined)?.trim();
-        if (!tag) return NextResponse.json({ error: 'tag required' }, { status: 400 });
+        if (!tag) return NextResponse.json(apiFail('BAD_REQUEST', 'tag required'), { status: 400 });
 
         const tagJson = JSON.stringify(tag);
         const res = await db
@@ -331,7 +332,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (deny) return deny;
         const fieldKey = payload['field_key'] as string | undefined;
         const fieldValue = payload['field_value'];
-        if (!fieldKey) return NextResponse.json({ error: 'field_key required' }, { status: 400 });
+        if (!fieldKey) return NextResponse.json(apiFail('BAD_REQUEST', 'field_key required'), { status: 400 });
 
         // Allowlist of safe metadata keys + alphanumeric/underscore only
         const ALLOWED_FIELD_KEYS = new Set([
@@ -341,7 +342,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         ]);
         const safeFieldKey = fieldKey.replace(/[^a-zA-Z0-9_]/g, '');
         if (safeFieldKey !== fieldKey || !ALLOWED_FIELD_KEYS.has(safeFieldKey)) {
-          return NextResponse.json({ error: `field_key '${fieldKey}' is not allowed` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `field_key '${fieldKey}' is not allowed`), { status: 400 });
         }
 
         const patch = JSON.stringify({ [fieldKey]: fieldValue });
@@ -415,7 +416,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           if (outcome.reason === 'over-plan-limit') {
             return planLimitReachedResponse('deals', outcome.maxDeals, outcome.actual);
           }
-          return NextResponse.json({ error: 'No deleted deals found to restore' }, { status: 404 });
+          return NextResponse.json(apiFail('NOT_FOUND', 'No deleted deals found to restore'), { status: 404 });
         }
 
         affected = outcome.restored;
@@ -426,11 +427,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'deals.edit');
         if (deny) return deny;
         const segId = payload['segment_id'] as string | undefined;
-        if (!segId) return NextResponse.json({ error: 'segment_id required' }, { status: 400 });
+        if (!segId) return NextResponse.json(apiFail('BAD_REQUEST', 'segment_id required'), { status: 400 });
         const [seg] = await db.select({ id: segments.id }).from(segments)
           .where(and(eq(segments.id, segId), eq(segments.tenantId, ctx.tenantId), isNull(segments.deletedAt)))
           .limit(1);
-        if (!seg) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+        if (!seg) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
         const memberValues = validIds.map(entityId => ({ segmentId: segId, entityId, tenantId: ctx.tenantId }));
         const inserted = await db.insert(segmentMembers).values(memberValues).onConflictDoNothing().returning({ entityId: segmentMembers.entityId });
         affected = inserted.length;
@@ -438,7 +439,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         break;
       }
       default:
-        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Unknown action: ${action}`), { status: 400 });
     }
 
     await logAudit({

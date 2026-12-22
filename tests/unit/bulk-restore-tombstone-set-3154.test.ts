@@ -34,6 +34,11 @@ import { NextRequest } from 'next/server';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import type { AuthContext } from '@/lib/auth/middleware';
 
+/** The canonical envelope nests the message; older handlers still answer a string. */
+const errorMessage = (body: { error?: unknown }): string =>
+  typeof body.error === 'string' ? body.error : String((body.error as { message?: unknown } | undefined)?.message ?? '');
+
+
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const MINE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const TRASHED = '33333333-3333-4333-8333-333333333333';
@@ -213,7 +218,7 @@ describe.each([
     setup([[], []]);
     const res = await post(route, { action: 'restore', [idsKey]: [LIVE] }, ctxWith(BROAD));
     expect(res.status).toBe(404);
-    expect((await res.json()).error).toMatch(/deleted .*found to restore/i);
+    expect(errorMessage(await res.json())).toMatch(/deleted .*found to restore/i);
     expect(updates).toHaveLength(0);
   });
 
@@ -246,7 +251,7 @@ describe.each([
     const action = route === 'tasks' ? 'priority' : 'status';
     const res = await post(route, { action, [idsKey]: [TRASHED] }, ctxWith(BROAD));
     expect(res.status).toBe(404);
-    expect((await res.json()).error).toMatch(/no valid/i);
+    expect(errorMessage(await res.json())).toMatch(/no valid/i);
     expect(wheres).toHaveLength(1);
     expect(updates).toHaveLength(0);
   });
@@ -258,7 +263,7 @@ describe.each([
     setup([[{ id: LIVE }], [], []]);
     const res = await post(route, { action: 'restore', selectAll: true, filters: {} }, ctxWith(BROAD));
     expect(res.status).toBe(404);
-    expect((await res.json()).error).toMatch(/deleted .*found to restore/i);
+    expect(errorMessage(await res.json())).toMatch(/deleted .*found to restore/i);
     expect(updates).toHaveLength(0);
   });
 });
