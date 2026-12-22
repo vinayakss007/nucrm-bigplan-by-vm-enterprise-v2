@@ -857,7 +857,7 @@
 .mk-home-orbit::after { inset: 88px; }
 .mk-home-hero-grid {
   display: grid;
-  grid-template-columns: minmax(340px, .83fr) minmax(0, 1.17fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: clamp(42px, 6vw, 84px);
 }
@@ -879,7 +879,7 @@
   box-shadow: 0 0 0 4px rgba(184, 91, 55, .12);
 }
 .mk-home-title {
-  max-width: 620px;
+  max-width: 900px;
   margin-top: 27px;
   color: #26251f;
   font: 500 clamp(54px, 6.2vw, 88px)/.99 Georgia, 'Times New Roman', serif;
@@ -887,7 +887,7 @@
 }
 .mk-home-title em { color: #a84d31; font-weight: 500; }
 .mk-home-lead {
-  max-width: 480px;
+  max-width: 680px;
   margin-top: 25px;
   color: #646055;
   font-size: clamp(16px, 1.35vw, 18px);
