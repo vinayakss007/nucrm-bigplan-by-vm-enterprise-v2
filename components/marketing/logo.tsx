@@ -45,26 +45,30 @@ export function Logo({
   size = 34,
   href = '/',
   showLockup = true,
+  tone = 'on-dark',
   className = '',
 }: {
   size?: number;
   href?: string | null;
   showLockup?: boolean;
+  /** on-dark = white text (default); on-light = dark text for auth/light pages. */
+  tone?: 'on-dark' | 'on-light';
   className?: string;
 }) {
+  const onLight = tone === 'on-light';
   const inner = (
     <span className={`flex items-center gap-2.5 ${className}`}>
       <LogoMark size={size} />
       <span className="flex flex-col leading-none">
         <span
-          className="font-extrabold tracking-tight text-white"
+          className={`font-extrabold tracking-tight ${onLight ? 'text-slate-900 dark:text-white' : 'text-white'}`}
           style={{ fontSize: size * 0.56, letterSpacing: '-0.03em' }}
         >
           NuCRM
         </span>
         {showLockup && (
           <span
-            className="font-medium lowercase text-slate-400"
+            className={`font-medium lowercase ${onLight ? 'text-slate-500 dark:text-slate-400' : 'text-slate-400'}`}
             style={{ fontSize: Math.max(9.5, size * 0.275), letterSpacing: '0.06em', marginTop: 2 }}
           >
             by abetworks

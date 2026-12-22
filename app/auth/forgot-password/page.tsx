@@ -8,7 +8,8 @@ import { fetchJsonSafe } from '@/lib/fetch-json';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
-import { Zap, ArrowLeft, Loader2, CheckCircle } from 'lucide-react';
+import { Logo } from '@/components/marketing/logo';
+import { ArrowLeft, Loader2, CheckCircle } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -40,10 +41,7 @@ export default function ForgotPasswordPage() {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2.5 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/25">
-              <Zap className="w-5 h-5 text-white" strokeWidth={2.5} />
-            </div>
-            <span className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-indigo-600 bg-clip-text text-transparent">NuCRM</span>
+            <Logo size={40} tone="on-light" />
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-5 sm:p-8">
