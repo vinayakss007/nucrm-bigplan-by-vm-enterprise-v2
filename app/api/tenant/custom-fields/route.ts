@@ -18,6 +18,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * Everything a tenant may DEFINE a custom field for. A definition is a row in
@@ -84,12 +85,12 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     if (action === 'values') {
       const entityId = searchParams.get('entityId');
       if (!entityId || !entityType) {
-        return NextResponse.json({ error: 'entityType and entityId required' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'entityType and entityId required'), { status: 400 });
       }
 
       const table = getValueTable(entityType);
       if (!table) {
-        return NextResponse.json({ error: `Custom field values are not supported for entity type: ${entityType}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Custom field values are not supported for entity type: ${entityType}`), { status: 400 });
       }
 
       // Raw SQL because the table is dynamic; getValueTable() is what makes
@@ -100,7 +101,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       );      const result = results.rows[0] as { id: string; metadata: Record<string, unknown> | null } | undefined;
 
       if (!result) {
-        return NextResponse.json({ error: 'Entity not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Entity not found'), { status: 404 });
       }
 
       // Get field definitions to provide labels/types
@@ -178,14 +179,14 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   // Register a feature (auto-schema evolution)
   if (action === 'register-feature') {
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin only' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Super admin only'), { status: 403 });
     }
 
     const body = await readJsonBody(req);
     const { featureName, description, version, metadataKeys, entities, requiresTables } = body;
 
     if (!featureName) {
-      return NextResponse.json({ error: 'featureName is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'featureName is required'), { status: 400 });
     }
 
     // #2768 — `SELECT public.register_feature(…)` could not ever have worked, in three
@@ -232,17 +233,17 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const { entityType, entityId, fieldKey, value } = body;
 
     if (!entityType || !entityId || !fieldKey) {
-      return NextResponse.json({ error: 'entityType, entityId, and fieldKey are required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'entityType, entityId, and fieldKey are required'), { status: 400 });
     }
 
     const table = getValueTable(entityType);
     if (!table) {
-      return NextResponse.json({ error: `Custom field values are not supported for entity type: ${entityType}` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Custom field values are not supported for entity type: ${entityType}`), { status: 400 });
     }
 
     const safeFieldKey = typeof fieldKey === 'string' ? sanitizeFieldKey(fieldKey) : '';
     if (!safeFieldKey) {
-      return NextResponse.json({ error: 'Invalid fieldKey' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid fieldKey'), { status: 400 });
     }
 
     // Verify ownership — and that the record is alive: a soft-deleted record is
@@ -251,7 +252,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       sql`SELECT id FROM ${table} WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`
     );
     if (entityResult.rows.length === 0) {
-      return NextResponse.json({ error: 'Entity not found or not owned' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Entity not found or not owned'), { status: 404 });
     }
 
     // Update metadata JSONB column (fieldKey is sanitized to alphanumeric + underscore).
@@ -283,19 +284,19 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const { entityType, entityId, fields } = body;
 
     if (!entityType || !entityId || !fields || typeof fields !== 'object') {
-      return NextResponse.json({ error: 'entityType, entityId, and fields object are required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'entityType, entityId, and fields object are required'), { status: 400 });
     }
 
     const table = getValueTable(entityType);
     if (!table) {
-      return NextResponse.json({ error: `Custom field values are not supported for entity type: ${entityType}` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Custom field values are not supported for entity type: ${entityType}`), { status: 400 });
     }
 
     const entityResult = await db.execute(
       sql`SELECT id FROM ${table} WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`
     );    const entity = entityResult.rows[0] as { id: string } | undefined;
     if (!entity) {
-      return NextResponse.json({ error: 'Entity not found or not owned' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Entity not found or not owned'), { status: 404 });
     }
 
     // Sanitize all field keys to prevent SQL injection via key names
@@ -330,7 +331,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   const { entityType, fieldKey, fieldLabel, fieldType, fieldOptions, isRequired, isSearchable, defaultValue, displayOrder, isCalculated, formula } = v;
 
   if (!entityType || !fieldKey || !fieldLabel) {
-    return NextResponse.json({ error: 'entityType, fieldKey, and fieldLabel are required' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'entityType, fieldKey, and fieldLabel are required'), { status: 400 });
   }
 
   // The key is stored lowercased and underscore-normalised, so the collision
@@ -404,7 +405,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
   const { fieldId, fieldLabel, fieldType, fieldOptions, isRequired, isSearchable, displayOrder, isCalculated, formula } = v;
 
   if (!fieldId) {
-    return NextResponse.json({ error: 'fieldId is required' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'fieldId is required'), { status: 400 });
   }
 
   const expectedUpdatedAt = (validated.data as Record<string, unknown>).expectedUpdatedAt ? new Date((validated.data as Record<string, unknown>).expectedUpdatedAt as string) : null;
@@ -439,7 +440,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     .returning();
 
   if (results.length === 0) {
-    return NextResponse.json({ error: 'Field not found' }, { status: 404 });
+    return NextResponse.json(apiFail('NOT_FOUND', 'Field not found'), { status: 404 });
   }
 
   return NextResponse.json({ message: 'Field updated', field: results[0]! });
@@ -462,7 +463,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
   const entityType = searchParams.get('entityType');
 
   if (!fieldId && (!fieldKey || !entityType)) {
-    return NextResponse.json({ error: 'fieldId OR (fieldKey + entityType) required' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'fieldId OR (fieldKey + entityType) required'), { status: 400 });
   }
 
   let results;
@@ -488,7 +489,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
   }
 
   if (results.length === 0) {
-    return NextResponse.json({ error: 'Field not found' }, { status: 404 });
+    return NextResponse.json(apiFail('NOT_FOUND', 'Field not found'), { status: 404 });
   }
 
   return NextResponse.json({ 

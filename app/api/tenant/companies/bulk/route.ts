@@ -23,6 +23,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const MAX_BULK = 500;
 
@@ -56,13 +57,13 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       }
       const matched = await db.select({ id: companies.id }).from(companies).where(and(...whereConditions));
       company_ids = matched.map(r => r.id);
-      if (!company_ids.length) return NextResponse.json({ error: 'No companies match the provided filters' }, { status: 404 });
-      if (company_ids.length > MAX_BULK) return NextResponse.json({ error: `Max ${MAX_BULK} companies per bulk operation (matched ${company_ids.length})` }, { status: 400 });
+      if (!company_ids.length) return NextResponse.json(apiFail('NOT_FOUND', 'No companies match the provided filters'), { status: 404 });
+      if (company_ids.length > MAX_BULK) return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} companies per bulk operation (matched ${company_ids.length})`), { status: 400 });
     } else {
       if (!Array.isArray(company_ids) || !company_ids.length)
-        return NextResponse.json({ error: 'company_ids array required' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'company_ids array required'), { status: 400 });
       if (company_ids.length > MAX_BULK)
-        return NextResponse.json({ error: `Max ${MAX_BULK} companies per bulk operation` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} companies per bulk operation`), { status: 400 });
     }
 
     // Validate all IDs belong to this tenant
@@ -83,7 +84,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // it, and the honest call of that verb was answered 404 before the switch.
     // The case below resolves its own set, deals/leads-style (#2692).
     if (!validIds.length && action !== 'restore')
-      return NextResponse.json({ error: 'No valid companies found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'No valid companies found'), { status: 404 });
 
     let affected = 0;
     // #3220 — the audit records the ids this action wrote. `validIds` is filtered
@@ -116,7 +117,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       case 'assign': {
         const deny = requirePerm(ctx, 'companies.assign');
         if (deny) return deny;
-        if (!payload.assigned_to) return NextResponse.json({ error: 'assigned_to required' }, { status: 400 });
+        if (!payload.assigned_to) return NextResponse.json(apiFail('BAD_REQUEST', 'assigned_to required'), { status: 400 });
         
         // Verify assignee is a member
         const [member] = await db
@@ -131,7 +132,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           )
           .limit(1);
         
-        if (!member) return NextResponse.json({ error: 'Assignee not found' }, { status: 404 });
+        if (!member) return NextResponse.json(apiFail('NOT_FOUND', 'Assignee not found'), { status: 404 });
         
         const res = await db
           .update(companies)
@@ -157,7 +158,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (deny) return deny;
         const STATUSES = ['active','inactive','archived'];
         if (!STATUSES.includes(payload.status))
-          return NextResponse.json({ error: `status must be one of: ${STATUSES.join(', ')}` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `status must be one of: ${STATUSES.join(', ')}`), { status: 400 });
         
         const res = await db
           .update(companies)
@@ -204,7 +205,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'companies.edit');
         if (deny) return deny;
         const tag = payload.tag?.trim();
-        if (!tag) return NextResponse.json({ error: 'tag required' }, { status: 400 });
+        if (!tag) return NextResponse.json(apiFail('BAD_REQUEST', 'tag required'), { status: 400 });
         
         const res = await db
           .update(companies)
@@ -228,7 +229,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (deny) return deny;
         const fieldKey = payload['field_key'] as string | undefined;
         const fieldValue = payload['field_value'];
-        if (!fieldKey) return NextResponse.json({ error: 'field_key required' }, { status: 400 });
+        if (!fieldKey) return NextResponse.json(apiFail('BAD_REQUEST', 'field_key required'), { status: 400 });
         
         const res = await db
           .update(companies)
@@ -291,7 +292,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           );
         const restorableIds = restorable.map(r => r.id);
         if (!restorableIds.length) {
-          return NextResponse.json({ error: 'No deleted companies found to restore' }, { status: 404 });
+          return NextResponse.json(apiFail('NOT_FOUND', 'No deleted companies found to restore'), { status: 404 });
         }
 
         const res = await db
@@ -316,11 +317,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'companies.edit');
         if (deny) return deny;
         const segId = payload['segment_id'] as string | undefined;
-        if (!segId) return NextResponse.json({ error: 'segment_id required' }, { status: 400 });
+        if (!segId) return NextResponse.json(apiFail('BAD_REQUEST', 'segment_id required'), { status: 400 });
         const [seg] = await db.select({ id: segments.id }).from(segments)
           .where(and(eq(segments.id, segId), eq(segments.tenantId, ctx.tenantId), isNull(segments.deletedAt)))
           .limit(1);
-        if (!seg) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+        if (!seg) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
         const memberValues = validIds.map(entityId => ({ segmentId: segId, entityId, tenantId: ctx.tenantId }));
         // #3220 — RETURNING yields only the members this statement created; the ids
         // `onConflictDoNothing` skipped must not be claimed by the audit.
@@ -334,7 +335,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         break;
       }
       default:
-        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Unknown action: ${action}`), { status: 400 });
     }
 
     await logAudit({
