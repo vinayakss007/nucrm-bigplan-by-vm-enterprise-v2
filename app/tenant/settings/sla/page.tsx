@@ -286,6 +286,7 @@ export default function SlaPage() {
                         </button>
                         <button
                           onClick={() => del(p.id)}
+                          aria-label="Delete SLA policy"
                           className="text-muted-foreground hover:text-red-500"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

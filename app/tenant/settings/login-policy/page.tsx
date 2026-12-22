@@ -346,7 +346,7 @@ export default function LoginPolicyPage() {
             {pol.network.ip_allowlist.map(ip => (
               <div key={ip} className="flex items-center justify-between px-3 py-2 hover:bg-accent/30 transition-colors">
                 <code className="text-xs font-mono">{ip}</code>
-                <button onClick={() => removeIp(ip)} className="p-1 text-muted-foreground hover:text-red-600 transition-colors">
+                <button onClick={() => removeIp(ip)} aria-label={`Remove ${ip} from allowlist`} className="p-1 text-muted-foreground hover:text-red-600 transition-colors">
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>

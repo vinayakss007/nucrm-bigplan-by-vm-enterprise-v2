@@ -179,7 +179,7 @@ export default function APIKeysPage() {
                   </div>
                   {(k.scopes?.length ?? 0) > 0 && <div className="flex flex-wrap gap-1 mt-1.5">{k.scopes?.map((s:string)=><span key={s} className="text-[11px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">{s}</span>)}</div>}
                 </div>
-                <button onClick={()=>del(k.id)} className="p-1.5 rounded hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors shrink-0">
+                <button onClick={()=>del(k.id)} aria-label="Delete API key" className="p-1.5 rounded hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors shrink-0">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
