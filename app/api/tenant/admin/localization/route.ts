@@ -33,6 +33,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const VALID = {
   week_start:    ['sunday', 'monday', 'saturday'],
@@ -83,59 +84,59 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const incoming = body.localization;
     if (!incoming || typeof incoming !== 'object')
-      return NextResponse.json({ error: 'localization object required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'localization object required'), { status: 400 });
 
     // Validate
     if (incoming.fiscal_year_start_month !== undefined) {
       const m = Number(incoming.fiscal_year_start_month);
       if (!Number.isInteger(m) || m < 1 || m > 12)
-        return NextResponse.json({ error: 'fiscal_year_start_month must be 1-12' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'fiscal_year_start_month must be 1-12'), { status: 400 });
     }
     if (incoming.week_start && !VALID.week_start.includes(incoming.week_start))
-      return NextResponse.json({ error: `week_start must be one of ${VALID.week_start.join(', ')}` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `week_start must be one of ${VALID.week_start.join(', ')}`), { status: 400 });
     if (incoming.weekend_days && (!Array.isArray(incoming.weekend_days) ||
       incoming.weekend_days.some((d: string) => !VALID.weekend_days.includes(d))))
-      return NextResponse.json({ error: 'weekend_days must be a subset of weekday names' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'weekend_days must be a subset of weekday names'), { status: 400 });
     if (incoming.number_format && !VALID.number_format.includes(incoming.number_format))
-      return NextResponse.json({ error: 'number_format invalid' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'number_format invalid'), { status: 400 });
     if (incoming.timezone && typeof incoming.timezone !== 'string')
-      return NextResponse.json({ error: 'timezone must be a string' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'timezone must be a string'), { status: 400 });
     if (incoming.currency && !/^[A-Z]{3}$/.test(incoming.currency))
-      return NextResponse.json({ error: 'currency must be a 3-letter ISO code' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'currency must be a 3-letter ISO code'), { status: 400 });
 
     const bh = incoming.business_hours;
     if (bh) {
-      if (typeof bh !== 'object') return NextResponse.json({ error: 'business_hours must be an object' }, { status: 400 });
+      if (typeof bh !== 'object') return NextResponse.json(apiFail('BAD_REQUEST', 'business_hours must be an object'), { status: 400 });
       if (bh.start_time && !/^\d{2}:\d{2}$/.test(bh.start_time))
-        return NextResponse.json({ error: 'business_hours.start_time must be HH:MM' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'business_hours.start_time must be HH:MM'), { status: 400 });
       if (bh.end_time && !/^\d{2}:\d{2}$/.test(bh.end_time))
-        return NextResponse.json({ error: 'business_hours.end_time must be HH:MM' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'business_hours.end_time must be HH:MM'), { status: 400 });
       if (bh.working_days && (!Array.isArray(bh.working_days) ||
         bh.working_days.some((d: string) => !VALID.weekend_days.includes(d))))
-        return NextResponse.json({ error: 'business_hours.working_days invalid' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'business_hours.working_days invalid'), { status: 400 });
     }
 
     const holidays = incoming.holidays;
     if (holidays !== undefined) {
       if (!Array.isArray(holidays))
-        return NextResponse.json({ error: 'holidays must be an array' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'holidays must be an array'), { status: 400 });
       for (const h of holidays) {
-        if (!h || typeof h !== 'object') return NextResponse.json({ error: 'each holiday must be an object' }, { status: 400 });
+        if (!h || typeof h !== 'object') return NextResponse.json(apiFail('BAD_REQUEST', 'each holiday must be an object'), { status: 400 });
         if (!h.date || !/^\d{4}-\d{2}-\d{2}$/.test(h.date))
-          return NextResponse.json({ error: 'holiday.date must be YYYY-MM-DD' }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', 'holiday.date must be YYYY-MM-DD'), { status: 400 });
         if (!h.name || typeof h.name !== 'string' || h.name.trim().length === 0)
-          return NextResponse.json({ error: 'holiday.name required' }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', 'holiday.name required'), { status: 400 });
         if (h.name.length > 200)
-          return NextResponse.json({ error: 'holiday.name too long' }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', 'holiday.name too long'), { status: 400 });
       }
       if (holidays.length > 200)
-        return NextResponse.json({ error: 'max 200 holidays' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'max 200 holidays'), { status: 400 });
     }
 
     const safe: Record<string, unknown> = {};
@@ -174,7 +175,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       .where(eq(tenants.id, ctx.tenantId))
       .returning({ id: tenants.id });
 
-    if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!updated) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,
