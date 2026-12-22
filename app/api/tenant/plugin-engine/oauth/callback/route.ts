@@ -12,13 +12,14 @@ import { decryptAuthConfig, encryptAuthConfig } from '@/lib/plugins/crypto';
 import type { PluginAuthConfig } from '@/lib/plugins/types';
 import { exchangeAuthorizationCode, verifyOAuthState } from '@/lib/plugins/oauth';
 import { logError } from '@/lib/errors-server';
+import { withApiRoute } from '@/lib/api/with-api-route';
 
 /**
  * OAuth2 authorization-code callback. Verifies the signed state, exchanges the
  * code, stores the tokens in the plugin's encrypted authConfig and sends the
  * browser back to the plugins page with a visible outcome.
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiRoute(async (request: NextRequest) => {
   const base = (process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/$/, '');
   const back = (query: Record<string, string>) => {
     const url = new URL('/tenant/plugins', base);
@@ -95,4 +96,4 @@ export async function GET(request: NextRequest) {
     await logError({ error: err, context: 'plugin OAuth callback token exchange failed' });
     return back({ oauth: 'error', reason: 'token_exchange_failed' });
   }
-}
+});

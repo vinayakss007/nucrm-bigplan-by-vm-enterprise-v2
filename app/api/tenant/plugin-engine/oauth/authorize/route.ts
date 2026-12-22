@@ -13,12 +13,13 @@ import { decryptAuthConfig } from '@/lib/plugins/crypto';
 import type { PluginAuthConfig } from '@/lib/plugins/types';
 import { buildAuthorizeUrl, signOAuthState } from '@/lib/plugins/oauth';
 import { apiError } from '@/lib/api-error';
+import { withApiRoute } from '@/lib/api/with-api-route';
 
 /**
  * Start the OAuth2 authorization-code connect flow for a saved plugin.
  * The plugin must already carry client id/secret, authorize URL and token URL.
  */
-export async function GET(request: NextRequest) {
+export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
@@ -57,4 +58,4 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     return apiError(err);
   }
-}
+});

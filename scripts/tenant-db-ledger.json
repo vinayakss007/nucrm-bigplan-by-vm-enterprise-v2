@@ -360,6 +360,8 @@
         "app/api/tenant/pipelines/route.ts",
         "app/api/tenant/plans/route.ts",
         "app/api/tenant/plugin-engine/actions/route.ts",
+        "app/api/tenant/plugin-engine/oauth/authorize/route.ts",
+        "app/api/tenant/plugin-engine/oauth/callback/route.ts",
         "app/api/tenant/plugin-engine/route.ts",
         "app/api/tenant/plugins/[id]/execute/route.ts",
         "app/api/tenant/plugins/[id]/logs/route.ts",
