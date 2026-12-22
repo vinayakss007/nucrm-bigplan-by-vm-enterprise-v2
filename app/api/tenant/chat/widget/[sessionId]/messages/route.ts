@@ -9,6 +9,8 @@ import { apiError } from '@/lib/api-error';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { checkPublicRateLimit } from '@/lib/rate-limit-simple';
 import { getSessionMessages, getVisitorSession, sendMessage } from '@/lib/chat';
+import { maybeAnswerWithAi } from '@/lib/chat/ai-agent';
+import { logError } from '@/lib/errors-server';
 import { isEntityId } from '@/lib/id';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -94,6 +96,20 @@ export async function POST(
     });
     if (!result.success) return NextResponse.json(apiFail('BAD_REQUEST', result.error ?? 'Message rejected'), { status: 400 });
     if (!result.message) return NextResponse.json(apiFail('INTERNAL_ERROR', 'Message was not stored'), { status: 500 });
+
+    // #4691: an AI first answer for an unassigned session, in the background.
+    // The visitor's 201 must not wait on the provider, the widget's next poll
+    // picks the answer up, and any failure leaves the conversation for a human.
+    void maybeAnswerWithAi({
+      sessionId,
+      tenantId: session.tenantId,
+      visitorContent: validated.data.content,
+    }).catch((err) => void logError({
+      error: err,
+      context: 'chat/widget ai-agent',
+      tenantId: session.tenantId,
+      level: 'warning',
+    }));
 
     return NextResponse.json({ data: project(result.message) }, { status: 201 });
   } catch (err) {
