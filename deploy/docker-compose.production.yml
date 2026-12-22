@@ -533,6 +533,24 @@ services:
   # ═══════════════════════════════════════════════════════════════════════════
   #  ALERTING — Alertmanager
   # ═══════════════════════════════════════════════════════════════════════════
+  # PP-034: the receiver Alertmanager was already pointed at. In-network only
+  # (no published port): alertmanager dials it as `alert-webhook:9095`.
+  alert-webhook:
+    image: python:3.12-alpine
+    container_name: nucrm-alert-webhook
+    command: ["python", "/app/alert-webhook.py"]
+    volumes:
+      - ./monitoring/alert-webhook.py:/app/alert-webhook.py:ro
+      - alertwebhooklogs:/var/log/nucrm
+    environment:
+      - ALERT_LOG_FILE=/var/log/nucrm/alerts.jsonl
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 32M
+          cpus: "0.1"
+
   alertmanager:
     image: prom/alertmanager:v0.27.0
     container_name: nucrm-alertmanager
@@ -817,6 +835,9 @@ volumes:
   # Declared here so this base file is self-consistent and any script that
   # invokes it alone (deploy/scripts/setup-ssl.sh, backup.sh, ...) can run.
   alertmanagerdata:
+    driver: local
+  # Alertmanager webhook receiver's JSONL log (PP-034).
+  alertwebhooklogs:
     driver: local
 
 # ═══════════════════════════════════════════════════════════════════════════
