@@ -17,7 +17,8 @@ import type { ReactNode } from 'react';
 const data = vi.hoisted(() => ({
   plugins: [{
     id: 'P1', name: 'Zapier', description: 'Feed leads', baseUrl: 'https://hooks.example',
-    authType: 'bearer', actions: [], status: 'disabled', createdAt: '2026-11-18T00:00:00Z',
+    authType: 'bearer', actions: [], status: 'disabled', lastError: null as string | null,
+    createdAt: '2026-11-18T00:00:00Z',
   }],
 }));
 
@@ -45,7 +46,11 @@ function mount(result: Response) {
   render(<PluginsPage />, { wrapper });
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  data.plugins[0].status = 'disabled';
+  data.plugins[0].lastError = null;
+});
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('#3408: plugin mutations surface failures', () => {
@@ -71,5 +76,13 @@ describe('#3408: plugin mutations surface failures', () => {
     screen.getByRole('switch', { name: 'Enable plugin' }).click();
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Plugin enabled'));
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('shows the last error, so a failed plugin is not just a red badge', async () => {
+    data.plugins[0].status = 'error';
+    data.plugins[0].lastError = 'Upstream returned 401';
+    mount(resp({ data: data.plugins }));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.getByRole('alert').textContent).toContain('Upstream returned 401');
   });
 });
