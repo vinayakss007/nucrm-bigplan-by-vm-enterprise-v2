@@ -38,4 +38,12 @@ describe('the Alertmanager webhook receiver actually runs (#2542)', () => {
     expect(receiver).toContain('os.environ.get("ALERT_LOG_FILE"')
     expect(compose).toContain('ALERT_LOG_FILE=/var/log/nucrm/alerts.jsonl')
   })
+
+  it('can page Slack when the owner configures it, without failing the webhook', () => {
+    expect(receiver).toContain('def forward_to_slack')
+    expect(receiver).toContain('urllib.request')
+    const block = compose.slice(compose.indexOf('  alert-webhook:'))
+    const nextService = block.indexOf('\n  alertmanager:')
+    expect(block.slice(0, nextService)).toContain('SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}')
+  })
 })

@@ -98,3 +98,7 @@ semgrep.sarif
 
 # #2621 — the runtime log the logger writes to cwd; never a commit candidate
 nucrm.log
+
+# Python bytecode from deploy/monitoring and scripts (never a commit candidate)
+__pycache__/
+*.pyc

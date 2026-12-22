@@ -544,6 +544,9 @@ services:
       - alertwebhooklogs:/var/log/nucrm
     environment:
       - ALERT_LOG_FILE=/var/log/nucrm/alerts.jsonl
+      # Optional paging channel: when the owner sets it, the receiver also
+      # posts every alert to Slack (the JSONL log stays the durable record).
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
     restart: unless-stopped
     deploy:
       resources:

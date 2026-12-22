@@ -4,6 +4,7 @@ import json
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from datetime import datetime, timezone
 from http.server import HTTPServer
 from pathlib import Path
@@ -50,9 +51,18 @@ class AlertWebhookTest(unittest.TestCase):
         return [json.loads(line) for line in self.log_file.read_text().splitlines()]
 
     def test_oversized_body_rejected_before_parsing(self):
-        body = b'{"alerts":[]}' + b" " * alert_webhook.MAX_BODY_BYTES
-        status, payload = self.post(body)
-        self.assertEqual(status, 413)
+        # Declare an oversized body but send only a few bytes: the receiver
+        # rejects on the header without reading it, and sending 1 MB would race
+        # its early close (BrokenPipe) instead of pinning the 413.
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        conn.putrequest("POST", "/")
+        conn.putheader("Content-Length", str(alert_webhook.MAX_BODY_BYTES + 1))
+        conn.endheaders()
+        conn.send(b'{"alerts":[]}')
+        response = conn.getresponse()
+        payload = json.loads(response.read())
+        conn.close()
+        self.assertEqual(response.status, 413)
         self.assertEqual(payload["error"], "request body too large")
         self.assertEqual(self.logged_entries(), [])
 
@@ -111,6 +121,45 @@ class AlertWebhookTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(payload, {"status": "ok"})
         self.assertEqual(self.logged_entries(), [])
+
+    def test_forwards_each_alert_to_slack_when_configured(self):
+        body = json.dumps({"alerts": [{
+            "status": "firing",
+            "labels": {"alertname": "DiskFull", "severity": "critical"},
+            "annotations": {"summary": "disk is full"},
+        }]}).encode()
+        sent = []
+
+        class Response:
+            def close(self):
+                pass
+
+        with unittest.mock.patch.object(alert_webhook, "SLACK_WEBHOOK_URL", "https://hooks.slack.test/x"), \
+                unittest.mock.patch("urllib.request.urlopen", side_effect=lambda req, timeout: sent.append(req) or Response()):
+            status, payload = self.post(body)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, {"status": "ok"})
+        self.assertEqual(len(sent), 1)
+        attachment = json.loads(sent[0].data)["attachments"][0]
+        self.assertEqual(attachment["title"], "[FIRING] DiskFull (CRITICAL)")
+        self.assertEqual(attachment["color"], "danger")
+        self.assertEqual(len(self.logged_entries()), 1)
+
+    def test_a_slack_failure_neither_fails_the_webhook_nor_loses_the_log(self):
+        body = json.dumps({"alerts": [{
+            "status": "firing",
+            "labels": {"alertname": "DiskFull", "severity": "warning"},
+            "annotations": {"summary": "disk is full"},
+        }]}).encode()
+
+        with unittest.mock.patch.object(alert_webhook, "SLACK_WEBHOOK_URL", "https://hooks.slack.test/x"), \
+                unittest.mock.patch("urllib.request.urlopen", side_effect=OSError("slack down")):
+            status, payload = self.post(body)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(payload, {"status": "ok"})
+        self.assertEqual(len(self.logged_entries()), 1)
 
 
 if __name__ == "__main__":
