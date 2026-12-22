@@ -20,6 +20,7 @@ import { updatedAtMs } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { setIncludeDeleted } from '@/lib/db/rls';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -232,16 +233,20 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     // helper and the quotes registry. The tombstone columns stay in the patch;
     // a concurrent accept/decline in the gap now loses the claim instead of
     // being overwritten by the soft-delete.
-    const outcome = await transitionStatus(db, {
-      table: quotes,
-      id: quoteId,
-      tenantId: ctx.tenantId,
-      from: transitionFrom('quotes', 'cancelled'),
-      to: 'cancelled',
-      patch: {
-        deletedAt: new Date(),
-        deletedBy: ctx.userId,
-      },
+    const outcome = await db.transaction(async (tx) => {
+      // Soft delete (status + tombstone): opt into the tombstone check (0145).
+      await setIncludeDeleted(tx);
+      return transitionStatus(tx, {
+        table: quotes,
+        id: quoteId,
+        tenantId: ctx.tenantId,
+        from: transitionFrom('quotes', 'cancelled'),
+        to: 'cancelled',
+        patch: {
+          deletedAt: new Date(),
+          deletedBy: ctx.userId,
+        },
+      });
     });
 
     if (!outcome.ok) return NextResponse.json({ error: 'Not found' }, { status: 404 });

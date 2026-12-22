@@ -18,6 +18,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { INVOICE_STATUSES } from '@/lib/api/schemas/billing';
 import { recalculateInvoicePayments } from '@/lib/billing/payments';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { setIncludeDeleted } from '@/lib/db/rls';
 
 /**
  * #2226: statuses that describe how much the customer has actually paid.
@@ -357,22 +358,27 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
 
     if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    const [row] = await db
-      .update(invoices)
-      .set({
-        deletedAt: new Date(),
-        deletedBy: ctx.userId,
-        status: 'cancelled',
-      })
-      .where(
-        and(
-          eq(invoices.id, invoiceId),
-          eq(invoices.tenantId, ctx.tenantId),
-          sql`${invoices.deletedAt} IS NULL`,
-          eq(invoices.status, existing.status)
+    const [row] = await db.transaction(async (tx) => {
+      // Soft delete (status + tombstone): the RLS WITH CHECK admits the
+      // tombstone only when app.include_deleted is set for this transaction.
+      await setIncludeDeleted(tx);
+      return tx
+        .update(invoices)
+        .set({
+          deletedAt: new Date(),
+          deletedBy: ctx.userId,
+          status: 'cancelled',
+        })
+        .where(
+          and(
+            eq(invoices.id, invoiceId),
+            eq(invoices.tenantId, ctx.tenantId),
+            sql`${invoices.deletedAt} IS NULL`,
+            eq(invoices.status, existing.status)
+          )
         )
-      )
-      .returning({ id: invoices.id });
+        .returning({ id: invoices.id });
+    });
 
     if (!row) {
       return NextResponse.json(

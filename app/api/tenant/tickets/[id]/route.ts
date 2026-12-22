@@ -32,6 +32,7 @@ import { transitionStatus } from '@/lib/state/transition';
 import { allowedFromStatus } from '@/lib/state/transitions';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { setIncludeDeleted } from '@/lib/db/rls';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -403,7 +404,12 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     if (permErr) return permErr;
 
     const now = new Date();
-    await db.update(supportTickets).set({ deletedAt: now, updatedAt: now }).where(and(eq(supportTickets.tenantId, ctx.tenantId), eq(supportTickets.id, id)));
+    await db.transaction(async (tx) => {
+      // Soft delete: the RLS WITH CHECK admits a tombstone only when
+      // app.include_deleted is set for the transaction (0145).
+      await setIncludeDeleted(tx);
+      await tx.update(supportTickets).set({ deletedAt: now, updatedAt: now }).where(and(eq(supportTickets.tenantId, ctx.tenantId), eq(supportTickets.id, id)));
+    });
 
     return NextResponse.json({ data: { id, deleted: true } });
  
