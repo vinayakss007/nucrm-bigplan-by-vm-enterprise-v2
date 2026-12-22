@@ -100,6 +100,26 @@ export function buildAuthorizeUrl(
   return url.toString();
 }
 
+/**
+ * Validate an authorization-code config before it is stored. Returns a
+ * user-facing problem, or null when it is complete and https-only.
+ */
+export function validateAuthorizationCodeConfig(
+  config: AuthorizationCodeConfig
+): string | null {
+  for (const key of ['clientId', 'clientSecret', 'authorizeUrl', 'tokenUrl'] as const) {
+    if (!config[key]?.trim()) return `OAuth2 authorization code requires ${key}`;
+  }
+  for (const key of ['authorizeUrl', 'tokenUrl'] as const) {
+    try {
+      if (new URL(config[key]).protocol !== 'https:') return `${key} must use https`;
+    } catch {
+      return `${key} must be a valid URL`;
+    }
+  }
+  return null;
+}
+
 async function tokenRequest(
   config: AuthorizationCodeConfig,
   body: URLSearchParams

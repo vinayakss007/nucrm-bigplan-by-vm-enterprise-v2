@@ -10,6 +10,7 @@ import {
   isAccessTokenFresh,
   refreshAccessToken,
   signOAuthState,
+  validateAuthorizationCodeConfig,
   verifyOAuthState,
   type AuthorizationCodeConfig,
 } from '@/lib/plugins/oauth';
@@ -113,6 +114,21 @@ describe('token exchange and refresh (#4920)', () => {
   it('surfaces a token-endpoint refusal with its status', async () => {
     safeFetch.mockResolvedValueOnce({ ok: false, status: 400, text: async () => 'invalid_grant' } as unknown as Response);
     await expect(refreshAccessToken({ ...CONFIG, refreshToken: 'rt' })).rejects.toThrow(/400.*invalid_grant/);
+  });
+});
+
+describe('save-time validation (#4920)', () => {
+  it('accepts a complete https config', () => {
+    expect(validateAuthorizationCodeConfig(CONFIG)).toBeNull();
+  });
+
+  it('names the missing field', () => {
+    expect(validateAuthorizationCodeConfig({ ...CONFIG, clientSecret: ' ' })).toMatch(/clientSecret/);
+  });
+
+  it('refuses non-https or unparseable endpoints', () => {
+    expect(validateAuthorizationCodeConfig({ ...CONFIG, authorizeUrl: 'http://provider.example/a' })).toMatch(/https/);
+    expect(validateAuthorizationCodeConfig({ ...CONFIG, tokenUrl: 'not a url' })).toMatch(/valid URL/);
   });
 });
 
