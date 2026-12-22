@@ -12,6 +12,21 @@
  * stub the db so no real database is needed.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { PgDialect } from 'drizzle-orm/pg-core';
+
+const dialect = new PgDialect({} as never);
+
+const warming = vi.hoisted(() => ({ replyId: null as string | null }));
+vi.mock('@/lib/replies/record-warming-reply', () => ({
+  recordWarmingReplyFromInbound: async () => warming.replyId,
+}));
+vi.mock('@/lib/lead-warming/reply-analyzer', () => ({
+  analyzeReply: vi.fn(async () => ({
+    intent: 'interested', intentConfidence: 80, sentiment: 'positive', sentimentScore: 60,
+    summary: 'Wants pricing', suggestedAction: 'Send pricing', extractedEntities: {},
+    requiresFollowUp: true, analyzedBy: 'rules',
+  })),
+}));
 
 interface EqCall { column?: string; value: unknown; }
 const eqCalls: EqCall[] = [];
@@ -35,10 +50,11 @@ const state: {
   conversation: { id: string; contactId: string | null } | null;
   existingMessage: { id: string } | null;
   updateWheres: unknown[];
+  updateSets: unknown[];
   inserts: string[];
 } = {
   integration: null, contact: null, conversation: null, existingMessage: null,
-  updateWheres: [], inserts: [],
+  updateWheres: [], updateSets: [], inserts: [],
 };
 
 /** The rows the processor's own `tx.select(...)` should answer for a given table. */
@@ -57,9 +73,17 @@ vi.mock('@/drizzle/db', async () => {
   const tableName = (tbl: unknown) => getTableName(tbl as never);
 
   const makeUpdate = () => ({
-    set: () => ({
-      where: (cond: unknown) => { state.updateWheres.push(cond); return Promise.resolve(); },
-    }),
+    set: (vals: unknown) => {
+      state.updateSets.push(vals);
+      return {
+        // `returning` for callers like pauseSequencesForReply; awaiting the
+        // object itself is harmless for the plain updates.
+        where: (cond: unknown) => {
+          state.updateWheres.push(cond);
+          return { returning: () => Promise.resolve([]) };
+        },
+      };
+    },
   });
   // `execute` is a no-op: 0142's claim and `withTenantContext` both start their
   // transaction with a set_config, and the GUC plumbing itself is
@@ -107,7 +131,9 @@ describe('processWhatsAppPayload', () => {
     state.conversation = { id: 'conv-1', contactId: null };
     state.existingMessage = null;
     state.updateWheres = [];
+    state.updateSets = [];
     state.inserts = [];
+    warming.replyId = null;
   });
 
   it('H-B: scopes the status update by tenant_id (not external_id alone)', async () => {
@@ -149,5 +175,45 @@ describe('processWhatsAppPayload', () => {
     // No message insert and no conversation messageCount update should happen.
     expect(state.inserts.length, 'duplicate inbound must not insert').toBe(0);
     expect(state.updateWheres.length, 'duplicate inbound must not bump messageCount').toBe(0);
+  });
+
+  it('#4691: analyzes a new inbound reply and stores it tenant-scoped', async () => {
+    state.contact = { id: 'contact-1' };
+    state.conversation = { id: 'conv-1', contactId: 'contact-1' };
+    const { analyzeReply } = await import('@/lib/lead-warming/reply-analyzer');
+    const { processWhatsAppPayload } = await import('@/lib/whatsapp/webhook-processor');
+
+    await processWhatsAppPayload({
+      entry: [{ changes: [{ value: {
+        metadata: { phone_number_id: 'phone-1' },
+        messages: [{ id: 'wamid.NEW', from: '15551230000', type: 'text', text: { body: 'how much is the pro plan?' } }],
+      } }] }],
+    });
+
+    expect(analyzeReply).toHaveBeenCalledTimes(1);
+    const where = dialect.sqlToQuery(state.updateWheres.at(-1) as never);
+    expect(where.sql).toContain('"whatsapp_messages"."tenant_id"');
+    expect(where.sql).toContain('"whatsapp_messages"."id"');
+    expect(where.params).toContain(TENANT);
+    const metadata = dialect.sqlToQuery((state.updateSets.at(-1) as { metadata: unknown }).metadata as never);
+    expect(metadata.sql).toContain('||');
+    expect(metadata.params.join(' ')).toContain('"intent":"interested"');
+  });
+
+  it('#4691: leaves a warming reply to the warming cron instead of analyzing twice', async () => {
+    state.contact = { id: 'contact-1' };
+    state.conversation = { id: 'conv-1', contactId: 'contact-1' };
+    warming.replyId = 'wr-1';
+    const { analyzeReply } = await import('@/lib/lead-warming/reply-analyzer');
+    const { processWhatsAppPayload } = await import('@/lib/whatsapp/webhook-processor');
+
+    await processWhatsAppPayload({
+      entry: [{ changes: [{ value: {
+        metadata: { phone_number_id: 'phone-1' },
+        messages: [{ id: 'wamid.WARM', from: '15551230000', type: 'text', text: { body: 'sounds good' } }],
+      } }] }],
+    });
+
+    expect(analyzeReply).not.toHaveBeenCalled();
   });
 });
