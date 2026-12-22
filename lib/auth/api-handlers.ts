@@ -453,9 +453,7 @@ export async function POST_signup(request: NextRequest) {
           void sendEmail({
             to: email,
             subject: 'Verify your email address — NuCRM',
-            html: renderEmailLayout({ bodyHtml: `<p>Welcome to NuCRM! Click the link below to verify your email address:</p>
-                   <a href="${verifyUrl}">${verifyUrl}</a>
-                   <p>This link expires in 24 hours.</p>` }),
+            html: renderEmailLayout({ bodyHtml: `<p>Welcome to NuCRM! Click the link below to verify your email address:</p><a href="${verifyUrl}">${verifyUrl}</a><p>This link expires in 24 hours.</p>` }),
           }).then((result) => {
             if (!result.success) devLogger.error(new Error(result.error ?? 'provider failure'), '[auth/signup] Verification email NOT sent');
           });

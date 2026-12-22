@@ -27,6 +27,11 @@
       "reason": "Same #3917 compliance write-path shift, cited for the SOC2 twin."
     },
     {
+      "cite": "app/api/tenant/invoices/[id]/route.ts:141",
+      "regLines": [3679, 3815],
+      "reason": "Positional shift: edits above the cited line moved it (Dec 2026 UX/automation batch and upstream merges). The cited statement itself is unchanged - this is a line move, not a contract change. no open PR re-pins it yet; the register pointer is corrected on its next revision."
+    },
+    {
       "cite": "app/api/tenant/plugins/webhook/[id]/route.ts:100",
       "regLines": [4065],
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
@@ -150,11 +155,6 @@
       "cite": "proxy.ts:207",
       "regLines": [4491],
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
-    },
-    {
-      "cite": "proxy.ts:229",
-      "regLines": [419],
-      "reason": "Positional shift: edits above the cited line moved it (Dec 2026 UX/automation batch and upstream merges). The cited statement itself is unchanged - this is a line move, not a contract change. Re-pin the register pointer on its next revision. no open PR re-pins it yet; the register pointer is corrected on its next revision."
     },
     {
       "cite": "proxy.ts:233",

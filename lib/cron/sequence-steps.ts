@@ -329,23 +329,12 @@ export function buildSequenceEmailPayload(
 }
 
 /**
- * Replace the {{first_name}} / {{last_name}} / {{email}} placeholders the
- * sequence builder advertises. Unknown placeholders are left untouched so a
- * typo stays visible instead of silently rendering empty. The result is
- * sanitized by the caller, so contact-supplied text cannot inject HTML.
+ * Personalization helpers live in their own module to keep this file under the
+ * 500-line ratchet; re-exported here because callers and tests import them
+ * from this path.
  */
-export function interpolateContactFields(template: string, contact: DueEnrollment['contact']): string {
-  if (!contact) return template;
-  const values: Record<string, string> = {
-    first_name: contact.firstName ?? '',
-    last_name: contact.lastName ?? '',
-    email: contact.email ?? '',
-  };
-  return template.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (match, rawKey: string) => {
-    const key = rawKey.toLowerCase();
-    return Object.prototype.hasOwnProperty.call(values, key) ? values[key]! : match;
-  });
-}
+import { interpolateContactFields } from './sequence-personalization';
+export { interpolateContactFields } from './sequence-personalization';
 
 /**
  * Advance the enrollment to the next step (or complete it) inside `tx`.

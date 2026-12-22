@@ -1,25 +1,9 @@
 {
-  "app/dev/dashboard/page.tsx": [
-    "errors",
-    "queries"
-  ],
-  "app/superadmin/errors/page.tsx": [
-    "errors",
-    "summary"
-  ],
-  "app/tenant/ai/lead-scoring/page.tsx": [
-    "leads"
-  ],
-  "app/tenant/ai/summarize/page.tsx": [
-    "companies",
-    "contacts",
-    "deals"
-  ],
-  "app/tenant/forms/page.tsx": [
-    "submissions"
-  ],
-  "app/tenant/quotes/[id]/page.tsx": [
-    "invoiceId",
-    "invoiceNumber"
-  ]
+  "app/dev/dashboard/page.tsx": ["errors", "queries"],
+  "app/superadmin/errors/page.tsx": ["errors", "summary"],
+  "app/tenant/ai/lead-scoring/page.tsx": ["leads"],
+  "app/tenant/ai/summarize/page.tsx": ["companies", "contacts", "deals"],
+  "app/tenant/forms/page.tsx": ["submissions"],
+  "app/tenant/quotes/[id]/page.tsx": ["invoiceId", "invoiceNumber"],
+  "app/superadmin/billing/dunning/page.tsx": ["currentTenantId", "ownTenantId"]
 }

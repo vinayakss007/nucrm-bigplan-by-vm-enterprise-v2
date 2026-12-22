@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/middleware';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
 
 /**
@@ -31,18 +32,18 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
     const job = String((body as { job?: unknown }).job ?? '');
     if (!(job in JOBS)) {
-      return NextResponse.json({ error: `Unknown job: ${job}` }, { status: 400 });
+      return NextResponse.json(apiFail('VALIDATION_ERROR', `Unknown job: ${job}`), { status: 400 });
     }
 
     const secret = process.env.CRON_SECRET;
     if (!secret) {
-      return NextResponse.json({ error: 'CRON_SECRET is not configured' }, { status: 500 });
+      return NextResponse.json(apiFail('INTERNAL_ERROR', 'CRON_SECRET is not configured'), { status: 500 });
     }
 
     const { POST: runJob } = await JOBS[job as JobName]();
@@ -52,7 +53,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     });
     const response = await runJob(cronRequest, { params: Promise.resolve({}) });
     if (!response) {
-      return NextResponse.json({ error: 'The job returned no response' }, { status: 500 });
+      return NextResponse.json(apiFail('INTERNAL_ERROR', 'The job returned no response'), { status: 500 });
     }
     return new NextResponse(await response.text(), {
       status: response.status,

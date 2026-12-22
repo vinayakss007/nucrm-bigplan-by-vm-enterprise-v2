@@ -14,6 +14,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 import { splitConfigCredentials, mergeKeepingSecretKeys } from '@/lib/integrations/config-credentials';
 import { integrationConfigResponse } from '@/lib/integrations/config-policy';
 import { setIncludeDeleted } from '@/lib/db/rls';
@@ -259,7 +260,7 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
         .where(and(eq(integrations.tenantId, ctx.tenantId), eq(integrations.id, id)));
     });
 
-    if (result.rowCount === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (result.rowCount === 0) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     return NextResponse.json({ success: true });
  
  
