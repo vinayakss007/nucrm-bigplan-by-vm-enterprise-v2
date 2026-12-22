@@ -26,12 +26,13 @@ import { createLeadScoringRuleSchema, updateLeadScoringRuleSchema } from '@/lib/
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard, updatedAtMs } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
     const flagDenied = await requireFeatureFlag('ai-lead-scoring', {
       tenantId: ctx.tenantId, userId: ctx.userId,
     });
@@ -53,14 +54,14 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
     const flagDenied = await requireFeatureFlag('ai-lead-scoring', {
       tenantId: ctx.tenantId, userId: ctx.userId,
     });
     if (flagDenied) return flagDenied;
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const parsed = validateBody(createLeadScoringRuleSchema, body);
     if (parsed instanceof NextResponse) return parsed;
 
@@ -101,14 +102,14 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
     const flagDenied = await requireFeatureFlag('ai-lead-scoring', {
       tenantId: ctx.tenantId, userId: ctx.userId,
     });
     if (flagDenied) return flagDenied;
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const parsed = validateBody(updateLeadScoringRuleSchema, body);
     if (parsed instanceof NextResponse) return parsed;
 
@@ -131,7 +132,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       .where(and(eq(leadScoringRules.id, body.id), eq(leadScoringRules.tenantId, ctx.tenantId)))
       .returning();
 
-    if (!row) return NextResponse.json({ error: 'Rule not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Rule not found'), { status: 404 });
 
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,
@@ -151,21 +152,21 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
     const flagDenied = await requireFeatureFlag('ai-lead-scoring', {
       tenantId: ctx.tenantId, userId: ctx.userId,
     });
     if (flagDenied) return flagDenied;
 
     const id = req.nextUrl.searchParams.get('id');
-    if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'id required'), { status: 400 });
 
     const [existing] = await db
       .select({ updatedAt: leadScoringRules.updatedAt })
       .from(leadScoringRules)
       .where(and(eq(leadScoringRules.id, id), eq(leadScoringRules.tenantId, ctx.tenantId)))
       .limit(1);
-    if (!existing) return NextResponse.json({ error: 'Rule not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Rule not found'), { status: 404 });
 
     const [row] = await db
       .update(leadScoringRules)
@@ -176,7 +177,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       .where(and(eq(leadScoringRules.id, id), eq(leadScoringRules.tenantId, ctx.tenantId), updatedAtMs(leadScoringRules, existing.updatedAt!)))
       .returning();
 
-    if (!row) return NextResponse.json({ error: 'Conflicts with another update' }, { status: 409 });
+    if (!row) return NextResponse.json(apiFail('CONFLICT', 'Conflicts with another update'), { status: 409 });
 
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,
