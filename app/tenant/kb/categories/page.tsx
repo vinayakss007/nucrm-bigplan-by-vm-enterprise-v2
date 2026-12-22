@@ -156,7 +156,7 @@ function CreateCategoryModal({ onClose, onCreated }: { onClose: () => void; onCr
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 id={titleId} className="font-semibold">New Category</h2>
-          <button onClick={close} aria-label="Close new category dialog" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
+          <button onClick={close} aria-label="Close new category dialog" className="min-h-11 min-w-11 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground"><X className="w-4 h-4" /></button>
         </div>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
