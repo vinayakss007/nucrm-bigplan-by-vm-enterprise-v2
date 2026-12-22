@@ -123,6 +123,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const restoreToken = await createToken(ctx.userId, 1);
     const adminTokenHash = await hashToken(restoreToken);
 
+    // Capture the admin's OWN workspace before the impersonation moves it.
+    // `users.last_tenant_id` is RLS-guarded here, but the admin's current
+    // session token resolves to their user record, which carries it.
+    const adminSessionToken = request.cookies.get('nucrm_session')?.value;
+    const adminCurrent = adminSessionToken ? await getCurrentUserForToken(adminSessionToken) : null;
+    const adminLastTenantId = adminCurrent?.lastTenantId ?? null;
+    const adminDefaultTenantId = adminLastTenantId;
+
     let sessionId: string | undefined;
 
     await db.transaction(async (tx) => {
@@ -212,18 +220,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           });
       }
 
-      // Update last tenant. Capture the admin's own pointers first: stop() and
-      // the stale-session sweep restore them, because leaving last_tenant_id
-      // on the impersonated tenant is how the console user came back to "a
-      // fresh CRM that is not mine".
-      const [adminBefore] = await tx
-        .select({ lastTenantId: users.lastTenantId, defaultTenantId: users.defaultTenantId })
-        .from(users)
-        .where(eq(users.id, ctx.userId))
-        .limit(1);
-      const adminLastTenantId = adminBefore?.lastTenantId ?? null;
-      const adminDefaultTenantId = adminBefore?.defaultTenantId ?? null;
-
+      // Update last tenant. The admin's own pointers were captured above and
+      // are restored by stop() and the stale-session sweep, because leaving
+      // last_tenant_id on the impersonated tenant is how the console user came
+      // back to "a fresh CRM that is not mine".
       await tx
         .update(users)
         .set({ lastTenantId: tenantId, updatedAt: new Date() })
