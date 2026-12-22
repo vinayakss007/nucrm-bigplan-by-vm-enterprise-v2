@@ -15,6 +15,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { withSoftDelete } from '@/lib/soft-delete';
 
 /**
  * GET /api/tenant/automations/[id]
@@ -170,7 +171,9 @@ export const DELETE = withApiRoute(async (req: NextRequest,
 
     const { id } = await params;
 
-    const [deleted] = await db.update(automations)
+    // #4930: 0146's tombstone WITH CHECK refuses the flipped deleted_at unless
+    // the write opts in for its own transaction.
+    const [deleted] = await withSoftDelete((tx) => tx.update(automations)
       .set({ 
         deletedAt: new Date(),
         deletedBy: ctx.userId,
@@ -181,7 +184,7 @@ export const DELETE = withApiRoute(async (req: NextRequest,
         eq(automations.tenantId, ctx.tenantId),
         isNull(automations.deletedAt)
       ))
-      .returning({ id: automations.id });
+      .returning({ id: automations.id }));
 
     if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 

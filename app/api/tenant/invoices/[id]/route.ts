@@ -18,6 +18,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { INVOICE_STATUSES } from '@/lib/api/schemas/billing';
 import { recalculateInvoicePayments } from '@/lib/billing/payments';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { withSoftDelete } from '@/lib/soft-delete';
 
 /**
  * #2226: statuses that describe how much the customer has actually paid.
@@ -343,42 +344,51 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     // the way PUT does for a vetted status write (#3346). Without the claim a
     // concurrent payment that moved the invoice to `paid` in the gap is silently
     // overwritten by this tombstone, and revenue reports lose the payment.
-    const [existing] = await db
-      .select({ status: invoices.status })
-      .from(invoices)
-      .where(
-        and(
-          eq(invoices.id, invoiceId),
-          eq(invoices.tenantId, ctx.tenantId),
-          sql`${invoices.deletedAt} IS NULL`
+    // #4930: the tombstone write flips deleted_at, and 0146's WITH CHECK
+    // refuses that unless the transaction opts in; the from-state read and the
+    // claimed update share it so the claim still holds.
+    const outcome = await withSoftDelete(async (tx) => {
+      const [existing] = await tx
+        .select({ status: invoices.status })
+        .from(invoices)
+        .where(
+          and(
+            eq(invoices.id, invoiceId),
+            eq(invoices.tenantId, ctx.tenantId),
+            sql`${invoices.deletedAt} IS NULL`
+          )
         )
-      )
-      .limit(1);
+        .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!existing) return { kind: 'missing' as const };
 
-    const [row] = await db
-      .update(invoices)
-      .set({
-        deletedAt: new Date(),
-        deletedBy: ctx.userId,
-        status: 'cancelled',
-      })
-      .where(
-        and(
-          eq(invoices.id, invoiceId),
-          eq(invoices.tenantId, ctx.tenantId),
-          sql`${invoices.deletedAt} IS NULL`,
-          eq(invoices.status, existing.status)
+      const [row] = await tx
+        .update(invoices)
+        .set({
+          deletedAt: new Date(),
+          deletedBy: ctx.userId,
+          status: 'cancelled',
+        })
+        .where(
+          and(
+            eq(invoices.id, invoiceId),
+            eq(invoices.tenantId, ctx.tenantId),
+            sql`${invoices.deletedAt} IS NULL`,
+            eq(invoices.status, existing.status)
+          )
         )
-      )
-      .returning({ id: invoices.id });
+        .returning({ id: invoices.id });
 
-    if (!row) {
+      return row ? { kind: 'deleted' as const } : { kind: 'conflict' as const, status: existing.status };
+    });
+
+    if (outcome.kind === 'missing') return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    if (outcome.kind === 'conflict') {
       return NextResponse.json(
         {
           error:
-            `Invoice status changed concurrently — cannot cancel '${existing.status}'. Reload and retry.`,
+            `Invoice status changed concurrently — cannot cancel '${outcome.status}'. Reload and retry.`,
         },
         { status: 409 }
       );
