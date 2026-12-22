@@ -23,7 +23,35 @@ keep the old CRM read-only as an archive.
 
 ---
 
-## 2. Before you touch any data
+## 2. Automated migration (recommended)
+
+`scripts/migrate-crm.ts` drives the whole import from a folder of CSVs:
+
+```bash
+# 1. Dry run: detect each file and show what would be imported
+npx tsx scripts/migrate-crm.ts --dir ./exports --dry-run
+
+# 2. Real run (API key from Settings -> API Keys)
+npx tsx scripts/migrate-crm.ts --dir ./exports \
+  --base-url https://your-workspace.example --api-key ak_live_...
+
+# 3. Second pass: update existing records instead of skipping them
+npx tsx scripts/migrate-crm.ts --dir ./exports \
+  --base-url https://your-workspace.example --api-key ak_live_... --update
+
+# Local session instead of an API key
+npx tsx scripts/migrate-crm.ts --dir ./exports --base-url http://localhost:3001 \
+  --cookie "nucrm_session=..." --csrf "<csrf token>"
+```
+
+It detects companies / contacts / leads / deals / tasks from each file, imports
+them in dependency order in chunks (`--chunk`, default 200), keeps going when one
+chunk fails, and writes `migration-report.md` next to the CSVs with per-file
+counts (imported / updated / skipped / failed / errors).
+
+---
+
+## 3. Before you touch any data
 
 1. **Create the workspace** and invite at least one admin.
 2. **Create the scaffolding first** so the import maps onto real values:
