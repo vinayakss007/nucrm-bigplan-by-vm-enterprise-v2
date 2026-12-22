@@ -19,6 +19,7 @@ import { cancelOpenEnrollments, firstStepDueAt } from '@/lib/cron/sequence-steps
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * #2737 — the same ceiling `contacts/bulk` puts on an id list (`MAX_BULK`): this
@@ -40,7 +41,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.view')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const sequenceId = (await params).id;
@@ -59,7 +60,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     });
 
     if (!sequence) {
-      return NextResponse.json({ error: 'Sequence not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Sequence not found'), { status: 404 });
     }
 
     // #3193: the relational read above hands back `sequences.enroll_count`, a tally of
@@ -113,7 +114,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const sequenceId = (await params).id;
@@ -148,7 +149,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       .limit(1);
 
     if (!existing) {
-      return NextResponse.json({ error: 'Sequence not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Sequence not found'), { status: 404 });
     }
 
     // Optimistic concurrency: reject if another update happened since client read
@@ -229,7 +230,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     });
 
     if (lostParent) {
-      return NextResponse.json({ error: 'Sequence not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Sequence not found'), { status: 404 });
     }
 
     return NextResponse.json({
@@ -256,7 +257,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const sequenceId = (await params).id;
@@ -277,7 +278,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
       .limit(1);
 
     if (!existing) {
-      return NextResponse.json({ error: 'Sequence not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Sequence not found'), { status: 404 });
     }
 
     // #2392: the tombstone and the enrollment cancel must commit together.
@@ -335,7 +336,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const sequenceId = (await params).id;
@@ -356,11 +357,11 @@ export const POST = withApiRoute(async (request: NextRequest,
     });
 
     if (!sequence) {
-      return NextResponse.json({ error: 'Sequence not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Sequence not found'), { status: 404 });
     }
 
     if (sequence.status !== 'active') {
-      return NextResponse.json({ error: 'Sequence must be active to enroll contacts' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Sequence must be active to enroll contacts'), { status: 400 });
     }
 
     // #2737 — this used to call `public.enroll_contact_in_sequence(…)` with four
@@ -398,7 +399,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     const skippedOptedOut = requestedIds.length - eligibleIds.length;
 
     if (eligibleIds.length === 0) {
-      return NextResponse.json({ error: 'No enrollable contacts found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'No enrollable contacts found'), { status: 404 });
     }
 
     // Contacts already active in this sequence. Migration 0130 (#2740) added the partial unique
