@@ -1,6 +1,5 @@
 {
   "drizzle/schema/utils.ts": 5,
   "lib/api/validate.ts": 1,
-  "types/dashboard.ts": 1,
-  "sentry-pii-scrub.ts": 1
+  "types/dashboard.ts": 1
 }
