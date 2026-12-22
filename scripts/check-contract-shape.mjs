@@ -132,10 +132,15 @@ function objectKeys(body, nested) {
   return keys;
 }
 
-/** Top-level keys of every `json({ ... })` object literal in a route file. */
+/**
+ * Top-level keys of every `json({ ... })` object literal in a route file.
+ * Comments are stripped first: a `"quoted word"` in a comment otherwise opens a
+ * string the brace matcher never closes, and the route reads as declaring
+ * nothing (#4513).
+ */
 export function responseKeys(src) {
   const keys = new Set();
-  for (const body of jsonBodies(src)) for (const k of objectKeys(body)) keys.add(k);
+  for (const body of jsonBodies(stripComments(src))) for (const k of objectKeys(body)) keys.add(k);
   return keys;
 }
 
@@ -148,7 +153,7 @@ export function responseKeys(src) {
  */
 export function responsePaths(src) {
   const paths = new Set();
-  for (const body of jsonBodies(src)) {
+  for (const body of jsonBodies(stripComments(src))) {
     const nested = [];
     objectKeys(body, nested);
     for (const [outer, innerBody] of nested) {

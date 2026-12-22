@@ -1,8 +1,4 @@
 {
-  "app/dev/dashboard/page.tsx": [
-    "errors",
-    "queries"
-  ],
   "app/tenant/ai/lead-scoring/page.tsx": [
     "leads"
   ],

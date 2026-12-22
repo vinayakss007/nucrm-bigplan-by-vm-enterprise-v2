@@ -82,6 +82,15 @@ describe('contract-shape detection (#3773)', () => {
     expect([...apiUrls(src)].sort()).toEqual(['/api/tenant/me', '/api/tenant/tickets']);
   });
 
+  it('declares a route key even when a comment quotes a word (#4513)', () => {
+    const src = `return NextResponse.json({
+      queries: rows,
+      // the "Slow Queries" card counts these
+      slow: 1,
+    });`;
+    expect([...responseKeys(src)].sort()).toEqual(['queries', 'slow']);
+  });
+
   it('does not read prose in comments as a property access (#4513)', () => {
     // "form. No field, no submit button" in a comment is a sentence, not form.No
     const src = 'const x = form?.name;\n// form. No field, no submit button\nconst y = 1;';
