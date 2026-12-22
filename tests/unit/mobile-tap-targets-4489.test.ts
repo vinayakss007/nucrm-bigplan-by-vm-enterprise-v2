@@ -32,4 +32,11 @@ describe('remaining phone-width controls (#4489)', () => {
   it('lead pagination is a full-height touch target on phones', () => {
     expect(read('components/tenant/leads-client-new.tsx').split('max-sm:h-11').length - 1).toBe(2)
   })
+
+  it('the picklist swatch and remove controls keep a 44px hit area around their visuals', () => {
+    const source = read('app/tenant/settings/picklists/page.tsx')
+    expect(source).toContain('aria-label="Change color"')
+    expect(source).toContain('aria-label="Remove entry"')
+    expect(source.match(/min-h-11 min-w-11/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
+  })
 })

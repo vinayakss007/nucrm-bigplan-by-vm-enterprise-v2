@@ -268,8 +268,8 @@ export default function PicklistsPage() {
               <div className="relative shrink-0">
                 <button
                   type="button"
-                  className="w-5 h-5 rounded-md border border-border"
-                  style={{ background: entry.color || '#94a3b8' }}
+                  aria-label="Change color"
+                  className="min-h-11 min-w-11 flex items-center justify-center"
                   onClick={() => {
                     // Cycle through palette on click
                     const cur = entry.color || '#94a3b8';
@@ -278,7 +278,9 @@ export default function PicklistsPage() {
                     updateEntry(activeCat, idx, { color: next });
                   }}
                   title="Click to change color"
-                />
+                >
+                  <span className="block w-5 h-5 rounded-md border border-border" style={{ background: entry.color || '#94a3b8' }} />
+                </button>
               </div>
 
               <input aria-label="Display label"
@@ -294,7 +296,8 @@ export default function PicklistsPage() {
                 className="w-32 sm:w-40 px-2 py-1 rounded font-mono text-xs bg-muted/30 focus:outline-none focus:ring-1 focus:ring-violet-500"
               />
               <button onClick={() => removeEntry(activeCat, idx)}
-                className="p-1 rounded text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
+                aria-label="Remove entry"
+                className="min-h-11 min-w-11 flex items-center justify-center rounded text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors"
                 title="Remove">
                 <X className="w-3.5 h-3.5" />
               </button>
