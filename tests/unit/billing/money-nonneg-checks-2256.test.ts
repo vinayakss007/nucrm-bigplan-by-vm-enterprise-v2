@@ -25,6 +25,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NextRequest } from 'next/server';
 
+/** The canonical envelope nests the message; older handlers still answer a string. */
+const errorText = (body: { error?: unknown }): string =>
+  typeof body.error === 'string' ? body.error : String((body.error as { message?: unknown } | undefined)?.message ?? '');
+
+
 const { state, db, mockRequireAuth, mockRequirePerm, mockLogAudit, mockRecalc } =
   vi.hoisted(() => {
     const state = {
@@ -134,7 +139,7 @@ describe('PUT /api/tenant/invoices/[id] — negative money rejected (#2256)', ()
   it('rejects subtotal: -99999.99 with 400 and writes nothing', async () => {
     const res = await put('invoices', 'inv-1', { subtotal: '-99999.99' });
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('non-negative');
+    expect(errorText(await res.json())).toContain('non-negative');
     expect(state.dbUpdateCalls).toBe(0);
     expect(state.txUpdateCalls).toBe(0);
   });
@@ -143,7 +148,7 @@ describe('PUT /api/tenant/invoices/[id] — negative money rejected (#2256)', ()
     for (const field of ['taxRate', 'discountValue', 'taxAmount', 'discountAmount', 'totalAmount'] as const) {
       const res = await put('invoices', 'inv-1', { [field]: -5 });
       expect(res.status, field).toBe(400);
-      expect((await res.json()).error).toContain('non-negative');
+      expect(errorText(await res.json())).toContain('non-negative');
     }
     expect(state.dbUpdateCalls).toBe(0);
   });
@@ -151,7 +156,7 @@ describe('PUT /api/tenant/invoices/[id] — negative money rejected (#2256)', ()
   it('rejects taxRate above 100 (mirrors chk_invoices_tax_rate_max100) with 400', async () => {
     const res = await put('invoices', 'inv-1', { taxRate: 150 });
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('at most 100');
+    expect(errorText(await res.json())).toContain('at most 100');
   });
 
   it('still accepts a legitimate non-negative subtotal update', async () => {
@@ -168,7 +173,7 @@ describe('PUT /api/tenant/quotes/[id] — negative money rejected (#2256)', () =
     for (const field of ['subtotal', 'tax', 'discount', 'totalAmount'] as const) {
       const res = await put('quotes', 'q-1', { [field]: -1000 });
       expect(res.status, field).toBe(400);
-      expect((await res.json()).error).toContain('non-negative');
+      expect(errorText(await res.json())).toContain('non-negative');
     }
     expect(state.dbUpdateCalls).toBe(0);
   });
@@ -185,7 +190,7 @@ describe('PUT /api/tenant/orders/[id] — negative money rejected (#2256)', () =
     for (const field of ['subtotal', 'totalAmount', 'discount'] as const) {
       const res = await put('orders', 'o-1', { [field]: -250 });
       expect(res.status, field).toBe(400);
-      expect((await res.json()).error).toContain('non-negative');
+      expect(errorText(await res.json())).toContain('non-negative');
     }
   });
 });
@@ -194,7 +199,7 @@ describe('PUT /api/tenant/contracts/[id] — negative value rejected (#2256)', (
   it('rejects totalValue: -10 with 400', async () => {
     const res = await put('contracts', 'c-1', { totalValue: '-10' });
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('non-negative');
+    expect(errorText(await res.json())).toContain('non-negative');
     expect(state.dbUpdateCalls).toBe(0);
   });
 });
