@@ -32,6 +32,7 @@ import { allowedFromStatus } from '@/lib/state/transitions';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { setIncludeDeleted } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -417,7 +418,7 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     });
     // A row the policy did not admit is a 404, not a 200 that claims a delete.
     if (deleted.length === 0) {
-      return NextResponse.json({ error: 'Ticket not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Ticket not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: { id, deleted: true } });

@@ -109,6 +109,6 @@ describe('DELETE /api/tenant/tickets/[id]', () => {
     const res = await call();
 
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: 'Ticket not found' });
+    expect(await res.json()).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: 'Ticket not found' } });
   });
 });
