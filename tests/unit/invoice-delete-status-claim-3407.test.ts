@@ -60,6 +60,8 @@ const db: Record<string, unknown> = {
     return builder;
   },
   update: makeUpdateNode,
+  // The DELETE now runs its tombstone write inside a transaction.
+  transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
 };
 
 vi.mock('@/drizzle/db', () => ({ db }));

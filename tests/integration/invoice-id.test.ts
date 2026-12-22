@@ -43,6 +43,13 @@ vi.mock('@/drizzle/db', () => ({
         }),
       }),
     }),
+    // The DELETE runs its tombstone write inside a transaction.
+    transaction: (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({
+        update: () => ({
+          set: () => ({ where: () => ({ returning: () => _updateResult }) }),
+        }),
+      }),
   },
 }));
 

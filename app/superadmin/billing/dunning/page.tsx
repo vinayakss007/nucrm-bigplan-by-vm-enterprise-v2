@@ -179,7 +179,7 @@ export default function DunningDashboard() {
                 : 'bg-muted hover:bg-muted/80 text-foreground'
             )}
           >
-            {f.charAt(0).toUpperCase() + f.slice(1)}
+            {f === 'succeeded' ? 'Completed' : f.charAt(0).toUpperCase() + f.slice(1)}
           </button>
         ))}
       </div>
@@ -260,7 +260,7 @@ export default function DunningDashboard() {
                       }
                     </td>
                     <td className="p-4 text-right">
-                      {attempt.status === 'pending' && attempt.tenant?.id === myTenantId && (
+                      {attempt.status === 'pending' && (!myTenantId || attempt.tenant?.id === myTenantId) && (
                         <button
                           onClick={() => handleRetry(attempt.subscriptionId)}
                           disabled={retrying === attempt.subscriptionId}

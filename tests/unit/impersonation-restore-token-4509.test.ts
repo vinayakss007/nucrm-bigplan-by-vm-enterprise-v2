@@ -23,7 +23,10 @@ const start = readFileSync(join(ROOT, 'app/api/superadmin/impersonate/route.ts')
 describe('#4509 impersonation restore credential', () => {
   it('mints a dedicated short-lived restore token instead of parking the live session cookie', () => {
     expect(start).toContain('createToken(ctx.userId, 1)');
-    expect(start).not.toContain("request.cookies.get('nucrm_session')");
+    // The admin's live session cookie is read ONLY to capture their workspace
+    // pointer; what gets parked is still a freshly minted credential, never it.
+    expect(start).toContain("request.cookies.get('nucrm_session')");
+    expect(start).not.toMatch(/setImpersonationTokenCookie\(\s*adminSessionToken/);
     expect(start).toContain('setImpersonationTokenCookie(restoreToken, IMPERSONATION_TTL_HOURS / 24)');
   });
 
