@@ -14,6 +14,7 @@ import { BUILTIN_MODULES, ModuleRegistry } from '@/lib/modules/registry';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withTenantContext, type RlsTransaction } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 type InstalledModule = {
   moduleId: string;
@@ -27,7 +28,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
     const { id: tenantId } = await params;
 
     // Get tenant's installed modules.
@@ -94,7 +95,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
     const { id: tenantId } = await params;
 
     const body = await readJsonBody(request);
@@ -113,7 +114,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
     // Super admin can force-install ANY module — bypass plan gates
     if (v.action === 'install') {
       const manifest = ModuleRegistry.get(v.module_id);
-      if (!manifest) return NextResponse.json({ error: 'Module not found' }, { status: 404 });
+      if (!manifest) return NextResponse.json(apiFail('NOT_FOUND', 'Module not found'), { status: 404 });
       const touched = await asTenant(async (tx) => {
         await tx.insert(modules).values({
           id: manifest.id,
@@ -146,7 +147,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
         return rows.length;
       });
       if (!touched) {
-        return NextResponse.json({ error: `Module ${v.module_id} could not be installed for this tenant.` }, { status: 409 });
+        return NextResponse.json(apiFail('CONFLICT', `Module ${v.module_id} could not be installed for this tenant.`), { status: 409 });
       }
       await logSuperAdminAction({
         adminId: ctx.userId,
@@ -165,7 +166,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
         .where(and(eq(tenantModules.tenantId, tenantId), eq(tenantModules.moduleId, v.module_id)))
         .returning({ moduleId: tenantModules.moduleId }));
       if (!updated.length) {
-        return NextResponse.json({ error: `Module ${v.module_id} is not installed for this tenant.` }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', `Module ${v.module_id} is not installed for this tenant.`), { status: 404 });
       }
       await logSuperAdminAction({
         adminId: ctx.userId,
@@ -184,7 +185,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
         .where(and(eq(tenantModules.tenantId, tenantId), eq(tenantModules.moduleId, v.module_id)))
         .returning({ moduleId: tenantModules.moduleId }));
       if (!updated.length) {
-        return NextResponse.json({ error: `Module ${v.module_id} is not installed for this tenant.` }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', `Module ${v.module_id} is not installed for this tenant.`), { status: 404 });
       }
       await logSuperAdminAction({
         adminId: ctx.userId,
@@ -198,19 +199,19 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
     }
 
     if (v.action === 'update_features') {
-      if (!v.features) return NextResponse.json({ error: 'features array required' }, { status: 400 });
+      if (!v.features) return NextResponse.json(apiFail('BAD_REQUEST', 'features array required'), { status: 400 });
       // Validate features are valid for the module
       const manifest = ModuleRegistry.get(v.module_id);
-      if (!manifest) return NextResponse.json({ error: 'Module not found' }, { status: 404 });
+      if (!manifest) return NextResponse.json(apiFail('NOT_FOUND', 'Module not found'), { status: 404 });
       const validFeatures = new Set(manifest.features ?? []);
       const invalid = v.features.filter(f => !validFeatures.has(f));
-      if (invalid.length) return NextResponse.json({ error: `Invalid features: ${invalid.join(', ')}` }, { status: 400 });
+      if (invalid.length) return NextResponse.json(apiFail('BAD_REQUEST', `Invalid features: ${invalid.join(', ')}`), { status: 400 });
       const updated = await asTenant<{ moduleId: string }[]>(tx => tx.update(tenantModules)
         .set({ enabledFeatures: v.features, updatedAt: new Date() })
         .where(and(eq(tenantModules.tenantId, tenantId), eq(tenantModules.moduleId, v.module_id)))
         .returning({ moduleId: tenantModules.moduleId }));
       if (!updated.length) {
-        return NextResponse.json({ error: `Module ${v.module_id} is not installed for this tenant.` }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', `Module ${v.module_id} is not installed for this tenant.`), { status: 404 });
       }
       await logSuperAdminAction({
         adminId: ctx.userId,
@@ -223,7 +224,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
       return NextResponse.json({ success: true });
     }
 
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid action'), { status: 400 });
  
  
   } catch (err) {

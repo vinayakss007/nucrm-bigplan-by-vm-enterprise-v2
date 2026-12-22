@@ -52,6 +52,13 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import * as schema from '@/drizzle/schema';
 
+/** The canonical envelope nests the message; older handlers still answer a string. */
+const errorOf = (body: { error?: unknown }): unknown =>
+  typeof body.error === 'object' && body.error !== null
+    ? (body.error as { message?: unknown }).message
+    : body.error;
+
+
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
 const GOOD = '33333333-3333-4333-8333-333333333333';
@@ -321,7 +328,7 @@ describe('#2781 — a path segment that cannot name a row is answered by the han
     it('404s "' + BAD + '" with the row-missing body, without touching the database', async () => {
       const res = await call(subject, BAD);
       expect(res.status).toBe(404);
-      expect(await res.json()).toEqual({ error: subject.notFound });
+      expect(errorOf(await res.json())).toBe(subject.notFound);
       expect(h.calls).toBe(0);
       // A refusal on URL shape is not a server fault: no Sentry page, no error log.
       expect(h.logged).toBe(0);
@@ -333,7 +340,7 @@ describe('#2781 — a path segment that cannot name a row is answered by the han
       // Nothing exists in the mock, so the handler answers its own not-found —
       // the guard must not be what produces this 404.
       expect(res.status).toBe(404);
-      expect(await res.json()).toEqual({ error: subject.notFound });
+      expect(errorOf(await res.json())).toBe(subject.notFound);
       expect(h.logged).toBe(0);
     });
 
