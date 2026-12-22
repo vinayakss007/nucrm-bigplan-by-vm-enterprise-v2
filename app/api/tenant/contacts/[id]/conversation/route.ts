@@ -36,6 +36,7 @@ import {
   normalizeConversationDirection,
   type ConversationEntry,
 } from '@/lib/conversations/merge';
+import { readWhatsAppReplyInsight } from '@/lib/whatsapp/reply-metadata';
 
 /**
  * Cap on the rows read from each source. A conversation page is offset+limit
@@ -117,6 +118,7 @@ export const GET = withApiRoute(async (request: NextRequest,
         content: whatsappMessages.content,
         status: whatsappMessages.status,
         createdAt: whatsappMessages.createdAt,
+        metadata: whatsappMessages.metadata,
       })
         .from(whatsappMessages)
         .innerJoin(whatsappConversations, eq(whatsappConversations.id, whatsappMessages.conversationId))
@@ -264,16 +266,25 @@ export const GET = withApiRoute(async (request: NextRequest,
         status: row.status,
         occurredAt: iso(row.sentAt) ?? iso(row.createdAt) ?? '',
       })),
-      ...whatsappRows.map((row): ConversationEntry => ({
-        id: row.id,
-        source: 'whatsapp',
-        channel: 'whatsapp',
-        direction: normalizeConversationDirection(row.direction),
-        subject: null,
-        body: row.content,
-        status: row.status,
-        occurredAt: iso(row.createdAt) ?? '',
-      })),
+      ...whatsappRows.map((row): ConversationEntry => {
+        // #4691: the inbound reply's intent analysis rides on the message
+        // metadata (written by the WhatsApp webhook processor).
+        const insight = readWhatsAppReplyInsight(row.metadata);
+        return {
+          id: row.id,
+          source: 'whatsapp',
+          channel: 'whatsapp',
+          direction: normalizeConversationDirection(row.direction),
+          subject: null,
+          body: row.content,
+          status: row.status,
+          occurredAt: iso(row.createdAt) ?? '',
+          intent: insight.intent,
+          sentiment: insight.sentiment,
+          aiSummary: insight.aiSummary,
+          suggestedAction: insight.suggestedAction,
+        };
+      }),
       ...warmingRows.map((row): ConversationEntry => ({
         id: row.id,
         source: 'lead_warming',

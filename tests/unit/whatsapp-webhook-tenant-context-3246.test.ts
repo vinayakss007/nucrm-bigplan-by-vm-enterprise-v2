@@ -412,6 +412,8 @@ describe('the guard knows the helper and counts the file', async () => {
     const tables = await guard.loadTenantTables(ROOT);
     const res = guard.analyzeSource(PROC, read(PROC), tables, guard.loadBaseline(), ROOT);
     expect(res.violations).toEqual([]);
-    expect(res.reads, 'the file the walk used to miss').toBe(9);
+    // 10 once #4691 added the post-commit intent write (a tenant-scoped
+    // metadata update on whatsapp_messages).
+    expect(res.reads, 'the file the walk used to miss').toBe(10);
   });
 });

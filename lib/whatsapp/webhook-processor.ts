@@ -30,6 +30,9 @@ import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { withWhatsAppIntegrationLookupContext } from '@/lib/db/whatsapp-integration-context';
 import { pauseSequencesForReply } from '@/lib/replies/stop-on-reply';
 import { recordWarmingReplyFromInbound } from '@/lib/replies/record-warming-reply';
+import { analyzeReply } from '@/lib/lead-warming/reply-analyzer';
+import { whatsappReplyMetadataPatch } from '@/lib/whatsapp/reply-metadata';
+import { logError } from '@/lib/errors-server';
 
 interface WhatsAppInboundMessage {
   id: string;
@@ -100,7 +103,11 @@ export async function processWhatsAppPayload(body: WhatsAppWebhookBody) {
     const msgType = msg.type;
     const text = msg.text?.body || '';
 
-    await withTenantContext(tenantId, NO_USER_SENTINEL, async (tx) => {
+    // What still needs reply analysis once this transaction commits. The AI
+    // call must not run inside it (it would hold the connection across a
+    // network round trip), and a warming reply is already queued for the
+    // lead-warming cron, so it is not analyzed twice.
+    const pendingAnalysis = await withTenantContext(tenantId, NO_USER_SENTINEL, async (tx) => {
       const [contactRow] = await tx
         .select({ id: contacts.id })
         .from(contacts)
@@ -132,7 +139,7 @@ export async function processWhatsAppPayload(body: WhatsAppWebhookBody) {
             )
           )
           .limit(1);
-        if (existing) return; // already processed this inbound message
+        if (existing) return null; // already processed this inbound message
       }
 
       // Find or create conversation
@@ -178,7 +185,7 @@ export async function processWhatsAppPayload(body: WhatsAppWebhookBody) {
       }
 
       // Store message
-      await tx.insert(whatsappMessages).values({
+      const [stored] = await tx.insert(whatsappMessages).values({
         conversationId: conversation.id,
         tenantId,
         direction: 'inbound',
@@ -187,16 +194,17 @@ export async function processWhatsAppPayload(body: WhatsAppWebhookBody) {
         externalId: msg.id,
         status: 'received',
         metadata: msg
-      });
+      }).returning({ id: whatsappMessages.id });
 
       // Activity log
+      let warmingReplyId: string | null = null;
       if (contactRow) {
         // The client answered: pause the remaining automated steps before
         // recording the reply, so a drip cannot send over a human conversation.
         const pausedSequences = await pauseSequencesForReply(tx, tenantId, contactRow.id);
         // If this answers a warming touch, file the raw reply; the existing
         // lead-warming cron runs the AI analysis outside this transaction.
-        const warmingReplyId = await recordWarmingReplyFromInbound(tx, {
+        warmingReplyId = await recordWarmingReplyFromInbound(tx, {
           tenantId,
           contactId: contactRow.id,
           channel: 'whatsapp',
@@ -214,7 +222,38 @@ export async function processWhatsAppPayload(body: WhatsAppWebhookBody) {
           action: 'whatsapp_message'
         });
       }
+
+      return stored && !warmingReplyId && text
+        ? { messageId: stored.id, content: text }
+        : null;
     });
+
+    if (pendingAnalysis) {
+      // #4691: classify the reply (AI with the deterministic keyword fallback)
+      // and keep it on the message. No original outbound body is loaded here:
+      // the reply alone is what the classifier needs, and a failure must never
+      // fail the webhook (Meta would redeliver it).
+      try {
+        const analysis = await analyzeReply({
+          tenantId,
+          replyContent: pendingAnalysis.content,
+          originalMessageBody: '',
+          channel: 'whatsapp',
+        });
+        await withTenantContext(tenantId, NO_USER_SENTINEL, async (tx) => {
+          await tx.update(whatsappMessages)
+            .set({
+              metadata: sql`${whatsappMessages.metadata} || ${JSON.stringify(whatsappReplyMetadataPatch(analysis))}::jsonb`,
+            })
+            .where(and(
+              eq(whatsappMessages.id, pendingAnalysis.messageId),
+              eq(whatsappMessages.tenantId, tenantId),
+            ));
+        });
+      } catch (err) {
+        void logError({ error: err, context: 'whatsapp inbound intent analysis', level: 'warning' });
+      }
+    }
   }
 
   // ── Status Update ────────────────────────────────────────────────────────
