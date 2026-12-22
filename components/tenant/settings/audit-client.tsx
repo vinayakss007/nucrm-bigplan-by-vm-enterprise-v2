@@ -249,7 +249,9 @@ export default function AuditLogClient() {
               const isOpen = expanded === log.id;
               return (
                   <div key={log.id} className={cn('hover:bg-accent/20 transition-colors', hasDetail ? 'cursor-pointer' : undefined)}
-                  onClick={() => hasDetail && setExpanded(isOpen ? null : log.id)}>
+                  role={hasDetail ? 'button' : undefined} tabIndex={hasDetail ? 0 : undefined} aria-expanded={hasDetail ? isOpen : undefined}
+                  onClick={() => hasDetail && setExpanded(isOpen ? null : log.id)}
+                  onKeyDown={(ev) => { if (hasDetail && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); setExpanded(isOpen ? null : log.id); } }}>
                   <div className="flex items-start gap-3 px-5 py-3">
                     <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide shrink-0 mt-0.5 whitespace-nowrap', cfg.bg, cfg.color)}>
                       {log.action?.replace(/_/g,' ')}

@@ -483,7 +483,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                   <tr key={c['id']} className={cn(
                     "border-b border-border last:border-0 hover:bg-accent/30 transition-colors cursor-pointer group",
                     selectedIds.has(c['id']) && "bg-violet-50/50 dark:bg-violet-900/10"
-                  )} onClick={()=>router.push(`/tenant/contacts/${c['id']}`)}>
+                  )} tabIndex={0} onClick={()=>router.push(`/tenant/contacts/${c['id']}`)} onKeyDown={(e)=>{if(e.target!==e.currentTarget)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();router.push(`/tenant/contacts/${c['id']}`);}}}>
                     {/* Selection */}
                     <td className="w-10 px-4 py-3" onClick={e=>e.stopPropagation()}>
                       <Checkbox

@@ -37,6 +37,13 @@ export default function BlockRenderer({ block, isSelected, onSelect, onDelete, o
         isDragging && 'opacity-50 z-50'
       )}
       onClick={(e) => { e.stopPropagation(); onSelect(block.id); }}
+      tabIndex={0}
+      aria-label={`Select ${block.type} block`}
+      onKeyDown={(e) => {
+        // The toolbar and drag handle inside are real buttons; their keys are theirs.
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(block.id); }
+      }}
     >
       {/* Drag handle + actions */}
       <div className={cn(
