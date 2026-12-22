@@ -19,7 +19,10 @@
  * This means ANY service with a REST API can be used.
  */
 
+import { z } from 'zod';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
+import { chat } from '@/lib/ai/gateway';
+import { logger } from '@/lib/logger';
 import type { IntegrationInstance, ActionResult } from './types';
 
 interface ApiPattern {
@@ -35,84 +38,95 @@ export async function aiConnector(
   action: string,
   params: Record<string, unknown>
 ): Promise<ActionResult> {
-  const _baseUrl = instance.config['base_url'] || instance.config['baseUrl'] || guessBaseUrl(instance.providerId);
+  const baseUrl = instance.config['base_url'] || instance.config['baseUrl'] || guessBaseUrl(instance.providerId);
   const apiKey = instance.config['api_key'] || instance.config['token'] || instance.config['apiKey'] || '';
   const providerName = instance.providerId;
-
-  // Try common API patterns
-  const patterns = guessApiPatterns(providerName, action, params);
 
   // Remember the most-informative HTTP error observed while probing so we can
   // surface a real status/body instead of masking it as a generic "could not
   // connect" failure when no pattern succeeds.
-  let lastHttpError: { status: number; error: string } | null = null;
+  // A holder, not a `let`: the assignment happens inside `attempt`, and TS's
+  // narrowing does not track closure writes.
+  const probe: { httpError: { status: number; error: string } | null } = { httpError: null };
 
-  for (const pattern of patterns) {
-    try {
-      // pattern.url is derived from tenant-supplied config: guard against SSRF.
-      const res = await safeFetch(pattern.url, {
-        method: pattern.method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          ...pattern.headers,
-          ...(apiKey ? { 'Authorization': pattern.authType === 'bearer'
-            ? `Bearer ${apiKey}`
-            : pattern.authType === 'basic'
-            ? `Basic ${Buffer.from(`${apiKey}:`).toString('base64')}`
-            : pattern.authType === 'header'
-            ? apiKey
-            : `Bearer ${apiKey}` } : {}),
-        },
-        body: pattern.method !== 'GET' ? JSON.stringify(pattern.body) : undefined,
-      });
-
-      const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-
-      if (res.ok || res.status === 201) {
-        return { success: true, data, raw: { status: res.status, headers: Object.fromEntries(res.headers) } };
+  const attempt = async (patterns: ApiPattern[]): Promise<ActionResult | null> => {
+    for (const pattern of patterns) {
+      try {
+        // pattern.url is derived from tenant-supplied config: guard against SSRF.
+        const res = await safeFetch(pattern.url, {
+          method: pattern.method,
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            ...pattern.headers,
+            ...(apiKey ? { 'Authorization': pattern.authType === 'bearer'
+              ? `Bearer ${apiKey}`
+              : pattern.authType === 'basic'
+              ? `Basic ${Buffer.from(`${apiKey}:`).toString('base64')}`
+              : pattern.authType === 'header'
+              ? apiKey
+              : `Bearer ${apiKey}` } : {}),
+          },
+          body: pattern.method !== 'GET' ? JSON.stringify(pattern.body) : undefined,
+        });
+  
+        const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  
+        if (res.ok || res.status === 201) {
+          return { success: true, data, raw: { status: res.status, headers: Object.fromEntries(res.headers) } };
+        }
+  
+        // If we get auth error, stop trying patterns
+        if (res.status === 401 || res.status === 403) {
+          return { success: false, error: `Authentication failed: ${data.error?.message || data.message || JSON.stringify(data)}` };
+        }
+  
+        // Non-OK, non-auth HTTP response. Extract a human-readable message.
+        const httpMessage = data?.error?.message || data?.error || data?.message || JSON.stringify(data);
+  
+        // Clearly-terminal client errors are not fixed by trying another guessed
+        // endpoint against the same host, so short-circuit (mirrors 401/403).
+        if (res.status === 400 || res.status === 422 || res.status === 429) {
+          return { success: false, error: `${providerName} returned HTTP ${res.status}: ${httpMessage}`, raw: { status: res.status, headers: Object.fromEntries(res.headers) } };
+        }
+  
+        // Otherwise remember this HTTP error and keep probing. If nothing
+        // succeeds, we surface the most-informative status instead of masking it
+        // as a generic connection failure.
+        if (!probe.httpError || res.status >= 500) {
+          probe.httpError = { status: res.status, error: httpMessage };
+        }
+      } catch (err) {
+        // A blocked target is a hard failure — do not walk the remaining patterns
+        // against the same (internal) host, which would leak timing information.
+        if (err instanceof SsrfBlockedError) {
+          return {
+            success: false,
+            error: `Blocked request to ${providerName} by SSRF protection: ${err.reason}`,
+          };
+        }
+        continue; // Try next pattern
       }
-
-      // If we get auth error, stop trying patterns
-      if (res.status === 401 || res.status === 403) {
-        return { success: false, error: `Authentication failed: ${data.error?.message || data.message || JSON.stringify(data)}` };
-      }
-
-      // Non-OK, non-auth HTTP response. Extract a human-readable message.
-      const httpMessage = data?.error?.message || data?.error || data?.message || JSON.stringify(data);
-
-      // Clearly-terminal client errors are not fixed by trying another guessed
-      // endpoint against the same host, so short-circuit (mirrors 401/403).
-      if (res.status === 400 || res.status === 422 || res.status === 429) {
-        return { success: false, error: `${providerName} returned HTTP ${res.status}: ${httpMessage}`, raw: { status: res.status, headers: Object.fromEntries(res.headers) } };
-      }
-
-      // Otherwise remember this HTTP error and keep probing. If nothing
-      // succeeds, we surface the most-informative status instead of masking it
-      // as a generic connection failure.
-      if (!lastHttpError || res.status >= 500) {
-        lastHttpError = { status: res.status, error: httpMessage };
-      }
-    } catch (err) {
-      // A blocked target is a hard failure — do not walk the remaining patterns
-      // against the same (internal) host, which would leak timing information.
-      if (err instanceof SsrfBlockedError) {
-        return {
-          success: false,
-          error: `Blocked request to ${providerName} by SSRF protection: ${err.reason}`,
-        };
-      }
-      continue; // Try next pattern
     }
-  }
+    return null;
+  };
+
+  // Deterministic guesses first: free, and right for the common providers.
+  const guessed = await attempt(guessApiPatterns(providerName, action, params));
+  if (guessed) return guessed;
+
+  // They did not answer: ask the model for real endpoint shapes, validate them
+  // strictly, and probe those under the same SSRF guard.
+  const discovered = await attempt(await aiDiscoverApiPatterns(instance, action, params, baseUrl));
+  if (discovered) return discovered;
 
   // If any pattern produced a real HTTP-level error, surface it rather than
   // masking it as a generic connection/auto-discovery failure.
-  if (lastHttpError) {
+  if (probe.httpError) {
     return {
       success: false,
-      error: `${providerName} returned HTTP ${lastHttpError.status}: ${lastHttpError.error}`,
-      raw: { status: lastHttpError.status },
+      error: `${providerName} returned HTTP ${probe.httpError.status}: ${probe.httpError.error}`,
+      raw: { status: probe.httpError.status },
     };
   }
 
@@ -120,6 +134,95 @@ export async function aiConnector(
     success: false,
     error: `Could not connect to ${providerName}. No built-in handler available and AI auto-discovery failed. Try specifying the exact API endpoint in the provider config.`
   };
+}
+
+/** One endpoint the model may propose. Nothing else survives validation. */
+const AiEndpointSchema = z.object({
+  path: z.string().min(1).max(200).regex(/^\/[A-Za-z0-9\-._~/:@%+]*$/, 'path must be a relative URL path'),
+  method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+  query: z.record(z.string(), z.string()).optional(),
+  body: z.record(z.string(), z.unknown()).optional(),
+});
+const AiDiscoverySchema = z.object({ endpoints: z.array(AiEndpointSchema).max(3) });
+
+/**
+ * Turn the model's answer into request patterns (#4691).
+ *
+ * Pure and exported so the validation is pinned: only a relative path, a known
+ * method and string query values survive. Headers and the auth scheme are NOT
+ * taken from the model — the connector sets them, so a prompt injection cannot
+ * point the stored API key at another host.
+ */
+export function aiPatternsFromAnswer(raw: string, baseUrl: string): ApiPattern[] {
+  const match = raw.match(/\{[\s\S]*\}/);
+  if (!match) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(match[0]);
+  } catch {
+    return [];
+  }
+  const answer = AiDiscoverySchema.safeParse(parsed);
+  if (!answer.success) return [];
+  const root = baseUrl.replace(/\/+$/, '');
+  return answer.data.endpoints.map((endpoint) => {
+    const query = endpoint.query ? new URLSearchParams(endpoint.query).toString() : '';
+    return {
+      url: `${root}${endpoint.path}${query ? `?${query}` : ''}`,
+      method: endpoint.method,
+      headers: {},
+      body: endpoint.body ?? {},
+      authType: 'bearer',
+    };
+  });
+}
+
+/**
+ * The AI half of the discovery (#4691). It runs only after every deterministic
+ * pattern failed, and every failure here is silent: AI is not load-bearing and
+ * the caller keeps its existing error message.
+ */
+async function aiDiscoverApiPatterns(
+  instance: IntegrationInstance,
+  action: string,
+  params: Record<string, unknown>,
+  baseUrl: string,
+): Promise<ApiPattern[]> {
+  try {
+    const response = await chat({
+      tenantId: instance.tenantId,
+      userId: null,
+      // The closest action in the allowed ai_activity vocabulary (0102).
+      action: 'insights',
+      system: 'You map an integration action onto concrete REST endpoints. Answer ONLY with the requested JSON.',
+      messages: [{
+        role: 'user',
+        content: [
+          `PROVIDER: ${instance.providerId}`,
+          `BASE URL: ${baseUrl}`,
+          `ACTION: ${action}`,
+          `PARAMETERS: ${JSON.stringify(params).slice(0, 1500)}`,
+          '',
+          'Return at most 3 candidate endpoints, most likely first:',
+          '{"endpoints":[{"path":"/relative/path","method":"GET","query":{"k":"v"},"body":{"k":"v"}}]}',
+          'Rules: path starts with / and carries no query or fragment; use only the parameters above;',
+          'never include headers, authorization or a host; no explanation.',
+        ].join('\n'),
+      }],
+      max_tokens: 500,
+      temperature: 0,
+      entityType: 'integration',
+      entityId: instance.id,
+      metadata: { discovery: true },
+    });
+    return aiPatternsFromAnswer(response.text, baseUrl);
+  } catch (err) {
+    logger.warn('[integrations] AI API discovery failed', {
+      provider: instance.providerId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return [];
+  }
 }
 
 function guessBaseUrl(providerId: string): string {
