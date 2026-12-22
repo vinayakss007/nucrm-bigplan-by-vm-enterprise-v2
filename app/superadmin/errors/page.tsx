@@ -73,14 +73,19 @@ export default function ErrorsPage() {
   const [resolved, setResolved] = useState('false');
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string|null>(null);
+  // The API caps a page at 200 rows; the list used to stay at its default 50
+  // with no hint that anything was cut off.
+  const [limit, setLimit] = useState(50);
 
   // #1328: TanStack Query replaces fetch + useEffect + useState.
   const buildUrl = () => {
     const q = new URLSearchParams({ resolved });
     if (level) q.set('level', level);
+    // Keep the default URL byte-identical for the first page.
+    if (limit > 50) q.set('limit', String(limit));
     return '/api/superadmin/errors?' + q;
   };
-  const queryKey = ['superadmin', 'errors', resolved, level] as const;
+  const queryKey = ['superadmin', 'errors', resolved, level, limit] as const;
   const { data, isLoading, error, refetch } = useApiQuery<ErrorsApiData>(queryKey, buildUrl(), { retry: false });
   const loading = isLoading;
   const fetchError = error
@@ -331,6 +336,17 @@ export default function ErrorsPage() {
                 </div>
               );
             })}
+          </div>
+        )}
+        {!loading && !failed && !search && errors.length >= limit && (
+          <div className="px-5 py-3 border-t border-border/50 text-center">
+            {limit < 200 ? (
+              <button onClick={()=>setLimit(l=>Math.min(l+50,200))} className="text-xs text-primary hover:underline">
+                Load 50 more (showing the newest {limit})
+              </button>
+            ) : (
+              <p className="text-[10px] text-muted-foreground/60">Showing the newest 200 entries (the API maximum). Older entries remain in the database.</p>
+            )}
           </div>
         )}
       </div>
