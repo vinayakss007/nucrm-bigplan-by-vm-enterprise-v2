@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useRef, useId, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -29,10 +30,6 @@ const FIELDS: Record<string,{key:string;label:string;type?:string;placeholder?:s
   slack:  [{key:'webhook_url',label:'Slack Webhook URL',placeholder:'https://hooks.slack.com/services/T.../B.../...'},{key:'channel',label:'Channel (optional)',placeholder:'#general'}],
   zapier: [{key:'hook_url',label:'Zapier Webhook URL',placeholder:'https://hooks.zapier.com/hooks/catch/...'}],
   resend: [{key:'api_key',label:'Resend API Key',type:'password',placeholder:'re_...'},{key:'from_email',label:'From Email',placeholder:'noreply@yourcompany.com'}],
-  telegram: [
-    {key:'bot_token',label:'Bot Token',type:'password',placeholder:'123456789:ABCdefGHIjklMNOpqrsTUVwxyz'},
-    {key:'chat_id',label:'Chat ID',placeholder:'123456789'},
-  ],
   whatsapp: [
     {key:'phone_number_id',label:'Phone Number ID',placeholder:'Meta Cloud API Phone Number ID'},
     {key:'access_token',label:'Access Token',type:'password',placeholder:'EAA... (Meta access token)'},
@@ -55,7 +52,6 @@ const TEST_PAYLOADS: Record<string, Record<string, unknown>> = {
   webhook: { event:'contact.created', timestamp:new Date().toISOString(), data:{ id:'test-123', first_name:'Test', last_name:'Contact', email:'test@example.com' } },
   slack:   { text:'✅ NuCRM Slack integration test — this is working correctly!' },
   zapier:  { event:'test', contact:{ name:'Test Contact', email:'test@example.com' }, deal:{ title:'Test Deal', value:1000 } },
-  telegram: { text:'✅ NuCRM Telegram integration test — this is working correctly!' },
 };
 
 function IntegrationModal({ type, onSaved, onClose }: {
@@ -90,25 +86,6 @@ function IntegrationModal({ type, onSaved, onClose }: {
   };
 
   const testIntegration = async () => {
-    if (type.id === 'telegram') {
-      const botToken = config['bot_token'];
-      const chatId = config['chat_id'];
-      if (!botToken || !chatId) { toast.error('Enter Bot Token and Chat ID first'); return; }
-      setTesting(true);
-      try {
-        await fetchJsonOrThrow(`/api/tenant/integrations/telegram/test`, {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({ bot_token: botToken, chat_id: chatId }),
-        });
-        toast.success('Test message sent! Check Telegram');
-      } catch (err) {
-        toast.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-      }
-      setTesting(false);
-      return;
-    }
-
     const url = config['url'] || config['webhook_url'] || config['hook_url'];
     if (!url) { toast.error('Enter the URL first'); return; }
     setTesting(true);
@@ -150,13 +127,6 @@ function IntegrationModal({ type, onSaved, onClose }: {
               {testing?'Sending test...':'Send Test Payload'}
             </button>
           )}
-          {type.id==='telegram' && (
-            <button type="button" onClick={testIntegration} disabled={testing}
-              className="w-full py-2 rounded-xl border border-border hover:bg-accent text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 transition-colors">
-              {testing?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<Send className="w-3.5 h-3.5"/>}
-              {testing?'Sending test...':'Send Test Message'}
-            </button>
-          )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
             <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">
@@ -171,6 +141,7 @@ function IntegrationModal({ type, onSaved, onClose }: {
 
 export default function IntegrationsPage() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [addType, setAddType] = useState<IntegrationType | null>(null);
 
   // #1328: load connected integrations via TanStack Query (was raw fetch + useEffect).
@@ -226,7 +197,11 @@ export default function IntegrationsPage() {
       {/* Available connectors */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {INTEGRATION_TYPES.map(t=>(
-          <button key={t.id} onClick={()=>setAddType(t)}
+          // Telegram is a per-user channel: its bot token, chat id and enable
+          // flag live on users, which is what the sender and the bot webhook
+          // read. A tenant-level integration row here configured nothing, so
+          // this tile sends the operator to the one working home (#4707).
+          <button key={t.id} onClick={()=>t.id==='telegram' ? router.push('/tenant/settings/telegram') : setAddType(t)}
             className="flex items-start gap-3 p-4 rounded-xl border border-border hover:border-violet-400/40 hover:bg-accent/30 text-left transition-all group">
             <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center shrink-0 group-hover:bg-violet-50 dark:group-hover:bg-violet-950/30 transition-colors">
               <t.icon className="w-4 h-4 text-muted-foreground group-hover:text-violet-600"/>
