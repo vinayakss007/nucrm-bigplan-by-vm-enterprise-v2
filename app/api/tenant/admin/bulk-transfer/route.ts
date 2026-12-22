@@ -30,6 +30,7 @@ import { logAudit } from '@/lib/audit';
 import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const RESOURCES = ['leads', 'contacts', 'deals', 'tasks', 'tickets'] as const;
 type Resource = typeof RESOURCES[number];
@@ -37,7 +38,7 @@ type Resource = typeof RESOURCES[number];
 async function assertAdmin(req: NextRequest) {
   const ctx = await requireAuth(req);
   if (ctx instanceof NextResponse) return { error: ctx };
-  if (!ctx.isAdmin) return { error: NextResponse.json({ error: 'Admin required' }, { status: 403 }) };
+  if (!ctx.isAdmin) return { error: NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 }) };
   return { ctx };
 }
 
@@ -95,10 +96,10 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const { searchParams } = new URL(req.url);
     const fromUserId = searchParams.get('from_user_id');
     const onlyOpen = searchParams.get('only_open') === 'true';
-    if (!fromUserId) return NextResponse.json({ error: 'from_user_id required' }, { status: 400 });
+    if (!fromUserId) return NextResponse.json(apiFail('BAD_REQUEST', 'from_user_id required'), { status: 400 });
 
     if (!(await memberOfTenant(ctx!.tenantId, fromUserId)))
-      return NextResponse.json({ error: 'User is not a member of this workspace' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'User is not a member of this workspace'), { status: 404 });
 
     const counts = await countOwned(ctx!.tenantId, fromUserId, onlyOpen);
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
@@ -123,7 +124,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const authCtx = ctx;
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const fromUserId: string | undefined = body.from_user_id;
     const toUserId:   string | undefined = body.to_user_id;
     const toTeamId:   string | undefined = body.to_team_id || undefined;
@@ -131,20 +132,20 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const onlyOpen = body.only_open === true;
 
     if (!fromUserId || !toUserId)
-      return NextResponse.json({ error: 'from_user_id and to_user_id required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'from_user_id and to_user_id required'), { status: 400 });
     if (fromUserId === toUserId)
-      return NextResponse.json({ error: 'from and to must be different users' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'from and to must be different users'), { status: 400 });
     if (resources.length === 0)
-      return NextResponse.json({ error: 'pick at least one resource type' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'pick at least one resource type'), { status: 400 });
     for (const r of resources) {
       if (!RESOURCES.includes(r))
-        return NextResponse.json({ error: `unknown resource: ${r}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `unknown resource: ${r}`), { status: 400 });
     }
 
     if (!(await memberOfTenant(authCtx.tenantId, fromUserId)))
-      return NextResponse.json({ error: 'from_user is not a member of this workspace' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'from_user is not a member of this workspace'), { status: 404 });
     if (!(await memberOfTenant(authCtx.tenantId, toUserId)))
-      return NextResponse.json({ error: 'to_user is not a member of this workspace' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'to_user is not a member of this workspace'), { status: 404 });
 
     // Optionally also tag the moved leads/contacts with a team (WF-04/WF-07).
     if (toTeamId) {
@@ -153,7 +154,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         .from(teams)
         .where(and(eq(teams.id, toTeamId), eq(teams.tenantId, authCtx.tenantId), isNull(teams.deletedAt)))
         .limit(1);
-      if (!team) return NextResponse.json({ error: 'to_team is not a team in this workspace' }, { status: 404 });
+      if (!team) return NextResponse.json(apiFail('NOT_FOUND', 'to_team is not a team in this workspace'), { status: 404 });
     }
 
     const now = new Date();

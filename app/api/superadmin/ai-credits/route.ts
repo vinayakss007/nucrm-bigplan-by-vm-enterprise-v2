@@ -15,6 +15,7 @@ import { allocateCredits, getCreditBalance, getAggregatedUsage, getCreditHistory
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const allocateSchema = z.object({
   action: z.enum(['allocate', 'topup', 'suspend', 'reactivate', 'set_cap']),
@@ -33,7 +34,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { searchParams } = new URL(request.url);
     const tenantId = searchParams.get('tenantId');
@@ -66,7 +67,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const raw = await readJsonBody(request);
     const parsed = validateBody(allocateSchema, raw);
@@ -81,8 +82,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const cost_cents = d['cost_cents'] as number | undefined;
       const notes = d['notes'] as string | undefined;
 
-      if (!tenant_id) return NextResponse.json({ error: 'tenant_id is required' }, { status: 400 });
-      if (!tokens || tokens <= 0) return NextResponse.json({ error: 'tokens must be positive' }, { status: 400 });
+      if (!tenant_id) return NextResponse.json(apiFail('BAD_REQUEST', 'tenant_id is required'), { status: 400 });
+      if (!tokens || tokens <= 0) return NextResponse.json(apiFail('BAD_REQUEST', 'tokens must be positive'), { status: 400 });
 
       const balance = await allocateCredits({
         tenantId: tenant_id,
@@ -107,8 +108,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const cost_cents = d['cost_cents'] as number | undefined;
       const notes = d['notes'] as string | undefined;
 
-      if (!tenant_id) return NextResponse.json({ error: 'tenant_id is required' }, { status: 400 });
-      if (!tokens || tokens <= 0) return NextResponse.json({ error: 'tokens must be positive' }, { status: 400 });
+      if (!tenant_id) return NextResponse.json(apiFail('BAD_REQUEST', 'tenant_id is required'), { status: 400 });
+      if (!tokens || tokens <= 0) return NextResponse.json(apiFail('BAD_REQUEST', 'tokens must be positive'), { status: 400 });
 
       const balance = await allocateCredits({
         tenantId: tenant_id,
@@ -130,7 +131,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const d = data as Record<string, unknown>;
       const tenant_id = d['tenant_id'] as string;
 
-      if (!tenant_id) return NextResponse.json({ error: 'tenant_id is required' }, { status: 400 });
+      if (!tenant_id) return NextResponse.json(apiFail('BAD_REQUEST', 'tenant_id is required'), { status: 400 });
 
       // #3081: upsert, not a bare UPDATE — on a fresh billing period no row
       // existed yet, the update matched 0 rows, and the route lied that the
@@ -145,7 +146,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const d = data as Record<string, unknown>;
       const tenant_id = d['tenant_id'] as string;
 
-      if (!tenant_id) return NextResponse.json({ error: 'tenant_id is required' }, { status: 400 });
+      if (!tenant_id) return NextResponse.json(apiFail('BAD_REQUEST', 'tenant_id is required'), { status: 400 });
 
       await setCreditStatus(tenant_id, 'active');
 
@@ -159,7 +160,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const hard_cap = d['hard_cap_enabled'] as boolean | undefined;
       const soft_cap_pct = d['soft_cap_pct'] as number | undefined;
 
-      if (!tenant_id) return NextResponse.json({ error: 'tenant_id is required' }, { status: 400 });
+      if (!tenant_id) return NextResponse.json(apiFail('BAD_REQUEST', 'tenant_id is required'), { status: 400 });
 
       const period = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
       await db
@@ -177,7 +178,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ success: true, message: 'Updated credit caps' });
     }
 
-    return NextResponse.json({ error: `Invalid action: ${action}` }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', `Invalid action: ${action}`), { status: 400 });
   } catch (err: unknown) {
     await logError({ error: err, context: 'superadmin/ai-credits POST', requestMethod: 'POST' });
     return apiError(err);

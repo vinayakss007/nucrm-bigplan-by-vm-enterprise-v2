@@ -14,6 +14,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { isEntityId } from '@/lib/id';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const LIMIT_FIELDS = [
   'maxUsers', 'maxContacts', 'maxDeals', 'maxStorageBytes',
@@ -27,18 +28,18 @@ export const GET = withApiRoute(async (request: NextRequest,
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { id } = await params;
     // #2781 — the handler's own catch would turn this segment's uuid cast into a 500.
-    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     const tenant = await db.query.tenants.findFirst({
       where: eq(tenants.id, id),
       columns: { planId: true, settings: true },
     });
 
-    if (!tenant) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!tenant) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     const planRow = await db.query.planLimits.findFirst({
       where: eq(planLimits.planId, tenant.planId),
@@ -82,7 +83,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     return NextResponse.json({ data: limits, planId: tenant.planId });
   } catch (error) {
     await logError({ error, context: 'superadmin/tenants/[id]/limits GET', requestMethod: 'GET' });
-    return NextResponse.json({ error: 'Failed' }, { status: 500 });
+    return NextResponse.json(apiFail('INTERNAL_ERROR', 'Failed'), { status: 500 });
   }
 });
 
@@ -91,11 +92,11 @@ export const PATCH = withApiRoute(async (request: NextRequest,
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { id } = await params;
     // #2781 — the handler's own catch would turn this segment's uuid cast into a 500.
-    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     const body = await readJsonBody(request);
 
     const tenant = await db.query.tenants.findFirst({
@@ -103,7 +104,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       columns: { settings: true },
     });
 
-    if (!tenant) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!tenant) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // A typo'd field name used to be dropped on the floor while the route still
     // answered {ok:true}, so an admin could believe a limit was set when
@@ -135,7 +136,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
         } else {
           const num = Number(val);
           if (Number.isNaN(num) || num < 0) {
-            return NextResponse.json({ error: `${field} must be a non-negative number` }, { status: 400 });
+            return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be a non-negative number`), { status: 400 });
           }
           newOverrides[field] = num;
         }
@@ -150,7 +151,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       .where(eq(tenants.id, id))
       .returning();
 
-    if (!updated) return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    if (!updated) return NextResponse.json(apiFail('NOT_FOUND', 'Tenant not found'), { status: 404 });
 
     await logSuperAdminAction({
       adminId: ctx.userId,
@@ -164,6 +165,6 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     return NextResponse.json({ ok: true, limitOverrides: newOverrides });
   } catch (error) {
     await logError({ error, context: 'superadmin/tenants/[id]/limits PATCH', requestMethod: 'PATCH' });
-    return NextResponse.json({ error: 'Failed' }, { status: 500 });
+    return NextResponse.json(apiFail('INTERNAL_ERROR', 'Failed'), { status: 500 });
   }
 });
