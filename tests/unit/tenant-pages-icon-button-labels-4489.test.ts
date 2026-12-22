@@ -16,7 +16,6 @@ import { join } from 'node:path';
 
 const CASES: Array<{ file: string; labels: string[] }> = [
   { file: 'app/tenant/automation/sequences/page.tsx', labels: ['aria-label="Remove step"', 'aria-label={`Delete sequence ${seq.name}`}'] },
-  { file: 'app/tenant/docs/page.tsx', labels: ['aria-label={`Copy path ${route.path}`}'] },
   { file: 'app/tenant/forms/builder/page.tsx', labels: ['aria-label="Delete field"'] },
   { file: 'app/tenant/forms/page.tsx', labels: ['aria-label="Close new form"', 'aria-label="Remove field"', 'aria-label="Delete form"'] },
   { file: 'app/tenant/integrations/page.tsx', labels: ["aria-label={inst.enabled ? 'Disable integration' : 'Enable integration'}", 'aria-label="Remove integration"'] },

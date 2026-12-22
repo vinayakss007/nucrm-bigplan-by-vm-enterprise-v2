@@ -36,6 +36,11 @@ const TENANT_PAGES = pagePaths('app/tenant');
 const TENANT_URLS = new Set(TENANT_PAGES.map((p) => '/' + p.slice('app/'.length).replace(/\/page\.tsx$/, '')));
 const TOP_LEVEL = [...TENANT_URLS].filter((u) => u.split('/').length === 3);
 
+/** Registry destinations that are top-level routes, not tenant pages. */
+const REGISTRY_OUTSIDE_TENANT: Record<string, string> = {
+  '/docs': 'the public documentation viewer (app/docs), opened from the tenant sidebar (#4707)',
+};
+
 /** Top-level pages reachable from a header/state surface instead of the sidebar. */
 const REACHABLE_ELSEWHERE: Record<string, string> = {
   '/tenant/settings': 'settings rail root; SETTINGS_QUICK links into it',
@@ -45,6 +50,7 @@ const REACHABLE_ELSEWHERE: Record<string, string> = {
   '/tenant/trial-expired': 'state page when the trial ends',
   '/tenant/workflows': 'redirects to /tenant/automation',
   '/tenant/industries': 'redirects to /tenant/settings/industry-templates',
+  '/tenant/docs': 'redirects to the /docs viewer',
 };
 
 const REGISTRY_HREFS = [
@@ -55,6 +61,12 @@ const REGISTRY_HREFS = [
 describe('navigation registry reachability (#4618)', () => {
   it('every registry destination resolves to a page', () => {
     for (const href of REGISTRY_HREFS) {
+      if (href in REGISTRY_OUTSIDE_TENANT) {
+        // Still a real page, just outside app/tenant: assert it rather than
+        // blanket-exempting the href.
+        expect(statSync(join(ROOT, 'app', href.slice(1), 'page.tsx')).isFile()).toBe(true);
+        continue;
+      }
       expect(TENANT_URLS.has(href), `${href} is in the registry but has no page.tsx`).toBe(true);
     }
   });

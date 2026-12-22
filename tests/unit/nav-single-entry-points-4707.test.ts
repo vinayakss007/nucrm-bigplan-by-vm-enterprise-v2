@@ -64,3 +64,32 @@ describe('one meeting editor (#4707)', () => {
     }
   });
 });
+
+describe('one docs entry (#4707)', () => {
+  const docsHrefs = () => NAV_SECTIONS
+    .flatMap((section) => section.items)
+    .map((item) => item.href)
+    .filter((href) => href === '/docs' || href === '/tenant/docs' || href === '/api-docs' || href.startsWith('/docs/'));
+
+  it('the sidebar names exactly one documentation destination, the viewer', () => {
+    expect(docsHrefs()).toEqual(['/docs']);
+  });
+
+  it('/tenant/docs redirects to the viewer instead of keeping a second list', () => {
+    expect(read('app/tenant/docs/page.tsx')).toMatch(/redirect\(['"]\/docs['"]\)/);
+  });
+});
+
+describe('nav labels name one destination (#4707)', () => {
+  it('no label points at two different hrefs', () => {
+    const byLabel = new Map<string, Set<string>>();
+    for (const item of NAV_SECTIONS.flatMap((section) => section.items)) {
+      const hrefs = byLabel.get(item.label) ?? new Set<string>();
+      hrefs.add(item.href);
+      byLabel.set(item.label, hrefs);
+    }
+    for (const [label, hrefs] of byLabel) {
+      expect(hrefs.size, `${label} points at ${[...hrefs].join(', ')}`).toBe(1);
+    }
+  });
+});
