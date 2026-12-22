@@ -24,6 +24,7 @@ import { transitionStatusMany } from '@/lib/state/transition';
 import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { setIncludeDeleted } from '@/lib/db/rls';
 
 const MAX_BULK = 500;
 
@@ -184,6 +185,10 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       }
       case 'delete': {
         await db.transaction(async (tx) => {
+          // 0146 arms WITH CHECK with the tombstone predicate: this UPDATE
+          // creates one, so the transaction must opt in (SET LOCAL; dropped
+          // at COMMIT) or the policy refuses it with 42501.
+          await setIncludeDeleted(tx);
           // Re-assert the live tombstone in the WHERE so a ticket deleted in
           // the gap is not counted as freshly deleted by this operation.
           const rows = await tx.update(supportTickets)
