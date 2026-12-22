@@ -614,7 +614,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               {lead.company_website && (
                 <div>
                   <p className="text-xs text-muted-foreground">Website</p>
-                  <a href={lead.company_website} target="_blank" className="text-sm text-violet-600 hover:underline flex items-center gap-1">
+                  <a href={lead.company_website} target="_blank" rel="noopener noreferrer" className="text-sm text-violet-600 hover:underline flex items-center gap-1">
                     <Globe className="w-3.5 h-3.5" />
                     {lead.company_website}
                     <ExternalLink className="w-3 h-3" />
@@ -827,7 +827,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               {lead.linkedin_url && (
                 <div>
                   <p className="text-xs text-muted-foreground">LinkedIn</p>
-                  <a href={lead.linkedin_url} target="_blank" className="text-sm text-violet-600 hover:underline flex items-center gap-1">
+                  <a href={lead.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-sm text-violet-600 hover:underline flex items-center gap-1">
                     <Contact className="w-3.5 h-3.5" />
                     View Profile
                     <ExternalLink className="w-3 h-3" />
