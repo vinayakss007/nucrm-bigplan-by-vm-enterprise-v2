@@ -15,7 +15,6 @@ import { readJsonBody } from '@/lib/api/validate';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
-import { apiFail } from '@/lib/api/api-envelope';
 import { WORKFLOW_TRIGGER_TYPES, isWorkflowTriggerType } from '@/lib/automation/workflow-trigger';
 import { apiFail } from '@/lib/api/api-envelope';
 import {
