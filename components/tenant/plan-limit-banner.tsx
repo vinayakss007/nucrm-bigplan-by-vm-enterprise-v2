@@ -79,7 +79,7 @@ export default function PlanLimitBanner() {
           className="flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-400 hover:underline shrink-0">
           View Plans <ArrowUpRight className="w-3 h-3" />
         </Link>
-        <button onClick={() => setDismissed(true)} className="text-amber-500/50 hover:text-amber-600 shrink-0">
+        <button onClick={() => setDismissed(true)} aria-label="Dismiss trial notice" className="text-amber-500/50 hover:text-amber-600 shrink-0">
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -109,7 +109,7 @@ export default function PlanLimitBanner() {
           Upgrade <ArrowUpRight className="w-3 h-3" />
         </Link>
         {nearContactLimit && (
-          <button onClick={() => setDismissed(true)} className="text-amber-500/50 hover:text-amber-600 shrink-0">
+          <button onClick={() => setDismissed(true)} aria-label="Dismiss contact limit notice" className="text-amber-500/50 hover:text-amber-600 shrink-0">
             <X className="w-3.5 h-3.5" />
           </button>
         )}
