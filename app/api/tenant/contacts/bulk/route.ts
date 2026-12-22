@@ -28,7 +28,7 @@ import { cancelOpenEnrollments, firstStepDueAt } from '@/lib/cron/sequence-steps
 import { restoreBulkContacts } from '@/lib/contacts/bulk-restore';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
-
+import { apiFail } from '@/lib/api/api-envelope';
 const MAX_BULK = 500;
 
 export const POST = withApiRoute(async (req: NextRequest) => {
@@ -94,10 +94,10 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       contact_ids = matched.map(r => r.id);
 
       if (!contact_ids.length) {
-        return NextResponse.json({ error: 'No contacts match the provided filters' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'No contacts match the provided filters'), { status: 404 });
       }
       if (contact_ids.length > MAX_BULK) {
-        return NextResponse.json({ error: `Max ${MAX_BULK} contacts per bulk operation (matched ${contact_ids.length})` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} contacts per bulk operation (matched ${contact_ids.length})`), { status: 400 });
       }
     } else {
       // Legacy mode: require explicit IDs
@@ -107,9 +107,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       contact_ids = v.ids;
 
       if (!Array.isArray(contact_ids) || !contact_ids.length)
-        return NextResponse.json({ error: 'contact_ids array required' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'contact_ids array required'), { status: 400 });
       if (contact_ids.length > MAX_BULK)
-        return NextResponse.json({ error: `Max ${MAX_BULK} contacts per bulk operation` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} contacts per bulk operation`), { status: 400 });
     }
 
     // Validate all IDs belong to this tenant
@@ -133,7 +133,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // here and re-resolve their own set (`leads/bulk:70`, `deals/bulk:92`); without
     // the exemption a restore 404s before the switch ever runs.
     if (!validIds.length && action !== 'restore')
-      return NextResponse.json({ error: 'No valid contacts found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'No valid contacts found'), { status: 404 });
 
     // #3746: the schema and the client both use `updates`; `payload` was the
     // only key this handler read, so tag/assign/status always saw an empty bag.
@@ -171,7 +171,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'contacts.edit');
         if (deny) return deny;
         const tag = (payload['tag'] as string | undefined)?.trim();
-        if (!tag) return NextResponse.json({ error: 'tag required' }, { status: 400 });
+        if (!tag) return NextResponse.json(apiFail('BAD_REQUEST', 'tag required'), { status: 400 });
         
         const res = await db
           .update(contacts)
@@ -194,7 +194,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'contacts.edit');
         if (deny) return deny;
         const tag = (payload['tag'] as string | undefined)?.trim();
-        if (!tag) return NextResponse.json({ error: 'tag required' }, { status: 400 });
+        if (!tag) return NextResponse.json(apiFail('BAD_REQUEST', 'tag required'), { status: 400 });
         
         const res = await db
           .update(contacts)
@@ -216,7 +216,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'contacts.assign');
         if (deny) return deny;
         const assignTo = payload['assign_to'] as string | undefined;
-        if (!assignTo) return NextResponse.json({ error: 'assign_to required' }, { status: 400 });
+        if (!assignTo) return NextResponse.json(apiFail('BAD_REQUEST', 'assign_to required'), { status: 400 });
         
         // Verify assignee is a member
         const [member] = await db
@@ -231,7 +231,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           )
           .limit(1);
         
-        if (!member) return NextResponse.json({ error: 'Assignee not found' }, { status: 404 });
+        if (!member) return NextResponse.json(apiFail('NOT_FOUND', 'Assignee not found'), { status: 404 });
         
         const res = await db
           .update(contacts)
@@ -255,7 +255,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const leadStatus = payload['lead_status'] as string | undefined;
         const STATUSES = ['new','contacted','qualified','unqualified','converted','lost'];
         if (!leadStatus || !STATUSES.includes(leadStatus))
-          return NextResponse.json({ error: `lead_status must be one of: ${STATUSES.join(', ')}` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `lead_status must be one of: ${STATUSES.join(', ')}`), { status: 400 });
         
         const res = await db
           .update(contacts)
@@ -339,7 +339,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (deny) return deny;
         const fieldKey = payload['field_key'] as string | undefined;
         const fieldValue = payload['field_value'];
-        if (!fieldKey) return NextResponse.json({ error: 'field_key required' }, { status: 400 });
+        if (!fieldKey) return NextResponse.json(apiFail('BAD_REQUEST', 'field_key required'), { status: 400 });
         
         const res = await db
           .update(contacts)
@@ -394,7 +394,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
               { status: 403 },
             );
           }
-          return NextResponse.json({ error: 'No deleted or archived contacts found to restore' }, { status: 404 });
+          return NextResponse.json(apiFail('NOT_FOUND', 'No deleted or archived contacts found to restore'), { status: 404 });
         }
         affected = outcome.restored;
         auditIds = outcome.ids;
@@ -404,12 +404,12 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'automations.manage');
         if (deny) return deny;
         const sequenceId = payload['sequence_id'] as string | undefined;
-        if (!sequenceId) return NextResponse.json({ error: 'sequence_id required' }, { status: 400 });
+        if (!sequenceId) return NextResponse.json(apiFail('BAD_REQUEST', 'sequence_id required'), { status: 400 });
         
         const [seq] = await db.select({ id: sequences.id }).from(sequences)
           .where(and(eq(sequences.id, sequenceId), eq(sequences.tenantId, ctx.tenantId), isNull(sequences.deletedAt)))
           .limit(1);
-        if (!seq) return NextResponse.json({ error: 'Sequence not found' }, { status: 404 });
+        if (!seq) return NextResponse.json(apiFail('NOT_FOUND', 'Sequence not found'), { status: 404 });
 
         // #1120: never enroll contacts who have opted out. Resolve the eligible
         // subset (not unsubscribed, not do-not-contact, not deleted) before
@@ -461,11 +461,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'contacts.edit');
         if (deny) return deny;
         const segId = payload['segment_id'] as string | undefined;
-        if (!segId) return NextResponse.json({ error: 'segment_id required' }, { status: 400 });
+        if (!segId) return NextResponse.json(apiFail('BAD_REQUEST', 'segment_id required'), { status: 400 });
         const [seg] = await db.select({ id: segments.id }).from(segments)
           .where(and(eq(segments.id, segId), eq(segments.tenantId, ctx.tenantId), isNull(segments.deletedAt)))
           .limit(1);
-        if (!seg) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+        if (!seg) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
         const memberValues = validIds.map(entityId => ({ segmentId: segId, entityId, tenantId: ctx.tenantId }));
         const inserted = await db
           .insert(segmentMembers)
@@ -477,7 +477,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         break;
       }
       default:
-        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Unknown action: ${action}`), { status: 400 });
     }
 
     invalidateWidgetCache(ctx.tenantId, 'stats-contacts', 'contacts-recent', 'activity');

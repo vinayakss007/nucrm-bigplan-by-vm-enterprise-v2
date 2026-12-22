@@ -16,7 +16,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { parsePageLimit } from '@/lib/api/query-params';
 import { getOrSet } from '@/lib/cache';
-
+import { apiFail } from '@/lib/api/api-envelope';
 /**
  * Superadmin Cross-Tenant Data Search & Explorer
  * 
@@ -32,10 +32,10 @@ import { getOrSet } from '@/lib/cache';
 export const GET = withApiRoute(async (req: NextRequest) => {
   const ctx = await requireAuth(req);
   if (!ctx || ctx instanceof NextResponse) {
-    return ctx instanceof NextResponse ? ctx : NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return ctx instanceof NextResponse ? ctx : NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Super admin access required'), { status: 403 });
   }
 
   const { searchParams } = new URL(req.url);
@@ -80,7 +80,7 @@ async function handleSummary(searchParams: URLSearchParams) {
       `)).rows, 300);
 
       if (rows.length === 0) {
-        return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Tenant not found'), { status: 404 });
       }
 
       return NextResponse.json({ tenant: rows[0] });
@@ -454,10 +454,10 @@ const ALLOWED_COLUMNS: Record<string, string[]> = {
 export const PUT = withApiRoute(async (req: NextRequest) => {
   const ctx = await requireAuth(req);
   if (!ctx || ctx instanceof NextResponse) {
-    return ctx instanceof NextResponse ? ctx : NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return ctx instanceof NextResponse ? ctx : NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Super admin access required'), { status: 403 });
   }
 
   try {
@@ -473,7 +473,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       'pipelines', 'deal_stages', 'tags', 'modules',
     ];
     if (!allowedTables.includes(table)) {
-      return NextResponse.json({ error: `Table '${table}' is not allowed for editing` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Table '${table}' is not allowed for editing`), { status: 400 });
     }
 
     // Validate the ORIGINAL name against a per-table allowlist. Stripping
@@ -493,7 +493,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     `);
 
     if (result.rows.length === 0) {
-      return NextResponse.json({ error: 'Record not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Record not found'), { status: 404 });
     }
 
     await logSuperAdminAction({
@@ -521,10 +521,10 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
 export const DELETE = withApiRoute(async (req: NextRequest) => {
   const ctx = await requireAuth(req);
   if (!ctx || ctx instanceof NextResponse) {
-    return ctx instanceof NextResponse ? ctx : NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return ctx instanceof NextResponse ? ctx : NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
   if (!ctx.isSuperAdmin) {
-    return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Super admin access required'), { status: 403 });
   }
 
   try {
@@ -534,7 +534,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     const { table, id, softDelete } = validated.data;
 
     if (!table || !id) {
-      return NextResponse.json({ error: 'table and id are required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'table and id are required'), { status: 400 });
     }
 
     const allowedTables = [
@@ -544,11 +544,11 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       'tags', 'notes',
     ];
     if (!allowedTables.includes(table)) {
-      return NextResponse.json({ error: `Table '${table}' is not allowed for deletion` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Table '${table}' is not allowed for deletion`), { status: 400 });
     }
 
     if (!softDelete && !validated.data.confirm) {
-      return NextResponse.json({ error: 'Hard delete requires confirm: true in request body' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Hard delete requires confirm: true in request body'), { status: 400 });
     }
 
     if (softDelete) {
@@ -556,14 +556,14 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
         UPDATE ${sql.identifier(table)} SET deleted_at = NOW() WHERE id = ${id} RETURNING id
       `);
       if (result.rows.length === 0) {
-        return NextResponse.json({ error: 'Record not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Record not found'), { status: 404 });
       }
     } else {
       const result = await db.execute(sql`
         DELETE FROM ${sql.identifier(table)} WHERE id = ${id} RETURNING id
       `);
       if (result.rows.length === 0) {
-        return NextResponse.json({ error: 'Record not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Record not found'), { status: 404 });
       }
     }
 
