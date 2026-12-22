@@ -165,14 +165,14 @@ export default function IntegrationsPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1">
-                      <button onClick={() => toggleIntegration(inst)}
+                      <button onClick={() => toggleIntegration(inst)} aria-label={inst.enabled ? 'Disable integration' : 'Enable integration'}
                         className={cn('p-2 rounded-lg transition-colors',
                           inst.enabled
                             ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20'
                             : 'text-muted-foreground hover:bg-accent')}>
                         <Power className="w-4 h-4" />
                       </button>
-                      <button onClick={() => removeIntegration(inst.id)}
+                      <button onClick={() => removeIntegration(inst.id)} aria-label="Remove integration"
                         className="p-2 rounded-lg text-muted-foreground hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 transition-colors">
                         <Trash2 className="w-4 h-4" />
                       </button>

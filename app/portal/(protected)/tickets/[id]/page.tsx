@@ -181,7 +181,7 @@ export default function PortalTicketDetailPage() {
 
       {/* Header */}
       <div className="flex items-center gap-3">
-        <button onClick={() => router.push('/portal/tickets')} className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground">
+        <button onClick={() => router.push('/portal/tickets')} aria-label="Back to tickets" className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground">
           <ArrowLeft className="w-4 h-4" />
         </button>
         <div className="flex-1 min-w-0">

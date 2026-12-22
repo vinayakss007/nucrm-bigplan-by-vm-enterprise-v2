@@ -458,7 +458,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
                   <span className="text-sm font-medium">{action.name}</span>
                   <span className="text-xs text-muted-foreground">{action.path}</span>
                 </div>
-                <button type="button" onClick={() => removeAction(idx)} className="text-muted-foreground hover:text-red-500"><X className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => removeAction(idx)} aria-label="Remove action" className="text-muted-foreground hover:text-red-500"><X className="w-3.5 h-3.5" /></button>
               </div>
             ))}
           </div>
