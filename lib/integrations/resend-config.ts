@@ -9,11 +9,16 @@
  * `integrations.config` for `type = 'resend'` holds `api_key` / `from_email`,
  * but nothing read it: email went out only with the process-wide
  * `RESEND_API_KEY`, so a tenant that connected its own Resend account saw no
- * effect. This resolves the row under the request's tenant context; the
- * dynamic imports keep the pool and the schema graph off the hot path of every
- * email that does have an env key.
+ * effect.
+ *
+ * The read goes through `withTenantDb`, the tenant-bound choke point (#3405):
+ * the GUCs are set with `SET LOCAL` on the transaction that runs the query, so
+ * the lookup cannot answer zero rows from an unbound pooled connection. No
+ * tenant carrier (a background send with no request pin) means no lookup, and
+ * the caller falls back to the process env.
  */
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
+import { withTenantDb } from '@/lib/db';
 
 export interface TenantResendConfig {
   apiKey: string;
@@ -21,24 +26,25 @@ export interface TenantResendConfig {
 }
 
 export async function getTenantResendConfig(): Promise<TenantResendConfig | null> {
-  const tenantId = getTenantCarrier()?.tenantId;
-  if (!tenantId) return null;
+  const carrier = getTenantCarrier();
+  if (!carrier?.tenantId || !carrier?.userId) return null;
 
-  const [{ db }, { integrations }, { and, eq, isNull }] = await Promise.all([
-    import('@/drizzle/db'),
+  const [{ integrations }, { and, eq, isNull }] = await Promise.all([
     import('@/drizzle/schema'),
     import('drizzle-orm'),
   ]);
 
-  const row = await db.query.integrations.findFirst({
-    where: and(
-      eq(integrations.tenantId, tenantId),
-      eq(integrations.type, 'resend'),
-      eq(integrations.isActive, true),
-      isNull(integrations.deletedAt),
-    ),
-    columns: { config: true },
-  });
+  const row = await withTenantDb(carrier.tenantId, carrier.userId, (tdb) =>
+    tdb.query.integrations.findFirst({
+      where: and(
+        eq(integrations.tenantId, carrier.tenantId),
+        eq(integrations.type, 'resend'),
+        eq(integrations.isActive, true),
+        isNull(integrations.deletedAt),
+      ),
+      columns: { config: true },
+    }),
+  );
 
   const config = row?.config as { api_key?: unknown; from_email?: unknown } | null;
   const apiKey = typeof config?.api_key === 'string' ? config.api_key.trim() : '';

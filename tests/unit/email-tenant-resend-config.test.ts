@@ -16,14 +16,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
+const USER = '22222222-2222-4222-8222-222222222222';
 
 const H = vi.hoisted(() => ({
   findFirst: vi.fn(),
   fetch: vi.fn(),
+  boundFor: vi.fn(),
 }));
 
-vi.mock('@/lib/db/tenant-carrier', () => ({ getTenantCarrier: () => ({ tenantId: TENANT }) }));
-vi.mock('@/drizzle/db', () => ({ db: { query: { integrations: { findFirst: H.findFirst } } } }));
+vi.mock('@/lib/db/tenant-carrier', () => ({ getTenantCarrier: () => ({ tenantId: TENANT, userId: USER }) }));
+// The real withTenantDb opens a transaction and sets the tenant GUCs; here the
+// callback just receives the mock client, and the binding arguments are recorded.
+vi.mock('@/lib/db', () => ({
+  withTenantDb: async (tenantId: string, userId: string, fn: (db: unknown) => unknown) => {
+    H.boundFor(tenantId, userId);
+    return fn({ query: { integrations: { findFirst: H.findFirst } } });
+  },
+}));
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }));
 
 const ENV_KEYS = ['RESEND_API_KEY', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'NODE_ENV'] as const;
@@ -57,6 +66,7 @@ describe('sendEmail with a tenant Resend integration', () => {
     const result = await sendEmail(payload);
 
     expect(result).toMatchObject({ success: true, provider: 'resend' });
+    expect(H.boundFor).toHaveBeenCalledWith(TENANT, USER);
     expect(H.findFirst).toHaveBeenCalledTimes(1);
     const [url, init] = H.fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://api.resend.com/emails');
