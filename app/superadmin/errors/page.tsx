@@ -78,15 +78,14 @@ export default function ErrorsPage() {
   const [limit, setLimit] = useState(50);
 
   // #1328: TanStack Query replaces fetch + useEffect + useState.
-  const buildUrl = () => {
-    const q = new URLSearchParams({ resolved });
-    if (level) q.set('level', level);
-    // Keep the default URL byte-identical for the first page.
-    if (limit > 50) q.set('limit', String(limit));
-    return '/api/superadmin/errors?' + q;
-  };
+  const queryParams = new URLSearchParams({ resolved });
+  if (level) queryParams.set('level', level);
+  // Keep the default URL byte-identical for the first page.
+  if (limit > 50) queryParams.set('limit', String(limit));
   const queryKey = ['superadmin', 'errors', resolved, level, limit] as const;
-  const { data, isLoading, error, refetch } = useApiQuery<ErrorsApiData>(queryKey, buildUrl(), { retry: false });
+  // #4513: the URL is inline in the call so the contract-shape guard can map
+  // this read to its route instead of pinning the page in the ledger.
+  const { data, isLoading, error, refetch } = useApiQuery<ErrorsApiData>(queryKey, `/api/superadmin/errors?${queryParams}`, { retry: false });
   const loading = isLoading;
   const fetchError = error
     ? ((error.info as { error?: string } | undefined)?.error || error.message || 'Failed to load errors')
