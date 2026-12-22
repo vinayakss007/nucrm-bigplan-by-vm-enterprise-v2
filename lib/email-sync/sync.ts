@@ -18,7 +18,8 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/drizzle/db';
-import { contacts } from '@/drizzle/schema';
+import { contacts, sequenceEnrollments } from '@/drizzle/schema';
+import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { emailMessages, emailThreads, integrations } from '@/drizzle/schema';
 import { logError } from '@/lib/errors-server';
 import { getMailboxIntegration, GMAIL_INTEGRATION_TYPE, type MailboxConfig } from './service';
@@ -85,6 +86,29 @@ async function contactForEmail(tenantId: string, fromEmail: string): Promise<str
     ))
     .limit(1);
   return contact?.id ?? null;
+}
+
+/**
+ * Should a synced message pause the contact's drip?
+ *
+ * Only a NEW inbound message from a known contact counts, and only when the
+ * mailbox address is known: `directionFor` answers `inbound` for everything
+ * when it isn't, so a sent mail would otherwise look like a reply and pause
+ * the sequence it belongs to. Idempotent by construction: the caller filters
+ * enrollments on `status = 'active'`.
+ */
+export function shouldPauseSequences(args: {
+  direction: 'inbound' | 'outbound';
+  isNewMessage: boolean;
+  contactId: string | null;
+  mailboxKnown: boolean;
+}): boolean {
+  return (
+    args.mailboxKnown &&
+    args.direction === 'inbound' &&
+    args.isNewMessage &&
+    Boolean(args.contactId)
+  );
 }
 
 async function storeMessage(
@@ -164,6 +188,23 @@ async function storeMessage(
       // rewritten from the provider.
       set: { isRead: email.isRead, updatedAt: new Date() },
     });
+
+  // A new inbound message is a reply: stop the drip exactly like the
+  // WhatsApp path does, keeping it resumable instead of completing it.
+  if (
+    contactId &&
+    shouldPauseSequences({ direction, isNewMessage, contactId, mailboxKnown: Boolean(mailboxEmail) })
+  ) {
+    await withTenantContext(tenantId, NO_USER_SENTINEL, (tx) =>
+      tx
+        .update(sequenceEnrollments)
+        .set({ status: 'paused', updatedAt: new Date() })
+        .where(and(
+          eq(sequenceEnrollments.tenantId, tenantId),
+          eq(sequenceEnrollments.contactId, contactId),
+          eq(sequenceEnrollments.status, 'active'),
+        )));
+  }
 
   return { threadStored: true, messageStored: isNewMessage };
 }
