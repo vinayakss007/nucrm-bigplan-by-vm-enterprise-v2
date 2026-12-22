@@ -14,6 +14,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { withSoftDelete } from '@/lib/db/soft-delete';
 import { WORKFLOW_TRIGGER_TYPES, isWorkflowTriggerType } from '@/lib/automation/workflow-trigger';
 import { apiFail } from '@/lib/api/api-envelope';
 import {
@@ -272,7 +273,15 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     }
     const { id } = await params;
 
-    await db.update(workflows).set({ deletedAt: new Date() }).where(and(eq(workflows.id, id), eq(workflows.tenantId, ctx.tenantId)));
+    // 0146 arms WITH CHECK with the tombstone predicate; a soft delete creates
+    // one, so it must run in the transaction that opts in.
+    const deleted = await withSoftDelete((tx) => tx.update(workflows)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(workflows.id, id), eq(workflows.tenantId, ctx.tenantId)))
+      .returning({ id: workflows.id }));
+    if (deleted.length === 0) {
+      return NextResponse.json(apiFail('NOT_FOUND', 'Workflow not found'), { status: 404 });
+    }
 
     return NextResponse.json({
       ok: true,
