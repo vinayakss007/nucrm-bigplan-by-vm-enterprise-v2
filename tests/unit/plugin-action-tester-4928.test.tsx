@@ -24,7 +24,7 @@ describe('extractTemplateVariables (#4928)', () => {
 })
 
 describe('ActionTester (#4928)', () => {
-  const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true }) }));
+  const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { id: 'lead-1' }, responseStatus: 200, durationMs: 7 }) }));
 
   beforeEach(() => {
     fetchMock.mockClear()
@@ -48,6 +48,9 @@ describe('ActionTester (#4928)', () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('/api/tenant/plugins/p1/execute')
     expect(JSON.parse(String(init.body))).toEqual({ action: 'create', params: { name: 'Ada' } })
+    // The response body is shown inline, not only as a toast.
+    expect(await screen.findByText(/Success · HTTP 200 · 7ms/)).toBeTruthy()
+    expect(screen.getByText(/"id": "lead-1"/)).toBeTruthy()
   })
 
   it('stays a one-click test when the action has no variables', () => {
