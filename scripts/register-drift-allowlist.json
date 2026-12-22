@@ -175,11 +175,6 @@
       "cite": "tests/unit/portal-auth.test.ts:75",
       "regLines": [4191],
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
-    },
-    {
-      "cite": "webhooks/route.ts:104",
-      "regLines": [2181],
-      "reason": "Pre-existing drift on current origin/main; re-pinning docs register line numbers is a #2416 docs follow-up."
     }
   ]
 }
