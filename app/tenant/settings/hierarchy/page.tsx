@@ -167,7 +167,7 @@ export default function HierarchyPage() {
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">Added {new Date(c.createdAt).toLocaleDateString()}</p>
                       </div>
-                      <button onClick={() => del(c.id)} className="text-muted-foreground hover:text-red-500 shrink-0">
+                      <button onClick={() => del(c.id)} aria-label="Delete hierarchy unit" className="text-muted-foreground hover:text-red-500 shrink-0">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>

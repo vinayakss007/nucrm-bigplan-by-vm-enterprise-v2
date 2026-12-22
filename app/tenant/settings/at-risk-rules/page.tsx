@@ -373,6 +373,7 @@ export default function AtRiskRulesPage() {
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <button
                       onClick={() => setEditing(rule)}
+                      aria-label="Edit at-risk rule"
                       className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
                     >
                       <Edit2 className="w-4 h-4" />

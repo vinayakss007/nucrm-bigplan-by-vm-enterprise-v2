@@ -198,7 +198,7 @@ export default function PipelinesSettingsPage() {
               <input value={selected.name} onChange={e=>setSelected({...selected,name:e.target.value})}
                 className={inp + " flex-1 font-medium"} placeholder="Pipeline name" />
               {!selected.is_default && (
-                <button onClick={()=>deletePipeline(selected.id)} className="p-2 rounded-lg hover:bg-red-50 hover:text-red-500 text-muted-foreground">
+                <button onClick={()=>deletePipeline(selected.id)} aria-label="Delete pipeline" className="p-2 rounded-lg hover:bg-red-50 hover:text-red-500 text-muted-foreground">
                   <Trash2 className="w-4 h-4"/>
                 </button>
               )}
@@ -223,7 +223,7 @@ export default function PipelinesSettingsPage() {
                         className="w-16 px-2 py-2 rounded-lg border border-border bg-transparent text-sm text-right focus:outline-none focus:ring-2 focus:ring-violet-500"/>
                       <span className="text-xs text-muted-foreground">%</span>
                     </div>
-                    <button onClick={()=>removeStage(i)} disabled={(selected.stages??[]).length<=2}
+                    <button onClick={()=>removeStage(i)} disabled={(selected.stages??[]).length<=2} aria-label="Remove stage"
                       className="text-muted-foreground hover:text-red-500 disabled:opacity-30 shrink-0">
                       <X className="w-4 h-4"/>
                     </button>
