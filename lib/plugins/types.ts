@@ -18,6 +18,7 @@ export type PluginAuthType =
   | 'api_key_header'
   | 'api_key_query'
   | 'oauth2_client_credentials'
+  | 'oauth2_authorization_code'
   | 'none';
 
 export type PluginStatus = 'active' | 'disabled' | 'error';
@@ -37,6 +38,23 @@ export type PluginAuthConfig =
   | { type: 'api_key_header'; headerName: string; apiKey: string }
   | { type: 'api_key_query'; paramName: string; apiKey: string }
   | { type: 'oauth2_client_credentials'; clientId: string; clientSecret: string; tokenUrl: string; scope?: string }
+  /**
+   * Three-legged OAuth2 (#4623 follow-up). The owner registers the app with the
+   * provider, saves its client id/secret + endpoints here, then runs the
+   * connect flow: the callback stores the tokens in this same encrypted bag.
+   * `expiresAt` is epoch milliseconds.
+   */
+  | {
+      type: 'oauth2_authorization_code';
+      clientId: string;
+      clientSecret: string;
+      authorizeUrl: string;
+      tokenUrl: string;
+      scope?: string;
+      accessToken?: string;
+      refreshToken?: string;
+      expiresAt?: number;
+    }
   | { type: 'none' };
 
 export interface PluginDefinition {

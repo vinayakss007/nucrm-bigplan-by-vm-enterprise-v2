@@ -13,9 +13,10 @@ import { cn, formatDateTimeShort } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { OAuthConnect } from '@/components/tenant/plugins/oauth-connect';
 
 type Tab = 'my_plugins' | 'create' | 'templates';
-type AuthType = 'bearer' | 'basic' | 'api_key_header' | 'api_key_query' | 'oauth2_client_credentials' | 'none';
+type AuthType = 'bearer' | 'basic' | 'api_key_header' | 'api_key_query' | 'oauth2_client_credentials' | 'oauth2_authorization_code' | 'none';
 
 interface PluginAction {
   id: string;
@@ -246,6 +247,7 @@ export default function PluginsPage() {
                       <button onClick={() => copyWebhookUrl(plugin.id)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-accent">
                         <Copy className="w-3 h-3" />Copy Webhook URL
                       </button>
+                      {plugin.authType === 'oauth2_authorization_code' && <OAuthConnect pluginId={plugin.id} />}
                     </div>
 
                     {/* Actions */}
@@ -375,7 +377,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
       case 'basic': return { type: 'basic' as const, username: form.authConfig['username'] ?? '', password: form.authConfig['password'] ?? '' };
       case 'api_key_header': return { type: 'api_key_header' as const, headerName: form.authConfig['headerName'] ?? 'X-API-Key', apiKey: form.authConfig['apiKey'] ?? '' };
       case 'api_key_query': return { type: 'api_key_query' as const, paramName: form.authConfig['paramName'] ?? 'api_key', apiKey: form.authConfig['apiKey'] ?? '' };
-      case 'oauth2_client_credentials': return { type: 'oauth2_client_credentials' as const, clientId: form.authConfig['clientId'] ?? '', clientSecret: form.authConfig['clientSecret'] ?? '', tokenUrl: form.authConfig['tokenUrl'] ?? '', scope: form.authConfig['scope'] };
+      case 'oauth2_client_credentials': return { type: 'oauth2_client_credentials' as const, clientId: form.authConfig['clientId'] ?? '', clientSecret: form.authConfig['clientSecret'] ?? '', tokenUrl: form.authConfig['tokenUrl'] ?? '', scope: form.authConfig['scope'] }; case 'oauth2_authorization_code': return { type: 'oauth2_authorization_code' as const, clientId: form.authConfig['clientId'] ?? '', clientSecret: form.authConfig['clientSecret'] ?? '', authorizeUrl: form.authConfig['authorizeUrl'] ?? '', tokenUrl: form.authConfig['tokenUrl'] ?? '', scope: form.authConfig['scope'] };
       default: return { type: 'none' as const };
     }
   };
@@ -412,7 +414,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
     basic: [{ key: 'username', label: 'Username' }, { key: 'password', label: 'Password', type: 'password' }],
     api_key_header: [{ key: 'headerName', label: 'Header Name' }, { key: 'apiKey', label: 'API Key', type: 'password' }],
     api_key_query: [{ key: 'paramName', label: 'Query Parameter Name' }, { key: 'apiKey', label: 'API Key', type: 'password' }],
-    oauth2_client_credentials: [{ key: 'clientId', label: 'Client ID' }, { key: 'clientSecret', label: 'Client Secret', type: 'password' }, { key: 'tokenUrl', label: 'Token URL' }, { key: 'scope', label: 'Scope (optional)' }],
+    oauth2_client_credentials: [{ key: 'clientId', label: 'Client ID' }, { key: 'clientSecret', label: 'Client Secret', type: 'password' }, { key: 'tokenUrl', label: 'Token URL' }, { key: 'scope', label: 'Scope (optional)' }], oauth2_authorization_code: [{ key: 'clientId', label: 'Client ID' }, { key: 'clientSecret', label: 'Client Secret', type: 'password' }, { key: 'authorizeUrl', label: 'Authorize URL' }, { key: 'tokenUrl', label: 'Token URL' }, { key: 'scope', label: 'Scope (optional)' }],
   };
 
   return (
@@ -438,7 +440,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
             <option value="basic">Basic Auth</option>
             <option value="api_key_header">API Key (Header)</option>
             <option value="api_key_query">API Key (Query Param)</option>
-            <option value="oauth2_client_credentials">OAuth2 Client Credentials</option>
+            <option value="oauth2_client_credentials">OAuth2 Client Credentials</option><option value="oauth2_authorization_code">OAuth2 Authorization Code</option>
           </select></div>
         {authFields[form.authType].map((field) => (
           <div key={field.key}><label htmlFor={`plug-auth-${field.key}`} className="block text-xs font-medium text-muted-foreground mb-1">{field.label}</label>

@@ -24,6 +24,8 @@ import { pluginExecutionLogs, customPlugins } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 import { logError } from '@/lib/errors-server';
+import { encryptAuthConfig } from './crypto';
+import { isAccessTokenFresh, refreshAccessToken } from './oauth';
 import type {
   PluginDefinition,
   PluginAction,
@@ -81,6 +83,15 @@ async function resolveAuth(
       break;
     }
 
+    case 'oauth2_authorization_code':
+      // Freshness is handled before execution (ensureOAuthToken). If no token
+      // is stored the request goes out unauthenticated and the provider's 401
+      // is the honest answer shown to the user.
+      if (authConfig.accessToken) {
+        headers['Authorization'] = `Bearer ${authConfig.accessToken}`;
+      }
+      break;
+
     case 'none':
       break;
   }
@@ -126,6 +137,46 @@ async function fetchOAuth2Token(
 }
 
 /**
+ * Refresh an expired three-legged OAuth access token and persist the rotated
+ * values back into the encrypted authConfig. Returns an error message (also
+ * written to `lastError`) instead of throwing, so callers answer directly.
+ */
+async function ensureOAuthToken(plugin: PluginDefinition): Promise<string | null> {
+  const config = plugin.authConfig;
+  if (config.type !== 'oauth2_authorization_code') return null;
+  if (isAccessTokenFresh(config)) return null;
+
+  if (!config.refreshToken) {
+    return 'Plugin is not connected: run the OAuth connect flow from the plugins page.';
+  }
+
+  try {
+    const tokens = await refreshAccessToken(config);
+    if (!tokens.accessToken) return 'OAuth token refresh returned no access_token.';
+    const updated = {
+      ...config,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken ?? config.refreshToken,
+      expiresAt: tokens.expiresAt,
+    };
+    plugin.authConfig = updated;
+    await withTenantDb(plugin.tenantId, plugin.userId, async (tx) => {
+      await tx
+        .update(customPlugins)
+        .set({ authConfig: encryptAuthConfig(updated), lastError: null })
+        .where(eq(customPlugins.id, plugin.id));
+    });
+    return null;
+  } catch (err) {
+    const message = `OAuth token refresh failed: ${err instanceof Error ? err.message : 'unknown error'}`;
+    await withTenantDb(plugin.tenantId, plugin.userId, async (tx) => {
+      await tx.update(customPlugins).set({ lastError: message }).where(eq(customPlugins.id, plugin.id));
+    }).catch(() => undefined);
+    return message;
+  }
+}
+
+/**
  * Execute a plugin action.
  */
 export async function executePluginAction(
@@ -146,6 +197,9 @@ export async function executePluginAction(
   let requestBody: unknown = undefined;
 
   try {
+    const oauthError = await ensureOAuthToken(plugin);
+    if (oauthError) return { success: false, error: oauthError };
+
     // Build the full URL with interpolated path
     const interpolatedPath = interpolate(action.path, params);
     const fullUrl = new URL(interpolatedPath, plugin.baseUrl);
@@ -270,6 +324,9 @@ export async function testPluginConnection(plugin: PluginDefinition): Promise<Pl
   const startTime = Date.now();
 
   try {
+    const oauthError = await ensureOAuthToken(plugin);
+    if (oauthError) return { success: false, message: oauthError };
+
     const url = new URL(plugin.baseUrl);
     const authResult = await resolveAuth(plugin.authConfig, url);
 
