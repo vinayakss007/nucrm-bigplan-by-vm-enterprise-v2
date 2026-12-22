@@ -314,9 +314,10 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // #4628's 0157 (booking_links + bookings, two soft-deletable tables with one
     // partial unique surface each) plus main's 0156 (email storage) make it 160,
     // softTables 209, uniqueOnSoft 64, partial 39; #4893's 0158 (platform_stats
-    // function body only, no table/index change) makes migrations 161.
+    // function body only, no table/index change) makes migrations 161;
+    // #4968's 0159 (policy rename only) makes it 162.
     expect(report.totals).toEqual({
-      migrations: 161,
+      migrations: 162,
       softTables: 209,
       uniqueOnSoft: 64,
       partial: 39,
