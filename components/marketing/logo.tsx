@@ -54,7 +54,7 @@ export function Logo({
 }) {
   const inner = (
     <span className={`flex items-center gap-2.5 ${className}`}>
-      <LogoMark size={size} />
+      {/* Text-only lockup: the tile mark was removed on request. */}
       <span className="flex flex-col leading-none">
         <span
           className="font-extrabold tracking-tight text-white"
