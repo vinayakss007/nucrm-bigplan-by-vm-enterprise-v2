@@ -62,6 +62,8 @@ function recordUpdate(table: unknown, sink: UpdateRec[]): Record<string, unknown
 
 const tx: Record<string, unknown> = {
   update: vi.fn((table: unknown) => recordUpdate(table, H.updates)),
+  // setIncludeDeleted() runs `set_config(...)` on the transaction handle.
+  execute: vi.fn(async () => ({ rows: [] })),
 };
 
 const db: Record<string, unknown> = {
@@ -133,6 +135,7 @@ beforeEach(() => {
   H.updateReturns = [];
   H.updates = [];
   H.audits = [];
+  (tx.execute as ReturnType<typeof vi.fn>).mockClear();
 });
 
 describe('#3407 bulk ticket status — registry and claim', () => {
@@ -234,6 +237,13 @@ describe('#3408 bulk ticket assign/priority/delete — honest affected count', (
       // The write re-asserts tenant and the live-tombstone gate.
       expect(H.updates[0].sql).toContain('"support_tickets"."tenant_id" =');
       expect(H.updates[0].sql).toContain('"support_tickets"."deleted_at" is null');
+      if (action === 'delete') {
+        // 0146's WITH CHECK refuses the tombstone this write creates unless
+        // the transaction opts in first.
+        const gucCalls = (tx.execute as ReturnType<typeof vi.fn>).mock.calls;
+        expect(gucCalls).toHaveLength(1);
+        expect(dialect.sqlToQuery(gucCalls[0]?.[0] as never).sql).toContain('app.include_deleted');
+      }
     });
   }
 });
