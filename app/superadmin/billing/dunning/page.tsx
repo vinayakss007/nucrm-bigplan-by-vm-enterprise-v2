@@ -35,7 +35,7 @@ interface DunningAttempt {
 
 export default function DunningDashboard() {
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<'all' | 'pending' | 'completed' | 'failed'>('all');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'succeeded' | 'failed'>('all');
 
   // #1328: TanStack Query replaces fetch + useEffect + useState.
   const queryKey = ['superadmin', 'billing', 'dunning'] as const;
@@ -72,6 +72,15 @@ export default function DunningDashboard() {
   const retrying = retryMutation.isPending ? (retryMutation.variables ?? null) : null;
   const handleRetry = (subscriptionId: string) => retryMutation.mutate(subscriptionId);
 
+  // The retry endpoint acts on the caller's own workspace, so a row from
+  // another tenant can only be retried from that tenant's session. Hide the
+  // button rather than offer an action that always answers 403.
+  const { data: meData } = useApiQuery<{ data?: { ownTenantId?: string | null; currentTenantId?: string | null } }>(
+    ['superadmin', 'me'],
+    '/api/superadmin/me',
+  );
+  const myTenantId = meData?.data?.currentTenantId ?? meData?.data?.ownTenantId ?? null;
+
   const filteredAttempts = attempts.filter(a => {
     if (filter === 'all') return true;
     return a.status === filter;
@@ -79,6 +88,8 @@ export default function DunningDashboard() {
 
   const statusColors = {
     pending: 'bg-amber-100 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400',
+    succeeded: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400',
+    // Legacy rows written before the vocabulary was aligned.
     completed: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400',
     failed: 'bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400',
     cancelled: 'bg-gray-100 text-gray-600 dark:bg-gray-900/20 dark:text-gray-400',
@@ -132,7 +143,7 @@ export default function DunningDashboard() {
             <span className="text-xs font-medium text-muted-foreground">Completed</span>
           </div>
           <p className="text-2xl font-bold">
-            {failed ? '—' : attempts.filter(a => a.status === 'completed').length}
+            {failed ? '—' : attempts.filter(a => a.status === 'succeeded').length}
           </p>
         </div>
         <div className="admin-card p-4">
@@ -150,14 +161,14 @@ export default function DunningDashboard() {
             <span className="text-xs font-medium text-muted-foreground">Total Amount</span>
           </div>
           <p className="text-2xl font-bold">
-            {failed ? '—' : formatCurrency(attempts.reduce((sum, a) => sum + (a.paymentAmount || 0), 0))}
+            {failed ? '—' : formatCurrency(attempts.reduce((sum, a) => sum + Number(a.paymentAmount || 0), 0))}
           </p>
         </div>
       </div>
 
       {/* Filter Tabs */}
       <div className="flex gap-2">
-        {(['all', 'pending', 'completed', 'failed'] as const).map((f) => (
+        {(['all', 'pending', 'succeeded', 'failed'] as const).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -249,7 +260,7 @@ export default function DunningDashboard() {
                       }
                     </td>
                     <td className="p-4 text-right">
-                      {attempt.status === 'pending' && (
+                      {attempt.status === 'pending' && attempt.tenant?.id === myTenantId && (
                         <button
                           onClick={() => handleRetry(attempt.subscriptionId)}
                           disabled={retrying === attempt.subscriptionId}
