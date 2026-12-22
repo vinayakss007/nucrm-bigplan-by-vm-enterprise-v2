@@ -231,7 +231,7 @@ export default function TicketsKanbanPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Link href="/tenant/tickets" className="text-muted-foreground hover:text-foreground transition-colors">
+            <Link href="/tenant/tickets" aria-label="Back to tickets" className="text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <h1 className="text-lg sm:text-xl font-bold flex items-center gap-2">

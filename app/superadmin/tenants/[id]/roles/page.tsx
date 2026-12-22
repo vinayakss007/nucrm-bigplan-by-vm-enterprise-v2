@@ -151,7 +151,7 @@ export default function TenantRolesPage() {
   if (notFound) {
     return (
       <div className="space-y-4 max-w-6xl">
-        <Link href="/superadmin/tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground inline-flex">
+        <Link href="/superadmin/tenants" aria-label="Back to tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground inline-flex">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div className="admin-card p-6 sm:p-8 text-center space-y-2">
@@ -168,7 +168,7 @@ export default function TenantRolesPage() {
     <div className="space-y-6 max-w-6xl">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Link href="/superadmin/tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground">
+        <Link href="/superadmin/tenants" aria-label="Back to tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div className="flex-1">

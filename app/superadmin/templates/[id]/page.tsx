@@ -281,7 +281,7 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/superadmin/templates" className="p-2 rounded-lg hover:bg-white/5 transition-colors">
+          <Link href="/superadmin/templates" aria-label="Back to templates" className="p-2 rounded-lg hover:bg-white/5 transition-colors">
             <ArrowLeft className="w-4 h-4 text-white/60" />
           </Link>
           <div>
