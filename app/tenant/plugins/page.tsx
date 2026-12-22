@@ -13,6 +13,7 @@ import { cn, formatDateTimeShort } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { PLUGIN_TEMPLATES } from '@/lib/plugins/templates';
 
 type Tab = 'my_plugins' | 'create' | 'templates';
 type AuthType = 'bearer' | 'basic' | 'api_key_header' | 'api_key_query' | 'oauth2_client_credentials' | 'none';
@@ -52,11 +53,7 @@ interface LogEntry {
   createdAt: string;
 }
 
-const TEMPLATES = [
-  { id: 'generic-rest', name: 'Generic REST API', description: 'Connect any REST API with bearer token auth', baseUrl: 'https://api.example.com/v1', authType: 'bearer' as AuthType, actions: [{ id: 'list', name: 'List Items', method: 'GET' as const, path: '/items' }, { id: 'create', name: 'Create Item', method: 'POST' as const, path: '/items', bodyTemplate: '{"name": "{{name}}", "value": "{{value}}"}' }] },
-  { id: 'stripe-style', name: 'Stripe-style API', description: 'APIs that use bearer token and RESTful resources', baseUrl: 'https://api.stripe.com/v1', authType: 'bearer' as AuthType, actions: [{ id: 'list-customers', name: 'List Customers', method: 'GET' as const, path: '/customers' }, { id: 'create-charge', name: 'Create Charge', method: 'POST' as const, path: '/charges', bodyTemplate: '{"amount": {{amount}}, "currency": "{{currency}}"}' }] },
-  { id: 'github-api', name: 'GitHub API', description: 'Connect to GitHub API for repository and issue management', baseUrl: 'https://api.github.com', authType: 'bearer' as AuthType, actions: [{ id: 'list-repos', name: 'List Repos', method: 'GET' as const, path: '/user/repos' }, { id: 'create-issue', name: 'Create Issue', method: 'POST' as const, path: '/repos/{{owner}}/{{repo}}/issues', bodyTemplate: '{"title": "{{title}}", "body": "{{body}}"}' }] },
-];
+
 
 const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
@@ -67,7 +64,7 @@ export default function PluginsPage() {
   const [tab, setTab] = useState<Tab>('my_plugins');
   const [expandedPlugin, setExpandedPlugin] = useState<string | null>(null);
   const [logs, setLogs] = useState<Record<string, LogEntry[]>>({});
-  const [selectedTemplate, setSelectedTemplate] = useState<(typeof TEMPLATES)[number] | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<(typeof PLUGIN_TEMPLATES)[number] | null>(null);
 
   // #1328: list via TanStack Query (was raw fetch + useEffect).
   const { data, isLoading: loading, error: pluginsError, refetch: refetchPlugins } = useApiQuery<{ data?: Plugin[] }>(
@@ -313,7 +310,7 @@ export default function PluginsPage() {
 
       {tab === 'templates' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {TEMPLATES.map((tmpl) => (
+          {PLUGIN_TEMPLATES.map((tmpl) => (
             <div key={tmpl.id} className="admin-card p-4 flex flex-col">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0"><Zap className="w-5 h-5 text-muted-foreground" /></div>
