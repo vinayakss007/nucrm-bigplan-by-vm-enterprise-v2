@@ -20,7 +20,7 @@ describe('webhook fan-out batching (#4060)', () => {
   it('only enqueues on existing BullMQ webhooks worker; it does not deliver in request scope', () => {
     expect(fire).toContain("addJob('webhooks'");
     expect(fire).toContain('webhookQueueId: delivery.id');
-    expect(fire).toContain('serializedPayload: payload');
+    expect(fire).toContain('serializedPayload: targets[index]?.serialized ?? payload');
     expect(fire).toContain('{ attempts: 1 }');
     expect(fire).not.toContain('safeFetch');
     expect(fire).not.toContain('db.transaction');
@@ -41,6 +41,6 @@ describe('webhook fan-out batching (#4060)', () => {
   it('preserves event subscription filtering and exact-body HMAC signing', () => {
     expect(fire).toContain('subscribedEvents.includes(event)');
     expect(fire).toContain('webhookSignature(config.secret, payload)');
-    expect(fire).toContain('serializedPayload: payload');
+    expect(fire).toContain('serializedPayload: targets[index]?.serialized ?? payload');
   });
 });

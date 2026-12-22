@@ -90,6 +90,7 @@ vi.mock('@/lib/queue', () => ({ addJob: mockAddJob }));
 
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((...args: unknown[]) => args),
+  inArray: vi.fn((...args: unknown[]) => args),
   and: vi.fn((...args: unknown[]) => args),
   lte: vi.fn(),
   lt: vi.fn(),
@@ -282,6 +283,49 @@ describe('webhooks', () => {
       expect(mockFetch).not.toHaveBeenCalled();
 
       vi.unstubAllGlobals();
+    });
+
+    it('delivers a Slack connector as a text message', async () => {
+      const whereFn = vi.fn().mockResolvedValue([
+        { id: 'slack-1', name: 'Slack', config: { webhook_url: 'https://hooks.slack.com/services/T/B/X' }, isActive: true, type: 'slack', tenantId: 'tenant-1', lastUsedAt: null },
+      ]);
+      vi.mocked(db.select).mockReturnValue({
+        from: vi.fn(() => ({ where: whereFn })),
+      });
+
+      const { fireWebhooks } = await import('@/lib/webhooks');
+      await fireWebhooks('tenant-1', 'contact.created', { id: '123' });
+
+      // The queue row (what a retry resends) and the enqueued body must both be
+      // Slack's `text` shape, not the raw event JSON.
+      const values = vi.mocked(db.insert).mock.results[0]?.value.values;
+      expect(values).toHaveBeenCalledWith([
+        expect.objectContaining({
+          url: 'https://hooks.slack.com/services/T/B/X',
+          payload: { text: expect.stringContaining('contact.created') },
+        }),
+      ]);
+      expect(JSON.parse(String(mockAddJob.mock.calls[0]![1].serializedPayload))).toEqual({
+        text: expect.stringContaining('contact.created'),
+      });
+    });
+
+    it('delivers a Zapier connector with the event payload', async () => {
+      const whereFn = vi.fn().mockResolvedValue([
+        { id: 'zap-1', name: 'Zapier', config: { hook_url: 'https://hooks.zapier.com/hooks/catch/1/2' }, isActive: true, type: 'zapier', tenantId: 'tenant-1', lastUsedAt: null },
+      ]);
+      vi.mocked(db.select).mockReturnValue({
+        from: vi.fn(() => ({ where: whereFn })),
+      });
+
+      const { fireWebhooks } = await import('@/lib/webhooks');
+      await fireWebhooks('tenant-1', 'deal.won', { id: '456' });
+
+      expect(JSON.parse(String(mockAddJob.mock.calls[0]![1].serializedPayload))).toMatchObject({
+        event: 'deal.won',
+        tenant_id: 'tenant-1',
+        data: { id: '456' },
+      });
     });
 
     it('logs error and continues when top-level query fails', async () => {

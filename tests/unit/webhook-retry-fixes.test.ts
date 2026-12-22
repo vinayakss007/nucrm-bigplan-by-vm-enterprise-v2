@@ -149,6 +149,7 @@ vi.mock('@/lib/queue', () => ({ addJob: vi.fn(async () => undefined) }));
 
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((...args: unknown[]) => args),
+  inArray: vi.fn((...args: unknown[]) => args),
   and: vi.fn((...args: unknown[]) => args),
   lte: vi.fn(),
   lt: vi.fn(),
