@@ -121,8 +121,16 @@ export default function ErrorsPage() {
   const resolve = (opts: { id?: string; ids?: string[]; resolveAll?: boolean; lvl?: string }) => resolveMutation.mutate(opts);
 
   const s = data?.summary ?? {};
+  // Search the fields the row shows, not only the message: the context/source
+  // strings are what identify the failing route or cron ("onboarding PATCH"),
+  // and they used to be unsearchable even though they render on the row.
+  const q = search.trim().toLowerCase();
   const errors = (data?.errors ?? []).filter((e) =>
-    !search || e.message?.toLowerCase()?.includes(search.toLowerCase()) || e.code?.toLowerCase()?.includes(search.toLowerCase())
+    !q
+    || e.message?.toLowerCase()?.includes(q)
+    || e.code?.toLowerCase()?.includes(q)
+    || String(e.context?.['context'] ?? '').toLowerCase().includes(q)
+    || String(e.context?.['source'] ?? '').toLowerCase().includes(q)
   );
   const hasUnreported = errors.some((e) => !e.resolved && !e.github_issue_url);
   // One row per fingerprint: the same error retried 40 times is one problem,
