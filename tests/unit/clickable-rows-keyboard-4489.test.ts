@@ -17,4 +17,10 @@ describe('clickable rows are keyboard operable (#4489)', () => {
     // A nested checkbox owns Space; the row must not navigate from it.
     expect(source).toContain('if(e.target!==e.currentTarget)return;')
   })
+
+  it('an email-builder block can be selected from the keyboard', () => {
+    const source = read('components/tenant/email-builder/block-renderer.tsx')
+    expect(source).toContain('tabIndex={0}')
+    expect(source).toContain('if (e.target !== e.currentTarget) return;')
+  })
 })
