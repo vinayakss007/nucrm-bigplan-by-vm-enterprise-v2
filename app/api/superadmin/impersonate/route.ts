@@ -207,7 +207,18 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           });
       }
 
-      // Update last tenant
+      // Update last tenant. Capture the admin's own pointers first: stop() and
+      // the stale-session sweep restore them, because leaving last_tenant_id
+      // on the impersonated tenant is how the console user came back to "a
+      // fresh CRM that is not mine".
+      const [adminBefore] = await tx
+        .select({ lastTenantId: users.lastTenantId, defaultTenantId: users.defaultTenantId })
+        .from(users)
+        .where(eq(users.id, ctx.userId))
+        .limit(1);
+      const adminLastTenantId = adminBefore?.lastTenantId ?? null;
+      const adminDefaultTenantId = adminBefore?.defaultTenantId ?? null;
+
       await tx
         .update(users)
         .set({ lastTenantId: tenantId, updatedAt: new Date() })
@@ -226,7 +237,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           tenantId,
           reason: reason || null,
           startedAt: new Date(),
-          notes: JSON.stringify({ originalMembershipState, tokenHash: targetTokenHash, adminTokenHash, clientIp, userAgent }),
+          notes: JSON.stringify({ originalMembershipState, tokenHash: targetTokenHash, adminTokenHash, adminLastTenantId, adminDefaultTenantId, clientIp, userAgent }),
         })
         .returning({ id: impersonationSessions.id });
       sessionId = impRow?.id;

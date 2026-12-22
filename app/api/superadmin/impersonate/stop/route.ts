@@ -131,9 +131,18 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         membershipReverted = removed.length > 0;
       }
 
+      // Restore the admin's OWN workspace pointer. Setting it to null left the
+      // next tenant resolution to pick a membership (often the impersonated
+      // one), so the console user came back to a CRM that was not theirs.
+      const [adminUser] = await tx
+        .select({ defaultTenantId: users.defaultTenantId })
+        .from(users)
+        .where(eq(users.id, admin.id))
+        .limit(1);
+      const restoredTenantId = notes.adminLastTenantId ?? adminUser?.defaultTenantId ?? null;
       await tx
         .update(users)
-        .set({ lastTenantId: null, updatedAt: new Date() })
+        .set({ lastTenantId: restoredTenantId, updatedAt: new Date() })
         .where(eq(users.id, admin.id));
 
       return {

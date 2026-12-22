@@ -39,7 +39,7 @@ function NextResponse(this: Record<string, unknown>, body: unknown, init?: { sta
 NextResponse.next = (init?: { request?: { headers?: { get?: (k: string) => unknown } } }) =>
   makeResponse({ _isNext: true, _requestHeaders: init?.request?.headers });
 NextResponse.json = (body: unknown, init?: Record<string, unknown>) => makeResponse({ ...init, body, _isJson: true });
-NextResponse.redirect = (url: string) => ({ url, _isRedirect: true, headers: makeHeaders() });
+NextResponse.redirect = (url: string) => ({ url, _isRedirect: true, headers: makeHeaders(), cookies: { set: vi.fn(), delete: vi.fn() } });
 
 vi.mock('next/server', () => ({ NextResponse, NextRequest: class MockNextRequest {} }));
 
@@ -107,6 +107,24 @@ describe('proxy middleware', () => {
     });
     edgeCheckMock.mockReturnValue({ allowed: true, remaining: 59, reset: Date.now() + 60000, limit: 60 });
     mockJwtVerify.mockReset();
+  });
+
+  describe('impersonation return to console', () => {
+    it('restores the parked admin session and clears the impersonation cookie', async () => {
+      const { proxy } = await import('@/proxy');
+      const res = await proxy(
+        makeReq('/superadmin/tenants', {
+          cookies: { nucrm_session: 'tenant-token', nucrm_impersonation: 'admin-token' },
+        }),
+      );
+      expect(res._isRedirect).toBe(true);
+      expect(res.cookies.set).toHaveBeenCalledWith(
+        'nucrm_session',
+        'admin-token',
+        expect.objectContaining({ httpOnly: true }),
+      );
+      expect(res.cookies.delete).toHaveBeenCalledWith('nucrm_impersonation');
+    });
   });
 
   describe('OPTIONS preflight', () => {

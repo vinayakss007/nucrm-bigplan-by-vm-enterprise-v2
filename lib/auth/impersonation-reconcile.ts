@@ -54,6 +54,10 @@ export interface ImpersonationNotes {
   tokenHash?: string;
   /** sha256 of the admin's own credential, parked while impersonating. */
   adminTokenHash?: string;
+  /** The admin's own `last_tenant_id` before impersonation overwrote it. */
+  adminLastTenantId?: string | null;
+  /** The admin's default tenant, used when last_tenant_id was empty. */
+  adminDefaultTenantId?: string | null;
 }
 
 export function parseImpersonationNotes(notes: unknown): ImpersonationNotes {

@@ -410,6 +410,28 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
+  // Returning to the console while impersonating hands the browser its own
+  // parked session back. Closing the tab cannot run the stop endpoint; the next
+  // console visit can, and the impersonated tenant session must not outlive it
+  // (otherwise the superadmin comes back to a CRM that is not theirs). The
+  // parked cookie is cleared in the same response, so this cannot loop.
+  if (pathname.startsWith('/superadmin') && request.method === 'GET') {
+    const parked = request.cookies.get('nucrm_impersonation')?.value;
+    if (parked) {
+      const restore = NextResponse.redirect(new URL(request.url));
+      restore.headers.set('x-request-id', requestId);
+      restore.cookies.set('nucrm_session', parked, {
+        httpOnly: true,
+        sameSite: 'strict',
+        path: '/',
+        secure: (request.headers.get('x-forwarded-proto') ?? new URL(request.url).protocol.replace(':', '')) === 'https',
+        maxAge: 24 * 60 * 60,
+      });
+      restore.cookies.delete('nucrm_impersonation');
+      return restore;
+    }
+  }
+
   // Public API routes: apply rate limiting or pass through
   if (isApiRequest(pathname) && isPublic(pathname)) {
     if (shouldBypassRateLimit(pathname)) {
