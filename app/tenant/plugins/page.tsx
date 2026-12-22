@@ -13,6 +13,7 @@ import { cn, formatDateTimeShort } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { ActionTester } from '@/components/tenant/plugins/action-tester';
 import { PLUGIN_TEMPLATES } from '@/lib/plugins/templates';
 
 type Tab = 'my_plugins' | 'create' | 'templates';
@@ -124,16 +125,6 @@ export default function PluginsPage() {
     await confirmThen(`Delete plugin "${plugin?.name || 'this plugin'}"?`, async () => {
       deleteMutation.mutate(id);
     });
-  };
-
-  const testAction = async (pluginId: string, actionName: string) => {
-    const d = await fetchJsonOrThrow<{ success: boolean; error?: string }>(`/api/tenant/plugins/${pluginId}/execute`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: actionName, params: {} }),
-    });
-    if (d.success) toast.success('Action executed successfully');
-    else toast.error(d.error ?? 'Action failed');
   };
 
   const testConnection = async (pluginId: string) => {
@@ -261,9 +252,7 @@ export default function PluginsPage() {
                                 <span className="text-sm">{action.name}</span>
                                 <span className="text-xs text-muted-foreground">{action.path}</span>
                               </div>
-                              <button onClick={() => testAction(plugin.id, action.id)} className="text-xs text-violet-600 hover:text-violet-700 font-medium">
-                                Test
-                              </button>
+                              <ActionTester pluginId={plugin.id} action={action} />
                             </div>
                           ))}
                         </div>
