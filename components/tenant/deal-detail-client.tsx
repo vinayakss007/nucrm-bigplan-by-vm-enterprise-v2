@@ -312,7 +312,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-4 min-w-0">
-          <Link href="/tenant/deals" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+          <Link href="/tenant/deals" aria-label="Back to deals" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-500 flex items-center justify-center text-white text-xl font-bold shrink-0">

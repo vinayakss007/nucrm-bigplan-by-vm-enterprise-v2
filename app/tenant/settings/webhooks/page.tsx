@@ -412,7 +412,7 @@ export default function WebhooksPage() {
                     >
                       {testing === wh.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
                     </button>
-                    <Link href="/tenant/settings/webhooks/logs" className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2 py-1 hover:border-violet-300 transition-colors">
+                    <Link href="/tenant/settings/webhooks/logs" aria-label="View webhook delivery logs" className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2 py-1 hover:border-violet-300 transition-colors">
                       <ExternalLink className="w-3 h-3" />
                     </Link>
                     <button onClick={() => toggleExpand(wh.id)} aria-label="Toggle recent deliveries" className="text-muted-foreground hover:text-foreground">
