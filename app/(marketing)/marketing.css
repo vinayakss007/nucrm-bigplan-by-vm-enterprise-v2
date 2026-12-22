@@ -1029,6 +1029,19 @@
 .mk-root:has(.mk-home) > header .text-slate-400,.mk-root:has(.mk-home) > header .text-slate-300 { color: #544e43; }
 .mk-root:has(.mk-home) > header .text-white { color: #26251f; }
 .mk-root:has(.mk-home) > header .border-white\/\[0\.1\] { border-color: rgba(49,45,37,.16); }
+
+/* Mobile drawer must carry its own surface: it used to be transparent, and on
+   the home page its light links sat on the cream hero (effectively invisible).
+   Dark pages keep a dark drawer with light text. */
+#mobile-nav { background: #191611; }
+.mk-root:has(.mk-home) > header #mobile-nav { background: rgba(248, 244, 235, .98); }
+.mk-root:has(.mk-home) > header #mobile-nav a,
+.mk-root:has(.mk-home) > header #mobile-nav button { color: #26251f; }
+.mk-root:has(.mk-home) > header #mobile-nav .text-slate-400,
+.mk-root:has(.mk-home) > header #mobile-nav .text-slate-500,
+.mk-root:has(.mk-home) > header #mobile-nav .text-slate-600 { color: #5c5445; }
+.mk-root:has(.mk-home) > header #mobile-nav .mk-eyebrow { color: #6b6152; }
+.mk-root:has(.mk-home) > header #mobile-nav .border-white\/\[0\.06\] { border-color: rgba(49,45,37,.12); }
 .mk-root:has(.mk-home) > footer {
   --mk-text: #26251f;
   --mk-muted: #4b463c;
