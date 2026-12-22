@@ -13,7 +13,7 @@
 
 ---
 
-## v1.0.0 blockers — measured status (2026-12-21)
+## v1.0.0 blockers — measured status (2026-12-22)
 
 The 1.0.0 go-live plan (#2543) names five blockers. None of them can be closed by a
 PR: they are GitHub admin settings, host access, or account rotations. This table is
@@ -21,7 +21,7 @@ the current measurement; the commands for each are below.
 
 | Blocker                         | Measured status                                                                                                                                                                   | What remains                                                                                              |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| **#2299** deploy hop            | **OPEN.** Latest Deploy run `50054780135` (2026-12-17) failed at pre-flight with `DEPLOY_HOST is unset or empty`. Earlier runs died on `TCP :22 … NO reply` (stale host address). | Re-point the three `DEPLOY_*` secrets at the current host, confirm the host topology, re-run Deploy.      |
+| **#2299** deploy hop            | **OPEN.** Latest Deploy run `50782074397` (2026-12-21) failed at pre-flight with `DEPLOY_HOST is unset or empty`. Earlier runs died on `TCP :22 … NO reply` (stale host address). | Re-point the three `DEPLOY_*` secrets at the current host, confirm the host topology, re-run Deploy.      |
 | **#2302** abandoned credentials | **OPEN.** Tracked tree re-scanned clean on 2026-12-14 and 2026-12-18 (no live-looking credential). No rotation of the exposed admin login / DB superuser / setup key is recorded. | Rotate them and prove the old values fail. #4384 tracks the rotation/scrub.                               |
 | **#2305** branch protection     | **OPEN.** Protection API measured 404 on 2026-10-03; an agent token gets 403, so re-check as a repo admin.                                                                        | Apply the `main-green-only` ruleset (or classic protection).                                              |
 | **#1477** billing E2E           | **OPEN.** The harness exists (`docs/billing-lifecycle-test.md`); no run against a live instance is recorded.                                                                      | Needs a running instance (#2299) plus Stripe TEST keys; run `npm run test:billing` and record the output. |
@@ -29,7 +29,29 @@ the current measurement; the commands for each are below.
 Adjacent items, not among the five: the **live** migration-backlog apply is still
 pending a maintenance window (§7a; the repo-side runner is merged in #3783), and
 **#2542** (alert delivery / release identity) still needs the Sentry token and a
-live host.
+live host. Repo-side, its Alertmanager webhook receiver now runs in compose and
+forwards to Slack when `SLACK_WEBHOOK_URL` is set (#4960); a real paging channel and
+applying the config on the host (`--force-recreate`) stay with the owner.
+
+### Repo-side verification record (2026-12-22, scratch Postgres 18)
+
+Proven on a throwaway database built from the migration chain (`postgres:18-alpine`,
+`nucrm_app` provisioned by `db:provision-app-role`), **not on the live host**. It says
+the tree is ready to deploy; it says nothing about the host, the live data or Stripe.
+
+| Check                   | Command                            | Result                                                             |
+| ----------------------- | ---------------------------------- | ------------------------------------------------------------------ |
+| Fresh schema from chain | `npm run db:bootstrap`             | 161/161 journal entries, 319 RLS policies over 232 tables           |
+| Chain / status          | `db:status`, `db:verify-chain`     | 0 pending, 0 schema drift                                           |
+| RLS isolation (app role)| `db:verify-isolation`              | enforced: 199/199 `tenant_isolation`, 232/232 FORCE RLS             |
+| Data integrity          | `db:verify-integrity`              | 200 referential + 100 tenant checks, 0 violations; audit chain clean |
+| Backup → restore        | `backup.sh` then `--restore`        | restored copy matched source exactly (rows, 319 policies, ledger)   |
+| Integration suite       | `npx vitest run tests/integration`  | 445 passed, 12 skipped (they used to skip without a database)       |
+
+The run found and fixed two repo defects: `lead_warming_events` had no policy named
+`tenant_isolation` (#4968) and 15 register citations had drifted (#2416).
+Not covered by any of it: the deploy hop (#2299), the live database's contents,
+Stripe billing (#1477), and the credential rotation (#2302).
 
 ### #2299 — make the deploy hop work
 
