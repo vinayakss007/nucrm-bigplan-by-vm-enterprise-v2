@@ -153,7 +153,7 @@ describe('fireWebhooks (#2390)', () => {
     expect(sql).toMatch(/"?deleted_at"?\s+is null/i);
     // An addition, not a replacement — the predicates it already had must stay.
     expect(sql).toMatch(/"?tenant_id"?\s*=/i);
-    expect(sql).toMatch(/"?type"?\s*=/i);
+    expect(sql).toMatch(/"?type"?\s+in/i);
     expect(sql).toMatch(/"?is_active"?\s*=/i);
   });
 
