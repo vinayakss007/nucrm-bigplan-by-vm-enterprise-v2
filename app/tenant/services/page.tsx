@@ -362,7 +362,7 @@ export default function ServicesPage() {
                       <button onClick={() => toggleActive(service)} className="flex-1 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-accent">
                         {service.isActive ? 'Deactivate' : 'Activate'}
                       </button>
-                      <button onClick={() => deleteService(service)} className="px-3 py-1.5 text-xs border border-red-200 dark:border-red-800 text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20">
+                      <button onClick={() => deleteService(service)} aria-label={`Delete service ${service.name}`} className="px-3 py-1.5 text-xs border border-red-200 dark:border-red-800 text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -509,7 +509,7 @@ export default function ServicesPage() {
                         <option key={c.id} value={c.id}>{c.firstName} {c.lastName}</option>
                       ))}
                     </select>
-                    <button type="button" onClick={() => openContactModal(editingService?.id || '')} className="px-3 py-2 border border-border rounded-lg hover:bg-accent">
+                    <button type="button" onClick={() => openContactModal(editingService?.id || '')} aria-label="Add contact to service" className="px-3 py-2 border border-border rounded-lg hover:bg-accent">
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
