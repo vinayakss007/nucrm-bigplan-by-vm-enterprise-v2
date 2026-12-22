@@ -43,11 +43,13 @@ export default function AILeadScoringPage() {
   const [error, setError] = useState<string | null>(null);
 
   // #1328: scored leads via TanStack Query (was raw fetch + useEffect).
-  const { data, isLoading: loading, error: queryError, refetch } = useApiQuery<{ data?: Lead[]; leads?: Lead[] }>(
+  const { data, isLoading: loading, error: queryError, refetch } = useApiQuery<{ data?: Lead[] }>(
     LEADS_QUERY,
     '/api/tenant/leads?sort_by=score&sort_order=DESC&limit=100',
   );
-  const leads: Lead[] = useMemo(() => data?.data ?? data?.leads ?? [], [data]);
+  // The leads route answers { data, total, limit, offset, hasMore } (#4513:
+  // the old `leads` fallback was a key it never returned).
+  const leads: Lead[] = useMemo(() => data?.data ?? [], [data]);
   // #2872: `queryError` alone cannot tell "this read never answered" from "this read
   // answered and then refused", and TanStack Query keeps `data` through the second —
   // which is the ordinary path here, since both `runScoringMutation` and

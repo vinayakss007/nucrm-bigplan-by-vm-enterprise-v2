@@ -1,21 +1,7 @@
 {
-  "app/dev/dashboard/page.tsx": [
-    "errors",
-    "queries"
-  ],
-  "app/tenant/ai/lead-scoring/page.tsx": [
-    "leads"
-  ],
   "app/tenant/ai/summarize/page.tsx": [
     "companies",
     "contacts",
     "deals"
-  ],
-  "app/tenant/forms/page.tsx": [
-    "submissions"
-  ],
-  "app/tenant/quotes/[id]/page.tsx": [
-    "invoiceId",
-    "invoiceNumber"
   ]
 }
