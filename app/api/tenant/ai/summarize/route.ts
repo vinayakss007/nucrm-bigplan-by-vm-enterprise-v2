@@ -65,7 +65,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     } catch (err) {
       if (err instanceof GatewayError) {
         const status = err.code === 'no_provider_enabled' || err.code === 'no_key_for_provider' ? 503 : 502;
-        void logError({ error: err, context: 'tenant/ai/summarize GatewayError' });
+        // Upstream availability, not an app defect: the gateway already tried
+        // every configured provider and the 5xx below is the operator-facing
+        // signal. Logged as a warning so it cannot file a false error issue
+        // (#4900), with the upstream text kept out of Sentry.
+        void logError({ error: err, context: 'tenant/ai/summarize GatewayError', level: 'warning', captureToSentry: false });
         return NextResponse.json({ error: status === 503 ? 'AI provider is not configured or unavailable.' : 'AI provider request failed.', code: err.code }, { status }); // #4504: err.message embeds upstream provider text (lib/ai/gateway.ts) — log it, return the stable code + generic text
       }
       throw err;
