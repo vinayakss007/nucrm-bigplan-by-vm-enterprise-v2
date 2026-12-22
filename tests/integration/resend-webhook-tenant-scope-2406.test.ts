@@ -381,7 +381,7 @@ d('#2406 a Resend event writes exactly one workspace', () => {
     const res = await fire('email.replied', pair.address, { email_id: messageId });
     expect(res.body).toEqual({ received: true });
 
-    expect(await enrollmentStatus(pair.enrollmentA)).toBe('completed');
+    expect(await enrollmentStatus(pair.enrollmentA)).toBe('paused');
     // A reply to someone else's campaign is not this customer's business.
     expect(await enrollmentStatus(pair.enrollmentB)).toBe('active');
     expect(await dnc(pair.contactA)).toBe(false);

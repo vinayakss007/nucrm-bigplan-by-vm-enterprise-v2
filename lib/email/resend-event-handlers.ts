@@ -24,6 +24,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { activities, contacts, sequenceEnrollments } from '@/drizzle/schema';
 import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
+import { pauseSequencesForReply } from '@/lib/replies/stop-on-reply';
 import type { AttributedScope } from '@/lib/email/webhook-scope';
 
 /** Soft bounce threshold: DNC after this many soft bounces within the window */
@@ -129,9 +130,11 @@ export async function handleHardBounce(scope: AttributedScope, email: string, ev
 }
 
 /**
- * Handle a reply: cancel active sequence enrollments for the replying
- * contact so no further follow-ups are sent to someone who already engaged.
- * Unlike bounces/complaints, a reply must not set doNotContact.
+ * Handle a reply: pause active sequence enrollments for the replying contact
+ * so no further follow-ups are sent to someone who already engaged. Pausing
+ * (not completing) keeps the team's option to resume, and matches the
+ * WhatsApp reply path (#4621); unlike bounces/complaints a reply must not set
+ * doNotContact.
  */
 export async function handleReply(scope: AttributedScope, email: string): Promise<void> {
   const [contact] = await withTenantContext(scope.tenantId, NO_USER_SENTINEL, (tx) =>
@@ -151,20 +154,12 @@ export async function handleReply(scope: AttributedScope, email: string): Promis
 
   if (!contact) return;
 
-  const cancelled = await withTenantContext(scope.tenantId, NO_USER_SENTINEL, (tx) =>
-    tx
-      .update(sequenceEnrollments)
-      .set({ status: 'completed', completedAt: new Date(), updatedAt: new Date() })
-      .where(and(
-        eq(sequenceEnrollments.contactId, contact.id),
-        eq(sequenceEnrollments.status, 'active'),
-        eq(sequenceEnrollments.tenantId, contact.tenantId)
-      ))
-      .returning({ id: sequenceEnrollments.id }));
+  const paused = await withTenantContext(scope.tenantId, NO_USER_SENTINEL, (tx) =>
+    pauseSequencesForReply(tx, contact.tenantId, contact.id));
 
-  if (cancelled.length > 0) {
+  if (paused > 0) {
     // #2529: domain-only, as above.
-    console.log(`[resend-webhook] email.replied: cancelled ${cancelled.length} active sequence enrollment(s) for ${email.split('@')[1] ?? 'no-domain'}`);
+    console.log(`[resend-webhook] email.replied: paused ${paused} active sequence enrollment(s) for ${email.split('@')[1] ?? 'no-domain'}`);
   }
 
   // Activity logging is deliberately AFTER the update and non-fatal.
