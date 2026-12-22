@@ -319,7 +319,7 @@ describe('every write runs inside a transaction that named the workspace', () =>
 
     expect(ops()).toEqual([
       'BEGIN', 'ctx:current_tenant+current_user:local', 'select:contacts',
-      'BEGIN', 'ctx:current_tenant+current_user:local', 'update:sequence_enrollments:completedAt,status,updatedAt',
+      'BEGIN', 'ctx:current_tenant+current_user:local', 'update:sequence_enrollments:status,updatedAt',
       'BEGIN', 'ctx:current_tenant+current_user:local', 'insert:activities',
     ]);
     assertClaimedGroups();
