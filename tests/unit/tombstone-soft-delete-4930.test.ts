@@ -66,7 +66,7 @@ vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <T>(handler: T): T =>
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: async () => null }));
 vi.mock('@/lib/errors-server', () => ({ logError: H.logError }));
 
-const { withSoftDelete } = await import('@/lib/soft-delete');
+const { withSoftDelete } = await import('@/lib/db/soft-delete');
 const { DELETE } = await import('@/app/api/tenant/automations/[id]/route');
 
 beforeEach(() => {

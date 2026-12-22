@@ -15,7 +15,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
-import { withSoftDelete } from '@/lib/soft-delete';
+import { withSoftDelete } from '@/lib/db/soft-delete';
 
 /**
  * GET /api/tenant/automations/[id]

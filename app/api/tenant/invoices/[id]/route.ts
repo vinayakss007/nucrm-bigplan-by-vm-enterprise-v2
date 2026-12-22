@@ -18,7 +18,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { INVOICE_STATUSES } from '@/lib/api/schemas/billing';
 import { recalculateInvoicePayments } from '@/lib/billing/payments';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { withSoftDelete } from '@/lib/soft-delete';
+import { withSoftDelete } from '@/lib/db/soft-delete';
 
 /**
  * #2226: statuses that describe how much the customer has actually paid.

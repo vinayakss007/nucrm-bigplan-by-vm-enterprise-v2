@@ -33,8 +33,12 @@ function makeSelectChain() {
   return self;
 }
 
-vi.mock('@/drizzle/db', () => ({
-  db: {
+vi.mock('@/drizzle/db', () => {
+  // #4930: DELETE now runs its read + tombstone write in one transaction that
+  // arms the include-deleted GUC; the tx is this same mocked handle.
+  const db: Record<string, unknown> = {
+    transaction: async (cb: (tx: unknown) => unknown) => cb(db),
+    execute: async () => ({ rows: [] }),
     select: () => makeSelectChain(),
     update: () => ({
       set: () => ({
@@ -43,8 +47,9 @@ vi.mock('@/drizzle/db', () => ({
         }),
       }),
     }),
-  },
-}));
+  };
+  return { db };
+});
 
 function createTestRequest(path: string, opts: RequestInit & { method?: string } = {}) {
   return new Request(`http://localhost:3000${path}`, {
