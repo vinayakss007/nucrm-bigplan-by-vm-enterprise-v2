@@ -18,6 +18,7 @@ const data = vi.hoisted(() => ({
   integrations: [{ id: 'I1', type: 'webhook', name: 'Zapier feed', createdAt: '2026-11-18T00:00:00Z', isActive: false }],
 }));
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: () => ({
     data: { data: data.integrations }, error: null, isLoading: false, refetch: vi.fn(),
