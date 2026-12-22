@@ -205,7 +205,7 @@ export default function SuperAdminSidebar({ profile, collapsed, onToggle }: Prop
         </div>
         <button onClick={onToggle}
           aria-label="Minimize sidebar"
-          className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-accent text-foreground/70 hover:text-foreground transition-colors"
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-md hover:bg-accent text-foreground/70 hover:text-foreground transition-colors"
           title="Minimize sidebar">
           <X className="w-4 h-4" />
         </button>
