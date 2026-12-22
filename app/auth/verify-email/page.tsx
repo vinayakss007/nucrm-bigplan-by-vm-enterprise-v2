@@ -62,7 +62,7 @@ function VerifyEmailContent() {
     <div className="min-h-dvh bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
       <div className="text-center max-w-sm w-full">
         <div className="inline-flex items-center gap-2.5 mb-8">
-          <Logo size={40} tone="on-light" />
+          <Logo size={40} tone="adaptive" />
         </div>
         <div
           className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-5 sm:p-8"
