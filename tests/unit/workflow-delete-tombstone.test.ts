@@ -26,8 +26,8 @@ describe('workflow DELETE', () => {
     expect(src).toContain('eq(workflows.tenantId, ctx.tenantId)');
   });
 
-  it('answers a miss as 404 instead of claiming a delete', () => {
-    expect(src).toContain("'Workflow not found'");
+  it('answers a miss as a canonical 404 instead of claiming a delete', () => {
+    expect(src).toContain("apiFail('NOT_FOUND', 'Workflow not found')");
     expect(src).toContain('{ status: 404 }');
   });
 });

@@ -15,6 +15,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
+import { apiFail } from '@/lib/api/api-envelope';
 import { WORKFLOW_TRIGGER_TYPES, isWorkflowTriggerType } from '@/lib/automation/workflow-trigger';
 import { apiFail } from '@/lib/api/api-envelope';
 import {
@@ -280,7 +281,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
       .where(and(eq(workflows.id, id), eq(workflows.tenantId, ctx.tenantId)))
       .returning({ id: workflows.id }));
     if (deleted.length === 0) {
-      return NextResponse.json({ error: 'Workflow not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Workflow not found'), { status: 404 });
     }
 
     return NextResponse.json({
