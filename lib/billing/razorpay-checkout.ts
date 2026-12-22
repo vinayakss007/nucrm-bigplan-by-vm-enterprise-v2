@@ -56,7 +56,10 @@ export function loadRazorpayCheckout(): Promise<boolean> {
     script.async = true;
     script.onload = () => resolve(true);
     script.onerror = () => {
-      // Let a later click retry instead of caching the failure forever.
+      // Remove the failed element as well: a later call first looks for an
+      // existing script and attaches to it, so leaving it would make the
+      // retry wait forever on a tag that already failed.
+      script.remove();
       loading = null;
       resolve(false);
     };
