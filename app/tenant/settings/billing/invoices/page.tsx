@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import type { ComponentType } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -66,9 +67,9 @@ export default function InvoicesPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-center gap-4">
-        <a href="/tenant/settings/billing" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <Link href="/tenant/settings/billing" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
           <ArrowLeft className="w-4 h-4" /> Back
-        </a>
+        </Link>
         <div>
           <h1 className="text-lg font-bold flex items-center gap-2"><FileText className="w-5 h-5" />Invoice History</h1>
           <p className="text-sm text-muted-foreground">View and download your past invoices</p>

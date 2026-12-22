@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -216,9 +217,9 @@ export default function ErrorsPage() {
           ))}
         </div>
         {level && <button onClick={()=>setLevel('')} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground"><X className="w-3 h-3"/>Clear filter</button>}
-        <a href="/superadmin/docs" className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground transition-colors ml-auto">
+        <Link href="/superadmin/docs" className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground transition-colors ml-auto">
           <Book className="w-3 h-3" /> DB Security Guide
-        </a>
+        </Link>
       </div>
 
       {/* GitHub Issue Reporting */}

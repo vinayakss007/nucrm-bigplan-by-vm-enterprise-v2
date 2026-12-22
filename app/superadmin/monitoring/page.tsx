@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useApiQuery } from '@/lib/query/client';
 import {
   Activity, AlertTriangle, CheckCircle, HelpCircle, RefreshCw, Building2, Users,
@@ -382,7 +383,7 @@ export default function MonitoringPage() {
         <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-5">
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-semibold text-red-400 flex items-center gap-2"><AlertTriangle className="w-4 h-4"/>Unresolved Errors</p>
-            <a href="/superadmin/docs" className="flex items-center gap-1 text-[10px] text-white/30 hover:text-white transition-colors"><Book className="w-3 h-3"/>DB Security</a>
+            <Link href="/superadmin/docs" className="flex items-center gap-1 text-[10px] text-white/30 hover:text-white transition-colors"><Book className="w-3 h-3"/>DB Security</Link>
           </div>
           <div className="space-y-2">
             {(data?.recentErrors||[]).slice(0,5).map((e)=>(
