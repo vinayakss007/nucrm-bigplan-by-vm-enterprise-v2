@@ -1,7 +1,4 @@
 {
-  "app/tenant/ai/lead-scoring/page.tsx": [
-    "leads"
-  ],
   "app/tenant/ai/summarize/page.tsx": [
     "companies",
     "contacts",
