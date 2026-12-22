@@ -63,6 +63,17 @@ describe('contract-shape detection (#3773)', () => {
     expect([...apiUrls(src)]).toEqual(['/api/tenant/admin/localization']);
   });
 
+  it('resolves the URL of the canonical client helpers, not only useApiQuery (#4513)', () => {
+    const src = `
+      const data = await fetchJsonOrThrow<{ invoiceId: string }>(\`/api/tenant/quotes/\${id}/convert-to-invoice\`, { method: 'POST' });
+      const rows = await apiFetcher<Row[]>('/api/tenant/contacts');
+    `;
+    expect([...apiUrls(src)].sort()).toEqual([
+      '/api/tenant/contacts',
+      '/api/tenant/quotes/${id}/convert-to-invoice',
+    ]);
+  });
+
   it('finds the URL when the first arg is an array key containing a comma (#4191)', () => {
     const src = `
       const { data } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me', { retry: false });

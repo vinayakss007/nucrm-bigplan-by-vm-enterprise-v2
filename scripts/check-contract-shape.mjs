@@ -210,6 +210,12 @@ export function apiUrls(src) {
   const re = /useApiQuery\s*(?:<[^(]*>)?\s*\(\s*(?:\[[^\]]*\]|[^,])+,\s*['"`]([^'"`]+)['"`]/g;
   let m;
   while ((m = re.exec(src)) !== null) urls.add(m[1]);
+  // The canonical client helpers take the URL as their FIRST argument
+  // (`fetchJsonOrThrow('/api/x', …)`, `apiFetcher<T>('/api/x')`). They read a
+  // route too, so they resolve like useApiQuery's URL instead of leaving the
+  // file's reads pinned in the ledger.
+  const direct = /(?:fetchJsonOrThrow|apiFetcher)\s*(?:<[^(]*>)?\s*\(\s*['"`]([^'"`]+)['"`]/g;
+  while ((m = direct.exec(src)) !== null) urls.add(m[1]);
   return urls;
 }
 

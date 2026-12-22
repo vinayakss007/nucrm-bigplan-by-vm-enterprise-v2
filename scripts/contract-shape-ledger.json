@@ -13,9 +13,5 @@
   ],
   "app/tenant/forms/page.tsx": [
     "submissions"
-  ],
-  "app/tenant/quotes/[id]/page.tsx": [
-    "invoiceId",
-    "invoiceNumber"
   ]
 }
