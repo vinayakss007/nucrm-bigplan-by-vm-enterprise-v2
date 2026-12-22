@@ -231,7 +231,11 @@ export function readKeys(src, vars) {
     // One match per access CHAIN, so `resp?.data?.submissions` is the path
     // `data.submissions` (checked against declared nesting), not two loose
     // first-level names (#4513).
-    const re = new RegExp(`\\b${prefix}((?:[ \\t]*\\??\\.[ \\t]*[A-Za-z_$][\\w$]*)+)`, 'g');
+    // `(?<![\\w$.])` keeps a var from matching inside another expression:
+    // with `const { data } = use…` and `submissionsData?.data?.submissions`,
+    // a bare `\\bdata` matched the property access and pinned a key the
+    // forms route never returns (#4513).
+    const re = new RegExp(`(?<![\\w$.])${prefix}((?:[ \\t]*\\??\\.[ \\t]*[A-Za-z_$][\\w$]*)+)`, 'g');
     let m;
     while ((m = re.exec(src)) !== null) {
       const segs = m[1].split('.').map((s) => s.replace(/[^A-Za-z0-9_$]/g, '')).filter(Boolean);

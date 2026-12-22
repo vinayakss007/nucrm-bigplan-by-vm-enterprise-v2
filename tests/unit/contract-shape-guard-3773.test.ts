@@ -82,6 +82,13 @@ describe('contract-shape detection (#3773)', () => {
     expect([...apiUrls(src)].sort()).toEqual(['/api/tenant/me', '/api/tenant/tickets']);
   });
 
+  it('does not match a query variable inside another expression (#4513)', () => {
+    // `data` is a query var, but `submissionsData?.data?.submissions` is a
+    // property access on another value, not a read of that response root.
+    expect([...readKeys('submissionsData?.data?.submissions', new Set(['data']))]).toEqual([]);
+    expect([...readKeys('data?.submissions', new Set(['data']))]).toEqual(['submissions']);
+  });
+
   it('declares a route key even when a comment quotes a word (#4513)', () => {
     const src = `return NextResponse.json({
       queries: rows,

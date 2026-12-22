@@ -3,8 +3,5 @@
     "companies",
     "contacts",
     "deals"
-  ],
-  "app/tenant/forms/page.tsx": [
-    "submissions"
   ]
 }
