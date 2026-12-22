@@ -98,7 +98,7 @@ describe('sequence DELETE never claims false success (#3408/#3407)', () => {
     state.status = null;
     const res = await del();
     expect(res.status).toBe(404);
-    expect((await res.json()).error).toBe('Sequence not found');
+    expect((await res.json()).error.message).toBe('Sequence not found');
     expect(state.updates).toEqual([]);
   });
 

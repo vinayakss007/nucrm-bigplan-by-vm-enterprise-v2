@@ -23,12 +23,13 @@ import { logError } from '@/lib/errors-server';
 import { setTenantContext, withTenantContext } from '@/lib/db/rls';
 import { provisionTenantWorkspace } from '@/lib/tenants/provision';
 import { installDefaultModules } from '@/lib/modules/auto-install';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('q')?.trim();
@@ -105,7 +106,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const rawBody = await readJsonBody(request);
     const validated = validateBody(createTenantSchema, rawBody);
@@ -118,7 +119,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       owner_email, owner_name, owner_password, trial_days,
     } = v;
 
-    if (!name?.trim()) return NextResponse.json({ error: 'name required' }, { status: 400 });
+    if (!name?.trim()) return NextResponse.json(apiFail('BAD_REQUEST', 'name required'), { status: 400 });
 
     const slug = name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 40) + '-' + Date.now().toString(36);
 
@@ -215,7 +216,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const rawBody = await readJsonBody(request);
     const validated = validateBody(updateTenantSchema, rawBody);
@@ -227,7 +228,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     // schema, so reading them from the raw body is correct.
     const id = rawBody.id;
     const expectedUpdatedAt: string | Date | null | undefined = rawBody.expectedUpdatedAt ?? rawBody._updated_at;
-    if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'id required'), { status: 400 });
 
     // Map validated snake_case fields to their camelCase Drizzle columns.
  
@@ -253,7 +254,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       mappedUpdates.trialEndsAt = null;
     }
 
-    if (!Object.keys(mappedUpdates).length) return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+    if (!Object.keys(mappedUpdates).length) return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
 
     const guard = await concurrencyGuard(db, tenants, id, null, expectedUpdatedAt);
     if (guard) return guard;
@@ -271,7 +272,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       .where(and(...conditions))
       .returning();
 
-    if (!row) return NextResponse.json({ error: 'Tenant was modified by another user — please refresh' }, { status: 409 });
+    if (!row) return NextResponse.json(apiFail('CONFLICT', 'Tenant was modified by another user — please refresh'), { status: 409 });
 
     // Changing the plan used to move only the label: an upgrade left the
     // customer on the old tier's module set. Install the new plan's defaults on
@@ -307,10 +308,10 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { id, hard_delete, confirm_name } = await readJsonBody(request);
-    if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'id required'), { status: 400 });
 
     if (hard_delete) {
       // Hard-deleting a tenant is the most destructive operation in the system:
@@ -323,7 +324,7 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
         .where(eq(tenants.id, id))
         .limit(1);
 
-      if (!tenant) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!tenant) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
       // 1. Must be suspended (soft-deleted) first. Previously a single call could
       //    permanently destroy a live, paying tenant.

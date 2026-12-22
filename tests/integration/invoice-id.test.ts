@@ -144,7 +144,7 @@ describe('Invoice [id] API routes', () => {
       );
       expect(res.status).toBe(400);
       const body = await res.json();
-      expect(body.error).toContain('subtotal');
+      expect(body.error.message).toContain('subtotal');
     });
 
     it('returns 400 when no valid fields', async () => {

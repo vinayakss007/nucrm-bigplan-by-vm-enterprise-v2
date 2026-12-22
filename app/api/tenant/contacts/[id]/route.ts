@@ -27,6 +27,7 @@ import { hasRecordGrant } from '@/lib/rbac/record-scope';
 import { stageContactPatchResponse } from '@/lib/rbac/approval-producer';
 import { changedFieldKeys } from '@/lib/automation/changed-fields';
 import { syncCalculatedFields } from '@/lib/formula/sync';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // #1615: withApiRoute pins ONE connection for the whole handler body (auth +
 // all db queries share it) so RLS is enforced on the pinned connection. The
@@ -40,7 +41,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (deny) return deny;
     
     const contactId = (await params).id;
-    if (!isEntityId(contactId)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!isEntityId(contactId)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     const [row] = await db
       .select({
@@ -81,13 +82,13 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // RBAC: if user lacks view_all, only allow access to own records
     if (!can(ctx, 'contacts.view_all')) {
       const isOwner = row.assignedTo === ctx.userId || row.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'contacts', row.id, 'read'))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -119,7 +120,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (deny) return deny;
 
     const contactId = (await params).id;
-    if (!isEntityId(contactId)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!isEntityId(contactId)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     const rawBody = await readJsonBody(req);
     // #2597 A2: drop keys the role may not write (STRIP, not 403) before the
     // column map; a multi-key PATCH still applies the permitted keys.
@@ -204,13 +205,13 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, ctx.tenantId), sql`${contacts.deletedAt} IS NULL`))
       .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // RBAC: if user lacks view_all, only allow editing own records
     if (!can(ctx, 'contacts.view_all')) {
       const isOwner = existing.assignedTo === ctx.userId || existing.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'contacts', contactId, 'write'))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -249,7 +250,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       return [r];
     });
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // #4760: recompute calculated custom fields from the updated row.
     await syncCalculatedFields(ctx.tenantId, 'contact', contactId, row);
@@ -342,7 +343,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     if (deny) return deny;
 
     const contactId = (await params).id;
-    if (!isEntityId(contactId)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!isEntityId(contactId)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // RBAC: if user lacks view_all, only allow deleting own records
     if (!can(ctx, 'contacts.view_all')) {
@@ -352,9 +353,9 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
         .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, ctx.tenantId), sql`${contacts.deletedAt} IS NULL`))
         .limit(1);
 
-      if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       if (existing.assignedTo !== ctx.userId && existing.createdBy !== ctx.userId) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -392,7 +393,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       return { cancelledEnrollments };
     });
 
-    if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!deleted) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     await logAudit({
       tenantId: ctx.tenantId,
