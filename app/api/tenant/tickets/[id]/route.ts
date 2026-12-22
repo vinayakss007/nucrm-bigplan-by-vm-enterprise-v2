@@ -31,6 +31,8 @@ import { transitionStatus } from '@/lib/state/transition';
 import { allowedFromStatus } from '@/lib/state/transitions';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { setIncludeDeleted } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -402,7 +404,22 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     if (permErr) return permErr;
 
     const now = new Date();
-    await db.update(supportTickets).set({ deletedAt: now, updatedAt: now }).where(and(eq(supportTickets.tenantId, ctx.tenantId), eq(supportTickets.id, id)));
+    // 0146 armed every policy's WITH CHECK with the tombstone predicate
+    // (`deleted_at IS NULL OR app.include_deleted`). A soft delete flips
+    // deleted_at, so the NEW row is a tombstone and the check refuses it with
+    // 42501 unless this transaction opts in. SET LOCAL drops at COMMIT, so the
+    // privilege does not outlive the one statement.
+    const deleted = await db.transaction(async (tx) => {
+      await setIncludeDeleted(tx);
+      return tx.update(supportTickets)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(and(eq(supportTickets.tenantId, ctx.tenantId), eq(supportTickets.id, id)))
+        .returning({ id: supportTickets.id });
+    });
+    // A row the policy did not admit is a 404, not a 200 that claims a delete.
+    if (deleted.length === 0) {
+      return NextResponse.json(apiFail('NOT_FOUND', 'Ticket not found'), { status: 404 });
+    }
 
     return NextResponse.json({ data: { id, deleted: true } });
  
