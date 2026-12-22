@@ -16,6 +16,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { logAudit } from '@/lib/audit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /** Minimal RFC4180-ish parser: quoted fields, escaped quotes, CRLF. */
 function parseCSV(text: string): Record<string, string>[] {
@@ -66,8 +67,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const { csv, skipDuplicates, updateExisting } = validated.data;
 
     const rows = parseCSV(csv);
-    if (!rows.length) return NextResponse.json({ error: 'No data rows found in CSV' }, { status: 400 });
-    if (rows.length > 10000) return NextResponse.json({ error: 'CSV too large (max 10,000 rows)' }, { status: 400 });
+    if (!rows.length) return NextResponse.json(apiFail('VALIDATION_ERROR', 'No data rows found in CSV'), { status: 400 });
+    if (rows.length > 10000) return NextResponse.json(apiFail('VALIDATION_ERROR', 'CSV too large (max 10,000 rows)'), { status: 400 });
 
     // Every read/write goes through the tenant-bound client: the raw pool
     // client has no tenant GUC and would silently return zero rows (#3405).
