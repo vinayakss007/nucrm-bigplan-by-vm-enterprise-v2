@@ -67,7 +67,7 @@ function RoleEditor({ role, onSave, onClose }: {
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
           <div><h2 id={titleId} className="font-semibold">{role?.id ? `Edit: ${role.name}` : 'New Role'}</h2><p className="text-xs text-muted-foreground">{granted}/{PERMISSIONS.length} permissions</p></div>
-          <button onClick={close} aria-label="Close role editor" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={close} aria-label="Close role editor" className="min-h-11 min-w-11 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto scrollbar-thin p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

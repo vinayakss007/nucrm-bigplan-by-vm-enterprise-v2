@@ -830,8 +830,8 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
             <div className="px-4 py-3 border-t border-border flex items-center justify-between bg-muted/10">
               <p className="text-xs text-muted-foreground">Showing <span className="font-semibold text-foreground">{offset+1}–{Math.min(offset+leads.length,total)}</span> of <span className="font-semibold text-foreground">{total.toLocaleString()}</span> leads</p>
               <div className="flex items-center gap-1.5">
-                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={()=>load(Math.max(0,offset-limit),activeStatus,debouncedSearch)} disabled={offset===0 || loading}>← Prev</Button>
-                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={()=>load(offset+limit,activeStatus,debouncedSearch)} disabled={offset+leads.length>=total || loading}>Next →</Button>
+                <Button variant="outline" size="sm" className="h-7 max-sm:h-11 text-xs" onClick={()=>load(Math.max(0,offset-limit),activeStatus,debouncedSearch)} disabled={offset===0 || loading}>← Prev</Button>
+                <Button variant="outline" size="sm" className="h-7 max-sm:h-11 text-xs" onClick={()=>load(offset+limit,activeStatus,debouncedSearch)} disabled={offset+leads.length>=total || loading}>Next →</Button>
               </div>
             </div>
           )}

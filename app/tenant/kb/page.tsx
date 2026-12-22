@@ -269,7 +269,7 @@ function CreateArticleModal({
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl animate-scale-in max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-card z-10">
           <h2 id={titleId} className="font-semibold">New Article</h2>
-          <button onClick={close} aria-label="Close new article" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={close} aria-label="Close new article" className="min-h-11 min-w-11 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
