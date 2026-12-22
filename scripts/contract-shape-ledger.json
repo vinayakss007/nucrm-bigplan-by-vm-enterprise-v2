@@ -3,10 +3,6 @@
     "errors",
     "queries"
   ],
-  "app/superadmin/errors/page.tsx": [
-    "errors",
-    "summary"
-  ],
   "app/tenant/ai/lead-scoring/page.tsx": [
     "leads"
   ],
