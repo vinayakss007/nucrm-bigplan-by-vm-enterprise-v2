@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { logger } from '@/lib/logger';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
+import { getTenantResendConfig, type TenantResendConfig } from '@/lib/integrations/resend-config';
 import type * as Nodemailer from 'nodemailer';
 
 /**
@@ -76,8 +77,8 @@ function getFromAddress(): string {
   return `${name} <${email}>`;
 }
 
-async function sendViaResend(payload: EmailPayload): Promise<SendResult> {
-  const key = process.env.RESEND_API_KEY;
+async function sendViaResend(payload: EmailPayload, tenantConfig?: TenantResendConfig | null): Promise<SendResult> {
+  const key = process.env.RESEND_API_KEY || tenantConfig?.apiKey;
   if (!key) return { success: false, error: 'RESEND_API_KEY not set' };
 
   try {
@@ -95,7 +96,7 @@ async function sendViaResend(payload: EmailPayload): Promise<SendResult> {
         'Authorization': `Bearer ${key}`,
       },
       body: JSON.stringify({
-        from: payload.from ?? getFromAddress(),
+        from: payload.from ?? tenantConfig?.fromEmail ?? getFromAddress(),
         to: Array.isArray(payload.to) ? payload.to : [payload.to],
         subject: payload.subject,
         html: payload.html,
@@ -168,11 +169,9 @@ async function sendViaSMTP(payload: EmailPayload): Promise<SendResult> {
         port,
         secure,
         // Bounded like every HTTP provider above (AbortSignal.timeout):
-        // without these, nodemailer's own defaults apply (see below).
         // nodemailer's defaults are a 2-minute connection timeout and a
-        // 10-minute socket timeout, so a wedged SMTP server held sendEmail
-        // (and every cron/request caller awaiting it) for up to 10 minutes.
-        // — and the cron/request callers awaiting it — for up to 10 minutes.
+        // 10-minute socket timeout, so a wedged SMTP server would hold
+        // sendEmail (and every cron/request caller) for up to 10 minutes.
         // socketTimeout is inactivity-based, not a total-duration cap.
         connectionTimeout: 10_000,
         greetingTimeout: 10_000,
@@ -259,9 +258,12 @@ let missingProviderReported = false;
 export async function sendEmail(payload: EmailPayload): Promise<SendResult> {
   const recipients = Array.isArray(payload.to) ? payload.to.join(', ') : payload.to;
 
+  // Only when the process has no env key: see lib/integrations/resend-config.
+  const tenantResend = process.env.RESEND_API_KEY ? null : await getTenantResendConfig().catch(() => null);
+
   // Try Resend first
-  if (process.env.RESEND_API_KEY) {
-    const result = await sendViaResend(payload);
+  if (process.env.RESEND_API_KEY || tenantResend) {
+    const result = await sendViaResend(payload, tenantResend);
     if (result.success) return result;
     console.warn('[email] Resend failed, trying SMTP fallback:', result.error);
 
@@ -287,12 +289,9 @@ export async function sendEmail(payload: EmailPayload): Promise<SendResult> {
     return { success: true, provider: 'console (dev)' };
   }
 
-  // Production with NO provider configured — the exact #1041 scenario. This is a
-  // deployment state, not a per-message fault: every transactional send (reset,
-  // invite, trial warning, cron alert) reaches this same line, so it wrote 42
-  // error-level rows over two days while repeating itself. Record it once per
-  // process at the severity a missing env var deserves; a provider that is
-  // configured and then rejects a send stays a per-send error above.
+  // Production with NO provider configured (#1041): a deployment state, not a
+  // per-message fault, so it is recorded once per process at warning level. A
+  // configured provider that rejects a send stays a per-send error above.
   if (!missingProviderReported) {
     missingProviderReported = true;
     await reportEmailFailure(
