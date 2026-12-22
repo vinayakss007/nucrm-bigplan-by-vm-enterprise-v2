@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -253,10 +254,10 @@ export default function AutomationPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <a href="/tenant/automation/builder"
+          <Link href="/tenant/automation/builder"
             className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border hover:bg-accent text-sm font-semibold transition-colors">
             <Workflow className="w-4 h-4"/>Open Builder
-          </a>
+          </Link>
           <button onClick={() => { setShowCreate(true); setTab('custom'); }}
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
             <Plus className="w-4 h-4"/>New Automation

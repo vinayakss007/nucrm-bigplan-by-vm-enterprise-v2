@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -331,7 +332,7 @@ export default function TenantGeneralSettings() {
               disabled={tenant?.planId !== 'enterprise'}
             />
             {!failed && tenant?.planId !== 'enterprise' && (
-              <p className="text-xs text-muted-foreground mt-1">Custom domains require the Enterprise plan. <a href="/tenant/settings/billing" className="text-violet-600 hover:underline">Upgrade →</a></p>
+              <p className="text-xs text-muted-foreground mt-1">Custom domains require the Enterprise plan. <Link href="/tenant/settings/billing" className="text-violet-600 hover:underline">Upgrade →</Link></p>
             )}
             {form.custom_domain && tenant?.planId==='enterprise' && (
               <div className="mt-2 p-3 bg-muted/30 rounded-lg space-y-1.5">

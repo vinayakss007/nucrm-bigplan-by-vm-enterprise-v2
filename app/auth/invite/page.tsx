@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CheckCircle, AlertTriangle, Loader2, Mail } from 'lucide-react';
@@ -94,7 +95,7 @@ function AcceptInviteContent() {
         <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-950/30 flex items-center justify-center mx-auto"><AlertTriangle className="w-7 h-7 text-red-500" /></div>
         <h1 className="text-xl font-bold">Invitation Invalid</h1>
         <p className="text-muted-foreground">{view.message}</p>
-        <a href="/auth/login" className="inline-flex items-center px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-medium hover:bg-violet-700">Go to Login</a>
+        <Link href="/auth/login" className="inline-flex items-center px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-medium hover:bg-violet-700">Go to Login</Link>
       </div>
     </div>
   );
