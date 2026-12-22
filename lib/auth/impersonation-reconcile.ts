@@ -20,10 +20,10 @@ import { eq, and, isNull, isNotNull, lt } from 'drizzle-orm';
 import { setSuperAdminContext, setImpersonationContext } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
 
-// Impersonation tokens are minted with a 1-day expiry; a session with no
-// heartbeat past that plus an hour of grace can never be stopped by its
-// owner, so it is safe (and required) to reconcile.
-const STALE_GRACE_MS = 24 * 60 * 60 * 1000 + 60 * 60 * 1000;
+// Impersonation is capped at one hour (see the start route): a session with no
+// heartbeat an hour past that can never be stopped by its owner, so it is safe
+// (and required) to reconcile.
+const STALE_GRACE_MS = 2 * 60 * 60 * 1000;
 const RECONCILE_BATCH = 100;
 
 export interface OriginalMembershipState {

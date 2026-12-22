@@ -21,10 +21,10 @@ const ROOT = join(import.meta.dirname!, '..', '..');
 const start = readFileSync(join(ROOT, 'app/api/superadmin/impersonate/route.ts'), 'utf8');
 
 describe('#4509 impersonation restore credential', () => {
-  it('mints a dedicated 1-day restore token instead of parking the live session cookie', () => {
+  it('mints a dedicated short-lived restore token instead of parking the live session cookie', () => {
     expect(start).toContain('createToken(ctx.userId, 1)');
     expect(start).not.toContain("request.cookies.get('nucrm_session')");
-    expect(start).toContain('setImpersonationTokenCookie(restoreToken, 1)');
+    expect(start).toContain('setImpersonationTokenCookie(restoreToken, IMPERSONATION_TTL_HOURS / 24)');
   });
 
   it('gives the restore credential its own revocable sessions row, expiring with the token', () => {

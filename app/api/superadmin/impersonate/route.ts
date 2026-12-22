@@ -104,7 +104,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // could never match a real token. The record is written directly instead.
     const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0] || null;
     const userAgent = (request.headers.get('user-agent') || '').slice(0, 255);
-    const sessionExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    // Impersonation is a short support window, not a day-long login: the
+    // impersonated session row, its cookie and the parked restore cookie all
+    // expire after one hour. Returning to /superadmin ends it immediately
+    // (proxy.ts), this is the hard cap for a forgotten window.
+    const IMPERSONATION_TTL_HOURS = 1;
+    const sessionExpiry = new Date(Date.now() + IMPERSONATION_TTL_HOURS * 60 * 60 * 1000);
     const targetToken = await createToken(targetUserId, 1);
     const targetTokenHash = await hashToken(targetToken);
     // #4509: park a DEDICATED restore credential — minted for this
@@ -288,8 +293,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       expiresAt,
     });
 
-    await setImpersonationTokenCookie(restoreToken, 1);
-    await setSessionCookie(targetToken, 1);
+    await setImpersonationTokenCookie(restoreToken, IMPERSONATION_TTL_HOURS / 24);
+    await setSessionCookie(targetToken, IMPERSONATION_TTL_HOURS / 24);
 
     await logSuperAdminAction({
       adminId: ctx.userId,
