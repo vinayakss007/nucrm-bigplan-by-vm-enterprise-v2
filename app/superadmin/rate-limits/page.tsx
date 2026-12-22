@@ -99,16 +99,22 @@ export default function SuperAdminRateLimitsPage() {
   };
 
   const updateGlobalLimit = (key: string, value: string) => {
-    const num = parseInt(value, 10);
-    if (isNaN(num) || num < 0) return;
-    setEditGlobal(prev => ({ ...prev, [key]: num }));
+    setEditGlobal(prev => {
+      const next = { ...prev };
+      if (value === '') delete next[key];
+      else { const num = parseInt(value, 10); if (isNaN(num) || num < 0) return prev; next[key] = num; }
+      return next;
+    });
     setHasChanges(true);
   };
 
   const updatePlanLimit = (key: string, value: string) => {
-    const num = parseInt(value, 10);
-    if (isNaN(num) || num < 0) return;
-    setEditLimits(prev => ({ ...prev, [key]: num }));
+    setEditLimits(prev => {
+      const next = { ...prev };
+      if (value === '') delete next[key];
+      else { const num = parseInt(value, 10); if (isNaN(num) || num < 0) return prev; next[key] = num; }
+      return next;
+    });
     setHasChanges(true);
   };
 
@@ -201,7 +207,7 @@ export default function SuperAdminRateLimitsPage() {
 
   const inp = "w-full px-3 py-2 rounded-lg border border-white/10 bg-white/5 text-sm text-white placeholder-white/20 focus:outline-none focus:border-violet-500";
 
-  const renderLimitField = (ep: RateLimitEndpoint, value: number, onChange: (v: string) => void, isGlobal: boolean) => (
+  const renderLimitField = (ep: RateLimitEndpoint, value: number | '', onChange: (v: string) => void, isGlobal: boolean) => (
     <div key={ep.key} className="p-3 rounded-lg border border-white/5 bg-white/[0.02]">
       <div className="flex items-center justify-between mb-1">
         <label htmlFor="rate-limits-ep-label" className="text-xs font-medium text-white/70">{ep.label}</label>
@@ -302,7 +308,7 @@ export default function SuperAdminRateLimitsPage() {
       {/* Tab Navigation */}
       <div className="flex items-center gap-2">
         <button
-          onClick={() => { setActiveTab('global'); setHasChanges(false); }}
+          onClick={() => setActiveTab('global')}
           className={cn(
             'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
             activeTab === 'global' ? 'bg-violet-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'
@@ -311,7 +317,7 @@ export default function SuperAdminRateLimitsPage() {
           <Globe className="w-4 h-4" />Global Defaults
         </button>
         <button
-          onClick={() => { setActiveTab('plans'); setHasChanges(false); }}
+          onClick={() => setActiveTab('plans')}
           className={cn(
             'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
             activeTab === 'plans' ? 'bg-violet-600 text-white' : 'bg-white/5 text-white/50 hover:bg-white/10'
@@ -333,7 +339,7 @@ export default function SuperAdminRateLimitsPage() {
           </div>
           <div className="p-5 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {endpoints.map(ep => renderLimitField(ep, editGlobal[ep.key] ?? 0, (v) => updateGlobalLimit(ep.key, v), true))}
+              {endpoints.map(ep => renderLimitField(ep, editGlobal[ep.key] ?? '', (v) => updateGlobalLimit(ep.key, v), true))}
             </div>
 
             <div className="flex items-center gap-3 pt-3 border-t border-white/5">
@@ -386,7 +392,7 @@ export default function SuperAdminRateLimitsPage() {
             {selectedPlan && (
               <div className="space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {endpoints.map(ep => renderLimitField(ep, editLimits[ep.key] ?? 0, (v) => updatePlanLimit(ep.key, v), false))}
+                  {endpoints.map(ep => renderLimitField(ep, editLimits[ep.key] ?? '', (v) => updatePlanLimit(ep.key, v), false))}
                 </div>
 
                 <div className="flex items-center gap-3 pt-3 border-t border-white/5">
