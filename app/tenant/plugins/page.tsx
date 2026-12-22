@@ -13,7 +13,7 @@ import { cn, formatDateTimeShort } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
-import { OAuthConnect } from '@/components/tenant/plugins/oauth-connect';
+import { OAuthConnect, OAuthOutcomeToast } from '@/components/tenant/plugins/oauth-connect';
 import { PLUGIN_TEMPLATES } from '@/lib/plugins/templates';
 
 type Tab = 'my_plugins' | 'create' | 'templates';
@@ -160,6 +160,7 @@ export default function PluginsPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      <OAuthOutcomeToast />
       <div>
         <h1 className="text-xl font-bold flex items-center gap-2"><Puzzle className="w-5 h-5" />Custom Plugins</h1>
         <p className="text-sm text-muted-foreground">Create and manage custom API plugins for your CRM</p>
