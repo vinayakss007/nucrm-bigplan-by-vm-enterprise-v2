@@ -24,6 +24,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const MAX_BULK = 500;
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
@@ -64,13 +65,13 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       }
       const matched = await db.select({ id: tasks.id }).from(tasks).where(and(mine, ...whereConditions));
       task_ids = matched.map(r => r.id);
-      if (!task_ids.length) return NextResponse.json({ error: 'No tasks match the provided filters' }, { status: 404 });
-      if (task_ids.length > MAX_BULK) return NextResponse.json({ error: `Max ${MAX_BULK} tasks per bulk operation (matched ${task_ids.length})` }, { status: 400 });
+      if (!task_ids.length) return NextResponse.json(apiFail('NOT_FOUND', 'No tasks match the provided filters'), { status: 404 });
+      if (task_ids.length > MAX_BULK) return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} tasks per bulk operation (matched ${task_ids.length})`), { status: 400 });
     } else {
       if (!Array.isArray(task_ids) || !task_ids.length)
-        return NextResponse.json({ error: 'task_ids array required' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'task_ids array required'), { status: 400 });
       if (task_ids.length > MAX_BULK)
-        return NextResponse.json({ error: `Max ${MAX_BULK} tasks per bulk operation` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} tasks per bulk operation`), { status: 400 });
     }
 
     // Validate IDs belong to this tenant
@@ -98,7 +99,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // before the switch was even entered. Same exemption as deals/leads (#2692) —
     // the case resolves its own set below.
     if (!validIds.length && action !== 'restore')
-      return NextResponse.json({ error: 'No valid tasks found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'No valid tasks found'), { status: 404 });
 
     let affected = 0;
 
@@ -132,7 +133,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'tasks.assign');
         if (deny) return deny;
         const assignTo = payload.assigned_to as string | undefined;
-        if (!assignTo) return NextResponse.json({ error: 'assigned_to required' }, { status: 400 });
+        if (!assignTo) return NextResponse.json(apiFail('BAD_REQUEST', 'assigned_to required'), { status: 400 });
 
         const [member] = await db
           .select({ userId: tenantMembers.userId })
@@ -145,7 +146,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
             )
           )
           .limit(1);
-        if (!member) return NextResponse.json({ error: 'Assignee not found in this workspace' }, { status: 404 });
+        if (!member) return NextResponse.json(apiFail('NOT_FOUND', 'Assignee not found in this workspace'), { status: 404 });
 
         const res = await db
           .update(tasks)
@@ -169,7 +170,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (deny) return deny;
         const priority = payload.priority as string | undefined;
         if (!priority || !PRIORITIES.includes(priority))
-          return NextResponse.json({ error: `priority must be one of: ${PRIORITIES.join(', ')}` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `priority must be one of: ${PRIORITIES.join(', ')}`), { status: 400 });
 
         const res = await db
           .update(tasks)
@@ -255,7 +256,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (dueRaw) {
           const d = new Date(dueRaw);
           if (Number.isNaN(d.getTime()))
-            return NextResponse.json({ error: 'due_date is invalid' }, { status: 400 });
+            return NextResponse.json(apiFail('BAD_REQUEST', 'due_date is invalid'), { status: 400 });
           due = d;
         }
 
@@ -302,7 +303,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (deny) return deny;
         const fieldKey = payload['field_key'] as string | undefined;
         const fieldValue = payload['field_value'];
-        if (!fieldKey) return NextResponse.json({ error: 'field_key required' }, { status: 400 });
+        if (!fieldKey) return NextResponse.json(apiFail('BAD_REQUEST', 'field_key required'), { status: 400 });
         
         const res = await db
           .update(tasks)
@@ -364,7 +365,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           );
         const restorableIds = restorable.map(r => r.id);
         if (!restorableIds.length) {
-          return NextResponse.json({ error: 'No deleted tasks found to restore' }, { status: 404 });
+          return NextResponse.json(apiFail('NOT_FOUND', 'No deleted tasks found to restore'), { status: 404 });
         }
 
         const res = await db
@@ -389,11 +390,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'tasks.edit');
         if (deny) return deny;
         const segId = payload['segment_id'] as string | undefined;
-        if (!segId) return NextResponse.json({ error: 'segment_id required' }, { status: 400 });
+        if (!segId) return NextResponse.json(apiFail('BAD_REQUEST', 'segment_id required'), { status: 400 });
         const [seg] = await db.select({ id: segments.id }).from(segments)
           .where(and(eq(segments.id, segId), eq(segments.tenantId, ctx.tenantId), isNull(segments.deletedAt)))
           .limit(1);
-        if (!seg) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+        if (!seg) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
         const memberValues = validIds.map(entityId => ({ segmentId: segId, entityId, tenantId: ctx.tenantId }));
         // #3220 — `onConflictDoNothing` silently skips the ids that are already
         // members, so `rowCount` was honest about how many rows were created while
@@ -410,7 +411,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         break;
       }
       default:
-        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Unknown action: ${action}`), { status: 400 });
     }
 
     await logAudit({

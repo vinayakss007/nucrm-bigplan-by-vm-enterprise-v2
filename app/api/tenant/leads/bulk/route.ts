@@ -25,6 +25,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { firstStepDueAt } from '@/lib/cron/sequence-steps';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const MAX_BULK = 500;
 
@@ -40,9 +41,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const { action, lead_ids, payload = {} } = body;
 
     if (!Array.isArray(lead_ids) || !lead_ids.length)
-      return NextResponse.json({ error: 'lead_ids array required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'lead_ids array required'), { status: 400 });
     if (lead_ids.length > MAX_BULK)
-      return NextResponse.json({ error: `Max ${MAX_BULK} leads per bulk operation` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} leads per bulk operation`), { status: 400 });
 
     // #2692 — into both id sets this route writes, the way #2671/#2673/#2674 put
     // it into deals, contacts and tasks. Without it a `sales_rep` (whose
@@ -69,7 +70,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // above (deletedAt IS NULL) never matches — it resolves its own set of
     // restorable ids, so don't bail out here for that action.
     if (!validIds.length && action !== 'restore')
-      return NextResponse.json({ error: 'No valid leads found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'No valid leads found'), { status: 404 });
 
     // #2618 — mirror of the deals bulk gate (#2641): status/assign write real
     // lead columns straight from payload keys, and stripping the action's only
@@ -105,7 +106,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (deny) return deny;
         const STATUSES = ['new','contacted','qualified','unqualified','converted','lost'];
         if (!STATUSES.includes(payload.lead_status))
-          return NextResponse.json({ error: `lead_status must be one of: ${STATUSES.join(', ')}` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `lead_status must be one of: ${STATUSES.join(', ')}`), { status: 400 });
 
         // Converted leads must go through the full lead→contact conversion
         // pipeline (same logic as POST /api/tenant/leads/[id]/convert), not a
@@ -171,7 +172,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       case 'assign': {
         const deny = requirePerm(ctx, 'leads.assign');
         if (deny) return deny;
-        if (!payload.assigned_to) return NextResponse.json({ error: 'assigned_to required' }, { status: 400 });
+        if (!payload.assigned_to) return NextResponse.json(apiFail('BAD_REQUEST', 'assigned_to required'), { status: 400 });
         
         const [member] = await db
           .select({ userId: tenantMembers.userId })
@@ -185,7 +186,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           )
           .limit(1);
           
-        if (!member) return NextResponse.json({ error: 'Assignee not found' }, { status: 404 });
+        if (!member) return NextResponse.json(apiFail('NOT_FOUND', 'Assignee not found'), { status: 404 });
         
         const res = await db
           .update(leads)
@@ -206,7 +207,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'leads.edit');
         if (deny) return deny;
         const tag = payload.tag?.trim();
-        if (!tag) return NextResponse.json({ error: 'tag required' }, { status: 400 });
+        if (!tag) return NextResponse.json(apiFail('BAD_REQUEST', 'tag required'), { status: 400 });
         
         const res = await db
           .update(leads)
@@ -270,7 +271,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         if (deny) return deny;
         const fieldKey = payload['field_key'] as string | undefined;
         const fieldValue = payload['field_value'];
-        if (!fieldKey) return NextResponse.json({ error: 'field_key required' }, { status: 400 });
+        if (!fieldKey) return NextResponse.json(apiFail('BAD_REQUEST', 'field_key required'), { status: 400 });
         
         const res = await db
           .update(leads)
@@ -331,7 +332,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           );
         const restorableIds = restorable.map(r => r.id);
         if (!restorableIds.length) {
-          return NextResponse.json({ error: 'No deleted leads found to restore' }, { status: 404 });
+          return NextResponse.json(apiFail('NOT_FOUND', 'No deleted leads found to restore'), { status: 404 });
         }
 
         // Plan limit check: restoring leads could push count over limit (leads share contacts pool)
@@ -345,7 +346,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           .where(eq(tenants.id, ctx.tenantId));
 
         if (tenantWithPlan && tenantWithPlan.maxContacts != null && ((tenantWithPlan.currentContacts ?? 0) + restorableIds.length) > tenantWithPlan.maxContacts) {
-          return NextResponse.json({ error: `Restore would exceed plan limit of ${tenantWithPlan.maxContacts} contacts (leads share the contacts pool).` }, { status: 403 });
+          return NextResponse.json(apiFail('FORBIDDEN', `Restore would exceed plan limit of ${tenantWithPlan.maxContacts} contacts (leads share the contacts pool).`), { status: 403 });
         }
 
         const res = await db
@@ -371,11 +372,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'leads.edit');
         if (deny) return deny;
         const segId = payload['segment_id'] as string | undefined;
-        if (!segId) return NextResponse.json({ error: 'segment_id required' }, { status: 400 });
+        if (!segId) return NextResponse.json(apiFail('BAD_REQUEST', 'segment_id required'), { status: 400 });
         const [seg] = await db.select({ id: segments.id }).from(segments)
           .where(and(eq(segments.id, segId), eq(segments.tenantId, ctx.tenantId), isNull(segments.deletedAt)))
           .limit(1);
-        if (!seg) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+        if (!seg) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
         const memberValues = validIds.map(entityId => ({ segmentId: segId, entityId, tenantId: ctx.tenantId }));
         // #3220 — RETURNING yields exactly the members this statement created; the
         // ids `onConflictDoNothing` skipped must not appear in the audit.
@@ -392,12 +393,12 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'automations.manage');
         if (deny) return deny;
         const sequenceId = payload['sequence_id'] as string | undefined;
-        if (!sequenceId) return NextResponse.json({ error: 'sequence_id required' }, { status: 400 });
+        if (!sequenceId) return NextResponse.json(apiFail('BAD_REQUEST', 'sequence_id required'), { status: 400 });
         
         const [seq] = await db.select({ id: sequences.id }).from(sequences)
           .where(and(eq(sequences.id, sequenceId), eq(sequences.tenantId, ctx.tenantId), isNull(sequences.deletedAt)))
           .limit(1);
-        if (!seq) return NextResponse.json({ error: 'Sequence not found' }, { status: 404 });
+        if (!seq) return NextResponse.json(apiFail('NOT_FOUND', 'Sequence not found'), { status: 404 });
         
         const leadContacts = await db
           .select({ contactId: leads.contactId })
@@ -412,7 +413,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         
         const contactIds = [...new Set(leadContacts.map(l => l.contactId).filter(Boolean))] as string[];
         if (!contactIds.length)
-          return NextResponse.json({ error: 'No leads with linked contacts found' }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', 'No leads with linked contacts found'), { status: 400 });
         
         await db.transaction(async (tx) => {
           // #2793: without a due date the row is `active` but the cron's due sweep
@@ -438,7 +439,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         break;
       }
       default:
-        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Unknown action: ${action}`), { status: 400 });
     }
 
     await logAudit({
