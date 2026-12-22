@@ -49,7 +49,7 @@ export default function SuperAdminHeader({ profile, stats, onToggleSidebar }: { 
           <button onClick={onToggleSidebar}
             type="button"
             aria-label="Toggle navigation sidebar"
-            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors shrink-0">
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors shrink-0">
             <Menu className="w-4 h-4" aria-hidden="true" />
           </button>
         )}

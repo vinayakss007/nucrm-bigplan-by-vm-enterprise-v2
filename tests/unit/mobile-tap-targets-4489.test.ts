@@ -39,4 +39,9 @@ describe('remaining phone-width controls (#4489)', () => {
     expect(source).toContain('aria-label="Remove entry"')
     expect(source.match(/min-h-11 min-w-11/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
   })
+
+  it('the superadmin sidebar and header toggles meet the target too', () => {
+    expect(read('components/superadmin/sidebar.tsx')).toContain('min-h-11 min-w-11 flex items-center justify-center rounded-md')
+    expect(read('components/superadmin/header.tsx')).toContain('min-h-11 min-w-11 flex items-center justify-center rounded-lg')
+  })
 })
