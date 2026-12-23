@@ -17,6 +17,7 @@ import { escapeLike } from '@/lib/api/sanitize-like';
 import { logError } from '@/lib/errors-server';
 import { parsePageLimit } from '@/lib/api/query-params';
 import { enforceFieldRead, enforceFieldWrite } from '@/lib/rbac/enforce';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const ENTITY_CONFIG: Record<string, {
   label: string;
@@ -89,7 +90,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
 
     const config = ENTITY_CONFIG[type];
     if (!config) {
-      return NextResponse.json({ error: `Unknown entity type: ${type}` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Unknown entity type: ${type}`), { status: 400 });
     }
 
     const safeSort = config.sortFields.includes(sort) ? sort : config.defaultSort;
@@ -196,7 +197,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
         break;
       }
       default: {
-        return NextResponse.json({ error: `Unknown entity type: ${type}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Unknown entity type: ${type}`), { status: 400 });
       }
     }
 
@@ -297,7 +298,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
 
     const allowedFields = EDITABLE_FIELDS[table] || [];
     if (!allowedFields.includes(field)) {
-      return NextResponse.json({ error: `Field '${field}' is not editable` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Field '${field}' is not editable`), { status: 400 });
     }
     // Field-level authz: admin-only fields require an admin (#1161)
     if (!ctx.isAdmin && ADMIN_ONLY_FIELDS[table]?.has(field)) {
@@ -316,7 +317,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     }
     const safeField = field.replace(/[^a-zA-Z0-9_]/g, '');
     if (!safeField || safeField !== field) {
-      return NextResponse.json({ error: 'Invalid field name' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid field name'), { status: 400 });
     }
 
     // Optimistic concurrency guard: truncate both sides to millisecond
@@ -346,7 +347,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
           );
         }
       }
-      return NextResponse.json({ error: 'Record not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Record not found'), { status: 404 });
     }
 
     return NextResponse.json({ ok: true, data: result.rows[0] });
@@ -383,7 +384,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     `);
 
     if (result.rows.length === 0) {
-      return NextResponse.json({ error: 'Record not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Record not found'), { status: 404 });
     }
 
     return NextResponse.json({ ok: true, id });

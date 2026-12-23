@@ -25,6 +25,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { setIncludeDeleted } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const MAX_BULK = 500;
 
@@ -71,14 +72,14 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         .from(supportTickets)
         .where(and(...whereConditions));
       ticket_ids = matched.map(r => r.id);
-      if (!ticket_ids.length) return NextResponse.json({ error: 'No tickets match the provided filters' }, { status: 404 });
-      if (ticket_ids.length > MAX_BULK) return NextResponse.json({ error: `Max ${MAX_BULK} tickets per bulk operation (matched ${ticket_ids.length})` }, { status: 400 });
+      if (!ticket_ids.length) return NextResponse.json(apiFail('NOT_FOUND', 'No tickets match the provided filters'), { status: 404 });
+      if (ticket_ids.length > MAX_BULK) return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} tickets per bulk operation (matched ${ticket_ids.length})`), { status: 400 });
     } else {
       if (!Array.isArray(ticket_ids) || !ticket_ids.length) {
-        return NextResponse.json({ error: 'ticket_ids array required' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'ticket_ids array required'), { status: 400 });
       }
       if (ticket_ids.length > MAX_BULK) {
-        return NextResponse.json({ error: `Max ${MAX_BULK} tickets per bulk operation` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} tickets per bulk operation`), { status: 400 });
       }
     }
 
@@ -96,7 +97,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       );
     const validIds = valid.map(r => r.id);
     if (validIds.length !== ticket_ids.length) {
-      return NextResponse.json({ error: `${ticket_ids.length - validIds.length} tickets not found or unauthorized` }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', `${ticket_ids.length - validIds.length} tickets not found or unauthorized`), { status: 403 });
     }
 
     let affected = 0;
@@ -105,7 +106,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     switch (action) {
       case 'assign': {
         const userId = payload.user_id;
-        if (!userId) return NextResponse.json({ error: 'payload.user_id required' }, { status: 400 });
+        if (!userId) return NextResponse.json(apiFail('BAD_REQUEST', 'payload.user_id required'), { status: 400 });
         await db.transaction(async (tx) => {
           // #3408/#3407: report how many rows the write ACTUALLY touched, and
           // re-assert tenant + live-tombstone in the WHERE — the validation
@@ -127,7 +128,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       case 'status': {
         const status = payload.status;
         if (!status || !VALID_STATUSES.includes(status)) {
-          return NextResponse.json({ error: `payload.status must be one of: ${VALID_STATUSES.join(', ')}` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `payload.status must be one of: ${VALID_STATUSES.join(', ')}`), { status: 400 });
         }
         // #3407: only tickets whose state can move to `status` are eligible;
         // the rest are reported as skipped rather than silently rewritten.
@@ -166,7 +167,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       case 'priority': {
         const priority = payload.priority;
         if (!priority || !VALID_PRIORITIES.includes(priority)) {
-          return NextResponse.json({ error: `payload.priority must be one of: ${VALID_PRIORITIES.join(', ')}` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `payload.priority must be one of: ${VALID_PRIORITIES.join(', ')}`), { status: 400 });
         }
         await db.transaction(async (tx) => {
           const rows = await tx.update(supportTickets)
@@ -206,7 +207,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         break;
       }
       default:
-        return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `Unknown action: ${action}`), { status: 400 });
     }
 
     return NextResponse.json({ ok: true, affected, skipped, action });
