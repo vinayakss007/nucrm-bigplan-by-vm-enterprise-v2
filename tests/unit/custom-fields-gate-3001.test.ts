@@ -114,7 +114,7 @@ describe('custom-field definition mutators require settings.manage (#3001)', () 
     mockRequireAuth.mockResolvedValueOnce(ADMIN);
     const res = await POST(request('/api/tenant/custom-fields?action=register-feature', { featureName: 'x' }));
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe('Super admin only');
+    expect((await res.json()).error.message).toBe('Super admin only');
   });
 
   it('PUT update-definition: 403 for member, past the gate for admin', async () => {

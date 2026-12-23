@@ -118,6 +118,11 @@ function main() {
     else if (n > base) grownOffenders.push({ file, n, base });
     else if (n < base) shrunk.push({ file, n, base });
   }
+  // A file that shed its LAST suppression disappears from `counts`, so the
+  // loop above could never report it and the baseline stayed stale forever.
+  for (const [file, base] of Object.entries(baseline)) {
+    if (counts[file] === undefined) shrunk.push({ file, n: 0, base });
+  }
 
   if (shrunk.length > 0) {
     console.log(

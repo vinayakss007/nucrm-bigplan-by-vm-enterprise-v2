@@ -150,7 +150,7 @@ export default function PlanOfferingsPanel({ planId, planName, onClose }: PlanOf
                         <p className={cn('text-sm font-semibold', o.enabled ? 'text-white' : 'text-white/50')}>
                           {o.name}
                           {o.is_overridden && (
-                            <span className="ml-2 text-[9px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-400 font-bold uppercase">Custom</span>
+                            <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-400 font-bold uppercase">Custom</span>
                           )}
                         </p>
                         <p className="text-[10px] text-white/30 truncate">{o.description}</p>

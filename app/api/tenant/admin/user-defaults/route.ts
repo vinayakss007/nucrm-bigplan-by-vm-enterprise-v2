@@ -24,6 +24,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard, updatedAtMs } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const VALID = {
   theme:           ['light', 'dark', 'system'],
@@ -86,13 +87,13 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const incoming = body.user_defaults;
     if (!incoming || typeof incoming !== 'object')
-      return NextResponse.json({ error: 'user_defaults object required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'user_defaults object required'), { status: 400 });
 
     const safe: Record<string, unknown> = {};
 
@@ -100,7 +101,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       if (incoming[k] === undefined || incoming[k] === null) continue;
       const list = (VALID as Record<string, unknown>)[k] as readonly unknown[] | undefined;
       if (list && !list.includes(incoming[k]))
-        return NextResponse.json({ error: `${k} must be one of ${list.join(', ')}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `${k} must be one of ${list.join(', ')}`), { status: 400 });
       safe[k] = incoming[k];
     }
     for (const k of NUMBER_VALIDATED) {
@@ -108,7 +109,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       const v = Number(incoming[k]);
       const list = (VALID as Record<string, unknown>)[k] as readonly unknown[] | undefined;
       if (list && !list.includes(v))
-        return NextResponse.json({ error: `${k} must be one of ${list.join(', ')}` }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', `${k} must be one of ${list.join(', ')}`), { status: 400 });
       safe[k] = v;
     }
     for (const k of BOOLEAN_KEYS) {
@@ -117,17 +118,17 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     }
     if (typeof incoming.locale === 'string') {
       if (!/^[a-z]{2}(-[A-Z]{2})?$/.test(incoming.locale))
-        return NextResponse.json({ error: 'locale must be like "en" or "en-US"' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'locale must be like "en" or "en-US"'), { status: 400 });
       safe['locale'] = incoming.locale;
     }
     if (typeof incoming.email_signature === 'string') {
       if (incoming.email_signature.length > 5000)
-        return NextResponse.json({ error: 'email_signature too long (max 5000)' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'email_signature too long (max 5000)'), { status: 400 });
       safe['email_signature'] = incoming.email_signature;
     }
 
     if (Object.keys(safe).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
     const guardResult = await concurrencyGuard(db, tenants, ctx.tenantId, ctx.tenantId, (body as Record<string, unknown>).expectedUpdatedAt as string | Date | null | undefined);
@@ -147,7 +148,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       .where(eq(tenants.id, ctx.tenantId))
       .returning({ id: tenants.id });
 
-    if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!updated) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,
@@ -170,14 +171,14 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const [existing] = await db
       .select({ updatedAt: tenants.updatedAt })
       .from(tenants)
       .where(eq(tenants.id, ctx.tenantId))
       .limit(1);
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     const [updated] = await db
       .update(tenants)
@@ -188,7 +189,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       .where(and(eq(tenants.id, ctx.tenantId), updatedAtMs(tenants, existing.updatedAt!)))
       .returning({ id: tenants.id });
 
-    if (!updated) return NextResponse.json({ error: 'Conflicts with another update' }, { status: 409 });
+    if (!updated) return NextResponse.json(apiFail('CONFLICT', 'Conflicts with another update'), { status: 409 });
 
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,

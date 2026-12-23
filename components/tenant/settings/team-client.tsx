@@ -343,7 +343,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div className="col-span-2 sm:col-span-1">
               <label htmlFor="team-email-address" className="block text-xs font-medium text-muted-foreground mb-1.5">Email Address *</label>
               <input id="team-email-address" type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)}

@@ -11,12 +11,13 @@ import { customPlugins } from '@/drizzle/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import type { PluginAuthType, PluginAction, PluginAuthConfig } from '@/lib/plugins/types';
 import { encryptAuthConfig, decryptAuthConfig, redactAuthConfig } from '@/lib/plugins/crypto';
+import { validateAuthorizationCodeConfig } from '@/lib/plugins/oauth';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
-const VALID_AUTH_TYPES: PluginAuthType[] = ['bearer', 'basic', 'api_key_header', 'api_key_query', 'oauth2_client_credentials', 'none'];
+const VALID_AUTH_TYPES: PluginAuthType[] = ['bearer', 'basic', 'api_key_header', 'api_key_query', 'oauth2_client_credentials', 'oauth2_authorization_code', 'none'];
 const VALID_STATUSES = ['active', 'disabled'] as const;
 
 interface RouteContext {
@@ -115,8 +116,13 @@ export const PATCH = withApiRoute(async (request: NextRequest, context: RouteCon
       updates['authType'] = authType as PluginAuthType;
     }
     if (body['authConfig'] !== undefined) {
+      const incoming = body['authConfig'] as PluginAuthConfig;
+      if (incoming.type === 'oauth2_authorization_code') {
+        const problem = validateAuthorizationCodeConfig(incoming);
+        if (problem) return badRequest(problem);
+      }
       // Encrypt authConfig before storing
-      updates['authConfig'] = encryptAuthConfig(body['authConfig'] as PluginAuthConfig);
+      updates['authConfig'] = encryptAuthConfig(incoming);
     }
     if (body['customHeaders'] !== undefined) updates['customHeaders'] = body['customHeaders'];
     if (body['actions'] !== undefined) updates['actions'] = body['actions'] as PluginAction[];

@@ -26,6 +26,7 @@ import { s3ClientOptions } from '@/lib/storage/s3-client';
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 function getS3Client() {
   const cfg = getS3Config();
@@ -115,15 +116,15 @@ export const GET = withApiRoute(async (req: NextRequest) => {
 
     const id = searchParams.get('id');
     if (id) {
-      if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Invalid id format' }, { status: 400 });
+      if (!UUID_RE.test(id)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid id format'), { status: 400 });
 
       const file = await db.query.fileAttachments.findFirst({
         where: and(eq(fileAttachments.id, id), eq(fileAttachments.tenantId, ctx.tenantId)),
       });
-      if (!file) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!file) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
       if (!isS3Configured()) {
-        return NextResponse.json({ error: 'S3 storage not configured' }, { status: 503 });
+        return NextResponse.json(apiFail('SERVICE_UNAVAILABLE', 'S3 storage not configured'), { status: 503 });
       }
 
       const url = await s3SignedUrl(file.filePath, 3600);
@@ -132,8 +133,8 @@ export const GET = withApiRoute(async (req: NextRequest) => {
 
     const resource_type = searchParams.get('resource_type');
     const resource_id   = searchParams.get('resource_id');
-    if (!resource_type || !resource_id) return NextResponse.json({ error: 'resource_type and resource_id required' }, { status: 400 });
-    if (!UUID_RE.test(resource_id)) return NextResponse.json({ error: 'Invalid resource_id format' }, { status: 400 });
+    if (!resource_type || !resource_id) return NextResponse.json(apiFail('BAD_REQUEST', 'resource_type and resource_id required'), { status: 400 });
+    if (!UUID_RE.test(resource_id)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid resource_id format'), { status: 400 });
 
     const files = await db
       .select({
@@ -158,7 +159,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
 
   } catch (err) {
     await logError({ error: err, context: 'files GET', requestMethod: 'GET' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(apiFail('INTERNAL_ERROR', 'Internal server error'), { status: 500 });
   }
 });
 
@@ -170,7 +171,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (denied) return denied;
 
     if (!isS3Configured()) {
-      return NextResponse.json({ error: 'S3 storage not configured' }, { status: 503 });
+      return NextResponse.json(apiFail('SERVICE_UNAVAILABLE', 'S3 storage not configured'), { status: 503 });
     }
 
     const formData = await req.formData();
@@ -178,13 +179,13 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const resource_type = formData.get('resource_type') as string | null;
     const resource_id   = formData.get('resource_id') as string | null;
 
-    if (!file) return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+    if (!file) return NextResponse.json(apiFail('BAD_REQUEST', 'No file provided'), { status: 400 });
     if (!resource_type || !RESOURCE_TYPES.includes(resource_type)) {
-      return NextResponse.json({ error: `resource_type must be one of: ${RESOURCE_TYPES.join(', ')}` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `resource_type must be one of: ${RESOURCE_TYPES.join(', ')}`), { status: 400 });
     }
-    if (!resource_id) return NextResponse.json({ error: 'resource_id required' }, { status: 400 });
-    if (!UUID_RE.test(resource_id)) return NextResponse.json({ error: 'Invalid resource_id format' }, { status: 400 });
-    if (file.size > MAX_FILE_SIZE) return NextResponse.json({ error: 'File too large (max 25 MB)' }, { status: 413 });
+    if (!resource_id) return NextResponse.json(apiFail('BAD_REQUEST', 'resource_id required'), { status: 400 });
+    if (!UUID_RE.test(resource_id)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid resource_id format'), { status: 400 });
+    if (file.size > MAX_FILE_SIZE) return NextResponse.json(apiFail('PAYLOAD_TOO_LARGE', 'File too large (max 25 MB)'), { status: 413 });
 
     // #2432: MAX_FILE_SIZE is a per-file cap shared by every workspace; the
     // tenant's own `max_storage_gb` was never consulted, so "1 GB" plans could
@@ -205,12 +206,12 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (!finalMime && extensionMime) finalMime = extensionMime;
 
     if (!finalMime || !ALLOWED_TYPES.has(finalMime)) {
-      return NextResponse.json({ error: 'File type not allowed', detected: finalMime || 'unknown' }, { status: 415 });
+      return NextResponse.json(apiFail('UNSUPPORTED_MEDIA_TYPE', 'File type not allowed', { detected: finalMime || 'unknown' }), { status: 415 });
     }
 
     const DANGEROUS_EXTS = new Set(['.exe','.bat','.cmd','.com','.msi','.scr','.pif','.vbs','.js','.ws','.wsf','.ps1','.sh','.bash','.csh','.ksh','.rb','.py','.pl','.php','.jsp','.asp','.aspx','.jar','.class','.war','.ear','.dll','.so','.dylib','.bin']);
     if (DANGEROUS_EXTS.has(ext)) {
-      return NextResponse.json({ error: 'File extension not allowed' }, { status: 415 });
+      return NextResponse.json(apiFail('UNSUPPORTED_MEDIA_TYPE', 'File extension not allowed'), { status: 415 });
     }
 
     const [tenantWithPlan] = await db
@@ -226,7 +227,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const usedGb = (Number(tenantWithPlan?.storageUsedBytes) ?? 0) / (1024 ** 3);
     const maxGb = Number(tenantWithPlan?.maxStorageGb) ?? 0;
     if (tenantWithPlan && maxGb > 0 && usedGb >= maxGb) {
-      return NextResponse.json({ error: `Storage limit (${maxGb} GB) reached. Upgrade your plan.` }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', `Storage limit (${maxGb} GB) reached. Upgrade your plan.`), { status: 403 });
     }
 
     const s3Key = `${ctx.tenantId}/${resource_type}/${resource_id}/${randomBytes(16).toString('hex')}${ext || '.bin'}`;
@@ -265,7 +266,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
 
   } catch (err) {
     await logError({ error: err, context: 'files POST', requestMethod: 'POST' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(apiFail('INTERNAL_ERROR', 'Internal server error'), { status: 500 });
   }
 });
 
@@ -278,14 +279,14 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     const denied = requirePerm(ctx, 'documents.manage');
     if (denied) return denied;
     const id = new URL(req.url).searchParams.get('id');
-    if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
-    if (!UUID_RE.test(id)) return NextResponse.json({ error: 'Invalid id format' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'id required'), { status: 400 });
+    if (!UUID_RE.test(id)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid id format'), { status: 400 });
 
     const file = await db.query.fileAttachments.findFirst({
       where: and(eq(fileAttachments.id, id), eq(fileAttachments.tenantId, ctx.tenantId))
     });
 
-    if (!file) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!file) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     if (isS3Configured()) {
       try {
@@ -315,13 +316,13 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       return removed;
     });
 
-    if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!deleted) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action:'delete', entityType:'file', entityId: id });
     return NextResponse.json({ ok: true });
 
   } catch (err) {
     await logError({ error: err, context: 'files DELETE', requestMethod: 'DELETE' });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json(apiFail('INTERNAL_ERROR', 'Internal server error'), { status: 500 });
   }
 });

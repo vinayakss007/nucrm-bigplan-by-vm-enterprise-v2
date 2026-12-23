@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -373,6 +374,7 @@ export default function AtRiskRulesPage() {
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     <button
                       onClick={() => setEditing(rule)}
+                      aria-label="Edit at-risk rule"
                       className="p-2 hover:bg-muted rounded-lg transition-colors text-muted-foreground hover:text-primary"
                     >
                       <Edit2 className="w-4 h-4" />
@@ -421,7 +423,7 @@ export default function AtRiskRulesPage() {
       <div className="p-4 bg-muted/20 border border-dashed rounded-xl flex items-start gap-3">
         <Info className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
         <div className="text-xs text-muted-foreground leading-relaxed">
-          <strong>How it works:</strong> NuCRM's background engine scans your deals every night. It first looks for a rule matching the deal's specific stage. If none is found, it falls back to the "Global" rule. If no global rule is defined, the system default of 14 days idle is used. Flagged deals appear on your <a href="/tenant/ai/at-risk" className="text-primary hover:underline font-medium">At-Risk Dashboard</a>.
+          <strong>How it works:</strong> NuCRM's background engine scans your deals every night. It first looks for a rule matching the deal's specific stage. If none is found, it falls back to the "Global" rule. If no global rule is defined, the system default of 14 days idle is used. Flagged deals appear on your <Link href="/tenant/ai/at-risk" className="text-primary hover:underline font-medium">At-Risk Dashboard</Link>.
         </div>
       </div>
     </div>

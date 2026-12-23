@@ -245,10 +245,10 @@ function ItemRow({ item, status }: { item: SettingsItem; status?: StatusEntry })
         <div className="flex items-center gap-1.5">
           <p className="text-sm font-medium truncate group-hover:text-foreground">{item.label}</p>
           {item.badge === 'new' && (
-            <span className="text-[8px] px-1 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider">New</span>
+            <span className="text-[10px] px-1 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider">New</span>
           )}
           {item.badge === 'beta' && (
-            <span className="text-[8px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
+            <span className="text-[10px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
           )}
         </div>
         {(item.desc || status?.hint) && (

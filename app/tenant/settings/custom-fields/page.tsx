@@ -511,7 +511,7 @@ function FieldFormModal({ mode, field, fieldTypes, onClose, onSubmit }: {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="col-span-2 sm:col-span-1">
               <label htmlFor="cf-field-label" className="text-sm text-gray-400 block mb-1">Field Label *</label>
               <input id="cf-field-label"
@@ -536,7 +536,7 @@ function FieldFormModal({ mode, field, fieldTypes, onClose, onSubmit }: {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="cf-field-type" className="text-sm text-gray-400 block mb-1">Field Type</label>
               <select id="cf-field-type"
@@ -606,7 +606,7 @@ function FieldFormModal({ mode, field, fieldTypes, onClose, onSubmit }: {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"

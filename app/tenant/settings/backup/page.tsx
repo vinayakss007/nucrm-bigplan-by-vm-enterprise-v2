@@ -258,7 +258,7 @@ export default function TenantBackupSettingsPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="bk-bucket-name" className="block text-xs font-medium text-muted-foreground mb-1">
                   Bucket Name
@@ -284,7 +284,7 @@ export default function TenantBackupSettingsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="bk-access-key-id" className="block text-xs font-medium text-muted-foreground mb-1">
                   Access Key ID
@@ -497,7 +497,7 @@ export default function TenantBackupSettingsPage() {
           <p className="text-sm font-semibold">Backup History</p>
           <button
             onClick={reloadBackups}
-            className="text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Reload backup history" className="text-muted-foreground hover:text-foreground transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </button>

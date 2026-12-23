@@ -321,7 +321,7 @@ export default function LocalizationPage() {
                   <span className="text-xs font-mono text-muted-foreground tabular-nums shrink-0">{h.date}</span>
                   <span className="text-sm truncate">{h.name}</span>
                 </div>
-                <button type="button" onClick={() => removeHoliday(h.date, h.name)}
+                <button type="button" onClick={() => removeHoliday(h.date, h.name)} aria-label={`Remove holiday ${h.name}`}
                   className="p-1 text-muted-foreground hover:text-red-600 transition-colors">
                   <X className="w-3.5 h-3.5" />
                 </button>

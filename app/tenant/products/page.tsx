@@ -317,7 +317,7 @@ export default function ProductsPage() {
                   placeholder="Brief description of the product"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="prod-sku" className="block text-sm font-medium mb-1">SKU</label>
                   <input id="prod-sku"

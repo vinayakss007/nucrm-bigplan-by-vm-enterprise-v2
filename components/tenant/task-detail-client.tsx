@@ -132,7 +132,7 @@ export default function TaskDetailClient({ task, permissions, _tenantId, _userId
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/tenant/tasks" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+          <Link href="/tenant/tasks" aria-label="Back to tasks" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div className={cn('w-14 h-14 rounded-2xl flex items-center justify-center text-white text-xl font-bold shrink-0',
@@ -164,7 +164,7 @@ export default function TaskDetailClient({ task, permissions, _tenantId, _userId
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="min-h-11 min-w-11 p-0">
+            <Button variant="ghost" aria-label="Task actions" className="min-h-11 min-w-11 p-0">
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>

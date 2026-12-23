@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -189,7 +190,7 @@ export default function TenantGeneralSettings() {
         {/* Branding */}
         <div className="admin-card p-5 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold"><Palette className="w-4 h-4 text-muted-foreground"/>Branding</div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <span id="gen-logo-label" className="block text-xs font-medium text-muted-foreground mb-2">Logo</span>
               <div className="flex items-center gap-3" role="group" aria-labelledby="gen-logo-label">
@@ -248,7 +249,7 @@ export default function TenantGeneralSettings() {
         {/* Basic info */}
         <div className="admin-card p-5 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold"><Globe className="w-4 h-4 text-muted-foreground"/>Workspace Info</div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2">
               <label htmlFor="gen-workspace-name" className="block text-xs font-medium text-muted-foreground mb-1">Workspace Name</label>
               <input id="gen-workspace-name" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp}/>
@@ -331,7 +332,7 @@ export default function TenantGeneralSettings() {
               disabled={tenant?.planId !== 'enterprise'}
             />
             {!failed && tenant?.planId !== 'enterprise' && (
-              <p className="text-xs text-muted-foreground mt-1">Custom domains require the Enterprise plan. <a href="/tenant/settings/billing" className="text-violet-600 hover:underline">Upgrade →</a></p>
+              <p className="text-xs text-muted-foreground mt-1">Custom domains require the Enterprise plan. <Link href="/tenant/settings/billing" className="text-violet-600 hover:underline">Upgrade →</Link></p>
             )}
             {form.custom_domain && tenant?.planId==='enterprise' && (
               <div className="mt-2 p-3 bg-muted/30 rounded-lg space-y-1.5">

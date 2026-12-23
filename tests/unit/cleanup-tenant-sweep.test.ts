@@ -157,6 +157,7 @@ vi.mock('@/drizzle/schema', () => ({
     acceptedAt: 'invitations.accepted_at',
   },
   passwordResets: { __table: 'password_resets', expiresAt: 'password_resets.expires_at' },
+  errorLogs: { __table: 'error_logs', id: 'error_logs.id', resolved: 'error_logs.resolved', createdAt: 'error_logs.created_at' },
   contacts: { __table: 'contacts', deletedAt: 'contacts.deleted_at' },
   deals: { __table: 'deals', deletedAt: 'deals.deleted_at' },
   companies: { __table: 'companies', deletedAt: 'companies.deleted_at' },
@@ -316,6 +317,21 @@ describe('cleanup cron — split platform / tenant RLS contexts', () => {
     expect(sqlText(sessionStatements[0])).toContain('expires_at < NOW()');
     expect(sessionStatements[0]?.values).toContain(1000);
     expect(body.cleaned.sessions).toBe(1250);
+  });
+
+  it('prunes only resolved error logs older than 30 days, in bounded batches', async () => {
+    // sessions 0 (stop), cron_runs 0 (stop), error_logs 2 then 0 (stop).
+    mockState.platformRowCounts = [0, 0, 2, 0];
+
+    const { POST } = await import('@/app/api/cron/cleanup/route');
+    const body = await (await POST(makeRequest())).json();
+
+    const stmts = mockState.txExecutes.filter((q) => sqlText(q).includes('DELETE FROM error_logs'));
+    expect(stmts).toHaveLength(2);
+    expect(sqlText(stmts[0])).toContain('error_logs.resolved = true');
+    expect(sqlText(stmts[0])).toContain("created_at < NOW() - interval '30 days'");
+    expect(stmts[0]?.values).toContain(1000);
+    expect(body.cleaned.error_logs).toBe(2);
   });
 
   it('clears expired password resets in the platform context too', async () => {

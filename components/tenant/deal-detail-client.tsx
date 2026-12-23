@@ -312,7 +312,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-4 min-w-0">
-          <Link href="/tenant/deals" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+          <Link href="/tenant/deals" aria-label="Back to deals" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-500 flex items-center justify-center text-white text-xl font-bold shrink-0">
@@ -342,7 +342,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="min-h-11 min-w-11 p-0">
+            <Button variant="ghost" aria-label="Deal actions" className="min-h-11 min-w-11 p-0">
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -675,7 +675,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
               <label htmlFor="deal-title" className={lbl}>Title *</label>
               <input id="deal-title" className={inp} value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} required />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="deal-value" className={lbl}>Value</label>
                 <input id="deal-value" type="number" className={inp} value={editForm.value} onChange={e => setEditForm(f => ({ ...f, value: e.target.value }))} />
@@ -685,7 +685,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                 <input id="deal-probability" type="number" className={inp} value={editForm.probability} onChange={e => setEditForm(f => ({ ...f, probability: e.target.value }))} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="deal-stage" className={lbl}>Stage</label>
                 <select id="deal-stage" className={inp} value={editForm.stage} onChange={e => setEditForm(f => ({ ...f, stage: e.target.value }))}>

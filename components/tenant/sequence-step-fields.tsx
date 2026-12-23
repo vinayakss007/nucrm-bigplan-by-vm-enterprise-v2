@@ -20,7 +20,7 @@ export function SequenceStepFields({ id, step, onUpdate }: {
   return (
     <div className="p-4 space-y-4">
           {/* Delay Settings */}
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor={`seq-wait-days-${id}`} className="block text-xs font-medium text-muted-foreground mb-1.5">Wait (days)</label>
               <Input id={`seq-wait-days-${id}`} type="number" min="0" value={step.delay_days || 0}

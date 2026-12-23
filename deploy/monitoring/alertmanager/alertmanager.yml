@@ -1,15 +1,13 @@
 ---
-# PP-034 — nothing in this file has ever reached a person. Both webhook receivers dial
-# `host.docker.internal:9095`, which did not resolve inside this container at all (no
-# `extra_hosts`; fixed in docker-compose.production.yml), and nothing has ever listened on
-# 9095 anyway: `monitoring/alert-webhook.py` is not in compose, has no unit, and its output
-# file /var/log/nucrm-alerts.jsonl does not exist. Treat delivery as NOT configured until a
-# real alert is seen somewhere a human reads.
-#
-# This is a single-file `:ro` bind, so it is pinned to the inode that existed when the
-# container was created — editing it here changes nothing on the running alertmanager, not
-# even after SIGHUP (see the `guard:running-config` drift check and PP-033 for the same
-# trap on the Prometheus rules). Applying any of this needs `--force-recreate`.
+# PP-034 — delivery now has an in-network receiver, but it still only writes a
+# log: `alert-webhook` (docker-compose.production.yml) appends every alert to
+# /var/log/nucrm/alerts.jsonl, and nothing pages a human from there. Treat
+# paging as NOT configured until an owner points a receiver at a channel people
+# actually read (Slack/email/PagerDuty). This is a single-file `:ro` bind, so it
+# is pinned to the inode that existed when the container was created — editing
+# it here changes nothing on the running alertmanager, not even after SIGHUP
+# (see the `guard:running-config` drift check and PP-033 for the same trap on
+# the Prometheus rules). Applying any of this needs `--force-recreate`.
 route:
   group_by: [alertname, severity]
   group_wait: 30s
@@ -34,11 +32,11 @@ receivers:
   - name: default
   - name: critical-log
     webhook_configs:
-      - url: "http://host.docker.internal:9095/webhook"
+      - url: "http://alert-webhook:9095/webhook"
         send_resolved: true
   - name: warning-log
     webhook_configs:
-      - url: "http://host.docker.internal:9095/webhook"
+      - url: "http://alert-webhook:9095/webhook"
         send_resolved: true
 
 inhibit_rules:

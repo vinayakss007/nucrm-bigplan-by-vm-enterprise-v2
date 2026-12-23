@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -284,7 +285,7 @@ export default function EsignaturePage() {
                 </select>
                 {documents.length === 0 && (
                   <p className="text-xs text-muted-foreground mt-1">
-                    No documents yet — <a href="/tenant/documents" className="text-violet-600 hover:underline">upload one first</a>.
+                    No documents yet — <Link href="/tenant/documents" className="text-violet-600 hover:underline">upload one first</Link>.
                   </p>
                 )}
               </div>

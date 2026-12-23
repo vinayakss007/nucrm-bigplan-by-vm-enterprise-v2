@@ -3,78 +3,79 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
-import { requireAuth, requirePerm, requireCsrf } from '@/lib/auth/middleware';
-import { validateBody, readJsonBody } from '@/lib/api/validate';
-import { safeFetch } from '@/lib/security/ssrf';
-import { withApiRoute } from '@/lib/api/with-api-route';
-import { apiFail } from '@/lib/api/api-envelope';
-import { logError } from '@/lib/errors-server';
-
 /**
  * POST /api/tenant/integrations/test
  *
- * Sends one test payload to a webhook-style integration URL from the SERVER.
- * The settings modal used to POST the URL from the browser, so Slack, Zapier
- * and most customer endpoints failed the CORS preflight even when the URL was
- * perfectly valid. Server-side the request has no CORS, and safeFetch applies
- * the same SSRF policy as real webhook delivery.
+ * The Connections modal used to POST its test payload straight from the
+ * browser to the target URL. Slack, Zapier and most customer webhooks send no
+ * CORS headers, so the request was blocked before it left the page and the
+ * button reported a network error for a perfectly working endpoint. The call
+ * is made here instead, through `safeFetch` (the same SSRF screen real
+ * deliveries use), and the result is reported honestly.
+ *
+ * Body: { url: string, kind?: 'webhook' | 'slack' | 'zapier' }
  */
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { requireAuth, requireCsrf } from '@/lib/auth/middleware';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
+import { withApiRoute } from '@/lib/api/with-api-route';
+import { safeFetch } from '@/lib/security/ssrf';
+import { apiFail, apiOk } from '@/lib/api/api-envelope';
+
 const testSchema = z.object({
-  type: z.enum(['webhook', 'slack', 'zapier']),
-  url: z.string().url().max(2000),
+  url: z.string().url().max(2048),
+  kind: z.enum(['webhook', 'slack', 'zapier']).default('webhook'),
 });
 
-const PAYLOADS: Record<string, Record<string, unknown>> = {
-  webhook: {
-    event: 'contact.created',
-    timestamp: new Date().toISOString(),
-    data: { id: 'test-123', first_name: 'Test', last_name: 'Contact', email: 'test@example.com' },
-  },
-  slack: { text: 'NuCRM Slack integration test — this is working correctly!' },
-  zapier: {
-    event: 'test',
-    contact: { name: 'Test Contact', email: 'test@example.com' },
-    deal: { title: 'Test Deal', value: 1000 },
-  },
-};
+export const POST = withApiRoute(async (req: NextRequest) => {
+  const limited = await rateLimitMutating(req, 'integrations', 'test');
+  if (limited) return limited;
 
-export const POST = withApiRoute(async (request: NextRequest) => {
+  const ctx = await requireAuth(req);
+  if (ctx instanceof NextResponse) return ctx;
+  const csrf = requireCsrf(req);
+  if (csrf) return csrf;
+  if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
+
+  const parsed = validateBody(testSchema, await readJsonBody(req));
+  if (parsed instanceof NextResponse) return parsed;
+  const { url, kind } = parsed.data;
+
+  // Slack incoming webhooks reject anything but their own message shape.
+  const payload = kind === 'slack'
+    ? { text: '✅ NuCRM Slack integration test — this is working correctly!' }
+    : {
+        event: 'integration.test',
+        timestamp: new Date().toISOString(),
+        tenant_id: ctx.tenantId,
+        data: { message: 'This is a test delivery from NuCRM', kind },
+      };
+
+  const started = Date.now();
   try {
-    const ctx = await requireAuth(request);
-    if (ctx instanceof NextResponse) return ctx;
-    const deny = requirePerm(ctx, 'settings.manage');
-    if (deny) return deny;
-    if (ctx.authMethod !== 'api_key') {
-      const csrf = requireCsrf(request);
-      if (csrf) return csrf;
+    const res = await safeFetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'NuCRM-Integration-Test/1.0',
+        'X-NuCRM-Test': 'true',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      return NextResponse.json(
+        apiFail('DELIVERY_REFUSED', `The endpoint answered HTTP ${res.status}`, { statusCode: res.status, duration: Date.now() - started }),
+        { status: 502 },
+      );
     }
-
-    const parsed = validateBody(testSchema, await readJsonBody(request));
-    if (parsed instanceof NextResponse) return parsed;
-    const { type, url } = parsed.data;
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    try {
-      const res = await safeFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-NuCRM-Test': 'true' },
-        body: JSON.stringify(PAYLOADS[type] ?? { test: true, timestamp: new Date().toISOString() }),
-        signal: controller.signal,
-      });
-      return NextResponse.json({ ok: res.ok, status: res.status });
-    } finally {
-      clearTimeout(timer);
-    }
+    return NextResponse.json(apiOk({ statusCode: res.status, duration: Date.now() - started }));
   } catch (err) {
-    await logError({ error: err, context: 'tenant/integrations/test POST', requestMethod: 'POST' });
-    if (err instanceof Error && /abort/i.test(err.name + err.message)) {
-      return NextResponse.json(apiFail('TIMEOUT', 'The endpoint did not answer within 8s'), { status: 504 });
-    }
+    // A blocked SSRF target, DNS failure or timeout: no delivery happened.
     return NextResponse.json(
-      apiFail('BAD_GATEWAY', err instanceof Error ? err.message : 'The test request failed'),
+      apiFail('DELIVERY_FAILED', err instanceof Error ? err.message : 'Delivery failed', { duration: Date.now() - started }),
       { status: 502 },
     );
   }

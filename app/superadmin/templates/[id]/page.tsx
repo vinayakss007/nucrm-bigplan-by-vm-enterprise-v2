@@ -281,7 +281,7 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/superadmin/templates" className="p-2 rounded-lg hover:bg-white/5 transition-colors">
+          <Link href="/superadmin/templates" aria-label="Back to templates" className="p-2 rounded-lg hover:bg-white/5 transition-colors">
             <ArrowLeft className="w-4 h-4 text-white/60" />
           </Link>
           <div>
@@ -532,7 +532,7 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label htmlFor={`tpl-trigger-${idx}`} className="text-[10px] text-white/40 mb-0.5 block">Trigger</label>
                     <select id={`tpl-trigger-${idx}`}

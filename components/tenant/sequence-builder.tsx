@@ -395,7 +395,7 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
     >
       {/* Step Header */}
       <div className="flex items-center gap-3 p-4 border-b border-border bg-muted/30">
-        <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground touch-none">
+        <button {...attributes} {...listeners} aria-label="Reorder step" className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground touch-none">
           <GripVertical className="w-4 h-4" />
         </button>
         <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center shrink-0', stepColor.replace('text-', 'bg-').replace('600', '100'))}>
@@ -414,12 +414,12 @@ function SortableStepCard({ id, step, StepIcon, stepColor, isExpanded, onToggle,
           </div>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={onToggle}>
+          <Button variant="ghost" size="icon" aria-label={isExpanded ? 'Collapse step' : 'Expand step'} className="min-h-11 min-w-11" onClick={onToggle}>
             <svg className={cn('w-4 h-4 transition-transform', isExpanded && 'rotate-180')} fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
             </svg>
           </Button>
-          <Button variant="ghost" size="icon" className="min-h-11 min-w-11 text-red-600 hover:text-red-700" onClick={onDelete}>
+          <Button variant="ghost" size="icon" aria-label="Delete step" className="min-h-11 min-w-11 text-red-600 hover:text-red-700" onClick={onDelete}>
             <Trash2 className="w-4 h-4" />
           </Button>
         </div>

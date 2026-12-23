@@ -178,7 +178,7 @@ function QuickAddMeeting({ contactId, onAdded }: {
       {open && (
         <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
           <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Meeting title..." className={inp} autoFocus />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div><label htmlFor="cdc-start" className="block text-[11px] text-muted-foreground mb-0.5">Start</label><input id="cdc-start" type="datetime-local" value={form.start_time} onChange={e=>setForm(f=>({...f,start_time:e.target.value}))} required className={inp} /></div>
             <div><label htmlFor="cdc-end" className="block text-[11px] text-muted-foreground mb-0.5">End</label><input id="cdc-end" type="datetime-local" value={form.end_time} onChange={e=>setForm(f=>({...f,end_time:e.target.value}))} className={inp} /></div>
           </div>
@@ -523,8 +523,8 @@ export default function ContactDetailClient({
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Contact Info</p>
               {contact.email && <a href={`mailto:${contact.email}`} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-violet-600 transition-colors"><Mail className="w-3.5 h-3.5 shrink-0 text-muted-foreground/50" />{contact.email}</a>}
               {contact.phone && <a href={`tel:${contact.phone}`} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-violet-600 transition-colors"><Phone className="w-3.5 h-3.5 shrink-0 text-muted-foreground/50" />{contact.phone}</a>}
-              {contact.website && <a href={contact.website} target="_blank" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-violet-600 transition-colors"><Globe className="w-3.5 h-3.5 shrink-0 text-muted-foreground/50" />{contact.website.replace(/https?:\/\//,'')}</a>}
-              {contact.linkedin_url && <a href={contact.linkedin_url} target="_blank" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-violet-600 transition-colors"><Contact className="w-3.5 h-3.5 shrink-0 text-muted-foreground/50" />LinkedIn</a>}
+              {contact.website && <a href={contact.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-violet-600 transition-colors"><Globe className="w-3.5 h-3.5 shrink-0 text-muted-foreground/50" />{contact.website.replace(/https?:\/\//,'')}</a>}
+              {contact.linkedin_url && <a href={contact.linkedin_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-violet-600 transition-colors"><Contact className="w-3.5 h-3.5 shrink-0 text-muted-foreground/50" />LinkedIn</a>}
               <div className="pt-2 border-t border-border space-y-1.5">
                 {contact.lead_source && <div className="flex justify-between text-xs"><span className="text-muted-foreground">Source</span><span className="font-medium capitalize">{contact.lead_source.replace(/_/g,' ')}</span></div>}
                 {contact.assigned_name && <div className="flex justify-between text-xs"><span className="text-muted-foreground">Owner</span><span className="font-medium">{contact.assigned_name}</span></div>}

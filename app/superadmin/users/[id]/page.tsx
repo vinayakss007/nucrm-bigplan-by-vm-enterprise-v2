@@ -105,7 +105,7 @@ export default function UserDetailPage() {
       {stale && <InlineErrorState message={staleRowsMessage} onRetry={refetch} />}
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Link href="/superadmin/users" className="p-2 rounded-lg hover:bg-accent text-muted-foreground">
+        <Link href="/superadmin/users" aria-label="Back to users" className="p-2 rounded-lg hover:bg-accent text-muted-foreground">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div className="flex-1">

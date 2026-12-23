@@ -270,6 +270,7 @@ function SearchPageContent() {
         />
         {query && (
           <button onClick={() => { setQuery(''); setDebouncedQuery(''); setSubmitted(null); setEditedAfterApply(false); inputRef.current?.focus(); }}
+            aria-label="Clear search"
             className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
             <X className="w-4 h-4" />
           </button>

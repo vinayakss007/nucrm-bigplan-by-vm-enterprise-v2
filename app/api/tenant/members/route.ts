@@ -30,12 +30,13 @@ import { logError } from '@/lib/errors-server';
 // authorizes this; run the provisioning transaction under the security
 // context like signup does — without it every invite 500s.
 import { withSecurityContext } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const rawBody = await readJsonBody(request);
     const validated = validateBody(inviteMemberSchema, rawBody);
@@ -45,7 +46,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const { email, password, full_name, role_slug = 'sales_rep' } = validated.data;
 
     if (!email || !password || !full_name) {
-      return NextResponse.json({ error: 'email, password, and full_name are required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'email, password, and full_name are required'), { status: 400 });
     }
 
     const emailLower = email.trim().toLowerCase();
@@ -196,7 +197,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
   if (limited) return limited;
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const rawPatch = await readJsonBody(request);
     const patchValidated = validateBody(updateMemberSchema, rawPatch);
@@ -204,7 +205,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const pv = patchValidated.data;
     const { email: _email, role_slug: roleSlug } = pv;
     const { memberId, action, reassignTo, reason } = rawPatch;
-    if (!memberId || !action) return NextResponse.json({ error: 'memberId and action required' }, { status: 400 });
+    if (!memberId || !action) return NextResponse.json(apiFail('BAD_REQUEST', 'memberId and action required'), { status: 400 });
 
     const [target] = await db.select({
       userId: tenantMembers.userId,
@@ -217,7 +218,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     .where(and(eq(tenantMembers.id, memberId), eq(tenantMembers.tenantId, ctx.tenantId)))
     .limit(1);
 
-    if (!target) return NextResponse.json({ error: 'Member not found' }, { status: 404 });
+    if (!target) return NextResponse.json(apiFail('NOT_FOUND', 'Member not found'), { status: 404 });
     // Admin-vs-admin guard: touching another admin requires platform
     // super-admin — EXCEPT the workspace owner, who must always retain a
     // management path (no super-admin is provisioned in production, so
@@ -225,23 +226,23 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     // Self role-changes stay blocked for everyone (use ownership transfer).
     if (target.roleSlug === 'admin' && !ctx.isSuperAdmin) {
       if (target.userId === ctx.userId) {
-        return NextResponse.json({ error: 'Cannot modify your own admin role — transfer ownership first' }, { status: 403 });
+        return NextResponse.json(apiFail('FORBIDDEN', 'Cannot modify your own admin role — transfer ownership first'), { status: 403 });
       }
       const [t] = await db.select({ ownerId: tenants.ownerId })
         .from(tenants)
         .where(eq(tenants.id, ctx.tenantId))
         .limit(1);
       if (!t || t.ownerId !== ctx.userId) {
-        return NextResponse.json({ error: 'Cannot modify another admin' }, { status: 403 });
+        return NextResponse.json(apiFail('FORBIDDEN', 'Cannot modify another admin'), { status: 403 });
       }
     }
-    if (target.userId === ctx.userId && action === 'remove') return NextResponse.json({ error: 'Cannot remove yourself — transfer ownership first' }, { status: 400 });
+    if (target.userId === ctx.userId && action === 'remove') return NextResponse.json(apiFail('BAD_REQUEST', 'Cannot remove yourself — transfer ownership first'), { status: 400 });
 
     if (action === 'change_role') {
       const denyRole = requirePerm(ctx, 'team.manage_roles');
       if (denyRole) return denyRole;
 
-      if (!roleSlug) return NextResponse.json({ error: 'roleSlug required' }, { status: 400 });
+      if (!roleSlug) return NextResponse.json(apiFail('BAD_REQUEST', 'roleSlug required'), { status: 400 });
       const [role] = await db.select()
         .from(roles)
         .where(and(or(isNull(roles.tenantId), eq(roles.tenantId, ctx.tenantId)), eq(roles.slug, roleSlug), isNull(roles.deletedAt)))
@@ -396,7 +397,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       if (stale) return stale;
     } else if (action === 'assign_lead') {
       let _parsedBody: { contactId?: string };
-      try { _parsedBody = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+      try { _parsedBody = await readJsonBody(request); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
       const { contactId } = _parsedBody;
       if (contactId) {
         await db.transaction(async (tx) => {
@@ -409,7 +410,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
         });
       }
     } else {
-      return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Unknown action: ${action}`), { status: 400 });
     }
 
     return NextResponse.json({ ok: true });

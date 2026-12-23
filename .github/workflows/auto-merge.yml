@@ -45,6 +45,12 @@ on:
       - "hotfix/**"
       - "perf/**"
       - "refactor/**"
+      # Dependabot PRs are green-gated like any other: without these patterns
+      # the enabler never runs on them and a CLEAN dependency PR sits open
+      # forever (#4882, #4892). The required-check verification below is
+      # unchanged, so this only lets already-green bumps merge.
+      - "dependabot/**"
+      - "renovate/**"
   workflow_dispatch:
     inputs:
       pr:

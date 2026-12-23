@@ -111,7 +111,7 @@ export default function SetupClient() {
                   <label htmlFor="setup-email" className="block text-sm font-medium mb-1.5">Email Address *</label>
                   <input id="setup-email" autoComplete="email" type="email" value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} required placeholder="admin@yourcompany.com" className={inp} />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="setup-password" className="block text-sm font-medium mb-1.5">Password *</label>
                     <div className="relative">

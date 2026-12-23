@@ -21,6 +21,7 @@ import { encrypt } from '@/lib/crypto';
 import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 interface OidcProviderInput {
   name: string;
@@ -38,7 +39,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   const ctx = await requireAuth(request);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isAdmin) {
-    return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
   }
 
   const rows = await db
@@ -66,11 +67,11 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   const ctx = await requireAuth(request);
   if (ctx instanceof NextResponse) return ctx;
   if (!ctx.isAdmin) {
-    return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
   }
 
   let body: OidcProviderInput | null;
-  try { body = await readJsonBody(request) as OidcProviderInput; } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+  try { body = await readJsonBody(request) as OidcProviderInput; } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
   const validationError = validateInput(body, { secretRequired: true });
   if (validationError) return validationError;
   const v = body!;
@@ -98,7 +99,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     });
 
   if (!created) {
-    return NextResponse.json({ error: 'Failed to create provider' }, { status: 500 });
+    return NextResponse.json(apiFail('INTERNAL_ERROR', 'Failed to create provider'), { status: 500 });
   }
   return NextResponse.json({ data: maskProvider(created) }, { status: 201 });
 });
@@ -109,9 +110,9 @@ export function validateInput(
   body: OidcProviderInput | null,
   opts: { secretRequired: boolean },
 ): NextResponse | null {
-  if (!body) return NextResponse.json({ error: 'JSON body required' }, { status: 400 });
+  if (!body) return NextResponse.json(apiFail('BAD_REQUEST', 'JSON body required'), { status: 400 });
   if (!body.name || typeof body.name !== 'string') {
-    return NextResponse.json({ error: 'name is required' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'name is required'), { status: 400 });
   }
   if (!body.issuer || !/^https?:\/\//.test(body.issuer)) {
     return NextResponse.json(
@@ -120,10 +121,10 @@ export function validateInput(
     );
   }
   if (!body.client_id || typeof body.client_id !== 'string') {
-    return NextResponse.json({ error: 'client_id is required' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'client_id is required'), { status: 400 });
   }
   if (opts.secretRequired && !body.client_secret) {
-    return NextResponse.json({ error: 'client_secret is required' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'client_secret is required'), { status: 400 });
   }
   if (
     !Array.isArray(body.email_domains) ||
@@ -154,7 +155,7 @@ export function buildEncryptedConfig(
     : existingEncryptedSecret;
 
   if (!encryptedSecret) {
-    return NextResponse.json({ error: 'client_secret is missing' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'client_secret is missing'), { status: 400 });
   }
 
   return {

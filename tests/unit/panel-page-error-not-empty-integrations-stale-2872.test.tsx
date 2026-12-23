@@ -52,6 +52,7 @@ type QueryResult = {
 /** url → the result the page should see for that read. */
 const registry = vi.hoisted(() => ({ byUrl: {} as Record<string, QueryResult> }));
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) =>
     registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, refetch: vi.fn() },

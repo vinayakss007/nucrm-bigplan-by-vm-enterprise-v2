@@ -203,6 +203,7 @@ export default function HealthPage() {
             <a
               href="/api/health"
               target="_blank"
+              rel="noopener noreferrer"
               className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950/30 transition-colors text-center font-medium"
             >
               JSON API

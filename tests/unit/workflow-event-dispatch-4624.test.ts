@@ -100,6 +100,31 @@ describe('processTriggerEvent (#4624)', () => {
     ]));
   });
 
+  it('refuses a non-uuid tenant before it becomes a Postgres 22P02 (#4913)', async () => {
+    const { processTriggerEvent } = await import('@/lib/automation/dispatch');
+
+    await processTriggerEvent({ tenantId: 'test-tenant-001', event: 'meeting.created', data: {} });
+
+    expect(h.evaluateAutomations).not.toHaveBeenCalled();
+    expect(h.where, 'the workflow query must not run').toBeNull();
+    expect(h.logError).toHaveBeenCalledWith(expect.objectContaining({
+      context: 'automation/processTriggerEvent',
+      level: 'warning',
+      captureToSentry: false,
+    }));
+  });
+
+  it('refuses a non-uuid tenant on the exported workflow dispatcher too', async () => {
+    const { runEventWorkflows } = await import('@/lib/automation/dispatch');
+
+    await runEventWorkflows({ tenantId: 'not-a-uuid', event: 'lead.created', data: {} });
+
+    expect(h.where).toBeNull();
+    expect(h.logError).toHaveBeenCalledWith(expect.objectContaining({
+      context: 'automation/runEventWorkflows',
+    }));
+  });
+
   it('isolates a failing workflow so the others still run, and logs it', async () => {
     h.workflows = [{ id: 'wf-broken' }, { id: 'wf-ok' }];
     h.executeWorkflow.mockRejectedValueOnce(new Error('boom'));

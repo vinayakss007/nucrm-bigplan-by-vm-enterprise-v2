@@ -205,7 +205,7 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
                               className={"flex-1 px-2 py-1 rounded border text-[11px] focus:outline-none focus:border-violet-500 " + (hasOverride ? 'border-violet-500/50 bg-violet-500/10 text-white' : 'border-white/10 bg-white/5 text-white/60')}
                             />
                             {hasOverride && (
-                              <button onClick={()=>setOverrides(p=>({...p,[key]:''}))} aria-label="Remove feature override" className="text-[9px] text-white/30 hover:text-red-400 shrink-0" title="Remove override">✕</button>
+                              <button onClick={()=>setOverrides(p=>({...p,[key]:''}))} aria-label="Remove feature override" className="text-[10px] text-white/30 hover:text-red-400 shrink-0" title="Remove override">✕</button>
                             )}
                           </div>
                         );
@@ -748,7 +748,7 @@ function ModulesModal({ tenant, onClose, _onSaved }: ModulesModalProps) {
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-semibold text-white">{mod.name}</p>
-                          <span className={cn('text-[9px] font-bold px-1.5 py-0.5 rounded-full capitalize', CAT_COLORS[mod.category ?? ''] || CAT_COLORS['utility'])}>
+                          <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded-full capitalize', CAT_COLORS[mod.category ?? ''] || CAT_COLORS['utility'])}>
                             {mod.category}
                           </span>
                         </div>

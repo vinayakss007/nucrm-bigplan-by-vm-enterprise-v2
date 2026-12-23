@@ -7,7 +7,7 @@ import { createHmac, randomUUID } from 'crypto';
 import { db } from '@/drizzle/db';
 import { integrations } from '@/drizzle/schema';
 import { webhookQueue } from '@/drizzle/schema/support';
-import { eq, and, lte, asc, isNull, sql } from 'drizzle-orm';
+import { eq, and, lte, asc, isNull, inArray, sql } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
 import { addJob } from '@/lib/queue';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
@@ -89,7 +89,9 @@ async function fireWebhooksInner(
       .from(integrations)
       .where(and(
         eq(integrations.tenantId, tenantId),
-        eq(integrations.type, 'webhook'),
+        // Slack (incoming webhook) and Zapier (catch hook) are delivery
+        // targets too; only `webhook` rows were ever read before.
+        inArray(integrations.type, ['webhook', 'slack', 'zapier']),
         eq(integrations.isActive, true),
         // #2390: `isActive` is the *pause* switch, set independently by PATCH.
         // The delete handler tombstones the row and deliberately leaves
@@ -108,22 +110,53 @@ async function fireWebhooksInner(
       data,
     };
     const payload = JSON.stringify(payloadObj);
+    const baseHeaders = (): Record<string, string> => ({
+      'Content-Type': 'application/json',
+      'User-Agent': 'NuCRM-Webhook/1.0',
+      'X-NuCRM-Event': event,
+      'X-NuCRM-Delivery': randomUUID(),
+    });
 
-    const targets = hooks.flatMap((hook) => {
-      const config = hook.config as { url?: string; events?: string[]; secret?: string; headers?: Record<string, string> };
+    // One delivery target: the DB row payload (used by a retry) and the exact
+    // bytes enqueued for the first attempt.
+    type DeliveryTarget = {
+      hook: { id: string };
+      url: string;
+      headers: Record<string, string>;
+      json: unknown;
+      serialized: string;
+    };
+
+    const targets: DeliveryTarget[] = hooks.flatMap((hook): DeliveryTarget[] => {
+      const config = hook.config as {
+        url?: string; events?: string[]; secret?: string; headers?: Record<string, string>;
+        webhook_url?: string; hook_url?: string;
+      };
+
+      // Slack incoming webhooks render a `text` message, not our event JSON;
+      // Zapier catch hooks take the event as-is. Both store their URL under
+      // their own key, and neither verifies our HMAC.
+      if (hook.type === 'slack') {
+        const url = config?.webhook_url;
+        if (!url) return [];
+        const detail = JSON.stringify(data);
+        const text = `*${event}*\n\`\`\`${detail.length > 1500 ? `${detail.slice(0, 1500)}…` : detail}\`\`\``;
+        return [{ hook, url, headers: baseHeaders(), json: { text }, serialized: JSON.stringify({ text }) }];
+      }
+      if (hook.type === 'zapier') {
+        const url = config?.hook_url;
+        if (!url) return [];
+        return [{ hook, url, headers: baseHeaders(), json: payloadObj, serialized: payload }];
+      }
+
       const url = config?.url;
       if (!url) return [];
       const subscribedEvents = config?.events || [];
       if (subscribedEvents.length > 0 && !subscribedEvents.includes(event)) return [];
 
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'User-Agent': 'NuCRM-Webhook/1.0',
-        'X-NuCRM-Event': event,
-        'X-NuCRM-Delivery': randomUUID(),
-      };
+      const headers = baseHeaders();
       if (config?.secret) headers['X-NuCRM-Signature'] = webhookSignature(config.secret, payload);
-      return [{ hook, url, headers }];
+      return [{ hook, url, headers, json: payloadObj, serialized: payload }];
     });
 
     if (targets.length === 0) return;
@@ -139,7 +172,7 @@ async function fireWebhooksInner(
         url: target.url,
         method: 'POST',
         headers: target.headers,
-        payload: payloadObj,
+        payload: target.json,
         status: 'pending',
         attempt: 0,
       }))).returning({ id: webhookQueue.id });
@@ -156,12 +189,13 @@ async function fireWebhooksInner(
       return;
     }
 
-    const enqueueResults = await Promise.allSettled(deliveries.map(async (delivery) => {
+    const enqueueResults = await Promise.allSettled(deliveries.map(async (delivery, index) => {
       await addJob('webhooks', {
         webhookQueueId: delivery.id,
         tenantId,
-        // `X-NuCRM-Signature` was generated over these exact bytes.
-        serializedPayload: payload,
+        // `X-NuCRM-Signature` was generated over these exact bytes; Slack gets
+        // its own rendered `text` body instead of the event JSON.
+        serializedPayload: targets[index]?.serialized ?? payload,
       }, { attempts: 1 });
       return delivery.id;
     }));

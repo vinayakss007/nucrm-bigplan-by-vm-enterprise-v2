@@ -218,10 +218,10 @@ export default function FormsPage() {
         <div className="rounded-2xl border border-border bg-card p-5 space-y-5">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold">New Form</h3>
-            <button onClick={() => setShowCreate(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
+            <button onClick={() => setShowCreate(false)} aria-label="Close new form"><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={create} className="space-y-5">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="col-span-2">
                 <label htmlFor="forms-form-name" className="block text-xs font-medium text-muted-foreground mb-1">Form Name *</label>
                 <input id="forms-form-name" value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. Contact Us Form" autoFocus />
@@ -252,7 +252,7 @@ export default function FormsPage() {
                       </label>
                     </div>
                     {form.fields.length > 1 && (
-                      <button type="button" onClick={() => removeField(i)} className="text-muted-foreground hover:text-red-500">
+                      <button type="button" onClick={() => removeField(i)} aria-label="Remove field" className="text-muted-foreground hover:text-red-500">
                         <X className="w-4 h-4" />
                       </button>
                     )}
@@ -339,7 +339,7 @@ export default function FormsPage() {
                   className="text-muted-foreground hover:text-violet-600 transition-colors">
                   {f.is_active ? <ToggleRight className="w-5 h-5 text-violet-600" /> : <ToggleLeft className="w-5 h-5" />}
                 </button>
-                <button onClick={() => del(f.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-colors">
+                <button onClick={() => del(f.id)} aria-label="Delete form" className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-colors">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>

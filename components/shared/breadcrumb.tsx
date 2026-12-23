@@ -86,6 +86,7 @@ export function Breadcrumb({ items, className = '' }: BreadcrumbProps) {
     <nav aria-label="Breadcrumb" className={`flex items-center gap-1.5 text-xs text-muted-foreground mb-4 ${className}`}>
       <Link
         href="/tenant/dashboard"
+        aria-label="Dashboard home"
         className="flex items-center gap-1 hover:text-foreground transition-colors p-1 -ml-1 rounded"
       >
         <Home className="w-3 h-3" />

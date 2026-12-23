@@ -185,7 +185,7 @@ function EditArticleModal({ article, onClose, onSaved }: { article: KBArticle; o
             <label htmlFor="kba-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
             <input id="kba-title" required value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))} className={inp} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="kba-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
               <select id="kba-category" value={form.category_id} onChange={e => setForm(p => ({ ...p, category_id: e.target.value }))} className={inp}>

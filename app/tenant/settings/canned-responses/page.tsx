@@ -128,7 +128,7 @@ export default function CannedResponsesPage() {
             <button type="button" onClick={() => { setShowForm(false); setEditing(null); }} aria-label="Close canned response form"><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={submit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="cr-category" className="block text-xs font-medium text-muted-foreground mb-1">Category</label>
                 <select id="cr-category" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} className={inp}>
@@ -218,10 +218,10 @@ export default function CannedResponsesPage() {
                   <p className="text-xs text-muted-foreground line-clamp-2">{r.content}</p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button onClick={() => startEdit(r)} className="p-1.5 rounded-lg text-muted-foreground hover:text-violet-600 hover:bg-accent transition-colors">
+                  <button onClick={() => startEdit(r)} aria-label="Edit canned response" className="p-1.5 rounded-lg text-muted-foreground hover:text-violet-600 hover:bg-accent transition-colors">
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
-                  <button onClick={() => del(r.id)} className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-accent transition-colors">
+                  <button onClick={() => del(r.id)} aria-label="Delete canned response" className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-accent transition-colors">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>

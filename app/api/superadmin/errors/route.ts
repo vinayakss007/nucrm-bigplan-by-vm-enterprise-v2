@@ -10,7 +10,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { errorLogs, tenants, users } from '@/drizzle/schema';
-import { eq, and, sql, desc } from 'drizzle-orm';
+import { eq, and, sql, desc, inArray } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { parseLimitOffset } from '@/lib/api/query-params';
@@ -60,27 +60,32 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .orderBy(desc(errorLogs.createdAt))
         .limit(limit),
 
-      // The cards follow the list's level filter: clicking "Fatal" used to
-      // filter the list while the cards kept showing global counts.
-      (level
-        ? db.select({
-            fatal_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal')::int`,
-            error_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error')::int`,
-            warn_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning')::int`,
-            last_hour: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '1 hour')::int`,
-            last_day: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
-          })
-          .from(errorLogs)
-          .where(eq(errorLogs.level, level))
-        : db.select({
-            fatal_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal')::int`,
-            error_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error')::int`,
-            warn_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning')::int`,
-            last_hour: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '1 hour')::int`,
-            last_day: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
-          })
-          .from(errorLogs)
-      ).then(rows => rows[0]),
+      db
+        .select({
+          // All-time backlog. Kept in the payload for existing consumers, but no
+          // longer what the summary cards show: an unresolved row from months
+          // ago says nothing about the incident in front of the operator.
+          fatal_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal')::int`,
+          error_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error')::int`,
+          warn_unresolved: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning')::int`,
+          // What the cards count: unresolved, same 24-hour window as last_day.
+          // Without the window a cron failing every minute for a week read as
+          // thousands of "current" errors.
+          fatal_recent: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'fatal' AND ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
+          error_recent: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'error' AND ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
+          warn_recent: sql<number>`count(*) FILTER (WHERE NOT ${errorLogs.resolved} AND ${errorLogs.level} = 'warning' AND ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
+          last_hour: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '1 hour')::int`,
+          last_day: sql<number>`count(*) FILTER (WHERE ${errorLogs.createdAt} > now() - interval '24 hours')::int`,
+        })
+        .from(errorLogs)
+        .then(rows => rows[0])
+        .catch((e) => {
+          void logError({ error: e, context: 'superadmin/errors summary query' });
+          // Not five zeros: a failed count read is unknown, and the page can
+          // tell by the field being absent (the contract may only shrink, so
+          // there is no extra flag to add).
+          return null;
+        }),
     ]);
 
     // #1093: standard { data, meta, ... } envelope; legacy errors/summary kept
@@ -121,9 +126,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     return NextResponse.json({
       data: enrichedErrors,
-      meta: summary,
+      meta: summary ?? undefined,
       errors: enrichedErrors,
-      summary,
+      // Absent (not zeros) when the count read failed, so the cards can render
+      // “unread” instead of a firm 0.
+      summary: summary ?? undefined,
       github,
     });
  
@@ -145,6 +152,9 @@ const createErrorSchema = z.object({
 
 const resolveErrorSchema = z.object({
   id: z.string().optional(),
+  // A grouped row resolves every occurrence it shows in one request. Bounded
+  // to the list's own maximum page size so one body cannot name the table.
+  ids: z.array(z.string()).max(200).optional(),
   resolveAll: z.boolean().optional(),
   level: z.string().optional(),
 });
@@ -186,7 +196,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const body = await readJsonBody(request);
     const validated = validateBody(resolveErrorSchema, body);
     if (validated instanceof NextResponse) return validated;
-    const { id, resolveAll, level } = validated.data;
+    const { id, ids, resolveAll, level } = validated.data;
     
     if (resolveAll) {
       const filters = [eq(errorLogs.resolved, false)];
@@ -196,6 +206,12 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
         .update(errorLogs)
         .set({ resolved: true, resolvedAt: new Date(), resolvedBy: ctx.userId })
         .where(and(...filters));
+    } else if (ids?.length) {
+      // Grouped row: resolve every occurrence the operator was shown.
+      await db
+        .update(errorLogs)
+        .set({ resolved: true, resolvedAt: new Date(), resolvedBy: ctx.userId })
+        .where(inArray(errorLogs.id, ids));
     } else if (id) {
       await db
         .update(errorLogs)

@@ -262,10 +262,10 @@ export default function SuperAdminModulesPage() {
                         <div>
                           <p className="text-sm font-semibold text-white leading-tight">{m.name}</p>
                           <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className={cn('text-[9px] font-bold px-1.5 py-0.5 rounded-full capitalize', CAT_COLORS[m.category] || CAT_COLORS['utility'])}>
+                            <span className={cn('text-[10px] font-bold px-1.5 py-0.5 rounded-full capitalize', CAT_COLORS[m.category] || CAT_COLORS['utility'])}>
                               {m.category}
                             </span>
-                            <span className="text-[9px] text-white/20">{m.id}</span>
+                            <span className="text-[10px] text-white/20">{m.id}</span>
                           </div>
                         </div>
                       </div>
@@ -328,10 +328,10 @@ export default function SuperAdminModulesPage() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1 max-w-[200px]">
                         {(m.features ?? []).slice(0, 4).map((f: string) => (
-                          <span key={f} className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-white/30">{f}</span>
+                          <span key={f} className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-white/30">{f}</span>
                         ))}
                         {(m.features?.length ?? 0) > 4 && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-white/30">+{(m.features?.length ?? 0) - 4}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-white/30">+{(m.features?.length ?? 0) - 4}</span>
                         )}
                       </div>
                     </td>

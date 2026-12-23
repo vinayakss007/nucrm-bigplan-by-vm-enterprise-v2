@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { Suspense, useEffect, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
@@ -78,13 +79,13 @@ function VerifyEmailContent() {
             <CheckCircle className="w-12 h-12 text-emerald-500 mx-auto mb-4" aria-hidden="true" />
             <h1 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Email verified!</h1>
             <p className="text-sm text-muted-foreground mb-4">{msg} is now verified.</p>
-            <a href="/tenant/dashboard" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Continue to dashboard</a>
+            <Link href="/tenant/dashboard" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Continue to dashboard</Link>
           </>}
           {status === 'error' && <>
             <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" aria-hidden="true" />
             <h1 ref={statusRef} tabIndex={-1} className="text-xl font-bold mb-2 focus:outline-none">Verification failed</h1>
             <p className="text-sm text-muted-foreground mb-4">{msg}</p>
-            <a href="/auth/login" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Back to Login</a>
+            <Link href="/auth/login" className="block w-full py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 transition-colors">Back to Login</Link>
           </>}
         </div>
       </div>

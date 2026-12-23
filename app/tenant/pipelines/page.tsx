@@ -208,7 +208,7 @@ export default function PipelinesPage() {
         <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold">Create Pipeline</h3>
-            <button onClick={() => setShowCreate(false)}>
+            <button onClick={() => setShowCreate(false)} aria-label="Close create pipeline form">
               <X className="w-4 h-4 text-muted-foreground" />
             </button>
           </div>

@@ -97,6 +97,9 @@ const { mockAuthCtx, mockDb } = vi.hoisted(() => {
         findFirst: vi.fn(async () => mockRow),
       },
     },
+    // withSoftDelete opens a transaction; the mock handle is the same object.
+    // It has no execute(), so setIncludeDeleted() is the documented no-op.
+    transaction: vi.fn(async (cb: (tx: unknown) => unknown) => cb(dbObj)),
   };
 
   return { mockAuthCtx: authCtx, mockDb: dbObj };

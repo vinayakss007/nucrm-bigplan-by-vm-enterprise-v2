@@ -614,7 +614,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               {lead.company_website && (
                 <div>
                   <p className="text-xs text-muted-foreground">Website</p>
-                  <a href={lead.company_website} target="_blank" className="text-sm text-violet-600 hover:underline flex items-center gap-1">
+                  <a href={lead.company_website} target="_blank" rel="noopener noreferrer" className="text-sm text-violet-600 hover:underline flex items-center gap-1">
                     <Globe className="w-3.5 h-3.5" />
                     {lead.company_website}
                     <ExternalLink className="w-3 h-3" />
@@ -776,7 +776,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                     onChange={(e) => setBantDraft((p) => ({ ...p, need_description: e.target.value }))}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label htmlFor="lead-timeline" className="text-xs text-muted-foreground block mb-1">Timeline</label>
                     <input id="lead-timeline"
@@ -827,7 +827,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               {lead.linkedin_url && (
                 <div>
                   <p className="text-xs text-muted-foreground">LinkedIn</p>
-                  <a href={lead.linkedin_url} target="_blank" className="text-sm text-violet-600 hover:underline flex items-center gap-1">
+                  <a href={lead.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-sm text-violet-600 hover:underline flex items-center gap-1">
                     <Contact className="w-3.5 h-3.5" />
                     View Profile
                     <ExternalLink className="w-3 h-3" />
@@ -1162,7 +1162,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
             <DialogTitle>Edit lead</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="lead-edit-first" className="text-xs font-semibold text-muted-foreground block mb-1">First name</label>
                 <input id="lead-edit-first" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.first_name} onChange={(e) => setEditForm((f) => ({ ...f, first_name: e.target.value }))} />
@@ -1176,7 +1176,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
               <label htmlFor="lead-edit-email" className="text-xs font-semibold text-muted-foreground block mb-1">Email</label>
               <input id="lead-edit-email" type="email" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.email} onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="lead-edit-phone" className="text-xs font-semibold text-muted-foreground block mb-1">Phone</label>
                 <input id="lead-edit-phone" className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))} />

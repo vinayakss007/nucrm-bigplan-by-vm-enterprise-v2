@@ -319,7 +319,7 @@ describe('every write runs inside a transaction that named the workspace', () =>
 
     expect(ops()).toEqual([
       'BEGIN', 'ctx:current_tenant+current_user:local', 'select:contacts',
-      'BEGIN', 'ctx:current_tenant+current_user:local', 'update:sequence_enrollments:completedAt,status,updatedAt',
+      'BEGIN', 'ctx:current_tenant+current_user:local', 'update:sequence_enrollments:status,updatedAt',
       'BEGIN', 'ctx:current_tenant+current_user:local', 'insert:activities',
     ]);
     assertClaimedGroups();
@@ -381,7 +381,7 @@ describe('the route holds no statement, and the ledger counts what is left', () 
     // 120 once #3312 pinned the ten lib/ files an anonymous route calls, 121 once
     // #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`,
     // and 124 once #3409 added the reconcile-counters cron route.
-    expect(guard.MIN_SCANNED_FILES).toBe(146); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route; 134 once #4766 added the two SCIM Groups route files; 146 once #4628 added the public booking page, its two API routes and the booking library they reach (re-measured 2026-12-17)
+    expect(guard.MIN_SCANNED_FILES).toBe(147); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route; 134 once #4766 added the two SCIM Groups route files; 146 once #4628 added the public booking page, its two API routes and the booking library they reach (re-measured 2026-12-17)
     // #3246 (2026-11-11): the `app/api/webhooks` deferral is gone — the inbound
     // route's 24 reads are bound now, so the directory is back in scope. The ledger
     // is the cron surface alone.

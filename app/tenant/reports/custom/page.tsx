@@ -398,7 +398,7 @@ export default function CustomReportBuilder() {
               <input value={reportName} onChange={e => setReportName(e.target.value)}
                 aria-label="Report name"
                 className="flex-1 px-3 py-2 rounded-xl border border-border bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-violet-500" placeholder="Report name..." />
-              <button onClick={saveReport}
+              <button onClick={saveReport} aria-label="Save report"
                 className="px-4 py-2 rounded-xl border border-border hover:bg-accent text-xs font-medium transition-colors">
                 <Save className="w-3.5 h-3.5" />
               </button>

@@ -135,7 +135,7 @@ export function MeetingFormDialog({
             <label htmlFor="meeting-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
             <input id="meeting-title" required value={form.title} onChange={(e) => set('title', e.target.value)} className={INPUT} placeholder="Discovery call, Demo..." />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="meeting-start" className="block text-xs font-medium text-muted-foreground mb-1">Start *</label>
               <input id="meeting-start" required type="datetime-local" value={form.start_time} onChange={(e) => set('start_time', e.target.value)} className={INPUT} />
@@ -145,7 +145,7 @@ export function MeetingFormDialog({
               <input id="meeting-end" type="datetime-local" value={form.end_time} onChange={(e) => set('end_time', e.target.value)} className={INPUT} />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="meeting-contact" className="block text-xs font-medium text-muted-foreground mb-1">Contact</label>
               <select id="meeting-contact" value={form.contact_id} onChange={(e) => set('contact_id', e.target.value)} className={INPUT}>

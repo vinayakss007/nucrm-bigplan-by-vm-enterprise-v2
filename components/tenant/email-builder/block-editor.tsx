@@ -23,7 +23,7 @@ export default function BlockEditor({ block, onChange, onClose }: BlockEditorPro
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold">{BLOCK_LABELS[block.type]} Properties</p>
-        <button onClick={onClose} className="p-1 rounded hover:bg-muted"><X className="w-3 h-3" /></button>
+        <button onClick={onClose} aria-label="Close properties" className="p-1 rounded hover:bg-muted"><X className="w-3 h-3" /></button>
       </div>
 
       {block.type === 'heading' && <HeadingEditor content={block.content as HeadingContent} update={update} />}

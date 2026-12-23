@@ -67,10 +67,10 @@ function RoleEditor({ role, onSave, onClose }: {
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
           <div><h2 id={titleId} className="font-semibold">{role?.id ? `Edit: ${role.name}` : 'New Role'}</h2><p className="text-xs text-muted-foreground">{granted}/{PERMISSIONS.length} permissions</p></div>
-          <button onClick={close} aria-label="Close role editor" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={close} aria-label="Close role editor" className="min-h-11 min-w-11 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <div className="flex-1 overflow-y-auto scrollbar-thin p-5 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label htmlFor="role-name" className="block text-xs font-medium text-muted-foreground mb-1">Role Name</label><input id="role-name" value={name} onChange={e => setName(e.target.value)} disabled={role?.slug==='admin'} className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-60" /></div>
             <div><label htmlFor="role-description" className="block text-xs font-medium text-muted-foreground mb-1">Description</label><input id="role-description" value={description} onChange={e => setDescription(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500" /></div>
           </div>
@@ -199,7 +199,7 @@ export default function RolesPermissionsPage() {
                   </div>
                   <div className="flex gap-1 ml-3 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
                     <button onClick={() => { setEditRole(role); setShowEditor(true); }} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-accent transition-colors"><Edit className="w-3 h-3" />{['admin','manager','sales','viewer'].includes(role.slug ?? '')?'View':'Edit'}</button>
-                    {!['admin','manager','sales','viewer'].includes(role.slug ?? '') && <button onClick={() => role.id && del(role.id)} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 dark:hover:text-red-400 text-muted-foreground transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>}
+                    {!['admin','manager','sales','viewer'].includes(role.slug ?? '') && <button onClick={() => role.id && del(role.id)} aria-label={`Delete role ${role.name}`} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 dark:hover:text-red-400 text-muted-foreground transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>}
                   </div>
                 </div>
               </div>

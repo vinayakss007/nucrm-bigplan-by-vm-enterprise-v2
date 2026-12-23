@@ -240,7 +240,7 @@ export default function WebhooksPage() {
         <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold">New Webhook</h3>
-            <button onClick={() => setShowCreate(false)}><X className="w-4 h-4 text-muted-foreground" /></button>
+            <button onClick={() => setShowCreate(false)} aria-label="Close new webhook form"><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={create} className="space-y-4">
             <div>
@@ -292,7 +292,7 @@ export default function WebhooksPage() {
         <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-semibold">Edit Webhook</h3>
-            <button onClick={() => { setShowEdit(false); setEditingWebhook(null); }}><X className="w-4 h-4 text-muted-foreground" /></button>
+            <button aria-label="Close" onClick={() => { setShowEdit(false); setEditingWebhook(null); }}><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={edit} className="space-y-4">
             <div>
@@ -369,10 +369,10 @@ export default function WebhooksPage() {
                     <p className="text-xs font-semibold text-amber-800 dark:text-amber-400">Save your signing secret — shown once!</p>
                     <code className="text-xs font-mono text-amber-700 dark:text-amber-500">{secretVisible[wh.id]}</code>
                   </div>
-                  <button onClick={() => copySecret(wh.id)} className="p-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/40 text-amber-700">
+                  <button onClick={() => copySecret(wh.id)} aria-label="Copy signing secret" className="p-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/40 text-amber-700">
                     <Copy className="w-3.5 h-3.5" />
                   </button>
-                  <button onClick={() => setSecretVisible(p => { const q = {...p}; delete q[wh.id]; return q; })} className="text-amber-500">
+                  <button onClick={() => setSecretVisible(p => { const q = {...p}; delete q[wh.id]; return q; })} aria-label="Hide signing secret" className="text-amber-500">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -412,13 +412,13 @@ export default function WebhooksPage() {
                     >
                       {testing === wh.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
                     </button>
-                    <Link href="/tenant/settings/webhooks/logs" className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2 py-1 hover:border-violet-300 transition-colors">
+                    <Link href="/tenant/settings/webhooks/logs" aria-label="View webhook delivery logs" className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2 py-1 hover:border-violet-300 transition-colors">
                       <ExternalLink className="w-3 h-3" />
                     </Link>
                     <button onClick={() => toggleExpand(wh.id)} aria-label="Toggle recent deliveries" className="text-muted-foreground hover:text-foreground">
                       <ChevronDown className={cn('w-4 h-4 transition-transform', expanded === wh.id && 'rotate-180')} />
                     </button>
-                    <button onClick={() => del(wh.id)} className="text-muted-foreground hover:text-red-500">
+                    <button onClick={() => del(wh.id)} aria-label={`Delete webhook ${wh.name}`} className="text-muted-foreground hover:text-red-500">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>

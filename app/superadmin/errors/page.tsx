@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -30,10 +31,15 @@ interface ErrorData {
 }
 
 interface ErrorsApiData {
-  summary: {
+  /** Absent when the server could not read the counters. */
+  summary?: {
     fatal_unresolved?: number;
     error_unresolved?: number;
     warn_unresolved?: number;
+    /** Unresolved entries from the last 24 hours — what the level cards show. */
+    fatal_recent?: number;
+    error_recent?: number;
+    warn_recent?: number;
     last_hour?: number;
     last_day?: number;
   };
@@ -68,15 +74,19 @@ export default function ErrorsPage() {
   const [resolved, setResolved] = useState('false');
   const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string|null>(null);
+  // The API caps a page at 200 rows; the list used to stay at its default 50
+  // with no hint that anything was cut off.
+  const [limit, setLimit] = useState(50);
 
   // #1328: TanStack Query replaces fetch + useEffect + useState.
-  const buildUrl = () => {
-    const q = new URLSearchParams({ resolved });
-    if (level) q.set('level', level);
-    return '/api/superadmin/errors?' + q;
-  };
-  const queryKey = ['superadmin', 'errors', resolved, level] as const;
-  const { data, isLoading, error, refetch } = useApiQuery<ErrorsApiData>(queryKey, buildUrl(), { retry: false });
+  const queryParams = new URLSearchParams({ resolved });
+  if (level) queryParams.set('level', level);
+  // Keep the default URL byte-identical for the first page.
+  if (limit > 50) queryParams.set('limit', String(limit));
+  const queryKey = ['superadmin', 'errors', resolved, level, limit] as const;
+  // #4513: the URL is inline in the call so the contract-shape guard can map
+  // this read to its route instead of pinning the page in the ledger.
+  const { data, isLoading, error, refetch } = useApiQuery<ErrorsApiData>(queryKey, `/api/superadmin/errors?${queryParams}`, { retry: false });
   const loading = isLoading;
   const fetchError = error
     ? ((error.info as { error?: string } | undefined)?.error || error.message || 'Failed to load errors')
@@ -89,16 +99,20 @@ export default function ErrorsPage() {
   // the one control that mass-marks resolved errors the page cannot currently see.
   const failed = Boolean(fetchError) && !data;
   const stale = Boolean(fetchError) && Boolean(data);
+  // A refusal and a failed counter read are both "unread": rendering either
+  // as a firm 0 is the lie #2872 removed from the level cards. The route omits
+  // `summary` when the count read failed, so its absence is the signal.
+  const summaryUnread = failed || (Boolean(data) && !data?.summary);
   const reason = fetchError || 'no response from the server';
   // Which queue was asked for, so a failure names the queue it could not read.
   const scope = resolved === 'false' ? 'unresolved errors' : resolved === 'true' ? 'resolved errors' : 'errors';
 
   const resolveMutation = useMutation({
-    mutationFn: async ({ id, resolveAll, lvl }: { id?: string; resolveAll?: boolean; lvl?: string }) => {
+    mutationFn: async ({ id, ids, resolveAll, lvl }: { id?: string; ids?: string[]; resolveAll?: boolean; lvl?: string }) => {
       // #3408: canonical client throws on a refused resolve with the server's message.
       await fetchJsonOrThrow('/api/superadmin/errors', {
         method:'PATCH', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ id, resolveAll, level: lvl }),
+        body: JSON.stringify({ id, ids, resolveAll, level: lvl }),
       });
       return !!resolveAll;
     },
@@ -109,13 +123,34 @@ export default function ErrorsPage() {
     onError: (err: Error) => toast.error(err.message || 'Failed to resolve'),
   });
   const resolving = resolveMutation.isPending ? (resolveMutation.variables?.id ?? null) : null;
-  const resolve = (id?: string, resolveAll?: boolean, lvl?: string) => resolveMutation.mutate({ id, resolveAll, lvl });
+  const resolve = (opts: { id?: string; ids?: string[]; resolveAll?: boolean; lvl?: string }) => resolveMutation.mutate(opts);
 
   const s = data?.summary ?? {};
+  // Search the fields the row shows, not only the message: the context/source
+  // strings are what identify the failing route or cron ("onboarding PATCH"),
+  // and they used to be unsearchable even though they render on the row.
+  const q = search.trim().toLowerCase();
   const errors = (data?.errors ?? []).filter((e) =>
-    !search || e.message?.toLowerCase()?.includes(search.toLowerCase()) || e.code?.toLowerCase()?.includes(search.toLowerCase())
+    !q
+    || e.message?.toLowerCase()?.includes(q)
+    || e.code?.toLowerCase()?.includes(q)
+    || String(e.context?.['context'] ?? '').toLowerCase().includes(q)
+    || String(e.context?.['source'] ?? '').toLowerCase().includes(q)
   );
   const hasUnreported = errors.some((e) => !e.resolved && !e.github_issue_url);
+  // One row per fingerprint: the same error retried 40 times is one problem,
+  // not 40. The list is newest-first, so the first row of a group is the latest
+  // occurrence, and `ids` carries every loaded occurrence for the resolve.
+  const groups = (() => {
+    const byFingerprint = new Map<string, { error: ErrorData; ids: string[] }>();
+    for (const e of errors) {
+      const key = e.fingerprint ?? e.id;
+      const existing = byFingerprint.get(key);
+      if (existing) existing.ids.push(e.id);
+      else byFingerprint.set(key, { error: e, ids: [e.id] });
+    }
+    return [...byFingerprint.values()];
+  })();
 
   return (
     <div className="space-y-5 max-w-6xl">
@@ -126,8 +161,17 @@ export default function ErrorsPage() {
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => refetch()} aria-label="Refresh error logs" className="p-2 rounded-lg border border-border text-muted-foreground hover:text-foreground transition-colors"><RefreshCw className="w-3.5 h-3.5"/></button>
-          {resolved==='false' && !failed && (
-            <button onClick={() => confirmThen('Mark all unresolved errors as resolved?', () => resolve(undefined, true))}
+          {/* Search is client-side only, so the server cannot resolve just the
+              matches. Hide the mass-resolve action rather than let it mark rows
+              the operator cannot see (same rule as a failed read). */}
+          {resolved==='false' && !failed && !search && (
+            <button onClick={() => {
+              // The PATCH route resolves by level when one is given; before
+              // this, Resolve All ignored the active filter and mass-resolved
+              // every level while the list showed only one.
+              const scope = level ? `all unresolved ${LEVEL_CFG[level]?.label ?? level} errors` : 'all unresolved errors';
+              confirmThen(`Mark ${scope} as resolved?`, () => resolve({ resolveAll: true, lvl: level || undefined }));
+            }}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 text-xs font-medium hover:bg-emerald-600/30 transition-colors">
               <CheckCheck className="w-3.5 h-3.5"/>Resolve All
             </button>
@@ -138,11 +182,14 @@ export default function ErrorsPage() {
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {[
-          { label:'Fatal', desc:LEVEL_CFG['fatal']?.desc ?? '', value:failed?'—':s.fatal_unresolved??0, color:'text-red-400', bg:'bg-red-500/10', filter:'fatal' },
-          { label:'Error', desc:LEVEL_CFG['error']?.desc ?? '', value:failed?'—':s.error_unresolved??0, color:'text-orange-400', bg:'bg-orange-500/10', filter:'error' },
-          { label:'Warn', desc:LEVEL_CFG['warning']?.desc ?? '', value:failed?'—':s.warn_unresolved??0, color:'text-amber-400', bg:'bg-amber-500/10', filter:'warning' },
-          { label:'Last hour', desc:'Errors in the last 60 minutes', value:failed?'—':s.last_hour??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
-          { label:'Last 24h', desc:'Errors in the last 24 hours', value:failed?'—':s.last_day??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
+          // The three level cards are scoped to the same 24-hour window as
+          // last_day. They used to count the all-time unresolved backlog, so a
+          // resolved incident from months ago still read as a current error.
+          { label:'Fatal', desc:LEVEL_CFG['fatal']?.desc ?? '', value:summaryUnread?'—':s.fatal_recent??0, color:'text-red-400', bg:'bg-red-500/10', filter:'fatal' },
+          { label:'Error', desc:LEVEL_CFG['error']?.desc ?? '', value:summaryUnread?'—':s.error_recent??0, color:'text-orange-400', bg:'bg-orange-500/10', filter:'error' },
+          { label:'Warn', desc:LEVEL_CFG['warning']?.desc ?? '', value:summaryUnread?'—':s.warn_recent??0, color:'text-amber-400', bg:'bg-amber-500/10', filter:'warning' },
+          { label:'Last hour', desc:'All entries in the last 60 minutes, resolved or not', value:summaryUnread?'—':s.last_hour??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
+          { label:'Last 24h', desc:'All entries in the last 24 hours, resolved or not', value:summaryUnread?'—':s.last_day??0, color:'text-muted-foreground', bg:'bg-muted/30', filter:'' },
         ].map(m => (
           <button key={m.label} disabled={!m.filter} onClick={()=>m.filter&&setLevel(level===m.filter?'':m.filter)}
             className={cn('rounded-xl border border-border p-3 text-left transition-all',m.bg,m.filter&&level===m.filter&&'border-primary/30',!m.filter&&'cursor-default')}
@@ -152,6 +199,9 @@ export default function ErrorsPage() {
           </button>
         ))}
       </div>
+      <p className="text-[10px] text-muted-foreground/60 -mt-2">
+        Fatal / Error / Warn: unresolved entries from the last 24 hours. Last hour / Last 24h: every entry in that window, resolved or not.
+      </p>
 
       {/* Filters */}
       <div className="flex gap-3 flex-wrap items-center">
@@ -167,9 +217,9 @@ export default function ErrorsPage() {
           ))}
         </div>
         {level && <button onClick={()=>setLevel('')} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground"><X className="w-3 h-3"/>Clear filter</button>}
-        <a href="/superadmin/docs" className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground transition-colors ml-auto">
+        <Link href="/superadmin/docs" className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:text-foreground transition-colors ml-auto">
           <Book className="w-3 h-3" /> DB Security Guide
-        </a>
+        </Link>
       </div>
 
       {/* GitHub Issue Reporting */}
@@ -192,18 +242,30 @@ export default function ErrorsPage() {
         : failed ? (
           <InlineErrorState message={`Failed to load the ${scope}: ${reason}`} onRetry={refetch} />
         ) : errors.length === 0 ? (
-          <div className="text-center py-12">
-            <CheckCheck className="w-10 h-10 text-emerald-500/40 mx-auto mb-3"/>
-            <p className="text-muted-foreground text-sm">{resolved==='true'?'No resolved errors':'No unresolved errors — system is clean ✓'}</p>
-          </div>
+          search ? (
+            // A search miss is not an empty queue: the rows may exist outside
+            // the loaded page or simply not match. "System is clean" here was
+            // the same lie #2872 removed from the counters.
+            <div className="text-center py-12">
+              <Search className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3"/>
+              <p className="text-muted-foreground text-sm">No errors match “{search}”.</p>
+              <p className="text-xs text-muted-foreground/50 mt-1">This does not mean the queue is empty.</p>
+              <button onClick={()=>setSearch('')} className="mt-3 text-xs text-primary hover:underline">Clear search</button>
+            </div>
+          ) : (
+            <div className="text-center py-12">
+              <CheckCheck className="w-10 h-10 text-emerald-500/40 mx-auto mb-3"/>
+              <p className="text-muted-foreground text-sm">{resolved==='true'?'No resolved errors':'No unresolved errors — system is clean ✓'}</p>
+            </div>
+          )
         ) : (
           <div className="divide-y divide-border/50">
-            {errors.map((e) => {
+            {groups.map(({ error: e, ids }) => {
               const cfg = LEVEL_CFG[e.level] || LEVEL_CFG['info'];
               if (!cfg) return null;
               const isExpanded = expanded === e.id;
               return (
-                <div key={e.id} className="hover:bg-muted/20 transition-colors">
+                <div key={e.fingerprint ?? e.id} className="hover:bg-muted/20 transition-colors">
                   <div className="flex items-start gap-3 px-5 py-3.5 cursor-pointer" onClick={()=>setExpanded(isExpanded?null:e.id)}>
                     <div className={cn('w-3 h-3 rounded-full mt-1 shrink-0', cfg.dot)} title={cfg.desc}/>
                     <div className="flex-1 min-w-0">
@@ -211,6 +273,9 @@ export default function ErrorsPage() {
                         <span className={cn('text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wide', cfg.badge)} title={cfg.desc}>{cfg.label}</span>
                         {e.code && <span className="text-[10px] font-mono text-muted-foreground/50">{e.code}</span>}
                         {e.tenant_name && <span className="text-[10px] text-muted-foreground/40">{e.tenant_name}</span>}
+                        {ids.length > 1 && (
+                          <span className="text-[10px] font-semibold text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded-full" title={`${ids.length} occurrences grouped in this view`}>×{ids.length}</span>
+                        )}
                         {e.resolved && <span className="text-[10px] bg-emerald-500/15 text-emerald-400 px-1.5 py-0.5 rounded-full">Resolved</span>}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5 font-mono">{cfg.desc}</p>
@@ -224,9 +289,10 @@ export default function ErrorsPage() {
                         onReported={() => { queryClient.invalidateQueries({ queryKey }); }}
                       />
                       {!e.resolved && (
-                        <button onClick={ev=>{ev.stopPropagation();resolve(e.id);}} disabled={resolving===e.id}
+                        <button onClick={ev=>{ev.stopPropagation();resolve({ id: e.id, ids });}} disabled={resolving===e.id}
+                          title={ids.length > 1 ? `Resolve all ${ids.length} occurrences in this view` : 'Resolve this error'}
                           className="px-2.5 py-1 rounded-lg border border-emerald-500/20 text-[10px] text-emerald-400 hover:bg-emerald-500/10 transition-colors disabled:opacity-40">
-                          {resolving===e.id?'...':'Resolve'}
+                          {resolving===e.id?'...':ids.length > 1 ? `Resolve ×${ids.length}` : 'Resolve'}
                         </button>
                       )}
                       <button type="button" aria-expanded={isExpanded} aria-label={`Toggle error details: ${e.message}`} onClick={(ev)=>{ev.stopPropagation();setExpanded(isExpanded?null:e.id);}} className="shrink-0 p-1 -m-1 rounded text-muted-foreground/40 hover:text-foreground">
@@ -278,6 +344,17 @@ export default function ErrorsPage() {
                 </div>
               );
             })}
+          </div>
+        )}
+        {!loading && !failed && !search && errors.length >= limit && (
+          <div className="px-5 py-3 border-t border-border/50 text-center">
+            {limit < 200 ? (
+              <button onClick={()=>setLimit(l=>Math.min(l+50,200))} className="text-xs text-primary hover:underline">
+                Load 50 more (showing the newest {limit})
+              </button>
+            ) : (
+              <p className="text-[10px] text-muted-foreground/60">Showing the newest 200 entries (the API maximum). Older entries remain in the database.</p>
+            )}
           </div>
         )}
       </div>

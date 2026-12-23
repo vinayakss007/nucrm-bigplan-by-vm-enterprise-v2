@@ -19,6 +19,7 @@ import { findMissingRequiredFields } from '@/lib/forms/field-shape';
 import { isEntityId } from '@/lib/id';
 import { clientDbErrorResponse } from '@/lib/api/db-client-error';
 import { captureLead } from '@/lib/leads/capture';
+import { triageFormSubmission } from '@/lib/forms/triage';
 
 const formSubmitSchema = z.object({
   form_id: z.string().min(1, 'Form ID is required'),
@@ -151,6 +152,13 @@ export async function POST(req: NextRequest) {
     const firstName = String(formData.first_name || name.split(' ')[0] || 'Unknown');
     const lastName = String(formData.last_name || name.split(' ').slice(1).join(' ') || 'Lead');
     const phone = String(formData.phone || formData.phone_number || '');
+    // #4691: advisory triage (spam / intent), AI with a keyword fallback. The
+    // lead is always captured; the result rides the capture metadata and the
+    // contact.created webhook so a workflow can route on it.
+    const triage = await triageFormSubmission({
+      tenantId: form.tenantId,
+      text: [message, ...Object.values(formData).filter((value): value is string => typeof value === 'string')].join('\n'),
+    });
     let contactId: string | null = null;
     let capturedLeadId: string | null = null;
 
@@ -249,7 +257,7 @@ export async function POST(req: NextRequest) {
           notes: message || null,
           contactId,
           formId: form.id,
-          metadata: { form_name: form.name },
+          metadata: { form_name: form.name, triage },
         });
         capturedLeadId = captured.leadId;
       }
@@ -342,6 +350,7 @@ export async function POST(req: NextRequest) {
         form_name: form.name,
         contact_id: contactId,
         lead_id: capturedLeadId,
+        triage,
         ...formData 
       }).catch(err => void logError({ error: err, context: 'forms/submit fire-webhooks', tenantId: form.tenantId, level: 'warning' }));
 
@@ -361,8 +370,8 @@ export async function POST(req: NextRequest) {
           userId: form.owner_id,
           tenantId: form.tenantId,
           type: 'system',
-          title: `New Lead: ${form.name}`,
-          body: `A new response was submitted by ${email || 'anonymous user'}.`,
+          title: triage.spam ? `Possible spam: ${form.name}` : `New Lead: ${form.name}`,
+          body: `A new response was submitted by ${email || 'anonymous user'}. Intent: ${triage.intent}.${triage.spam ? ` Flagged as possible spam (${triage.reason}).` : ''}`,
           link: `/tenant/contacts/${contactId}`
         }).catch(err => void logError({ error: err, context: 'forms/submit owner-notification', tenantId: form.tenantId, level: 'warning' }));
       }

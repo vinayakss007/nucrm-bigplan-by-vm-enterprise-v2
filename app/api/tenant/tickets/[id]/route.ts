@@ -22,7 +22,6 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, isNull, or, asc, desc } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
-import { renderEmailLayout } from '@/lib/email/layout';
 import { logger } from '@/lib/logger';
 import { randomBytes } from 'crypto';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
@@ -33,6 +32,7 @@ import { allowedFromStatus } from '@/lib/state/transitions';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { setIncludeDeleted } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -344,8 +344,8 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       void sendEmail({
         to: surveyContactEmail,
         subject: `How was your support experience? — ${ticketSubject}`,
-        html: renderEmailLayout({ title: 'How was your support experience?', bodyHtml: `
-          <div style="max-width: 600px; margin: 0 auto; padding: 8px;">
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px;">
             <h2 style="color: #1a1a1a; margin-bottom: 8px;">Hi ${name},</h2>
             <p style="color: #555; margin-bottom: 24px;">Your support ticket <strong>${ticketSubject}</strong> has been resolved. We'd love to hear your feedback!</p>
             <div style="background: #f8f8f8; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 24px;">
@@ -358,7 +358,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
             </div>
             <p style="color: #999; font-size: 12px;">Your feedback helps us improve our support quality.</p>
           </div>
-        ` }),
+        `,
       }).then((result) => {
         if (!result.success) {
           logger.warn('[ticket-survey] Survey email rejected by provider', {
@@ -404,12 +404,22 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     if (permErr) return permErr;
 
     const now = new Date();
-    await db.transaction(async (tx) => {
-      // Soft delete: the RLS WITH CHECK admits a tombstone only when
-      // app.include_deleted is set for the transaction (0145).
+    // 0146 armed every policy's WITH CHECK with the tombstone predicate
+    // (`deleted_at IS NULL OR app.include_deleted`). A soft delete flips
+    // deleted_at, so the NEW row is a tombstone and the check refuses it with
+    // 42501 unless this transaction opts in. SET LOCAL drops at COMMIT, so the
+    // privilege does not outlive the one statement.
+    const deleted = await db.transaction(async (tx) => {
       await setIncludeDeleted(tx);
-      await tx.update(supportTickets).set({ deletedAt: now, updatedAt: now }).where(and(eq(supportTickets.tenantId, ctx.tenantId), eq(supportTickets.id, id)));
+      return tx.update(supportTickets)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(and(eq(supportTickets.tenantId, ctx.tenantId), eq(supportTickets.id, id)))
+        .returning({ id: supportTickets.id });
     });
+    // A row the policy did not admit is a 404, not a 200 that claims a delete.
+    if (deleted.length === 0) {
+      return NextResponse.json(apiFail('NOT_FOUND', 'Ticket not found'), { status: 404 });
+    }
 
     return NextResponse.json({ data: { id, deleted: true } });
  

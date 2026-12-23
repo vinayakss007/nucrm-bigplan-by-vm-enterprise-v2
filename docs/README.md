@@ -1,7 +1,7 @@
 # NuCRM Documentation Index
 
-This is the map of the documentation tree: 182 Markdown files under `docs/`, 235 in the repo outside
-`node_modules`. It exists because mtime proves nothing here — nearly every file carries `09-14 07:44`
+This is the map of the documentation tree: 206 Markdown files under `docs/`, 266 in the repo outside
+`node_modules` (re-measured 2026-12-22; the counts drift as docs land). It exists because mtime proves nothing here — nearly every file carries `09-14 07:44`
 from a bulk touch, while the code kept moving for three weeks after it.
 
 **The rule: a doc not listed below as living reference is a historical artifact. Do not quote it as current state.**
@@ -38,6 +38,7 @@ the tree and the live preprod database — not the date it was written.
 | [`docs/adr/README.md`](./adr/README.md)                                             | 2026-10-04                                                                         |
 | [`docs/migration-chain-state.md`](./migration-chain-state.md)                       | 2026-10-04                                                                         |
 | [`docs/reference/data-model.md`](./reference/data-model.md)                         | 2026-10-04                                                                         |
+| [`docs/reference/plugin-authoring.md`](./reference/plugin-authoring.md)             | 2026-12-22                                                                         |
 | [`docs/admin/architecture.md`](./admin/architecture.md)                             | 2026-10-04, counts only — see Known-stale                                          |
 | [`docs/infra/PREPROD-ISSUE-REGISTER.md`](./infra/PREPROD-ISSUE-REGISTER.md)         | 2026-10-04                                                                         |
 | [`docs/architecture/SYSTEM-MAP.md`](./architecture/SYSTEM-MAP.md)                   | 2026-11-01, re-measured 2026-11-03                                                 |

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Simple Alertmanager webhook receiver — logs alerts to file."""
 import json
+import os
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from datetime import datetime, timezone
 
-LOG_FILE = "/var/log/nucrm-alerts.jsonl"
+LOG_FILE = os.environ.get("ALERT_LOG_FILE", "/var/log/nucrm-alerts.jsonl")
 MAX_BODY_BYTES = 1024 * 1024
 
 class Handler(BaseHTTPRequestHandler):

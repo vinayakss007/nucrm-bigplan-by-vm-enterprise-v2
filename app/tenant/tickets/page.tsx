@@ -274,6 +274,8 @@ export default function TicketsPage() {
             <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-muted/20">
               <button
                 onClick={toggleAllOnPage}
+                aria-label="Select all tickets on this page"
+                aria-pressed={allOnPageSelected}
                 className={cn(
                   "w-5 h-5 rounded border-2 flex items-center justify-center transition-all shrink-0",
                   allOnPageSelected
@@ -447,7 +449,7 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 id={titleId} className="font-semibold">New Ticket</h2>
-          <button onClick={close} aria-label="Close new ticket" className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={close} aria-label="Close new ticket" className="min-h-11 min-w-11 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={create} className="p-5 space-y-4">
           <div>
@@ -459,7 +461,7 @@ function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCrea
             <RecordPicker kind="contact" value={form.contact_id} onChange={(id) => setForm(p => ({ ...p, contact_id: id }))} placeholder="Link a contact (optional)…" />
             <p className="text-[11px] text-muted-foreground mt-1">Without a contact the ticket has no customer history or email to reply to.</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="tk-priority" className="block text-xs font-medium text-muted-foreground mb-1">Priority</label>
               <select id="tk-priority" value={form.priority} onChange={e => setForm(p => ({ ...p, priority: e.target.value }))} className={inp}>

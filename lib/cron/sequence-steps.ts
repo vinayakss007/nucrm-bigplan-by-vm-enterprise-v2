@@ -328,11 +328,6 @@ export function buildSequenceEmailPayload(
   };
 }
 
-/**
- * Personalization helpers live in their own module to keep this file under the
- * 500-line ratchet; re-exported here because callers and tests import them
- * from this path.
- */
 import { interpolateContactFields } from './sequence-personalization';
 export { interpolateContactFields } from './sequence-personalization';
 

@@ -13,9 +13,12 @@ import { cn, formatDateTimeShort } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { OAuthConnect, OAuthOutcomeToast } from '@/components/tenant/plugins/oauth-connect';
+import { ActionTester } from '@/components/tenant/plugins/action-tester';
+import { PLUGIN_TEMPLATES } from '@/lib/plugins/templates';
 
 type Tab = 'my_plugins' | 'create' | 'templates';
-type AuthType = 'bearer' | 'basic' | 'api_key_header' | 'api_key_query' | 'oauth2_client_credentials' | 'none';
+type AuthType = 'bearer' | 'basic' | 'api_key_header' | 'api_key_query' | 'oauth2_client_credentials' | 'oauth2_authorization_code' | 'none';
 
 interface PluginAction {
   id: string;
@@ -52,11 +55,7 @@ interface LogEntry {
   createdAt: string;
 }
 
-const TEMPLATES = [
-  { id: 'generic-rest', name: 'Generic REST API', description: 'Connect any REST API with bearer token auth', baseUrl: 'https://api.example.com/v1', authType: 'bearer' as AuthType, actions: [{ id: 'list', name: 'List Items', method: 'GET' as const, path: '/items' }, { id: 'create', name: 'Create Item', method: 'POST' as const, path: '/items', bodyTemplate: '{"name": "{{name}}", "value": "{{value}}"}' }] },
-  { id: 'stripe-style', name: 'Stripe-style API', description: 'APIs that use bearer token and RESTful resources', baseUrl: 'https://api.stripe.com/v1', authType: 'bearer' as AuthType, actions: [{ id: 'list-customers', name: 'List Customers', method: 'GET' as const, path: '/customers' }, { id: 'create-charge', name: 'Create Charge', method: 'POST' as const, path: '/charges', bodyTemplate: '{"amount": {{amount}}, "currency": "{{currency}}"}' }] },
-  { id: 'github-api', name: 'GitHub API', description: 'Connect to GitHub API for repository and issue management', baseUrl: 'https://api.github.com', authType: 'bearer' as AuthType, actions: [{ id: 'list-repos', name: 'List Repos', method: 'GET' as const, path: '/user/repos' }, { id: 'create-issue', name: 'Create Issue', method: 'POST' as const, path: '/repos/{{owner}}/{{repo}}/issues', bodyTemplate: '{"title": "{{title}}", "body": "{{body}}"}' }] },
-];
+
 
 const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
@@ -67,7 +66,7 @@ export default function PluginsPage() {
   const [tab, setTab] = useState<Tab>('my_plugins');
   const [expandedPlugin, setExpandedPlugin] = useState<string | null>(null);
   const [logs, setLogs] = useState<Record<string, LogEntry[]>>({});
-  const [selectedTemplate, setSelectedTemplate] = useState<(typeof TEMPLATES)[number] | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<(typeof PLUGIN_TEMPLATES)[number] | null>(null);
 
   // #1328: list via TanStack Query (was raw fetch + useEffect).
   const { data, isLoading: loading, error: pluginsError, refetch: refetchPlugins } = useApiQuery<{ data?: Plugin[] }>(
@@ -129,16 +128,6 @@ export default function PluginsPage() {
     });
   };
 
-  const testAction = async (pluginId: string, actionName: string) => {
-    const d = await fetchJsonOrThrow<{ success: boolean; error?: string }>(`/api/tenant/plugins/${pluginId}/execute`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: actionName, params: {} }),
-    });
-    if (d.success) toast.success('Action executed successfully');
-    else toast.error(d.error ?? 'Action failed');
-  };
-
   const testConnection = async (pluginId: string) => {
     const d = await fetchJsonOrThrow<{ success: boolean; message: string }>(`/api/tenant/plugins/${pluginId}/test`, { method: 'POST' });
     if (d.success) toast.success(d.message);
@@ -162,6 +151,7 @@ export default function PluginsPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      <OAuthOutcomeToast />
       <div>
         <h1 className="text-xl font-bold flex items-center gap-2"><Puzzle className="w-5 h-5" />Custom Plugins</h1>
         <p className="text-sm text-muted-foreground">Create and manage custom API plugins for your CRM</p>
@@ -236,6 +226,10 @@ export default function PluginsPage() {
                   </div>
                 </div>
 
+                {plugin.lastError && (
+                  <div role="alert" className="mx-4 mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">Last error: {plugin.lastError}</div>
+                )}
+
                 {expandedPlugin === plugin.id && (
                   <div className="border-t border-border p-4 space-y-4 bg-muted/30">
                     {/* Connection test */}
@@ -246,6 +240,7 @@ export default function PluginsPage() {
                       <button onClick={() => copyWebhookUrl(plugin.id)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border text-xs font-medium hover:bg-accent">
                         <Copy className="w-3 h-3" />Copy Webhook URL
                       </button>
+                      {plugin.authType === 'oauth2_authorization_code' && <OAuthConnect pluginId={plugin.id} />}
                     </div>
 
                     {/* Actions */}
@@ -260,9 +255,7 @@ export default function PluginsPage() {
                                 <span className="text-sm">{action.name}</span>
                                 <span className="text-xs text-muted-foreground">{action.path}</span>
                               </div>
-                              <button onClick={() => testAction(plugin.id, action.id)} className="text-xs text-violet-600 hover:text-violet-700 font-medium">
-                                Test
-                              </button>
+                              <ActionTester pluginId={plugin.id} action={action} />
                             </div>
                           ))}
                         </div>
@@ -313,7 +306,7 @@ export default function PluginsPage() {
 
       {tab === 'templates' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {TEMPLATES.map((tmpl) => (
+          {PLUGIN_TEMPLATES.map((tmpl) => (
             <div key={tmpl.id} className="admin-card p-4 flex flex-col">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0"><Zap className="w-5 h-5 text-muted-foreground" /></div>
@@ -375,7 +368,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
       case 'basic': return { type: 'basic' as const, username: form.authConfig['username'] ?? '', password: form.authConfig['password'] ?? '' };
       case 'api_key_header': return { type: 'api_key_header' as const, headerName: form.authConfig['headerName'] ?? 'X-API-Key', apiKey: form.authConfig['apiKey'] ?? '' };
       case 'api_key_query': return { type: 'api_key_query' as const, paramName: form.authConfig['paramName'] ?? 'api_key', apiKey: form.authConfig['apiKey'] ?? '' };
-      case 'oauth2_client_credentials': return { type: 'oauth2_client_credentials' as const, clientId: form.authConfig['clientId'] ?? '', clientSecret: form.authConfig['clientSecret'] ?? '', tokenUrl: form.authConfig['tokenUrl'] ?? '', scope: form.authConfig['scope'] };
+      case 'oauth2_client_credentials': return { type: 'oauth2_client_credentials' as const, clientId: form.authConfig['clientId'] ?? '', clientSecret: form.authConfig['clientSecret'] ?? '', tokenUrl: form.authConfig['tokenUrl'] ?? '', scope: form.authConfig['scope'] }; case 'oauth2_authorization_code': return { type: 'oauth2_authorization_code' as const, clientId: form.authConfig['clientId'] ?? '', clientSecret: form.authConfig['clientSecret'] ?? '', authorizeUrl: form.authConfig['authorizeUrl'] ?? '', tokenUrl: form.authConfig['tokenUrl'] ?? '', scope: form.authConfig['scope'] };
       default: return { type: 'none' as const };
     }
   };
@@ -412,7 +405,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
     basic: [{ key: 'username', label: 'Username' }, { key: 'password', label: 'Password', type: 'password' }],
     api_key_header: [{ key: 'headerName', label: 'Header Name' }, { key: 'apiKey', label: 'API Key', type: 'password' }],
     api_key_query: [{ key: 'paramName', label: 'Query Parameter Name' }, { key: 'apiKey', label: 'API Key', type: 'password' }],
-    oauth2_client_credentials: [{ key: 'clientId', label: 'Client ID' }, { key: 'clientSecret', label: 'Client Secret', type: 'password' }, { key: 'tokenUrl', label: 'Token URL' }, { key: 'scope', label: 'Scope (optional)' }],
+    oauth2_client_credentials: [{ key: 'clientId', label: 'Client ID' }, { key: 'clientSecret', label: 'Client Secret', type: 'password' }, { key: 'tokenUrl', label: 'Token URL' }, { key: 'scope', label: 'Scope (optional)' }], oauth2_authorization_code: [{ key: 'clientId', label: 'Client ID' }, { key: 'clientSecret', label: 'Client Secret', type: 'password' }, { key: 'authorizeUrl', label: 'Authorize URL' }, { key: 'tokenUrl', label: 'Token URL' }, { key: 'scope', label: 'Scope (optional)' }],
   };
 
   return (
@@ -438,7 +431,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
             <option value="basic">Basic Auth</option>
             <option value="api_key_header">API Key (Header)</option>
             <option value="api_key_query">API Key (Query Param)</option>
-            <option value="oauth2_client_credentials">OAuth2 Client Credentials</option>
+            <option value="oauth2_client_credentials">OAuth2 Client Credentials</option><option value="oauth2_authorization_code">OAuth2 Authorization Code</option>
           </select></div>
         {authFields[form.authType].map((field) => (
           <div key={field.key}><label htmlFor={`plug-auth-${field.key}`} className="block text-xs font-medium text-muted-foreground mb-1">{field.label}</label>
@@ -458,7 +451,7 @@ function CreatePluginForm({ onCreated, initialTemplate }: { onCreated: () => voi
                   <span className="text-sm font-medium">{action.name}</span>
                   <span className="text-xs text-muted-foreground">{action.path}</span>
                 </div>
-                <button type="button" onClick={() => removeAction(idx)} className="text-muted-foreground hover:text-red-500"><X className="w-3.5 h-3.5" /></button>
+                <button type="button" onClick={() => removeAction(idx)} aria-label="Remove action" className="text-muted-foreground hover:text-red-500"><X className="w-3.5 h-3.5" /></button>
               </div>
             ))}
           </div>

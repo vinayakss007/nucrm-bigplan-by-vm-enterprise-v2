@@ -284,7 +284,7 @@ function AudienceStep({ data, update, events, eventsError }: { data: CampaignDat
               )}
             >
               <span className="truncate">{ev.name}</span>
-              {ev.is_system && <span className="text-[9px] opacity-50 shrink-0">SYS</span>}
+              {ev.is_system && <span className="text-[10px] opacity-50 shrink-0">SYS</span>}
             </button>
           ))}
           {events.length === 0 && (
@@ -412,7 +412,7 @@ function ScheduleStep({ data, update }: { data: CampaignData; update: <K extends
   return (
     <div className="space-y-4">
       <h3 className="text-sm font-bold">Rate Limiting</h3>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label htmlFor="lw-max-per-contact" className="text-xs text-muted-foreground mb-1 block">Max messages/contact/month</label>
           <Input

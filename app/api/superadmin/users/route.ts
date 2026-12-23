@@ -16,6 +16,7 @@ import { hashPassword, validatePassword } from '@/lib/auth/session';
 import { concurrencyGuard, updatedAtMs } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * Super Admin Users API
@@ -28,7 +29,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const q = new URL(request.url).searchParams.get('q');
     const filters = [];
@@ -82,17 +83,17 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const rawBody = await readJsonBody(request);
     const validated = validateBody(inviteMemberSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const _iv = validated.data;
     const { email, full_name, password } = rawBody;
-    if (!email?.trim() || !password) return NextResponse.json({ error: 'email and password required' }, { status: 400 });
+    if (!email?.trim() || !password) return NextResponse.json(apiFail('BAD_REQUEST', 'email and password required'), { status: 400 });
 
     const pwErr = validatePassword(password);
-    if (pwErr) return NextResponse.json({ error: pwErr }, { status: 400 });
+    if (pwErr) return NextResponse.json(apiFail('BAD_REQUEST', pwErr), { status: 400 });
 
     const passwordHash = await hashPassword(password);
     
@@ -118,7 +119,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
  
   } catch (err) {
     if ((err as { code?: string }).code === '23505' || (err instanceof Error && err.message.includes('unique constraint'))) {
-      return NextResponse.json({ error: 'Email already exists' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'Email already exists'), { status: 409 });
     }
     await logError({ error: err, context: 'superadmin/users POST', requestMethod: 'POST' });
     return apiError(err);
@@ -133,7 +134,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const body = await readJsonBody(request);
     const validated = validateBody(updateSuperadminUserSchema, body);
@@ -160,7 +161,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
         .limit(1);
 
       if (!existing) {
-        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'User not found'), { status: 404 });
       }
 
       const currentMeta = (existing.metadata as Record<string, unknown>) || {};
@@ -183,7 +184,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
           is_super_admin: users.isSuperAdmin,
         });
 
-      if (!updated) return NextResponse.json({ error: 'User was modified by another user — please refresh' }, { status: 409 });
+      if (!updated) return NextResponse.json(apiFail('CONFLICT', 'User was modified by another user — please refresh'), { status: 409 });
       return NextResponse.json({ data: updated });
     }
 
@@ -203,7 +204,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       });
 
     if (!updated) {
-      return NextResponse.json({ error: 'User was modified by another user — please refresh' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'User was modified by another user — please refresh'), { status: 409 });
     }
 
     return NextResponse.json({ data: updated });

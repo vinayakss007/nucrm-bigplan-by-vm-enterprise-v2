@@ -135,7 +135,7 @@ export default function CompanyDetailActions({
               <label htmlFor="company-edit-name" className={lbl}>Name *</label>
               <input id="company-edit-name" className={inp} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="company-edit-industry" className={lbl}>Industry</label>
                 <input id="company-edit-industry" className={inp} value={form.industry} onChange={(e) => setForm((f) => ({ ...f, industry: e.target.value }))} />
@@ -145,7 +145,7 @@ export default function CompanyDetailActions({
                 <input id="company-edit-size" className={inp} value={form.size} onChange={(e) => setForm((f) => ({ ...f, size: e.target.value }))} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="company-edit-website" className={lbl}>Website</label>
                 <input id="company-edit-website" className={inp} value={form.website} onChange={(e) => setForm((f) => ({ ...f, website: e.target.value }))} />

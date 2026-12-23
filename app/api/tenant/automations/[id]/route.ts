@@ -14,8 +14,8 @@ import { updateAutomationSchema } from '@/lib/api/schemas';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { setIncludeDeleted } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
+import { withSoftDelete } from '@/lib/db/soft-delete';
 
 /**
  * GET /api/tenant/automations/[id]
@@ -171,23 +171,20 @@ export const DELETE = withApiRoute(async (req: NextRequest,
 
     const { id } = await params;
 
-    const [deleted] = await db.transaction(async (tx) => {
-      // Soft delete: the RLS WITH CHECK admits a tombstone only when
-      // app.include_deleted is set for the transaction (0145).
-      await setIncludeDeleted(tx);
-      return tx.update(automations)
-        .set({
-          deletedAt: new Date(),
-          deletedBy: ctx.userId,
-          updatedAt: new Date(),
-        })
-        .where(and(
-          eq(automations.id, id),
-          eq(automations.tenantId, ctx.tenantId),
-          isNull(automations.deletedAt)
-        ))
-        .returning({ id: automations.id });
-    });
+    // #4930: 0146's tombstone WITH CHECK refuses the flipped deleted_at unless
+    // the write opts in for its own transaction.
+    const [deleted] = await withSoftDelete((tx) => tx.update(automations)
+      .set({ 
+        deletedAt: new Date(),
+        deletedBy: ctx.userId,
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(automations.id, id),
+        eq(automations.tenantId, ctx.tenantId),
+        isNull(automations.deletedAt)
+      ))
+      .returning({ id: automations.id }));
 
     if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 

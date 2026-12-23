@@ -174,7 +174,7 @@ export default function SettingsMobilePicker() {
                                       {item.label}
                                     </span>
                                     {item.badge === 'new' && (
-                                      <span className="text-[8px] px-1 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider">New</span>
+                                      <span className="text-[10px] px-1 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider">New</span>
                                     )}
                                   </div>
                                   {item.desc && <p className="text-[11px] text-muted-foreground truncate">{item.desc}</p>}

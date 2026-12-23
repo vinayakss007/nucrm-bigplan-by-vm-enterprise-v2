@@ -199,7 +199,7 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
                   onFocus={() => setShowContactDropdown(true)}
                 />
                 {selectedContactId && (
-                  <button type="button" onClick={clearContact} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <button type="button" aria-label="Clear contact" onClick={clearContact} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                     <X className="w-4 h-4"/>
                   </button>
                 )}
@@ -239,7 +239,7 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
           </div>
           <div>
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><User className="w-3.5 h-3.5"/>Identity</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label htmlFor="lead-first-name" className={lbl}>First Name *</label><input id="lead-first-name" autoComplete="given-name" className={inp} value={data.first_name} onChange={e=>setData(p=>({...p,first_name:e.target.value}))} required/></div>
               <div><label htmlFor="lead-last-name" className={lbl}>Last Name</label><input id="lead-last-name" autoComplete="family-name" className={inp} value={data.last_name} onChange={e=>setData(p=>({...p,last_name:e.target.value}))}/></div>
               <div><label htmlFor="lead-email" className={lbl}>Email *</label><input id="lead-email" autoComplete="email" className={inp} type="email" value={data.email} onChange={e=>setData(p=>({...p,email:e.target.value}))} required/></div>
@@ -274,7 +274,7 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
           </div>
           <div className="border-t border-border/50 pt-4">
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><BarChart3 className="w-3.5 h-3.5"/>Qualification (BANT)</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label htmlFor="lead-budget" className={lbl}>Budget (USD)</label><input id="lead-budget" min="0" step="any" className={inp} type="number" placeholder="e.g. 50000" value={data.budget} onChange={e=>setData(p=>({...p,budget:e.target.value}))}/></div>
               <div><label htmlFor="lead-authority" className={lbl}>Authority Level</label>
                 <select id="lead-authority" className={inp} value={data.authority_level} onChange={e=>setData(p=>({...p,authority_level:e.target.value}))}>
@@ -550,7 +550,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
             placeholder="Search by name, email, phone, company, city..." 
             className="w-full pl-9 pr-4 py-2 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40 shadow-sm"
           />
-          {search&&<button onClick={()=>handleSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-3.5 h-3.5"/></button>}
+          {search&&<button onClick={()=>handleSearch('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 min-h-11 min-w-11 flex items-center justify-center text-muted-foreground hover:text-foreground"><X className="w-3.5 h-3.5"/></button>}
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <DropdownMenu>
@@ -779,7 +779,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                     <td className="px-4 py-3">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <button className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all hover:opacity-80',cfg.color)}>
+                          <button aria-label={`Change status, currently ${cfg.label}`} className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all hover:opacity-80',cfg.color)}>
                             <StatusIcon className="w-3 h-3"/>{cfg.label}<ChevronDown className="w-2.5 h-2.5 opacity-60"/>
                           </button>
                         </DropdownMenuTrigger>
@@ -830,8 +830,8 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
             <div className="px-4 py-3 border-t border-border flex items-center justify-between bg-muted/10">
               <p className="text-xs text-muted-foreground">Showing <span className="font-semibold text-foreground">{offset+1}–{Math.min(offset+leads.length,total)}</span> of <span className="font-semibold text-foreground">{total.toLocaleString()}</span> leads</p>
               <div className="flex items-center gap-1.5">
-                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={()=>load(Math.max(0,offset-limit),activeStatus,debouncedSearch)} disabled={offset===0 || loading}>← Prev</Button>
-                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={()=>load(offset+limit,activeStatus,debouncedSearch)} disabled={offset+leads.length>=total || loading}>Next →</Button>
+                <Button variant="outline" size="sm" className="h-7 max-sm:h-11 text-xs" onClick={()=>load(Math.max(0,offset-limit),activeStatus,debouncedSearch)} disabled={offset===0 || loading}>← Prev</Button>
+                <Button variant="outline" size="sm" className="h-7 max-sm:h-11 text-xs" onClick={()=>load(offset+limit,activeStatus,debouncedSearch)} disabled={offset+leads.length>=total || loading}>Next →</Button>
               </div>
             </div>
           )}

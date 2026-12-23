@@ -178,13 +178,13 @@ export default function AIHubPage() {
                   <div className="flex items-center gap-1.5">
                     <p className="text-sm font-semibold truncate">{cap.label}</p>
                     {cap.badge === 'beta' && (
-                      <span className="text-[8px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
+                      <span className="text-[10px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
                     )}
                     {cap.badge === 'soon' && (
-                      <span className="text-[8px] px-1 py-0.5 rounded bg-slate-500 text-white font-bold uppercase tracking-wider">Soon</span>
+                      <span className="text-[10px] px-1 py-0.5 rounded bg-slate-500 text-white font-bold uppercase tracking-wider">Soon</span>
                     )}
                     {!enabled && (
-                      <span className="text-[8px] px-1.5 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider flex items-center gap-0.5">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider flex items-center gap-0.5">
                         <Lock className="w-2 h-2" /> Upgrade
                       </span>
                     )}

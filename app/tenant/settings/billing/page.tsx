@@ -14,6 +14,7 @@ import { formatCurrency } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { loadRazorpayCheckout } from '@/lib/billing/razorpay-checkout';
 
 interface BillingPlan {
   id: string;
@@ -132,6 +133,47 @@ export default function BillingPage() {
   });
   const startCheckout = (planId: string) => checkoutMutation.mutate(planId);
   const upgrading = checkoutMutation.isPending ? checkoutMutation.variables : null;
+
+  // Razorpay is the second payment rail (UPI/cards/netbanking in India). The
+  // order is created server-side; the browser then opens Razorpay's hosted
+  // checkout, and the webhook is what actually activates the plan.
+  const razorpayMutation = useMutation({
+    mutationFn: async (plan: BillingPlan) => {
+      const result = await fetchJsonSafe<{ orderId?: string; amount?: number; currency?: string; key?: string }>(
+        '/api/tenant/billing/razorpay',
+        {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan: plan.id, interval: 'month' }),
+        },
+      );
+      if (result.status !== 'ok' || !result.data.orderId || !result.data.key) {
+        throw new Error(result.status === 'error' ? result.message : 'Could not start Razorpay checkout');
+      }
+      const loaded = await loadRazorpayCheckout();
+      if (!loaded || !window.Razorpay) throw new Error('Could not load the Razorpay checkout script');
+
+      const checkout = new window.Razorpay({
+        key: result.data.key,
+        amount: result.data.amount ?? 0,
+        currency: result.data.currency ?? 'INR',
+        order_id: result.data.orderId,
+        name: 'NuCRM',
+        description: `${plan.name ?? plan.id} plan · monthly`,
+        theme: { color: '#7c3aed' },
+        handler: () => {
+          // The webhook owns the plan change; just refresh what the page reads.
+          toast.success('Payment received. Your plan updates once Razorpay confirms it.');
+          void refetchWorkspace();
+        },
+      });
+      checkout.open();
+    },
+    onError: (e: Error) => toast.error(
+      e.message.includes('not configured') ? 'Razorpay is not configured yet. Contact support.' : e.message,
+    ),
+  });
+  const startRazorpay = (plan: BillingPlan) => razorpayMutation.mutate(plan);
+  const razorpaying = razorpayMutation.isPending ? razorpayMutation.variables?.id : null;
 
   const portalMutation = useMutation({
     mutationFn: async () => {
@@ -270,11 +312,18 @@ export default function BillingPage() {
                   {upgrading===plan.id?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<ArrowUpRight className="w-3.5 h-3.5"/>}
                   {upgrading===plan.id?'Redirecting...':'Upgrade to '+plan.name}
                 </button>
+                <button
+                  onClick={() => startRazorpay(plan)}
+                  disabled={razorpaying===plan.id}
+                  className="w-full mt-2 py-2 rounded-xl border border-border hover:bg-accent text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50">
+                  {razorpaying===plan.id?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<CreditCard className="w-3.5 h-3.5"/>}
+                  {razorpaying===plan.id?'Opening Razorpay...':'Pay with Razorpay'}
+                </button>
               </div>
             ))}
           </div>
           <p className="text-xs text-muted-foreground mt-3 text-center">
-            Payments powered by Stripe — secure, instant, cancel anytime.<br/>
+            Payments via Stripe (cards) or Razorpay (UPI, cards, netbanking) — secure, instant, cancel anytime.<br/>
             Enterprise? <a href="mailto:sales@nucrm.io" className="text-violet-600 hover:underline">Contact sales</a>
           </p>
         </div>

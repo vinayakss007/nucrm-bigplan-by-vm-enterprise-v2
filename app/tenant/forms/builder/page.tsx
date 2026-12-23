@@ -133,7 +133,7 @@ function FormBuilderInner() {
       {/* Top Bar */}
       <div className="min-h-14 border-b border-border bg-card px-3 sm:px-4 py-2 flex flex-col sm:flex-row sm:items-center justify-between shrink-0 gap-2">
         <div className="flex items-center gap-2 sm:gap-4 min-w-0 w-full sm:w-auto">
-          <Link href="/tenant/forms" className="p-2 hover:bg-accent rounded-lg shrink-0">
+          <Link href="/tenant/forms" aria-label="Back to forms" className="p-2 hover:bg-accent rounded-lg shrink-0">
             <ChevronLeft className="w-5 h-5" />
           </Link>
           <input 
@@ -239,6 +239,7 @@ function FormBuilderInner() {
                     <div className="col-span-12 md:col-span-2 flex items-end justify-end">
                       <button 
                         onClick={() => removeField(field.id)}
+                        aria-label="Delete field"
                         className="p-2 hover:bg-red-50 text-muted-foreground hover:text-red-500 rounded-lg transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />

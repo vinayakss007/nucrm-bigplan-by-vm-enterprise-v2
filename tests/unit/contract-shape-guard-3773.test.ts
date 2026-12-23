@@ -63,12 +63,39 @@ describe('contract-shape detection (#3773)', () => {
     expect([...apiUrls(src)]).toEqual(['/api/tenant/admin/localization']);
   });
 
+  it('resolves the URL of the canonical client helpers, not only useApiQuery (#4513)', () => {
+    const src = `
+      const data = await fetchJsonOrThrow<{ invoiceId: string }>(\`/api/tenant/quotes/\${id}/convert-to-invoice\`, { method: 'POST' });
+      const rows = await apiFetcher<Row[]>('/api/tenant/contacts');
+    `;
+    expect([...apiUrls(src)].sort()).toEqual([
+      '/api/tenant/contacts',
+      '/api/tenant/quotes/${id}/convert-to-invoice',
+    ]);
+  });
+
   it('finds the URL when the first arg is an array key containing a comma (#4191)', () => {
     const src = `
       const { data } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me', { retry: false });
       const other = useApiQuery(['a', 'b', 'c'], '/api/tenant/tickets');
     `;
     expect([...apiUrls(src)].sort()).toEqual(['/api/tenant/me', '/api/tenant/tickets']);
+  });
+
+  it('does not match a query variable inside another expression (#4513)', () => {
+    // `data` is a query var, but `submissionsData?.data?.submissions` is a
+    // property access on another value, not a read of that response root.
+    expect([...readKeys('submissionsData?.data?.submissions', new Set(['data']))]).toEqual([]);
+    expect([...readKeys('data?.submissions', new Set(['data']))]).toEqual(['submissions']);
+  });
+
+  it('declares a route key even when a comment quotes a word (#4513)', () => {
+    const src = `return NextResponse.json({
+      queries: rows,
+      // the "Slow Queries" card counts these
+      slow: 1,
+    });`;
+    expect([...responseKeys(src)].sort()).toEqual(['queries', 'slow']);
   });
 
   it('does not read prose in comments as a property access (#4513)', () => {

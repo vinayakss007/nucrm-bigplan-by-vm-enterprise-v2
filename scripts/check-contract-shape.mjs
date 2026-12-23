@@ -132,10 +132,15 @@ function objectKeys(body, nested) {
   return keys;
 }
 
-/** Top-level keys of every `json({ ... })` object literal in a route file. */
+/**
+ * Top-level keys of every `json({ ... })` object literal in a route file.
+ * Comments are stripped first: a `"quoted word"` in a comment otherwise opens a
+ * string the brace matcher never closes, and the route reads as declaring
+ * nothing (#4513).
+ */
 export function responseKeys(src) {
   const keys = new Set();
-  for (const body of jsonBodies(src)) for (const k of objectKeys(body)) keys.add(k);
+  for (const body of jsonBodies(stripComments(src))) for (const k of objectKeys(body)) keys.add(k);
   return keys;
 }
 
@@ -148,7 +153,7 @@ export function responseKeys(src) {
  */
 export function responsePaths(src) {
   const paths = new Set();
-  for (const body of jsonBodies(src)) {
+  for (const body of jsonBodies(stripComments(src))) {
     const nested = [];
     objectKeys(body, nested);
     for (const [outer, innerBody] of nested) {
@@ -210,6 +215,12 @@ export function apiUrls(src) {
   const re = /useApiQuery\s*(?:<[^(]*>)?\s*\(\s*(?:\[[^\]]*\]|[^,])+,\s*['"`]([^'"`]+)['"`]/g;
   let m;
   while ((m = re.exec(src)) !== null) urls.add(m[1]);
+  // The canonical client helpers take the URL as their FIRST argument
+  // (`fetchJsonOrThrow('/api/x', …)`, `apiFetcher<T>('/api/x')`). They read a
+  // route too, so they resolve like useApiQuery's URL instead of leaving the
+  // file's reads pinned in the ledger.
+  const direct = /(?:fetchJsonOrThrow|apiFetcher)\s*(?:<[^(]*>)?\s*\(\s*['"`]([^'"`]+)['"`]/g;
+  while ((m = direct.exec(src)) !== null) urls.add(m[1]);
   return urls;
 }
 
@@ -220,7 +231,11 @@ export function readKeys(src, vars) {
     // One match per access CHAIN, so `resp?.data?.submissions` is the path
     // `data.submissions` (checked against declared nesting), not two loose
     // first-level names (#4513).
-    const re = new RegExp(`\\b${prefix}((?:[ \\t]*\\??\\.[ \\t]*[A-Za-z_$][\\w$]*)+)`, 'g');
+    // `(?<![\\w$.])` keeps a var from matching inside another expression:
+    // with `const { data } = use…` and `submissionsData?.data?.submissions`,
+    // a bare `\\bdata` matched the property access and pinned a key the
+    // forms route never returns (#4513).
+    const re = new RegExp(`(?<![\\w$.])${prefix}((?:[ \\t]*\\??\\.[ \\t]*[A-Za-z_$][\\w$]*)+)`, 'g');
     let m;
     while ((m = re.exec(src)) !== null) {
       const segs = m[1].split('.').map((s) => s.replace(/[^A-Za-z0-9_$]/g, '')).filter(Boolean);

@@ -132,7 +132,9 @@ describe('GET /api/tenant/reports/[id]', () => {
     const res = await GET(createTestRequest('/api/tenant/reports/usage'), { params: Promise.resolve({ id: 'usage' }) });
     expect(res.status).toBe(400);
     const body = await res.json();
-    expect(body.error).toContain('Invalid report id');
+    // #3408: the route answers with the canonical failure envelope.
+    expect(body).toMatchObject({ ok: false, error: { code: 'BAD_REQUEST' } });
+    expect(body.error.message).toContain('Invalid report id');
   });
 });
 

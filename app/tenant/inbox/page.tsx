@@ -186,7 +186,7 @@ function ThreadView({ threadId }: { threadId: string }) {
           placeholder="Reply…"
           className="flex-1 resize-none rounded-lg border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
         />
-        <Button type="submit" disabled={replyMutation.isPending || !reply.trim()}>
+        <Button type="submit" aria-label="Send reply" disabled={replyMutation.isPending || !reply.trim()}>
           {replyMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
         </Button>
       </form>

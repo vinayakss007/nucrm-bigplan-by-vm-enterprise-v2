@@ -49,6 +49,11 @@ PG_IMAGE="${PG_IMAGE:-postgres:18-alpine}"
 COMPOSE_NETWORK="${BACKUP_DOCKER_NETWORK:-deploy_nucrm-net}"
 ROOT_DIR="$(cd .. && pwd)"
 ENCRYPTED_FILE=""
+PARTIAL_FILE=""
+# A dump killed mid-write must not survive under a name cleanup_old counts as
+# a backup; this removes the hidden .partial on any exit (SIGKILL excepted,
+# which the .partial name still protects).
+trap 'if [[ -n "${PARTIAL_FILE:-}" ]]; then rm -f "$PARTIAL_FILE"; fi' EXIT
 
 log()  { echo "[BACKUP $(date +%H:%M:%S)] $*"; }
 err()  { echo "[BACKUP ERROR] $*" >&2; exit 1; }
@@ -132,18 +137,33 @@ backup_local() {
   # stdout is a pipe, and pg_dump fails the dump with
   #   could not fsync file "/dev/stdout": Invalid argument
   # A plain shell redirect leaves pg_dump writing to stdout with no fsync.
+  #
+  # The dump is written under a hidden `.partial` name and renamed only after
+  # pg_dump exits 0 AND pg_restore can read its table of contents. A process
+  # killed midway (OOM, reboot, SIGKILL) leaves a non-empty, truncated file;
+  # under the final name it would be the newest backup, so cleanup_old would
+  # keep it and prune a good older one. Under `.partial` both ignore it.
+  local partial="${BACKUP_DIR}/.${BACKUP_FILE}.partial"
+  PARTIAL_FILE="$partial"
   pg_dump_run --format=custom --compress=6 --no-owner --no-privileges \
-    > "${BACKUP_DIR}/${BACKUP_FILE}" \
+    > "$partial" \
     || {
-      rm -f "${BACKUP_DIR}/${BACKUP_FILE}"
+      rm -f "$partial"
+      PARTIAL_FILE=""
       err "pg_dump failed — check DATABASE_URL, connectivity, and the role's RLS rights."
     }
 
-  chmod 600 "${BACKUP_DIR}/${BACKUP_FILE}"
+  # A non-empty file is not necessarily an archive: read the TOC back.
+  [[ -s "$partial" ]] || { rm -f "$partial"; PARTIAL_FILE=""; err "Backup file is empty — aborting."; }
+  pg_restore_run --list < "$partial" >/dev/null 2>&1 \
+    || { rm -f "$partial"; PARTIAL_FILE=""; err "pg_dump produced an unreadable archive (truncated dump?) — refusing to keep it."; }
+
+  chmod 600 "$partial"
+  mv "$partial" "${BACKUP_DIR}/${BACKUP_FILE}"
+  PARTIAL_FILE=""
 
   local size
   size=$(du -h "${BACKUP_DIR}/${BACKUP_FILE}" | cut -f1)
-  [[ -s "${BACKUP_DIR}/${BACKUP_FILE}" ]] || err "Backup file is empty — aborting."
   log "Backup created: ${BACKUP_DIR}/${BACKUP_FILE} (${size})"
 }
 

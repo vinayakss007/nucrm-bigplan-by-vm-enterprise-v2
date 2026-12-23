@@ -49,7 +49,7 @@ vi.mock('@/drizzle/db', () => ({
 }));
 
 const PAYLOAD = {
-  tenantId: 'tenant-1',
+  tenantId: '11111111-1111-4111-8111-111111111111',
   userId: 'user-1',
   event: 'deal.stage_changed' as const,
   data: { id: 'deal-1', stage_name: 'Won' },
@@ -71,7 +71,7 @@ describe('automation/scheduleAutomations (#4055)', () => {
 
     expect(mockAddJob).toHaveBeenCalledTimes(1);
     expect(mockAddJob).toHaveBeenCalledWith('run-automation', {
-      tenantId: 'tenant-1',
+      tenantId: '11111111-1111-4111-8111-111111111111',
       userId: 'user-1',
       eventType: 'deal.stage_changed',
       triggerData: { id: 'deal-1', stage_name: 'Won' },

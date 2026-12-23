@@ -27,7 +27,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     
     const rows = await db
       .select()
@@ -63,7 +63,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     
     const rawBody = await readJsonBody(request);
     const validated = validateBody(createPlanSchema, rawBody);
@@ -118,7 +118,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     return NextResponse.json({ data: row }, { status: 201 });
   } catch (err) {
     if (isUniqueViolation(err)) {
-      return NextResponse.json({ error: 'A plan with this identifier already exists' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'A plan with this identifier already exists'), { status: 409 });
     }
     await logError({ error: err, context: 'superadmin/plans POST', requestMethod: 'POST' });
     return apiError(err);
@@ -129,14 +129,14 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     
     const rawBody = await readJsonBody(request);
     const validated = validateBody(updatePlanSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
     const { id } = v;
-    if (!id) return NextResponse.json({ error: 'Plan ID required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'Plan ID required'), { status: 400 });
 
     const expectedUpdatedAt = rawBody.expectedUpdatedAt ?? rawBody._updated_at;
 
@@ -182,7 +182,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       .where(and(eq(plans.id, id), ...(updatedAtGuard ? [updatedAtGuard] : [])))
       .returning();
 
-    if (!row) return NextResponse.json({ error: 'Plan was modified by another user — please refresh' }, { status: 409 });
+    if (!row) return NextResponse.json(apiFail('CONFLICT', 'Plan was modified by another user — please refresh'), { status: 409 });
 
     await logSuperAdminAction({
       adminId: ctx.userId,
@@ -198,7 +198,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
  
   } catch (err) {
     if (isUniqueViolation(err)) {
-      return NextResponse.json({ error: 'A plan with this name already exists' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'A plan with this name already exists'), { status: 409 });
     }
     await logError({ error: err, context: 'superadmin/plans PATCH', requestMethod: 'PATCH' });
     return apiError(err);
@@ -209,10 +209,10 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     
     const { id } = await readJsonBody(request);
-    if (!id) return NextResponse.json({ error: 'Plan ID required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'Plan ID required'), { status: 400 });
 
     // Check if any tenants use this plan
     const [usage] = await db
@@ -221,7 +221,7 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
       .where(eq(tenants.planId, id));
 
     if (usage && usage.count > 0) {
-      return NextResponse.json({ error: `Cannot delete plan — ${usage.count} tenant(s) are using it` }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `Cannot delete plan — ${usage.count} tenant(s) are using it`), { status: 400 });
     }
 
     await db.delete(plans).where(eq(plans.id, id));

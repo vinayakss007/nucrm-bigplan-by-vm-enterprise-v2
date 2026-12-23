@@ -160,7 +160,7 @@ export default function TenantDetailPage() {
       )}
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Link href="/superadmin/tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground">
+        <Link href="/superadmin/tenants" aria-label="Back to tenants" className="p-2 rounded-lg hover:bg-accent text-muted-foreground">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div className="flex-1 min-w-0">

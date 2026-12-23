@@ -193,7 +193,7 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
               return value.map(v => (
                 <span key={`${key}-${v}`} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 text-[11px] font-semibold">
                   <span className="capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}: {v}</span>
-                  <button onClick={() => handleFilterToggle(key, v)} className="hover:text-red-500">
+                  <button onClick={() => handleFilterToggle(key, v)} aria-label={`Remove ${key} filter: ${v}`} className="hover:text-red-500">
                     <X className="w-2.5 h-2.5" />
                   </button>
                 </span>
@@ -202,7 +202,7 @@ export function AdvancedSearchFilters({ type, query, filters, onQueryChange, onF
             return (
               <span key={key} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 text-[11px] font-semibold">
                 <span className="capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}: {String(value)}</span>
-                <button onClick={() => onFiltersChange({ ...filters, [key]: undefined })} className="hover:text-red-500">
+                <button onClick={() => onFiltersChange({ ...filters, [key]: undefined })} aria-label={`Remove ${key} filter`} className="hover:text-red-500">
                   <X className="w-2.5 h-2.5" />
                 </button>
               </span>

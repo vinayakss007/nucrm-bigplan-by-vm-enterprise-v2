@@ -52,6 +52,12 @@ function makeUpdateNode(): Record<string, unknown> {
 }
 
 const db: Record<string, unknown> = {
+  // #4930: the delete now runs inside one transaction that arms the tombstone
+  // GUC. This suite proves the #3407 claim, so the tx is the same handle and
+  // the GUC statement is a no-op here; the ordering is pinned by
+  // tests/unit/tombstone-soft-delete-4930.test.ts.
+  transaction: async (cb: (tx: unknown) => unknown) => cb(db),
+  execute: async () => ({ rows: [] }),
   select: () => {
     const builder: Record<string, unknown> = {};
     builder['from'] = () => builder;

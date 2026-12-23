@@ -38,6 +38,9 @@ export function Swipeable({ children, leftActions = [], rightActions = [], onSwi
   const [offset, setOffset] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [activeAction, setActiveAction] = useState<string | null>(null);
+  // Which action rail holds keyboard focus; a focused rail is revealed and
+  // sized like a completed swipe so its buttons are actually visible.
+  const [focusedSide, setFocusedSide] = useState<'left' | 'right' | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const animationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
@@ -191,20 +194,33 @@ export function Swipeable({ children, leftActions = [], rightActions = [], onSwi
   const renderActions = (actions: SwipeAction[], side: 'left' | 'right') => {
     const isLeft = side === 'left';
     const offsetValue = isLeft ? Math.max(0, offset) : Math.abs(Math.min(0, offset));
+    const focused = focusedSide === side;
+    const railWidth = actions.reduce((sum, a) => sum + (a.width || 80), 0);
 
     return (
       <div
-        className={cn('absolute top-0 bottom-0 flex', isLeft ? 'left-0 -translate-x-full' : 'right-0 translate-x-full')}
-        style={{ width: `${Math.min(offsetValue, MAX_SWIPE)}px` }}
+        className={cn(
+          'absolute top-0 bottom-0 flex',
+          isLeft ? 'left-0' : 'right-0',
+          focused ? 'translate-x-0' : isLeft ? '-translate-x-full' : 'translate-x-full',
+        )}
+        style={{ width: `${focused ? Math.min(railWidth, MAX_SWIPE) : Math.min(offsetValue, MAX_SWIPE)}px` }}
+        onFocus={() => setFocusedSide(side)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setFocusedSide((current) => (current === side ? null : current));
+          }
+        }}
       >
         {actions.map((action, _index) => {
           const width = action.width || 80;
           const isActive = activeAction === action.label;
           return (
-            <div
+            <button
+              type="button"
               key={action.label}
               className={cn(
-                'flex flex-col items-center justify-center shrink-0 transition-colors',
+                'flex flex-col items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white',
                 action.bg,
                 isActive && 'brightness-110'
               )}
@@ -212,6 +228,7 @@ export function Swipeable({ children, leftActions = [], rightActions = [], onSwi
               onClick={(e) => {
                 e.stopPropagation();
                 action.onClick();
+                setFocusedSide(null);
                 resetPosition(true);
               }}
             >
@@ -223,7 +240,7 @@ export function Swipeable({ children, leftActions = [], rightActions = [], onSwi
               <span className={cn('text-[10px] font-semibold truncate px-1', action.color)}>
                 {action.label}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>

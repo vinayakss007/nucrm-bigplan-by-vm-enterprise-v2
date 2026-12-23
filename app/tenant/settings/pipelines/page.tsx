@@ -156,10 +156,10 @@ export default function PipelinesSettingsPage() {
         <div className="rounded-xl border border-border bg-card p-4 flex gap-3">
           <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Pipeline name" className={inp + " flex-1"} autoFocus
             onKeyDown={e=>{ if(e.key==='Enter') createPipeline(); if(e.key==='Escape') setCreating(false); }} />
-          <button onClick={createPipeline} disabled={saving||!newName.trim()} className="px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold disabled:opacity-50">
+          <button onClick={createPipeline} aria-label="Create pipeline" disabled={saving||!newName.trim()} className="px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold disabled:opacity-50">
             {saving ? <Loader2 className="w-4 h-4 animate-spin"/> : <Check className="w-4 h-4"/>}
           </button>
-          <button onClick={()=>setCreating(false)} className="p-2 rounded-xl hover:bg-accent"><X className="w-4 h-4"/></button>
+          <button onClick={()=>setCreating(false)} aria-label="Cancel" className="p-2 rounded-xl hover:bg-accent"><X className="w-4 h-4"/></button>
         </div>
       )}
 
@@ -198,7 +198,7 @@ export default function PipelinesSettingsPage() {
               <input value={selected.name} onChange={e=>setSelected({...selected,name:e.target.value})}
                 className={inp + " flex-1 font-medium"} placeholder="Pipeline name" />
               {!selected.is_default && (
-                <button onClick={()=>deletePipeline(selected.id)} className="p-2 rounded-lg hover:bg-red-50 hover:text-red-500 text-muted-foreground">
+                <button onClick={()=>deletePipeline(selected.id)} aria-label="Delete pipeline" className="p-2 rounded-lg hover:bg-red-50 hover:text-red-500 text-muted-foreground">
                   <Trash2 className="w-4 h-4"/>
                 </button>
               )}
@@ -223,7 +223,7 @@ export default function PipelinesSettingsPage() {
                         className="w-16 px-2 py-2 rounded-lg border border-border bg-transparent text-sm text-right focus:outline-none focus:ring-2 focus:ring-violet-500"/>
                       <span className="text-xs text-muted-foreground">%</span>
                     </div>
-                    <button onClick={()=>removeStage(i)} disabled={(selected.stages??[]).length<=2}
+                    <button onClick={()=>removeStage(i)} disabled={(selected.stages??[]).length<=2} aria-label="Remove stage"
                       className="text-muted-foreground hover:text-red-500 disabled:opacity-30 shrink-0">
                       <X className="w-4 h-4"/>
                     </button>

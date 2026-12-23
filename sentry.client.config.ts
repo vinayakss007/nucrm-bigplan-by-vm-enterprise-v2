@@ -14,6 +14,7 @@
 // @sentry/nextjs warns if both call `Sentry.init()` on the client.
 
 import * as Sentry from '@sentry/nextjs';
+import type { ErrorEvent } from '@sentry/nextjs';
 import { DATA_COLLECTION } from './sentry-data-collection';
 import { scrubPii } from './sentry-pii-scrub';
 
@@ -59,7 +60,7 @@ export const sentryConfig = {
   ],
   
   // GDPR: scrub PII from every event
-  beforeSend(event: Parameters<typeof scrubPii>[0]) {
+  beforeSend(event: ErrorEvent) {
     return scrubPii(event);
   },
 

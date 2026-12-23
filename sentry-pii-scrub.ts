@@ -68,22 +68,41 @@ function scrubBag(bag: unknown, depth = 0): void {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function scrubPii(event: any): any {
+/** The loose shape this scrubber actually reads and mutates. */
+type ScrubbableEvent = {
+  user?: Record<string, unknown>;
+  request?: Record<string, unknown>;
+  extra?: unknown;
+  tags?: unknown;
+  contexts?: unknown;
+  message?: unknown;
+  exception?: { values?: Array<{ value?: unknown; stacktrace?: { frames?: Array<Record<string, unknown> & { vars?: Record<string, unknown> }> } }> };
+  breadcrumbs?: Array<Record<string, unknown> & { message?: unknown; data?: unknown }>;
+};
+
+/**
+ * Strip PII from one Sentry event in place.
+ *
+ * Generic so the SDK's `Event` type flows through unchanged: the body works on
+ * the loose shape above, because an event is free-form SDK data, not a model of
+ * ours. This is the only typed-any suppression the file needed (#4513).
+ */
+export function scrubPii<T>(event: T): T {
   if (!event || typeof event !== 'object') return event;
+  const e = event as ScrubbableEvent;
 
   // Never send user identifiers.
-  if (event.user) {
-    delete event.user.email;
-    delete event.user.ip_address;
-    delete event.user.username;
+  if (e.user) {
+    delete e.user.email;
+    delete e.user.ip_address;
+    delete e.user.username;
   }
 
   // Strip query strings (may contain tokens/emails) from URLs.
-  const req = event.request;
-  if (req && typeof req === 'object') {
+  const req = e.request;
+  if (req) {
     if (typeof req.url === 'string') {
-      req.url = redactString(req.url.split('?')[0]);
+      req.url = redactString(req.url.split('?')[0] ?? '');
     }
     // `query_string` is sent as its own field by Sentry's HTTP integration, so dropping
     // the `?` from `url` above does not remove it. Redact rather than blank it: it is
@@ -99,9 +118,10 @@ export function scrubPii(event: any): any {
     else if (Array.isArray(req.cookies)) req.cookies = [];
     else if (req.cookies && typeof req.cookies === 'object') req.cookies = {};
     if (req.headers && typeof req.headers === 'object') {
-      for (const h of Object.keys(req.headers)) {
+      const headers = req.headers as Record<string, unknown>;
+      for (const h of Object.keys(headers)) {
         if (SENSITIVE_HEADERS.includes(h.toLowerCase())) {
-          req.headers[h] = '[redacted]';
+          headers[h] = '[redacted]';
         }
       }
     }
@@ -110,16 +130,16 @@ export function scrubPii(event: any): any {
   // Our own code writes these three bags, so `dataCollection` cannot stop them.
   // `logError()` (lib/errors-server.ts) copies its `metadata` straight into
   // `extra`, and `captureError()` copies its scope into `tags`.
-  scrubBag(event.extra);
-  scrubBag(event.tags);
-  scrubBag(event.contexts);
+  scrubBag(e.extra);
+  scrubBag(e.tags);
+  scrubBag(e.contexts);
 
   // Redact emails from free-text surfaces.
-  if (typeof event.message === 'string') {
-    event.message = redactString(event.message);
+  if (typeof e.message === 'string') {
+    e.message = redactString(e.message);
   }
-  if (Array.isArray(event.exception?.values)) {
-    for (const ex of event.exception.values) {
+  if (Array.isArray(e.exception?.values)) {
+    for (const ex of e.exception.values) {
       if (typeof ex.value === 'string') ex.value = redactString(ex.value);
        
       if (ex.stacktrace?.frames) {
@@ -137,9 +157,9 @@ export function scrubPii(event: any): any {
       }
     }
   }
-  if (Array.isArray(event.breadcrumbs)) {
+  if (Array.isArray(e.breadcrumbs)) {
      
-    for (const bc of event.breadcrumbs) {
+    for (const bc of e.breadcrumbs) {
       if (typeof bc.message === 'string') bc.message = redactString(bc.message);
       if (bc.data && typeof bc.data === 'object') {
         const dataRecord = bc.data as Record<string, unknown>;

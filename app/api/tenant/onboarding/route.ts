@@ -17,6 +17,7 @@ import { resolveTemplate } from '@/lib/templates/resolve';
 import { applyTemplate } from '@/lib/templates/apply-template';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
+import { clientErrorFromDbCode } from '@/lib/api/db-client-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -322,7 +323,12 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       });
     }
     return NextResponse.json({ ok: true });  } catch (err) {
-    await logError({ error: err, context: 'onboarding PATCH', requestMethod: 'PATCH' });
+    // apiError() answers these as 4xx (23503 -> 400, 23505 -> 409, …): a
+    // caller mistake is not a platform incident and must not be filed in
+    // error_logs. The stale-tenant FK insert this fixes was exactly that.
+    if (!clientErrorFromDbCode(err, 'PATCH')) {
+      await logError({ error: err, context: 'onboarding PATCH', requestMethod: 'PATCH' });
+    }
     return apiError(err);
   }
 });

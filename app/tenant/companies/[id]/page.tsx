@@ -129,7 +129,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
     <div className="max-w-5xl space-y-5 animate-fade-in">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Link href="/tenant/companies" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
+        <Link href="/tenant/companies" aria-label="Back to companies" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white text-xl font-bold shrink-0">

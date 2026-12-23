@@ -263,7 +263,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
     const flatTop = NAV_SECTIONS[0]?.items.filter(i => isShown(i) && !lockReason(i)) ?? [];
     return (
       <aside className="tenant-sidebar w-[3.25rem] shrink-0 h-full flex flex-col items-center py-3 gap-1 transition-colors duration-200 overflow-hidden border-r border-border">
-        <button onClick={onToggle} aria-label="Expand sidebar" className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors mb-1">
+        <button onClick={onToggle} aria-label="Expand sidebar" className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors mb-1">
           <Menu className="w-4 h-4" />
         </button>
         {flatTop.map(({href, icon:Icon, label, exact}) => {

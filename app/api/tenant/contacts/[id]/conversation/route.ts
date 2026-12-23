@@ -15,7 +15,10 @@ import {
   chatSessions,
   contacts,
   emailLog,
+  emailMessages,
+  emailThreads,
   emailTracking,
+  leads,
   leadWarmingMessages,
   leadWarmingReplies,
   meetings,
@@ -24,7 +27,7 @@ import {
   whatsappConversations,
   whatsappMessages,
 } from '@/drizzle/schema';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, or } from 'drizzle-orm';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
@@ -35,6 +38,7 @@ import {
   normalizeConversationDirection,
   type ConversationEntry,
 } from '@/lib/conversations/merge';
+import { readReplyInsight } from '@/lib/replies/analysis-metadata';
 
 /**
  * Cap on the rows read from each source. A conversation page is offset+limit
@@ -92,7 +96,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     const { limit, offset } = parseLimitOffset(searchParams, { defaultLimit: 50, maxLimit: 200 });
     const perSource = Math.min(offset + limit, MAX_ROWS_PER_SOURCE);
 
-    const [emailRows, whatsappRows, warmingRows, replyRows, trackingRows, callRows, meetingRows, chatRows, sequenceRows] = await Promise.all([
+    const [emailRows, whatsappRows, warmingRows, replyRows, trackingRows, callRows, meetingRows, chatRows, sequenceRows, mailboxRows] = await Promise.all([
       db.select({
         id: emailLog.id,
         subject: emailLog.subject,
@@ -116,6 +120,7 @@ export const GET = withApiRoute(async (request: NextRequest,
         content: whatsappMessages.content,
         status: whatsappMessages.status,
         createdAt: whatsappMessages.createdAt,
+        metadata: whatsappMessages.metadata,
       })
         .from(whatsappMessages)
         .innerJoin(whatsappConversations, eq(whatsappConversations.id, whatsappMessages.conversationId))
@@ -222,9 +227,13 @@ export const GET = withApiRoute(async (request: NextRequest,
       })
         .from(chatMessages)
         .innerJoin(chatSessions, eq(chatSessions.id, chatMessages.sessionId))
+        // #4623: converted_lead_id now stores a LEAD id. Join it to reach the
+        // contact, and keep the legacy equality so sessions converted before
+        // the fix (which stored a contact id there) still show up.
+        .leftJoin(leads, eq(leads.id, chatSessions.convertedLeadId))
         .where(and(
           eq(chatMessages.tenantId, ctx.tenantId),
-          eq(chatSessions.convertedLeadId, id),
+          or(eq(leads.contactId, id), eq(chatSessions.convertedLeadId, id)),
           isNull(chatMessages.deletedAt),
         ))
         .orderBy(desc(chatMessages.createdAt))
@@ -246,6 +255,28 @@ export const GET = withApiRoute(async (request: NextRequest,
         ))
         .orderBy(desc(sequenceStepLogs.createdAt))
         .limit(perSource),
+
+      // #4621: mailbox-synced messages (inbound replies included). The intent
+      // analysis lives on the message metadata; the thread carries the contact.
+      db.select({
+        id: emailMessages.id,
+        direction: emailMessages.direction,
+        subject: emailMessages.subject,
+        body: emailMessages.bodyText,
+        sentAt: emailMessages.sentAt,
+        createdAt: emailMessages.createdAt,
+        metadata: emailMessages.metadata,
+      })
+        .from(emailMessages)
+        .innerJoin(emailThreads, eq(emailThreads.id, emailMessages.threadId))
+        .where(and(
+          eq(emailMessages.tenantId, ctx.tenantId),
+          eq(emailThreads.tenantId, ctx.tenantId),
+          eq(emailThreads.contactId, id),
+          isNull(emailMessages.deletedAt),
+        ))
+        .orderBy(desc(emailMessages.sentAt))
+        .limit(perSource),
     ]);
 
     const entries: ConversationEntry[] = [
@@ -259,16 +290,42 @@ export const GET = withApiRoute(async (request: NextRequest,
         status: row.status,
         occurredAt: iso(row.sentAt) ?? iso(row.createdAt) ?? '',
       })),
-      ...whatsappRows.map((row): ConversationEntry => ({
-        id: row.id,
-        source: 'whatsapp',
-        channel: 'whatsapp',
-        direction: normalizeConversationDirection(row.direction),
-        subject: null,
-        body: row.content,
-        status: row.status,
-        occurredAt: iso(row.createdAt) ?? '',
-      })),
+      ...mailboxRows.map((row): ConversationEntry => {
+        const insight = readReplyInsight(row.metadata);
+        return {
+          id: row.id,
+          source: 'email',
+          channel: 'email',
+          direction: normalizeConversationDirection(row.direction),
+          subject: row.subject,
+          body: row.body ?? '',
+          status: null,
+          occurredAt: iso(row.sentAt) ?? iso(row.createdAt) ?? '',
+          intent: insight.intent,
+          sentiment: insight.sentiment,
+          aiSummary: insight.aiSummary,
+          suggestedAction: insight.suggestedAction,
+        };
+      }),
+      ...whatsappRows.map((row): ConversationEntry => {
+        // #4691: the inbound reply's intent analysis rides on the message
+        // metadata (written by the WhatsApp webhook processor).
+        const insight = readReplyInsight(row.metadata);
+        return {
+          id: row.id,
+          source: 'whatsapp',
+          channel: 'whatsapp',
+          direction: normalizeConversationDirection(row.direction),
+          subject: null,
+          body: row.content,
+          status: row.status,
+          occurredAt: iso(row.createdAt) ?? '',
+          intent: insight.intent,
+          sentiment: insight.sentiment,
+          aiSummary: insight.aiSummary,
+          suggestedAction: insight.suggestedAction,
+        };
+      }),
       ...warmingRows.map((row): ConversationEntry => ({
         id: row.id,
         source: 'lead_warming',

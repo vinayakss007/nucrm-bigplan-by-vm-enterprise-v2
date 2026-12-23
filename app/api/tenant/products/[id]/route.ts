@@ -18,6 +18,7 @@ import { updatedAtMs } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { withSoftDelete } from '@/lib/db/soft-delete';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -140,10 +141,10 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: Rout
 
     const { id } = await params;
 
-    const [deleted] = await db.update(products)
+    const [deleted] = await withSoftDelete((tx) => tx.update(products)
       .set({ deletedAt: new Date(), deletedBy: ctx.userId })
       .where(and(eq(products.id, id), eq(products.tenantId, ctx.tenantId), isNull(products.deletedAt)))
-      .returning({ id: products.id });
+      .returning({ id: products.id }));
 
     if (!deleted) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });

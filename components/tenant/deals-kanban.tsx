@@ -288,7 +288,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
       {showAdd && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <h3 className="font-semibold">New Deal</h3>
-          <form onSubmit={addDeal} className="grid grid-cols-2 gap-3">
+          <form onSubmit={addDeal} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="col-span-2">
               <label htmlFor="dkb-title" className="block text-xs font-medium text-muted-foreground mb-1">Title *</label>
               <input id="dkb-title"
@@ -559,7 +559,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                         <GripVertical className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" aria-label={`Deal actions for ${deal.title}`} className="h-6 w-6 p-0">
+                            <Button variant="ghost" aria-label={`Deal actions for ${deal.title}`} className="h-6 w-6 max-sm:min-h-11 max-sm:min-w-11 p-0">
                               <MoreHorizontal className="h-3.5 w-3.5" />
                             </Button>
                           </DropdownMenuTrigger>

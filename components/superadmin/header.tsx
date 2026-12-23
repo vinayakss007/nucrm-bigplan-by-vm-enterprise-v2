@@ -49,7 +49,7 @@ export default function SuperAdminHeader({ profile, stats, onToggleSidebar }: { 
           <button onClick={onToggleSidebar}
             type="button"
             aria-label="Toggle navigation sidebar"
-            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors shrink-0">
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors shrink-0">
             <Menu className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
@@ -77,7 +77,7 @@ export default function SuperAdminHeader({ profile, stats, onToggleSidebar }: { 
         {(stats?.open_errors ?? 0) > 0 && (
           <Link href="/superadmin/errors" aria-label={`Error notifications, ${stats?.open_errors} open`} className="relative flex items-center justify-center w-8 h-8 rounded-lg hover:bg-accent transition-colors">
             <Bell className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
               {(stats?.open_errors ?? 0) > 9 ? '9+' : stats?.open_errors}
             </span>
           </Link>

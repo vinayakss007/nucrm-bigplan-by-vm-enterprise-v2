@@ -293,7 +293,7 @@ export default function PortalSettingsPage() {
                     <span className={cn("text-xs px-2 py-0.5 rounded-full", client.is_active ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground")}>
                       {client.is_active ? 'Active' : 'Inactive'}
                     </span>
-                    <button onClick={() => deleteClient(client.id)} className="text-red-500 hover:text-red-600">
+                    <button onClick={() => deleteClient(client.id)} aria-label="Delete portal client" className="text-red-500 hover:text-red-600">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>

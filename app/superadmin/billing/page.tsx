@@ -291,9 +291,9 @@ export default function BillingPage() {
                 {plan.features?.length>0 && (
                   <div className="flex flex-wrap gap-1 mt-3 pt-3 border-t border-white/5">
                     {(plan.features||[]).slice(0,4).map((f:string)=>(
-                      <span key={f} className="text-[9px] bg-white/5 text-white/30 px-1.5 py-0.5 rounded capitalize">{f.replace(/_/g,' ')}</span>
+                      <span key={f} className="text-[10px] bg-white/5 text-white/30 px-1.5 py-0.5 rounded capitalize">{f.replace(/_/g,' ')}</span>
                     ))}
-                    {(plan.features||[]).length>4&&<span className="text-[9px] text-white/20">+{plan.features.length-4}</span>}
+                    {(plan.features||[]).length>4&&<span className="text-[10px] text-white/20">+{plan.features.length-4}</span>}
                   </div>
                 )}
                 <div className="mt-3 pt-3 border-t border-white/5 grid grid-cols-2 gap-1.5 text-center text-xs">

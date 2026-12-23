@@ -216,11 +216,11 @@ function CalendarInner() {
                       <button type="button" aria-label={`Select day ${format(day, 'EEEE, MMMM d')}`} onClick={(ev) => { ev.stopPropagation(); setSelectedDay(day); }} className={cn('w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-medium mb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500', mounted && isToday(day) ? 'bg-violet-600 text-white' : sel ? 'text-violet-600 font-bold' : '')}>{format(day, 'd')}</button>
                       <div className="space-y-0.5">{de.slice(0, 4).map(e => (
                         <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={(ev) => { ev.stopPropagation(); setEditingEvent((e.entity ?? null) as MeetingFormInitial | null); setShowMeetingForm(true); }}
-                          className={cn('text-[8px] sm:text-[9px] font-medium px-1 py-0.5 rounded text-white truncate flex items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
+                          className={cn('text-[10px] font-medium px-1 py-0.5 rounded text-white truncate flex items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
                           <e.icon className="w-2 h-2 shrink-0" />
                           {e.time && <span className="opacity-75 hidden sm:inline">{e.time} </span>}{e.title}
                         </button>
-                      ))}{de.length > 4 && <div className="text-[8px] sm:text-[10px] text-muted-foreground">+{de.length - 4} more</div>}</div>
+                      ))}{de.length > 4 && <div className="text-[10px] text-muted-foreground">+{de.length - 4} more</div>}</div>
                     </div>
                   );
                 })}
@@ -245,7 +245,7 @@ function CalendarInner() {
                             <div className="flex-1 px-2 py-1 flex flex-wrap gap-1 items-center">
                               {hourEvents.map(e => (
                                 <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={() => { setEditingEvent((e.entity ?? null) as MeetingFormInitial | null); setShowMeetingForm(true); }}
-                                  className={cn('text-[9px] sm:text-xs font-medium px-2 py-1 rounded text-white cursor-pointer hover:opacity-80 transition-opacity flex items-center gap-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
+                                  className={cn('text-[10px] sm:text-xs font-medium px-2 py-1 rounded text-white cursor-pointer hover:opacity-80 transition-opacity flex items-center gap-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
                                   <e.icon className="w-2.5 h-2.5 shrink-0" />
                                   <span className="truncate max-w-[120px] sm:max-w-[200px]">{e.title}</span>
                                   {e.contact && <span className="opacity-70 hidden sm:inline">- {e.contact}</span>}
@@ -272,11 +272,11 @@ function CalendarInner() {
                       <button type="button" aria-label={`Select day ${format(day, 'EEEE, MMMM d')}`} onClick={(ev) => { ev.stopPropagation(); setSelectedDay(day); }} className={cn('w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-xs sm:text-sm font-medium mb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500', mounted && isToday(day) ? 'bg-violet-600 text-white' : sel ? 'text-violet-600 font-bold' : '')}>{format(day, 'd')}</button>
                       <div className="space-y-0.5">{de.slice(0, 2).map(e => (
                         <button type="button" key={e.id} aria-label={`Edit ${e.type}: ${e.title}`} onClick={(ev) => { ev.stopPropagation(); setEditingEvent((e.entity ?? null) as MeetingFormInitial | null); setShowMeetingForm(true); }}
-                          className={cn('text-[8px] sm:text-[9px] font-medium px-1 py-0.5 rounded text-white truncate flex items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
+                          className={cn('text-[10px] font-medium px-1 py-0.5 rounded text-white truncate flex items-center gap-0.5 cursor-pointer hover:opacity-80 transition-opacity text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white', e.color)}>
                           <e.icon className="w-2 h-2 shrink-0" />
                           {e.time && <span className="opacity-75 hidden sm:inline">{e.time} </span>}{e.title}
                         </button>
-                      ))}{de.length > 2 && <div className="text-[8px] sm:text-[10px] text-muted-foreground">+{de.length - 2}</div>}</div>
+                      ))}{de.length > 2 && <div className="text-[10px] text-muted-foreground">+{de.length - 2}</div>}</div>
                     </div>
                   );
                 })}

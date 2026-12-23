@@ -180,7 +180,7 @@ export default function SequencesPage() {
             <button type="button" onClick={() => setShowCreate(false)} aria-label="Close create sequence form"><X className="w-4 h-4 text-muted-foreground" /></button>
           </div>
           <form onSubmit={create} className="space-y-5">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="col-span-2">
                 <label htmlFor="aseq-sequence-name" className="block text-xs font-medium text-muted-foreground mb-1">Sequence Name *</label>
                 <input id="aseq-sequence-name" value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} required className={inp} placeholder="e.g. New Lead Welcome Sequence" autoFocus />
@@ -230,7 +230,7 @@ export default function SequencesPage() {
                       </div>
                     </div>
                     {form.steps.length > 1 && (
-                      <button type="button" onClick={() => removeStep(i)} className="mt-2 text-muted-foreground hover:text-red-500">
+                      <button type="button" onClick={() => removeStep(i)} aria-label="Remove step" className="mt-2 text-muted-foreground hover:text-red-500">
                         <X className="w-4 h-4" />
                       </button>
                     )}
@@ -283,7 +283,7 @@ export default function SequencesPage() {
                 <p className="text-xs text-muted-foreground">{seq.description || `${Array.isArray(seq.steps) ? seq.steps.length : 0} steps · ${seq.enrollCount ?? 0} enrolled`}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button onClick={() => del(seq.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-500">
+                <button onClick={() => del(seq.id)} aria-label={`Delete sequence ${seq.name}`} className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-500">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>

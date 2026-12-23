@@ -18,7 +18,8 @@ import { readJsonBody } from '@/lib/api/validate';
 import { INVOICE_STATUSES } from '@/lib/api/schemas/billing';
 import { recalculateInvoicePayments } from '@/lib/billing/payments';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { setIncludeDeleted } from '@/lib/db/rls';
+import { withSoftDelete } from '@/lib/db/soft-delete';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * #2226: statuses that describe how much the customer has actually paid.
@@ -66,7 +67,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // #2973: node-postgres returns Postgres `decimal` columns as strings, so
     // taxRate arrived as "5.00" instead of 5. Coerce to a number.
@@ -104,16 +105,16 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       if (body[field] !== undefined) {
         const v = parseFloat(body[field]);
         if (isNaN(v)) {
-          return NextResponse.json({ error: `${field} must be a valid number` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be a valid number`), { status: 400 });
         }
         if (v < 0) {
-          return NextResponse.json({ error: `${field} must be non-negative` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be non-negative`), { status: 400 });
         }
         body[field] = v;
       }
     }
     if (body.taxRate !== undefined && body.taxRate > 100) {
-      return NextResponse.json({ error: 'taxRate must be at most 100' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'taxRate must be at most 100'), { status: 400 });
     }
 
     // M-2: when the caller supplies subtotal + totalAmount, the total must equal
@@ -202,7 +203,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     }
 
     if (Object.keys(allowedFields).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
     // #3346: the read must carry `status`, not just `id` — a payload that
@@ -219,7 +220,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     // Optimistic concurrency: reject if another update happened since client read
     const expectedUpdatedAt = body.expectedUpdatedAt ?? body._updated_at;
     const guard = await concurrencyGuard(db, invoices, invoiceId, ctx.tenantId, expectedUpdatedAt);
@@ -292,7 +293,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
           { status: 409 }
         );
       }
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     }
 
     await logAudit({
@@ -344,25 +345,25 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     // the way PUT does for a vetted status write (#3346). Without the claim a
     // concurrent payment that moved the invoice to `paid` in the gap is silently
     // overwritten by this tombstone, and revenue reports lose the payment.
-    const [existing] = await db
-      .select({ status: invoices.status })
-      .from(invoices)
-      .where(
-        and(
-          eq(invoices.id, invoiceId),
-          eq(invoices.tenantId, ctx.tenantId),
-          sql`${invoices.deletedAt} IS NULL`
+    // #4930: the tombstone write flips deleted_at, and 0146's WITH CHECK
+    // refuses that unless the transaction opts in; the from-state read and the
+    // claimed update share it so the claim still holds.
+    const outcome = await withSoftDelete(async (tx) => {
+      const [existing] = await tx
+        .select({ status: invoices.status })
+        .from(invoices)
+        .where(
+          and(
+            eq(invoices.id, invoiceId),
+            eq(invoices.tenantId, ctx.tenantId),
+            sql`${invoices.deletedAt} IS NULL`
+          )
         )
-      )
-      .limit(1);
+        .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!existing) return { kind: 'missing' as const };
 
-    const [row] = await db.transaction(async (tx) => {
-      // Soft delete (status + tombstone): the RLS WITH CHECK admits the
-      // tombstone only when app.include_deleted is set for this transaction.
-      await setIncludeDeleted(tx);
-      return tx
+      const [row] = await tx
         .update(invoices)
         .set({
           deletedAt: new Date(),
@@ -378,13 +379,17 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
           )
         )
         .returning({ id: invoices.id });
+
+      return row ? { kind: 'deleted' as const } : { kind: 'conflict' as const, status: existing.status };
     });
 
-    if (!row) {
+    if (outcome.kind === 'missing') return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+
+    if (outcome.kind === 'conflict') {
       return NextResponse.json(
         {
           error:
-            `Invoice status changed concurrently — cannot cancel '${existing.status}'. Reload and retry.`,
+            `Invoice status changed concurrently — cannot cancel '${outcome.status}'. Reload and retry.`,
         },
         { status: 409 }
       );

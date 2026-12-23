@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useRef, useId, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -81,38 +82,18 @@ function IntegrationModal({ type, onSaved, onClose }: {
   };
 
   const testIntegration = async () => {
-    if (type.id === 'telegram') {
-      const botToken = config['bot_token'];
-      const chatId = config['chat_id'];
-      if (!botToken || !chatId) { toast.error('Enter Bot Token and Chat ID first'); return; }
-      setTesting(true);
-      try {
-        await fetchJsonOrThrow(`/api/tenant/integrations/telegram/test`, {
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({ bot_token: botToken, chat_id: chatId }),
-        });
-        toast.success('Test message sent! Check Telegram');
-      } catch (err) {
-        toast.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-      }
-      setTesting(false);
-      return;
-    }
-
     const url = config['url'] || config['webhook_url'] || config['hook_url'];
     if (!url) { toast.error('Enter the URL first'); return; }
     setTesting(true);
     try {
-      // Server-side send: a browser POST is blocked by CORS on Slack, Zapier
-      // and most customer endpoints even when the URL is valid.
-      const res = await fetchJsonOrThrow<{ ok: boolean; status: number }>('/api/tenant/integrations/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: type.id, url }),
-      });
-      if (res.ok) toast.success(`Test delivered — HTTP ${res.status}`);
-      else toast.error(`Server responded ${res.status}`);
+      // Slack, Zapier and most customer endpoints send no CORS headers, so a
+      // browser POST is blocked before it leaves the page. The server makes
+      // the call through the SSRF screen instead.
+      const result = await fetchJsonOrThrow<{ data?: { statusCode?: number } }>(
+        '/api/tenant/integrations/test',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, kind: type.id }) },
+      );
+      toast.success(`Test delivered — HTTP ${result.data?.statusCode ?? 200}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Test failed');
     }
@@ -124,7 +105,7 @@ function IntegrationModal({ type, onSaved, onClose }: {
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md animate-scale-in">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 id={titleId} className="font-semibold flex items-center gap-2"><type.icon className="w-4 h-4 text-muted-foreground"/> Connect {type.label}</h2>
-          <button onClick={close} aria-label={`Close connect ${type.label} dialog`} className="w-7 h-7 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
+          <button onClick={close} aria-label={`Close connect ${type.label} dialog`} className="min-h-11 min-w-11 rounded-lg hover:bg-accent flex items-center justify-center text-muted-foreground">✕</button>
         </div>
         <form onSubmit={save} className="p-5 space-y-4">
           <p className="text-xs text-muted-foreground bg-muted/30 rounded-lg p-2">{INTEGRATION_TYPES.find(t=>t.id===type.id)?.desc}</p>
@@ -142,13 +123,6 @@ function IntegrationModal({ type, onSaved, onClose }: {
               {testing?'Sending test...':'Send Test Payload'}
             </button>
           )}
-          {type.id==='telegram' && (
-            <button type="button" onClick={testIntegration} disabled={testing}
-              className="w-full py-2 rounded-xl border border-border hover:bg-accent text-sm font-medium flex items-center justify-center gap-2 disabled:opacity-50 transition-colors">
-              {testing?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<Send className="w-3.5 h-3.5"/>}
-              {testing?'Sending test...':'Send Test Message'}
-            </button>
-          )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent">Cancel</button>
             <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50">
@@ -163,6 +137,7 @@ function IntegrationModal({ type, onSaved, onClose }: {
 
 export default function IntegrationsPage() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const [addType, setAddType] = useState<IntegrationType | null>(null);
 
   // #1328: load connected integrations via TanStack Query (was raw fetch + useEffect).
@@ -218,7 +193,11 @@ export default function IntegrationsPage() {
       {/* Available connectors */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {INTEGRATION_TYPES.map(t=>(
-          <button key={t.id} onClick={()=>setAddType(t)}
+          // Telegram is a per-user channel: its bot token, chat id and enable
+          // flag live on users, which is what the sender and the bot webhook
+          // read. A tenant-level integration row here configured nothing, so
+          // this tile sends the operator to the one working home (#4707).
+          <button key={t.id} onClick={()=>t.id==='telegram' ? router.push('/tenant/settings/telegram') : setAddType(t)}
             className="flex items-start gap-3 p-4 rounded-xl border border-border hover:border-violet-400/40 hover:bg-accent/30 text-left transition-all group">
             <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center shrink-0 group-hover:bg-violet-50 dark:group-hover:bg-violet-950/30 transition-colors">
               <t.icon className="w-4 h-4 text-muted-foreground group-hover:text-violet-600"/>
@@ -259,7 +238,7 @@ export default function IntegrationsPage() {
                       className={cn('flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors', i.isActive?'border-emerald-300 text-emerald-700 bg-emerald-50 dark:border-emerald-700 dark:text-emerald-400 dark:bg-emerald-950/20':'border-border text-muted-foreground hover:bg-accent')}>
                       {i.isActive?<><CheckCircle className="w-3 h-3"/>Active</>:<><XCircle className="w-3 h-3"/>Inactive</>}
                     </button>
-                    <button onClick={()=>del(i.id)} className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors">
+                    <button onClick={()=>del(i.id)} aria-label="Delete integration" className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors">
                       <Trash2 className="w-3.5 h-3.5"/>
                     </button>
                   </div>

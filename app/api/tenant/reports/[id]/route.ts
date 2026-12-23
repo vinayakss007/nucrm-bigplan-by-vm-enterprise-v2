@@ -16,11 +16,12 @@ import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { isUuid } from '@/lib/id';
 import { runReportForTenant } from '@/app/api/tenant/reports/run/route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 function invalidReportId(id: string): NextResponse | null {
   return isUuid(id)
     ? null
-    : NextResponse.json({ error: 'Invalid report id' }, { status: 400 });
+    : NextResponse.json(apiFail('BAD_REQUEST', 'Invalid report id'), { status: 400 });
 }
 
 /**
@@ -33,7 +34,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'reports.view')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const { id } = await params;
@@ -71,7 +72,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     .limit(1);
 
     if (report.length === 0) {
-      return NextResponse.json({ error: 'Report not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Report not found'), { status: 404 });
     }
 
     // Get recent executions — scoped to this tenant's report (the report
@@ -109,7 +110,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'reports.export')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const { id } = await params;
@@ -142,7 +143,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     if (chart_type !== undefined) updateData.chartType = chart_type;
 
     if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No fields to update'), { status: 400 });
     }
 
     const result = await db.update(savedReports)
@@ -151,7 +152,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       .returning();
 
     if (result.length === 0) {
-      return NextResponse.json({ error: 'Report not found or permission denied' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Report not found or permission denied'), { status: 404 });
     }
 
     return NextResponse.json({
@@ -178,7 +179,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'reports.export')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const { id } = await params;
@@ -195,7 +196,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
       .returning();
 
     if (result.length === 0) {
-      return NextResponse.json({ error: 'Report not found or permission denied' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Report not found or permission denied'), { status: 404 });
     }
 
     return NextResponse.json({
@@ -220,7 +221,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'reports.view')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const { id } = await params;
@@ -238,7 +239,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       .where(and(eq(savedReports.id, id), eq(savedReports.tenantId, ctx.tenantId), isNull(savedReports.deletedAt)))
       .limit(1);
     if (!report) {
-      return NextResponse.json({ error: 'Report not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Report not found'), { status: 404 });
     }
 
     // This used to call `public.execute_saved_report`, a plpgsql stub that

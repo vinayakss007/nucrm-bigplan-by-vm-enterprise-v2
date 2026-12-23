@@ -1121,6 +1121,27 @@
       "when": 1797496913727,
       "tag": "0157_booking_links",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1797844483612,
+      "tag": "0158_platform_stats_open_errors",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1797936977855,
+      "tag": "0159_lead_warming_policy_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1798001063736,
+      "tag": "0160_email_messages_metadata",
+      "breakpoints": true
     }
   ]
 }

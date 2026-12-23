@@ -167,7 +167,7 @@ export default function HierarchyPage() {
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">Added {new Date(c.createdAt).toLocaleDateString()}</p>
                       </div>
-                      <button onClick={() => del(c.id)} className="text-muted-foreground hover:text-red-500 shrink-0">
+                      <button onClick={() => del(c.id)} aria-label="Delete hierarchy unit" className="text-muted-foreground hover:text-red-500 shrink-0">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -274,7 +274,7 @@ function AddRelationshipModal({
               </div>
               <div>
                 <span id="hier-permissions-label" className="block text-xs font-medium text-muted-foreground mb-3">Permissions</span>
-                <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby="hier-permissions-label">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-labelledby="hier-permissions-label">
                   {AVAILABLE_PERMISSIONS.map(perm => (
                     <label key={perm} className={cn('flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-sm',
                       form.permissions.includes(perm) ? 'border-violet-300 bg-violet-50 dark:border-violet-700 dark:bg-violet-950/20' : 'border-border hover:bg-accent')}>

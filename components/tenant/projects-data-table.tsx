@@ -340,7 +340,7 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
           rows={3}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label htmlFor="pdt-status" className="block text-xs font-medium text-muted-foreground mb-1">Status</label>
           <select id="pdt-status"
@@ -367,7 +367,7 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
           </select>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label htmlFor="pdt-start-date" className="block text-xs font-medium text-muted-foreground mb-1">Start Date</label>
           <input id="pdt-start-date"

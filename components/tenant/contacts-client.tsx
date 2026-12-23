@@ -122,7 +122,7 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
         <form onSubmit={handle} className="mt-1 space-y-5">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><User className="w-3.5 h-3.5"/>Identity</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label htmlFor="cc-first-name" className={lbl}>First Name *</label><input id="cc-first-name" required className={inp} value={form.first_name} onChange={e=>setForm(p=>({...p,first_name:e.target.value}))}/></div>
               <div><label htmlFor="cc-last-name" className={lbl}>Last Name</label><input id="cc-last-name" className={inp} value={form.last_name} onChange={e=>setForm(p=>({...p,last_name:e.target.value}))}/></div>
               <div><label htmlFor="cc-email" className={lbl}>Email</label><input id="cc-email" type="email" className={inp} value={form.email} onChange={e=>setForm(p=>({...p,email:e.target.value}))}/></div>
@@ -138,7 +138,7 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
           </div>
           <div className="border-t border-border/50 pt-4">
             <p className="text-xs font-extrabold uppercase tracking-widest text-foreground/70 mb-3 flex items-center gap-2"><Tag className="w-3.5 h-3.5"/>Classification</p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label htmlFor="cc-status" className={lbl}>Status</label>
                 <select id="cc-status" className={inp} value={form.lead_status} onChange={e=>setForm(p=>({...p,lead_status:e.target.value}))}>
                   {Object.entries(STATUS_CONFIG).map(([v,c])=><option key={v} value={v}>{c.label}</option>)}
@@ -483,7 +483,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                   <tr key={c['id']} className={cn(
                     "border-b border-border last:border-0 hover:bg-accent/30 transition-colors cursor-pointer group",
                     selectedIds.has(c['id']) && "bg-violet-50/50 dark:bg-violet-900/10"
-                  )} onClick={()=>router.push(`/tenant/contacts/${c['id']}`)}>
+                  )} tabIndex={0} onClick={()=>router.push(`/tenant/contacts/${c['id']}`)} onKeyDown={(e)=>{if(e.target!==e.currentTarget)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();router.push(`/tenant/contacts/${c['id']}`);}}}>
                     {/* Selection */}
                     <td className="w-10 px-4 py-3" onClick={e=>e.stopPropagation()}>
                       <Checkbox

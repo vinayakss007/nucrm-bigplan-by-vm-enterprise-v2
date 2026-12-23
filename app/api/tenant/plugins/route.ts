@@ -12,10 +12,11 @@ import { customPlugins } from '@/drizzle/schema';
 import { eq, and, isNull, desc } from 'drizzle-orm';
 import type { PluginAuthType, PluginAction, PluginAuthConfig } from '@/lib/plugins/types';
 import { encryptAuthConfig } from '@/lib/plugins/crypto';
+import { validateAuthorizationCodeConfig } from '@/lib/plugins/oauth';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
-const VALID_AUTH_TYPES: PluginAuthType[] = ['bearer', 'basic', 'api_key_header', 'api_key_query', 'oauth2_client_credentials', 'none'];
+const VALID_AUTH_TYPES: PluginAuthType[] = ['bearer', 'basic', 'api_key_header', 'api_key_query', 'oauth2_client_credentials', 'oauth2_authorization_code', 'none'];
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -83,6 +84,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const actions = (body['actions'] as PluginAction[] | undefined) ?? [];
     const authConfig = (body['authConfig'] as PluginAuthConfig | undefined) ?? { type: 'none' };
+    if (authConfig.type === 'oauth2_authorization_code') {
+      const problem = validateAuthorizationCodeConfig(authConfig);
+      if (problem) return badRequest(problem);
+    }
     const customHeaders = (body['customHeaders'] as Record<string, string> | undefined) ?? {};
 
     // Encrypt authConfig before persisting
