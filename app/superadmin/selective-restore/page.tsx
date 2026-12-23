@@ -39,17 +39,12 @@ import {
 
 interface BackupFile {
   id: string;
-  file_name: string;
-  file_size: number;
-  file_size_formatted: string;
-  backup_type: string;
-  parse_status: 'pending' | 'completed' | 'failed';
-  tenants_included?: TenantInfo[];
-  total_record_count?: number;
-  tables_available?: string[];
-  backup_date_range?: { earliest: string; latest: string };
-  uploaded_at: string;
-  uploaded_by_name?: string;
+  // The list route answers camelCase; the tenant/tables detail comes from the
+  // preview route (PreviewData below), never from this row.
+  fileName: string;
+  file_size_formatted?: string;
+  status: 'pending' | 'completed' | 'failed';
+  completedAt?: string | null;
 }
 
 interface TenantInfo {
@@ -91,7 +86,6 @@ interface RestoreLog {
   error_message?: string;
   tenant_name?: string;
   tenant_slug?: string;
-  backup_file_name?: string;
   performed_by_name?: string;
 }
 
@@ -111,6 +105,8 @@ export default function SelectiveRestorePage() {
   const [step, setStep] = useState<Step>('upload');
   const [loading, setLoading] = useState(false);
   const [selectedBackup, setSelectedBackup] = useState<BackupFile | null>(null);
+  // The preview route's answer: the only source of tenants/tables/record totals.
+  const [preview, setPreview] = useState<{ file_name: string; tenants: TenantInfo[]; total_records: number; tables_found: string[] } | null>(null);
   const [selectedTenant, setSelectedTenant] = useState<TenantInfo | null>(null);
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
   const [restoreMode, setRestoreMode] = useState<'insert_only' | 'upsert' | 'replace'>('insert_only');
@@ -190,12 +186,12 @@ export default function SelectiveRestorePage() {
       try {
         const data = await fetchRestoreJson<{ backups?: BackupFile[] }>('/api/superadmin/selective-restore/backups');
         const backup = data.backups?.find((b: BackupFile) => b.id === backupId);
-        if (backup?.parse_status === 'completed') {
+        if (backup?.status === 'completed') {
           setSelectedBackup(backup);
           setStep('preview');
           return;
         }
-        if (backup?.parse_status === 'failed') {
+        if (backup?.status === 'failed') {
           toast.error('Backup parsing failed: ' + ((backup as BackupFile & { parse_error?: string }).parse_error ?? 'unknown'));
           return;
         }
@@ -208,11 +204,15 @@ export default function SelectiveRestorePage() {
     setLoading(true);
     try {
       // #3408: a refused preview used to be ignored, advancing the wizard blindly.
-      await fetchRestoreJson<Record<string, unknown>>('/api/superadmin/selective-restore/preview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ backup_id: backup.id }),
-      });
+      // #4985: the answer (tenants/tables/totals) is the ONLY source for the
+      // picker, so it is kept instead of discarded.
+      const previewData = await fetchRestoreJson<{ file_name: string; tenants: TenantInfo[]; total_records: number; tables_found: string[] }>(
+        '/api/superadmin/selective-restore/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ backup_id: backup.id }),
+        });
+      setPreview(previewData);
       setSelectedBackup(backup);
       setSelectedTenant(null);
       setSelectedTables([]);
@@ -306,7 +306,7 @@ export default function SelectiveRestorePage() {
           confirm_restore: restoreMode === 'replace',
           ...(selectedUserId ? { user_id: selectedUserId } : {}),
         }),
-      });
+      }, { timeout: false });
 
       // #3408: a refused restore is JSON, not SSE; without this the wizard stalled.
       if (!res.ok) {
@@ -321,6 +321,8 @@ export default function SelectiveRestorePage() {
       if (!reader) throw new Error('No response stream');
 
       let buffer = '';
+      // The server names each event and only `progress` payloads carry `step`.
+      let eventName = '';
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -330,18 +332,20 @@ export default function SelectiveRestorePage() {
         buffer = lines.pop() || '';
 
         for (const line of lines) {
+          if (line.startsWith('event: ')) { eventName = line.slice(7).trim(); continue; }
           if (line.startsWith('data: ')) {
             try {
               const data = JSON.parse(line.slice(6));
               setRestoreProgress(data);
-              
-              if (data.step === 'complete') {
+              // #4985: read the event name, not a `step` the complete/error
+              // payloads never carried (the wizard stayed on 'in progress').
+              if (eventName === 'complete') {
                 setRestoreResult(data);
                 setStep('done');
                 loadRestoreLogs();
                 return;
               }
-              if (data.step === 'error') {
+              if (eventName === 'error') {
                 setRestoreResult(data);
                 setStep('done');
                 return;
@@ -546,32 +550,28 @@ export default function SelectiveRestorePage() {
                   <div key={backup.id} className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex items-center justify-between">
                     <div className="flex items-center gap-4">
                       <div className={`p-3 rounded-lg ${
-                        backup.parse_status === 'completed' ? 'bg-green-900/50' :
-                        backup.parse_status === 'failed' ? 'bg-red-900/50' :
+                        backup.status === 'completed' ? 'bg-green-900/50' :
+                        backup.status === 'failed' ? 'bg-red-900/50' :
                         'bg-amber-900/50'
                       }`}>
                         <FileText className={`w-5 h-5 ${
-                          backup.parse_status === 'completed' ? 'text-green-400' :
-                          backup.parse_status === 'failed' ? 'text-red-400' :
+                          backup.status === 'completed' ? 'text-green-400' :
+                          backup.status === 'failed' ? 'text-red-400' :
                           'text-amber-400'
                         }`} />
                       </div>
                       <div>
-                        <p className="text-white font-medium">{backup.file_name}</p>
+                        <p className="text-white font-medium">{backup.fileName}</p>
                         <div className="flex items-center gap-3 mt-1 text-sm text-gray-400">
                           <span>{backup.file_size_formatted}</span>
                           <span>•</span>
-                          <span>{backup.total_record_count?.toLocaleString() || 0} records</span>
-                          <span>•</span>
-                          <span>{backup.tenants_included?.length || 0} tenants</span>
-                          <span>•</span>
-                          <span>{formatTimeAgo(backup.uploaded_at)}</span>
+                          <span>{backup.completedAt ? formatTimeAgo(backup.completedAt) : 'not parsed yet'}</span>
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <StatusBadge status={backup.parse_status} />
-                      {backup.parse_status === 'completed' && (
+                      <StatusBadge status={backup.status} />
+                      {backup.status === 'completed' && (
                         <button
                           onClick={() => handlePreviewBackup(backup)}
                           className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm text-white flex items-center gap-1"
@@ -599,19 +599,19 @@ export default function SelectiveRestorePage() {
         <div className="space-y-6">
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
             <h2 className="text-lg font-semibold text-white mb-4">
-              Backup: {selectedBackup.file_name}
+              Backup: {preview?.file_name}
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-              <StatCard label="File Size" value={selectedBackup.file_size_formatted} />
-              <StatCard label="Total Records" value={selectedBackup.total_record_count?.toLocaleString() || '0'} />
-              <StatCard label="Tenants Found" value={String(selectedBackup.tenants_included?.length || 0)} />
-              <StatCard label="Tables" value={String(selectedBackup.tables_available?.length || 0)} />
+              <StatCard label="File Size" value={selectedBackup.file_size_formatted ?? '—'} />
+              <StatCard label="Total Records" value={preview?.total_records.toLocaleString() || '0'} />
+              <StatCard label="Tenants Found" value={String(preview?.tenants.length ?? 0)} />
+              <StatCard label="Tables" value={String(preview?.tables_found.length ?? 0)} />
             </div>
 
             <h3 className="text-md font-semibold text-white mb-3">Tenants in Backup</h3>
-            {selectedBackup.tenants_included && selectedBackup.tenants_included.length > 0 ? (
+            {(preview?.tenants.length ?? 0) > 0 ? (
               <div className="grid gap-3">
-                {selectedBackup.tenants_included.map((tenant: TenantInfo) => (
+                {(preview?.tenants ?? []).map((tenant: TenantInfo) => (
                   <button
                     key={tenant.tenant_id}
                     onClick={() => handleSelectTenant(tenant)}

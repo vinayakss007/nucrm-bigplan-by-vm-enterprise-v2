@@ -45,18 +45,6 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Backup not found' }, { status: 404 });
     }
 
-    if (existingBackup.status === 'completed') {
-      return NextResponse.json({
-        backup_id,
-        file_name: existingBackup.backupName,
-        file_size: existingBackup.backupSize,
-        backup_type: existingBackup.backupType,
-        completed_at: existingBackup.completedAt,
-        // The original had tenants_included, total_record_count, tables_available in the DB.
-        // If these are not in the schema, we might need to re-parse or use execute.
-      });
-    }
-
     if (existingBackup.status === 'failed') {
       return NextResponse.json({
         error: 'Backup parsing failed',
