@@ -202,9 +202,9 @@ export default function TenantGeneralSettings() {
                   )}
                 </div>
                 <div>
-                  <label htmlFor="gen-field" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
+                  <label htmlFor="gen-logo-file" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
                     Upload logo
-                    <input id="gen-field" type="file" accept="image/*" className="hidden" onChange={e => {
+                    <input id="gen-logo-file" type="file" accept="image/*" className="hidden" onChange={e => {
                       const file = e.target.files?.[0];
                       if (file) {
                         const reader = new FileReader();
@@ -228,9 +228,9 @@ export default function TenantGeneralSettings() {
                   )}
                 </div>
                 <div>
-                  <label htmlFor="gen-field" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
+                  <label htmlFor="gen-favicon-file" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
                     Upload favicon
-                    <input id="gen-field" type="file" accept="image/*" className="hidden" onChange={e => {
+                    <input id="gen-favicon-file" type="file" accept="image/*" className="hidden" onChange={e => {
                       const file = e.target.files?.[0];
                       if (file) {
                         const reader = new FileReader();
@@ -273,11 +273,11 @@ export default function TenantGeneralSettings() {
               </select>
             </div>
             <div>
-              <label htmlFor="gen-field" className="block text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5">
+              <label htmlFor="gen-brand-color" className="block text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1.5">
                 <Palette className="w-3.5 h-3.5"/>Brand Color
               </label>
               <div className="flex items-center gap-2">
-                <input id="gen-field" type="color" value={form.primary_color} onChange={e=>setForm(f=>({...f,primary_color:e.target.value}))} className="w-10 h-10 p-0.5 rounded-lg border border-border cursor-pointer"/>
+                <input id="gen-brand-color" type="color" value={form.primary_color} onChange={e=>setForm(f=>({...f,primary_color:e.target.value}))} className="w-10 h-10 p-0.5 rounded-lg border border-border cursor-pointer"/>
                 <input aria-label="Brand color value" value={form.primary_color} onChange={e=>setForm(f=>({...f,primary_color:e.target.value}))} className={inp+' flex-1'} placeholder="#7c3aed"/>
               </div>
             </div>
