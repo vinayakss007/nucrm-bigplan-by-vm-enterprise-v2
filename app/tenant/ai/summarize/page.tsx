@@ -40,7 +40,7 @@ const ENTITY_TYPES: { id: EntityHit['entity_type']; label: string; api: string }
 ];
 
 type SearchRow = { id: string; firstName?: string; lastName?: string; email?: string; title?: string; name?: string; companyName?: string };
-type SearchResp = { contacts?: SearchRow[]; deals?: SearchRow[]; companies?: SearchRow[]; data?: SearchRow[] };
+type SearchResp = { data?: SearchRow[] };
 
 export default function AISummarizePage() {
   const [entityType, setEntityType] = useState<EntityHit['entity_type']>('contact');
@@ -70,7 +70,7 @@ export default function AISummarizePage() {
     { enabled: Boolean(debouncedSearch.trim()) },
   );
   const entityHits: EntityHit[] = useMemo(() => {
-    const list = searchData?.contacts ?? searchData?.deals ?? searchData?.companies ?? searchData?.data ?? [];
+    const list = searchData?.data ?? [];
     return list.slice(0, 8).map((row): EntityHit => {
       if (entityType === 'contact') {
         return {
