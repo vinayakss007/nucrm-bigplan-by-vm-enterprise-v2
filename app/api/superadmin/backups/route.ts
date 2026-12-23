@@ -90,6 +90,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
           id: backupRecords.id,
           backupType: backupRecords.backupType,
           status: backupRecords.status,
+          // Auto vs manual, for the console's Type column (#4986).
+          initiatedAuto: backupRecords.initiatedAuto,
           sizeBytes: backupRecords.sizeBytes,
           storagePath: backupRecords.storagePath,
           storageType: backupRecords.storageType,
