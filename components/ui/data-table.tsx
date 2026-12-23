@@ -15,7 +15,6 @@ import { clientLogError } from "@/lib/client-logger"
 // consumer files already use; the native feature-slot migration is the
 // follow-up. tests/unit/data-table-legacy-v9-2208.test.tsx pins the behaviour.
 import {
-  flexRender,
   type SortingState,
   type RowSelectionState,
   type RowData,
@@ -52,6 +51,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { confirmThen } from './confirm-dialog'
+import { DataTableView, type EmptyStateProps } from './data-table-view'
+import { useAbFlag } from '@/components/shared/ab-flags-provider'
 import {
   ChevronDown,
   ChevronLeft,
@@ -116,16 +117,7 @@ export interface BulkAction {
   textInputPlaceholder?: string
 }
 
-export interface EmptyStateProps {
-  icon?: React.ReactNode
-  title: string
-  description: string
-  action?: {
-    label: string
-    onClick: () => void
-    icon?: React.ReactNode
-  }
-}
+export type { EmptyStateProps }
 
 export function DataTable<TData extends RowData, TValue>({
   columns,
@@ -163,6 +155,8 @@ export function DataTable<TData extends RowData, TValue>({
   const [internalPageSize, setInternalPageSize] = React.useState(pageSize)
   const [bulkActionInput, setBulkActionInput] = React.useState<Record<string, string>>({})
   const [activeBulkAction, setActiveBulkAction] = React.useState<string | null>(null)
+  // A/B (#4994): A is the scrolling table, B is the phone card list.
+  const showMobileCards = useAbFlag('ui-mobile-table-cards')
   const searchDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Drop a pending debounced search on unmount (e.g. navigating away).
@@ -281,7 +275,7 @@ const virtualizer = useVirtualizer({
     selectedIds.length > 0 &&
     !selectAllMatching &&
     effectiveMatchingCount > selectedIds.length
-const handleRowClick = (event: React.MouseEvent, rowOriginal: unknown) => { if (onRowClick && !(event.target as HTMLElement).closest('a, button, input, select, textarea, [role="checkbox"]')) onRowClick(rowOriginal as TData); };
+
 
   const handleBulkAction = async (action: BulkAction) => {
     if (action.requiresConfirmation) {
@@ -584,145 +578,17 @@ const handleRowClick = (event: React.MouseEvent, rowOriginal: unknown) => { if (
         </div>
       )}
 
-      {/* Table */}
-      <div ref={tableContainerRef} className="rounded-md border overflow-x-auto overflow-y-auto scrollbar-thin focus:outline-none"
-        style={virtualize ? { maxHeight: 600 } : undefined}>
-        <div className="sm:min-w-[600px] min-w-[400px]">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead
-                    key={header.id}
-                    className="h-11"
-                    aria-sort={
-                      // aria-sort is only valid on a columnheader/rowheader; put it
-                      // on the <th>, not the inner sort button (#4105). Only
-                      // meaningful for sortable columns.
-                      header.column.getCanSort()
-                        ? header.column.getIsSorted() === "asc"
-                          ? "ascending"
-                          : header.column.getIsSorted() === "desc"
-                            ? "descending"
-                            : "none"
-                        : undefined
-                    }
-                  >
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows?.length ? (
-              virtualize ? (
-                <tr>
-                  <td colSpan={columns.length} style={{ padding: 0, height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}>
-                    {virtualizer.getVirtualItems().map((virtualRow) => {
-                      const row = table.getRowModel().rows[virtualRow.index]
-                      if (!row) return null
-                      return (
-                        <div
-                          key={row.id}
-                          ref={virtualizer.measureElement}
-                          data-index={virtualRow.index}
-                          style={{
-                            position: 'absolute',
-                            top: 0,
-                            left: 0,
-                            width: '100%',
-                            height: `${virtualRow.size}px`,
-                            transform: `translateY(${virtualRow.start}px)`,
-                          }}
-                        >
-                          <TableRow
-                            data-state={row.getIsSelected() && "selected"}
-                            data-row-index={virtualRow.index}
-                            onClick={(e) => handleRowClick(e, row.original)}
-                            tabIndex={onRowClick ? 0 : undefined}
-                            onKeyDown={onRowClick ? (e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                onRowClick(row.original);
-                              }
-                            } : undefined}
-                            className={onRowClick ? "focus:outline-none focus:bg-accent/50 cursor-pointer" : undefined}
-                          >
-                            {row.getVisibleCells().map((cell) => (
-                              <TableCell key={cell.id}>
-                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                              </TableCell>
-                            ))}
-                          </TableRow>
-                        </div>
-                      )
-                    })}
-                  </td>
-                </tr>
-              ) : (
-                table.getRowModel().rows.map((row, idx) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                    data-row-index={idx}
-                    onClick={(e) => handleRowClick(e, row.original)}
-                    tabIndex={onRowClick ? 0 : undefined}
-                    onKeyDown={onRowClick ? (e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onRowClick(row.original);
-                      }
-                    } : undefined}
-                    className={onRowClick ? "focus:outline-none focus:bg-accent/50 cursor-pointer" : undefined}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              )
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
-                  {emptyState ? (
-                    <div className="flex flex-col items-center justify-center py-8">
-                      {emptyState.icon && (
-                        <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-4">
-                          {emptyState.icon}
-                        </div>
-                      )}
-                      <h3 className="text-sm font-semibold mb-1">{emptyState.title}</h3>
-                      <p className="text-sm text-muted-foreground mb-4">{emptyState.description}</p>
-                      {emptyState.action && (
-                        <Button onClick={emptyState.action.onClick}>
-                          {emptyState.action.icon && (
-                            <span className="mr-2">{emptyState.action.icon}</span>
-                          )}
-                          {emptyState.action.label}
-                        </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-                      <p className="text-sm">No results</p>
-                    </div>
-                  )}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-        </div>
-      </div>
+      {/* Table (cards on phones when the A/B flag is on) */}
+      <DataTableView
+        table={table}
+        columnCount={columns.length}
+        virtualize={virtualize}
+        virtualizer={virtualizer}
+        containerRef={tableContainerRef}
+        onRowClick={onRowClick}
+        emptyState={emptyState}
+        showCards={showMobileCards}
+      />
 
       {/* Pagination */}
       {enablePagination && (

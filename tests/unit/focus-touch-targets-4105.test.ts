@@ -23,7 +23,7 @@ describe('focus visibility and touch targets (#4105)', () => {
 
   it('puts aria-sort on the <th>/columnheader, not the inner sort button', () => {
     // aria-sort is only valid on columnheader/rowheader/gridcell, not <button> (#4105).
-    expect(read('components/ui/data-table.tsx')).toContain('aria-sort={');
+    expect(read('components/ui/data-table-view.tsx')).toContain('aria-sort={');
     expect(read('components/ui/data-table-sortable-header.tsx')).not.toContain('aria-sort');
   });
 });
