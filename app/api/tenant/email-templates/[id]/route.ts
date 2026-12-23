@@ -20,6 +20,7 @@ import { withConcurrencyGuard } from '@/lib/concurrency';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { withSoftDelete } from '@/lib/db/soft-delete';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -131,14 +132,14 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     if (deny) return deny;
     const { id } = await params;
 
-    const [row] = await db.update(emailTemplates)
+    const [row] = await withSoftDelete((tx) => tx.update(emailTemplates)
       .set({ deletedAt: new Date() })
       .where(and(
         eq(emailTemplates.id, id),
         eq(emailTemplates.tenantId, ctx.tenantId),
         isNull(emailTemplates.deletedAt)
       ))
-      .returning({ id: emailTemplates.id });
+      .returning({ id: emailTemplates.id }));
 
     if (!row) return NextResponse.json({ error: 'Template not found' }, { status: 404 });
     return NextResponse.json({ ok: true });
