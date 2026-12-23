@@ -64,8 +64,8 @@ describe('schema-equality gate (#3826)', () => {
 describe('verify-chain journal', () => {
   it('loads every journal entry the verifier must prove', () => {
     const entries = loadJournal();
-    expect(entries.length).toBe(162); // #4968 appended 0159_lead_warming_policy_name
+    expect(entries.length).toBe(163); // #4621 appended 0160_email_messages_metadata
     expect(entries[0]?.tag).toBe('0000_init');
-    expect(entries.at(-1)?.tag).toBe('0159_lead_warming_policy_name'); // #4968 appended 0159
+    expect(entries.at(-1)?.tag).toBe('0160_email_messages_metadata'); // #4621 appended 0160
   });
 });
