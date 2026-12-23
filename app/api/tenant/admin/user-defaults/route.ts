@@ -127,7 +127,11 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       safe['email_signature'] = incoming.email_signature;
     }
 
-    if (Object.keys(safe).length === 0) {
+    const clearKeys = Array.isArray((body as Record<string, unknown>).clear)
+      ? ((body as Record<string, unknown>).clear as unknown[]).filter((k): k is string => typeof k === 'string')
+      : [];
+
+    if (Object.keys(safe).length === 0 && clearKeys.length === 0) {
       return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
@@ -137,13 +141,21 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const [updated] = await db
       .update(tenants)
       .set({
-        settings: sql`
-          jsonb_set(
-            COALESCE(${tenants.settings}, '{}'::jsonb),
-            '{user_defaults}',
-            COALESCE(${tenants.settings}->'user_defaults', '{}'::jsonb) || ${JSON.stringify(safe)}::jsonb
-          )
-        `,
+        settings: (() => {
+          // Merge the provided keys, then delete the ones the client cleared:
+          // `||` alone can only add or overwrite.
+          let expr = sql`
+            jsonb_set(
+              COALESCE(${tenants.settings}, '{}'::jsonb),
+              '{user_defaults}',
+              COALESCE(${tenants.settings}->'user_defaults', '{}'::jsonb) || ${JSON.stringify(safe)}::jsonb
+            )
+          `;
+          for (const key of clearKeys) {
+            expr = sql`(${expr}) #- ARRAY['user_defaults', ${key}]::text[]`;
+          }
+          return expr;
+        })(),
       })
       .where(eq(tenants.id, ctx.tenantId))
       .returning({ id: tenants.id });

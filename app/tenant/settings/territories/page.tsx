@@ -326,6 +326,18 @@ function TerritoryModal({
                         <option value="">None (root)</option>
                         {allTerritories
                           .filter(t => t.id !== editing?.id)
+                          // A descendant would create a cycle the tree cannot render.
+                          .filter(t => {
+                            if (!editing?.id) return true;
+                            let cursor: string | null = t.parentId;
+                            const seen = new Set<string>();
+                            while (cursor && !seen.has(cursor)) {
+                              if (cursor === editing.id) return false;
+                              seen.add(cursor);
+                              cursor = allTerritories.find(x => x.id === cursor)?.parentId ?? null;
+                            }
+                            return true;
+                          })
                           .map(t => <option key={t.id} value={t.id}>{'  '.repeat(t.depth)}{t.name}</option>)}
                       </select>
                       {allTerritories.length === 0 && (

@@ -145,7 +145,9 @@ export default function AuditLogClient() {
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   const uniqueActions = useMemo(() => {
-    return [...new Set(logs.map(l => l.action?.split('_')[0]))].filter(Boolean).sort();
+    // Full stored action values: the server matches `action` exactly, and
+    // compound actions like `member_created` never matched their first word.
+    return [...new Set(logs.map(l => l.action).filter((a): a is string => Boolean(a)))].sort();
   }, [logs]);
 
   const handleExport = useCallback(async () => {

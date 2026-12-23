@@ -85,10 +85,13 @@ export default function UserDefaultsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      // A removed key has to be named: the API merges, so omitting it kept the
+      // stored value while the page showed "Unset".
+      const cleared = original ? Object.keys(original).filter((k) => !(k in defaults)) : [];
       await fetchJsonOrThrow('/api/tenant/admin/user-defaults', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_defaults: defaults }),
+        body: JSON.stringify({ user_defaults: defaults, clear: cleared }),
       });
     },
     onSuccess: () => { toast.success(`Saved ${Object.keys(defaults).length} default(s)`); setOriginal(defaults); },
