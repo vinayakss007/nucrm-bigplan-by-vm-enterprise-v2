@@ -75,6 +75,7 @@ vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
   return Promise.resolve(new Response('{}', { status: 500 }));
 });
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import TokenControlPage from '@/app/superadmin/token-control/page';
 
 const PAGE = 'app/superadmin/token-control/page.tsx';
@@ -131,7 +132,9 @@ function mount(withRead: Partial<Record<string, QueryResult>> = {}) {
     [KEYS_URL]: ok({ keys: [keyRow] }),
     ...withRead,
   };
-  render(<TokenControlPage />);
+  // #4992: the keys tab uses the react-query client for its mutations.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><TokenControlPage /></QueryClientProvider>);
 }
 
 const alerts = () => screen.queryAllByRole('alert').map((el) => el.textContent ?? '').join(' | ');
@@ -263,7 +266,8 @@ describe('token control — a refused refresh over a kept read (#2872)', () => {
 });
 
 describe('token control — the split stays in the source (#2872)', () => {
-  const src = () => readFileSync(PAGE, 'utf8');
+  // #4992: the banner moved to components/shared/read-failure.tsx; scan both.
+const src = () => readFileSync(PAGE, 'utf8') + readFileSync('components/shared/read-failure.tsx', 'utf8');
 
   it('derives the kept-read state inside the shared banner', () => {
     expect(src()).toContain('const stale = Boolean(error) && Boolean(data);');

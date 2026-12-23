@@ -75,7 +75,10 @@ export const EMPTY_SENTENCE =
 /** The branch that decides to say it. */
 export const EMPTY_TEST = /(?:\.length\s*===\s*0|\.length\s*<=\s*0|!\w+(?:\.\w+)*\.length\b|!\w+\.data\?\.length\b)/;
 /** Anything that tells the user the read failed instead. */
-export const FAILURE_AFFORDANCE = /InlineErrorState|ErrorFallback|role=["']alert["']/;
+// ReadFailure is the shared banner (components/shared/read-failure.tsx): it
+// renders role="alert". It is named here because a page that imports it no
+// longer carries the role attribute in its own source.
+export const FAILURE_AFFORDANCE = /InlineErrorState|ErrorFallback|ReadFailure|role=["']alert["']/;
 
 /** JSX text: the words follow an opening tag on the same line… */
 const AFTER_TAG = />\s*$/;

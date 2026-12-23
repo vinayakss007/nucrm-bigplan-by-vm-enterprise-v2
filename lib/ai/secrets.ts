@@ -36,7 +36,7 @@ export class SecretsVaultError extends Error {
   }
 }
 
-function getEncryptionKey(): string {
+export function getEncryptionKey(): string {
   const key = process.env['ENCRYPTION_KEY'];
   if (!key || key.length < 32) {
     throw new SecretsVaultError(
