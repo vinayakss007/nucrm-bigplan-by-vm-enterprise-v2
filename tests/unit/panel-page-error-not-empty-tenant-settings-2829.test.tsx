@@ -43,7 +43,7 @@
  * branch to the banner would have traded one lie for another.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -485,6 +485,25 @@ describe('the forms that must not render when their read failed', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('New lead created')).toBeTruthy();
     expect(screen.getAllByRole('switch')[0].getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('notifications: a saved matrix replaces the cached read', async () => {
+    registryFor({ [URLS.matrix]: ok({ matrix: { 'lead.created': { in_app: true, email: false, telegram: false } } }) });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ count: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<QueryClientProvider client={client}><NotificationsPage /></QueryClientProvider>);
+
+    fireEvent.click(screen.getAllByRole('switch')[0]!);
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const sent = JSON.parse(String((fetchMock.mock.calls[0]![1] as RequestInit).body)).matrix;
+    // The cached read is what seeds the form on the next mount: it must be the
+    // matrix the server just accepted, not the one from before the save.
+    await waitFor(() => expect(client.getQueryData(['tenant', 'notifications', 'matrix'])).toEqual({ matrix: sent }));
+    vi.unstubAllGlobals();
   });
 
   it('portal: an unread config does not say the portal is switched off', () => {

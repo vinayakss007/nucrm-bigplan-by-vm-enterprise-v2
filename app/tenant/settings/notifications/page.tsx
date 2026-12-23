@@ -5,7 +5,7 @@
  */
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import {
   Bell, Mail, MessageSquare, UserCheck, TrendingUp, CheckSquare, LifeBuoy,
@@ -96,6 +96,7 @@ const GROUPS: Group[] = [
 ];
 
 export default function NotificationsPage() {
+  const queryClient = useQueryClient();
   const [matrix, setMatrix] = useState<Matrix>({});
   const [original, setOriginal] = useState<Matrix | null>(null);
   const [query, setQuery] = useState('');
@@ -164,7 +165,13 @@ export default function NotificationsPage() {
       });
       return d.count;
     },
-    onSuccess: (count) => { toast.success(`Saved ${count ?? 0} notification rules`); setOriginal(matrix); },
+    onSuccess: (count) => {
+      toast.success(`Saved ${count ?? 0} notification rules`);
+      setOriginal(matrix);
+      // The cached read is what seeds this form on the next mount; leave it
+      // stale and the just-saved rule disappears until the 30s staleTime ends.
+      queryClient.setQueryData(['tenant', 'notifications', 'matrix'], { matrix });
+    },
     onError: (e: Error) => toast.error(e.message || 'Failed to save'),
   });
   const saving = saveMutation.isPending;
