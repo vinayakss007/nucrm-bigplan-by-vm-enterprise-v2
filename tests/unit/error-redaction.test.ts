@@ -127,7 +127,10 @@ describe('logError stores a DB failure without its parameters', () => {
   it('does not forward the parameter dump to Sentry or Loki', async () => {
     process.env.GRAFANA_ENABLED = 'true';
     const { logError } = await import('@/lib/errors-server');
-    await logError({ error: queryFailure(), context: 'contact:create' });
+    // This case grades redaction, not severity: opt the sinks back in so the
+    // forwarded copies exist to inspect (a mapped client DB error skips them
+    // by default now — that is covered in errors-server.test.ts).
+    await logError({ error: queryFailure(), context: 'contact:create', captureToSentry: true });
 
     expect(JSON.stringify(captureExceptionMock.mock.calls[0])).not.toContain(SECRET_EMAIL);
     expect(JSON.stringify(grafanaLogMock.mock.calls[0])).not.toContain(SECRET_EMAIL);
