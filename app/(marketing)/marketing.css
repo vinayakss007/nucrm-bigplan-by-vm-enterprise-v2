@@ -819,6 +819,13 @@
   color: #24231e;
   isolation: isolate;
 }
+/* The homepage is light-only. The shell declares `color-scheme: dark`, which
+   lets a dark OS preference repaint UA defaults (canvas, native controls) under
+   this cream palette; pin the scheme to the surface it actually uses. */
+.mk-root:has(.mk-home) {
+  color-scheme: light;
+}
+
 .mk-home-hero {
   min-height: 720px;
   padding: 150px 0 74px;
