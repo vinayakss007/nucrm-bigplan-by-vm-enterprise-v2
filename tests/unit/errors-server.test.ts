@@ -102,6 +102,30 @@ describe('logError (server)', () => {
     ]);
   });
 
+  it('files a mapped client DB error as a warning and skips the external sinks', async () => {
+    // The API already answers 23503 as 400 Invalid reference; the error row
+    // must not claim a platform incident or open a GitHub issue.
+    const { logError } = await import('@/lib/errors-server');
+    await logError({
+      error: wrappedDbError('Failed query: insert into "support_tickets" …', 'violates foreign key constraint', '23503'),
+      context: 'ticket POST',
+    });
+
+    expect(lastInsertedRow().level).toBe('warning');
+    expect(captureExceptionMock).not.toHaveBeenCalled();
+  });
+
+  it('still files an unmapped DB refusal as an error', async () => {
+    const { logError } = await import('@/lib/errors-server');
+    await logError({
+      error: wrappedDbError('Failed query: update "tickets" …', 'new row violates row-level security policy', '42501'),
+      context: 'ticket DELETE',
+    });
+
+    expect(lastInsertedRow().level).toBe('error');
+    expect(captureExceptionMock).toHaveBeenCalled();
+  });
+
   it('leaves a plain error message untouched', async () => {
     const { logError } = await import('@/lib/errors-server');
     await logError({ error: new Error('boom'), context: 'plain' });
