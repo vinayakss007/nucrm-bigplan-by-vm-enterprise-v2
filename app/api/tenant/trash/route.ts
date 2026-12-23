@@ -263,10 +263,10 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     }
 
     const { id, resource_type } = rawBody;
-    if (!id || !resource_type) return NextResponse.json({ error: 'id and resource_type required' }, { status: 400 });
+    if (!id || !resource_type) return NextResponse.json(apiFail('BAD_REQUEST', 'id and resource_type required'), { status: 400 });
 
     const entry = TRASH_TABLES[resource_type];
-    if (!entry) return NextResponse.json({ error: 'Invalid resource_type' }, { status: 400 });
+    if (!entry) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid resource_type'), { status: 400 });
 
     // The permission belongs to the row being restored, not to whichever entity
     // this route happened to ask about first (#2716).
@@ -277,10 +277,10 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     await clearIncludeDeleted();
 
     if (outcome.status === 'not-found') {
-      return NextResponse.json({ error: 'Not found in trash' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Not found in trash'), { status: 404 });
     }
     if (outcome.status === 'stale') {
-      return NextResponse.json({ error: 'Stale data — this record was modified by another user. Please refresh and retry.' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'Stale data — this record was modified by another user. Please refresh and retry.'), { status: 409 });
     }
     if (outcome.status !== 'restored') {
       return NextResponse.json(apiFail('RESTORE_FAILED', outcome.error ?? 'Restore failed'), { status: 500 });
@@ -302,7 +302,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required to permanently delete' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required to permanently delete'), { status: 403 });
 
     const { id, resource_type, purge_all } = await readJsonBody(req);
     if (!ctx.isAdmin && purge_all) {
@@ -312,7 +312,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       // it for a non-admin purge — the purge loop below is the only path that
       // sets include_deleted for a non-single-delete).
       await clearIncludeDeleted();
-      return NextResponse.json({ error: 'Admin required to permanently delete' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Admin required to permanently delete'), { status: 403 });
     }
 
     if (purge_all) {
@@ -380,10 +380,10 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ ok: true, purged: Number.isFinite(n) ? n : 0 });
     }
 
-    if (!id || !resource_type) return NextResponse.json({ error: 'id and resource_type required' }, { status: 400 });
+    if (!id || !resource_type) return NextResponse.json(apiFail('BAD_REQUEST', 'id and resource_type required'), { status: 400 });
 
     const entry = TRASH_TABLES[resource_type];
-    if (!entry) return NextResponse.json({ error: 'Invalid resource_type' }, { status: 400 });
+    if (!entry) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid resource_type'), { status: 400 });
 
     // Permanent delete reads the tombstoned row through an RLS-armed policy,
     // so the GUC must be set for the DELETE's USING/WITH CHECK to admit the row.
@@ -395,7 +395,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       
     await clearIncludeDeleted();
 
-    if (result.rowCount === 0) return NextResponse.json({ error: 'Not found in trash' }, { status: 404 });
+    if (result.rowCount === 0) return NextResponse.json(apiFail('NOT_FOUND', 'Not found in trash'), { status: 404 });
     
     await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action:'permanent_delete', entityType: resource_type, entityId: id });
     return NextResponse.json({ ok: true });

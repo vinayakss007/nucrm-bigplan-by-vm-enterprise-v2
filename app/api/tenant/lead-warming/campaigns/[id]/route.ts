@@ -19,6 +19,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
  
  
@@ -31,7 +32,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (gate) return gate;
 
     if (!can(ctx, 'automations.view')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const { id } = await params;
@@ -45,7 +46,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       .limit(1);
 
     if (!campaign) {
-      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Campaign not found'), { status: 404 });
     }
 
     // Get recent messages
@@ -92,7 +93,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (gate) return gate;
 
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const { id } = await params;
@@ -113,7 +114,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .limit(1);
 
     if (!existing) {
-      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Campaign not found'), { status: 404 });
     }
 
     // Optimistic concurrency: reject if another update happened since client read
@@ -179,7 +180,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
           { status: 409 },
         );
       }
-      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Campaign not found'), { status: 404 });
     }
 
     return NextResponse.json({ ok: true, data: updated });
@@ -203,7 +204,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     if (gate) return gate;
 
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const { id } = await params;
@@ -221,7 +222,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       .limit(1);
 
     if (!existing) {
-      return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Campaign not found'), { status: 404 });
     }
 
     // #3212: `lead_warming_campaigns` has no `deleted_by` column (this table

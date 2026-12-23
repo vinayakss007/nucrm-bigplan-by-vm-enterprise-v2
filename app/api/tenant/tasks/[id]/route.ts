@@ -24,6 +24,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { hasRecordGrant } from '@/lib/rbac/record-scope';
 import { stageTaskPatchResponse } from '@/lib/rbac/approval-producer';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * #2289: GET /api/tenant/tasks/[id] answered 405 — the detail read was missing
@@ -44,7 +45,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (deny) return deny;
 
     const id = (await params).id;
-    if (!isEntityId(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     const [row] = await db
       .select()
@@ -52,12 +53,12 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       .where(and(eq(tasks.id, id), eq(tasks.tenantId, ctx.tenantId), isNull(tasks.deletedAt)))
       .limit(1);
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     if (!can(ctx, 'tasks.view_all')) {
       const isOwner = row.assignedTo === ctx.userId || row.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'tasks', row.id, 'read'))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -98,13 +99,13 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .where(and(eq(tasks.id, id), eq(tasks.tenantId, ctx.tenantId), isNull(tasks.deletedAt)))
       .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // RBAC: if user lacks view_all, allow own tasks and explicit write grants
     if (!can(ctx, 'tasks.view_all')) {
       const isOwner = existing.assignedTo === ctx.userId || existing.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'tasks', existing.id, 'write'))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -166,7 +167,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       existing.updatedAt!,
     );
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     if (body.completed === true) {
       await logAudit({ 
@@ -240,10 +241,10 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
         .where(and(eq(tasks.id, id), eq(tasks.tenantId, ctx.tenantId), isNull(tasks.deletedAt)))
         .limit(1);
 
-      if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       const isOwner = existing.assignedTo === ctx.userId || existing.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'tasks', id, 'admin'))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -260,7 +261,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       ))
       .returning({ id: tasks.id });
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     fireWebhooks(ctx.tenantId, 'task.deleted', { id }).catch((err) => logError({ error: err, context: 'tenant/tasks/:id fireWebhooks task.deleted' }));
 
