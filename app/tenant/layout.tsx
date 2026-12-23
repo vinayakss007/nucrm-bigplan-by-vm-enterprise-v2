@@ -11,6 +11,7 @@ import TenantShell from '@/components/tenant/layout/shell';
 import type { ProfileInfo } from '@/components/tenant/layout/types';
 import BrandingProvider from '@/components/branding/branding-provider';
 import PlanFeatureScript from '@/components/tenant/layout/plan-feature-script';
+import AnnouncementBanner from '@/components/tenant/announcement-banner';
 import { tenantToBranding } from '@/lib/branding';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { ModuleProvider, type ModuleInfo } from '@/lib/modules/client-gate';
@@ -112,6 +113,7 @@ export default async function TenantLayout({ children }: { children: React.React
         emailVerified={user?.emailVerified ?? true} 
         email={user?.email ?? ''}
       >
+        <AnnouncementBanner />
         {children}
       </TenantShell>
       </ModuleProvider>
