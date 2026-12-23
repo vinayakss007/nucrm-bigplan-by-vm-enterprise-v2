@@ -15,6 +15,8 @@ import { tenantToBranding } from '@/lib/branding';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { ModuleProvider, type ModuleInfo } from '@/lib/modules/client-gate';
 import { ModuleRegistry } from '@/lib/modules/registry';
+import { isEnabled, AB_UI_FLAG_KEYS } from '@/lib/flags';
+import { AbFlagsProvider } from '@/components/shared/ab-flags-provider';
 import { logError } from '@/lib/errors-server';
 
 export const dynamic = 'force-dynamic';
@@ -67,6 +69,16 @@ export default async function TenantLayout({ children }: { children: React.React
   const tenant = { ...ctx.tenant, plan: ctx.plan };
   const branding = tenantToBranding(ctx.tenant);
 
+  // A/B experiments (#4994): resolve only the A/B flags for this tenant and
+  // user. Anything not explicitly true renders the current UI (A).
+  const abFlags = Object.fromEntries(
+    await Promise.all(
+      AB_UI_FLAG_KEYS.map(async (key) =>
+        [key, await isEnabled(key, { tenantId: ctx.tenantId, userId: ctx.userId })] as const
+      )
+    )
+  );
+
   // Profile object mapped for compatibility with legacy components.
   // Shape matches ProfileInfo (which allows extra fields via its index signature).
   const profile: ProfileInfo = {
@@ -86,6 +98,7 @@ export default async function TenantLayout({ children }: { children: React.React
   const isSuperAdmin = ctx.isSuperAdmin;
 
   return (
+    <AbFlagsProvider flags={abFlags}>
     <BrandingProvider branding={branding}>
       <PlanFeatureScript planFeatures={planFeatures} isSuperAdmin={isSuperAdmin} />
       <ModuleProvider initialModules={initialModules}>
@@ -103,6 +116,7 @@ export default async function TenantLayout({ children }: { children: React.React
       </TenantShell>
       </ModuleProvider>
     </BrandingProvider>
+    </AbFlagsProvider>
   );
 
   });

@@ -113,6 +113,17 @@ describe('flags', () => {
     expect(keys).toContain('sso-saml');
   });
 
+  it('A/B UI flags are registered and default to the current UI', async () => {
+    const { AB_UI_FLAG_KEYS, DEFINED_FLAGS } = await import('@/lib/flags/index');
+    const byKey = new Map(DEFINED_FLAGS.map(f => [f.key, f]));
+    expect(AB_UI_FLAG_KEYS.length).toBeGreaterThan(0);
+    expect(AB_UI_FLAG_KEYS).toContain('ui-mobile-table-cards');
+    for (const key of AB_UI_FLAG_KEYS) {
+      expect(byKey.get(key), key).toBeDefined();
+      expect(byKey.get(key)?.default, key).toBe(false);
+    }
+  });
+
   it('getFlagOverrides handles cache errors gracefully', async () => {
     mockCache.get.mockRejectedValue(new Error('Cache down'));
     const { isEnabled } = await import('@/lib/flags/index');
