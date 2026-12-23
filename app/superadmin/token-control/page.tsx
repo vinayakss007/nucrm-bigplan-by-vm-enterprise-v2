@@ -12,11 +12,9 @@ import {
   TrendingUp,
   AlertTriangle,
   CheckCircle,
-  Plus,
   RotateCw,
   Key,
   Download,
-  Shield,
   Zap,
   Loader2,
 } from 'lucide-react';
@@ -324,9 +322,9 @@ export default function SuperAdminTokenControl() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-white">Active API Keys</h2>
-            <button className="px-3 py-2 text-sm bg-yellow-600 hover:bg-yellow-700 rounded-lg text-white flex items-center gap-1.5">
-              <Plus className="w-4 h-4" /> Add Key
-            </button>
+            {/* Read-only: there is no create/rotate/toggle endpoint behind this
+                page, so it must not offer buttons that do nothing (#4992). */}
+            <span className="text-xs text-gray-500">Managed outside the console</span>
           </div>
 
           <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
@@ -338,7 +336,6 @@ export default function SuperAdminTokenControl() {
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Spent</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Last Used</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800/50">
@@ -363,20 +360,10 @@ export default function SuperAdminTokenControl() {
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-300">{formatCurrency(key.current_month_cents || 0)}</td>
                     <td className="px-4 py-3 text-xs text-gray-500">{key.last_used_at ? new Date(key.last_used_at).toLocaleDateString() : 'Never'}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        <button className="p-1.5 hover:bg-gray-700 rounded" title="Rotate Key">
-                          <RotateCw className="w-4 h-4 text-blue-400" />
-                        </button>
-                        <button className="p-1.5 hover:bg-gray-700 rounded" title="Toggle">
-                          <Shield className="w-4 h-4 text-gray-400" />
-                        </button>
-                      </div>
-                    </td>
                   </tr>
                 ))}
                 {keysUnread && (
-                  <tr><td colSpan={6} className="p-0"><ReadFailure what="API keys" error={keysQuery.error}
+                  <tr><td colSpan={5} className="p-0"><ReadFailure what="API keys" error={keysQuery.error}
                     data={keysQuery.data} emptyMeans="no key is live"
                     onRetry={() => void keysQuery.refetch()} /></td></tr>
                 )}
