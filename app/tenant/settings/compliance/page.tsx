@@ -11,6 +11,18 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { confirmThen } from '@/components/ui/confirm-dialog';
+
+/** Hand the payload the API already produced to the operator as a file. */
+function downloadJson(filename: string, value: unknown) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 type Tab = 'retention' | 'gdpr' | 'soc2';
 
@@ -103,14 +115,24 @@ export default function ComplianceSettingsPage() {
 
   const gdprMutation = useMutation({
     mutationFn: async (type: 'export' | 'delete') => {
-      await fetchJsonOrThrow('/api/tenant/compliance/gdpr', {
+      // The POST runs the job synchronously and returns its result: the export
+      // payload (previously discarded) or the deletion summary.
+      const body = await fetchJsonOrThrow<{ data?: { result?: unknown } }>('/api/tenant/compliance/gdpr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type }),
       });
-      return type;
+      return { type, result: body.data?.result };
     },
-    onSuccess: (type) => { setMessage({ type: 'success', text: type === 'export' ? 'Data export initiated.' : 'Deletion request submitted.' }); invalidate('gdpr'); },
+    onSuccess: ({ type, result }) => {
+      if (type === 'export') {
+        downloadJson(`nucrm-gdpr-export-${new Date().toISOString().slice(0, 10)}.json`, result);
+        setMessage({ type: 'success', text: 'Data export ready — downloaded as JSON.' });
+      } else {
+        setMessage({ type: 'success', text: 'Deletion request completed.' });
+      }
+      invalidate('gdpr');
+    },
     onError: (e: Error) => setMessage({ type: 'error', text: e.message || 'Network error' }),
   });
 
@@ -135,6 +157,15 @@ export default function ComplianceSettingsPage() {
   }
   function requestGDPR(type: 'export' | 'delete') {
     setMessage(null);
+    // Deletion is not a ticket: the POST anonymizes the tenant's data before it
+    // answers. Ask first, and say what actually happens.
+    if (type === 'delete') {
+      void confirmThen(
+        "This immediately and irreversibly anonymizes this tenant's personal data across the workspace. Continue?",
+        () => gdprMutation.mutate('delete'),
+      );
+      return;
+    }
     gdprMutation.mutate(type);
   }
   function generateSOC2Report() {
