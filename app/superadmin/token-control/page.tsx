@@ -7,6 +7,8 @@
 
 import { useState } from 'react';
 import { useApiQuery } from '@/lib/query/client';
+import ReadFailure from '@/components/shared/read-failure';
+import TokenKeysTab, { type TokenApiKey } from '@/components/superadmin/token-keys-tab';
 import {
   Coins,
   TrendingUp,
@@ -50,15 +52,6 @@ interface UsageAlert {
   created_at: string;
 }
 
-interface TokenApiKey {
-  id: string;
-  service?: string | null;
-  key_prefix?: string | null;
-  is_primary?: boolean | null;
-  is_active?: boolean | null;
-  current_month_cents?: number | null;
-  last_used_at?: string | null;
-}
 
 export default function SuperAdminTokenControl() {
   const [activeTab, setActiveTab] = useState<'budgets' | 'tenants' | 'keys' | 'alerts'>('budgets');
@@ -320,56 +313,11 @@ export default function SuperAdminTokenControl() {
       {/* ── API Keys Tab ────────────────────────────────────────────────── */}
       {!loading && activeTab === 'keys' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-white">Active API Keys</h2>
-            {/* Read-only: there is no create/rotate/toggle endpoint behind this
-                page, so it must not offer buttons that do nothing (#4992). */}
-            <span className="text-xs text-gray-500">Managed outside the console</span>
-          </div>
-
-          <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
-            <table className="w-full min-w-[640px]">
-              <thead>
-                <tr className="border-b border-gray-800">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Service</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Key</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Spent</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Last Used</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-800/50">
-                {apiKeys.map(key => (
-                  <tr key={key.id} className="hover:bg-gray-800/30">
-                    <td className="px-4 py-3 text-sm font-medium text-white capitalize">{key.service}</td>
-                    <td className="px-4 py-3">
-                      <code className="px-2 py-0.5 bg-gray-800 rounded text-xs text-yellow-300 font-mono">
-                        {key.key_prefix || '••••••••'}
-                      </code>
-                    </td>
-                    <td className="px-4 py-3">
-                      {key.is_primary ? (
-                        <span className="px-2 py-0.5 bg-green-900/50 text-green-300 rounded text-xs flex items-center gap-1 w-fit">
-                          <CheckCircle className="w-3 h-3" /> Primary
-                        </span>
-                      ) : key.is_active ? (
-                        <span className="px-2 py-0.5 bg-gray-800 text-gray-300 rounded text-xs">Backup</span>
-                      ) : (
-                        <span className="px-2 py-0.5 bg-red-900/50 text-red-300 rounded text-xs">Inactive</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-300">{formatCurrency(key.current_month_cents || 0)}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{key.last_used_at ? new Date(key.last_used_at).toLocaleDateString() : 'Never'}</td>
-                  </tr>
-                ))}
-                {keysUnread && (
-                  <tr><td colSpan={5} className="p-0"><ReadFailure what="API keys" error={keysQuery.error}
-                    data={keysQuery.data} emptyMeans="no key is live"
-                    onRetry={() => void keysQuery.refetch()} /></td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          {keysUnread && (
+            <ReadFailure what="API keys" error={keysQuery.error} data={keysQuery.data}
+              emptyMeans="no key is live" onRetry={() => void keysQuery.refetch()} />
+          )}
+          <TokenKeysTab apiKeys={apiKeys} formatCurrency={formatCurrency} />
         </div>
       )}
 
@@ -428,34 +376,6 @@ export default function SuperAdminTokenControl() {
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-/**
- * #2841 — the shape #2823 introduced for the Top Spenders tab, reused for the
- * three reads on this page that had no failure branch at all.
- *
- * #2872 — `useApiQuery` keeps the previous `data` when a revalidation rejects, so
- * `error` alone cannot say whether this page ever saw an answer. Refusing to
- * refresh a list that is still on screen is not the same fact as never having
- * read it, and the banner used to claim the latter over the former. The `—` the
- * summary cards print stays for both states: the page will not present a figure
- * it can no longer vouch for as current.
- */
-function ReadFailure({ what, error, data, emptyMeans, onRetry }: {
-  what: string; error: Error | null; data: unknown; emptyMeans: string; onRetry: () => void;
-}) {
-  const reason = error?.message || 'no response from the server';
-  const stale = Boolean(error) && Boolean(data);
-  return (
-    <div role="alert" className="m-4 rounded-lg border border-red-800 bg-red-900/20 p-4 text-sm text-red-300 flex items-start justify-between gap-3">
-      <span>
-        {stale
-          ? `Could not refresh the ${what}, so what is on screen is the last read: ${reason}. That read succeeded, so what it shows is real — just not current.`
-          : `Failed to load ${what}: ${reason}. An empty list would mean ${emptyMeans}; this message means the request did not succeed.`}
-      </span>
-      <button onClick={onRetry} className="underline shrink-0">Try again</button>
     </div>
   );
 }
