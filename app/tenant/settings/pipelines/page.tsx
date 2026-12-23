@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plus, Trash2, GripVertical, Save, Loader2, X, Check } from 'lucide-react';
+import { Plus, Trash2, Save, Loader2, X, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -83,7 +83,14 @@ export default function PipelinesSettingsPage() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!selected) return;
-      await fetchJsonOrThrow(`/api/tenant/pipelines/${selected.id}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: selected.name, stages: selected.stages }) });
+      // Locally-added stages carry a `stage_<ts>` placeholder id; the API
+      // reconciles by real id, so new rows are sent without one.
+      const stages = selected.stages.map((s) =>
+        s.id.startsWith('stage_')
+          ? { label: s.label, order: s.order }
+          : { id: s.id, label: s.label, order: s.order },
+      );
+      await fetchJsonOrThrow(`/api/tenant/pipelines/${selected.id}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: selected.name, stages }) });
     },
     onSuccess: () => { toast.success('Pipeline saved'); load(); },
     onError: (e: Error) => toast.error(e.message || 'Failed to save pipeline'),
@@ -98,6 +105,28 @@ export default function PipelinesSettingsPage() {
   });
 
   const saving = createMutation.isPending || saveMutation.isPending;
+
+  // The editor is seeded from the list, so compare against the server's copy
+  // to know whether switching pipelines would throw work away.
+  const serverCopy = selected ? pipelines.find((p) => p.id === selected.id) : undefined;
+  const dirty = Boolean(selected && serverCopy && JSON.stringify(selected) !== JSON.stringify(serverCopy));
+
+  const selectPipeline = async (p: Pipeline) => {
+    if (dirty && selected) {
+      await confirmThen(`Discard unsaved changes to "${selected.name}"?`, () => { setSelected(p); });
+      return;
+    }
+    setSelected(p);
+  };
+
+  const moveStage = (idx: number, dir: -1 | 1) => {
+    if (!selected) return;
+    const j = idx + dir;
+    if (j < 0 || j >= selected.stages.length) return;
+    const stages = [...selected.stages];
+    [stages[idx], stages[j]] = [stages[j]!, stages[idx]!];
+    setSelected({ ...selected, stages: stages.map((s, i) => ({ ...s, order: i })) });
+  };
 
   const createPipeline = () => {
     if (!newName.trim()) return;
@@ -182,7 +211,7 @@ export default function PipelinesSettingsPage() {
               <p className="text-xs text-muted-foreground mt-1">Add one to define the stages deals move through</p>
             </div>
           ) : pipelines.map(p => (
-            <button key={p.id} onClick={()=>setSelected(p)}
+            <button key={p.id} onClick={()=>void selectPipeline(p)}
               className={cn('w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium transition-colors',
                 selected?.id===p.id ? 'bg-violet-100 dark:bg-violet-950/40 text-violet-700 dark:text-violet-400' : 'hover:bg-accent text-muted-foreground')}>
               {p.name}
@@ -213,8 +242,13 @@ export default function PipelinesSettingsPage() {
               </div>
               <div className="space-y-2">
                 {(selected.stages ?? []).map((stage: Stage, i: number) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <GripVertical className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <div key={stage.id} className="flex items-center gap-3">
+                    <div className="flex flex-col shrink-0">
+                      <button onClick={() => moveStage(i, -1)} disabled={i === 0} aria-label={`Move ${stage.label} up`}
+                        className="text-muted-foreground hover:text-foreground disabled:opacity-20 text-[10px] leading-none">▲</button>
+                      <button onClick={() => moveStage(i, 1)} disabled={i === (selected.stages ?? []).length - 1} aria-label={`Move ${stage.label} down`}
+                        className="text-muted-foreground hover:text-foreground disabled:opacity-20 text-[10px] leading-none">▼</button>
+                    </div>
                     <input value={stage.label} onChange={e=>updateStage(i,'label',e.target.value)}
                       className={inp + " flex-1"} placeholder="Stage name" />
                     <div className="flex items-center gap-1.5 shrink-0">
