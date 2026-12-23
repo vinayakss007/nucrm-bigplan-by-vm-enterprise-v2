@@ -11,7 +11,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Plug, Trash2, CheckCircle, XCircle, Globe, Mail, Zap, Send, Loader2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
-import { cn, formatDate, apiFetch } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
@@ -47,12 +47,6 @@ interface ConnectedIntegration {
   createdAt: string;
   isActive: boolean;
 }
-
-const TEST_PAYLOADS: Record<string, Record<string, unknown>> = {
-  webhook: { event:'contact.created', timestamp:new Date().toISOString(), data:{ id:'test-123', first_name:'Test', last_name:'Contact', email:'test@example.com' } },
-  slack:   { text:'✅ NuCRM Slack integration test — this is working correctly!' },
-  zapier:  { event:'test', contact:{ name:'Test Contact', email:'test@example.com' }, deal:{ title:'Test Deal', value:1000 } },
-};
 
 function IntegrationModal({ type, onSaved, onClose }: {
   type: IntegrationType;
@@ -90,16 +84,16 @@ function IntegrationModal({ type, onSaved, onClose }: {
     if (!url) { toast.error('Enter the URL first'); return; }
     setTesting(true);
     try {
-      const payload = TEST_PAYLOADS[type.id] || { test:true, timestamp: new Date().toISOString() };
-      const res = await apiFetch(url, { method:'POST', headers:{'Content-Type':'application/json','X-NuCRM-Test':'true'}, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
-      if (res.ok || (res.status >= 200 && res.status < 300)) {
-        toast.success(`Test delivered — HTTP ${res.status}`);
-      } else {
-        toast.error(`Server responded ${res.status}`);
-      }
+      // Slack, Zapier and most customer endpoints send no CORS headers, so a
+      // browser POST is blocked before it leaves the page. The server makes
+      // the call through the SSRF screen instead.
+      const result = await fetchJsonOrThrow<{ data?: { statusCode?: number } }>(
+        '/api/tenant/integrations/test',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, kind: type.id }) },
+      );
+      toast.success(`Test delivered — HTTP ${result.data?.statusCode ?? 200}`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      toast.error(msg.includes('abort') ? 'Timeout (8s) — check the URL' : `Error: ${msg}`);
+      toast.error(err instanceof Error ? err.message : 'Test failed');
     }
     setTesting(false);
   };
