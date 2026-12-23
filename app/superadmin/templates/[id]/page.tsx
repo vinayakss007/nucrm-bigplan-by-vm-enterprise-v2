@@ -11,6 +11,7 @@ import { Save, ArrowLeft, Plus, Trash2, GripVertical, Zap, Users, ChevronDown, C
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import TemplateAssignDialog from '@/components/superadmin/template-assign-dialog';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 
@@ -54,7 +55,6 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
   const { id } = use(params);
   const [template, setTemplate] = useState<TemplateData | null>(null);
   const [seeded, setSeeded] = useState(false);
-  const [assignTenantId, setAssignTenantId] = useState('');
   const [showAssign, setShowAssign] = useState(false);
 
   // #1328: parallel reads via TanStack Query (were raw fetch + useEffect). The
@@ -115,27 +115,6 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
   const saveTemplate = async () => {
     if (!template) return;
     saveMutation.mutate();
-  };
-
-  const assignMutation = useMutation({
-    mutationFn: async (tenant_id: string) => {
-      await fetchJsonOrThrow(`/api/superadmin/templates/${id}/assign`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id }),
-      });
-    },
-    onSuccess: () => {
-      toast.success('Template assigned to tenant');
-      setAssignTenantId('');
-      setShowAssign(false);
-    },
-    onError: (e: Error) => toast.error(e.message || 'Failed to assign template'),
-  });
-
-  const assignToTenant = async () => {
-    if (!assignTenantId.trim()) return;
-    assignMutation.mutate(assignTenantId.trim());
   };
 
   const toggleModule = (moduleId: string) => {
@@ -306,21 +285,8 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
         </div>
       </div>
 
-      {/* Assign modal */}
-      {showAssign && (
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 flex gap-2">
-          <input
-            type="text"
-            value={assignTenantId}
-            onChange={(e) => setAssignTenantId(e.target.value)}
-            placeholder="Tenant ID"
-            className="flex-1 px-3 py-2 rounded-lg border border-white/10 bg-white/5 text-white text-sm focus:outline-none focus:ring-1 focus:ring-violet-500"
-          />
-          <button onClick={assignToTenant} className="px-4 py-2 rounded-lg bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition-colors">
-            Assign
-          </button>
-        </div>
-      )}
+      {/* Assign modal (shared with the templates list) */}
+      <TemplateAssignDialog templateId={id} open={showAssign} onOpenChange={setShowAssign} />
 
       {/* Basic Info */}
       <section className="rounded-xl border border-white/10 bg-white/[0.03] p-5 space-y-4">

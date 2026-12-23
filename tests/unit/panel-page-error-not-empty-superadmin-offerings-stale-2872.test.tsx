@@ -77,8 +77,8 @@ const MODULES = '/api/superadmin/modules';
 
 const templateRows = {
   data: [
-    { id: 'tpl-1', name: 'Property Brokerage Suite', description: 'Deals, listings and maintenance.', icon: null, status: 'active', is_builtin: false, tenant_count: 7, modules: ['deals', 'contacts'], created_at: NOW },
-    { id: 'tpl-2', name: 'Gym Membership Starter', description: null, icon: null, status: 'draft', is_builtin: false, tenant_count: 2, modules: [], created_at: NOW },
+    { id: 'tpl-1', name: 'Property Brokerage Suite', description: 'Deals, listings and maintenance.', icon: null, status: 'active', isBuiltin: false, tenantCount: 7, modules: ['deals', 'contacts'], createdAt: NOW },
+    { id: 'tpl-2', name: 'Gym Membership Starter', description: null, icon: null, status: 'draft', isBuiltin: false, tenantCount: 2, modules: [], createdAt: NOW },
   ],
 };
 const dunningRows = {

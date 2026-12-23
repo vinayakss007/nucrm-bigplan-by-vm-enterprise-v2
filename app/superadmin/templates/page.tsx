@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -12,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import TemplateAssignDialog from '@/components/superadmin/template-assign-dialog';
 
 interface Template {
   id: string;
@@ -19,14 +21,18 @@ interface Template {
   description: string | null;
   icon: string | null;
   status: string;
-  is_builtin: boolean;
-  tenant_count: number;
+  // The list API answers camelCase (tenantCount from the tenant_templates
+  // join); the page read tenant_count and showed 0 everywhere.
+  isBuiltin: boolean;
+  tenantCount: number;
   modules: string[];
-  created_at: string;
+  createdAt: string;
 }
 
 export default function SuperAdminTemplatesPage() {
   const queryClient = useQueryClient();
+  // The row whose tenant picker is open; the dialog is shared with the editor.
+  const [assignTemplate, setAssignTemplate] = useState<Template | null>(null);
 
   // #1328: TanStack Query replaces fetch + useEffect + useState.
   const queryKey = ['superadmin', 'templates'] as const;
@@ -72,9 +78,36 @@ export default function SuperAdminTemplatesPage() {
   });
   const createTemplate = () => createMutation.mutate();
 
+  // The detail payload is the editable model, so a clone is read-then-create:
+  // copy the arrays the create schema accepts, name it as a copy and draft it.
+  const cloneMutation = useMutation({
+    mutationFn: async (template: Template) => {
+      const detail = await fetchJsonOrThrow<{ data: {
+        name: string; description: string | null; icon: string | null; modules: string[];
+        custom_fields: unknown[]; pipelines: unknown[]; automations: unknown[];
+      } }>(`/api/superadmin/templates/${template.id}`);
+      await fetchJsonOrThrow('/api/superadmin/templates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: `${detail.data.name} (copy)`,
+          description: detail.data.description ?? undefined,
+          icon: detail.data.icon ?? undefined,
+          modules: detail.data.modules ?? [],
+          custom_fields: detail.data.custom_fields ?? [],
+          pipelines: detail.data.pipelines ?? [],
+          automations: detail.data.automations ?? [],
+          status: 'draft',
+        }),
+      });
+    },
+    onSuccess: () => { toast.success('Template cloned'); queryClient.invalidateQueries({ queryKey }); },
+    onError: (e: Error) => toast.error(e.message || 'Failed to clone template'),
+  });
+
   const activeCount = templates.filter(t => t.status === 'active').length;
   const draftCount = templates.filter(t => t.status === 'draft').length;
-  const totalAssignments = templates.reduce((s, t) => s + (t.tenant_count || 0), 0);
+  const totalAssignments = templates.reduce((s, t) => s + (t.tenantCount || 0), 0);
 
   return (
     <div className="space-y-5 max-w-6xl">
@@ -155,7 +188,7 @@ export default function SuperAdminTemplatesPage() {
                 </div>
                 <div className="flex items-center gap-1 text-xs text-white/40">
                   <Users className="w-3 h-3" />
-                  <span>{t.tenant_count || 0}</span>
+                  <span>{t.tenantCount || 0}</span>
                 </div>
               </div>
 
@@ -177,11 +210,14 @@ export default function SuperAdminTemplatesPage() {
                   <Edit className="w-3 h-3" />Edit
                 </Link>
                 <button
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 transition-colors"
+                  onClick={() => cloneMutation.mutate(t)}
+                  disabled={cloneMutation.isPending}
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
                 >
                   <Copy className="w-3 h-3" />Clone
                 </button>
                 <button
+                  onClick={() => setAssignTemplate(t)}
                   className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 transition-colors"
                 >
                   <UserPlus className="w-3 h-3" />Assign
@@ -191,6 +227,12 @@ export default function SuperAdminTemplatesPage() {
           ))}
         </div>
       )}
+
+      <TemplateAssignDialog
+        templateId={assignTemplate?.id ?? ''}
+        open={Boolean(assignTemplate)}
+        onOpenChange={(open) => { if (!open) setAssignTemplate(null); }}
+      />
     </div>
   );
 }
