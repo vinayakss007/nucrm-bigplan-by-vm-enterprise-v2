@@ -8,9 +8,9 @@ import { useState, useRef, useId, useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plug, Trash2, CheckCircle, XCircle, Globe, Mail, Zap, Send, Loader2 } from 'lucide-react';
+import { Plug, Trash2, CheckCircle, XCircle, Globe, Zap, Send, Loader2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
-import { cn, formatDate, apiFetch } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
@@ -19,7 +19,6 @@ const INTEGRATION_TYPES = [
   { id:'webhook', label:'Webhook',  icon:Globe, desc:'POST to any URL on CRM events (contact.created, deal.won, etc.)' },
   { id:'slack',   label:'Slack',   icon:Globe, desc:'Post notifications to a Slack channel via incoming webhook' },
   { id:'zapier',  label:'Zapier',  icon:Zap,   desc:'Connect to 6,000+ apps via Zapier webhook' },
-  { id:'resend',  label:'Resend',  icon:Mail,  desc:'Override the default email provider with your own Resend account' },
   { id:'telegram', label:'Telegram', icon:Send, desc:'Get instant notifications on your phone via Telegram bot' },
   { id:'whatsapp', label:'WhatsApp', icon:Globe, desc:'Send WhatsApp messages via Meta Cloud API for customer communication' },
 ];
@@ -28,7 +27,6 @@ const FIELDS: Record<string,{key:string;label:string;type?:string;placeholder?:s
   webhook:[{key:'url',label:'Webhook URL',placeholder:'https://your-server.com/webhook'},{key:'secret',label:'Signing Secret (optional)',type:'password',placeholder:'hmac secret for signature verification'}],
   slack:  [{key:'webhook_url',label:'Slack Webhook URL',placeholder:'https://hooks.slack.com/services/T.../B.../...'},{key:'channel',label:'Channel (optional)',placeholder:'#general'}],
   zapier: [{key:'hook_url',label:'Zapier Webhook URL',placeholder:'https://hooks.zapier.com/hooks/catch/...'}],
-  resend: [{key:'api_key',label:'Resend API Key',type:'password',placeholder:'re_...'},{key:'from_email',label:'From Email',placeholder:'noreply@yourcompany.com'}],
   telegram: [
     {key:'bot_token',label:'Bot Token',type:'password',placeholder:'123456789:ABCdefGHIjklMNOpqrsTUVwxyz'},
     {key:'chat_id',label:'Chat ID',placeholder:'123456789'},
@@ -50,13 +48,6 @@ interface ConnectedIntegration {
   createdAt: string;
   isActive: boolean;
 }
-
-const TEST_PAYLOADS: Record<string, Record<string, unknown>> = {
-  webhook: { event:'contact.created', timestamp:new Date().toISOString(), data:{ id:'test-123', first_name:'Test', last_name:'Contact', email:'test@example.com' } },
-  slack:   { text:'✅ NuCRM Slack integration test — this is working correctly!' },
-  zapier:  { event:'test', contact:{ name:'Test Contact', email:'test@example.com' }, deal:{ title:'Test Deal', value:1000 } },
-  telegram: { text:'✅ NuCRM Telegram integration test — this is working correctly!' },
-};
 
 function IntegrationModal({ type, onSaved, onClose }: {
   type: IntegrationType;
@@ -113,16 +104,17 @@ function IntegrationModal({ type, onSaved, onClose }: {
     if (!url) { toast.error('Enter the URL first'); return; }
     setTesting(true);
     try {
-      const payload = TEST_PAYLOADS[type.id] || { test:true, timestamp: new Date().toISOString() };
-      const res = await apiFetch(url, { method:'POST', headers:{'Content-Type':'application/json','X-NuCRM-Test':'true'}, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
-      if (res.ok || (res.status >= 200 && res.status < 300)) {
-        toast.success(`Test delivered — HTTP ${res.status}`);
-      } else {
-        toast.error(`Server responded ${res.status}`);
-      }
+      // Server-side send: a browser POST is blocked by CORS on Slack, Zapier
+      // and most customer endpoints even when the URL is valid.
+      const res = await fetchJsonOrThrow<{ ok: boolean; status: number }>('/api/tenant/integrations/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: type.id, url }),
+      });
+      if (res.ok) toast.success(`Test delivered — HTTP ${res.status}`);
+      else toast.error(`Server responded ${res.status}`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      toast.error(msg.includes('abort') ? 'Timeout (8s) — check the URL' : `Error: ${msg}`);
+      toast.error(err instanceof Error ? err.message : 'Test failed');
     }
     setTesting(false);
   };
