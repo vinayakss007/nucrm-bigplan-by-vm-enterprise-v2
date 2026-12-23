@@ -15,6 +15,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { logAudit } from '@/lib/audit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -68,7 +69,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const rows = parseCSV(csv);
     if (!rows.length) return NextResponse.json(apiFail('VALIDATION_ERROR', 'No data rows found in CSV'), { status: 400 });
-    if (rows.length > 10000) return NextResponse.json(apiFail('VALIDATION_ERROR', 'CSV too large (max 10,000 rows)'), { status: 400 });
+    const rowLimit = await withTenantContext(ctx.tenantId, ctx.userId, (tx) => dataTransferRowLimit(tx, ctx.tenantId, 'import'));
+    if (rows.length > rowLimit) return NextResponse.json(apiFail('PAYLOAD_TOO_LARGE', dataTransferLimitMessage('import', rowLimit)), { status: 413 });
 
     // Every read/write goes through the tenant-bound client: the raw pool
     // client has no tenant GUC and would silently return zero rows (#3405).

@@ -12,9 +12,12 @@ import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { logAudit } from '@/lib/audit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { withTenantContext } from '@/lib/db/rls';
+import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
+import { apiFail } from '@/lib/api/api-envelope';
 // #H1: import logic now lives in a shared module so the sync route AND the
 // async contact-import queue worker run the exact same, tenant-scoped path.
-import { parseContactsCsv, processContactImport, MAX_IMPORT_ROWS } from '@/lib/import/contacts';
+import { parseContactsCsv, processContactImport } from '@/lib/import/contacts';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
 
 // #2618 — CONTACT_COLUMN_MAP emits camelCase props; field_permissions speaks
@@ -56,7 +59,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const rows = parseContactsCsv(csv);
     if (!rows.length) return NextResponse.json({ error:'No data rows found in CSV' }, { status:400 });
-    if (rows.length > MAX_IMPORT_ROWS) return NextResponse.json({ error:`CSV too large (max ${MAX_IMPORT_ROWS.toLocaleString()} rows)` }, { status:400 });
+    const rowLimit = await withTenantContext(ctx.tenantId, ctx.userId, (tx) => dataTransferRowLimit(tx, ctx.tenantId, 'import'));
+    if (rows.length > rowLimit) return NextResponse.json(apiFail('PAYLOAD_TOO_LARGE', dataTransferLimitMessage('import', rowLimit)), { status: 413 });
 
     const results = await processContactImport(ctx.tenantId, ctx.userId, rows, {
       skipDuplicates,

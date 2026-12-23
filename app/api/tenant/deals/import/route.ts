@@ -15,6 +15,8 @@ import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { logAudit } from '@/lib/audit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
+import { apiFail } from '@/lib/api/api-envelope';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
 
 function parseCSV(text: string): Record<string, string>[] {
@@ -74,7 +76,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const rows = parseCSV(csv);
     if (!rows.length) return NextResponse.json({ error: 'No data rows found in CSV' }, { status: 400 });
-    if (rows.length > 50000) return NextResponse.json({ error: 'CSV too large (max 50,000 rows)' }, { status: 400 });
+    const rowLimit = await dataTransferRowLimit(db, ctx.tenantId, 'import');
+    if (rows.length > rowLimit) return NextResponse.json(apiFail('PAYLOAD_TOO_LARGE', dataTransferLimitMessage('import', rowLimit)), { status: 413 });
 
     const results = { imported: 0, updated: 0, skipped: 0, skipped_duplicates: 0, errors: [] as string[] };
     const BATCH_SIZE = 500;

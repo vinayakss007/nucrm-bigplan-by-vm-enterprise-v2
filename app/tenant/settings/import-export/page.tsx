@@ -283,6 +283,8 @@ function ImportExportInner() {
           <h1 className="text-xl font-bold">Import / Export</h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
             Import data from CSV or Excel files, or export your data for backup and migration.
+            Bulk transfer is limited per workspace; if you need higher limits, email{' '}
+            <a href="mailto:support@nucrm.io" className="text-violet-600 hover:underline">support@nucrm.io</a>.
           </p>
         </div>
       </div>
