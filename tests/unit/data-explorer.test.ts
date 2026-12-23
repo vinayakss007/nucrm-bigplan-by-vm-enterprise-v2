@@ -73,7 +73,7 @@ describe('GET /api/tenant/data-explorer', () => {
     const res = await GET(makeRequest('http://localhost/api/tenant/data-explorer?type=invalid'));
     expect(res.status).toBe(400);
     const body = await res.json();
-    expect(body.error).toContain('Unknown entity type');
+    expect(body.error.message).toContain('Unknown entity type');
   });
 
   it('returns empty results for contacts with no data', async () => {
