@@ -51,6 +51,7 @@ interface BackupRecord {
   tenantName?: string;
   status: 'pending' | 'running' | 'completed' | 'failed';
   backupType: string;
+  initiatedAuto?: boolean | null;
   sizeBytes?: number | null;
   createdAt: string;
   expiresAt: string;
@@ -379,6 +380,7 @@ export default function SuperAdminBackups() {
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-300 capitalize">
                         {backup.backupType}
+                        <span className="ml-1.5 text-[10px] text-gray-500">{backup.initiatedAuto ? 'auto' : 'manual'}</span>
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-300">{formatSize(backup.sizeBytes || 0)}</td>
                       <td className="px-4 py-3 text-xs text-gray-500">{timeAgo(backup.createdAt)}</td>

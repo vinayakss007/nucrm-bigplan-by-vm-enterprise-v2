@@ -7,7 +7,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { Package, Plus, Users, FileText, Edit, Copy, UserPlus } from 'lucide-react';
+import { Package, Plus, Users, FileText, Edit, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import Link from 'next/link';
@@ -20,7 +20,7 @@ interface Template {
   icon: string | null;
   status: string;
   is_builtin: boolean;
-  tenant_count: number;
+  tenantCount: number;
   modules: string[];
   created_at: string;
 }
@@ -74,7 +74,7 @@ export default function SuperAdminTemplatesPage() {
 
   const activeCount = templates.filter(t => t.status === 'active').length;
   const draftCount = templates.filter(t => t.status === 'draft').length;
-  const totalAssignments = templates.reduce((s, t) => s + (t.tenant_count || 0), 0);
+  const totalAssignments = templates.reduce((s, t) => s + (t.tenantCount || 0), 0);
 
   return (
     <div className="space-y-5 max-w-6xl">
@@ -155,7 +155,7 @@ export default function SuperAdminTemplatesPage() {
                 </div>
                 <div className="flex items-center gap-1 text-xs text-white/40">
                   <Users className="w-3 h-3" />
-                  <span>{t.tenant_count || 0}</span>
+                  <span>{t.tenantCount || 0}</span>
                 </div>
               </div>
 
@@ -176,16 +176,12 @@ export default function SuperAdminTemplatesPage() {
                 >
                   <Edit className="w-3 h-3" />Edit
                 </Link>
-                <button
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 transition-colors"
-                >
-                  <Copy className="w-3 h-3" />Clone
-                </button>
-                <button
+                <Link
+                  href={`/superadmin/templates/${t.id}`}
                   className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 transition-colors"
                 >
                   <UserPlus className="w-3 h-3" />Assign
-                </button>
+                </Link>
               </div>
             </div>
           ))}
