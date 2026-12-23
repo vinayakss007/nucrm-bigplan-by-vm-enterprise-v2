@@ -46,19 +46,14 @@ interface BackupSchedule {
 
 interface BackupRecord {
   id: string;
-  tenant_id: string;
-  tenant_name?: string;
   status: 'pending' | 'running' | 'completed' | 'failed';
-  backup_type: string;
-  table_count: number;
-  record_count: number;
-  data_size: number;
-  initiated_auto: boolean;
-  retention_days: number;
-  created_at: string;
-  expires_at: string;
-  completed_at?: string;
-  error_message?: string;
+  // The list API answers camelCase (initiatedAuto from the backup row) and
+  // has no table/record counts: those live in metadata when a run records them.
+  initiatedAuto: boolean;
+  sizeBytes: number | null;
+  createdAt: string;
+  expiresAt: string | null;
+  metadata: Record<string, unknown> | null;
 }
 
 interface CriticalBackup {
@@ -388,7 +383,7 @@ export default function SuperAdminBackups() {
                         <BackupStatusBadge status={backup.status} />
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-300">
-                        {backup.initiated_auto ? (
+                        {backup.initiatedAuto ? (
                           <span className="flex items-center gap-1">
                             <Clock className="w-3 h-3" /> Auto
                           </span>
@@ -398,14 +393,14 @@ export default function SuperAdminBackups() {
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm text-gray-300">{backup.table_count}</td>
-                      <td className="px-4 py-3 text-sm text-gray-300">{backup.record_count?.toLocaleString()}</td>
-                      <td className="px-4 py-3 text-sm text-gray-300">{formatSize(backup.data_size || 0)}</td>
-                      <td className="px-4 py-3 text-xs text-gray-500">{timeAgo(backup.created_at)}</td>
+                      <td className="px-4 py-3 text-sm text-gray-300">{(backup.metadata?.['table_count'] as number | undefined) ?? '—'}</td>
+                      <td className="px-4 py-3 text-sm text-gray-300">{(backup.metadata?.['record_count'] as number | undefined)?.toLocaleString() ?? '—'}</td>
+                      <td className="px-4 py-3 text-sm text-gray-300">{formatSize(backup.sizeBytes || 0)}</td>
+                      <td className="px-4 py-3 text-xs text-gray-500">{timeAgo(backup.createdAt)}</td>
                       <td className="px-4 py-3 text-xs">
-                        {backup.expires_at ? (
-                          <span className={daysUntilExpiry(backup.expires_at) < 7 ? 'text-red-400' : 'text-gray-500'}>
-                            {daysUntilExpiry(backup.expires_at)}d left
+                        {backup.expiresAt ? (
+                          <span className={daysUntilExpiry(backup.expiresAt) < 7 ? 'text-red-400' : 'text-gray-500'}>
+                            {daysUntilExpiry(backup.expiresAt)}d left
                           </span>
                         ) : '—'}
                       </td>
