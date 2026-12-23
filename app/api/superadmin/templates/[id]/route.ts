@@ -16,13 +16,14 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { transitionStatus, transitionStatusResponse } from '@/lib/state/transition';
 import { allowedFromStatus } from '@/lib/state/transitions';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest,
   { params }: { params: Promise<{ id: string }> }) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { id } = await params;
 
@@ -32,7 +33,7 @@ export const GET = withApiRoute(async (req: NextRequest,
       .where(and(eq(productTemplates.id, id), sql`${productTemplates.deletedAt} IS NULL`));
 
     if (!template) {
-      return NextResponse.json({ error: 'Template not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Template not found'), { status: 404 });
     }
 
     // The editor and the PATCH contract speak snake_case for the three JSON
@@ -72,7 +73,7 @@ export const PATCH = withApiRoute(async (req: NextRequest,
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { id } = await params;
     const body = await readJsonBody(req);
@@ -93,7 +94,7 @@ export const PATCH = withApiRoute(async (req: NextRequest,
     if (v.is_builtin !== undefined) updates['isBuiltin'] = v.is_builtin;
 
     if (Object.keys(updates).length === 0) {
-      return NextResponse.json({ error: 'No valid update fields provided' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No valid update fields provided'), { status: 400 });
     }
 
     updates['updatedAt'] = new Date();
@@ -103,7 +104,7 @@ export const PATCH = withApiRoute(async (req: NextRequest,
       .from(productTemplates)
       .where(and(eq(productTemplates.id, id), sql`${productTemplates.deletedAt} IS NULL`))
       .limit(1);
-    if (!existing) return NextResponse.json({ error: 'Template not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Template not found'), { status: 404 });
 
     // #2633: builtin rows are the 0128-seeded copies of the shipped templates.
     // Editing their blueprint would desync them from code and every future
@@ -113,7 +114,7 @@ export const PATCH = withApiRoute(async (req: NextRequest,
         if (!['status', 'description', 'icon', 'updatedAt'].includes(k)) delete updates[k];
       }
       if (Object.keys(updates).length === 1) { // only updatedAt survived
-        return NextResponse.json({ error: 'Built-in templates: only status, description and icon are editable' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'Built-in templates: only status, description and icon are editable'), { status: 400 });
       }
     }
 
@@ -131,7 +132,7 @@ export const PATCH = withApiRoute(async (req: NextRequest,
       ))
       .returning();
 
-    if (!updated) return NextResponse.json({ error: 'Template was modified by another user — please refresh' }, { status: 409 });
+    if (!updated) return NextResponse.json(apiFail('CONFLICT', 'Template was modified by another user — please refresh'), { status: 409 });
 
     return NextResponse.json({ data: updated });
   } catch (err: unknown) {
@@ -145,7 +146,7 @@ export const DELETE = withApiRoute(async (req: NextRequest,
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
     const { id } = await params;
 
