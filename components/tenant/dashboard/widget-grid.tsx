@@ -18,6 +18,8 @@ import { LazyWidget } from './widget-wrapper';
 import { getWidget } from './widget-registry';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { cn } from '@/lib/utils';
+import { useAbFlag } from '@/components/shared/ab-flags-provider';
+import { focusOrderClass } from '@/lib/dashboard/focus-order';
 import type { ComponentType } from 'react';
 
 const StatsContactsWidget = dynamic(() => import('./widgets/stats-contacts-widget'), { ssr: false });
@@ -84,11 +86,12 @@ function moveItem(items: DashboardLayoutItem[], from: number, to: number): Dashb
 }
 
 function SortableWidget({
-  item, editing, onHide, children,
+  item, editing, onHide, focusClass, children,
 }: {
   item: DashboardLayoutItem
   editing: boolean
   onHide: (widget: string) => void
+  focusClass?: string
   children: React.ReactNode
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.widget, disabled: !editing });
@@ -98,7 +101,7 @@ function SortableWidget({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn(SIZE_CLASSES[item.size] ?? SIZE_CLASSES['1x1'], 'h-full', isDragging && 'opacity-60 z-10')}
+      className={cn(SIZE_CLASSES[item.size] ?? SIZE_CLASSES['1x1'], focusClass, 'h-full', isDragging && 'opacity-60 z-10')}
     >
       {editing && (
         <div className="flex items-center justify-between px-2 py-1 mb-1 rounded-t-lg bg-muted text-xs">
@@ -132,6 +135,8 @@ export function WidgetGrid({ layout, tenantId, userId, isAdmin }: WidgetGridProp
   const [items, setItems] = useState<DashboardLayoutItem[]>(() => normalize(layout));
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  // A/B (#4994): A is the stored order at every width; B re-orders phones only.
+  const focus = useAbFlag('ui-dashboard-focus');
 
   useEffect(() => { setItems(normalize(layout)); }, [layout]);
 
@@ -241,7 +246,7 @@ export function WidgetGrid({ layout, tenantId, userId, isAdmin }: WidgetGridProp
               if (!Component || !widget) return null;
 
               return (
-                <SortableWidget key={item.widget} item={item} editing={editing} onHide={hide}>
+                <SortableWidget key={item.widget} item={item} editing={editing} onHide={hide} focusClass={focusOrderClass(item.widget, focus)}>
                   <LazyWidget
                     widget={widget}
                     size={item.size}
