@@ -404,10 +404,10 @@ describe('#3282 the destructive screen is wired where a regression cannot slip p
   // this file's own content rather than a branch ref — the #3010 rule. An insert above any
   // of them would have moved it; below `:450` nothing can.
   const COORDINATES: Array<[number, string]> = [
-    [224, 'check-audit-baseline.mjs'],
-    [257, 'check-semgrep-baseline.mjs'],
-    [404, 'Schema drift check (column-level)'],
-    [450, 'check-env-coverage.mjs'],
+    [225, 'check-audit-baseline.mjs'],
+    [258, 'check-semgrep-baseline.mjs'],
+    [405, 'Schema drift check (column-level)'],
+    [451, 'check-env-coverage.mjs'],
   ];
   const jobStart = ci.indexOf('\n  destructive-gate:');
   const job = jobStart === -1 ? '' : ci.slice(jobStart, ci.indexOf('\n  # PP-059 / #3241', jobStart));

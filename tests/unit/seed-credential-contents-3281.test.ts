@@ -510,10 +510,10 @@ describe('#3281 the screen is wired where a regression cannot slip past', () => 
   it('is inserted below every cited coordinate and leaves constraint-vocab last', () => {
     const lines = ci.split('\n');
     const COORDINATES: Array<[number, string]> = [
-      [224, 'check-audit-baseline.mjs'],
-      [257, 'check-semgrep-baseline.mjs'],
-      [404, 'Schema drift check (column-level)'],
-      [450, 'check-env-coverage.mjs'],
+      [225, 'check-audit-baseline.mjs'],
+      [258, 'check-semgrep-baseline.mjs'],
+      [405, 'Schema drift check (column-level)'],
+      [451, 'check-env-coverage.mjs'],
     ];
     for (const [line, mustContain] of COORDINATES) {
       expect(lines[line - 1], `ci.yml:${line}`).toContain(mustContain);
