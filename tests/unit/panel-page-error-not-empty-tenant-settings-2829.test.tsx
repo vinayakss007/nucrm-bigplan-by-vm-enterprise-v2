@@ -551,6 +551,15 @@ describe('the forms that must not render when their read failed', () => {
     wrap(<SecurityPage />);
     expect(screen.getByDisplayValue('90 days')).toBeTruthy();
   });
+
+  it('security: 2FA on offers regeneration, not a "view" that only clears the display', () => {
+    // Codes are stored hashed: there is nothing to view later, so the old
+    // button cleared what was on screen. Regenerating is the honest action.
+    registryFor({ ...SECURITY_OK, [URLS.me]: ok({ is_admin: true, user: { totp_enabled: true } }) });
+    wrap(<SecurityPage />);
+    expect(screen.queryByText(/view backup codes/i)).toBeNull();
+    expect(screen.getByText(/regenerate codes/i)).toBeTruthy();
+  });
 });
 
 describe('a search that matches nothing stays a search miss', () => {
