@@ -23,12 +23,12 @@ const TYPE_CFG: Record<string,{badge:string;border:string}> = {
   feature: { badge:'bg-emerald-500/15 text-emerald-400',border:'border-emerald-500/20' },
 };
 
-// chk_announcements_target accepts exactly these five audiences.
+// The audiences the tenant read can actually resolve. 'plans' and 'users'
+// need a selector that writes target_tenant_ids, which does not exist, so
+// offering them only promised targeting that was never stored.
 const TARGET_LABELS: [string, string][] = [
   ['all', 'Everyone'],
-  ['plans', 'Specific plans'],
-  ['tenants', 'Specific tenants'],
-  ['users', 'Specific users'],
+  ['tenants', 'All tenants'],
   ['super_admins', 'Super admins only'],
 ];
 
