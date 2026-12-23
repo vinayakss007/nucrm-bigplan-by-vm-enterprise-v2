@@ -14,6 +14,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -44,7 +45,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const moduleGate = await requireModule(ctx.tenantId, 'automation-pro', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
@@ -53,7 +54,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const { name, type, config, priority, entityType } = body;
 
     if (!name || !type) {
-      return NextResponse.json({ error: 'name and type are required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'name and type are required'), { status: 400 });
     }
 
     if (!['round_robin', 'territory', 'skill_based', 'weighted'].includes(type)) {
@@ -85,7 +86,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const moduleGate = await requireModule(ctx.tenantId, 'automation-pro', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
@@ -94,7 +95,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const { id } = body;
 
     if (!id) {
-      return NextResponse.json({ error: 'id is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'id is required'), { status: 400 });
     }
 
     // Allowlist mutable fields to prevent overwriting tenantId, createdAt, etc.
@@ -115,7 +116,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (!updated) {
-      return NextResponse.json({ error: 'Rule not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Rule not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: updated });
@@ -130,7 +131,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const moduleGate = await requireModule(ctx.tenantId, 'automation-pro', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
@@ -139,7 +140,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     const id = searchParams.get('id');
 
     if (!id) {
-      return NextResponse.json({ error: 'id query parameter is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'id query parameter is required'), { status: 400 });
     }
 
     // Soft delete
@@ -149,7 +150,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (!deleted) {
-      return NextResponse.json({ error: 'Rule not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Rule not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: { id, deleted: true } });
