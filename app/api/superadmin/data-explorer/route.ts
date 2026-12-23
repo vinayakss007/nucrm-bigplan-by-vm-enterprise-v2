@@ -286,9 +286,7 @@ async function handleSearch(searchParams: URLSearchParams) {
     }
 
     if (type === 'all' || type === 'leads') {
-      // leads are just contacts with specific lifecycle_stage or status in some systems, 
-      // but in this schema they might be separate or just a filtered view.
-      // Based on legacy data-explorer, it queried 'leads' table.
+      // The leads table is queried directly (legacy data-explorer behaviour).
       const conds = buildConditions('l', ['first_name', 'last_name', 'email']);
       conds.push(sql`l.deleted_at IS NULL`);
       const where = sql`WHERE ${sql.join(conds, sql` AND `)}`;
@@ -320,13 +318,14 @@ async function handleSearch(searchParams: URLSearchParams) {
       const total = parseInt(((totalRes.rows[0] as Record<string, unknown>)?.count as string) || '0', 10);
 
       const dataRes = await db.execute(sql`
-        SELECT d.id, d.title, d.amount, d.stage_id, d.close_date,
+        SELECT d.id, d.title, d.amount, d.stage_id, ds.name as stage_name, d.close_date,
                d.created_at, d.updated_at,
                t.name as tenant_name,
                c.first_name || ' ' || c.last_name as contact_name
         FROM deals d
         JOIN tenants t ON d.tenant_id = t.id
         LEFT JOIN contacts c ON d.contact_id = c.id
+        LEFT JOIN deal_stages ds ON ds.id = d.stage_id
         ${where}
         ORDER BY ${sql.identifier('d')}.${sql.identifier(sortFieldFor('deals'))} ${safeOrder === 'ASC' ? sql`ASC` : sql`DESC`}
         LIMIT ${limit} OFFSET ${offset}
@@ -467,7 +466,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const { table, id, field, value } = validated.data;
 
     const allowedTables = [
-      'tenants', 'contacts', 'leads', 'deals', 'companies',
+      'tenants', 'contacts', 'leads', 'deals', 'companies', 'users',
       'tasks', 'webhooks',
       'email_templates', 'workflows', 'automations', 'forms',
       'pipelines', 'deal_stages', 'tags', 'modules',
