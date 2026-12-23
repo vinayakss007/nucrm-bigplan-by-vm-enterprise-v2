@@ -50,6 +50,8 @@ export const emailMessages = pgTable('email_messages', {
   bodyHtml: text('body_html'),
   sentAt: timestamp('sent_at', { withTimezone: true }),
   isRead: boolean('is_read').notNull().default(false),
+  /** Reply analysis of an inbound message (#4621): intent, sentiment, summary. */
+  metadata: jsonb('metadata').default({}),
   ...utils.lifecycle(),
 }, (table) => ({
   tenantIdx: index('idx_email_messages_tenant').on(table.tenantId),

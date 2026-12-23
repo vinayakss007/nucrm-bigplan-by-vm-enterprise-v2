@@ -31,7 +31,7 @@ import { withWhatsAppIntegrationLookupContext } from '@/lib/db/whatsapp-integrat
 import { pauseSequencesForReply } from '@/lib/replies/stop-on-reply';
 import { recordWarmingReplyFromInbound } from '@/lib/replies/record-warming-reply';
 import { analyzeReply } from '@/lib/lead-warming/reply-analyzer';
-import { whatsappReplyMetadataPatch } from '@/lib/whatsapp/reply-metadata';
+import { replyAnalysisMetadataPatch } from '@/lib/replies/analysis-metadata';
 import { logError } from '@/lib/errors-server';
 
 interface WhatsAppInboundMessage {
@@ -243,7 +243,7 @@ export async function processWhatsAppPayload(body: WhatsAppWebhookBody) {
         await withTenantContext(tenantId, NO_USER_SENTINEL, async (tx) => {
           await tx.update(whatsappMessages)
             .set({
-              metadata: sql`${whatsappMessages.metadata} || ${JSON.stringify(whatsappReplyMetadataPatch(analysis))}::jsonb`,
+              metadata: sql`${whatsappMessages.metadata} || ${JSON.stringify(replyAnalysisMetadataPatch(analysis))}::jsonb`,
             })
             .where(and(
               eq(whatsappMessages.id, pendingAnalysis.messageId),
