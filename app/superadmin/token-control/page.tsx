@@ -9,17 +9,8 @@ import { useState } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
-import {
-  Coins,
-  TrendingUp,
-  AlertTriangle,
-  CheckCircle,
-  RotateCw,
-  Key,
-  Download,
-  Zap,
-  Loader2,
-} from 'lucide-react';
+import { Coins, TrendingUp, AlertTriangle, CheckCircle, RotateCw, Key, Download, Zap, Loader2 } from 'lucide-react';
+import { SummaryCard, TokenLimitDialog, downloadTokenReport } from '@/components/superadmin/token-control-widgets';
 
 interface TokenBudget {
   id: string;
@@ -65,8 +56,6 @@ interface TokenApiKey {
 export default function SuperAdminTokenControl() {
   const [activeTab, setActiveTab] = useState<'budgets' | 'tenants' | 'keys' | 'alerts'>('budgets');
   const [limitsTenant, setLimitsTenant] = useState<TopTenant | null>(null);
-  const [limitForm, setLimitForm] = useState({ openai: '', whatsapp: '', voice: '', total: '' });
-  const [savingLimits, setSavingLimits] = useState(false);
 
   // #1328: parallel reads via TanStack Query (were raw fetch + useEffect). The
   // manual Refresh button refetches all four queries.
@@ -112,44 +101,7 @@ export default function SuperAdminTokenControl() {
       .catch((e: Error) => toast.error(e.message || 'Could not acknowledge the alert'));
   };
 
-  const openLimits = (t: TopTenant) => {
-    setLimitsTenant(t);
-    setLimitForm({ openai: '', whatsapp: '', voice: '', total: '' });
-  };
-
-  const saveLimits = async () => {
-    if (!limitsTenant) return;
-    setSavingLimits(true);
-    try {
-      const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
-      const fields: Record<string, number> = {};
-      if (num(limitForm.openai) !== undefined) fields.openai_monthly_limit = num(limitForm.openai)!;
-      if (num(limitForm.whatsapp) !== undefined) fields.whatsapp_monthly_msgs = num(limitForm.whatsapp)!;
-      if (num(limitForm.voice) !== undefined) fields.voice_monthly_mins = num(limitForm.voice)!;
-      if (num(limitForm.total) !== undefined) fields.total_monthly_cost = num(limitForm.total)!;
-      await postAction('update_tenant_limit', { tenant_id: limitsTenant.tenant_id, ...fields });
-      toast.success('AI limits updated');
-      setLimitsTenant(null);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Could not save the limits');
-    } finally {
-      setSavingLimits(false);
-    }
-  };
-
-  const exportReport = () => {
-    const lines = ['section,key,value'];
-    for (const b of budgets) lines.push(`budget,${b.service ?? ''},${b.current_month_cents ?? 0}`);
-    for (const t of topTenants) lines.push(`tenant,${(t.tenant_name ?? t.tenant_id).replace(/,/g, ' ')},${t.total_cents ?? 0}`);
-    for (const a of alerts) lines.push(`alert,${a.alert_type},${a.created_at}`);
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `token-report-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportReport = () => downloadTokenReport(budgets, topTenants, alerts);
 
   /* #2841: three of this page's four reads had no failure branch, so a refused
      or dead read reported ₹0 spent, no budgets, no keys and — worst — a green
@@ -355,7 +307,7 @@ export default function SuperAdminTokenControl() {
                   <td className="px-4 py-3 text-sm font-bold text-white">{formatCurrency(t.total_cents || 0)}</td>
                   <td className="px-4 py-3 text-sm text-gray-300">{t.pct_of_total?.toFixed(1)}%</td>
                   <td className="px-4 py-3">
-                    <button onClick={() => openLimits(t)} className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 rounded text-white">
+                    <button onClick={() => setLimitsTenant(t)} className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 rounded text-white">
                       Set Limits
                     </button>
                   </td>
@@ -486,39 +438,14 @@ export default function SuperAdminTokenControl() {
       )}
 
       {limitsTenant && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => !savingLimits && setLimitsTenant(null)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="limits-title" className="w-full max-w-md rounded-2xl border border-gray-800 bg-gray-900 p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 id="limits-title" className="text-white font-semibold">AI limits</h3>
-            <p className="text-xs text-gray-400 mt-1 mb-4">{limitsTenant.tenant_name || limitsTenant.tenant_id}</p>
-            <div className="grid grid-cols-2 gap-3">
-              {([
-                ['openai', 'OpenAI tokens'],
-                ['whatsapp', 'WhatsApp msgs'],
-                ['voice', 'Voice minutes'],
-                ['total', 'Total cost (cents)'],
-              ] as const).map(([field, label]) => (
-                <label key={field} className="text-xs text-gray-400">
-                  {label}
-                  <input
-                    type="number"
-                    min="0"
-                    value={limitForm[field]}
-                    onChange={(e) => setLimitForm((f) => ({ ...f, [field]: e.target.value }))}
-                    placeholder="unlimited"
-                    className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-700 bg-gray-800 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-yellow-500"
-                  />
-                </label>
-              ))}
-            </div>
-            <p className="text-[11px] text-gray-500 mt-3">Empty means unlimited. Values are the monthly caps for this tenant.</p>
-            <div className="flex justify-end gap-2 mt-5">
-              <button onClick={() => setLimitsTenant(null)} disabled={savingLimits} className="px-3 py-2 text-sm rounded-lg bg-gray-800 hover:bg-gray-700 text-white disabled:opacity-50">Cancel</button>
-              <button onClick={() => void saveLimits()} disabled={savingLimits} className="px-3 py-2 text-sm rounded-lg bg-yellow-600 hover:bg-yellow-700 text-white disabled:opacity-50">
-                {savingLimits ? 'Saving…' : 'Save limits'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <TokenLimitDialog
+          tenant={limitsTenant}
+          onClose={() => setLimitsTenant(null)}
+          onSave={async (tenantId, fields) => {
+            await postAction('update_tenant_limit', { tenant_id: tenantId, ...fields });
+            toast.success('AI limits updated');
+          }}
+        />
       )}
     </div>
   );
@@ -548,29 +475,6 @@ function ReadFailure({ what, error, data, emptyMeans, onRetry }: {
           : `Failed to load ${what}: ${reason}. An empty list would mean ${emptyMeans}; this message means the request did not succeed.`}
       </span>
       <button onClick={onRetry} className="underline shrink-0">Try again</button>
-    </div>
-  );
-}
-
-function SummaryCard({ icon, label, value, subtext, color }: {
-  icon: React.ReactNode; label: string; value: string; subtext: string; color: string;
-}) {
-  const colorMap: Record<string, string> = {
-    blue: 'from-blue-500/20 to-blue-600/5 border-blue-800',
-    red: 'from-red-500/20 to-red-600/5 border-red-800',
-    green: 'from-green-500/20 to-green-600/5 border-green-800',
-    amber: 'from-amber-500/20 to-amber-600/5 border-amber-800',
-    purple: 'from-purple-500/20 to-purple-600/5 border-purple-800',
-  };
-
-  return (
-    <div className={`bg-gradient-to-br ${colorMap[color] || colorMap['blue']} border rounded-lg p-4`}>
-      <div className="flex items-center gap-2 text-gray-400 mb-1">
-        {icon}
-        <span className="text-xs uppercase tracking-wider">{label}</span>
-      </div>
-      <p className="text-2xl font-bold text-white">{value}</p>
-      <p className="text-xs text-gray-500 mt-1">{subtext}</p>
     </div>
   );
 }

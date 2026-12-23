@@ -78,6 +78,8 @@ vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
 import TokenControlPage from '@/app/superadmin/token-control/page';
 
 const PAGE = 'app/superadmin/token-control/page.tsx';
+// The banner and summary card were split out to stay under the line ceiling.
+const WIDGETS = 'components/superadmin/token-control-widgets.tsx';
 const BUDGETS_URL = '/api/superadmin/token-control/budgets';
 const SPENDERS_URL = '/api/superadmin/token-control/report/top-spenders';
 const ALERTS_URL = '/api/superadmin/token-control/alerts?limit=20';
@@ -263,7 +265,7 @@ describe('token control — a refused refresh over a kept read (#2872)', () => {
 });
 
 describe('token control — the split stays in the source (#2872)', () => {
-  const src = () => readFileSync(PAGE, 'utf8');
+  const src = () => readFileSync(PAGE, 'utf8') + '\n' + readFileSync(WIDGETS, 'utf8');
 
   it('derives the kept-read state inside the shared banner', () => {
     expect(src()).toContain('const stale = Boolean(error) && Boolean(data);');
@@ -293,7 +295,8 @@ describe('token control — the split stays in the source (#2872)', () => {
 
   it('passes the panel-error-state screen and can be rewound by it', async () => {
     const { inspect } = await import('../../scripts/check-panel-error-state.mjs');
-    expect(inspect(PAGE, src()).offends).toBe(false);
+    expect(inspect(PAGE, readFileSync(PAGE, 'utf8')).offends).toBe(false);
+    expect(inspect(WIDGETS, readFileSync(WIDGETS, 'utf8')).offends).toBe(false);
     // The rewind: the spenders absence keyed off `error` alone, which is the
     // shape this suite exists to remove — with it gone, the outage banner and
     // the absence sentence print together and the kept read is called a failure.
@@ -306,7 +309,7 @@ describe('token control — the split stays in the source (#2872)', () => {
 
   it('stays inside the file-size ceiling without a baseline entry', () => {
     const baseline = JSON.parse(readFileSync('scripts/file-size-baseline.json', 'utf8')) as Record<string, number>;
-    expect(src().split('\n').length).toBeLessThanOrEqual(500);
+    expect(readFileSync(PAGE, 'utf8').split('\n').length).toBeLessThanOrEqual(500);
     expect(baseline[PAGE]).toBeUndefined();
   });
 
