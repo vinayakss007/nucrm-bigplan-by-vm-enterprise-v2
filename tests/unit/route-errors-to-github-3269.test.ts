@@ -330,7 +330,8 @@ describe('#3269 — GitHub issue filing for runtime errors', () => {
       expect(source).toContain("import('@/lib/errors/github-issue')");
       expect(source).toContain('await forwardToGitHubIssue({');
       // Inside the external-sink block, so `captureToSentry:false` still quiets it.
-      const blockStart = source.indexOf('if (opts.captureToSentry !== false) {');
+      expect(source).toContain('const capture = opts.captureToSentry ?? !clientClassified;');
+      const blockStart = source.indexOf('if (capture) {');
       const callSite = source.indexOf('await forwardToGitHubIssue({');
       expect(blockStart).toBeGreaterThan(-1);
       expect(callSite).toBeGreaterThan(blockStart);
