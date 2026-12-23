@@ -76,7 +76,11 @@ jobs:
       contents: write
       pull-requests: write
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # A merge made with GITHUB_TOKEN does not trigger workflows on the
+      # resulting main push (GitHub's anti-recursion rule), so release.yml can
+      # never find a CI run for the tagged commit. A PAT or App token in
+      # AUTOMERGE_TOKEN fixes that; without the secret behaviour is unchanged.
+      GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
       EVENT_NAME: ${{ github.event_name }}
       INPUT_PR: ${{ inputs.pr }}
