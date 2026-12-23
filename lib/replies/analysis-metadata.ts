@@ -2,11 +2,11 @@
 import type { ReplyAnalysis } from '@/lib/lead-warming/reply-analyzer';
 
 /**
- * #4691: the intent analysis of an inbound WhatsApp reply, stored in
- * `whatsapp_messages.metadata` so the conversation projection can show it
- * without a second table.
+ * The reply analysis of an inbound message, stored in that message's metadata
+ * bag (`whatsapp_messages`, `email_messages`) so the conversation projection
+ * can show it without a second table (#4691, #4621).
  */
-export type WhatsAppReplyInsight = {
+export type ReplyInsight = {
   intent: string | null;
   sentiment: string | null;
   aiSummary: string | null;
@@ -15,7 +15,7 @@ export type WhatsAppReplyInsight = {
 };
 
 /** The metadata keys written after `analyzeReply` answers. */
-export function whatsappReplyMetadataPatch(analysis: ReplyAnalysis): Record<string, unknown> {
+export function replyAnalysisMetadataPatch(analysis: ReplyAnalysis): Record<string, unknown> {
   return {
     intent: analysis.intent,
     sentiment: analysis.sentiment,
@@ -28,7 +28,7 @@ export function whatsappReplyMetadataPatch(analysis: ReplyAnalysis): Record<stri
 }
 
 /** Read the patch back out of the message's metadata (tolerates the raw provider body). */
-export function readWhatsAppReplyInsight(metadata: unknown): WhatsAppReplyInsight {
+export function readReplyInsight(metadata: unknown): ReplyInsight {
   const m = metadata && typeof metadata === 'object' && !Array.isArray(metadata)
     ? (metadata as Record<string, unknown>)
     : {};

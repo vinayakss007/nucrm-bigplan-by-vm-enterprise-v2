@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type { ReplyAnalysis } from '@/lib/lead-warming/reply-analyzer';
-import { whatsappReplyMetadataPatch, readWhatsAppReplyInsight } from '@/lib/whatsapp/reply-metadata';
+import { replyAnalysisMetadataPatch, readReplyInsight } from '@/lib/replies/analysis-metadata';
 
 const ANALYSIS: ReplyAnalysis = {
   intent: 'interested',
@@ -21,7 +21,7 @@ const ANALYSIS: ReplyAnalysis = {
 
 describe('whatsapp reply insight metadata', () => {
   it('round-trips the fields the projection shows', () => {
-    const insight = readWhatsAppReplyInsight(whatsappReplyMetadataPatch(ANALYSIS));
+    const insight = readReplyInsight(replyAnalysisMetadataPatch(ANALYSIS));
     expect(insight).toEqual({
       intent: 'interested',
       sentiment: 'positive',
@@ -32,15 +32,15 @@ describe('whatsapp reply insight metadata', () => {
   });
 
   it('keeps the deterministic fallback labelled, so rules output is never read as AI', () => {
-    const patch = whatsappReplyMetadataPatch({ ...ANALYSIS, analyzedBy: 'rules' });
+    const patch = replyAnalysisMetadataPatch({ ...ANALYSIS, analyzedBy: 'rules' });
     expect(patch.analyzed_by).toBe('rules');
   });
 
   it('reads the raw provider body (no insight) as nothing, not as a crash', () => {
-    expect(readWhatsAppReplyInsight({ id: 'wamid.1', type: 'text' })).toEqual({
+    expect(readReplyInsight({ id: 'wamid.1', type: 'text' })).toEqual({
       intent: null, sentiment: null, aiSummary: null, suggestedAction: null, analyzedBy: null,
     });
-    expect(readWhatsAppReplyInsight(null).intent).toBeNull();
-    expect(readWhatsAppReplyInsight('not-an-object').intent).toBeNull();
+    expect(readReplyInsight(null).intent).toBeNull();
+    expect(readReplyInsight('not-an-object').intent).toBeNull();
   });
 });
