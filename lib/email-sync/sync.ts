@@ -22,6 +22,9 @@ import { contacts, sequenceEnrollments } from '@/drizzle/schema';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { emailMessages, emailThreads, integrations } from '@/drizzle/schema';
 import { logError } from '@/lib/errors-server';
+import { analyzeReply } from '@/lib/lead-warming/reply-analyzer';
+import { replyAnalysisMetadataPatch } from '@/lib/replies/analysis-metadata';
+import { logger } from '@/lib/logger';
 import { getMailboxIntegration, GMAIL_INTEGRATION_TYPE, type MailboxConfig } from './service';
 import { mailProviderFor } from './provider';
 import type { MailboxTokens, SyncedEmail } from './types';
@@ -111,6 +114,45 @@ export function shouldPauseSequences(args: {
   );
 }
 
+/**
+ * Should a synced message get reply analysis (#4621)?
+ *
+ * Only a NEW inbound message with text: a re-sync would analyze (and pay)
+ * twice, and outbound mail is not a reply.
+ */
+export function shouldAnalyzeReply(args: {
+  direction: 'inbound' | 'outbound';
+  isNewMessage: boolean;
+  bodyText: string | null | undefined;
+}): boolean {
+  return args.direction === 'inbound' && args.isNewMessage && Boolean(args.bodyText?.trim());
+}
+
+/**
+ * Classify an inbound reply and keep the result on the message (#4621).
+ * Best-effort: `analyzeReply` has its own keyword fallback, and a storage
+ * failure must never fail the mailbox sync.
+ */
+async function analyzeAndStoreReplyIntent(tenantId: string, messageId: string, bodyText: string): Promise<void> {
+  try {
+    const analysis = await analyzeReply({
+      tenantId,
+      replyContent: bodyText,
+      originalMessageBody: '',
+      channel: 'email',
+    });
+    const patch = replyAnalysisMetadataPatch(analysis);
+    await withTenantContext(tenantId, NO_USER_SENTINEL, (tx) =>
+      tx.update(emailMessages)
+        .set({ metadata: sql`${emailMessages.metadata} || ${JSON.stringify(patch)}::jsonb` })
+        .where(and(eq(emailMessages.id, messageId), eq(emailMessages.tenantId, tenantId))));
+  } catch (err) {
+    logger.warn('[email-sync] reply intent analysis failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 async function storeMessage(
   tenantId: string,
   mailboxId: string,
@@ -163,7 +205,7 @@ async function storeMessage(
     .returning({ id: emailThreads.id });
   if (!thread) return { threadStored: false, messageStored: false };
 
-  await db
+  const [stored] = await db
     .insert(emailMessages)
     .values({
       tenantId,
@@ -187,7 +229,8 @@ async function storeMessage(
       // A re-synced message may have changed read state; nothing else is
       // rewritten from the provider.
       set: { isRead: email.isRead, updatedAt: new Date() },
-    });
+    })
+    .returning({ id: emailMessages.id });
 
   // A new inbound message is a reply: stop the drip exactly like the
   // WhatsApp path does, keeping it resumable instead of completing it.
@@ -204,6 +247,12 @@ async function storeMessage(
           eq(sequenceEnrollments.contactId, contactId),
           eq(sequenceEnrollments.status, 'active'),
         )));
+  }
+
+  // The reply's intent is what the contact's conversation shows next to it.
+  // One bounded analysis per new inbound message; never load-bearing.
+  if (stored && shouldAnalyzeReply({ direction, isNewMessage, bodyText: email.bodyText })) {
+    await analyzeAndStoreReplyIntent(tenantId, stored.id, email.bodyText ?? '');
   }
 
   return { threadStored: true, messageStored: isNewMessage };
