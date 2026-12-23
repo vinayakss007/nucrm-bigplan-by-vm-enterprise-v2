@@ -15,6 +15,8 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { publishUnreadCount } from '@/lib/realtime/publish';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { withSoftDelete } from '@/lib/db/soft-delete';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -160,22 +162,25 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
       ];
       if (concurrencyWhere) whereConditions.push(concurrencyWhere);
 
-      const [updated] = await db.update(notifications)
+      const [updated] = await withSoftDelete((tx) => tx.update(notifications)
         .set({ deletedAt: new Date() })
         .where(and(...whereConditions))
-        .returning();
+        .returning());
 
       const stale = checkStaleUpdate(updated);
       if (stale) return stale;
+      if (!updated) {
+        return NextResponse.json(apiFail('NOT_FOUND', 'Notification not found'), { status: 404 });
+      }
     } else {
-      const removed = await db.update(notifications)
+      const removed = await withSoftDelete((tx) => tx.update(notifications)
         .set({ deletedAt: new Date() })
         .where(and(
           eq(notifications.tenantId, ctx.tenantId),
           eq(notifications.userId, ctx.userId),
           isNull(notifications.deletedAt),
         ))
-        .returning({ id: notifications.id });
+        .returning({ id: notifications.id }));
 
       if (removed.length > 0) {
         void publishUnreadCount(ctx.tenantId, ctx.userId, 0);

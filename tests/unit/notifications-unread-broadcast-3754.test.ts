@@ -28,8 +28,8 @@ vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: vi.fn().moc
 vi.mock('@/lib/realtime/publish', () => ({
   publishUnreadCount: (...args: unknown[]) => { h.published.push(args); return Promise.resolve(); },
 }));
-vi.mock('@/drizzle/db', () => ({
-  db: {
+vi.mock('@/drizzle/db', () => {
+  const db = {
     update: () => ({
       set: () => ({
         where: () => ({
@@ -37,8 +37,12 @@ vi.mock('@/drizzle/db', () => ({
         }),
       }),
     }),
-  },
-}));
+    // withSoftDelete opens a transaction; no execute() means the tombstone
+    // GUC call is the documented no-op.
+    transaction: async (cb: (tx: unknown) => unknown) => cb(db),
+  };
+  return { db };
+});
 
 import { PATCH, DELETE } from '@/app/api/tenant/notifications/route';
 
