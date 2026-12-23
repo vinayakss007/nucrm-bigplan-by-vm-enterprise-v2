@@ -27,13 +27,17 @@ const INTEGRATION_TYPES = [
 
 const FIELDS: Record<string,{key:string;label:string;type?:string;placeholder?:string}[]> = {
   webhook:[{key:'url',label:'Webhook URL',placeholder:'https://your-server.com/webhook'},{key:'secret',label:'Signing Secret (optional)',type:'password',placeholder:'hmac secret for signature verification'}],
-  slack:  [{key:'webhook_url',label:'Slack Webhook URL',placeholder:'https://hooks.slack.com/services/T.../B.../...'},{key:'channel',label:'Channel (optional)',placeholder:'#general'}],
+  // No `channel`: an incoming webhook posts to the channel it was created for,
+  // and nothing in the delivery path reads this value.
+  slack:  [{key:'webhook_url',label:'Slack Webhook URL',placeholder:'https://hooks.slack.com/services/T.../B.../...'}],
   zapier: [{key:'hook_url',label:'Zapier Webhook URL',placeholder:'https://hooks.zapier.com/hooks/catch/...'}],
   resend: [{key:'api_key',label:'Resend API Key',type:'password',placeholder:'re_...'},{key:'from_email',label:'From Email',placeholder:'noreply@yourcompany.com'}],
+  // No `verify_token`: the webhook GET handshake is one deployment-level value
+  // (`WHATSAPP_WEBHOOK_VERIFY_TOKEN`), not per-tenant config, and nothing reads
+  // a tenant copy.
   whatsapp: [
     {key:'phone_number_id',label:'Phone Number ID',placeholder:'Meta Cloud API Phone Number ID'},
     {key:'access_token',label:'Access Token',type:'password',placeholder:'EAA... (Meta access token)'},
-    {key:'verify_token',label:'Verify Token',placeholder:'Your webhook verification token'},
     {key:'business_account_id',label:'Business Account ID',placeholder:'Meta Business Account ID'},
   ],
 };
