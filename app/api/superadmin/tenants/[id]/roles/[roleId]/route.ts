@@ -93,7 +93,20 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       | { kind: 'response'; res: NextResponse }
       | { kind: 'row'; row: typeof roles.$inferSelect; memberIds: string[] }
       | { kind: 'notFound' }
+      | { kind: 'system'; slug: string }
     >(tenantId, ctx.userId, async (tx) => {
+      const [target] = await tx
+        .select({ isSystem: roles.isSystem, slug: roles.slug })
+        .from(roles)
+        .where(and(eq(roles.id, roleId), eq(roles.tenantId, tenantId), isNull(roles.deletedAt)))
+        .limit(1);
+      if (!target) return { kind: 'notFound' as const };
+      // Same rule the DELETE handler enforces (and the UI already shows by
+      // disabling the toggles): a system role is not editable through PATCH.
+      if (target.isSystem || ['admin', 'manager', 'sales', 'viewer'].includes(target.slug)) {
+        return { kind: 'system' as const, slug: target.slug };
+      }
+
       const guard = await concurrencyGuard(tx, roles, roleId, tenantId, expectedUpdatedAt);
       if (guard) return { kind: 'response' as const, res: guard };
 
@@ -113,6 +126,9 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
 
     if (notGuarded(result)) return result.res;
     if (result.kind === 'notFound') return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (result.kind === 'system') {
+      return NextResponse.json({ error: `The "${result.slug}" role is a system role and cannot be edited` }, { status: 403 });
+    }
 
     await invalidateMembers(result.memberIds, 'PATCH');
 

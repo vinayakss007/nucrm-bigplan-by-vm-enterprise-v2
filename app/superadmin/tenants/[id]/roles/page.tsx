@@ -90,7 +90,7 @@ export default function TenantRolesPage() {
         body: JSON.stringify({ permissions }),
       });
     },
-    onSuccess: () => { toast.success('Permissions updated'); invalidateRoles(); },
+    onSuccess: () => { toast.success('Permissions updated'); invalidateRoles(); setShowEditor(false); },
     onError: (e: Error) => toast.error(e.message || 'Failed to save'),
   });
 
@@ -110,7 +110,7 @@ export default function TenantRolesPage() {
         body: JSON.stringify({ name, description, permissions }),
       });
     },
-    onSuccess: () => { toast.success('Role created'); invalidateRoles(); },
+    onSuccess: () => { toast.success('Role created'); invalidateRoles(); setShowEditor(false); },
     onError: (e: Error) => toast.error(e.message || 'Failed to create'),
   });
 
@@ -306,13 +306,13 @@ export default function TenantRolesPage() {
           role={editRole}
           rolesStale={rolesStale}
           rolesReason={rolesReason}
+          saving={saveRoleMutation.isPending || createRoleMutation.isPending}
           onSave={(roleData) => {
             if (editRole) {
               saveRole(editRole.id, roleData.permissions);
             } else {
               createRole(roleData.name ?? "", roleData.description ?? "", roleData.permissions);
             }
-            setShowEditor(false);
           }}
           onClose={() => setShowEditor(false)}
         />
@@ -321,12 +321,13 @@ export default function TenantRolesPage() {
   );
 }
 
-function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
+function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose, saving }: {
   role: Role | null;
   rolesStale: boolean;
   rolesReason: string;
   onSave: (data: { name?: string; description?: string; permissions: Record<string, boolean> }) => void;
   onClose: () => void;
+  saving?: boolean;
 }) {
   const [name, setName] = useState(role?.name || '');
   const [description, setDescription] = useState(role?.description || '');
@@ -476,11 +477,11 @@ function RoleEditorModal({ role, rolesStale, rolesReason, onSave, onClose }: {
           </button>
           <button
             onClick={() => onSave({ name, description, permissions })}
-            disabled={!name.trim() && !role}
+            disabled={saving || (!name.trim() && !role)}
             className="flex-1 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <Save className="w-3.5 h-3.5" />
-            {role ? 'Save Changes' : 'Create Role'}
+            {saving ? 'Saving…' : role ? 'Save Changes' : 'Create Role'}
           </button>
         </div>
       </DialogContent>
