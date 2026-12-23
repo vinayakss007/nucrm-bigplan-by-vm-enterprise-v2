@@ -15,6 +15,7 @@ import { join } from 'path';
 import { parseBackupFile, formatFileSize } from '@/lib/restore/backup-parser';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const UPLOAD_DIR = join(process.cwd(), 'uploads', 'backups');
 
@@ -33,7 +34,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Super admin access required'), { status: 403 });
     }
 
     const backups = await db
@@ -93,7 +94,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Super admin access required'), { status: 403 });
     }
 
     await ensureUploadDir();
@@ -107,16 +108,16 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const backupType = (formData.get('backup_type') as string) || 'full';
 
       if (!file) {
-        return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'No file provided'), { status: 400 });
       }
 
       const fileName = file.name;
       if (!fileName.endsWith('.sql') && !fileName.endsWith('.sql.gz')) {
-        return NextResponse.json({ error: 'Only .sql and .sql.gz files are supported' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'Only .sql and .sql.gz files are supported'), { status: 400 });
       }
 
       if (file.size > 2 * 1024 * 1024 * 1024) {
-        return NextResponse.json({ error: 'File too large. Maximum size is 2GB' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'File too large. Maximum size is 2GB'), { status: 400 });
       }
 
       const timestamp = Date.now();
@@ -151,7 +152,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       }, { status: 201 });
     }
 
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid request'), { status: 400 });
  
  
   } catch (err) {
@@ -168,14 +169,14 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin access required' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Super admin access required'), { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
     const backupId = searchParams.get('id');
 
     if (!backupId) {
-      return NextResponse.json({ error: 'Backup ID required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Backup ID required'), { status: 400 });
     }
 
     const [backup] = await db
@@ -185,7 +186,7 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
       .limit(1);
 
     if (!backup) {
-      return NextResponse.json({ error: 'Backup not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Backup not found'), { status: 404 });
     }
 
     if (backup.storagePath && existsSync(backup.storagePath)) {

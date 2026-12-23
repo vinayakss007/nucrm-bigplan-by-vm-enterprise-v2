@@ -14,6 +14,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,7 +27,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     const { id } = await params;
 
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid project ID'), { status: 400 });
     }
 
     // Verify project belongs to tenant
@@ -39,7 +40,7 @@ export const GET = withApiRoute(async (request: NextRequest,
       ));
 
     if (!project) {
-      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Project not found'), { status: 404 });
     }
 
     const data = await db.select({
@@ -82,7 +83,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     const { id } = await params;
 
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid project ID'), { status: 400 });
     }
 
     // Verify project belongs to tenant
@@ -95,7 +96,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       ));
 
     if (!project) {
-      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Project not found'), { status: 404 });
     }
 
     const body = await readJsonBody(request);
@@ -113,7 +114,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       ));
 
     if (!task) {
-      return NextResponse.json({ error: 'Task not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Task not found'), { status: 404 });
     }
 
     const [link] = await db.insert(projectTasks)
@@ -127,7 +128,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       .returning();
 
     if (!link) {
-      return NextResponse.json({ error: 'Task is already linked to this project' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'Task is already linked to this project'), { status: 409 });
     }
 
     return NextResponse.json({ data: link }, { status: 201 });
@@ -153,7 +154,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     const { id } = await params;
 
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid project ID'), { status: 400 });
     }
 
     // Get task_id from query params or body
@@ -170,7 +171,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     }
 
     if (!taskId) {
-      return NextResponse.json({ error: 'task_id is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'task_id is required'), { status: 400 });
     }
 
     const [deleted] = await db.delete(projectTasks)
@@ -182,7 +183,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
       .returning();
 
     if (!deleted) {
-      return NextResponse.json({ error: 'Link not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Link not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: { id: deleted.id, deleted: true } });

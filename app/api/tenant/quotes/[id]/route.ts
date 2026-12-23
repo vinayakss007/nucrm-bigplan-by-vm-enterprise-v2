@@ -21,6 +21,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -44,7 +45,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // The offer console and the quote→order prefill both read the document's
     // lines from this response; `data` keeps its existing shape for the quote
@@ -86,10 +87,10 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       if (body[field] !== undefined) {
         const v = parseFloat(body[field]);
         if (isNaN(v)) {
-          return NextResponse.json({ error: `${field} must be a valid number` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be a valid number`), { status: 400 });
         }
         if (v < 0) {
-          return NextResponse.json({ error: `${field} must be non-negative` }, { status: 400 });
+          return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be non-negative`), { status: 400 });
         }
         body[field] = v;
       }
@@ -131,7 +132,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     }
 
     if (Object.keys(allowedFields).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
     // #3407: `status` is a transition, not a free-text field with a vocabulary.
@@ -143,7 +144,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     // invalidate the read between this check and the write.
     const targetStatus = allowedFields.status;
     if (targetStatus !== undefined && typeof targetStatus !== 'string') {
-      return NextResponse.json({ error: 'status must be a string' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'status must be a string'), { status: 400 });
     }
 
     const [existing] = await db
@@ -158,7 +159,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     if (targetStatus !== undefined && !canTransition(existing.status, targetStatus as OfferStatus)) {
       return NextResponse.json(
@@ -247,7 +248,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       },
     }));
 
-    if (!outcome.ok) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!outcome.ok) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     const row = outcome.row as { id: string };
 
     await logAudit({
