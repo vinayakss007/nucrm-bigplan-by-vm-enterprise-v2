@@ -11,6 +11,7 @@ import { Save, ArrowLeft, Plus, Trash2, GripVertical, Zap, Users, ChevronDown, C
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 
@@ -55,7 +56,10 @@ export default function TemplateEditorPage({ params }: { params: Promise<{ id: s
   const [template, setTemplate] = useState<TemplateData | null>(null);
   const [seeded, setSeeded] = useState(false);
   const [assignTenantId, setAssignTenantId] = useState('');
-  const [showAssign, setShowAssign] = useState(false);
+  // The list's Assign button opens this page with ?assign=1: one place owns
+  // the tenant picker, and the list delegates to it.
+  const searchParams = useSearchParams();
+  const [showAssign, setShowAssign] = useState(() => searchParams.get('assign') === '1');
 
   // #1328: parallel reads via TanStack Query (were raw fetch + useEffect). The
   // template is loaded into editable local state (edit-model), seeded once.
