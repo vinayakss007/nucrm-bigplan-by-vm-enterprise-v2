@@ -15,13 +15,16 @@ import toast from 'react-hot-toast';
 import type { ReactNode } from 'react';
 
 const data = vi.hoisted(() => ({
+  // The list route's camelCase row (#4985) and the preview route's answer,
+  // which is now the only source of tenants/tables for the picker.
   backup: {
-    id: 'B1', file_name: 'dump.custom', file_size: 1024, file_size_formatted: '1 KB',
-    backup_type: 'full', parse_status: 'completed', total_record_count: 5,
-    tables_available: ['contacts'],
-    tenants_included: [{ tenant_id: 'T1', tenant_name: 'Acme', total_records: 5,
+    id: 'B1', fileName: 'dump.custom', fileSize: 1024, file_size_formatted: '1 KB',
+    backupType: 'full', status: 'completed', completedAt: '2026-11-18T00:00:00Z',
+  },
+  preview: {
+    file_name: 'dump.custom', total_records: 5, tables_found: ['contacts'],
+    tenants: [{ tenant_id: 'T1', tenant_name: 'Acme', total_records: 5,
       tables: ['contacts'], record_counts: { contacts: 5 } }],
-    uploaded_at: '2026-11-18T00:00:00Z',
   },
 }));
 
@@ -76,7 +79,7 @@ describe('#3408: selective restore step failures are not rendered as previews', 
 
   it('a refused tenant-user load says so instead of showing no users', async () => {
     stub({
-      '/preview': async () => resp({ ok: true }),
+      '/preview': async () => resp(data.preview),
       '/users': async () => failBody('tenant lookup failed'),
     });
     renderPage();
@@ -89,7 +92,7 @@ describe('#3408: selective restore step failures are not rendered as previews', 
 
   it('a refused scope preview never shows a restore scope', async () => {
     stub({
-      '/preview': async () => resp({ ok: true }),
+      '/preview': async () => resp(data.preview),
       '/users': async () => resp({ users: [{ id: 'U1', fullName: 'Ada', email: 'ada@x.io', role: 'admin' }] }),
       '/scope': async () => failBody('scope refused'),
     });

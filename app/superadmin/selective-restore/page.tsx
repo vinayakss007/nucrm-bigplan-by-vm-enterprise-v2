@@ -1010,8 +1010,8 @@ function StatusBadge({ status }: { status: string }) {
     rolled_back: 'bg-purple-900/50 text-purple-300',
   };
   return (
-    <span className={`px-2 py-0.5 rounded text-xs font-medium capitalize ${colors[status] || 'bg-gray-800 text-gray-400'}`}>
-      {status.replace('_', ' ')}
+    <span className={`px-2 py-0.5 rounded text-xs font-medium capitalize ${colors[status ?? ''] || 'bg-gray-800 text-gray-400'}`}>
+      {(status ?? 'unknown').replace('_', ' ')}
     </span>
   );
 }
