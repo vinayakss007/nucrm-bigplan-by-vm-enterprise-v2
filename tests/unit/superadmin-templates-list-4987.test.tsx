@@ -75,9 +75,10 @@ describe('superadmin templates list (#4987)', () => {
     });
   });
 
-  it('delegates Assign to the one page that owns the tenant picker', () => {
+  it('opens the shared assign dialog from a row', () => {
     mount();
-    expect(screen.getByRole('link', { name: /assign/i }).getAttribute('href'))
-      .toBe('/superadmin/templates/tpl-1?assign=1');
+    expect(screen.queryByLabelText('Tenant ID to assign this template to')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /assign/i }));
+    expect(screen.getByLabelText('Tenant ID to assign this template to')).toBeTruthy();
   });
 });

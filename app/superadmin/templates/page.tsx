@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -12,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import TemplateAssignDialog from '@/components/superadmin/template-assign-dialog';
 
 interface Template {
   id: string;
@@ -29,6 +31,8 @@ interface Template {
 
 export default function SuperAdminTemplatesPage() {
   const queryClient = useQueryClient();
+  // The row whose tenant picker is open; the dialog is shared with the editor.
+  const [assignTemplate, setAssignTemplate] = useState<Template | null>(null);
 
   // #1328: TanStack Query replaces fetch + useEffect + useState.
   const queryKey = ['superadmin', 'templates'] as const;
@@ -212,18 +216,23 @@ export default function SuperAdminTemplatesPage() {
                 >
                   <Copy className="w-3 h-3" />Clone
                 </button>
-                {/* Assign lives on the template page (tenant picker); this opens it there. */}
-                <Link
-                  href={`/superadmin/templates/${t.id}?assign=1`}
+                <button
+                  onClick={() => setAssignTemplate(t)}
                   className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border border-white/10 bg-white/5 text-white/60 hover:text-white hover:bg-white/10 transition-colors"
                 >
                   <UserPlus className="w-3 h-3" />Assign
-                </Link>
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <TemplateAssignDialog
+        templateId={assignTemplate?.id ?? ''}
+        open={Boolean(assignTemplate)}
+        onOpenChange={(open) => { if (!open) setAssignTemplate(null); }}
+      />
     </div>
   );
 }
