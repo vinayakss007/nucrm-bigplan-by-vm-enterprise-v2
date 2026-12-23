@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main, feat/enterprise-infrastructure]
+  workflow_dispatch:
 
 env:
   NODE_ENV: test

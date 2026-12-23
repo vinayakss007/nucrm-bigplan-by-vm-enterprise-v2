@@ -65,10 +65,10 @@ const TAG = '0140_jsonb_size_octet_length';
  * of these moves the citation and breaks `npm run guard:coords`.
  */
 const COORDINATES: Array<[number, string]> = [
-  [224, 'check-audit-baseline.mjs'],
-  [257, 'check-semgrep-baseline.mjs'],
-  [404, 'Schema drift check (column-level)'],
-  [450, 'check-env-coverage.mjs'],
+  [225, 'check-audit-baseline.mjs'],
+  [258, 'check-semgrep-baseline.mjs'],
+  [405, 'Schema drift check (column-level)'],
+  [451, 'check-env-coverage.mjs'],
 ];
 
 /** A throwaway migration tree so a rule can be fired deliberately. */
