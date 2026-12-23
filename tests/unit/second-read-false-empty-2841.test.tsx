@@ -134,9 +134,9 @@ const moduleRow = {
   planAllowed: true, features: ['invoices'], enabledFeatures: ['invoices'], icon: '🧾',
 };
 const backupFile = {
-  id: 'bk1', file_name: 'tenant-2026-10-01.sql.gz', file_size: 1_200, file_size_formatted: '1.2 KB',
-  backup_type: 'full', parse_status: 'completed' as const, total_record_count: 42,
-  tenants_included: [], uploaded_at: new Date().toISOString(),
+  // The list route's camelCase shape (#4985).
+  id: 'bk1', fileName: 'tenant-2026-10-01.sql.gz', fileSize: 1_200, file_size_formatted: '1.2 KB',
+  backupType: 'full', status: 'completed' as const, completedAt: new Date().toISOString(),
 };
 const serviceRow = {
   id: 's1', name: 'Managed Hosting', category: 'hosting', price: 4_999, contactId: 'c1',

@@ -122,13 +122,16 @@ export function withDefaultTimeoutSignal(options: RequestInit): RequestInit {
   return { ...options, signal: AbortSignal.timeout(30_000) };
 }
 
-export async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
+export async function apiFetch(url: string, options: RequestInit = {}, opts: { timeout?: boolean } = {}): Promise<Response> {
   const headers = new Headers(options.headers || {});
   if (!headers.has('X-CSRF-Token')) {
     const token = getCsrfToken();
     if (token) headers.set('X-CSRF-Token', token);
   }
-  return fetch(url, withDefaultTimeoutSignal({ ...options, headers }));
+  const finalOptions = { ...options, headers };
+  // `timeout: false` is for a long-running response (the selective-restore SSE
+  // stream): the 30s default aborted it while the server kept restoring (#4985).
+  return fetch(url, opts.timeout === false ? finalOptions : withDefaultTimeoutSignal(finalOptions));
 }
 
 /**
