@@ -24,7 +24,12 @@ function makeUpdateBuilder() {
   return builder;
 }
 
-const mockDb = { update: vi.fn(() => makeUpdateBuilder()) };
+const mockDb: Record<string, unknown> = {
+  update: vi.fn(() => makeUpdateBuilder()),
+  // withSoftDelete opens a transaction; this handle has no execute(), so
+  // setIncludeDeleted() is the documented no-op.
+  transaction: async (cb: (tx: unknown) => unknown) => cb(mockDb),
+};
 
 vi.mock('@/lib/auth/middleware', () => ({ requireAuth: (...a: unknown[]) => mockRequireAuth(...a) }));
 vi.mock('@/drizzle/db', () => ({ db: mockDb }));
@@ -67,5 +72,12 @@ describe('#4841 DELETE /api/tenant/notifications', () => {
     const res = await DELETE(request(JSON.stringify({ id: 'n1' })));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
+  });
+
+  it('answers 404 when the notification was not deleted', async () => {
+    updateResult = [];
+    const res = await DELETE(request(JSON.stringify({ id: 'gone' })));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
   });
 });
