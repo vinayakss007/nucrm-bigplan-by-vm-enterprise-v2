@@ -72,7 +72,7 @@ interface Props {
 
 export default function DealsDataTable({ initialDeals, contacts: initialContacts, companies: initialCompanies, teamMembers, permissions }: Props) {
   const router = useRouter()
-  const [deals, setDeals] = useState(initialDeals)
+  const [deals, setDeals] = useState(initialDeals.slice(0, 20)) // manual pagination: first page only (#4988)
   const [contactList, setContactList] = useState(initialContacts)
   const [companyList, setCompanyList] = useState(initialCompanies)
   const [total, setTotal] = useState(initialDeals.length)

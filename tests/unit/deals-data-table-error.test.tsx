@@ -152,6 +152,27 @@ describe('DealsDataTable error vs false-empty (#2231)', () => {
     expect(signals[0]!.aborted).toBe(true); // superseded → can no longer clobber results
     expect(signals[1]!.aborted).toBe(false);
   });
+
+  it('renders only the first page of the rows the page loads (#4988)', () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ ...deal, id: `d${i}`, title: `Deal ${i}` }));
+    // Never resolves: the assertion is about the initial state before a reload.
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    render(
+      <DealsDataTable
+        initialDeals={many}
+        contacts={[]}
+        companies={[]}
+        teamMembers={[]}
+        permissions={{ canCreate: true, canEdit: true, canDelete: true }}
+      />,
+    );
+
+    // Manual pagination at 20: page one shows 20 rows, not all 25 it was given.
+    expect(screen.getAllByText('Deal 19').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('Deal 20')).toHaveLength(0);
+    // The pager still knows the full set.
+    expect(screen.getByText('25 total')).toBeTruthy();
+  });
 });
 
 describe('DealsDataTable bulk pickers distinguish a failed option read from an empty one', () => {
