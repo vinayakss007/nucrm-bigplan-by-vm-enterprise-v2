@@ -22,13 +22,29 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
 
-    const data = await dbCache('plans:all', 10 * 60 * 1000, () =>
+    const rows = await dbCache('plans:all', 10 * 60 * 1000, () =>
       db.query.plans.findMany({
         limit: 200,
         where: eq(plans.isActive, true),
         orderBy: [asc(plans.sortOrder)],
       })
     );
+
+    // Drizzle rows are camelCase; the billing/settings screens read snake_case.
+    // Ship both rather than letting one contract quietly read undefined.
+    const data = rows.map((p) => ({
+      ...p,
+      price_monthly: Number(p.priceMonthly ?? 0),
+      price_yearly: Number(p.priceYearly ?? 0),
+      max_contacts: p.maxContacts,
+      max_users: p.maxUsers,
+      max_deals: p.maxDeals,
+      max_automations: p.maxAutomations,
+      max_forms: p.maxForms,
+      max_api_calls_day: p.maxApiCallsDay,
+      max_storage_gb: Number(p.maxStorageGb ?? 0),
+      sort_order: p.sortOrder,
+    }));
 
     return NextResponse.json({ data });
  

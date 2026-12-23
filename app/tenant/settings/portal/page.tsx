@@ -28,9 +28,9 @@ interface PortalClient {
   id: string;
   name: string;
   email: string;
-  is_active: boolean;
-  last_login_at: string | null;
-  created_at: string;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
 }
 
 const DEFAULT_CONFIG: PortalConfig = {
@@ -241,6 +241,10 @@ export default function PortalSettingsPage() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      <div>
           <button
             onClick={saveConfig}
             disabled={saving}
@@ -249,8 +253,7 @@ export default function PortalSettingsPage() {
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save Settings
           </button>
-        </div>
-      )}
+      </div>
 
       {/* Clients */}
       {config.enabled && (
@@ -290,8 +293,8 @@ export default function PortalSettingsPage() {
                     <p className="text-xs text-muted-foreground">{client.email}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={cn("text-xs px-2 py-0.5 rounded-full", client.is_active ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground")}>
-                      {client.is_active ? 'Active' : 'Inactive'}
+                    <span className={cn("text-xs px-2 py-0.5 rounded-full", client.isActive ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground")}>
+                      {client.isActive ? 'Active' : 'Inactive'}
                     </span>
                     <button onClick={() => deleteClient(client.id)} aria-label="Delete portal client" className="text-red-500 hover:text-red-600">
                       <Trash2 className="w-4 h-4" />

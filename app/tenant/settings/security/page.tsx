@@ -45,7 +45,7 @@ export default function SecuritySettingsPage() {
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [totpSeeded, setTotpSeeded] = useState(false);
   const [showTotpSetup, setShowTotpSetup] = useState(false);
-  const [_totpSecret, setTotpSecret] = useState('');
+  const [totpSecret, setTotpSecret] = useState('');
   const [totpQrCode, setTotpQrCode] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
@@ -100,7 +100,7 @@ export default function SecuritySettingsPage() {
   const pendingDeletion: PendingDeletion | null = cleanupData?.pending_deletion ?? null;
   const cleanupCutoffDate = cleanupData?.cutoff_date ?? null;
 
-  if (meError) toast.error('Failed to load user data');
+  useEffect(() => { if (meError) toast.error('Failed to load user data'); }, [meError]);
 
   // Seed 2FA state from /api/tenant/me once (guard against background refetch).
   useEffect(() => {
@@ -336,6 +336,7 @@ export default function SecuritySettingsPage() {
             <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', totpEnabled ? 'bg-emerald-100 dark:bg-emerald-950/30' : 'bg-muted')}>
               <Shield className={cn('w-5 h-5', totpEnabled ? 'text-emerald-600' : 'text-muted-foreground')} />
             </div>
+            {totpSecret && <p className="text-xs text-muted-foreground mt-3">Can&apos;t scan? Enter this key: <code className="bg-muted px-1.5 py-0.5 rounded font-mono">{totpSecret}</code></p>}
             <div>
               <p className="font-semibold">Two-Factor Authentication</p>
               <p className="text-xs text-muted-foreground">
@@ -461,13 +462,8 @@ export default function SecuritySettingsPage() {
       <Dialog open={showDisable2FA} onOpenChange={(open) => { if (!open) setShowDisable2FA(false); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Shield className="w-5 h-5 text-red-600" />
-              Disable 2FA
-            </DialogTitle>
-            <DialogDescription>
-              Are you sure you want to disable 2FA? Your account will be less secure.
-            </DialogDescription>
+            <DialogTitle className="flex items-center gap-2"><Shield className="w-5 h-5 text-red-600" />Disable 2FA</DialogTitle>
+            <DialogDescription>Are you sure you want to disable 2FA? Your account will be less secure.</DialogDescription>
           </DialogHeader>
             <div className="space-y-3">
               <div>
@@ -517,6 +513,8 @@ export default function SecuritySettingsPage() {
                       if (imgMatch?.[1]) {
                         return <Image src={imgMatch[1]} alt="QR Code for 2FA setup" width={192} height={192} className="w-48 h-48" />;
                       }
+                      // The setup route returns a data: URL from QRCode.toDataURL.
+                      if (totpQrCode.startsWith('data:image')) return <Image src={totpQrCode} alt="QR Code for 2FA setup" width={192} height={192} unoptimized className="w-48 h-48" />;
                       // If it's an SVG, render it directly (sanitized by checking it starts with <svg)
                       if (totpQrCode.startsWith('<svg')) {
                         return <div dangerouslySetInnerHTML={{ __html: sanitizeHTML(totpQrCode) }} />;

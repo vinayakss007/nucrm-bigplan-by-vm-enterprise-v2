@@ -33,17 +33,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 interface CustomField {
   id: string;
   entity_type: string;
-  field_key: string;
-  field_label: string;
-  field_type: string;
-  field_options?: string[];
-  is_required: boolean;
-  is_searchable: boolean;
-  is_calculated: boolean;
+  fieldKey: string;
+  fieldLabel: string;
+  fieldType: string;
+  fieldOptions?: string[];
+  isRequired: boolean;
+  isSearchable: boolean;
+  isCalculated: boolean;
   formula?: string;
-  default_value?: string;
-  display_order: number;
-  created_at: string;
+  defaultValue?: string;
+  displayOrder: number;
+  createdAt: string;
 }
 
 interface Feature {
@@ -145,7 +145,7 @@ export default function TenantCustomFields() {
 
   const handleDelete = async (fieldId: string) => {
     const field = fields?.find(f => f.id === fieldId);
-    await confirmThen(`Delete custom field "${field?.field_label || fieldId}"?`, async () => {
+    await confirmThen(`Delete custom field "${field?.fieldLabel || fieldId}"?`, async () => {
       deleteMutation.mutate(fieldId);
     });
   };
@@ -272,20 +272,20 @@ export default function TenantCustomFields() {
             <tbody className="divide-y divide-gray-800/50">
               {fields.map((field, _i) => (
                 <tr key={field.id} className="hover:bg-gray-800/30">
-                  <td className="px-4 py-3 text-sm text-gray-500 w-16">{field.display_order}</td>
-                  <td className="px-4 py-3 text-sm font-medium text-white">{field.field_label}</td>
+                  <td className="px-4 py-3 text-sm text-gray-500 w-16">{field.displayOrder}</td>
+                  <td className="px-4 py-3 text-sm font-medium text-white">{field.fieldLabel}</td>
                   <td className="px-4 py-3">
                     <code className="px-2 py-0.5 bg-gray-800 rounded text-xs text-cyan-300 font-mono">
-                      {field.field_key}
+                      {field.fieldKey}
                     </code>
                   </td>
                   <td className="px-4 py-3">
                     <span className="px-2 py-0.5 bg-gray-800 text-gray-300 rounded text-xs capitalize">
-                      {field.field_type}
+                      {field.fieldType}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    {field.is_calculated ? (
+                    {field.isCalculated ? (
                       <span className="px-2 py-0.5 bg-purple-900/50 text-purple-300 border border-purple-700 rounded text-[11px] font-bold uppercase tracking-wider">
                         Formula
                       </span>
@@ -296,14 +296,14 @@ export default function TenantCustomFields() {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    {field.is_required ? (
+                    {field.isRequired ? (
                       <Check className="w-4 h-4 text-green-400" />
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    {field.is_searchable ? (
+                    {field.isSearchable ? (
                       <Search className="w-4 h-4 text-blue-400" />
                     ) : (
                       <span className="text-muted-foreground">—</span>
@@ -448,17 +448,17 @@ function FieldFormModal({ mode, field, fieldTypes, onClose, onSubmit }: {
   onClose: () => void;
   onSubmit: (data: FieldFormData) => void;
 }) {
-  const [fieldKey, setFieldKey] = useState(field?.field_key || '');
-  const [fieldLabel, setFieldLabel] = useState(field?.field_label || '');
-  const [fieldType, setFieldType] = useState(field?.field_type || 'text');
-  const [isRequired, setIsRequired] = useState(field?.is_required || false);
-  const [isSearchable, setIsSearchable] = useState(field?.is_searchable !== false);
-  const [isCalculated, setIsCalculated] = useState(field?.is_calculated || false);
+  const [fieldKey, setFieldKey] = useState(field?.fieldKey || '');
+  const [fieldLabel, setFieldLabel] = useState(field?.fieldLabel || '');
+  const [fieldType, setFieldType] = useState(field?.fieldType || 'text');
+  const [isRequired, setIsRequired] = useState(field?.isRequired || false);
+  const [isSearchable, setIsSearchable] = useState(field?.isSearchable !== false);
+  const [isCalculated, setIsCalculated] = useState(field?.isCalculated || false);
   const [formula, setFormula] = useState(field?.formula || '');
-  const [defaultValue, _setDefaultValue] = useState(field?.default_value || '');
-  const [displayOrder, setDisplayOrder] = useState(field?.display_order || 0);
+  const [defaultValue, _setDefaultValue] = useState(field?.defaultValue || '');
+  const [displayOrder, setDisplayOrder] = useState(field?.displayOrder || 0);
   const [optionsText, setOptionsText] = useState(
-    field?.field_options ? field.field_options.join('\n') : ''
+    field?.fieldOptions ? field.fieldOptions.join('\n') : ''
   );
 
   const handleSubmit = (e: React.FormEvent) => {

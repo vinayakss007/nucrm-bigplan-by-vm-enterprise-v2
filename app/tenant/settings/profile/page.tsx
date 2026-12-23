@@ -104,7 +104,12 @@ export default function ProfileSettingsPage() {
 
   const saveProfileMutation = useMutation({
     mutationFn: async () => {
-      const d = await fetchJsonOrThrow<{ user: UserProfile }>('/api/user/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(profile)});
+      // The API's column is first_name (full_name is not a field it accepts),
+      // and omitted keys are left untouched by the route.
+      const body: Record<string, string> = { first_name: profile.full_name };
+      if (profile.phone) body.phone = profile.phone;
+      if (profile.timezone) body.timezone = profile.timezone;
+      const d = await fetchJsonOrThrow<{ user: UserProfile }>('/api/user/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       return d.user;
     },
     onSuccess: (u) => { toast.success('Profile updated'); setUserOverride(prev => ({ ...prev, ...u })); },
@@ -237,7 +242,7 @@ export default function ProfileSettingsPage() {
             <button type="button" onClick={()=>void togglePref(k as keyof typeof PREF_EVENTS)}
               aria-pressed={prefs[k as keyof typeof prefs]}
               aria-label={`${label}: ${prefs[k as keyof typeof prefs]?'on':'off'}`}
-              disabled={togglingPref !== null || matrixQuery.isLoading}
+              disabled={togglingPref !== null || matrixQuery.isLoading || Boolean(matrixQuery.error)}
               className={cn('px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50',prefs[k as keyof typeof prefs]?'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400':'bg-muted text-muted-foreground')}>
               {togglingPref===k ? 'Saving…' : prefs[k as keyof typeof prefs]?'On':'Off'}
             </button>

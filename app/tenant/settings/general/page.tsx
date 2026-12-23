@@ -150,15 +150,31 @@ export default function TenantGeneralSettings() {
   };
 
   const exportData = async () => {
-      setExporting(true);
-    const res = await apiFetch('/api/tenant/export');
-    if (!res.ok) { toast.error('Export failed'); setExporting(false); return; }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href=url; a.download=`nucrm_export_${new Date().toISOString().split('T')[0]}.json`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-    toast.success('Export downloaded');
-    setExporting(false);
+    setExporting(true);
+    try {
+      // /api/tenant/export is POST-only ({ entity, format }); the old GET
+      // always answered 405. Bundle one file per entity.
+      const entities = ['contacts', 'companies', 'deals', 'leads', 'tasks', 'activities'];
+      const bundle: Record<string, unknown> = {};
+      for (const entity of entities) {
+        const res = await apiFetch('/api/tenant/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity, format: 'json' }),
+        });
+        if (!res.ok) throw new Error(`Export of ${entity} failed (${res.status})`);
+        bundle[entity] = await res.json();
+      }
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=`nucrm_export_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      toast.success('Export downloaded');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Export failed');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const copySubdomainLink = () => {

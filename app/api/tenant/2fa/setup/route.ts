@@ -22,6 +22,20 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
 
+    // Never overwrite a working secret/backup codes: enabling again would
+    // invalidate the user's authenticator and could lock them out.
+    const [existing] = await db
+      .select({ totpEnabled: users.totpEnabled })
+      .from(users)
+      .where(eq(users.id, ctx.userId))
+      .limit(1);
+    if (existing?.totpEnabled) {
+      return NextResponse.json(
+        { error: 'Two-factor authentication is already enabled. Disable it first to set it up again.' },
+        { status: 409 },
+      );
+    }
+
     // RFC 4648 base32 secret — must match what verifyTOTP() decodes.
     // (Hex secrets silently fail verification: 8/9 are stripped as
     // non-base32 chars, decoding to the wrong key.)
@@ -53,6 +67,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     return NextResponse.json({
       qr_code: qrCode,
+      // Shown to the user as the manual-entry fallback; never logged.
+      secret,
       backup_codes: backupCodes,
       note: 'Save your backup codes securely. They can be used to access your account if you lose your authenticator device.',
     });

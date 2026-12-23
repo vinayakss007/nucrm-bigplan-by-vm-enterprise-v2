@@ -222,7 +222,12 @@ function ImportExportInner() {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiFetch(`/api/tenant/export?entity=${entityType}`);
+      // The export route is POST-only; a GET always answered 405.
+      const res = await apiFetch('/api/tenant/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entity: entityType, format: 'csv' }),
+      });
       if (!res.ok) throw new Error('Export failed');
       return res.blob();
     },

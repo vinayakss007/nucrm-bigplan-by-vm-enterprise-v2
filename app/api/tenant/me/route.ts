@@ -16,11 +16,15 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     
-    const [user] = await db.select({
+    const [row] = await db.select({
       id: users.id,
       email: users.email,
       fullName: users.fullName,
       avatarUrl: users.avatarUrl,
+      phone: users.phone,
+      timezone: users.timezone,
+      emailVerified: users.emailVerified,
+      totpEnabled: users.totpEnabled,
       isSuperAdmin: users.isSuperAdmin,
       lastTenantId: users.lastTenantId,
       createdAt: users.createdAt,
@@ -28,6 +32,16 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     .from(users)
     .where(eq(users.id, ctx.userId))
     .limit(1);
+
+    // The settings pages were written against snake_case; the row is camelCase.
+    // Ship both so neither contract silently reads undefined.
+    const user = row ? {
+      ...row,
+      full_name: row.fullName,
+      avatar_url: row.avatarUrl,
+      email_verified: row.emailVerified,
+      totp_enabled: row.totpEnabled,
+    } : null;
 
     return NextResponse.json({
       user_id: ctx.userId, 

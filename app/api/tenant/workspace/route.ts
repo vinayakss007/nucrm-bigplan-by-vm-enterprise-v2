@@ -28,6 +28,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         slug: tenants.slug,
         ownerId: tenants.ownerId,
         planId: tenants.planId,
+        // Snake aliases: the settings pages were written against these names.
+        plan_id: tenants.planId,
         status: tenants.status,
         logoUrl: tenants.logoUrl,
         primaryColor: tenants.primaryColor,
@@ -43,6 +45,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         // rendered blank names, "Free" prices and zero usage over a real tenant.
         trial_ends_at: tenants.trialEndsAt,
         current_contacts: tenants.currentContacts,
+        current_users: tenants.currentUsers,
         current_deals: tenants.currentDeals,
         plan_name: plans.name,
         price_monthly: plans.priceMonthly,

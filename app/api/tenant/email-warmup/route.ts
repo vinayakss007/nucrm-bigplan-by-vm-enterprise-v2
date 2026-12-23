@@ -142,9 +142,12 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     }
 
     const rawBody = await readJsonBody(request);
-    const validateToggle = validateBody(emailWarmupConfigSchema, rawBody);
-    if (validateToggle instanceof NextResponse) return validateToggle;
-    const { is_active } = rawBody;
+    // This is a toggle, not a config save: validating it with the full setup
+    // schema made Pause/Resume impossible (it requires from_email).
+    if (typeof rawBody?.is_active !== 'boolean') {
+      return NextResponse.json({ error: 'is_active (boolean) is required' }, { status: 400 });
+    }
+    const is_active = rawBody.is_active as boolean;
 
     // Optimistic concurrency: reject if another update happened since client read
     const [currentConfig] = await db.select({ id: emailWarmupConfigs.id })
