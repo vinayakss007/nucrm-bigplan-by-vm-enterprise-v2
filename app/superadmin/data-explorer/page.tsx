@@ -82,7 +82,6 @@ interface ContactData {
   company?: string;
   lead_status?: string;
   tenant_name: string;
-  tenant_subdomain: string;
   company_name?: string;
   created_at: string;
 }
@@ -117,7 +116,6 @@ interface CompanyData {
   website?: string;
   phone?: string;
   tenant_name: string;
-  tenant_subdomain: string;
   contact_count?: number;
   created_at: string;
 }
@@ -128,7 +126,6 @@ interface UserData {
   full_name?: string;
   is_super_admin: boolean;
   tenant_name?: string;
-  tenant_subdomain?: string;
   tenant_role?: string;
   created_at: string;
 }
@@ -249,7 +246,7 @@ export default function SuperAdminDataExplorer() {
       pushRows('Deal', results.results.deals.data as unknown as Record<string, unknown>[], r => [
         String(r.id).slice(0, 8), String(r.title ?? ''),
         String(r.contact_name ?? ''), '', String(r.tenant_name ?? ''),
-        String(r.stage ?? ''), String(r.value ?? ''), String(r.created_at ?? ''),
+        String(r.stage_name ?? r.stage_id ?? ''), String(r.amount ?? ''), String(r.created_at ?? ''),
       ]);
     }
     if (results.results.companies?.data) {
