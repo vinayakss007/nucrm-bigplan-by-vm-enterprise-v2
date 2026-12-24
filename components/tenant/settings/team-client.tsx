@@ -218,8 +218,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
           headers:{'Content-Type':'application/json'}, 
           body:JSON.stringify({email:inviteEmail,roleSlug:inviteRole}) 
         });
-        // The invite row is created even when the mail is refused; do not
-        // report a delivery that did not happen.
+        // Invite row is created even if mail fails — don't report a delivery that didn't happen.
         if (invited?.email_failed) toast.error(`Invitation created for ${inviteEmail}, but the email could not be sent`);
         else toast.success(`Invitation sent to ${inviteEmail}`);
         setShowInvite(false);
@@ -487,9 +486,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
                 <Clock className="w-4 h-4 text-muted-foreground shrink-0"/>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium">{inv.email}</p>
-                  <p className="text-xs text-muted-foreground capitalize">
-                    {inv.role_slug?.replace('_',' ')} · expires {formatDate(inv.expires_at)}
-                  </p>
+                  <p className="text-xs text-muted-foreground capitalize">{inv.role_slug?.replace('_',' ')} · expires {formatDate(inv.expires_at)}</p>
                 </div>
                 <button onClick={()=>cancelInvite(inv.id)}
                   className="text-xs text-muted-foreground hover:text-red-500 px-3 py-1.5 rounded-lg border border-border hover:border-red-300 transition-colors shrink-0">

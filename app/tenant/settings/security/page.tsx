@@ -16,9 +16,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { sanitizeHTML } from '@/lib/sanitize-dompurify';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-
 interface PendingDeletion { contacts?: number; companies?: number; deals?: number; tasks?: number; leads?: number; total?: number }
-
 interface MeResponse { user?: { totp_enabled?: boolean } & Record<string, unknown> }
 interface TrashSettingsResponse { data?: { retention_days?: number } }
 // #2826: the counts are `pending_deletion` and the date is its sibling — typing this as
@@ -31,16 +29,13 @@ async function toasted<T>(url: string, init: RequestInit, fallback: string): Pro
   try { return await fetchJsonOrThrow<T>(url, init); }
   catch (err) { toast.error(err instanceof Error && err.message ? err.message : fallback); return undefined; }
 }
-
 const ME_QUERY = ['tenant', 'me'] as const;
 const TRASH_SETTINGS_QUERY = ['tenant', 'trash', 'settings'] as const;
 const TRASH_CLEANUP_QUERY = ['tenant', 'trash', 'auto-cleanup'] as const;
 const IP_WHITELIST_QUERY = ['tenant', 'security', 'ip-whitelist'] as const;
-
 export default function SecuritySettingsPage() {
   const _router = useRouter();
   const queryClient = useQueryClient();
-
   // 2FA states
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [totpSeeded, setTotpSeeded] = useState(false);
@@ -49,7 +44,6 @@ export default function SecuritySettingsPage() {
   const [totpQrCode, setTotpQrCode] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
-  
   // Password states
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwords, setPasswords] = useState({ current: '', new: '', confirm: '' });
@@ -58,6 +52,7 @@ export default function SecuritySettingsPage() {
   
   // Disable 2FA states
   const [showDisable2FA, setShowDisable2FA] = useState(false);
+  const [showCleanupConfirm, setShowCleanupConfirm] = useState(false);
   const [disablePassword, setDisablePassword] = useState('');
   const [disableCode, setDisableCode] = useState('');
   const [disabling, setDisabling] = useState(false);
@@ -65,15 +60,12 @@ export default function SecuritySettingsPage() {
   // Trash retention states (editable copy seeded from query)
   const [retentionDays, setRetentionDays] = useState(30);
   const [retentionSeeded, setRetentionSeeded] = useState(false);
-
   // IP whitelist states (editable copy seeded from query)
   const [ipWhitelist, setIpWhitelist] = useState<string[]>([]);
   const [ipEnabled, setIpEnabled] = useState(false);
   const [ipSeeded, setIpSeeded] = useState(false);
   const [newIp, setNewIp] = useState('');
-
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
-
   // #1328: load user + trash retention + IP whitelist via TanStack Query
   // (was raw fetch + useEffect + AbortController plumbing).
   const { data: meData, isLoading: meLoading, error: meError } = useApiQuery<MeResponse>(
@@ -188,13 +180,13 @@ export default function SecuritySettingsPage() {
       toast.error('IP already in whitelist');
       return;
     }
-    saveIpWhitelist([...ipWhitelist, newIp], true);
+    saveIpWhitelist([...ipWhitelist, newIp], ipEnabled);
     setNewIp('');
   };
 
   const removeIp = (ip: string) => {
     const newList = ipWhitelist.filter(i => i !== ip);
-    saveIpWhitelist(newList, newList.length > 0);
+    saveIpWhitelist(newList, newList.length > 0 && ipEnabled);
   };
 
   // ── Enable 2FA ──────────────────────────────────────────────
@@ -554,12 +546,9 @@ export default function SecuritySettingsPage() {
         <div className="space-y-4">
           {/* Unread, this section would show 30 days and no pending deletions — a retention
               policy the tenant never set (#2829). */}
-          {(trashError || cleanupError) && (
-            <InlineErrorState
-              message={`Failed to load your trash settings: ${(trashError ?? cleanupError)?.message || 'no response from the server'}`}
-              onRetry={() => { refetchTrash(); refetchCleanup(); }}
-            />
-          )}
+          {(trashError || cleanupError) && <InlineErrorState
+            message={`Failed to load your trash settings: ${(trashError ?? cleanupError)?.message || 'no response from the server'}`}
+            onRetry={() => { refetchTrash(); refetchCleanup(); }} />}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-muted/50">
             <div>
               <p className="text-sm font-medium">Retention Period</p>
@@ -568,7 +557,7 @@ export default function SecuritySettingsPage() {
             <select
               value={retentionDays}
               onChange={(e) => saveTrashRetention(parseInt(e.target.value))}
-              disabled={savingRetention}
+              disabled={savingRetention || Boolean(trashError) || Boolean(cleanupError) || !trashSettingsData}
               className="px-3 py-2 rounded-lg border border-border bg-background text-sm min-w-[150px]"
             >
               <option value={7}>7 days</option>
@@ -594,8 +583,9 @@ export default function SecuritySettingsPage() {
 
           <div className="flex gap-2">
             <button
-              onClick={() => cleanupMutation.mutate()}
-              className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted"
+              onClick={() => setShowCleanupConfirm(true)}
+              disabled={cleanupMutation.isPending}
+              className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted disabled:opacity-50"
             >
               Run Cleanup Now
             </button>
@@ -603,6 +593,18 @@ export default function SecuritySettingsPage() {
         </div>
       </div>
 
+      <Dialog open={showCleanupConfirm} onOpenChange={(open) => { if (!open) setShowCleanupConfirm(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Run trash cleanup now?</DialogTitle>
+            <DialogDescription>Every trashed item older than the retention period will be permanently deleted. This cannot be undone.</DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 mt-4">
+            <button onClick={() => setShowCleanupConfirm(false)} className="flex-1 py-2 rounded-lg border border-border hover:bg-accent text-sm font-medium">Cancel</button>
+            <button onClick={() => { setShowCleanupConfirm(false); cleanupMutation.mutate(); }} className="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">Run cleanup</button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {/* IP Whitelist Section */}
       <div className="border-t pt-8 mt-8">
         <div className="flex items-center gap-3 mb-6">
@@ -616,12 +618,9 @@ export default function SecuritySettingsPage() {
         </div>
 
         <div className="space-y-4">
-          {ipError && (
-            <InlineErrorState
-              message={`Failed to load your IP whitelist: ${ipError.message || 'no response from the server'}`}
-              onRetry={refetchIp}
-            />
-          )}
+          {ipError && <InlineErrorState
+            message={`Failed to load your IP whitelist: ${ipError.message || 'no response from the server'}`}
+            onRetry={refetchIp} />}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-muted/50">
             <div>
               <p className="text-sm font-medium">IP Restriction</p>
@@ -629,7 +628,10 @@ export default function SecuritySettingsPage() {
             </div>
             <button
               onClick={() => saveIpWhitelist(ipWhitelist, !ipEnabled)}
-              disabled={savingIp || ipWhitelist.length === 0}
+              disabled={savingIp || ipWhitelist.length === 0 || Boolean(ipError)}
+              aria-label={ipEnabled ? 'Disable IP restriction' : 'Enable IP restriction'}
+              aria-checked={ipEnabled}
+              role="switch"
               className={cn(
                 "relative inline-flex h-6 w-11 items-center rounded-full transition-colors",
                 ipEnabled ? "bg-violet-600" : "bg-muted"
@@ -664,7 +666,7 @@ export default function SecuritySettingsPage() {
             />
             <button
               onClick={addIp}
-              disabled={!newIp || savingIp}
+              disabled={!newIp || savingIp || Boolean(ipError)}
               className="px-4 py-2 rounded-lg bg-violet-600 text-white text-sm hover:bg-violet-700 disabled:opacity-50"
             >
               Add IP

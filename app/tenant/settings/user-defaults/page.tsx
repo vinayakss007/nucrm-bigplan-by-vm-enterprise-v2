@@ -312,8 +312,8 @@ export default function UserDefaultsPage() {
       </Section>
 
       {/* Sticky save bar */}
-      <div className={cn(
-        'sticky bottom-0 -mx-6 px-6 py-3 border-t border-border bg-background/80 backdrop-blur flex items-center justify-end gap-2 transition-opacity',
+      <div inert={!dirty} className={cn(
+        'sticky bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 py-3 border-t border-border bg-background/80 backdrop-blur flex items-center justify-end gap-2 transition-opacity',
         dirty ? 'opacity-100' : 'opacity-0 pointer-events-none'
       )}>
         <button onClick={() => { if (original) setDefaults(original); }}

@@ -18,7 +18,6 @@ import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { labelFieldControl } from '@/components/ui/label-field-controls';
 import SidebarCustomizeSection from '@/components/tenant/settings/sidebar-customize-section';
-
 const LOCALES = [
   { value: 'en',    label: 'English (US)' },
   { value: 'en-GB', label: 'English (UK)' },
@@ -111,11 +110,12 @@ export default function PreferencesPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      await fetchJsonOrThrow('/api/user/preferences', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(prefs),
-      });
+      // GET resolves hard defaults + workspace defaults + overrides; PATCH only
+      // what this user changed, or we pin workspace defaults as overrides.
+      const changed: Record<string, unknown> = {};
+      for (const k of Object.keys(prefs)) if (JSON.stringify(prefs[k]) !== JSON.stringify(original?.[k])) changed[k] = prefs[k];
+      if (!Object.keys(changed).length) return;
+      await fetchJsonOrThrow('/api/user/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changed) });
     },
     onSuccess: () => {
       toast.success('Preferences saved');
@@ -415,8 +415,8 @@ export default function PreferencesPage() {
       )}
 
       {/* Sticky save bar */}
-      <div className={cn(
-        'sticky bottom-0 -mx-6 px-6 py-3 border-t border-border bg-background/80 backdrop-blur flex items-center justify-end gap-2 transition-opacity',
+      <div inert={!dirty} className={cn(
+        'sticky bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 py-3 border-t border-border bg-background/80 backdrop-blur flex items-center justify-end gap-2 transition-opacity',
         dirty ? 'opacity-100' : 'opacity-0 pointer-events-none'
       )}>
         <button onClick={() => setPrefs(original)} type="button"
