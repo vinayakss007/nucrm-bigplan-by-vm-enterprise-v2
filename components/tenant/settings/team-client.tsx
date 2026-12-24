@@ -213,12 +213,16 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
           setInviting(false);
           return;
         }
-        await fetchJsonOrThrow('/api/tenant/invite/send',{
+        const result = await fetchJsonOrThrow<{ email_failed?: boolean }>('/api/tenant/invite/send',{
           method:'POST', 
           headers:{'Content-Type':'application/json'}, 
           body:JSON.stringify({email:inviteEmail,roleSlug:inviteRole}) 
         });
-        toast.success(`Invitation sent to ${inviteEmail}`);
+        if (result?.email_failed) {
+          toast.error(`Invitation created for ${inviteEmail}, but the invite email could not be sent. Share the invite link manually.`);
+        } else {
+          toast.success(`Invitation sent to ${inviteEmail}`);
+        }
         setShowInvite(false);
         setInviteEmail('');
         inviteClearErrors();
