@@ -15,13 +15,15 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
-const RELATIONSHIP_TYPES = ['parent', 'subsidiary', 'franchise'] as const;
-const AVAILABLE_PERMISSIONS = ['read_contacts', 'write_contacts', 'read_deals', 'write_deals', 'read_reports', 'manage_users'] as const;
+// Must match the API/DB enums (createHierarchySchema + tenant_hierarchy/hierarchy_permissions).
+const RELATIONSHIP_TYPES = ['parent', 'division', 'franchise', 'branch'] as const;
+const AVAILABLE_PERMISSIONS = ['view_data', 'manage_users', 'share_contacts', 'aggregate_reports'] as const;
 
 const relationColors: Record<string, string> = {
   parent: 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400',
-  subsidiary: 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400',
+  division: 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400',
   franchise: 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400',
+  branch: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
 };
 
 interface HierarchyEntry {
@@ -39,7 +41,7 @@ export default function HierarchyPage() {
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({
     childTenantId: '',
-    relationship: 'subsidiary' as string,
+    relationship: 'division' as string,
     permissions: [] as string[],
   });
 
@@ -65,7 +67,7 @@ export default function HierarchyPage() {
   const reason = error?.message || 'no response from the server';
 
   const openCreate = () => {
-    setForm({ childTenantId: '', relationship: 'subsidiary', permissions: [] });
+    setForm({ childTenantId: '', relationship: 'division', permissions: [] });
     setShowModal(true);
   };
 
