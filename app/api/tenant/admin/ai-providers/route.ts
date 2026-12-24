@@ -250,6 +250,16 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
 
     await deleteProviderKey(ctx.tenantId, provider);
 
+    // Also remove the provider's non-secret config so a deleted custom provider does not
+    // come back on reload (GET merges stored config keys).
+    await db
+      .update(tenants)
+      .set({
+        settings: sql`COALESCE(${tenants.settings}, '{}'::jsonb) #- array['ai_providers', ${provider}]::text[]`,
+        updatedAt: new Date(),
+      })
+      .where(eq(tenants.id, ctx.tenantId));
+
     await logAudit({
       tenantId: ctx.tenantId,
       userId: ctx.userId,
