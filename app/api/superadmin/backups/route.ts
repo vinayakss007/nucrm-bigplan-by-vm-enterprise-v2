@@ -96,7 +96,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
           storagePath: backupRecords.storagePath,
           storageType: backupRecords.storageType,
           durationMs: backupRecords.durationMs,
-          initiatedAuto: backupRecords.initiatedAuto,
           createdAt: backupRecords.createdAt,
           completedAt: backupRecords.completedAt,
           expiresAt: backupRecords.expiresAt,

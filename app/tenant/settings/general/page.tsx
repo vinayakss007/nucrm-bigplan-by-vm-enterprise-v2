@@ -43,6 +43,7 @@ const CURRENCIES = ['USD','EUR','GBP','INR','AED','SGD','AUD','CAD','JPY'];
 interface SubdomainCheck {
   available?: boolean;
   current?: boolean;
+  reason?: string;
 }
 
 interface WorkspaceData {
@@ -66,12 +67,13 @@ interface WorkspaceData {
 
 export default function TenantGeneralSettings() {
   const [tenantOverride, setTenantOverride] = useState<WorkspaceData | null>(null);
-  const [form, setForm]     = useState({ name:'', primary_color:'#7c3aed', industry:'', subdomain:'', custom_domain:'', settings:{ timezone:'UTC', currency:'USD', autoInvoiceOnWon:false } });
+  const [form, setForm]     = useState({ name:'', primary_color:'#7c3aed', industry:'', subdomain:'', custom_domain:'', logo_url:'', favicon_url:'', settings:{ timezone:'UTC', currency:'USD', autoInvoiceOnWon:false } });
   const [exporting, setExporting] = useState(false);
   const [checkingSubdomain, setCheckingSubdomain] = useState(false);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
+  const [uploadingKind, setUploadingKind] = useState<'logo'|'favicon'|null>(null);
   const [subdomainAvailable, setSubdomainAvailable] = useState<boolean|null>(null);
+  const [subdomainCurrent, setSubdomainCurrent] = useState(false);
+  const [subdomainReason, setSubdomainReason] = useState<string|null>(null);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
   // #1328: load workspace via TanStack Query (was raw fetch + useEffect).
@@ -105,6 +107,7 @@ export default function TenantGeneralSettings() {
         name: fetchedTenant.name || '', primary_color: fetchedTenant.primaryColor || '#7c3aed',
         industry: fetchedTenant.industry || '', subdomain: fetchedTenant.subdomain || '',
         custom_domain: fetchedTenant.customDomain || '',
+        logo_url: fetchedTenant.logoUrl || '', favicon_url: fetchedTenant.faviconUrl || '',
         settings: {
           timezone: fetchedTenant.settings?.timezone || 'UTC',
           currency: fetchedTenant.settings?.currency || 'USD',
@@ -115,16 +118,43 @@ export default function TenantGeneralSettings() {
   }, [fetchedTenant]);
 
   const checkSubdomain = async (val: string) => {
-    if (!val || val.length < 3) { setSubdomainAvailable(null); return; }
+    if (!val || val.length < 3) {
+      setSubdomainAvailable(null); setSubdomainCurrent(false); setSubdomainReason(null); return;
+    }
     setCheckingSubdomain(true);
     const r = await fetchJsonSafe<SubdomainCheck>(`/api/tenant/subdomain/check?subdomain=${encodeURIComponent(val)}`);
     if (r.status === 'ok') {
-      const { available, current } = r.data;
-      setSubdomainAvailable(Boolean(available && !current));
+      setSubdomainAvailable(Boolean(r.data.available));
+      setSubdomainCurrent(Boolean(r.data.current));
+      setSubdomainReason(r.data.reason || null);
     } else {
       setSubdomainAvailable(null);
+      setSubdomainCurrent(false);
+      setSubdomainReason('Could not check subdomain availability. Try again.');
     }
     setCheckingSubdomain(false);
+  };
+
+  const uploadBrandingImage = async (kind: 'logo' | 'favicon', file: File) => {
+    if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)) {
+      toast.error('Choose a PNG, JPEG, GIF or WebP image'); return;
+    }
+    if (file.size > 2 * 1024 * 1024) { toast.error('Image must be 2 MB or smaller'); return; }
+    setUploadingKind(kind);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('kind', kind);
+      const res = await fetchJsonOrThrow<{ data?: { url?: string } }>('/api/tenant/branding/upload', { method: 'POST', body: fd });
+      const url = res.data?.url;
+      if (!url) throw new Error('Upload returned no file URL');
+      setForm(f => ({ ...f, [kind === 'logo' ? 'logo_url' : 'favicon_url']: url }));
+      toast.success(`${kind === 'logo' ? 'Logo' : 'Favicon'} uploaded — save to apply`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploadingKind(null);
+    }
   };
 
   const saveMutation = useMutation({
@@ -211,25 +241,22 @@ export default function TenantGeneralSettings() {
               <span id="gen-logo-label" className="block text-xs font-medium text-muted-foreground mb-2">Logo</span>
               <div className="flex items-center gap-3" role="group" aria-labelledby="gen-logo-label">
                 <div className="w-16 h-16 rounded-lg bg-muted flex items-center justify-center border border-border overflow-hidden">
-                  {logoPreview || (tenant && typeof tenant.logoUrl === 'string' && tenant.logoUrl) ? (
-                    <Image src={logoPreview || (tenant && typeof tenant.logoUrl === 'string' ? tenant.logoUrl : '')} className="w-full h-full object-contain" alt="Logo" width={64} height={64} />
+                  {form.logo_url || tenant?.logoUrl ? (
+                    <Image src={form.logo_url || (typeof tenant?.logoUrl === 'string' ? tenant.logoUrl : '')} className="w-full h-full object-contain" alt="Logo" width={64} height={64} />
                   ) : (
                     <Globe className="w-6 h-6 text-muted-foreground" />
                   )}
                 </div>
                 <div>
-                  <label htmlFor="gen-logo-file" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
-                    Upload logo
-                    <input id="gen-logo-file" type="file" accept="image/*" className="hidden" onChange={e => {
+                  <label htmlFor="gen-logo-file" className={cn('cursor-pointer text-xs', uploadingKind === 'logo' ? 'text-muted-foreground' : 'text-violet-600 hover:text-violet-700')}>
+                    {uploadingKind === 'logo' ? 'Uploading…' : 'Upload logo'}
+                    <input id="gen-logo-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" disabled={uploadingKind !== null} onChange={e => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onload = () => setLogoPreview(reader.result as string);
-                        reader.readAsDataURL(file);
-                      }
+                      if (file) void uploadBrandingImage('logo', file);
+                      e.target.value = '';
                     }}/>
                   </label>
-                  <p className="text-xs text-muted-foreground">PNG, JPG up to 2MB</p>
+                  <p className="text-xs text-muted-foreground">PNG, JPG, GIF, WebP up to 2MB</p>
                 </div>
               </div>
             </div>
@@ -237,22 +264,19 @@ export default function TenantGeneralSettings() {
               <span id="gen-favicon-label" className="block text-xs font-medium text-muted-foreground mb-2">Favicon</span>
               <div className="flex items-center gap-3" role="group" aria-labelledby="gen-favicon-label">
                 <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center border border-border overflow-hidden">
-                  {faviconPreview || tenant?.faviconUrl ? (
-                    <Image src={faviconPreview || (tenant?.faviconUrl as string) || ''} className="w-full h-full object-contain" alt="Favicon" width={64} height={64} />
+                  {form.favicon_url || tenant?.faviconUrl ? (
+                    <Image src={form.favicon_url || (tenant?.faviconUrl as string) || ''} className="w-full h-full object-contain" alt="Favicon" width={64} height={64} />
                   ) : (
                     <Globe className="w-4 h-4 text-muted-foreground" />
                   )}
                 </div>
                 <div>
-                  <label htmlFor="gen-favicon-file" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
-                    Upload favicon
-                    <input id="gen-favicon-file" type="file" accept="image/*" className="hidden" onChange={e => {
+                  <label htmlFor="gen-favicon-file" className={cn('cursor-pointer text-xs', uploadingKind === 'favicon' ? 'text-muted-foreground' : 'text-violet-600 hover:text-violet-700')}>
+                    {uploadingKind === 'favicon' ? 'Uploading…' : 'Upload favicon'}
+                    <input id="gen-favicon-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" disabled={uploadingKind !== null} onChange={e => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onload = () => setFaviconPreview(reader.result as string);
-                        reader.readAsDataURL(file);
-                      }
+                      if (file) void uploadBrandingImage('favicon', file);
+                      e.target.value = '';
                     }}/>
                   </label>
                   <p className="text-xs text-muted-foreground">32x32 PNG preferred</p>
@@ -315,7 +339,7 @@ export default function TenantGeneralSettings() {
                   onChange={e => {
                     const val = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,40);
                     setForm(f=>({...f,subdomain:val}));
-                    setSubdomainAvailable(null);
+                    setSubdomainAvailable(null); setSubdomainCurrent(false); setSubdomainReason(null);
                   }}
                   onBlur={e => checkSubdomain(e.target.value)}
                   className={inp + ' pr-8'}
@@ -336,7 +360,9 @@ export default function TenantGeneralSettings() {
                 </button>
               </div>
             )}
-            {subdomainAvailable===false && <p className="text-xs text-red-500 mt-1">This subdomain is already taken. Try another.</p>}
+            {subdomainAvailable===true && <p className="text-xs text-emerald-600 mt-1">{subdomainCurrent ? 'This is your current subdomain.' : 'This subdomain is available.'}</p>}
+            {subdomainAvailable===false && <p className="text-xs text-red-500 mt-1">{subdomainReason || 'This subdomain is already taken. Try another.'}</p>}
+            {subdomainAvailable===null && subdomainReason && <p className="text-xs text-amber-600 mt-1">{subdomainReason}</p>}
           </div>
           <div>
             <label htmlFor="gen-custom-domain-optional-enterprise-plan" className="block text-xs font-medium text-muted-foreground mb-1">Custom Domain <span className="text-muted-foreground/50">(optional — Enterprise plan)</span></label>

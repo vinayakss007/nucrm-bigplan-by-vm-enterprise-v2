@@ -163,7 +163,7 @@ export default function SecuritySettingsPage() {
     mutationFn: async () => {
       return fetchJsonOrThrow<CleanupResult>('/api/tenant/trash/auto-cleanup', { method: 'POST' });
     },
-    onSuccess: (data) => {
+    onSuccess: (data) => { setShowCleanupConfirm(false);
       toast.success(`Cleaned up ${data.cleaned_up.contacts + data.cleaned_up.companies + data.cleaned_up.deals + data.cleaned_up.tasks + data.cleaned_up.leads} items`);
       queryClient.invalidateQueries({ queryKey: TRASH_CLEANUP_QUERY });
     },
@@ -582,7 +582,7 @@ export default function SecuritySettingsPage() {
           <div className="flex gap-2">
             <button
               onClick={() => setShowCleanupConfirm(true)}
-              disabled={cleanupMutation.isPending}
+              disabled={cleanupMutation.isPending || Boolean(trashError) || Boolean(cleanupError) || !cleanupData}
               className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted disabled:opacity-50"
             >
               Run Cleanup Now
@@ -599,7 +599,7 @@ export default function SecuritySettingsPage() {
           </DialogHeader>
           <div className="flex gap-2 mt-4">
             <button onClick={() => setShowCleanupConfirm(false)} className="flex-1 py-2 rounded-lg border border-border hover:bg-accent text-sm font-medium">Cancel</button>
-            <button onClick={() => { setShowCleanupConfirm(false); cleanupMutation.mutate(); }} className="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">Run cleanup</button>
+            <button onClick={() => cleanupMutation.mutate()} disabled={cleanupMutation.isPending} className="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50">Run cleanup</button>
           </div>
         </DialogContent>
       </Dialog>
@@ -677,10 +677,7 @@ export default function SecuritySettingsPage() {
               {ipWhitelist.map((ip) => (
                 <div key={ip} className="flex items-center justify-between p-3 rounded-lg border border-border bg-background">
                   <code className="text-sm font-mono">{ip}</code>
-                  <button
-                    onClick={() => removeIp(ip)}
-                    className="text-red-500 hover:text-red-600 text-sm"
-                  >
+                  <button onClick={() => removeIp(ip)} disabled={savingIp || Boolean(ipError)} className="text-red-500 hover:text-red-600 text-sm disabled:opacity-50 disabled:cursor-not-allowed">
                     Remove
                   </button>
                 </div>

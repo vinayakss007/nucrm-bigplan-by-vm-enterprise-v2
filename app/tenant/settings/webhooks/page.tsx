@@ -216,12 +216,12 @@ export default function WebhooksPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold">Webhooks</h1>
           <p className="text-sm text-muted-foreground">Send real-time events to external services when things happen in NuCRM</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/tenant/settings/webhooks/logs" className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent hover:border-violet-300 transition-colors">
             <ExternalLink className="w-3.5 h-3.5" />Logs
           </Link>
@@ -378,7 +378,7 @@ export default function WebhooksPage() {
                 </div>
               )}
               <div className="p-4">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
                     wh.is_active ? 'bg-emerald-100 dark:bg-emerald-950/40' : 'bg-muted')}>
                     <Globe className={cn('w-4 h-4', wh.is_active ? 'text-emerald-600' : 'text-muted-foreground')} />
@@ -397,7 +397,7 @@ export default function WebhooksPage() {
                       {(wh.failed_count ?? 0) > 0 && <span className="text-red-500 font-medium">{wh.failed_count} failed</span>}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
                     <button onClick={() => startEdit(wh)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">
                       Edit
                     </button>

@@ -116,7 +116,7 @@ export default function RBACSettingsPage() {
 
       {/* Tab Navigation */}
       <div className="border-b border-border">
-        <nav className="-mb-px flex space-x-8">
+        <nav className="-mb-px flex gap-x-6 overflow-x-auto">
           {tabs.map(tab => (
             <button
               key={tab.id}

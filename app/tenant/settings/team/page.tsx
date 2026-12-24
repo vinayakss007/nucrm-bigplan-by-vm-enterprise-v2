@@ -70,7 +70,10 @@ export default async function TeamPage() {
       description: rolesTable.description,
     })
     .from(rolesTable)
-    .where(or(isNull(rolesTable.tenantId), eq(rolesTable.tenantId, ctx.tenantId)))
+    .where(and(
+      isNull(rolesTable.deletedAt),
+      or(isNull(rolesTable.tenantId), eq(rolesTable.tenantId, ctx.tenantId)),
+    ))
     .orderBy(asc(rolesTable.name)),
   ]);
 

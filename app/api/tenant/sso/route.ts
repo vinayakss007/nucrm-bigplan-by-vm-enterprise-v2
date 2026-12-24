@@ -8,33 +8,53 @@ import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { ssoProviders } from '@/drizzle/schema/infra';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
+const blankToUndefined = (v: unknown) =>
+  typeof v === 'string' && v.trim() === '' ? undefined : v;
+const optionalUrl = z.preprocess(blankToUndefined, z.string().trim().url().optional());
+const optionalText = z.preprocess(blankToUndefined, z.string().trim().optional());
+const optionalSecret = z.preprocess(
+  (v) => (typeof v === 'string' && v === '' ? undefined : v),
+  z.string().optional(),
+);
+
 const ssoConfigSchema = z.object({
   providerType: z.enum(['saml', 'oidc']),
-  name: z.string().min(1).max(100),
+  name: z.string().trim().min(1).max(100),
   config: z.object({
     // SAML fields
-    entityId: z.string().optional(),
-    ssoUrl: z.string().url().optional(),
-    certificate: z.string().optional(),
+    entityId: optionalText,
+    ssoUrl: optionalUrl,
+    certificate: optionalText,
     // OIDC fields
-    clientId: z.string().optional(),
-    clientSecret: z.string().optional(),
-    issuer: z.string().optional(),
-    authorizationEndpoint: z.string().url().optional(),
-    tokenEndpoint: z.string().url().optional(),
-    userinfoEndpoint: z.string().url().optional(),
-    redirectUri: z.string().url().optional(),
+    clientId: optionalText,
+    clientSecret: optionalSecret,
+    issuer: optionalText,
+    authorizationEndpoint: optionalUrl,
+    tokenEndpoint: optionalUrl,
+    userinfoEndpoint: optionalUrl,
+    redirectUri: optionalUrl,
     scopes: z.array(z.string()).optional(),
   }),
   isActive: z.boolean().optional().default(true),
 });
+
+/** PUT accepts only the fields the legacy form edits; unknown keys are refused. */
+const ssoUpdateSchema = z.object({
+  id: z.string().trim().min(1),
+  providerType: z.enum(['saml', 'oidc']).optional(),
+  name: z.string().trim().min(1).max(100).optional(),
+  config: ssoConfigSchema.shape.config.optional(),
+  isActive: z.boolean().optional(),
+  expectedUpdatedAt: z.string().optional(),
+  _updated_at: z.string().optional(),
+}).strict();
 
 interface SsoProviderRow {
   id: string;
@@ -114,7 +134,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const providers = await db
       .select(PROVIDER_COLUMNS)
       .from(ssoProviders)
-      .where(eq(ssoProviders.tenantId, ctx.tenantId));
+      .where(and(eq(ssoProviders.tenantId, ctx.tenantId), isNull(ssoProviders.deletedAt)));
 
     return NextResponse.json({ data: providers.map(maskProvider) });
  
@@ -158,16 +178,12 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
 
     const body = await readJsonBody(req);
-    const { id, ...updateFields } = body;
+    const validated = validateBody(ssoUpdateSchema, body);
+    if (validated instanceof NextResponse) return validated;
+    const { id, ...updateFields } = validated.data;
 
-    if (!id) {
-      return NextResponse.json({ error: 'Provider id is required' }, { status: 400 });
-    }
-
- 
- 
- 
-    const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;
+    const expectedRaw = updateFields.expectedUpdatedAt ?? updateFields._updated_at;
+    const expectedUpdatedAt = expectedRaw ? new Date(expectedRaw) : null;
     const guard = await concurrencyGuard(db, ssoProviders, id, ctx.tenantId, expectedUpdatedAt);
     if (guard) return guard;
 
@@ -180,7 +196,11 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       const [existing] = await db
         .select({ config: ssoProviders.config })
         .from(ssoProviders)
-        .where(and(eq(ssoProviders.id, id), eq(ssoProviders.tenantId, ctx.tenantId)))
+        .where(and(
+          eq(ssoProviders.id, id),
+          eq(ssoProviders.tenantId, ctx.tenantId),
+          isNull(ssoProviders.deletedAt),
+        ))
         .limit(1);
       updateData['config'] = keepStoredSecret(
         updateFields.config as Record<string, unknown>,
@@ -193,7 +213,8 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       .where(
         and(
           eq(ssoProviders.id, id),
-          eq(ssoProviders.tenantId, ctx.tenantId)
+          eq(ssoProviders.tenantId, ctx.tenantId),
+          isNull(ssoProviders.deletedAt),
         )
       )
       .returning();
@@ -205,5 +226,31 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     return NextResponse.json({ data: maskProvider(updated as SsoProviderRow) });
  
  
+  } catch (err) { return apiError(err); }
+});
+
+export const DELETE = withApiRoute(async (req: NextRequest) => {
+  try {
+    const limited = await rateLimitMutating(req, 'ssoProviders', 'delete');
+    if (limited) return limited;
+    const ctx = await requireAuth(req);
+    if (ctx instanceof NextResponse) return ctx;
+    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+
+    const id = new URL(req.url).searchParams.get('id')?.trim();
+    if (!id) return NextResponse.json({ error: 'Provider id is required' }, { status: 400 });
+
+    const [deleted] = await db
+      .update(ssoProviders)
+      .set({ isActive: false, deletedAt: new Date(), updatedAt: new Date() })
+      .where(and(
+        eq(ssoProviders.id, id),
+        eq(ssoProviders.tenantId, ctx.tenantId),
+        isNull(ssoProviders.deletedAt),
+      ))
+      .returning({ id: ssoProviders.id });
+
+    if (!deleted) return NextResponse.json({ error: 'SSO provider not found' }, { status: 404 });
+    return NextResponse.json({ ok: true, id: deleted.id });
   } catch (err) { return apiError(err); }
 });

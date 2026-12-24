@@ -173,7 +173,14 @@ export default function AIProvidersPage() {
       toast.success('AI providers saved');
       const cleared: Record<string, ProviderConfig> = {};
       for (const k of Object.keys(providers)) {
-        cleared[k] = { ...providers[k]!, api_key: undefined, api_key_set: providers[k]!.api_key ? true : providers[k]!.api_key_set };
+        const typed = providers[k]!.api_key;
+        cleared[k] = {
+          ...providers[k]!,
+          api_key: undefined,
+          api_key_set: typed ? true : providers[k]!.api_key_set,
+          api_key_present: typed ? true : providers[k]!.api_key_present,
+          api_key_prefix: typed ? `…${typed.slice(-4)}` : providers[k]!.api_key_prefix,
+        };
       }
       setData(cleared);
       setOriginal(cleared);
@@ -229,7 +236,9 @@ export default function AIProvidersPage() {
           const cfg = data[p] ?? { enabled: false, default_model: '', temperature: 0.4, max_tokens: 1024, fallback_priority: 99 };
           const preset = AI_PROVIDER_PRESETS[p];
           const isCustom = !preset;
-          const ready = cfg.enabled && ((cfg.api_key_set || !!cfg.api_key || cfg.api_key_present) || !!cfg.base_url);
+          // GET answers api_key_present/api_key_prefix from the vault; older shapes used api_key_set.
+          const keyPresent = Boolean(cfg.api_key_set || cfg.api_key_present);
+          const ready = cfg.enabled && (keyPresent || !!cfg.api_key || !!cfg.base_url);
           const effectiveKeyType = cfg.key_type;
           const keyTypeInfo = effectiveKeyType ? KEY_TYPE_LABELS[effectiveKeyType] : null;
           const models = modelCache[p] ?? [];
@@ -382,7 +391,7 @@ export default function AIProvidersPage() {
               </div>
 
               {/* API key */}
-              <Field label={cfg.api_key_set ? 'API key (replace to update)' : 'API key'}>
+              <Field label={keyPresent ? 'API key (replace to update)' : 'API key'}>
                 <div className="relative">
                   <input
                     type={showKey[p] ? 'text' : 'password'}
@@ -390,7 +399,9 @@ export default function AIProvidersPage() {
                     aria-label="API key"
                     value={cfg.api_key ?? ''}
                     onChange={e => setField(p, 'api_key', e.target.value)}
-                    placeholder={cfg.api_key_set ? '•••••••• already saved' : 'sk-…'}
+                    placeholder={keyPresent
+                      ? (cfg.api_key_prefix ? `•••••••• already saved (${cfg.api_key_prefix})` : '•••••••• already saved')
+                      : 'sk-…'}
                   />
                   <button type="button" onClick={() => setShowKey(s => ({ ...s, [p]: !s[p] }))}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground">

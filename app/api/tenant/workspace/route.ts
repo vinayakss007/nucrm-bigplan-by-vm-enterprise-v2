@@ -32,6 +32,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         plan_id: tenants.planId,
         status: tenants.status,
         logoUrl: tenants.logoUrl,
+        faviconUrl: tenants.faviconUrl,
         primaryColor: tenants.primaryColor,
         industry: tenants.industry,
         companySize: tenants.companySize,
@@ -176,6 +177,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       updateData.settings = { ...existingSettings, ...(body.settings as Record<string, unknown>) };
     }
     if (body.logo_url !== undefined) updateData.logoUrl = body.logo_url;
+    if (body.favicon_url !== undefined) updateData.faviconUrl = body.favicon_url;
     if (body.subdomain !== undefined) updateData.subdomain = body.subdomain;
     if (body.custom_domain !== undefined) updateData.customDomain = body.custom_domain;
 

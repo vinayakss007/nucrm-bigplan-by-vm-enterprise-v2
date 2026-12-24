@@ -98,3 +98,5 @@ semgrep.sarif
 
 # #2621 — the runtime log the logger writes to cwd; never a commit candidate
 nucrm.log
+# Runtime uploads (branding images, backups, etc.)
+/uploads/
