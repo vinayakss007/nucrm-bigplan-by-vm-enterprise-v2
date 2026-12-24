@@ -12,6 +12,7 @@ import {
   BrainCircuit, Save, Loader2, ShieldX, ExternalLink, ArrowUpDown, Eye, EyeOff,
   User, Building2, Globe, RefreshCw, ChevronDown, Plus, Trash2, Info,
 } from 'lucide-react';
+import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
 import { labelFieldControl } from '@/components/ui/label-field-controls';
 import toast from 'react-hot-toast';
@@ -64,7 +65,7 @@ export default function AIProvidersPage() {
   // editable copy (data/original) is seeded from the query once loaded so the
   // dirty-tracking + discard flow is preserved and a background refetch never
   // clobbers in-progress edits.
-  const { data: providersData, isLoading: providersLoading } = useApiQuery<{ providers?: Record<string, ProviderConfig> }>(
+  const { data: providersData, isLoading: providersLoading, error: providersError, refetch: refetchProviders } = useApiQuery<{ providers?: Record<string, ProviderConfig> }>(
     ['tenant', 'admin', 'ai-providers'],
     '/api/tenant/admin/ai-providers',
     { retry: false },
@@ -76,6 +77,7 @@ export default function AIProvidersPage() {
   );
   const loading = providersLoading || meLoading;
   const isAdmin = meData?.is_admin ?? false;
+  const providersFailed = Boolean(providersError) && !providersData;
 
   const fetchedProviders = providersData?.providers;
   useEffect(() => {
@@ -141,12 +143,16 @@ export default function AIProvidersPage() {
     toast.success(`Added "${id}" — set API key and model below`);
   };
 
-  const removeProvider = (id: string) => {
-    setData(prev => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
+  const removeProvider = async (id: string) => {
+    try {
+      await fetchJsonOrThrow(`/api/tenant/admin/ai-providers?provider=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to remove provider');
+      return;
+    }
+    setData(prev => { const next = { ...prev }; delete next[id]; return next; });
+    setOriginal(prev => { if (!prev) return prev; const next = { ...prev }; delete next[id]; return next; });
+    toast.success(`Removed "${id}"`);
   };
 
   const saveMutation = useMutation({
@@ -181,6 +187,16 @@ export default function AIProvidersPage() {
         <p className="font-semibold text-amber-700 dark:text-amber-300">Admins only</p>
         <p className="text-sm text-amber-700/70 dark:text-amber-300/70">AI providers are configured by admins.</p>
       </div>
+    </div>
+  );
+
+  if (providersFailed) return (
+    <div className="space-y-5 animate-fade-in">
+      <h1 className="text-xl font-bold flex items-center gap-2"><BrainCircuit className="w-5 h-5 text-violet-600" />AI Providers</h1>
+      <InlineErrorState
+        message={`Failed to load AI providers: ${providersError?.message || 'no response from the server'}. The form is hidden rather than shown empty, so nothing here can be saved over your real configuration.`}
+        onRetry={refetchProviders}
+      />
     </div>
   );
 
@@ -262,7 +278,7 @@ export default function AIProvidersPage() {
                 </div>
                 <div className="flex items-center gap-1 mt-1">
                   {isCustom && (
-                    <button type="button" onClick={() => removeProvider(p)}
+                    <button type="button" onClick={() => void removeProvider(p)}
                       className="p-1 text-muted-foreground hover:text-red-500 transition-colors" title="Remove custom provider">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
