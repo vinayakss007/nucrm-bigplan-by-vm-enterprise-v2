@@ -17,6 +17,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 import { getRetryDelay, webhookSignature } from '@/lib/webhooks';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * POST /api/tenant/webhooks/retry
@@ -48,12 +49,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const body = await readJsonBody(request);
     const deliveryId = (body as { delivery_id?: string } | null)?.delivery_id;
     if (!deliveryId) {
-      return NextResponse.json({ error: 'delivery_id required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'delivery_id required'), { status: 400 });
     }
 
     const [row] = await db
@@ -95,10 +96,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       .limit(1);
 
     if (!parent || parent.deletedAt) {
-      return NextResponse.json({ error: 'The webhook this delivery belonged to has been deleted, so it cannot be sent.' }, { status: 410 });
+      return NextResponse.json(apiFail('GONE', 'The webhook this delivery belonged to has been deleted, so it cannot be sent.'), { status: 410 });
     }
     if (!parent.isActive) {
-      return NextResponse.json({ error: 'The webhook is disabled. Enable it before retrying.' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'The webhook is disabled. Enable it before retrying.'), { status: 409 });
     }
 
     // The stored payload went through jsonb, so re-serialising is not guaranteed
@@ -153,12 +154,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       if (err instanceof SsrfBlockedError) {
         // Never retryable: the target stays blocked however often we knock.
         await finish({ status: 'dead_letter', errorMessage: `Blocked by SSRF protection: ${err.reason}`, nextRetryAt: null, attempt: nextAttempt });
-        return NextResponse.json({ error: 'Blocked by SSRF protection.', data: { delivery_id: deliveryId, status: 'dead_letter' } }, { status: 502 }); // #4504: err.reason stays in the persisted errorMessage above, not the response
+        return NextResponse.json(apiFail('BAD_GATEWAY', 'Blocked by SSRF protection.', { delivery_id: deliveryId, status: 'dead_letter' }), { status: 502 }); // #4504: err.reason stays in the persisted errorMessage above, not the response
       }
       const state = failureState();
       const message = err instanceof Error ? err.message : String(err);
       const saved = await finish({ ...state, errorMessage: message, responseStatus: null, deliveredAt: null, failedAt: new Date(), attempt: nextAttempt });
-      if (!saved) return NextResponse.json({ error: 'Delivery no longer exists.' }, { status: 404 });
+      if (!saved) return NextResponse.json(apiFail('NOT_FOUND', 'Delivery no longer exists.'), { status: 404 });
       // A transport failure is still an answer about the delivery: report the
       // retry as failed (200) rather than as a broken endpoint.
       return NextResponse.json({
@@ -169,7 +170,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const responseStatus = res.status;
     if (res.ok) {
       const saved = await finish({ status: 'delivered', responseStatus, deliveredAt: new Date(), errorMessage: null, responseBody: null, nextRetryAt: null, attempt: nextAttempt });
-      if (!saved) return NextResponse.json({ error: 'Delivery no longer exists.' }, { status: 404 });
+      if (!saved) return NextResponse.json(apiFail('NOT_FOUND', 'Delivery no longer exists.'), { status: 404 });
       return NextResponse.json({ data: { delivery_id: deliveryId, status: 'delivered', response_status: responseStatus, retried_at: new Date().toISOString() } });
     }
 
@@ -187,7 +188,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       failedAt: new Date(),
       attempt: nextAttempt,
     });
-    if (!saved) return NextResponse.json({ error: 'Delivery no longer exists.' }, { status: 404 });
+    if (!saved) return NextResponse.json(apiFail('NOT_FOUND', 'Delivery no longer exists.'), { status: 404 });
     return NextResponse.json({
       data: { delivery_id: deliveryId, status: state.status, response_status: responseStatus, retried_at: new Date().toISOString() },
     });
