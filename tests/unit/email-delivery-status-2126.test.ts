@@ -30,6 +30,8 @@ const USER_A = '22222222-2222-4222-8222-222222222222';
 
 const mockSendEmail = vi.hoisted(() => vi.fn());
 
+const selectLimitQueue: unknown[][] = [];
+
 const mockDb = {
   update: vi.fn(),
   insert: vi.fn(() => ({
@@ -47,7 +49,7 @@ const mockDb = {
   select: vi.fn(() => {
     const chain: Record<string, unknown> = {};
     for (const step of ['from', 'innerJoin', 'where', 'orderBy']) chain[step] = () => chain;
-    chain.limit = () => Promise.resolve([]);
+    chain.limit = () => Promise.resolve(selectLimitQueue.length > 0 ? (selectLimitQueue.shift() as unknown[]) : []);
     return chain;
   }),
 };
@@ -97,6 +99,9 @@ const invite = () => import('@/app/api/tenant/invite/send/route');
 beforeEach(() => {
   vi.clearAllMocks();
   mockSendEmail.mockResolvedValue({ success: true, provider: 'resend', messageId: 'msg-1' });
+  // invite/send: 1st select = memberCheck (no existing member), 2nd = role lookup (role exists)
+  selectLimitQueue.length = 0;
+  selectLimitQueue.push([], [{ id: 'role-1' }]);
 });
 
 describe('#2126 — POST /api/auth/resend-verification reports delivery, not just the row', () => {
@@ -140,5 +145,14 @@ describe('#2126 — POST /api/tenant/invite/send takes delivery from the result,
     const res = await call(await invite(), '/api/tenant/invite/send', body);
     expect(res.status).toBe(200);
     expect(res.json).toEqual({ ok: true, email_failed: true });
+  });
+
+  it('rejects an unknown/soft-deleted role before creating the invite', async () => {
+    selectLimitQueue.length = 0;
+    selectLimitQueue.push([], []); // member ok, role not found
+    const res = await call(await invite(), '/api/tenant/invite/send', body);
+    expect(res.status).toBe(400);
+    expect(res.json).toEqual({ ok: false, error: { code: 'BAD_REQUEST', message: 'Invalid role' } });
+    expect(mockSendEmail).not.toHaveBeenCalled();
   });
 });
