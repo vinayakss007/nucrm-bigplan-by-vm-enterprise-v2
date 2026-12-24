@@ -111,10 +111,17 @@ export default function PreferencesPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      // #5022: only persist keys the operator actually changed. The GET returns a resolved map
+      // (platform defaults + workspace defaults + user overrides), so sending the whole thing
+      // would pin workspace defaults as personal overrides and stop future workspace changes.
+      const changed: Prefs = {};
+      for (const k of Object.keys(prefs)) {
+        if (JSON.stringify(prefs[k]) !== JSON.stringify(original[k])) changed[k] = prefs[k];
+      }
       await fetchJsonOrThrow('/api/user/preferences', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(prefs),
+        body: JSON.stringify(changed),
       });
     },
     onSuccess: () => {
