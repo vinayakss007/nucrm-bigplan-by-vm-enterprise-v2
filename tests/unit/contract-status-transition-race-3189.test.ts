@@ -186,8 +186,8 @@ describe('a status write claims the status it vetted against (#3189)', () => {
     const res = await put({ status: 'suspended' });
     const said = await res.text();
     expect(res.status, said).toBe(409);
-    expect(JSON.parse(said).error).toContain('concurrently');
-    expect(JSON.parse(said).error).toContain('active');
+    expect(JSON.parse(said).error.message).toContain('concurrently');
+    expect(JSON.parse(said).error.message).toContain('active');
     expect(state.audits, 'the lost claim was still audit-logged as an update').toEqual([]);
     expect(state.updates).toHaveLength(1);
   });
@@ -238,7 +238,7 @@ describe('what #3189 does not change', () => {
     const res = await put({ status: 'active' });
     const said = await res.text();
     expect(res.status, said).toBe(400);
-    expect(JSON.parse(said).error).toContain('terminated');
+    expect(JSON.parse(said).error.message).toContain('terminated');
     expect(state.updates, 'the refused write still landed').toEqual([]);
     expect(state.audits).toEqual([]);
   });

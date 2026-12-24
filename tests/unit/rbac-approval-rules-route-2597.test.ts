@@ -138,7 +138,10 @@ describe('GET /api/tenant/rbac/approval-rules (#2597)', () => {
     asRep();
     const res = (await GET(jsonReq(GET_URL), {} as never)) as NextResponse;
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'Admin required' });
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: { code: 'FORBIDDEN', message: 'Admin required' },
+    });
   });
 
   it('answers 200 with an empty list when no rules are configured', async () => {

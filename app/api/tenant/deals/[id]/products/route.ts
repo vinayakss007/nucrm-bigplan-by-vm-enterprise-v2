@@ -16,6 +16,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const createDealProductSchema = z.object({
   product_name: z.string().trim().min(1, 'Product name is required').max(200),
@@ -57,7 +58,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
     const dealId = (await params).id;
 
     if (!(await assertDeal(ctx, dealId))) {
-      return NextResponse.json({ error: 'Deal not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Deal not found'), { status: 404 });
     }
 
     const items = await db
@@ -95,7 +96,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     const dealId = (await params).id;
 
     if (!(await assertDeal(ctx, dealId))) {
-      return NextResponse.json({ error: 'Deal not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Deal not found'), { status: 404 });
     }
 
     const body = await readJsonBody(req);
@@ -131,12 +132,12 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     // Without this the write was keyed on a deal id the caller chose, and nothing
     // asked whether that deal exists, is theirs, or is soft-deleted (#2709).
     if (!(await assertDeal(ctx, dealId))) {
-      return NextResponse.json({ error: 'Deal not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Deal not found'), { status: 404 });
     }
 
     const body = await readJsonBody(req);
     const itemId = body?.item_id;
-    if (!itemId) return NextResponse.json({ error: 'item_id is required' }, { status: 400 });
+    if (!itemId) return NextResponse.json(apiFail('BAD_REQUEST', 'item_id is required'), { status: 400 });
 
     const validated = validateBody(updateDealProductSchema, body);
     if (validated instanceof NextResponse) return validated;
@@ -163,7 +164,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       ))
       .returning();
 
-    if (!updated) return NextResponse.json({ error: 'Item not found' }, { status: 404 });
+    if (!updated) return NextResponse.json(apiFail('NOT_FOUND', 'Item not found'), { status: 404 });
     return NextResponse.json({ data: updated });
   } catch (err) { return apiError(err); }
 });
@@ -181,11 +182,11 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
     const dealId = (await params).id;
 
     if (!(await assertDeal(ctx, dealId))) {
-      return NextResponse.json({ error: 'Deal not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Deal not found'), { status: 404 });
     }
 
     const itemId = new URL(req.url).searchParams.get('item_id');
-    if (!itemId) return NextResponse.json({ error: 'item_id query parameter is required' }, { status: 400 });
+    if (!itemId) return NextResponse.json(apiFail('BAD_REQUEST', 'item_id query parameter is required'), { status: 400 });
 
     const [deleted] = await db.update(dealProducts)
       .set({ deletedAt: new Date() })
@@ -197,7 +198,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       ))
       .returning();
 
-    if (!deleted) return NextResponse.json({ error: 'Item not found' }, { status: 404 });
+    if (!deleted) return NextResponse.json(apiFail('NOT_FOUND', 'Item not found'), { status: 404 });
     return NextResponse.json({ data: { id: itemId, deleted: true } });
   } catch (err) { return apiError(err); }
 });

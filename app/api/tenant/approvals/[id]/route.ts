@@ -43,20 +43,20 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const { id } = await params;
-    if (!id) return NextResponse.json({ error: 'request id required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'request id required'), { status: 400 });
 
     let body: PatchBody;
-    try { body = await readJsonBody(req) as PatchBody; } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req) as PatchBody; } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const action = body.action;
     if (action !== 'approve' && action !== 'reject' && action !== 'edit') {
-      return NextResponse.json({ error: "action must be 'approve', 'reject' or 'edit'" }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', "action must be 'approve', 'reject' or 'edit'"), { status: 400 });
     }
     const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 1000) : '';
     if (action === 'reject' && !reason) {
-      return NextResponse.json({ error: 'reason is required when rejecting' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'reason is required when rejecting'), { status: 400 });
     }
 
     // Tenant-scope check before delegating to the engine
@@ -67,12 +67,10 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       ),
     });
     if (!existing) {
-      return NextResponse.json({ error: 'Approval request not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Approval request not found'), { status: 404 });
     }
     if (existing.status !== 'pending') {
-      return NextResponse.json({
-        error: `Approval request is already ${existing.status} — cannot ${action}`,
-      }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', `Approval request is already ${existing.status} — cannot ${action}`), { status: 409 });
     }
 
     const expectedUpdatedAt: string | Date | null | undefined = (body as Record<string, unknown>).expectedUpdatedAt as string | Date | null ?? (body as Record<string, unknown>)._updated_at as string | Date | null ?? existing.updatedAt;
@@ -133,7 +131,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     }
 
     if (!result) {
-      return NextResponse.json({ error: 'Failed to update approval request' }, { status: 500 });
+      return NextResponse.json(apiFail('INTERNAL_ERROR', 'Failed to update approval request'), { status: 500 });
     }
 
     // #4757: a workflow approval step suspends its run, and this decision is

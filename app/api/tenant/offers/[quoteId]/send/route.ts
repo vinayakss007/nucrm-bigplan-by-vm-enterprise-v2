@@ -60,21 +60,19 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     if (deny) return deny;
 
     const { quoteId } = await params;
-    if (!quoteId) return NextResponse.json({ error: 'quoteId required' }, { status: 400 });
+    if (!quoteId) return NextResponse.json(apiFail('BAD_REQUEST', 'quoteId required'), { status: 400 });
 
     const quote = await db.query.quotes.findFirst({
       where: and(eq(quotes.id, quoteId), eq(quotes.tenantId, ctx.tenantId), isNull(quotes.deletedAt)),
     });
-    if (!quote) return NextResponse.json({ error: 'Offer not found' }, { status: 404 });
+    if (!quote) return NextResponse.json(apiFail('NOT_FOUND', 'Offer not found'), { status: 404 });
 
     if (!canTransition(quote.status ?? 'draft', 'sent')) {
-      return NextResponse.json({
-        error: `Cannot send offer in '${quote.status}' state`,
-      }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', `Cannot send offer in '${quote.status}' state`), { status: 409 });
     }
 
     let body: SendBody;
-    try { body = await readJsonBody(req) as SendBody; } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req) as SendBody; } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
     const meta = readOfferMetadata(quote);
     const publicToken = meta.public_token || generatePublicToken();
 
@@ -92,7 +90,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       if (contact?.firstName) contactName = contact.firstName;
     }
     if (!toEmail) {
-      return NextResponse.json({ error: 'Buyer email required (provide to_email or attach a contact)' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Buyer email required (provide to_email or attach a contact)'), { status: 400 });
     }
 
     // Validate expires_at if provided
@@ -100,10 +98,10 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     if (body.expires_at) {
       const parsed = new Date(body.expires_at);
       if (isNaN(parsed.getTime())) {
-        return NextResponse.json({ error: 'expires_at must be a valid ISO date' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'expires_at must be a valid ISO date'), { status: 400 });
       }
       if (parsed.getTime() < Date.now()) {
-        return NextResponse.json({ error: 'expires_at cannot be in the past' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'expires_at cannot be in the past'), { status: 400 });
       }
       expiresAt = parsed;
     }
@@ -181,9 +179,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
 
     // The guard lost: nothing was written, no email went out, no audit row.
     if (!sent) {
-      return NextResponse.json({
-        error: "Cannot send offer in its current state",
-      }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'Cannot send offer in its current state'), { status: 409 });
     }
 
     // Outbound email — non-fatal if it fails

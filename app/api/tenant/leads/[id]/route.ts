@@ -22,6 +22,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { hasRecordGrant } from '@/lib/rbac/record-scope';
 import { stageLeadPatchResponse } from '@/lib/rbac/approval-producer';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * PATCH body schema — every field the route consumes, all routed through Zod.
@@ -94,7 +95,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     });
     
     if (!lead) {
-      return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Lead not found'), { status: 404 });
     }
 
     // #2692 — the rule contacts/deals/tasks already answer on this path, 404
@@ -104,7 +105,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     if (!can(ctx, 'leads.view_all')) {
       const isOwner = lead.assignedTo === ctx.userId || lead.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'leads', lead.id, 'read'))) {
-        return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Lead not found'), { status: 404 });
       }
     }
 
@@ -208,13 +209,13 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       .limit(1);
 
     if (!existing) {
-      return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Lead not found'), { status: 404 });
     }
 
     if (!can(ctx, 'leads.view_all')) {
       const isOwner = existing.assignedTo === ctx.userId || existing.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'leads', existing.id, 'write'))) {
-        return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Lead not found'), { status: 404 });
       }
     }
 
@@ -324,7 +325,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     if (ctx instanceof NextResponse) return ctx;
     
     if (!can(ctx, 'leads.delete')) {
-      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Insufficient permissions'), { status: 403 });
     }
 
     const { id } = await params;
@@ -344,10 +345,10 @@ export const DELETE = withApiRoute(async (request: NextRequest,
         .limit(1);
 
       if (!existing) {
-        return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Lead not found'), { status: 404 });
       }
       if (existing.assignedTo !== ctx.userId && existing.createdBy !== ctx.userId) {
-        return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Lead not found'), { status: 404 });
       }
     }
 
@@ -364,7 +365,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
       .returning({ id: leads.id });
 
     if (!deleted) {
-      return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Lead not found'), { status: 404 });
     }
 
     await logAudit({
