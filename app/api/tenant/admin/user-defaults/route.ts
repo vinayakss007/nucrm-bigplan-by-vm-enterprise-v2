@@ -62,6 +62,13 @@ const BOOLEAN_KEYS = [
   'links_open_new_tab', 'keyboard_shortcuts_enabled', 'sticky_filters',
   'show_tips', 'autosave_drafts', 'show_keyboard_hints', 'auto_cc_self',
 ];
+const ALLOWED_KEYS: readonly string[] = [
+  ...STRING_VALIDATED,
+  ...NUMBER_VALIDATED,
+  ...BOOLEAN_KEYS,
+  'locale',
+  'email_signature',
+];
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -127,7 +134,17 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       safe['email_signature'] = incoming.email_signature;
     }
 
-    if (Object.keys(safe).length === 0) {
+    // Selecting "Unset" in the editor deletes the key from the map it sends. Without an explicit
+    // clear list the jsonb merge below would keep the old value on disk while the client toasted
+    // "Saved", so the default came back on reload. Only known keys can be cleared.
+    const rawClear = body.clear_keys;
+    if (rawClear !== undefined) {
+      if (!Array.isArray(rawClear) || rawClear.some((k) => typeof k !== 'string' || !ALLOWED_KEYS.includes(k)))
+        return NextResponse.json(apiFail('BAD_REQUEST', 'clear_keys contains an unknown field'), { status: 400 });
+    }
+    const clearKeys: string[] = Array.isArray(rawClear) ? [...new Set(rawClear)] : [];
+
+    if (Object.keys(safe).length === 0 && clearKeys.length === 0) {
       return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
@@ -141,7 +158,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
           jsonb_set(
             COALESCE(${tenants.settings}, '{}'::jsonb),
             '{user_defaults}',
-            COALESCE(${tenants.settings}->'user_defaults', '{}'::jsonb) || ${JSON.stringify(safe)}::jsonb
+            (COALESCE(${tenants.settings}->'user_defaults', '{}'::jsonb) - ${JSON.stringify(clearKeys)}::text[]) || ${JSON.stringify(safe)}::jsonb
           )
         `,
       })
@@ -153,7 +170,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,
       action: 'update_user_defaults', entityType: 'tenant',
-      newData: { keys: Object.keys(safe) },
+      newData: { keys: Object.keys(safe), cleared_keys: clearKeys },
     });
 
     return NextResponse.json({ ok: true, user_defaults: safe });

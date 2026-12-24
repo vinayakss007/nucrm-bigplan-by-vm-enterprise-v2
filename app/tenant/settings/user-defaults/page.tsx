@@ -85,10 +85,13 @@ export default function UserDefaultsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      // #5022: selecting "Unset" removes the key from the map sent, so the server must be told
+      // which stored keys to drop — otherwise the merge keeps them and they come back on reload.
+      const clearedKeys = original === null ? [] : Object.keys(original).filter((k) => !(k in defaults));
       await fetchJsonOrThrow('/api/tenant/admin/user-defaults', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_defaults: defaults }),
+        body: JSON.stringify({ user_defaults: defaults, clear_keys: clearedKeys }),
       });
     },
     onSuccess: () => { toast.success(`Saved ${Object.keys(defaults).length} default(s)`); setOriginal(defaults); },
