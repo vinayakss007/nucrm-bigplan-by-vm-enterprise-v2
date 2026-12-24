@@ -43,6 +43,7 @@ const CURRENCIES = ['USD','EUR','GBP','INR','AED','SGD','AUD','CAD','JPY'];
 interface SubdomainCheck {
   available?: boolean;
   current?: boolean;
+  reason?: string;
 }
 
 interface WorkspaceData {
@@ -72,6 +73,7 @@ export default function TenantGeneralSettings() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
   const [subdomainAvailable, setSubdomainAvailable] = useState<boolean|null>(null);
+  const [subdomainReason, setSubdomainReason] = useState<string | null>(null);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
   // #1328: load workspace via TanStack Query (was raw fetch + useEffect).
@@ -115,14 +117,21 @@ export default function TenantGeneralSettings() {
   }, [fetchedTenant]);
 
   const checkSubdomain = async (val: string) => {
-    if (!val || val.length < 3) { setSubdomainAvailable(null); return; }
+    if (!val || val.length < 3) { setSubdomainAvailable(null); setSubdomainReason(null); return; }
     setCheckingSubdomain(true);
     const r = await fetchJsonSafe<SubdomainCheck>(`/api/tenant/subdomain/check?subdomain=${encodeURIComponent(val)}`);
     if (r.status === 'ok') {
-      const { available, current } = r.data;
-      setSubdomainAvailable(Boolean(available && !current));
+      const { available, current, reason } = r.data;
+      if (current) {
+        setSubdomainAvailable(null);
+        setSubdomainReason(null);
+      } else {
+        setSubdomainAvailable(Boolean(available));
+        setSubdomainReason(typeof reason === 'string' ? reason : null);
+      }
     } else {
       setSubdomainAvailable(null);
+      setSubdomainReason(null);
     }
     setCheckingSubdomain(false);
   };
@@ -300,6 +309,7 @@ export default function TenantGeneralSettings() {
                     const val = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,40);
                     setForm(f=>({...f,subdomain:val}));
                     setSubdomainAvailable(null);
+                    setSubdomainReason(null);
                   }}
                   onBlur={e => checkSubdomain(e.target.value)}
                   className={inp + ' pr-8'}
@@ -320,7 +330,7 @@ export default function TenantGeneralSettings() {
                 </button>
               </div>
             )}
-            {subdomainAvailable===false && <p className="text-xs text-red-500 mt-1">This subdomain is already taken. Try another.</p>}
+            {subdomainAvailable===false && <p className="text-xs text-red-500 mt-1">{subdomainReason || 'This subdomain is already taken. Try another.'}</p>}
           </div>
           <div>
             <label htmlFor="gen-custom-domain-optional-enterprise-plan" className="block text-xs font-medium text-muted-foreground mb-1">Custom Domain <span className="text-muted-foreground/50">(optional — Enterprise plan)</span></label>
