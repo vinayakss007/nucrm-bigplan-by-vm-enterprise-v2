@@ -111,11 +111,9 @@ export default function PreferencesPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      await fetchJsonOrThrow('/api/user/preferences', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(prefs),
-      });
+      // #5022: persist only changed keys so workspace defaults stay inheritable.
+      const changed = Object.fromEntries(Object.entries(prefs).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(original[k]))) as Prefs;
+      await fetchJsonOrThrow('/api/user/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changed) });
     },
     onSuccess: () => {
       toast.success('Preferences saved');
