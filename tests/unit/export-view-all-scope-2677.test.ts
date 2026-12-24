@@ -64,6 +64,12 @@ vi.mock('@/lib/rbac/enforce', () => ({
   enforceFieldRead: (_ctx: unknown, _entity: string, rows: unknown[]) => Promise.resolve(rows),
   enforceFieldWrite: (_ctx: unknown, _entity: string, body: unknown) => Promise.resolve({ body, stripped: [] }),
 }));
+// Row-limit lookup is covered by tests/unit/data-transfer-limits-5022.test.ts; keep
+// this test focused on view-all/archive scoping, not tenant-metadata reads.
+vi.mock('@/lib/import/limits', () => ({
+  dataTransferRowLimit: async () => 50000,
+  dataTransferLimitMessage: (entity: string, n: number) => `${entity} ${n}`,
+}));
 vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <C>(fn: (request: NextRequest, context: C) => unknown) => fn,
 }));

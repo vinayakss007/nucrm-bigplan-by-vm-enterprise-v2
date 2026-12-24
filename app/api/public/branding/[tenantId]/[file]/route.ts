@@ -13,16 +13,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'node:fs/promises';
 import { resolveStoredBrandingFile } from '@/lib/storage/branding-upload';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ tenantId: string; file: string }> },
 ) {
+  const limited = await checkRateLimit(request, { action: 'public-branding', max: 120, windowMinutes: 1 });
+  if (limited) return limited;
+
   const { tenantId, file } = await context.params;
   const target = resolveStoredBrandingFile(tenantId, file);
-  if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (!target) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
   try {
     const bytes = await readFile(target.path);
@@ -36,6 +41,6 @@ export async function GET(
       },
     });
   } catch {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
   }
 }

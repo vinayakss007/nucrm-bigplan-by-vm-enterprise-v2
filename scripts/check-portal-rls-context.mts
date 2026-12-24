@@ -87,9 +87,11 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * 134 after #4766 added the two SCIM Groups route files; 146 after #4628 added
  * the public booking page, its two API routes and the booking library they
  * reach (re-measured 2026-12-17 on the merged tree); 147 after #4623 added
- * lib/webhooks/inbound-capture.ts (the inbound lead door's adapter call).
+ * lib/webhooks/inbound-capture.ts (the inbound lead door's adapter call);
+ * 149 after the public branding file route and its local-storage helper were
+ * added to the portal/public surface.
  */
-export const MIN_SCANNED_FILES = 147;
+export const MIN_SCANNED_FILES = 149;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this

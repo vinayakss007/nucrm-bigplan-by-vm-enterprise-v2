@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { ssoProviders } from '@/drizzle/schema/infra';
@@ -235,10 +236,10 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const id = new URL(req.url).searchParams.get('id')?.trim();
-    if (!id) return NextResponse.json({ error: 'Provider id is required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'Provider id is required'), { status: 400 });
 
     const [deleted] = await db
       .update(ssoProviders)
@@ -250,7 +251,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       ))
       .returning({ id: ssoProviders.id });
 
-    if (!deleted) return NextResponse.json({ error: 'SSO provider not found' }, { status: 404 });
+    if (!deleted) return NextResponse.json(apiFail('NOT_FOUND', 'SSO provider not found'), { status: 404 });
     return NextResponse.json({ ok: true, id: deleted.id });
   } catch (err) { return apiError(err); }
 });

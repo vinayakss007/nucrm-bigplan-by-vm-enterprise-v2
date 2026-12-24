@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { emailWarmupConfigSchema } from '@/lib/api/schemas';
 import { requireAuth, can } from '@/lib/auth/middleware';
@@ -145,7 +146,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     // This is a toggle, not a config save: validating it with the full setup
     // schema made Pause/Resume impossible (it requires from_email).
     if (typeof rawBody?.is_active !== 'boolean') {
-      return NextResponse.json({ error: 'is_active (boolean) is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'is_active (boolean) is required'), { status: 400 });
     }
     const is_active = rawBody.is_active as boolean;
 

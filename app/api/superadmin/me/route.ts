@@ -78,7 +78,21 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       currentTenant,
       isImpersonating: currentTenant?.id !== ownTenant?.id && !!currentTenant,
     };
-    return NextResponse.json({ data: payload, ok: true, ...payload });
+    return NextResponse.json({
+      // Spell the nested keys out: guard:contract-shape resolves nested reads
+      // (`data.currentTenantId`) against literal response shapes (#3773).
+      data: {
+        userId: payload.userId,
+        ownTenantId: payload.ownTenantId,
+        ownTenantName: payload.ownTenantName,
+        currentTenantId: payload.currentTenantId,
+        currentTenantName: payload.currentTenantName,
+        currentTenant: payload.currentTenant,
+        isImpersonating: payload.isImpersonating,
+      },
+      ok: true,
+      ...payload,
+    });
  
  
   } catch (err) {

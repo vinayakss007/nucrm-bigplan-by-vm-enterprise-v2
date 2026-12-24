@@ -63,6 +63,10 @@ vi.mock('@/lib/api/mutating-rate-limit', () => ({
   rateLimitMutating: vi.fn(async () => null),
 }));
 
+vi.mock('@/lib/rate-limit', () => ({
+  checkRateLimit: vi.fn(async () => null),
+}));
+
 import {
   detectBrandingImageMime,
   resolveStoredBrandingFile,
@@ -116,6 +120,7 @@ describe('branding upload API', () => {
     );
     expect(res.status).toBe(201);
     const body = await res.json();
+    expect(body.ok).toBe(true);
     expect(body.data.url).toMatch(new RegExp(`^/api/public/branding/${TENANT_ID}/[a-f0-9]{32}\\.png$`));
     expect(fsMock.mkdir).toHaveBeenCalledWith(expect.stringContaining(join('uploads', 'branding', TENANT_ID)), { recursive: true });
     expect(fsMock.writeFile).toHaveBeenCalledTimes(1);
@@ -126,6 +131,7 @@ describe('branding upload API', () => {
       uploadRequest('favicon', 'favicon.svg', 'image/svg+xml', Buffer.from('<svg></svg>')) as unknown as NextRequest,
     );
     expect(svg.status).toBe(415);
+    expect((await svg.json()).ok).toBe(false);
     expect(fsMock.writeFile).not.toHaveBeenCalled();
 
     const huge = Buffer.alloc(2 * 1024 * 1024 + 1);

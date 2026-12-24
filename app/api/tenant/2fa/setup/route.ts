@@ -6,6 +6,7 @@
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { users } from '@/drizzle/schema';
@@ -31,7 +32,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       .limit(1);
     if (existing?.totpEnabled) {
       return NextResponse.json(
-        { error: 'Two-factor authentication is already enabled. Disable it first to set it up again.' },
+        apiFail('CONFLICT', 'Two-factor authentication is already enabled. Disable it first to set it up again.'),
         { status: 409 },
       );
     }

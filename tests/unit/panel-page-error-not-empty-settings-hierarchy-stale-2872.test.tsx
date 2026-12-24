@@ -194,12 +194,15 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
     // The modal is built from RELATIONSHIP_TYPES and AVAILABLE_PERMISSIONS — module constants —
     // and a free-text tenant id. Dashing or disabling those over a read that never answered would
     // be a new lie, and it would leave the operator unable to make the first link at all.
+    // The permission grid reflects the real schema (view_data/manage_users/share_contacts/
+    // aggregate_reports = 4). An older version of this test expected 6 stale permissions that
+    // the corrected page intentionally no longer exposes.
     registry.byUrl = { [HIERARCHY]: failed('Request failed (500)') };
     wrapped(<HierarchyPage />);
     const add = screen.getByRole('button', { name: /add relationship/i });
     expect(add.hasAttribute('disabled')).toBe(false);
     fireEvent.click(add);
-    expect(screen.getAllByRole('checkbox')).toHaveLength(6);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
     const create = screen.getByRole('button', { name: /^Create$/ });
     expect(create.hasAttribute('disabled')).toBe(true);
     fireEvent.change(screen.getByPlaceholderText('e.g. tenant_abc123'), { target: { value: 'acme-east' } });
