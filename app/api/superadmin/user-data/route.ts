@@ -16,6 +16,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { cancelOpenEnrollments } from '@/lib/cron/sequence-steps';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logger } from '@/lib/logger';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const restoreUserDataSchema = z.object({
   user_id: uuidIdSchemaWith('user_id is required'),
@@ -57,7 +58,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -128,7 +129,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     });
 
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'User not found'), { status: 404 });
     }
 
     // Get all tenants this user belongs to
@@ -286,7 +287,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       });
     }
 
-    return NextResponse.json({ error: 'Invalid action. Use: summary, full, export' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid action. Use: summary, full, export'), { status: 400 });
  
  
   } catch (err) {
@@ -343,7 +344,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     }
 
     const raw = await readJsonBody(request);
@@ -356,7 +357,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       where: eq(users.id, user_id),
       columns: { id: true, email: true },
     });
-    if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    if (!user) return NextResponse.json(apiFail('NOT_FOUND', 'User not found'), { status: 404 });
 
     const results: Record<string, { restored: number; errors: number }> = {};
 
@@ -429,7 +430,7 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) {
-      return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -438,7 +439,7 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
     const confirm = searchParams.get('confirm');
 
     if (!userId || !tenantId) {
-      return NextResponse.json({ error: 'user_id and tenant_id required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'user_id and tenant_id required'), { status: 400 });
     }
 
     if (confirm !== 'true') {

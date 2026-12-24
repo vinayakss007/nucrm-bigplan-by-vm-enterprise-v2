@@ -6,6 +6,7 @@
 import { sendCriticalErrorAlert } from '@/lib/critical-error-alert';
 import { getCurrentRequestId } from '@/lib/tenant/request-context';
 import { InvalidJsonBodyError } from '@/lib/errors-shared';
+import { clientErrorFromDbCode, currentHttpMethod } from '@/lib/api/db-client-error';
 import {
   MAX_STORED_MESSAGE,
   MAX_STORED_STACK,
@@ -259,7 +260,15 @@ export async function logError(opts: {
   // answers it with a 400. Skipping the error_logs row, the Sentry capture and
   // the critical-alert keeps clients from paging anyone.
   if (opts.error instanceof InvalidJsonBodyError) return;
-  const level: ErrorLevel = opts.level ?? 'error';
+  // A query refusal the HTTP layer already answers as 4xx (bad uuid,
+  // duplicate, dangling reference, CHECK) is a caller mistake, not a platform
+  // incident. Keep the row for the operator, but as a warning and without the
+  // external sinks, unless the caller chose a level explicitly.
+  const clientClassified = opts.level === undefined
+    ? clientErrorFromDbCode(opts.error, currentHttpMethod() ?? 'POST')
+    : null;
+  const level: ErrorLevel = opts.level ?? (clientClassified ? 'warning' : 'error');
+  const capture = opts.captureToSentry ?? !clientClassified;
   const msg = errorText(opts.error);
   // #44: drizzle's node-postgres driver rethrows as QueryFailedError — the SQL
   // text becomes `message` and the pg error, the only object holding the
@@ -354,7 +363,7 @@ export async function logError(opts: {
   // `captureToSentry:false` quiets ALL external sinks (Sentry + Loki + the
   // issue tracker) for noisy expected errors; the DB row is always written above
   // regardless.
-  if (opts.captureToSentry !== false) {
+  if (capture) {
     await forwardToSentry({
       // The raw Error is not passed on: Sentry renders `event.message` from
       // error.message, which for a failed query is the parameter dump. The copy

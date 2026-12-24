@@ -80,13 +80,22 @@ function RoleEditor({ role, onSave, onClose }: {
             const open = openCat===cat;
             return (
               <div key={cat} className="border border-border rounded-xl overflow-hidden">
-                <button onClick={() => setOpenCat(open?null:cat)} className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-accent transition-colors">
-                  <div className="flex items-center gap-3"><Shield className="w-4 h-4 text-violet-500" /><span className="text-sm font-semibold">{cat}</span><span className="text-xs text-muted-foreground">{catGranted}/{catPs.length}</span></div>
-                  <div className="flex items-center gap-2">
-                    {role?.slug!=='admin' && <><button type="button" onClick={e => {e.stopPropagation();setCatAll(cat,true);}} className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">All</button><button type="button" onClick={e => {e.stopPropagation();setCatAll(cat,false);}} className="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400">None</button></>}
+                {/* A button cannot contain buttons: the row is a div, the
+                    expand control is one button, and All/None sit beside it. */}
+                <div className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-accent transition-colors">
+                  <button type="button" onClick={() => setOpenCat(open?null:cat)} aria-expanded={open} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                    <Shield className="w-4 h-4 text-violet-500 shrink-0" />
+                    <span className="text-sm font-semibold">{cat}</span>
+                    <span className="text-xs text-muted-foreground">{catGranted}/{catPs.length}</span>
                     <ChevronDown className={cn('w-4 h-4 text-muted-foreground transition-transform', open&&'rotate-180')} />
-                  </div>
-                </button>
+                  </button>
+                  {role?.slug!=='admin' && (
+                    <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => setCatAll(cat,true)} className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400">All</button>
+                      <button type="button" onClick={() => setCatAll(cat,false)} className="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400">None</button>
+                    </div>
+                  )}
+                </div>
                 {open && <div className="divide-y divide-border">
                   {catPs.map(perm => {
                     const g = permissions[perm.id]||false;

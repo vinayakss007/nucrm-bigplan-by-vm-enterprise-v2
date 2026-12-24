@@ -199,3 +199,31 @@ describe('DealsDataTable bulk pickers distinguish a failed option read from an e
     expect(screen.queryByText(/Bulk action options could not be loaded/)).toBeNull();
   });
 });
+
+describe('DealsDataTable server paging (#4988)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('renders one page, not the 200-row payload, under the 20-row pager', () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ ...deal, id: `d${i + 1}`, title: `Deal ${i + 1}` }));
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ data: [], fields: [] })));
+    render(
+      <DealsDataTable
+        initialDeals={many}
+        contacts={[]}
+        companies={[]}
+        teamMembers={[]}
+        permissions={{ canCreate: true, canEdit: true, canDelete: true }}
+      />,
+    );
+
+    expect(screen.getByText('Deal 1')).toBeTruthy();
+    expect(screen.getByText('Deal 20')).toBeTruthy();
+    // The 21st row is on page two; it must not render under a 20-row pager.
+    expect(screen.queryByText('Deal 21')).toBeNull();
+    // Nothing fetched on mount: the table owns exactly one page of the payload.
+    expect(dealsCalls().length).toBe(0);
+  });
+});

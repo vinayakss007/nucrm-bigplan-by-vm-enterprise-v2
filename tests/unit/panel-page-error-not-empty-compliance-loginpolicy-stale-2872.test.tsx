@@ -90,6 +90,12 @@ vi.mock('@/lib/query/client', () => ({
 vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
+// The destructive-action dialog reads this before it renders; keep it out of
+// the stubbed fetch (it would record a bodyless call as a write).
+vi.mock('@/lib/client-prefs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/client-prefs')>()),
+  getConfirmDestructivePref: async () => 'always',
+}));
 
 import ComplianceSettingsPage from '@/app/tenant/settings/compliance/page';
 import LoginPolicyPage from '@/app/tenant/settings/login-policy/page';
@@ -673,5 +679,44 @@ describe('the ratchet this slice is measured by (#2872)', () => {
     }
     expect(readFileSync(join(ROOT, 'tests/unit/retention-policy-entity-type.test.ts'), 'utf8'))
       .toMatch(/ACCEPTED_ENTITY_TYPES/);
+  });
+});
+
+describe('compliance · GDPR actions', () => {
+  it('asks before the irreversible erasure and sends nothing until confirmed', async () => {
+    mountCompliance();
+    openTab('GDPR');
+    fireEvent.click(screen.getByRole('button', { name: /request data deletion/i }));
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^delete$/i }));
+
+    await waitFor(() => expect(writeBodies).toEqual([{ type: 'delete' }]));
+  });
+
+  it('downloads the export payload instead of discarding it', async () => {
+    stubWrites({ data: { result: { contacts: 2 } } });
+    const createObjectURL = vi.fn(() => 'blob:gdpr');
+    const revokeObjectURL = vi.fn();
+    const urlApi = URL as unknown as {
+      createObjectURL?: (blob: Blob) => string;
+      revokeObjectURL?: (url: string) => void;
+    };
+    const before = { create: urlApi.createObjectURL, revoke: urlApi.revokeObjectURL };
+    urlApi.createObjectURL = createObjectURL;
+    urlApi.revokeObjectURL = revokeObjectURL;
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    try {
+      mountCompliance();
+      openTab('GDPR');
+      fireEvent.click(screen.getByRole('button', { name: /request data export/i }));
+
+      await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+      expect(anchorClick).toHaveBeenCalledTimes(1);
+    } finally {
+      urlApi.createObjectURL = before.create;
+      urlApi.revokeObjectURL = before.revoke;
+    }
   });
 });

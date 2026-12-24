@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plug, Trash2, CheckCircle, XCircle, Globe, Zap, Send, Loader2 } from 'lucide-react';
+import { Plug, Trash2, CheckCircle, XCircle, Globe, Mail, Zap, Send, Loader2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn, formatDate } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -20,22 +20,28 @@ const INTEGRATION_TYPES = [
   { id:'webhook', label:'Webhook',  icon:Globe, desc:'POST to any URL on CRM events (contact.created, deal.won, etc.)' },
   { id:'slack',   label:'Slack',   icon:Globe, desc:'Post notifications to a Slack channel via incoming webhook' },
   { id:'zapier',  label:'Zapier',  icon:Zap,   desc:'Connect to 6,000+ apps via Zapier webhook' },
+  { id:'resend',  label:'Resend',  icon:Mail,  desc:'Override the default email provider with your own Resend account' },
   { id:'telegram', label:'Telegram', icon:Send, desc:'Get instant notifications on your phone via Telegram bot' },
   { id:'whatsapp', label:'WhatsApp', icon:Globe, desc:'Send WhatsApp messages via Meta Cloud API for customer communication' },
 ];
 
 const FIELDS: Record<string,{key:string;label:string;type?:string;placeholder?:string}[]> = {
   webhook:[{key:'url',label:'Webhook URL',placeholder:'https://your-server.com/webhook'},{key:'secret',label:'Signing Secret (optional)',type:'password',placeholder:'hmac secret for signature verification'}],
-  slack:  [{key:'webhook_url',label:'Slack Webhook URL',placeholder:'https://hooks.slack.com/services/T.../B.../...'},{key:'channel',label:'Channel (optional)',placeholder:'#general'}],
+  // No `channel`: an incoming webhook posts to the channel it was created for,
+  // and nothing in the delivery path reads this value.
+  slack:  [{key:'webhook_url',label:'Slack Webhook URL',placeholder:'https://hooks.slack.com/services/T.../B.../...'}],
   zapier: [{key:'hook_url',label:'Zapier Webhook URL',placeholder:'https://hooks.zapier.com/hooks/catch/...'}],
+  resend: [{key:'api_key',label:'Resend API Key',type:'password',placeholder:'re_...'},{key:'from_email',label:'From Email',placeholder:'noreply@yourcompany.com'}],
   telegram: [
     {key:'bot_token',label:'Bot Token',type:'password',placeholder:'123456789:ABCdefGHIjklMNOpqrsTUVwxyz'},
     {key:'chat_id',label:'Chat ID',placeholder:'123456789'},
   ],
+  // No `verify_token`: the webhook GET handshake is one deployment-level value
+  // (`WHATSAPP_WEBHOOK_VERIFY_TOKEN`), not per-tenant config, and nothing reads
+  // a tenant copy.
   whatsapp: [
     {key:'phone_number_id',label:'Phone Number ID',placeholder:'Meta Cloud API Phone Number ID'},
     {key:'access_token',label:'Access Token',type:'password',placeholder:'EAA... (Meta access token)'},
-    {key:'verify_token',label:'Verify Token',placeholder:'Your webhook verification token'},
     {key:'business_account_id',label:'Business Account ID',placeholder:'Meta Business Account ID'},
   ],
 };

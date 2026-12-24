@@ -31,7 +31,29 @@ const DEFINED_FLAGS: FlagDefinition[] = [
   { key: 'rate-limit-strict', description: 'Strict rate limiting for free tier', default: false, owner: 'platform' },
   { key: 'performance-tracing', description: 'Enable Sentry performance traces', default: true, owner: 'platform' },
   { key: 'maintenance-mode', description: 'Kill switch — blocks all non-admin traffic', default: false, owner: 'ops' },
+  // A/B UI experiments (#4994). Every one is additive: A is the current UI and
+  // stays the default; an override turns B on for a tenant, user or percentage.
+  // Nothing is deleted while B is tested.
+  { key: 'ui-mobile-table-cards', description: 'A/B: data tables render as stacked cards on phones', default: false, owner: 'ux' },
+  { key: 'ui-mobile-bottom-sheet', description: 'A/B: dialogs become bottom sheets on phones', default: false, owner: 'ux' },
+  { key: 'ui-record-next-action', description: 'A/B: record pages lead with a Next Action block', default: false, owner: 'ux' },
+  { key: 'ui-empty-next-action', description: 'A/B: empty states offer the next action', default: false, owner: 'ux' },
+  { key: 'ui-inline-create', description: 'A/B: create rows inline instead of in a modal', default: false, owner: 'ux' },
+  { key: 'ui-nav-dedupe', description: 'A/B: one home per concept in navigation', default: false, owner: 'ux' },
+  { key: 'ui-optimistic-mutations', description: 'A/B: optimistic list mutations with rollback', default: false, owner: 'ux' },
+  { key: 'ui-dashboard-focus', description: 'A/B: phone dashboard prioritises today', default: false, owner: 'ux' },
+  { key: 'ui-command-palette-v2', description: 'A/B: palette with recents and cross-record search', default: false, owner: 'ux' },
+  { key: 'ui-density-toggle', description: 'A/B: user-selectable comfortable/compact density', default: false, owner: 'ux' },
 ];
+
+/**
+ * The A/B subset handed to the client harness (`AbFlagsProvider`). Only these
+ * are serialized into the page; the rest of the flag configuration stays
+ * server-side.
+ */
+export const AB_UI_FLAG_KEYS = DEFINED_FLAGS
+  .map((flag) => flag.key)
+  .filter((key) => key.startsWith('ui-'));
 
 const CACHE_TTL = 30;
 

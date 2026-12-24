@@ -354,9 +354,7 @@ export default function SecuritySettingsPage() {
               Your account is protected with 2FA
             </p>
             <div className="flex gap-2">
-              <button onClick={() => setBackupCodes([])} className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1">
-                <Download className="w-3 h-3" /> View Backup Codes
-              </button>
+              {/* Codes are hashed server-side: regenerate (invalidating the old set) is the only honest action. */}
               <button onClick={regenerateBackupCodes} className="text-xs text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1">
                 <RefreshCw className="w-3 h-3" /> Regenerate Codes
               </button>

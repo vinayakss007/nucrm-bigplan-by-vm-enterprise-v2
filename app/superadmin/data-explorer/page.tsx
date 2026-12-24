@@ -65,7 +65,6 @@ interface PlatformSummary {
 interface TenantData {
   id: string;
   name: string;
-  subdomain: string;
   slug: string;
   status: string;
   plan: string;
@@ -83,33 +82,29 @@ interface ContactData {
   company?: string;
   lead_status?: string;
   tenant_name: string;
-  tenant_subdomain: string;
   company_name?: string;
   created_at: string;
 }
 
 interface LeadData {
   id: string;
-  name: string;
+  first_name: string | null;
+  last_name: string | null;
   email?: string;
   phone?: string;
-  company?: string;
-  source?: string;
-  status?: string;
-  value?: number;
+  lead_status?: string | null;
   tenant_name: string;
-  tenant_subdomain: string;
   created_at: string;
 }
 
 interface DealData {
   id: string;
   title: string;
-  value?: number;
-  stage?: string;
+  amount?: number;
+  stage_id?: string | null;
+  stage_name?: string | null;
   close_date?: string;
   tenant_name: string;
-  tenant_subdomain: string;
   contact_name?: string;
   created_at: string;
 }
@@ -121,7 +116,6 @@ interface CompanyData {
   website?: string;
   phone?: string;
   tenant_name: string;
-  tenant_subdomain: string;
   contact_count?: number;
   created_at: string;
 }
@@ -132,10 +126,8 @@ interface UserData {
   full_name?: string;
   is_super_admin: boolean;
   tenant_name?: string;
-  tenant_subdomain?: string;
   tenant_role?: string;
   created_at: string;
-  last_login_at?: string;
 }
 
 // ── Main Page Component ──────────────────────────────────────────────────────
@@ -161,14 +153,16 @@ export default function SuperAdminDataExplorer() {
   );
   const summary: PlatformSummary | null = summaryQuery.data?.summary ?? null; const summaryError = summaryQuery.error;
 
-  const handleSearch = useCallback(async () => {
+  // The page is a parameter, not only state: Prev/Next must re-run the query
+  // with the new offset instead of just relabelling the list.
+  const handleSearch = useCallback(async (targetPage = page) => {
     setLoading(true);
     setShowSummary(false);
     try {
       const params = new URLSearchParams({
         q: query,
         type: searchType,
-        page: String(page),
+        page: String(targetPage),
         limit: '50',
       });
       if (tenantFilter) params.set('tenantId', tenantFilter);
@@ -237,7 +231,7 @@ export default function SuperAdminDataExplorer() {
 
     if (results.results.tenants?.data) {
       pushRows('Tenant', results.results.tenants.data as unknown as Record<string, unknown>[], r => [
-        String(r.id).slice(0, 8), String(r.name ?? ''), String(r.subdomain ?? ''), '', '',
+        String(r.id).slice(0, 8), String(r.name ?? ''), String(r.slug ?? ''), '', '',
         String(r.plan ?? ''), String(r.status ?? ''), '', String(r.created_at ?? ''),
       ]);
     }
@@ -252,7 +246,7 @@ export default function SuperAdminDataExplorer() {
       pushRows('Deal', results.results.deals.data as unknown as Record<string, unknown>[], r => [
         String(r.id).slice(0, 8), String(r.title ?? ''),
         String(r.contact_name ?? ''), '', String(r.tenant_name ?? ''),
-        String(r.stage ?? ''), String(r.value ?? ''), String(r.created_at ?? ''),
+        String(r.stage_name ?? r.stage_id ?? ''), String(r.amount ?? ''), String(r.created_at ?? ''),
       ]);
     }
     if (results.results.companies?.data) {
@@ -349,7 +343,7 @@ export default function SuperAdminDataExplorer() {
               placeholder="Search across ALL tenants — name, email, phone, company…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+              onKeyDown={(e) => e.key === 'Enter' && void handleSearch()}
               className="w-full pl-10 pr-4 py-2.5 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -380,7 +374,7 @@ export default function SuperAdminDataExplorer() {
 
           {/* Search Button */}
           <button
-            onClick={handleSearch}
+            onClick={() => void handleSearch()}
             disabled={loading}
             className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-800 disabled:opacity-50 rounded-lg text-white font-medium flex items-center gap-2"
           >
@@ -410,12 +404,12 @@ export default function SuperAdminDataExplorer() {
             </p>
             <div className="flex items-center gap-2">
               {page > 1 && (
-                <button onClick={() => { setPage(p => p - 1); }} className="px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 rounded flex items-center gap-1">
+                <button onClick={() => { const p = page - 1; setPage(p); void handleSearch(p); }} className="px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 rounded flex items-center gap-1">
                   <ChevronLeft className="w-4 h-4" /> Prev
                 </button>
               )}
               <span className="text-sm text-gray-400">Page {page}</span>
-              <button onClick={() => { setPage(p => p + 1); }} className="px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 rounded flex items-center gap-1">
+              <button onClick={() => { const p = page + 1; setPage(p); void handleSearch(p); }} className="px-3 py-1.5 text-sm bg-gray-800 hover:bg-gray-700 rounded flex items-center gap-1">
                 Next <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -429,13 +423,13 @@ export default function SuperAdminDataExplorer() {
               count={results.results.tenants.total}
               isExpanded={expandedTable === 'tenants'}
               onToggle={() => setExpandedTable(expandedTable === 'tenants' ? null : 'tenants')}
-              columns={['ID', 'Name', 'Subdomain', 'Plan', 'Status', 'Contacts', 'Created', 'Actions']}
+              columns={['ID', 'Name', 'Slug', 'Plan', 'Status', 'Contacts', 'Created', 'Actions']}
               data={results.results.tenants.data.slice(0, expandedTable === 'tenants' ? undefined : 5)}
               renderRow={(item: TenantData) => (
                 <>
                   <td className="px-4 py-3 text-xs text-gray-500 font-mono">{item.id.slice(0, 8)}…</td>
                   <td className="px-4 py-3 text-sm font-medium text-white">{item.name}</td>
-                  <td className="px-4 py-3 text-sm text-gray-300">{item.subdomain}</td>
+                  <td className="px-4 py-3 text-sm text-gray-300">{item.slug}</td>
                   <td className="px-4 py-3 text-sm text-gray-300">
                     <span className="px-2 py-0.5 bg-blue-900/50 text-blue-300 rounded text-xs">{item.plan || 'Free'}</span>
                   </td>
@@ -506,23 +500,23 @@ export default function SuperAdminDataExplorer() {
               count={results.results.leads.total}
               isExpanded={expandedTable === 'leads'}
               onToggle={() => setExpandedTable(expandedTable === 'leads' ? null : 'leads')}
-              columns={['Name', 'Email', 'Company', 'Tenant', 'Value', 'Status', 'Actions']}
+              columns={['Name', 'Email', 'Phone', 'Tenant', 'Status', 'Created', 'Actions']}
               data={results.results.leads.data.slice(0, expandedTable === 'leads' ? undefined : 5)}
               renderRow={(item: LeadData) => (
                 <>
-                  <td className="px-4 py-3 text-sm font-medium text-white">{item.name}</td>
+                  <td className="px-4 py-3 text-sm font-medium text-white">{[item.first_name, item.last_name].filter(Boolean).join(' ') || '—'}</td>
                   <td className="px-4 py-3 text-sm text-gray-300">{item.email || '—'}</td>
-                  <td className="px-4 py-3 text-sm text-gray-300">{item.company || '—'}</td>
+                  <td className="px-4 py-3 text-sm text-gray-300">{item.phone || '—'}</td>
                   <td className="px-4 py-3">
                     <span className="px-2 py-0.5 bg-purple-900/50 text-purple-300 rounded text-xs">{item.tenant_name}</span>
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-300">{item.value ? formatCurrency(item.value) : '—'}</td>
                   <td className="px-4 py-3">
-                    {item.status && <span className="px-2 py-0.5 bg-gray-800 text-gray-300 rounded text-xs">{item.status}</span>}
+                    {item.lead_status && <span className="px-2 py-0.5 bg-gray-800 text-gray-300 rounded text-xs">{item.lead_status}</span>}
                   </td>
+                  <td className="px-4 py-3 text-xs text-gray-500">{timeAgo(item.created_at)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
-                      <button onClick={() => handleEdit('leads', item.id, 'status', item.status)} title="Edit" className="p-1 hover:bg-gray-700 rounded">
+                      <button onClick={() => handleEdit('leads', item.id, 'lead_status', item.lead_status)} title="Edit" className="p-1 hover:bg-gray-700 rounded">
                         <Edit2 className="w-3.5 h-3.5 text-blue-400" />
                       </button>
                       <button onClick={() => handleDelete('leads', item.id)} title="Delete" className="p-1 hover:bg-gray-700 rounded">
@@ -549,15 +543,15 @@ export default function SuperAdminDataExplorer() {
                 <>
                   <td className="px-4 py-3 text-sm font-medium text-white">{item.title}</td>
                   <td className="px-4 py-3 text-sm text-gray-300">{item.contact_name || '—'}</td>
-                  <td className="px-4 py-3 text-sm text-green-400 font-medium">{formatCurrency(item.value)}</td>
-                  <td className="px-4 py-3 text-sm text-gray-300">{item.stage || '—'}</td>
+                  <td className="px-4 py-3 text-sm text-green-400 font-medium">{formatCurrency(item.amount)}</td>
+                  <td className="px-4 py-3 text-sm text-gray-300">{item.stage_name || item.stage_id || '—'}</td>
                   <td className="px-4 py-3">
                     <span className="px-2 py-0.5 bg-purple-900/50 text-purple-300 rounded text-xs">{item.tenant_name}</span>
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-500">{item.close_date ? new Date(item.close_date).toLocaleDateString() : '—'}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
-                      <button onClick={() => handleEdit('deals', item.id, 'stage', item.stage)} title="Edit" className="p-1 hover:bg-gray-700 rounded">
+                      <button onClick={() => handleEdit('deals', item.id, 'stage_id', item.stage_id)} title="Edit" className="p-1 hover:bg-gray-700 rounded">
                         <Edit2 className="w-3.5 h-3.5 text-blue-400" />
                       </button>
                       <button onClick={() => handleDelete('deals', item.id)} title="Delete" className="p-1 hover:bg-gray-700 rounded">
@@ -612,7 +606,7 @@ export default function SuperAdminDataExplorer() {
               count={results.results.users.total}
               isExpanded={expandedTable === 'users'}
               onToggle={() => setExpandedTable(expandedTable === 'users' ? null : 'users')}
-              columns={['Email', 'Name', 'Tenant', 'Role', 'Super Admin', 'Last Login', 'Actions']}
+              columns={['Email', 'Name', 'Tenant', 'Role', 'Super Admin', 'Actions']}
               data={results.results.users.data.slice(0, expandedTable === 'users' ? undefined : 5)}
               renderRow={(item: UserData) => (
                 <>
@@ -638,7 +632,6 @@ export default function SuperAdminDataExplorer() {
                       <span className="text-gray-500 text-xs">No</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs text-gray-500">{item.last_login_at ? timeAgo(item.last_login_at) : 'Never'}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
                       <button onClick={() => handleEdit('users', item.id, 'full_name', item.full_name)} title="Edit" className="p-1 hover:bg-gray-700 rounded">
@@ -772,26 +765,26 @@ function DataTable<T>({ title, icon, count, isExpanded, onToggle, columns, data,
         <ArrowUpDown className={`w-4 h-4 text-gray-500 transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
       </button>
 
-      {isExpanded && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px]">
-            <thead>
-              <tr className="border-t border-gray-800">
-                {columns.map(col => (
-                  <th key={col} className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{col}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-800/50">
-              {data.map((item, i) => (
-                <tr key={i} className="hover:bg-gray-800/30 transition-colors">
-                  {renderRow(item)}
-                </tr>
+      {/* Rows always render: the caller already slices to a preview when
+          collapsed, and expanding just shows the rest. */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px]">
+          <thead>
+            <tr className="border-t border-gray-800">
+              {columns.map(col => (
+                <th key={col} className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{col}</th>
               ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-800/50">
+            {data.map((item, i) => (
+              <tr key={i} className="hover:bg-gray-800/30 transition-colors">
+                {renderRow(item)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

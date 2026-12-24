@@ -11,7 +11,18 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { PromptDialog } from '@/components/ui/prompt-dialog';
+import { confirmThen } from '@/components/ui/confirm-dialog';
+
+/** Hand the payload the API already produced to the operator as a file. */
+function downloadJson(filename: string, value: unknown) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 type Tab = 'retention' | 'gdpr' | 'soc2';
 
@@ -36,7 +47,6 @@ export default function ComplianceSettingsPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<Tab>('retention');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // New retention policy form
   const [newPolicy, setNewPolicy] = useState({ entityType: 'contacts', retentionDays: 365, action: 'archive' });
@@ -105,35 +115,21 @@ export default function ComplianceSettingsPage() {
 
   const gdprMutation = useMutation({
     mutationFn: async (type: 'export' | 'delete') => {
-      const body = await fetchJsonOrThrow<{ data?: { result?: unknown; recordUpdateFailed?: boolean } }>(
-        '/api/tenant/compliance/gdpr',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type }),
-        },
-      );
-      return { type, body };
+      // The POST runs the job synchronously and returns its result: the export
+      // payload (previously discarded) or the deletion summary.
+      const body = await fetchJsonOrThrow<{ data?: { result?: unknown } }>('/api/tenant/compliance/gdpr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type }),
+      });
+      return { type, result: body.data?.result };
     },
-    onSuccess: ({ type, body }) => {
+    onSuccess: ({ type, result }) => {
       if (type === 'export') {
-        // The route already produced the export; it used to be thrown away.
-        const payload = body?.data?.result ?? body;
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `nucrm-gdpr-export-${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        setMessage({ type: 'success', text: 'Data export downloaded.' });
+        downloadJson(`nucrm-gdpr-export-${new Date().toISOString().slice(0, 10)}.json`, result);
+        setMessage({ type: 'success', text: 'Data export ready — downloaded as JSON.' });
       } else {
-        setMessage({
-          type: body?.data?.recordUpdateFailed ? 'error' : 'success',
-          text: body?.data?.recordUpdateFailed
-            ? 'Deletion completed, but the compliance log could not be updated.'
-            : 'Deletion request completed.',
-        });
+        setMessage({ type: 'success', text: 'Deletion request completed.' });
       }
       invalidate('gdpr');
     },
@@ -161,6 +157,15 @@ export default function ComplianceSettingsPage() {
   }
   function requestGDPR(type: 'export' | 'delete') {
     setMessage(null);
+    // Deletion is not a ticket: the POST anonymizes the tenant's data before it
+    // answers. Ask first, and say what actually happens.
+    if (type === 'delete') {
+      void confirmThen(
+        "This immediately and irreversibly anonymizes this tenant's personal data across the workspace. Continue?",
+        () => gdprMutation.mutate('delete'),
+      );
+      return;
+    }
     gdprMutation.mutate(type);
   }
   function generateSOC2Report() {
@@ -348,18 +353,13 @@ export default function ComplianceSettingsPage() {
               Request Data Export
             </button>
             <button
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => requestGDPR('delete')}
               disabled={saving}
               className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
             >
               Request Data Deletion
             </button>
           </div>
-
-          <PromptDialog open={confirmDelete} onOpenChange={setConfirmDelete} title="Delete all workspace data?"
-            message="This immediately anonymizes and soft-deletes contacts, companies, deals, tasks, activities, emails, notes and files for the WHOLE workspace. It cannot be undone from the UI. Type DELETE to confirm."
-            placeholder="DELETE" confirmLabel="Delete workspace data" validate={(v) => v === 'DELETE'} invalidMessage="Type DELETE exactly."
-            onConfirm={() => { setConfirmDelete(false); requestGDPR('delete'); }} />
 
           {(gdprRequests.exports.length > 0 || gdprRequests.deletions.length > 0) && (
             <div className="space-y-4">

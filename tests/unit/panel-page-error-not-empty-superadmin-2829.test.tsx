@@ -131,15 +131,15 @@ const moduleRows = {
 const templateRows = {
   data: [{
     id: 'tpl1', name: 'SaaS starter kit', description: 'Pipelines and fields for a product-led team',
-    icon: '📦', status: 'active', is_builtin: false, tenant_count: 4,
-    modules: ['crm', 'billing'], created_at: NOW,
+    icon: '📦', status: 'active', isBuiltin: false, tenantCount: 4,
+    modules: ['crm', 'billing'], createdAt: NOW,
   }],
 };
 const ticketPayload = {
   tickets: [{
     id: 'tk1', subject: 'Billing portal will not open', status: 'open', priority: 'critical',
     tenant_name: 'Northwind Grocers', user_name: 'Priya Kulkarni', user_email: 'priya@example.invalid',
-    created_at: NOW,
+    createdAt: NOW,
   }],
   counts: { open: 1, in_progress: 0, resolved: 2, critical: 1 },
 };

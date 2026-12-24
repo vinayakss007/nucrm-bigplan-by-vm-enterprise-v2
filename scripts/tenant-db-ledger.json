@@ -190,6 +190,7 @@
         "app/api/tenant/analytics/overview/route.ts",
         "app/api/tenant/analytics/scheduled-reports/route.ts",
         "app/api/tenant/analytics/usage/route.ts",
+        "app/api/tenant/announcements/route.ts",
         "app/api/tenant/api-keys/[id]/route.ts",
         "app/api/tenant/api-keys/route.ts",
         "app/api/tenant/approvals/[id]/route.ts",
@@ -609,9 +610,7 @@
     "lib/email-sync": {
       "reason": "Mailbox sync runs only inside the cron sweep's per-tenant pin; every query filters on that tenant, and the integration update is keyed by the tenant-scoped mailbox id (#4762).",
       "filedAs": "#4762",
-      "files": [
-        "lib/email-sync/sync.ts"
-      ]
+      "files": ["lib/email-sync/sync.ts"]
     },
     "lib/automation": {
       "reason": "Automation executor walks workflows for one tenant and binds the context once per run before evaluating nodes. send-channels.ts is only called from those pinned contexts (engine fresh pin / dispatch pin / request pin) and its sole read is tenant-scoped by eq(tenantId). scheduled-workflows.ts is only called by the locked cron inside sweepTenants per-tenant pin, and every query filters on that tenant. workflow-action-node.ts is the executor action half (extracted under the file-size ratchet) and only receives the already-bound dbOrTx. workflow-approval.ts is the approval-step half (#4757): it takes the client in a type position only and files/reads approval_requests on the run's already-bound transaction.",

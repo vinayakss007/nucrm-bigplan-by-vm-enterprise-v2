@@ -7,10 +7,19 @@
 
 import { useState } from 'react';
 import { useApiQuery } from '@/lib/query/client';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import toast from 'react-hot-toast';
-import { Coins, TrendingUp, AlertTriangle, CheckCircle, RotateCw, Key, Download, Zap, Loader2 } from 'lucide-react';
-import { SummaryCard, TokenLimitDialog, downloadTokenReport } from '@/components/superadmin/token-control-widgets';
+import ReadFailure from '@/components/shared/read-failure';
+import TokenKeysTab, { type TokenApiKey } from '@/components/superadmin/token-keys-tab';
+import {
+  Coins,
+  TrendingUp,
+  AlertTriangle,
+  CheckCircle,
+  RotateCw,
+  Key,
+  Download,
+  Zap,
+  Loader2,
+} from 'lucide-react';
 
 interface TokenBudget {
   id: string;
@@ -43,19 +52,9 @@ interface UsageAlert {
   created_at: string;
 }
 
-interface TokenApiKey {
-  id: string;
-  service?: string | null;
-  key_prefix?: string | null;
-  is_primary?: boolean | null;
-  is_active?: boolean | null;
-  current_month_cents?: number | null;
-  last_used_at?: string | null;
-}
 
 export default function SuperAdminTokenControl() {
   const [activeTab, setActiveTab] = useState<'budgets' | 'tenants' | 'keys' | 'alerts'>('budgets');
-  const [limitsTenant, setLimitsTenant] = useState<TopTenant | null>(null);
 
   // #1328: parallel reads via TanStack Query (were raw fetch + useEffect). The
   // manual Refresh button refetches all four queries.
@@ -85,23 +84,6 @@ export default function SuperAdminTokenControl() {
     alertsQuery.refetch();
     keysQuery.refetch();
   };
-
-  const postAction = async (action: string, data: Record<string, unknown>) => {
-    await fetchJsonOrThrow('/api/superadmin/token-control', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, data }),
-    });
-    loadAll();
-  };
-
-  const acknowledgeAlert = (alertId: string) => {
-    postAction('ack_alert', { alert_id: alertId })
-      .then(() => toast.success('Alert acknowledged'))
-      .catch((e: Error) => toast.error(e.message || 'Could not acknowledge the alert'));
-  };
-
-  const exportReport = () => downloadTokenReport(budgets, topTenants, alerts);
 
   /* #2841: three of this page's four reads had no failure branch, so a refused
      or dead read reported ₹0 spent, no budgets, no keys and — worst — a green
@@ -139,7 +121,7 @@ export default function SuperAdminTokenControl() {
           <button onClick={() => loadAll()} className="px-3 py-2 text-sm bg-gray-800 hover:bg-gray-700 rounded-lg flex items-center gap-2">
             <RotateCw className="w-4 h-4" /> Refresh
           </button>
-          <button onClick={exportReport} className="px-3 py-2 text-sm bg-gray-800 hover:bg-gray-700 rounded-lg flex items-center gap-2">
+          <button className="px-3 py-2 text-sm bg-gray-800 hover:bg-gray-700 rounded-lg flex items-center gap-2">
             <Download className="w-4 h-4" /> Export Report
           </button>
         </div>
@@ -307,7 +289,7 @@ export default function SuperAdminTokenControl() {
                   <td className="px-4 py-3 text-sm font-bold text-white">{formatCurrency(t.total_cents || 0)}</td>
                   <td className="px-4 py-3 text-sm text-gray-300">{t.pct_of_total?.toFixed(1)}%</td>
                   <td className="px-4 py-3">
-                    <button onClick={() => setLimitsTenant(t)} className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 rounded text-white">
+                    <button className="px-2 py-1 text-xs bg-gray-800 hover:bg-gray-700 rounded text-white">
                       Set Limits
                     </button>
                   </td>
@@ -331,53 +313,11 @@ export default function SuperAdminTokenControl() {
       {/* ── API Keys Tab ────────────────────────────────────────────────── */}
       {!loading && activeTab === 'keys' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-white">Active API Keys</h2>
-          </div>
-
-          <div className="bg-gray-900 border border-gray-800 rounded-xl overflow-x-auto">
-            <table className="w-full min-w-[640px]">
-              <thead>
-                <tr className="border-b border-gray-800">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Service</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Key</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Spent</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Last Used</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-800/50">
-                {apiKeys.map(key => (
-                  <tr key={key.id} className="hover:bg-gray-800/30">
-                    <td className="px-4 py-3 text-sm font-medium text-white capitalize">{key.service}</td>
-                    <td className="px-4 py-3">
-                      <code className="px-2 py-0.5 bg-gray-800 rounded text-xs text-yellow-300 font-mono">
-                        {key.key_prefix || '••••••••'}
-                      </code>
-                    </td>
-                    <td className="px-4 py-3">
-                      {key.is_primary ? (
-                        <span className="px-2 py-0.5 bg-green-900/50 text-green-300 rounded text-xs flex items-center gap-1 w-fit">
-                          <CheckCircle className="w-3 h-3" /> Primary
-                        </span>
-                      ) : key.is_active ? (
-                        <span className="px-2 py-0.5 bg-gray-800 text-gray-300 rounded text-xs">Backup</span>
-                      ) : (
-                        <span className="px-2 py-0.5 bg-red-900/50 text-red-300 rounded text-xs">Inactive</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-gray-300">{formatCurrency(key.current_month_cents || 0)}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{key.last_used_at ? new Date(key.last_used_at).toLocaleDateString() : 'Never'}</td>
-                  </tr>
-                ))}
-                {keysUnread && (
-                  <tr><td colSpan={6} className="p-0"><ReadFailure what="API keys" error={keysQuery.error}
-                    data={keysQuery.data} emptyMeans="no key is live"
-                    onRetry={() => void keysQuery.refetch()} /></td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          {keysUnread && (
+            <ReadFailure what="API keys" error={keysQuery.error} data={keysQuery.data}
+              emptyMeans="no key is live" onRetry={() => void keysQuery.refetch()} />
+          )}
+          <TokenKeysTab apiKeys={apiKeys} formatCurrency={formatCurrency} />
         </div>
       )}
 
@@ -419,7 +359,7 @@ export default function SuperAdminTokenControl() {
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-gray-500">{new Date(alert.created_at).toLocaleString()}</span>
                   {!alert.acknowledged && (
-                    <button onClick={() => acknowledgeAlert(alert.id)} className="px-2 py-1 text-xs bg-green-900/50 text-green-300 rounded hover:bg-green-900/70">
+                    <button className="px-2 py-1 text-xs bg-green-900/50 text-green-300 rounded hover:bg-green-900/70">
                       Acknowledge
                     </button>
                   )}
@@ -436,45 +376,29 @@ export default function SuperAdminTokenControl() {
           )}
         </div>
       )}
-
-      {limitsTenant && (
-        <TokenLimitDialog
-          tenant={limitsTenant}
-          onClose={() => setLimitsTenant(null)}
-          onSave={async (tenantId, fields) => {
-            await postAction('update_tenant_limit', { tenant_id: tenantId, ...fields });
-            toast.success('AI limits updated');
-          }}
-        />
-      )}
     </div>
   );
 }
 
-/**
- * #2841 — the shape #2823 introduced for the Top Spenders tab, reused for the
- * three reads on this page that had no failure branch at all.
- *
- * #2872 — `useApiQuery` keeps the previous `data` when a revalidation rejects, so
- * `error` alone cannot say whether this page ever saw an answer. Refusing to
- * refresh a list that is still on screen is not the same fact as never having
- * read it, and the banner used to claim the latter over the former. The `—` the
- * summary cards print stays for both states: the page will not present a figure
- * it can no longer vouch for as current.
- */
-function ReadFailure({ what, error, data, emptyMeans, onRetry }: {
-  what: string; error: Error | null; data: unknown; emptyMeans: string; onRetry: () => void;
+function SummaryCard({ icon, label, value, subtext, color }: {
+  icon: React.ReactNode; label: string; value: string; subtext: string; color: string;
 }) {
-  const reason = error?.message || 'no response from the server';
-  const stale = Boolean(error) && Boolean(data);
+  const colorMap: Record<string, string> = {
+    blue: 'from-blue-500/20 to-blue-600/5 border-blue-800',
+    red: 'from-red-500/20 to-red-600/5 border-red-800',
+    green: 'from-green-500/20 to-green-600/5 border-green-800',
+    amber: 'from-amber-500/20 to-amber-600/5 border-amber-800',
+    purple: 'from-purple-500/20 to-purple-600/5 border-purple-800',
+  };
+
   return (
-    <div role="alert" className="m-4 rounded-lg border border-red-800 bg-red-900/20 p-4 text-sm text-red-300 flex items-start justify-between gap-3">
-      <span>
-        {stale
-          ? `Could not refresh the ${what}, so what is on screen is the last read: ${reason}. That read succeeded, so what it shows is real — just not current.`
-          : `Failed to load ${what}: ${reason}. An empty list would mean ${emptyMeans}; this message means the request did not succeed.`}
-      </span>
-      <button onClick={onRetry} className="underline shrink-0">Try again</button>
+    <div className={`bg-gradient-to-br ${colorMap[color] || colorMap['blue']} border rounded-lg p-4`}>
+      <div className="flex items-center gap-2 text-gray-400 mb-1">
+        {icon}
+        <span className="text-xs uppercase tracking-wider">{label}</span>
+      </div>
+      <p className="text-2xl font-bold text-white">{value}</p>
+      <p className="text-xs text-gray-500 mt-1">{subtext}</p>
     </div>
   );
 }
