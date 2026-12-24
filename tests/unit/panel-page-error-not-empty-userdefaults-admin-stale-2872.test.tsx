@@ -207,6 +207,26 @@ describe('user-defaults: the panel that rendered an unread map as "everything un
     expect(alerts()).toContain('the defaults below are the last read');
   });
 
+  it('clearing a default sends clear_keys so the server drops it (#5022)', async () => {
+    const calls: [string, { method?: string; body?: string }][] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
+      calls.push([url, init ?? {}]);
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }));
+    registry.byUrl = udState(ok({ user_defaults: { theme: 'dark', accent_color: 'emerald', default_page_size: 25 } }));
+    wrapped(<UserDefaultsPage />);
+    // The operator picks "Unset (use platform default)" on the theme select.
+    fireEvent.change(screen.getByDisplayValue('Dark'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /save defaults/i }));
+    await waitFor(() => expect(calls.some(([, i]) => i.method === 'PATCH')).toBe(true), { interval: 10 });
+    const patch = calls.find(([, i]) => i.method === 'PATCH');
+    expect(patch).toBeTruthy();
+    const body = JSON.parse(patch![1].body as string) as { user_defaults: Record<string, unknown>; clear_keys: string[] };
+    expect(body.user_defaults).not.toHaveProperty('theme');
+    expect(body.clear_keys).toEqual(['theme']);
+    vi.unstubAllGlobals();
+  });
+
   it('a read that never answered is an outage, and the form that would lie about it is not rendered', () => {
     const read = failed('Request failed (500)');
     const gate = ok({ is_admin: true });

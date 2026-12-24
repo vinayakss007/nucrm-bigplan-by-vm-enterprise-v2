@@ -16,6 +16,8 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { sanitizeHTML } from '@/lib/sanitize-dompurify';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { confirmThen } from '@/components/ui/confirm-dialog';
+
 interface PendingDeletion { contacts?: number; companies?: number; deals?: number; tasks?: number; leads?: number; total?: number }
 interface MeResponse { user?: { totp_enabled?: boolean } & Record<string, unknown> }
 interface TrashSettingsResponse { data?: { retention_days?: number } }
@@ -52,7 +54,6 @@ export default function SecuritySettingsPage() {
   
   // Disable 2FA states
   const [showDisable2FA, setShowDisable2FA] = useState(false);
-  const [showCleanupConfirm, setShowCleanupConfirm] = useState(false);
   const [disablePassword, setDisablePassword] = useState('');
   const [disableCode, setDisableCode] = useState('');
   const [disabling, setDisabling] = useState(false);
@@ -180,7 +181,7 @@ export default function SecuritySettingsPage() {
       toast.error('IP already in whitelist');
       return;
     }
-    saveIpWhitelist([...ipWhitelist, newIp], ipEnabled);
+    saveIpWhitelist([...ipWhitelist, newIp], ipWhitelist.length === 0 ? true : ipEnabled);
     setNewIp('');
   };
 
@@ -555,7 +556,7 @@ export default function SecuritySettingsPage() {
             <select
               value={retentionDays}
               onChange={(e) => saveTrashRetention(parseInt(e.target.value))}
-              disabled={savingRetention || Boolean(trashError) || Boolean(cleanupError) || !trashSettingsData}
+              disabled={savingRetention || (Boolean(trashError) && !trashSettingsData)}
               className="px-3 py-2 rounded-lg border border-border bg-background text-sm min-w-[150px]"
             >
               <option value={7}>7 days</option>
@@ -581,28 +582,16 @@ export default function SecuritySettingsPage() {
 
           <div className="flex gap-2">
             <button
-              onClick={() => setShowCleanupConfirm(true)}
-              disabled={cleanupMutation.isPending || Boolean(trashError) || Boolean(cleanupError) || !cleanupData}
+              onClick={() => confirmThen('Permanently delete all trash items past the retention period? This cannot be undone.', async () => { cleanupMutation.mutate(); })}
+              disabled={cleanupMutation.isPending}
               className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted disabled:opacity-50"
             >
-              Run Cleanup Now
+              {cleanupMutation.isPending ? 'Cleaning up...' : 'Run Cleanup Now'}
             </button>
           </div>
         </div>
       </div>
 
-      <Dialog open={showCleanupConfirm} onOpenChange={(open) => { if (!open) setShowCleanupConfirm(false); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Run trash cleanup now?</DialogTitle>
-            <DialogDescription>Every trashed item older than the retention period will be permanently deleted. This cannot be undone.</DialogDescription>
-          </DialogHeader>
-          <div className="flex gap-2 mt-4">
-            <button onClick={() => setShowCleanupConfirm(false)} className="flex-1 py-2 rounded-lg border border-border hover:bg-accent text-sm font-medium">Cancel</button>
-            <button onClick={() => cleanupMutation.mutate()} disabled={cleanupMutation.isPending} className="flex-1 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50">Run cleanup</button>
-          </div>
-        </DialogContent>
-      </Dialog>
       {/* IP Whitelist Section */}
       <div className="border-t pt-8 mt-8">
         <div className="flex items-center gap-3 mb-6">
