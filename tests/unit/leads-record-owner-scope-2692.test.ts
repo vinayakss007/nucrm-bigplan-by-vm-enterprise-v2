@@ -194,7 +194,10 @@ describe('a rep cannot touch another rep\'s lead (#2692)', () => {
   it.each(['GET', 'PATCH', 'DELETE'] as const)('%s 404s on a lead they neither own nor created', async method => {
     const res = await callDetail(method, ctxWith(REP), method === 'PATCH' ? { title: 'hijacked' } : undefined);
     expect(res.status).toBe(404);
-    expect(await res.json(), method).toEqual({ error: 'Lead not found' });
+    expect(await res.json(), method).toEqual({
+      ok: false,
+      error: { code: 'NOT_FOUND', message: 'Lead not found' },
+    });
   });
 
   it('PATCH does not reach the write', async () => {
