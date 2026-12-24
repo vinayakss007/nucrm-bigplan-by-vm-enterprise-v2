@@ -16,6 +16,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { sanitizeHTML } from '@/lib/sanitize-dompurify';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { confirmThen } from '@/components/ui/confirm-dialog';
 
 interface PendingDeletion { contacts?: number; companies?: number; deals?: number; tasks?: number; leads?: number; total?: number }
 
@@ -188,7 +189,7 @@ export default function SecuritySettingsPage() {
       toast.error('IP already in whitelist');
       return;
     }
-    saveIpWhitelist([...ipWhitelist, newIp], true);
+    saveIpWhitelist([...ipWhitelist, newIp], ipWhitelist.length === 0 ? true : ipEnabled);
     setNewIp('');
   };
 
@@ -568,7 +569,7 @@ export default function SecuritySettingsPage() {
             <select
               value={retentionDays}
               onChange={(e) => saveTrashRetention(parseInt(e.target.value))}
-              disabled={savingRetention}
+              disabled={savingRetention || (Boolean(trashError) && !trashSettingsData)}
               className="px-3 py-2 rounded-lg border border-border bg-background text-sm min-w-[150px]"
             >
               <option value={7}>7 days</option>
@@ -594,10 +595,11 @@ export default function SecuritySettingsPage() {
 
           <div className="flex gap-2">
             <button
-              onClick={() => cleanupMutation.mutate()}
-              className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted"
+              onClick={() => confirmThen('Permanently delete all trash items past the retention period? This cannot be undone.', async () => { cleanupMutation.mutate(); })}
+              disabled={cleanupMutation.isPending}
+              className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted disabled:opacity-50"
             >
-              Run Cleanup Now
+              {cleanupMutation.isPending ? 'Cleaning up...' : 'Run Cleanup Now'}
             </button>
           </div>
         </div>
