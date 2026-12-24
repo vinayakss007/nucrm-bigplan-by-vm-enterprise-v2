@@ -15,6 +15,7 @@ import { getWarmUpStats } from '@/lib/email/warmup';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * GET /api/tenant/email-warmup
@@ -25,7 +26,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const [config] = await db.select()
@@ -62,7 +63,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const rawBody = await readJsonBody(request);
@@ -72,7 +73,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const { from_email, from_name, daily_limit_start, daily_limit_max, ramp_up_days, participants } = v;
 
     if (!from_email) {
-      return NextResponse.json({ error: 'from_email is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'from_email is required'), { status: 400 });
     }
 
     const [_config] = await db.transaction(async (tx) => {
@@ -138,14 +139,14 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const rawBody = await readJsonBody(request);
     // This is a toggle, not a config save: validating it with the full setup
     // schema made Pause/Resume impossible (it requires from_email).
     if (typeof rawBody?.is_active !== 'boolean') {
-      return NextResponse.json({ error: 'is_active (boolean) is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'is_active (boolean) is required'), { status: 400 });
     }
     const is_active = rawBody.is_active as boolean;
 

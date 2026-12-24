@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'node:fs/promises';
 import { resolveStoredBrandingFile } from '@/lib/storage/branding-upload';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,7 @@ export async function GET(
 ) {
   const { tenantId, file } = await context.params;
   const target = resolveStoredBrandingFile(tenantId, file);
-  if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (!target) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
   try {
     const bytes = await readFile(target.path);
@@ -36,6 +37,6 @@ export async function GET(
       },
     });
   } catch {
-    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
   }
 }

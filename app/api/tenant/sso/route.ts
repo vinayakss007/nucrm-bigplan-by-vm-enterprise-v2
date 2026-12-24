@@ -14,6 +14,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const blankToUndefined = (v: unknown) =>
   typeof v === 'string' && v.trim() === '' ? undefined : v;
@@ -129,7 +130,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     // POST and PUT both require admin. This route answers with IdP configuration, so
     // it must not be the one method any member of the tenant can read (#2520).
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const providers = await db
       .select(PROVIDER_COLUMNS)
@@ -148,7 +149,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     const limited = await rateLimitMutating(req, 'ssoProviders', 'post');
     if (limited) return limited;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const body = await readJsonBody(req);
     const validated = validateBody(ssoConfigSchema, body);
@@ -175,7 +176,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     const limited = await rateLimitMutating(req, 'ssoProviders', 'put');
     if (limited) return limited;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const body = await readJsonBody(req);
     const validated = validateBody(ssoUpdateSchema, body);
@@ -220,7 +221,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (!updated) {
-      return NextResponse.json({ error: 'SSO provider not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'SSO provider not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: maskProvider(updated as SsoProviderRow) });
@@ -235,10 +236,10 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const id = new URL(req.url).searchParams.get('id')?.trim();
-    if (!id) return NextResponse.json({ error: 'Provider id is required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'Provider id is required'), { status: 400 });
 
     const [deleted] = await db
       .update(ssoProviders)
@@ -250,7 +251,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       ))
       .returning({ id: ssoProviders.id });
 
-    if (!deleted) return NextResponse.json({ error: 'SSO provider not found' }, { status: 404 });
+    if (!deleted) return NextResponse.json(apiFail('NOT_FOUND', 'SSO provider not found'), { status: 404 });
     return NextResponse.json({ ok: true, id: deleted.id });
   } catch (err) { return apiError(err); }
 });
