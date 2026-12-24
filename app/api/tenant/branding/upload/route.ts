@@ -19,13 +19,13 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiError } from '@/lib/api-error';
 import {
-import { apiFail } from '@/lib/api/api-envelope';
   BRANDING_EXTENSION,
   BRANDING_MAX_BYTES,
   brandingUploadRoot,
   detectBrandingImageMime,
   isSafeTenantSegment,
 } from '@/lib/storage/branding-upload';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
