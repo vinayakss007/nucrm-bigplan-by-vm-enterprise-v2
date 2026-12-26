@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plus, Receipt, X, Loader2, Trash2, Pencil, Star } from 'lucide-react';
+import { Plus, Receipt, X, Loader2, Trash2, Pencil, Star, ShieldX } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import { useEscapeKey, useFocusRestore, useFocusTrap, useId } from '@/lib/a11y';
@@ -50,6 +50,11 @@ export default function TaxSettingsPage() {
     '/api/tenant/tax',
   );
   const rates: TaxRate[] = data?.data ?? [];
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   // #2872: the toast fired from the render body, so a refused read re-announced itself on every
   // re-render. The stale state this page is now branching on is sustained, not a flash — it needs an
   // effect, the way #2852 already moved territories and integrations.
@@ -139,6 +144,15 @@ export default function TaxSettingsPage() {
   };
 
   const activeRates = rates.filter(r => r.isActive !== false);
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage tax rates.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">

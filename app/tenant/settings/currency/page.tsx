@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
-import { DollarSign, Loader2, Check, ArrowRightLeft } from 'lucide-react';
+import { DollarSign, Loader2, Check, ArrowRightLeft, ShieldX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
@@ -67,6 +67,11 @@ export default function CurrencySettingsPage() {
     },
   );
   const currencyData: CurrencyData = data?.data ?? EMPTY_CURRENCY;
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
 
   // #2872: `currencyError` alone cannot tell "this read never answered" from
   // "this read answered and the refresh was refused", and TanStack Query keeps
@@ -129,6 +134,15 @@ export default function CurrencySettingsPage() {
 
   const currencies = currencyData.currencies.length > 0 ? currencyData.currencies : DEFAULT_CURRENCIES;
   const rateCount = Object.keys(currencyData.rates).length;
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage currency settings.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">

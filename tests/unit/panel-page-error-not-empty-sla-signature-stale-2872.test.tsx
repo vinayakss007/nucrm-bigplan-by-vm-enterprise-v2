@@ -74,6 +74,7 @@ import EsignaturePage from '@/app/tenant/esignature/page';
 import SlaPage from '@/app/tenant/settings/sla/page';
 
 const SLA = '/api/tenant/sla';
+const ME = '/api/tenant/me';
 // The page builds `/api/tenant/esignature?${params}` — the `all` view keeps the
 // bare `?`, and each status view carries its own key and URL.
 const ES_ALL = '/api/tenant/esignature?';
@@ -118,7 +119,7 @@ const wrapped = (node: ReactNode) => {
 };
 
 describe('settings/sla: a refused reload after a write keeps the policies (#2872)', () => {
-  beforeEach(() => { registry.byUrl = { [SLA]: staleRead(slaRows) }; });
+  beforeEach(() => { registry.byUrl = { [SLA]: staleRead(slaRows), [ME]: ok({ is_admin: true }) }; });
   afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
   it('keeps both policies, their breach badges and their controls, and says last read', () => {
@@ -149,7 +150,7 @@ describe('settings/sla: a refused reload after a write keeps the policies (#2872
   });
 
   it('shows the outage for a read that never answered, and never the absence sentence', () => {
-    registry.byUrl = { [SLA]: failed('Request failed (503)') };
+    registry.byUrl = { [SLA]: failed('Request failed (503)'), [ME]: ok({ is_admin: true }) };
     wrapped(<SlaPage />);
     expect(alerts()).toMatch(/Failed to load SLA policies: Request failed \(503\)/);
     expect(screen.queryByText('No SLA policies')).toBeNull();
@@ -158,34 +159,34 @@ describe('settings/sla: a refused reload after a write keeps the policies (#2872
   });
 
   it('names the server when the refusal arrives without a message', () => {
-    registry.byUrl = { [SLA]: failed('') };
+    registry.byUrl = { [SLA]: failed(''), [ME]: ok({ is_admin: true }) };
     wrapped(<SlaPage />);
     expect(alerts()).toMatch(/Failed to load SLA policies: no response from the server/);
   });
 
   it('names the server in the caveat when a kept read is refused without a message', () => {
-    registry.byUrl = { [SLA]: staleRead(slaRows, '') };
+    registry.byUrl = { [SLA]: staleRead(slaRows, ''), [ME]: ok({ is_admin: true }) };
     wrapped(<SlaPage />);
     expect(alerts()).toMatch(/no response from the server/);
     expect(screen.getByText('Critical response')).toBeTruthy();
   });
 
   it('says none exist, with no alert, when that is what came back', () => {
-    registry.byUrl = { [SLA]: ok({ data: [] }) };
+    registry.byUrl = { [SLA]: ok({ data: [] }), [ME]: ok({ is_admin: true }) };
     wrapped(<SlaPage />);
     expect(screen.getByText('No SLA policies')).toBeTruthy();
     expect(alerts()).toBe('');
   });
 
   it('still says none exist when the empty list is all the last read has', () => {
-    registry.byUrl = { [SLA]: staleRead({ data: [] }) };
+    registry.byUrl = { [SLA]: staleRead({ data: [] }), [ME]: ok({ is_admin: true }) };
     wrapped(<SlaPage />);
     expect(screen.getByText('No SLA policies')).toBeTruthy();
     expect(alerts()).toMatch(/last read/i);
   });
 
   it('shows rows with no alert when the read answers', () => {
-    registry.byUrl = { [SLA]: ok(slaRows) };
+    registry.byUrl = { [SLA]: ok(slaRows), [ME]: ok({ is_admin: true }) };
     wrapped(<SlaPage />);
     expect(screen.getByText('Critical response')).toBeTruthy();
     expect(alerts()).toBe('');
@@ -193,16 +194,16 @@ describe('settings/sla: a refused reload after a write keeps the policies (#2872
   });
 
   it('walks the toggle path: good read, refused reload, good read again', () => {
-    registry.byUrl = { [SLA]: ok(slaRows) };
+    registry.byUrl = { [SLA]: ok(slaRows), [ME]: ok({ is_admin: true }) };
     const view = wrapped(<SlaPage />);
     expect(screen.queryByRole('alert')).toBeNull();
 
-    registry.byUrl = { [SLA]: staleRead(slaRows) };
+    registry.byUrl = { [SLA]: staleRead(slaRows), [ME]: ok({ is_admin: true }) };
     view.rerender(tree(<SlaPage />));
     expect(screen.getByText('Critical response')).toBeTruthy();
     expect(alerts()).toMatch(/last read/i);
 
-    registry.byUrl = { [SLA]: ok(slaRows) };
+    registry.byUrl = { [SLA]: ok(slaRows), [ME]: ok({ is_admin: true }) };
     view.rerender(tree(<SlaPage />));
     expect(screen.queryByRole('alert')).toBeNull();
   });

@@ -90,6 +90,7 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
 import HierarchyPage from '@/app/tenant/settings/hierarchy/page';
 
 const HIERARCHY = '/api/tenant/hierarchy';
+const ME = '/api/tenant/me';
 const NOW = '2026-10-01T00:00:00Z';
 
 const hierarchyRows = {
@@ -142,7 +143,7 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
 
   it('a refused reload after a write keeps both lists and calls them the last read', () => {
     const read = staleRead(hierarchyRows);
-    registry.byUrl = { [HIERARCHY]: read };
+    registry.byUrl = { [HIERARCHY]: read , [ME]: ok({ is_admin: true })};
     wrapped(<HierarchyPage />);
     // createMutation and deleteMutation both end in reload() on HIERARCHY_QUERY, so this is the
     // page's own state right after the operator pressed Add Relationship.
@@ -166,7 +167,7 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
       calls.push(args);
       return { ok: true, status: 200, json: async () => ({ data: {} }) };
     }));
-    registry.byUrl = { [HIERARCHY]: staleRead(hierarchyRows) };
+    registry.byUrl = { [HIERARCHY]: staleRead(hierarchyRows) , [ME]: ok({ is_admin: true })};
     wrapped(<HierarchyPage />);
     // The row control is an icon-only button, so it is found through the row it belongs to — and
     // removing a link the last read still shows is exactly what a stale panel must not refuse.
@@ -180,7 +181,7 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
   });
 
   it('a read that never answered is an outage, and "No hierarchy relationships" is unreachable', () => {
-    registry.byUrl = { [HIERARCHY]: failed('Request failed (500)') };
+    registry.byUrl = { [HIERARCHY]: failed('Request failed (500)') , [ME]: ok({ is_admin: true })};
     wrapped(<HierarchyPage />);
     expect(screen.queryByText('acme-west')).toBeNull();
     expect(claimsOutsideAlerts(/No hierarchy relationships/)).toEqual([]);
@@ -197,7 +198,7 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
     // The permission grid reflects the real schema (view_data/manage_users/share_contacts/
     // aggregate_reports = 4). An older version of this test expected 6 stale permissions that
     // the corrected page intentionally no longer exposes.
-    registry.byUrl = { [HIERARCHY]: failed('Request failed (500)') };
+    registry.byUrl = { [HIERARCHY]: failed('Request failed (500)'), [ME]: ok({ is_admin: true }) };
     wrapped(<HierarchyPage />);
     const add = screen.getByRole('button', { name: /add relationship/i });
     expect(add.hasAttribute('disabled')).toBe(false);
@@ -210,7 +211,7 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
   });
 
   it('says the tenant has none when the read answered "there are none", with no alert', () => {
-    registry.byUrl = { [HIERARCHY]: ok(noHierarchy) };
+    registry.byUrl = { [HIERARCHY]: ok(noHierarchy) , [ME]: ok({ is_admin: true })};
     wrapped(<HierarchyPage />);
     expect(screen.getByText('No hierarchy relationships')).toBeTruthy();
     expect(alerts()).toBe('');
@@ -220,7 +221,7 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
     // The exact routine state on this page: the list read empty, the operator added a link,
     // reload() was refused, and TanStack returned the empty payload. The absence sentence is now
     // honest about what it is — the last read — instead of being a permanent all-clear.
-    registry.byUrl = { [HIERARCHY]: staleRead(noHierarchy) };
+    registry.byUrl = { [HIERARCHY]: staleRead(noHierarchy) , [ME]: ok({ is_admin: true })};
     wrapped(<HierarchyPage />);
     expect(screen.getByText('No hierarchy relationships')).toBeTruthy();
     expect(alerts()).toContain('the relationships below are the last read');
@@ -229,31 +230,31 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
   });
 
   it('walks the walk: a good read, a refused reload, and a good read again', () => {
-    registry.byUrl = { [HIERARCHY]: ok(noHierarchy) };
+    registry.byUrl = { [HIERARCHY]: ok(noHierarchy) , [ME]: ok({ is_admin: true })};
     const view = wrapped(<HierarchyPage />);
     expect(screen.getByText('No hierarchy relationships')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
 
-    registry.byUrl = { [HIERARCHY]: staleRead(noHierarchy) };
+    registry.byUrl = { [HIERARCHY]: staleRead(noHierarchy) , [ME]: ok({ is_admin: true })};
     view.rerender(tree(<HierarchyPage />));
     expect(screen.getByText('No hierarchy relationships')).toBeTruthy();
     expect(alerts()).toContain('the relationships below are the last read');
 
-    registry.byUrl = { [HIERARCHY]: ok(hierarchyRows) };
+    registry.byUrl = { [HIERARCHY]: ok(hierarchyRows) , [ME]: ok({ is_admin: true })};
     view.rerender(tree(<HierarchyPage />));
     expect(screen.getByText('acme-west')).toBeTruthy();
     expect(alerts()).toBe('');
   });
 
   it('a refusal with no message names the server instead of printing undefined', () => {
-    registry.byUrl = { [HIERARCHY]: { data: undefined, error: Object.assign(new Error(), { status: 502 }), isLoading: false, refetch: vi.fn() } };
+    registry.byUrl = { [HIERARCHY]: { data: undefined, error: Object.assign(new Error(), { status: 502 }), isLoading: false, refetch: vi.fn() } , [ME]: ok({ is_admin: true }) };
     wrapped(<HierarchyPage />);
     expect(alerts()).toContain('Failed to load the organization hierarchy: no response from the server');
     expect(alerts()).not.toContain('undefined');
   });
 
   it('says nothing about freshness when the read answers', () => {
-    registry.byUrl = { [HIERARCHY]: ok(hierarchyRows) };
+    registry.byUrl = { [HIERARCHY]: ok(hierarchyRows) , [ME]: ok({ is_admin: true })};
     wrapped(<HierarchyPage />);
     expect(screen.getByText('acme-west')).toBeTruthy();
     expect(alerts()).toBe('');
