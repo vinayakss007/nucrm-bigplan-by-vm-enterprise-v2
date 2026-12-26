@@ -82,7 +82,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       isActive: true,
     }).returning();
 
-    return NextResponse.json({ data: policy }, { status: 201 });
+    const { tenantId: _tenantId, ...safePolicy } = (policy ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safePolicy }, { status: 201 });
  
  
   } catch (err) { return apiError(err); }
@@ -127,7 +128,8 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const stale = checkStaleUpdate(updated);
     if (stale) return stale;
 
-    return NextResponse.json({ data: updated });
+    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeUpdated });
  
  
   } catch (err) { return apiError(err); }
