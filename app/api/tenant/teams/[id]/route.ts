@@ -49,7 +49,9 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
         isNull(teamMembers.deletedAt),
       ));
 
-    return NextResponse.json({ data: { ...team, members } });
+    // #5061: the full-row team read carries the tenant key.
+    const { tenantId: _tenantId, ...safeTeam } = team as typeof team & { tenantId?: string };
+    return NextResponse.json({ data: { ...safeTeam, members } });
   } catch (err) { return apiError(err); }
 });
 
@@ -83,7 +85,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .returning();
     if (!updated) return NextResponse.json({ error: 'Team not found' }, { status: 404 });
 
-    return NextResponse.json({ data: updated });
+    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeUpdated });
   } catch (err) { return apiError(err); }
 });
 

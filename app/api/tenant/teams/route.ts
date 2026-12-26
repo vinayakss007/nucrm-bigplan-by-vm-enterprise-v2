@@ -100,6 +100,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return [newTeam];
     });
 
-    return NextResponse.json({ data: team }, { status: 201 });
+    const { tenantId: _tenantId, ...safeTeam } = (team ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeTeam }, { status: 201 });
   } catch (err) { return apiError(err); }
 });
