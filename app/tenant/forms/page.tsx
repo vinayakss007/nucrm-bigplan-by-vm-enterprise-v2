@@ -437,60 +437,91 @@ export default function FormsPage() {
                             ))}
                           </div>
 
-                          <div className="mt-3 flex flex-wrap items-center gap-2 justify-end">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const payload = {
-                                  submission_id: sub.id,
-                                  contact_id: sub.contact_id ?? null,
-                                  contact_name: [sub.first_name, sub.last_name].filter(Boolean).join(' ') || null,
-                                  contact_email: sub.contact_email || null,
-                                  submitted_at: sub.created_at,
-                                  data: sub.data ?? {},
-                                };
-                                try {
-                                  await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-                                  toast.success('Submission data copied');
-                                } catch {
-                                  toast.error('Could not copy submission data');
-                                }
-                              }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
-                            >
-                              <Copy className="w-3 h-3" /> Copy data
-                            </button>
-                            {sub.contact_id ? (
+                          <div className="mt-4 rounded-xl border border-border bg-background/60 p-3 space-y-3">
+                            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Use this submission</p>
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => { setViewingSubmissions(null); router.push(`/tenant/contacts/${sub.contact_id}`); }}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 text-[11px] font-medium transition-colors dark:border-violet-800 dark:bg-violet-950/30 dark:text-violet-300"
-                              >
-                                View Contact <ChevronRight className="w-3 h-3" />
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => { setViewingSubmissions(null); router.push('/tenant/contacts/new'); }}
+                                onClick={async () => {
+                                  const payload = {
+                                    submission_id: sub.id,
+                                    contact_id: sub.contact_id ?? null,
+                                    contact_name: [sub.first_name, sub.last_name].filter(Boolean).join(' ') || null,
+                                    contact_email: sub.contact_email || null,
+                                    submitted_at: sub.created_at,
+                                    data: sub.data ?? {},
+                                  };
+                                  try {
+                                    await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+                                    toast.success('Submission data copied');
+                                  } catch {
+                                    toast.error('Could not copy submission data');
+                                  }
+                                }}
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
                               >
-                                Create contact <ChevronRight className="w-3 h-3" />
+                                <Copy className="w-3 h-3" /> Copy all data
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => { setViewingSubmissions(null); router.push('/tenant/leads/new'); }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
-                            >
-                              Create lead <ChevronRight className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => { setViewingSubmissions(null); router.push('/tenant/deals/new'); }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
-                            >
-                              Create deal <ChevronRight className="w-3 h-3" />
-                            </button>
+                              {sub.contact_id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => { setViewingSubmissions(null); router.push(`/tenant/contacts/${sub.contact_id}`); }}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 text-[11px] font-medium transition-colors dark:border-violet-800 dark:bg-violet-950/30 dark:text-violet-300"
+                                >
+                                  View contact <ChevronRight className="w-3 h-3" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard.writeText(JSON.stringify(sub.data ?? {}, null, 2)).catch(() => undefined);
+                                    setViewingSubmissions(null);
+                                    router.push('/tenant/contacts');
+                                    toast.success('Submission data copied. Create or open the matching contact in Contacts.');
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
+                                >
+                                  Use for contact <ChevronRight className="w-3 h-3" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(JSON.stringify(sub.data ?? {}, null, 2)).catch(() => undefined);
+                                  setViewingSubmissions(null);
+                                  router.push('/tenant/leads');
+                                  toast.success('Submission data copied. Create a lead from this data in Leads.');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
+                              >
+                                Use as lead <ChevronRight className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(JSON.stringify(sub.data ?? {}, null, 2)).catch(() => undefined);
+                                  setViewingSubmissions(null);
+                                  router.push('/tenant/deals');
+                                  toast.success('Submission data copied. Create a deal from this data in Deals.');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
+                              >
+                                Use for deal <ChevronRight className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(JSON.stringify(sub.data ?? {}, null, 2)).catch(() => undefined);
+                                  setViewingSubmissions(null);
+                                  router.push('/tenant/tasks');
+                                  toast.success('Submission data copied. Create a follow-up task in Tasks.');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
+                              >
+                                Create follow-up task <ChevronRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">One submission can be used in multiple ways (contact, lead, deal, task). Copy data keeps the full payload available while you work.</p>
                           </div>
                         </div>
                       ))}
