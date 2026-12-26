@@ -193,8 +193,13 @@ describe('settings audit wiring', () => {
   it('general page persists uploads, reports current subdomain neutrally, and surfaces server reasons', () => {
     const src = read('app/tenant/settings/general/page.tsx');
     expect(src).toContain("'/api/tenant/branding/upload'");
-    expect(src).toContain('setSubdomainReason(r.data.reason || null)');
-    expect(src).toContain("subdomainCurrent ? 'This is your current subdomain.' : 'This subdomain is available.'");
+    // Current subdomain is reported neutrally (no false "taken" error); a taken
+    // subdomain surfaces the server's reason.
+    expect(src).toContain('if (current)');
+    expect(src).toContain('setSubdomainAvailable(null)');
+    expect(src).toContain('setSubdomainReason(null)');
+    expect(src).toContain('setSubdomainAvailable(Boolean(available))');
+    expect(src).toContain("typeof reason === 'string' ? reason : null");
     expect(src).toContain("subdomainReason || 'This subdomain is already taken. Try another.'");
     expect(src).not.toContain('FileReader');
   });
@@ -225,7 +230,10 @@ describe('settings audit wiring', () => {
     expect(webhooks).toContain('flex flex-wrap items-center gap-1.5 sm:shrink-0');
     expect(read('app/tenant/settings/rbac/page.tsx')).toContain('gap-x-6 overflow-x-auto');
     const security = read('app/tenant/settings/security/page.tsx');
-    expect(security).toContain('disabled={cleanupMutation.isPending || Boolean(trashError) || Boolean(cleanupError) || !cleanupData}');
+    // Destructive cleanup is gated behind an explicit confirmation (confirmThen),
+    // and the action stays locked while the mutation is in flight.
+    expect(security).toContain("confirmThen('Permanently delete all trash items past the retention period? This cannot be undone.'");
+    expect(security).toContain('disabled={cleanupMutation.isPending}');
     expect(security).toContain('disabled={savingIp || Boolean(ipError)}');
     expect(read('proxy.ts')).toContain("'/api/public/branding'");
     expect(read('.gitignore')).toContain('/uploads/');
