@@ -89,6 +89,7 @@ import RolesPermissionsPage from '@/app/tenant/settings/roles/page';
 import PipelinesSettingsPage from '@/app/tenant/settings/pipelines/page';
 
 const ROLES = '/api/tenant/roles';
+const ME = '/api/tenant/me';
 const PIPELINES = '/api/tenant/pipelines';
 
 const roleRows = {
@@ -159,7 +160,7 @@ describe('roles: a refused reload keeps the roles (#2872)', () => {
 
   it('keeps every role, labels them the last read, and names what the refusal may not reflect', () => {
     const read = staleRead(roleRows);
-    registry.byUrl = { [ROLES]: read };
+    registry.byUrl = { [ROLES]: read , [ME]: ok({ is_admin: true })};
     const view = wrapped(<RolesPermissionsPage />);
     expect(screen.getByText('Account Manager')).toBeTruthy();
     expect(screen.getByText('Works the book of business')).toBeTruthy();
@@ -177,7 +178,7 @@ describe('roles: a refused reload keeps the roles (#2872)', () => {
   });
 
   it('counts what it holds: the read-derived figure stays a number, the catalogue figure was never a read', () => {
-    registry.byUrl = { [ROLES]: staleRead(roleRows) };
+    registry.byUrl = { [ROLES]: staleRead(roleRows) , [ME]: ok({ is_admin: true })};
     wrapped(<RolesPermissionsPage />);
     const lines = permissionLines();
     expect(lines).toContain('3 permissions');
@@ -187,7 +188,7 @@ describe('roles: a refused reload keeps the roles (#2872)', () => {
   });
 
   it('a kept role is still editable while the read is a last read', () => {
-    registry.byUrl = { [ROLES]: staleRead(roleRows) };
+    registry.byUrl = { [ROLES]: staleRead(roleRows) , [ME]: ok({ is_admin: true })};
     const view = wrapped(<RolesPermissionsPage />);
     fireEvent.click(within(view.container).getByRole('button', { name: 'Edit' }));
     expect(screen.getByText('Edit: Account Manager')).toBeTruthy();
@@ -200,7 +201,7 @@ describe('roles: a refused reload keeps the roles (#2872)', () => {
   });
 
   it('a read that never answered is an outage, and prints no list and no absence sentence', () => {
-    registry.byUrl = { [ROLES]: failed('Request failed (500)') };
+    registry.byUrl = { [ROLES]: failed('Request failed (500)') , [ME]: ok({ is_admin: true })};
     const view = wrapped(<RolesPermissionsPage />);
     expect(screen.queryByText('Account Manager')).toBeNull();
     expect(screen.queryByText('No roles yet')).toBeNull();
@@ -213,7 +214,7 @@ describe('roles: a refused reload keeps the roles (#2872)', () => {
   });
 
   it('says the tenant has none when the read answered "there are none", with no alert', () => {
-    registry.byUrl = { [ROLES]: ok({ data: [] }) };
+    registry.byUrl = { [ROLES]: ok({ data: [] }) , [ME]: ok({ is_admin: true }) };
     wrapped(<RolesPermissionsPage />);
     expect(screen.getByText('No roles yet')).toBeTruthy();
     expect(alerts()).toBe('');
@@ -222,7 +223,7 @@ describe('roles: a refused reload keeps the roles (#2872)', () => {
   it('a refused refresh over an empty answer still says none, and says it is the last read', () => {
     // `data` is `{ data: [] }`, so this is a stale read of a genuinely empty list — the one case
     // where the absence sentence is honest and the caveat is still owed to the operator.
-    registry.byUrl = { [ROLES]: staleRead({ data: [] }) };
+    registry.byUrl = { [ROLES]: staleRead({ data: [] }) , [ME]: ok({ is_admin: true }) };
     wrapped(<RolesPermissionsPage />);
     expect(screen.getByText('No roles yet')).toBeTruthy();
     expect(alerts()).toContain('the roles below are the last read');
@@ -230,7 +231,7 @@ describe('roles: a refused reload keeps the roles (#2872)', () => {
   });
 
   it('says nothing about freshness when the read answers', () => {
-    registry.byUrl = { [ROLES]: ok(roleRows) };
+    registry.byUrl = { [ROLES]: ok(roleRows) , [ME]: ok({ is_admin: true })};
     wrapped(<RolesPermissionsPage />);
     expect(screen.getByText('Account Manager')).toBeTruthy();
     expect(screen.getByText('Readonly')).toBeTruthy();
@@ -240,7 +241,7 @@ describe('roles: a refused reload keeps the roles (#2872)', () => {
   });
 
   it('a refusal with no message falls back to a sentence, not the word undefined', () => {
-    registry.byUrl = { [ROLES]: { data: undefined, error: new Error(''), isLoading: false, refetch: vi.fn() } };
+    registry.byUrl = { [ROLES]: { data: undefined, error: new Error(''), isLoading: false, refetch: vi.fn() } , [ME]: ok({ is_admin: true }) };
     wrapped(<RolesPermissionsPage />);
     expect(alerts()).toContain('Failed to load roles: no response from the server');
     expect(alerts()).not.toContain('undefined');
@@ -339,7 +340,7 @@ describe('the two panels stay in their own lane (#2872)', () => {
   it('one refused read is caveated and retried by itself, not by its neighbour', () => {
     const rolesRead = staleRead(roleRows);
     const pipelinesRead = staleRead(pipelineRows);
-    registry.byUrl = { [ROLES]: rolesRead, [PIPELINES]: pipelinesRead };
+    registry.byUrl = { [ROLES]: rolesRead, [PIPELINES]: pipelinesRead , [ME]: ok({ is_admin: true })};
     cleanup();
     const rolesView = render(tree(<RolesPermissionsPage />));
     const pipelinesView = render(tree(<PipelinesSettingsPage />));
@@ -354,7 +355,7 @@ describe('the two panels stay in their own lane (#2872)', () => {
   });
 
   it('a refusal on one read may not put the outage card over the other read\'s rows', () => {
-    registry.byUrl = { [ROLES]: failed('Request failed (500)'), [PIPELINES]: ok(pipelineRows) };
+    registry.byUrl = { [ROLES]: failed('Request failed (500)'), [PIPELINES]: ok(pipelineRows) , [ME]: ok({ is_admin: true })};
     cleanup();
     const rolesView = render(tree(<RolesPermissionsPage />));
     const pipelinesView = render(tree(<PipelinesSettingsPage />));

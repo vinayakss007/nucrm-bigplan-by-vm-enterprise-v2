@@ -9,7 +9,7 @@ import { useEscapeKey, useFocusTrap, useFocusRestore, useId } from '@/lib/a11y';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plus, Building2, X, Loader2, Trash2 } from 'lucide-react';
+import { Plus, Building2, X, Loader2, Trash2, ShieldX } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
@@ -54,6 +54,11 @@ export default function HierarchyPage() {
   );
   const children: HierarchyEntry[] = data?.data?.children ?? [];
   const parents: HierarchyEntry[] = data?.data?.parents ?? [];
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   const reload = () => queryClient.invalidateQueries({ queryKey: HIERARCHY_QUERY });
 
   // #2872: the read bound neither `error` nor `refetch`, so the only sentence this page had was
@@ -111,6 +116,15 @@ export default function HierarchyPage() {
       deleteMutation.mutate(id);
     });
   };
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage tenant hierarchy.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">
