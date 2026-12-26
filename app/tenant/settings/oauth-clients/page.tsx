@@ -220,7 +220,7 @@ export default function OAuthClientsPage() {
                   <button onClick={() => rotate(c)} disabled={working === c.id} className="p-1.5 rounded-lg hover:bg-accent text-muted-foreground disabled:opacity-50 transition-colors" aria-label={`Rotate the secret of ${c.name}`}>
                     <RefreshCw className={cn('w-4 h-4', working === c.id && 'animate-spin')} />
                   </button>
-                  <button onClick={() => del(c)} className="p-1.5 rounded hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/20 text-muted-foreground transition-colors" aria-label={`Delete ${c.name}`}>
+                  <button onClick={() => del(c)} className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/20 text-muted-foreground transition-colors ml-2" aria-label={`Delete ${c.name}`}>
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>

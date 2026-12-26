@@ -236,7 +236,7 @@ export default function TagsManagerPage() {
                   <Pencil className="w-3.5 h-3.5" />
                 </button>
                 <button onClick={() => setDeleteTarget(row)}
-                  className="p-1.5 rounded text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20" title="Delete">
+                  className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent text-muted-foreground hover:text-red-600 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/20 ml-2" title="Delete">
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
