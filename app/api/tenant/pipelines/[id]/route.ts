@@ -167,7 +167,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     });
 
     if (!result) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: result });
+    const { tenantId: _tenantId, ...safe } = result as typeof result & { tenantId?: string };
+    return NextResponse.json({ data: safe });
  
  
   } catch (err) {

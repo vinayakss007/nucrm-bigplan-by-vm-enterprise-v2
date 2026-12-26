@@ -14,7 +14,6 @@ import { kbArticles, kbCategories } from '@/drizzle/schema';
 import { eq, and, desc, isNull, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -85,7 +84,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       publishedAt: v.status === 'published' ? new Date() : null,
     }).returning();
 
-    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeRow } = (row ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeRow }, { status: 201 });
  
  
   } catch (err) {

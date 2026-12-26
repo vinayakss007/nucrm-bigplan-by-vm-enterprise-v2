@@ -13,7 +13,6 @@ import { db } from '@/drizzle/db';
 import { kbCategories } from '@/drizzle/schema';
 import { eq, and, asc, isNull } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -22,10 +21,15 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     const deny = requirePerm(ctx, 'tickets.view');
     if (deny) return deny;
-    const data = await db.select()
+    const fullRows = await db.select()
       .from(kbCategories)
       .where(and(eq(kbCategories.tenantId, ctx.tenantId), isNull(kbCategories.deletedAt)))
       .orderBy(asc(kbCategories.order));
+    // #5061: full-row read; the tenant key never leaves the API.
+    const data = fullRows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
     return NextResponse.json({ data });
  
  
@@ -52,7 +56,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       tenantId: ctx.tenantId, createdBy: ctx.userId,
       name: v.name, slug, description: v.description, icon: body.icon || null, order: v.order || 0,
     }).returning();
-    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeRow } = (row ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeRow }, { status: 201 });
  
  
   } catch (err) {
