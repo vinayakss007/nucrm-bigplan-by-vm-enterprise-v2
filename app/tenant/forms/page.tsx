@@ -32,10 +32,13 @@ interface FormItem {
   name: string;
   description?: string;
   is_active?: boolean;
+  isActive?: boolean;
   fields?: FormFieldDef[];
   submissions?: number;
   submissions_count?: number;
+  submissionsCount?: number;
   views_count?: number;
+  viewsCount?: number;
   settings?: { success_message?: string; notify_email?: string };
 }
 
@@ -88,7 +91,12 @@ export default function FormsPage() {
     FORMS_QUERY,
     `/api/tenant/forms?limit=${limit}&offset=${offset}`,
   );
-  const forms: FormItem[] = data?.data ?? [];
+  const forms: FormItem[] = (data?.data ?? []).map((f) => ({
+    ...f,
+    is_active: f.is_active ?? f.isActive ?? false,
+    submissions_count: f.submissions_count ?? f.submissionsCount ?? f.submissions ?? 0,
+    views_count: f.views_count ?? f.viewsCount ?? 0,
+  }));
   const total = data?.total ?? 0;
   const reload = () => queryClient.invalidateQueries({ queryKey: ['tenant', 'forms'] });
 
@@ -164,7 +172,18 @@ export default function FormsPage() {
     `/api/tenant/forms/${viewingSubmissions?.id}`,
     { enabled: !!viewingSubmissions },
   );
-  const submissions: FormSubmissionRecord[] = submissionsData?.data?.submissions ?? [];
+  const submissions: FormSubmissionRecord[] = (submissionsData?.data?.submissions ?? []).map((s) => {
+    const r = s as unknown as Record<string, unknown>;
+    return {
+      id: String(r.id ?? ''),
+      first_name: String(r.first_name ?? r.firstName ?? ''),
+      last_name: String(r.last_name ?? r.lastName ?? ''),
+      contact_email: String(r.contact_email ?? r.contactEmail ?? ''),
+      contact_id: (r.contact_id ?? r.contactId) as string | undefined,
+      data: (r.data ?? {}) as Record<string, unknown>,
+      created_at: String(r.created_at ?? r.createdAt ?? ''),
+    };
+  });
   const submissionsFailed = Boolean(submissionsError) && !submissionsData;
   const submissionsStale = Boolean(submissionsError) && Boolean(submissionsData);
   const submissionsReason = submissionsError?.message || 'no response from the server';
@@ -297,49 +316,53 @@ export default function FormsPage() {
       ) : (
         <div className="space-y-3">
           {forms.map(f => (
-            <div key={f.id} className="rounded-2xl border border-border bg-card p-4 flex items-center gap-4">
-              <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/40 flex items-center justify-center shrink-0">
-                <FileText className="w-5 h-5 text-blue-600" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="font-semibold text-sm">{f.name}</p>
-                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full',
-                    f.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>
-                    {f.is_active ? 'Active' : 'Paused'}
-                  </span>
+            <div key={f.id} className="rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex items-center gap-4 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/40 flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5 text-blue-600" />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {f.views_count ?? 0} views · {f.submissions_count ?? f.submissions ?? 0} submissions
-                  {Array.isArray(f.fields) && ` · ${f.fields.length} fields`}
-                </p>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-semibold text-sm">{f.name}</p>
+                    <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full',
+                      f.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>
+                      {f.is_active ? 'Active' : 'Paused'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {f.views_count ?? 0} views · {f.submissions_count ?? f.submissions ?? 0} submissions
+                    {Array.isArray(f.fields) && ` · ${f.fields.length} fields`}
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button onClick={() => viewSubmissions(f)} title="View submissions"
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-xs font-medium transition-colors">
+              <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+                <button type="button" onClick={() => viewSubmissions(f)} title="View submissions"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 hover:bg-violet-100 dark:hover:bg-violet-900/60 text-xs font-medium transition-colors">
                   <FileText className="w-3.5 h-3.5" /> <span className="hidden md:inline">Submissions</span>
                 </button>
                 <Link href={`/tenant/forms/${f.id}/analytics`} title="Form analytics"
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-xs font-medium transition-colors">
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-xs font-medium transition-colors">
                   <BarChart3 className="w-3.5 h-3.5" /> <span className="hidden md:inline">Analytics</span>
                 </Link>
-                <button onClick={() => openPublicForm(f.id)} title="View public form"
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-xs font-medium transition-colors">
+                <button type="button" onClick={() => openPublicForm(f.id)} title="View public form"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-xs font-medium transition-colors">
                   <Eye className="w-3.5 h-3.5" /> <span className="hidden md:inline">View</span>
                 </button>
-                <button onClick={() => copyPublicLink(f.id)} title="Copy share link"
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-xs font-medium transition-colors">
+                <button type="button" onClick={() => copyPublicLink(f.id)} title="Copy share link"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-xs font-medium transition-colors">
                   <ExternalLink className="w-3.5 h-3.5" /> <span className="hidden md:inline">Share</span>
                 </button>
-                <button onClick={() => copyEmbed(f.id)} title="Copy embed code"
-                  className="hidden sm:flex p-2 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors">
+                <button type="button" onClick={() => copyEmbed(f.id)} title="Copy embed code"
+                  className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors">
                   {copiedId === f.id ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                 </button>
-                <button onClick={() => toggle(f)} title="Toggle active"
-                  className="text-muted-foreground hover:text-violet-600 transition-colors">
+                <button type="button" onClick={() => toggle(f)} title={f.is_active ? 'Pause form' : 'Activate form'}
+                  className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg hover:bg-accent text-muted-foreground hover:text-violet-600 transition-colors">
                   {f.is_active ? <ToggleRight className="w-5 h-5 text-violet-600" /> : <ToggleLeft className="w-5 h-5" />}
                 </button>
-                <button onClick={() => del(f.id)} aria-label="Delete form" className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-colors">
+                <div className="hidden sm:block w-px h-6 bg-border mx-1" aria-hidden="true" />
+                <button type="button" onClick={() => del(f.id)} aria-label="Delete form" title="Delete form"
+                  className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent hover:border-red-200 hover:bg-red-50 text-muted-foreground hover:text-red-600 transition-colors ml-2 sm:ml-1">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
