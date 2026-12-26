@@ -15,6 +15,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
+// Must match the API/DB enums (createHierarchySchema + tenant_hierarchy/hierarchy_permissions).
 const RELATIONSHIP_TYPES = ['parent', 'division', 'franchise', 'branch'] as const;
 const AVAILABLE_PERMISSIONS = ['view_data', 'manage_users', 'share_contacts', 'aggregate_reports'] as const;
 
@@ -22,6 +23,7 @@ const relationColors: Record<string, string> = {
   parent: 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400',
   division: 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400',
   franchise: 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400',
+  branch: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400',
 };
 
 interface HierarchyEntry {

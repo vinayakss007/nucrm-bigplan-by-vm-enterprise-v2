@@ -21,16 +21,17 @@ import { apiError } from '@/lib/api-error';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
 
     const { searchParams } = new URL(req.url);
     const tenantId = searchParams.get('tenant_id');
-    if (!tenantId) return NextResponse.json({ error: 'tenant_id required' }, { status: 400 });
+    if (!tenantId) return NextResponse.json(apiFail('BAD_REQUEST', 'tenant_id required'), { status: 400 });
 
     const [tenant] = await db
       .select({
@@ -49,7 +50,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .where(eq(tenants.id, tenantId))
       .limit(1);
 
-    if (!tenant) return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    if (!tenant) return NextResponse.json(apiFail('NOT_FOUND', 'Tenant not found'), { status: 404 });
 
     const settings = (tenant.settings as Record<string, unknown>) ?? {};
     const memberCount = await db
@@ -91,12 +92,12 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Super admin required' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
 
     const body = await readJsonBody(req);
     const { tenant_id, settings: incoming } = body;
-    if (!tenant_id) return NextResponse.json({ error: 'tenant_id required' }, { status: 400 });
-    if (!incoming || typeof incoming !== 'object') return NextResponse.json({ error: 'settings object required' }, { status: 400 });
+    if (!tenant_id) return NextResponse.json(apiFail('BAD_REQUEST', 'tenant_id required'), { status: 400 });
+    if (!incoming || typeof incoming !== 'object') return NextResponse.json(apiFail('BAD_REQUEST', 'settings object required'), { status: 400 });
 
     const [tenant] = await db
       .select({ id: tenants.id, name: tenants.name, settings: tenants.settings })
@@ -104,7 +105,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       .where(eq(tenants.id, tenant_id))
       .limit(1);
 
-    if (!tenant) return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    if (!tenant) return NextResponse.json(apiFail('NOT_FOUND', 'Tenant not found'), { status: 404 });
 
     const guardResult = await concurrencyGuard(db, tenants, tenant_id, tenant_id, body.expectedUpdatedAt);
     if (guardResult) return guardResult;
@@ -131,7 +132,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       .where(eq(tenants.id, tenant_id))
       .returning();
 
-    if (!updated) return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    if (!updated) return NextResponse.json(apiFail('NOT_FOUND', 'Tenant not found'), { status: 404 });
 
     // Audit-log the settings mutation the same way sibling super-admin routes do
     // (fire-and-forget; logSuperAdminAction swallows its own errors so a logging

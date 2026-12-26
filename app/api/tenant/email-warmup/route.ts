@@ -26,7 +26,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const [config] = await db.select()
@@ -63,7 +63,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const rawBody = await readJsonBody(request);
@@ -73,7 +73,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const { from_email, from_name, daily_limit_start, daily_limit_max, ramp_up_days, participants } = v;
 
     if (!from_email) {
-      return NextResponse.json({ error: 'from_email is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'from_email is required'), { status: 400 });
     }
 
     const [_config] = await db.transaction(async (tx) => {
@@ -139,7 +139,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const rawBody = await readJsonBody(request);

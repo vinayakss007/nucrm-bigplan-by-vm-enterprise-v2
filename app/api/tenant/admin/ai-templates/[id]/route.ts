@@ -19,6 +19,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const VALID_KINDS = new Set(['email', 'note', 'reply', 'call_prep']);
 
@@ -26,13 +27,13 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const { id } = await params;
     const row = await db.query.aiDraftTemplates.findFirst({
       where: and(eq(aiDraftTemplates.id, id), eq(aiDraftTemplates.tenantId, ctx.tenantId), isNull(aiDraftTemplates.deletedAt)),
     });
-    if (!row) return NextResponse.json({ error: 'Template not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Template not found'), { status: 404 });
     return NextResponse.json({ template: row });
   } catch (err) {
     return apiError(err);
@@ -45,16 +46,16 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const { id } = await params;
     const existing = await db.query.aiDraftTemplates.findFirst({
       where: and(eq(aiDraftTemplates.id, id), eq(aiDraftTemplates.tenantId, ctx.tenantId), isNull(aiDraftTemplates.deletedAt)),
     });
-    if (!existing) return NextResponse.json({ error: 'Template not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Template not found'), { status: 404 });
 
     let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
 
     // Optimistic concurrency: reject if another update happened since client read
     const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;
@@ -65,7 +66,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (typeof body.name === 'string' && body.name.trim()) patch['name'] = body.name.trim().slice(0, 120);
     if (typeof body.description === 'string') patch['description'] = body.description.slice(0, 500);
     if (typeof body.kind === 'string') {
-      if (!VALID_KINDS.has(body.kind)) return NextResponse.json({ error: 'invalid kind' }, { status: 400 });
+      if (!VALID_KINDS.has(body.kind)) return NextResponse.json(apiFail('BAD_REQUEST', 'invalid kind'), { status: 400 });
       patch['kind'] = body.kind;
     }
     if (body.entity_types !== undefined) {
@@ -101,13 +102,13 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
   if (limited) return limited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const { id } = await params;
     const existing = await db.query.aiDraftTemplates.findFirst({
       where: and(eq(aiDraftTemplates.id, id), eq(aiDraftTemplates.tenantId, ctx.tenantId), isNull(aiDraftTemplates.deletedAt)),
     });
-    if (!existing) return NextResponse.json({ error: 'Template not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Template not found'), { status: 404 });
 
     await db.update(aiDraftTemplates)
       .set({ deletedAt: new Date(), updatedBy: ctx.userId })

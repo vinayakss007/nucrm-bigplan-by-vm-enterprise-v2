@@ -60,10 +60,10 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
 
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
     const { id: tenantId, roleId } = await params;
     if (!isUuid(tenantId) || !isUuid(roleId)) {
-      return NextResponse.json({ error: 'Invalid tenant or role id' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid tenant or role id'), { status: 400 });
     }
 
     const rawBody = await readJsonBody(request);
@@ -82,7 +82,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
     if ('description' in sent) patch.description = v.description || null;
     if ('permissions' in sent) patch.permissions = v.permissions ?? {};
     if (Object.keys(patch).length === 0) {
-      return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No fields to update'), { status: 400 });
     }
 
     const expectedUpdatedAt =
@@ -126,7 +126,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
     });
 
     if (notGuarded(result)) return result.res;
-    if (result.kind === 'notFound') return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (result.kind === 'notFound') return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     if (result.kind === 'system') {
       return NextResponse.json(apiFail('FORBIDDEN', `The "${result.slug}" role is a system role and cannot be edited`), { status: 403 });
     }
@@ -156,10 +156,10 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
 
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
     const { id: tenantId, roleId } = await params;
     if (!isUuid(tenantId) || !isUuid(roleId)) {
-      return NextResponse.json({ error: 'Invalid tenant or role id' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid tenant or role id'), { status: 400 });
     }
 
     const result = await withTenantContext<
@@ -197,9 +197,9 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     });
 
     if (notGuarded(result)) return result.res;
-    if (result.kind === 'notFound') return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (result.kind === 'notFound') return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     if (result.kind === 'system') {
-      return NextResponse.json({ error: 'Cannot delete system roles' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Cannot delete system roles'), { status: 400 });
     }
 
     await invalidateMembers(result.memberIds, 'DELETE');

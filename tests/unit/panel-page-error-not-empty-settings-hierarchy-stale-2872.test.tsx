@@ -95,7 +95,7 @@ const NOW = '2026-10-01T00:00:00Z';
 const hierarchyRows = {
   data: {
     children: [
-      { id: 'h-1', parentTenantId: 'acme-hq', childTenantId: 'acme-west', relationship: 'subsidiary', createdAt: NOW },
+      { id: 'h-1', parentTenantId: 'acme-hq', childTenantId: 'acme-west', relationship: 'division', createdAt: NOW },
     ],
     parents: [
       { id: 'h-2', parentTenantId: 'northwind-hq', childTenantId: 'acme-hq', relationship: 'parent', createdAt: NOW },
@@ -147,7 +147,7 @@ describe('hierarchy: the panel that bound neither error nor refetch (#2872)', ()
     // createMutation and deleteMutation both end in reload() on HIERARCHY_QUERY, so this is the
     // page's own state right after the operator pressed Add Relationship.
     expect(screen.getByText('acme-west')).toBeTruthy();
-    expect(screen.getByText('subsidiary')).toBeTruthy();
+    expect(screen.getByText('division')).toBeTruthy();
     expect(screen.getByText('northwind-hq')).toBeTruthy();
     expect(screen.getByText('Child Organizations')).toBeTruthy();
     expect(screen.getByText('Parent Organizations')).toBeTruthy();

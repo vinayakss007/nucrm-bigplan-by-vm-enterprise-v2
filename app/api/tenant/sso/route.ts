@@ -130,7 +130,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     // POST and PUT both require admin. This route answers with IdP configuration, so
     // it must not be the one method any member of the tenant can read (#2520).
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const providers = await db
       .select(PROVIDER_COLUMNS)
@@ -149,7 +149,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     const limited = await rateLimitMutating(req, 'ssoProviders', 'post');
     if (limited) return limited;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const body = await readJsonBody(req);
     const validated = validateBody(ssoConfigSchema, body);
@@ -176,7 +176,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     const limited = await rateLimitMutating(req, 'ssoProviders', 'put');
     if (limited) return limited;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const body = await readJsonBody(req);
     const validated = validateBody(ssoUpdateSchema, body);
@@ -221,7 +221,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (!updated) {
-      return NextResponse.json({ error: 'SSO provider not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'SSO provider not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: maskProvider(updated as SsoProviderRow) });

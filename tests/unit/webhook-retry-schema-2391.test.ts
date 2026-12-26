@@ -285,8 +285,8 @@ describe('a retry that fails', () => {
     h.throwKind = 'ssrf';
     const res = await call({ delivery_id: QUEUE_ID });
     const body = await res.json();
-    expect(body.data.status).toBe('dead_letter');
-    expect(body.error).toMatch(/SSRF/i);
+    expect(body.error.details.status).toBe('dead_letter');
+    expect(body.error.message).toMatch(/SSRF/i);
 
     const upd = stmts('update', webhookQueue)[0];
     expect((upd.set as { errorMessage: string }).errorMessage).toMatch(/Blocked by SSRF protection/);
@@ -315,6 +315,6 @@ describe('a retry that fails', () => {
     expect(res.status).toBe(404);
     expect(h.sent, 'it did send; only the bookkeeping failed').toHaveLength(1);
     const body = await res.json();
-    expect(body.error).toMatch(/no longer exists/i);
+    expect(body.error.message).toMatch(/no longer exists/i);
   });
 });
