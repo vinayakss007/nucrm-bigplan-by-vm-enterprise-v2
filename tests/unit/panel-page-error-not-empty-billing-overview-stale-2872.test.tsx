@@ -56,6 +56,7 @@ import BillingPage from '@/app/tenant/settings/billing/page';
 
 const WORKSPACE = '/api/tenant/workspace';
 const PLANS = '/api/tenant/plans';
+const ME = '/api/tenant/me';
 
 const workspaceRead = {
   data: {
@@ -101,7 +102,7 @@ describe('billing overview: a workspace read that failed is not a blank screen (
   afterEach(cleanup);
 
   it('reports the outage instead of rendering nothing', () => {
-    registry.byUrl = { [WORKSPACE]: failed('Request failed (503)'), [PLANS]: ok(plansRead) };
+    registry.byUrl = { [WORKSPACE]: failed('Request failed (503)'), [PLANS]: ok(plansRead) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(alerts()).toMatch(/Failed to load this workspace's billing state/i);
     expect(alerts()).toMatch(/Request failed \(503\)/);
@@ -113,7 +114,7 @@ describe('billing overview: a workspace read that failed is not a blank screen (
   it('re-runs the workspace read from the banner, and issues no write', () => {
     const write = vi.fn();
     vi.stubGlobal('fetch', write);
-    registry.byUrl = { [WORKSPACE]: failed(), [PLANS]: ok(plansRead) };
+    registry.byUrl = { [WORKSPACE]: failed(), [PLANS]: ok(plansRead) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
     expect(registry.byUrl[WORKSPACE].refetch).toHaveBeenCalled();
@@ -122,7 +123,7 @@ describe('billing overview: a workspace read that failed is not a blank screen (
   });
 
   it('keeps the plan it read and calls it the last read when the refresh is refused', () => {
-    registry.byUrl = { [WORKSPACE]: staleRead(workspaceRead), [PLANS]: ok(plansRead) };
+    registry.byUrl = { [WORKSPACE]: staleRead(workspaceRead), [PLANS]: ok(plansRead) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(bodyText()).toMatch(/Current Plan/);
     expect(screen.getByText('pro')).toBeTruthy();
@@ -133,7 +134,7 @@ describe('billing overview: a workspace read that failed is not a blank screen (
   });
 
   it('leaves every billing action reachable over a stale workspace read', () => {
-    registry.byUrl = { [WORKSPACE]: staleRead(workspaceRead), [PLANS]: ok(plansRead) };
+    registry.byUrl = { [WORKSPACE]: staleRead(workspaceRead), [PLANS]: ok(plansRead) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     const portal = screen.getByRole('button', { name: /manage billing/i });
     expect(portal.disabled).toBe(false);
@@ -141,7 +142,7 @@ describe('billing overview: a workspace read that failed is not a blank screen (
   });
 
   it('says "no response from the server" for a messageless failure, and never `undefined`', () => {
-    registry.byUrl = { [WORKSPACE]: failed(''), [PLANS]: ok(plansRead) };
+    registry.byUrl = { [WORKSPACE]: failed(''), [PLANS]: ok(plansRead) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(alerts()).toMatch(/no response from the server/);
     expect(bodyText()).not.toMatch(/undefined/);
@@ -153,7 +154,7 @@ describe('billing overview: a plan catalogue that did not load is not an empty c
   afterEach(cleanup);
 
   it('still renders the plan it read, and names the catalogue outage', () => {
-    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: failed('Request failed (502)') };
+    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: failed('Request failed (502)') , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     // Reachability: the current plan and its Stripe controls are not the plans read's region.
     expect(bodyText()).toMatch(/Current Plan/);
@@ -165,7 +166,7 @@ describe('billing overview: a plan catalogue that did not load is not an empty c
   });
 
   it('prints `—` instead of a made-up limit when the catalogue is unanswered', () => {
-    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: failed() };
+    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: failed() , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(bodyText()).toMatch(/1,200 \/ —/);
     expect(bodyText()).not.toMatch(/1,200 \/ 500/);
@@ -173,7 +174,7 @@ describe('billing overview: a plan catalogue that did not load is not an empty c
   });
 
   it('keeps the upgrade options and calls them the last read', () => {
-    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: staleRead(plansRead) };
+    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: staleRead(plansRead) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(screen.getByRole('button', { name: /upgrade to scale/i })).toBeTruthy();
     expect(bodyText()).toMatch(/1,200 \/ 5,000/);
@@ -186,7 +187,7 @@ describe('billing overview: a plan catalogue that did not load is not an empty c
   it('re-runs the plan read from its banner without touching the workspace read', () => {
     const write = vi.fn();
     vi.stubGlobal('fetch', write);
-    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: failed() };
+    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: failed() , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     const banner = screen.queryAllByRole('alert').find((el) => /plan list/i.test(el.textContent ?? ''))!;
     fireEvent.click(within(banner).getByRole('button', { name: /try again/i }));
@@ -197,21 +198,21 @@ describe('billing overview: a plan catalogue that did not load is not an empty c
   });
 
   it('prints the absence sentence, with no alert, when the catalogue answered with nothing to move to', () => {
-    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: ok({ data: [plansRead.data[0]] }) };
+    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: ok({ data: [plansRead.data[0]] }) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(bodyText()).toMatch(/No further plan/i);
     expect(alerts()).toBe('');
   });
 
   it('prints the caveat AND the absence sentence when a refused refresh sat on an empty catalogue', () => {
-    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: staleRead({ data: [plansRead.data[0]] }) };
+    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: staleRead({ data: [plansRead.data[0]] }) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(bodyText()).toMatch(/No further plan/i);
     expect(alerts()).toMatch(/last read/i);
   });
 
   it('says nothing alarming for a plan and a catalogue it read', () => {
-    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: ok(plansRead) };
+    registry.byUrl = { [WORKSPACE]: ok(workspaceRead), [PLANS]: ok(plansRead) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(alerts()).toBe('');
     expect(bodyText()).toMatch(/1,200 \/ 5,000/);
