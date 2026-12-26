@@ -15,12 +15,15 @@ import toast from 'react-hot-toast';
 import type { ReactNode } from 'react';
 
 vi.mock('@/lib/query/client', () => ({
-  useApiQuery: (_key: unknown, url: string) => ({
-    data: String(url).includes('workspace')
-      ? { data: { plan_id: 'starter', status: 'active', stripe_customer_id: 'cus_1', current_contacts: 1, current_users: 1 } }
-      : { data: [{ id: 'pro', name: 'Pro', price_monthly: 49, max_contacts: 5000, max_users: 20 }] },
-    error: null, isLoading: false, refetch: vi.fn(),
-  }),
+  useApiQuery: (_key: unknown, url: string) => {
+    if (String(url).includes('/api/tenant/me')) return { data: { is_admin: true }, error: null, isLoading: false, refetch: vi.fn() };
+    return {
+      data: String(url).includes('workspace')
+        ? { data: { plan_id: 'starter', status: 'active', stripe_customer_id: 'cus_1', current_contacts: 1, current_users: 1 } }
+        : { data: [{ id: 'pro', name: 'Pro', price_monthly: 49, max_contacts: 5000, max_users: 20 }] },
+      error: null, isLoading: false, refetch: vi.fn(),
+    };
+  },
 }));
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
 
