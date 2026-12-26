@@ -17,6 +17,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard, checkStaleUpdate } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const createTerritorySchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -96,6 +97,20 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const parsed = validateBody(updateTerritorySchema, raw);
     if (parsed instanceof NextResponse) return parsed;
     const { id, name, type, parentId, geoConfig, assignedTo } = parsed.data;
+
+    if (parentId !== undefined && parentId !== null) {
+      if (parentId === id) return NextResponse.json(apiFail('BAD_REQUEST', 'A territory cannot be its own parent'), { status: 400 });
+      // Walk up from the proposed parent; hitting id means parentId is inside this node's subtree.
+      let current: string | null = parentId;
+      const seen = new Set<string>();
+      while (current) {
+        if (current === id) return NextResponse.json(apiFail('BAD_REQUEST', 'A territory cannot be moved under its own descendant'), { status: 400 });
+        if (seen.has(current)) break;
+        seen.add(current);
+        const [parent] = await db.select({ parentId: territories.parentId }).from(territories).where(and(eq(territories.id, current), eq(territories.tenantId, ctx.tenantId))).limit(1);
+        current = (parent?.parentId as string | null | undefined) ?? null;
+      }
+    }
 
     const updates: Record<string, unknown> = { updatedAt: new Date() };
     if (name !== undefined) updates['name'] = name;
