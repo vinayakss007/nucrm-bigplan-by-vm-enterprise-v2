@@ -493,9 +493,8 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     return NextResponse.json(apiFail('NOT_FOUND', 'Field not found'), { status: 404 });
   }
 
-  const safeField = stripTenantId(results[0]! as unknown as Record<string, unknown>);
   return NextResponse.json({ 
     message: `Field '${results[0]!.fieldKey}' deleted (data preserved in metadata)`, 
-    field: safeField 
+    field: stripTenantId(results[0]! as unknown as Record<string, unknown>) 
   });
 });

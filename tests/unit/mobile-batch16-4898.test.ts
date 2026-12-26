@@ -12,7 +12,9 @@ const SCOPED: Array<[string, number]> = [
   ['app/tenant/automation/page.tsx', 1],
   ['app/tenant/automation/sequences/page.tsx', 1],
   ['app/tenant/email-templates/page.tsx', 1],
-  ['app/tenant/forms/page.tsx', 1],
+  // 2 = the labeled field grid + the submission data grid added by 7dc4a10dd
+  // (base is grid-cols-1, so it stacks at phone widths like the field grid).
+  ['app/tenant/forms/page.tsx', 2],
   ['app/tenant/kb/[id]/kb-article-client.tsx', 1],
   ['app/tenant/kb/page.tsx', 1],
   ['app/tenant/products/page.tsx', 2],
