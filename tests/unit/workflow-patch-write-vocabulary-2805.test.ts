@@ -109,7 +109,7 @@ describe('workflow PATCH does not report a tenant-missed write as success (#3407
     updateMatchesRow = false;
     const res = await patch({ name: 'Renamed' });
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: 'Workflow not found' });
+    expect(await res.json()).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: 'Workflow not found' } });
   });
 });
 

@@ -30,6 +30,7 @@ import { logError } from '@/lib/errors-server';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { firstStepDueAt } from '@/lib/cron/sequence-steps';
 import { isEntityId } from '@/lib/id';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const POST = withApiRoute(
   async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
@@ -40,16 +41,16 @@ export const POST = withApiRoute(
       const ctx = await requireAuth(req);
       if (ctx instanceof NextResponse) return ctx;
       if (!can(ctx, 'automations.manage')) {
-        return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+        return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
       }
       const { id } = await params;
       // #2781 — the handler's own catch would turn this segment's uuid cast into a 500.
-      if (!isEntityId(id)) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+      if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
 
       const body = await readJsonBody(req);
       const sequenceId = typeof body.sequence_id === 'string' ? body.sequence_id : '';
       if (!sequenceId) {
-        return NextResponse.json({ error: 'sequence_id is required' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'sequence_id is required'), { status: 400 });
       }
 
       // Segment must exist, belong to the tenant, be live (#2291), and target contacts.
@@ -58,12 +59,9 @@ export const POST = withApiRoute(
         .from(segments)
         .where(and(eq(segments.id, id), eq(segments.tenantId, ctx.tenantId), isNull(segments.deletedAt)))
         .limit(1);
-      if (!seg) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+      if (!seg) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
       if (seg.entityType !== 'contact') {
-        return NextResponse.json(
-          { error: 'Only contact segments can be enrolled into sequences' },
-          { status: 422 },
-        );
+        return NextResponse.json(apiFail('UNPROCESSABLE_ENTITY', 'Only contact segments can be enrolled into sequences'), { status: 422 });
       }
 
       // Sequence must exist, belong to the tenant, and be active.
@@ -72,9 +70,9 @@ export const POST = withApiRoute(
         .from(sequences)
         .where(and(eq(sequences.id, sequenceId), eq(sequences.tenantId, ctx.tenantId), isNull(sequences.deletedAt)))
         .limit(1);
-      if (!seq) return NextResponse.json({ error: 'Sequence not found' }, { status: 404 });
+      if (!seq) return NextResponse.json(apiFail('NOT_FOUND', 'Sequence not found'), { status: 404 });
       if (seq.status !== 'active') {
-        return NextResponse.json({ error: 'Sequence must be active to enroll contacts' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'Sequence must be active to enroll contacts'), { status: 400 });
       }
 
       // Cached member ids for the segment.
@@ -209,7 +207,7 @@ export const POST = withApiRoute(
       });
     } catch (err) {
       await logError({ error: err, context: 'segments/[id]/enroll POST', requestMethod: 'POST' });
-      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+      return NextResponse.json(apiFail('INTERNAL_ERROR', 'Internal server error'), { status: 500 });
     }
   },
 );

@@ -15,6 +15,7 @@ import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -38,7 +39,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     return NextResponse.json({ data: row });
  
@@ -66,7 +67,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (body.amount !== undefined) {
       const v = parseFloat(body.amount);
       if (isNaN(v)) {
-        return NextResponse.json({ error: 'amount must be a valid number' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'amount must be a valid number'), { status: 400 });
       }
       body.amount = v;
     }
@@ -80,7 +81,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     }
 
     if (Object.keys(allowedFields).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
     const [existing] = await db
@@ -95,7 +96,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     // Optimistic concurrency: reject if another update happened since client read
     const expectedUpdatedAt = body.expectedUpdatedAt ?? body._updated_at;
     const guard = await concurrencyGuard(db, serviceSubscriptions, subId, ctx.tenantId, expectedUpdatedAt);
@@ -133,14 +134,11 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
         // A claimed status and zero rows back is not a missing subscription — the
         // pre-read found it. It is the race itself: refuse, audit nothing, return
         // no success body (as on #3184/#3189).
-        return NextResponse.json(
-          { error: `Subscription status changed concurrently — cannot move '${existing.status}' to '${allowedFields.status}'. Reload and retry.` },
-          { status: 409 },
-        );
+        return NextResponse.json(apiFail('CONFLICT', `Subscription status changed concurrently — cannot move '${existing.status}' to '${allowedFields.status}'. Reload and retry.`), { status: 409 });
       }
       // No status was claimed, so the only way to lose the write is the row being
       // deleted (or soft-deleted) under us since the read — answer honestly.
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     }
 
     await logAudit({
@@ -189,7 +187,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       )
       .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     const [row] = await db
       .update(serviceSubscriptions)
@@ -210,13 +208,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       .returning({ id: serviceSubscriptions.id });
 
     if (!row) {
-      return NextResponse.json(
-        {
-          error:
-            `Subscription status changed concurrently — cannot cancel '${existing.status}'. Reload and retry.`,
-        },
-        { status: 409 }
-      );
+      return NextResponse.json(apiFail('CONFLICT', `Subscription status changed concurrently — cannot cancel '${existing.status}'. Reload and retry.`), { status: 409 });
     }
 
     await logAudit({
