@@ -104,7 +104,14 @@ export default function SequencesPage() {
     SEQUENCES_QUERY,
     '/api/tenant/sequences',
   );
-  const sequences: Sequence[] = useMemo(() => data?.data ?? [], [data]);
+  const sequences: Sequence[] = useMemo(() => (data?.data ?? []).map((s) => {
+    const row = s as unknown as Record<string, unknown>;
+    return {
+      ...s,
+      is_active: (row.is_active ?? row.isActive ?? false) as boolean,
+      enrollCount: (row.enrollCount ?? row.enroll_count ?? 0) as number,
+    };
+  }), [data]);
 
   // #2872: one read, judged by one error flag. Creating or deleting a sequence
   // invalidates SEQUENCES_QUERY, so the ordinary path — the write worked, its reload was
@@ -282,9 +289,10 @@ export default function SequencesPage() {
                 </div>
                 <p className="text-xs text-muted-foreground">{seq.description || `${Array.isArray(seq.steps) ? seq.steps.length : 0} steps · ${seq.enrollCount ?? 0} enrolled`}</p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button onClick={() => del(seq.id)} aria-label={`Delete sequence ${seq.name}`} className="p-1.5 rounded-lg hover:bg-red-50 text-muted-foreground hover:text-red-500">
-                  <Trash2 className="w-3.5 h-3.5" />
+              <div className="flex items-center gap-2 shrink-0 ml-2">
+                <button type="button" onClick={() => del(seq.id)} aria-label={`Delete sequence ${seq.name}`} title="Delete sequence"
+                  className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent hover:border-red-200 hover:bg-red-50 text-muted-foreground hover:text-red-600 transition-colors">
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             </div>
