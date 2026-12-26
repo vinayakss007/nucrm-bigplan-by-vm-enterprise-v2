@@ -17,7 +17,6 @@ import { cn } from '@/lib/utils';
 import { labelFieldControl } from '@/components/ui/label-field-controls';
 import toast from 'react-hot-toast';
 import { AI_PROVIDER_PRESETS, getProviderLabel } from '@/components/tenant/ai/ai-config';
-import InlineErrorState from '@/components/shared/inline-error-state';
 
 type KeyType = 'system' | 'tenant' | 'personal';
 
