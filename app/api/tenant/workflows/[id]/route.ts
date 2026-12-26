@@ -39,7 +39,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.view')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
     const { id } = await params;
 
@@ -48,7 +48,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     });
 
     if (!workflow) {
-      return NextResponse.json({ error: 'Workflow not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Workflow not found'), { status: 404 });
     }
 
     const actions = await db.query.workflowActions.findMany({
@@ -90,7 +90,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
     const { id } = await params;
 
@@ -125,9 +125,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     // Same rule here — reject at the door, never let a dotted value reach the
     // database and surface as a 23514.
     if (trigger_type !== undefined && !isWorkflowTriggerType(trigger_type)) {
-      return NextResponse.json({
-        error: `trigger_type must be one of: ${WORKFLOW_TRIGGER_TYPES.join(', ')}`,
-      }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', `trigger_type must be one of: ${WORKFLOW_TRIGGER_TYPES.join(', ')}`), { status: 400 });
     }
 
     // #4825: `status` is canonical and `is_active` is its derived mirror.
@@ -174,10 +172,10 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       const currentActionsCount = actions !== undefined ? actions.length : (actionsCountResult[0]?.count || 0);
 
       if (!currentNodes || (currentNodes as unknown[]).length === 0) {
-        return NextResponse.json({ error: 'Cannot activate workflow without nodes' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'Cannot activate workflow without nodes'), { status: 400 });
       }
       if (currentActionsCount === 0) {
-        return NextResponse.json({ error: 'Cannot activate workflow without at least one action' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'Cannot activate workflow without at least one action'), { status: 400 });
       }
     }
 
@@ -242,7 +240,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     // report it so a stale client cannot believe it updated a workflow it
     // cannot even see (#3408).
     if (!updated) {
-      return NextResponse.json({ error: 'Workflow not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Workflow not found'), { status: 404 });
     }
 
     return NextResponse.json({
@@ -269,7 +267,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
     const { id } = await params;
 

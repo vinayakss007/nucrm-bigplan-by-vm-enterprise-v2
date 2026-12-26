@@ -15,6 +15,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuardById, updatedAtMs } from '@/lib/api/concurrency';
 import { isValidNativeTarget, NATIVE_TARGETS } from '@/lib/webhooks/field-mapping';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * Inbound webhook field mappings.
@@ -44,13 +45,7 @@ async function validateTarget(
 ): Promise<NextResponse | null> {
   if (targetType === 'native') {
     if (!isValidNativeTarget(entityType, targetKey)) {
-      return NextResponse.json(
-        {
-          error: `'${targetKey}' is not an allowed native target for ${entityType}`,
-          allowed: NATIVE_TARGETS[entityType] ?? [],
-        },
-        { status: 400 }
-      );
+      return NextResponse.json(apiFail('BAD_REQUEST', `'${targetKey}' is not an allowed native target for ${entityType}`, { allowed: NATIVE_TARGETS[entityType] ?? [] }), { status: 400 });
     }
     return null;
   }
@@ -67,10 +62,7 @@ async function validateTarget(
   });
 
   if (!def) {
-    return NextResponse.json(
-      { error: `No custom field '${targetKey}' defined for ${entityType}. Create the custom field first.` },
-      { status: 400 }
-    );
+    return NextResponse.json(apiFail('BAD_REQUEST', `No custom field '${targetKey}' defined for ${entityType}. Create the custom field first.`), { status: 400 });
   }
 
   return null;
@@ -133,7 +125,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         where: and(eq(apiKeys.id, apiKeyId), eq(apiKeys.tenantId, ctx.tenantId)),
       });
       if (!key) {
-        return NextResponse.json({ error: 'API key not found' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'API key not found'), { status: 400 });
       }
     }
 
@@ -152,10 +144,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       ),
     });
     if (existing) {
-      return NextResponse.json(
-        { error: `A mapping for '${sourceKey}' on ${entityType} already exists` },
-        { status: 409 }
-      );
+      return NextResponse.json(apiFail('CONFLICT', `A mapping for '${sourceKey}' on ${entityType} already exists`), { status: 409 });
     }
 
     const results = await db.insert(webhookFieldMappings)
@@ -207,7 +196,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       ),
     });
     if (!current) {
-      return NextResponse.json({ error: 'Mapping not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Mapping not found'), { status: 404 });
     }
 
     const guard = await concurrencyGuardById(db, webhookFieldMappings, id, current.updatedAt);
@@ -240,7 +229,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (results.length === 0) {
-      return NextResponse.json({ error: 'Mapping was modified by another user — please refresh' }, { status: 409 });
+      return NextResponse.json(apiFail('CONFLICT', 'Mapping was modified by another user — please refresh'), { status: 409 });
     }
 
     return NextResponse.json({ message: 'Mapping updated', mapping: results[0]! });
@@ -267,7 +256,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     const id = searchParams.get('id');
 
     if (!id) {
-      return NextResponse.json({ error: 'id is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'id is required'), { status: 400 });
     }
 
     const results = await db.delete(webhookFieldMappings)
@@ -278,7 +267,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       .returning();
 
     if (results.length === 0) {
-      return NextResponse.json({ error: 'Mapping not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Mapping not found'), { status: 404 });
     }
 
     return NextResponse.json({
