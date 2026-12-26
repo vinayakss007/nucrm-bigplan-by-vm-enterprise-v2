@@ -6,6 +6,7 @@
 'use client';
 import { useState, useRef, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { Upload, Download, Loader2, AlertTriangle, CheckCircle, X, Database, FileSpreadsheet, ArrowRight, Eye, ShieldX } from 'lucide-react';
 import { cn, apiFetch } from '@/lib/utils';
