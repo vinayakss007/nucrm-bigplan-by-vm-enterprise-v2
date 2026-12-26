@@ -8,7 +8,7 @@ import { useState, useRef, useCallback, useId } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Shield, Plus, Edit, Trash2, Save, Lock, ChevronDown, Check, Crown } from 'lucide-react';
+import { Shield, Plus, Edit, Trash2, Save, Lock, ChevronDown, Check, Crown, ShieldX } from 'lucide-react';
 import { PERMISSIONS, PERMISSION_CATEGORIES } from '@/lib/permissions/definitions';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -146,6 +146,11 @@ export default function RolesPermissionsPage() {
     '/api/tenant/roles',
   );
   const roles: Role[] = data?.data ?? [];
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   const failed = Boolean(error) && !data;
   const stale = Boolean(error) && Boolean(data);
   const reason = error?.message || 'no response from the server';
@@ -165,6 +170,15 @@ export default function RolesPermissionsPage() {
       deleteRole.mutate(id);
     });
   };
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage roles and permissions.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-5 animate-fade-in">
