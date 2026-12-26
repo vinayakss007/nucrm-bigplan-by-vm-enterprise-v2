@@ -8,6 +8,7 @@
 import { useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
+import { ShieldX } from 'lucide-react';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { brandingFormSchema, validateForm } from '@/lib/validation/forms';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
