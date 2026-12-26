@@ -263,8 +263,9 @@ export default function NotificationsPage() {
       </div>
 
       {/* Matrix */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,44px)_36px] sm:grid-cols-[minmax(0,1fr)_repeat(3,80px)_40px] items-center px-2 sm:px-4 py-3 border-b border-border bg-muted/20 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+      <div className="rounded-xl border border-border bg-card overflow-x-auto">
+        <div className="min-w-[520px]">
+        <div className="grid grid-cols-[1fr_repeat(3,_80px)_40px] items-center px-4 py-3 border-b border-border bg-muted/20 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           <div>Event</div>
           {(Object.keys(CHANNEL_META) as Channel[]).map(ch => {
             const Icon = CHANNEL_META[ch].icon;
@@ -298,7 +299,7 @@ export default function NotificationsPage() {
                 const allOff = !row.in_app && !row.email && !row.telegram;
                 return (
                   <div key={ev.key}
-                    className="grid grid-cols-[minmax(0,1fr)_repeat(3,44px)_36px] sm:grid-cols-[minmax(0,1fr)_repeat(3,80px)_40px] items-center px-2 sm:px-4 py-2.5 border-b border-border last:border-b-0 hover:bg-accent/30 transition-colors">
+                    className="grid grid-cols-[1fr_repeat(3,_80px)_40px] items-center px-4 py-2.5 border-b border-border last:border-b-0 hover:bg-accent/30 transition-colors">
                     <div className="min-w-0 pr-3">
                       <p className="text-sm font-medium truncate">{ev.label}</p>
                       {ev.desc && <p className="text-[11px] text-muted-foreground truncate">{ev.desc}</p>}
@@ -322,6 +323,7 @@ export default function NotificationsPage() {
             </div>
           );
         })}
+        </div>
       </div>
 
       {/* Sticky save bar */}
