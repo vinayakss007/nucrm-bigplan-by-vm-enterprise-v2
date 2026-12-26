@@ -246,8 +246,9 @@ describe('the guard as CI runs it', () => {
 
   it('the committed baseline is honest: app/api/public is clean and every entry is used', async () => {
     const res = await run(['app/api/public'], ROOT);
-    // 17 after #4628 added the two public booking route files.
-    expect(res.files).toBe(17);
+    // 17 after #4628 added the two public booking route files; 18 after the
+    // public branding file route was added.
+    expect(res.files).toBe(18);
     expect(res.violations).toEqual([]);
     expect(res.unused).toEqual([]);
     expect(res.softCount).toBeGreaterThan(150);

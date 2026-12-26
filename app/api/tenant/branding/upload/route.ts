@@ -18,6 +18,7 @@ import { requireAuth, can } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiError } from '@/lib/api-error';
+import { apiFail, apiOk } from '@/lib/api/api-envelope';
 import {
   BRANDING_EXTENSION,
   BRANDING_MAX_BYTES,
@@ -25,7 +26,6 @@ import {
   detectBrandingImageMime,
   isSafeTenantSegment,
 } from '@/lib/storage/branding-upload';
-import { apiFail } from '@/lib/api/api-envelope';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
@@ -72,14 +72,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, filename), buffer);
 
-    return NextResponse.json({
-      data: {
-        url: `/api/public/branding/${ctx.tenantId}/${filename}`,
-        kind,
-        mime_type: mime,
-        size: buffer.length,
-      },
-    }, { status: 201 });
+    return NextResponse.json(apiOk({
+      url: `/api/public/branding/${ctx.tenantId}/${filename}`,
+      kind,
+      mime_type: mime,
+      size: buffer.length,
+    }), { status: 201 });
   } catch (err) {
     return apiError(err);
   }

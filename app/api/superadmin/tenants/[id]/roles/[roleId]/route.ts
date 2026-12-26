@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
 import { requireAuth } from '@/lib/auth/middleware';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
@@ -18,7 +19,6 @@ import { withTenantContext } from '@/lib/db/rls';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
 import { invalidateUserContexts } from '@/lib/cache/sessions';
 import { isUuid } from '@/lib/id';
-import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * Edit or retire one role of the tenant named in the path.

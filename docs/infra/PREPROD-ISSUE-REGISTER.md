@@ -4068,7 +4068,7 @@ not wired in).
 - **What opening them does *not* buy — and a claim this entry had to retract.** The first version of
   the test I wrote for this asserted that the newly public paths would fall under the edge's
   anonymous budget: 30/min/IP (`proxy.ts:30`) applied at `proxy.ts:421`. **That assertion failed.** [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :418->:421]
-  `proxy.ts:437` short-circuits on `shouldBypassRateLimit`, and `lib/rate-limit-edge.ts:110` matches [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :397->:400]
+  `proxy.ts:439` short-circuits on `shouldBypassRateLimit`, and `lib/rate-limit-edge.ts:110` matches [re-pinned 2026-10-22, +3 for #3076's new `PUBLIC_PATHS` entry: :397->:400; re-pinned 2026-12-24, +2 for #5034's `/api/public/branding` entry + impersonation block: :437->:439]
   the webhook prefixes *deliberately* — provider retries must not be throttled away. So these paths
   are exempt from the edge counter, and the only ceilings are the per-handler ones listed above. The
   weakest of them is the plugin receiver: `app/api/tenant/plugins/webhook/[id]/route.ts:53` (re-pinned 2026-10-25 from `:57`) is an
@@ -5308,7 +5308,8 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   has ever inspected. Reachability is bounded, not zero: a cross-site page cannot set the header
   without a preflight, and the preflight only succeeds for an origin `setCORS` echoes
   (`proxy.ts:310-322`, re-pinned 2026-10-22: **#3076** shifted it from `:307-319`, from a
-  fail-closed `ALLOWED_ORIGINS` that `proxy.ts:300-302` (re-pinned 2026-12-17: #4628 shifted it from
+  fail-closed `ALLOWED_ORIGINS` that `proxy.ts:302-304` (re-pinned 2026-12-17: #4628 shifted it from
+  `:300-302`; re-pinned 2026-12-24: #5034 shifted it from
   `:285-287`; #3076 had shifted that from `:282-284`) makes fatal as
   `*` in production) — so the reachable set is origins the deployment itself trusts, plus
   anything running on the site's own origin. Filed as **#2579** with the one-line fix; an

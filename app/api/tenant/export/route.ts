@@ -321,7 +321,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           offset += CHUNK_SIZE;
           if (rows.length < CHUNK_SIZE || offset >= MAX_ROWS) {
             controller.enqueue(encoder.encode(
-              `],"meta":{"entity":${JSON.stringify(entity)},"total":${total},"exported_at":${JSON.stringify(exportedAt)},"format":"json","limit":${exportLimit},"truncated":${total >= MAX_ROWS}}}`,
+              `],"meta":{"entity":${JSON.stringify(entity)},"total":${total},"exported_at":${JSON.stringify(exportedAt)},"limit":${exportLimit},"truncated":${total >= MAX_ROWS},"format":"json"}}`,
             ));
             controller.close();
             closed = true;

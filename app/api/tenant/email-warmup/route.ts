@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { emailWarmupConfigSchema } from '@/lib/api/schemas';
 import { requireAuth, can } from '@/lib/auth/middleware';
@@ -15,7 +16,6 @@ import { getWarmUpStats } from '@/lib/email/warmup';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * GET /api/tenant/email-warmup

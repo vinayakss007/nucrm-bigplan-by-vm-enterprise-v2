@@ -164,7 +164,7 @@ export default function SecuritySettingsPage() {
     mutationFn: async () => {
       return fetchJsonOrThrow<CleanupResult>('/api/tenant/trash/auto-cleanup', { method: 'POST' });
     },
-    onSuccess: (data) => { setShowCleanupConfirm(false);
+    onSuccess: (data) => {
       toast.success(`Cleaned up ${data.cleaned_up.contacts + data.cleaned_up.companies + data.cleaned_up.deals + data.cleaned_up.tasks + data.cleaned_up.leads} items`);
       queryClient.invalidateQueries({ queryKey: TRASH_CLEANUP_QUERY });
     },

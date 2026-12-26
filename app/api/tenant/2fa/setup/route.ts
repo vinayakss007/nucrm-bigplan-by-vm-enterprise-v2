@@ -6,6 +6,7 @@
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { users } from '@/drizzle/schema';
@@ -14,7 +15,6 @@ import { randomBytes, createHash } from 'crypto';
 import { generateTOTPSecret } from '@/lib/auth/totp';
 import * as QRCode from 'qrcode';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { apiFail } from '@/lib/api/api-envelope';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
@@ -31,7 +31,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       .where(eq(users.id, ctx.userId))
       .limit(1);
     if (existing?.totpEnabled) {
-      return NextResponse.json(apiFail('CONFLICT', 'Two-factor authentication is already enabled. Disable it first to set it up again.'), { status: 409 });
+      return NextResponse.json(
+        apiFail('CONFLICT', 'Two-factor authentication is already enabled. Disable it first to set it up again.'),
+        { status: 409 },
+      );
     }
 
     // RFC 4648 base32 secret — must match what verifyTOTP() decodes.

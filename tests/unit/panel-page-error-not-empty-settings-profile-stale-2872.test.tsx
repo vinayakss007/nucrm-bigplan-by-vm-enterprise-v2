@@ -208,9 +208,12 @@ describe('profile: the editor that made an outage look like a load that never fi
     expect(url).toBe('/api/user/profile');
     expect(init.method).toBe('PATCH');
     const body = JSON.parse(init.body ?? '{}');
-    // The page sends the whole form it seeded from the last read and no version stamp,
-    // which is why the banner has to name the overwrite instead of promising a merge.
-    expect(Object.keys(body).sort()).toEqual(['avatar_url', 'full_name', 'phone', 'timezone']);
+    // The page sends only schema-accepted profile fields (first_name + non-empty
+    // phone/timezone). It intentionally does NOT send full_name/avatar_url (rejected by
+    // updateProfileSchema) and it never sends a version stamp — which is why the stale
+    // banner warns that save overwrites without a version check.
+    expect(Object.keys(body).sort()).toEqual(['first_name', 'timezone']);
+    expect(body.first_name).toBe('Ada Operator');
     expect(body.timezone).toBe('UTC');
     expect(body.expectedUpdatedAt).toBeUndefined();
     expect(body._updated_at).toBeUndefined();
