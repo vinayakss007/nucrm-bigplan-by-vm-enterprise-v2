@@ -112,7 +112,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ data: newProject }, { status: 201 });
+    // #5061: never hand the tenant key back to the client.
+    const { tenantId: _tenantId, ...safeProject } = (newProject ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeProject }, { status: 201 });
  
  
   } catch (err) {
