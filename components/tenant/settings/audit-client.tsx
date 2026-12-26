@@ -145,7 +145,8 @@ export default function AuditLogClient() {
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   const uniqueActions = useMemo(() => {
-    return [...new Set(logs.map(l => l.action?.split('_')[0]))].filter(Boolean).sort();
+    // Use full action names; the API filters by exact action, so first-word tokens never matched.
+    return [...new Set(logs.map(l => l.action).filter((a): a is string => Boolean(a)))].sort();
   }, [logs]);
 
   const handleExport = useCallback(async () => {
@@ -205,7 +206,7 @@ export default function AuditLogClient() {
         </div>
         <select value={actionF} onChange={e => { setActionF(e.target.value); setPage(0); }} className={inp}>
           <option value="">All actions</option>
-          {uniqueActions.map(a => <option key={a} value={a} className="capitalize">{a}</option>)}
+          {uniqueActions.map(a => <option key={a} value={a} className="capitalize">{a.replace(/_/g, ' ')}</option>)}
         </select>
         <select value={resourceF} onChange={e => { setResourceF(e.target.value); setPage(0); }} className={inp}>
           <option value="">All resources</option>
