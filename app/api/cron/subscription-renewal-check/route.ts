@@ -17,6 +17,7 @@ import { serviceSubscriptions, users, activities } from '@/drizzle/schema';
 import { eq, and, isNull, lte, sql, inArray } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { createNotification } from '@/lib/notifications';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { apiError } from '@/lib/api-error';
@@ -155,13 +156,13 @@ async function cronRouteHandler(request: NextRequest) {
               const emailResult = await sendEmail({
                 to: member.email,
                 subject: `Subscription "${sub.name}" renews in ${days} days`,
-                html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px">
+                html: renderEmailLayout({ title: 'Subscription Renewal Reminder', bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px">
                 <h2 style="color:#111827">Subscription Renewal Reminder</h2>
                 <p style="color:#6b7280">Hi ${member.fullName || 'there'},</p>
                 <p style="color:#6b7280">The subscription <strong>${sub.name}</strong> (${sub.planName || 'Plan'}) renews on <strong>${dateStr}</strong> (${days} days).</p>
                 <p style="color:#6b7280">Amount: $${Number(sub.amount || 0).toFixed(2)} — ${sub.autoRenew ? 'Auto-renewal enabled' : 'Manual renewal required'}</p>
                 <a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/subscriptions/${sub.id}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Subscription →</a>
-              </div>`,
+              </div>` }),
                 text: `Subscription "${sub.name}" renews on ${dateStr} (${days} days). Amount: $${Number(sub.amount || 0).toFixed(2)}. View: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/subscriptions/${sub.id}`,
               });
               if (!emailResult.success) {

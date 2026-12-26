@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
+import { renderEmailLayout } from '@/lib/email/layout';
 
 // ── Email Template Wrapper ────────────────────────────────────────────────
 
@@ -23,17 +24,12 @@ export function unsubscribeUrl(contactId: string): string | null {
 }
 
 export function wrapInEmailTemplate(body: string, unsubLink: string | null): string {
-  return `
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px;">
-  <div style="font-size: 15px; line-height: 1.6; color: #1a1a1a;">
-    ${body.replace(/\n/g, '<br>')}
-  </div>
-  <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 32px 0 16px;">
-  <p style="font-size: 11px; color: #9ca3af; text-align: center;">
-    You received this because you're a valued connection.
-    ${unsubLink
-      ? `<a href="${unsubLink}" style="color: #9ca3af; text-decoration: underline;">Unsubscribe</a>`
-      : 'Reply to this email to unsubscribe.'}
-  </p>
-</div>`;
+  return renderEmailLayout({
+    bodyHtml: body.replace(/\n/g, '<br>'),
+    footerHtml: `You received this because you're a valued connection. ${
+      unsubLink
+        ? `<a href="${unsubLink}" style="color: #9ca3af; text-decoration: underline;">Unsubscribe</a>`
+        : 'Reply to this email to unsubscribe.'
+    }`,
+  });
 }

@@ -8,7 +8,8 @@ import Link from 'next/link';
 import { Suspense, useEffect, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
-import { Zap, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { Logo } from '@/components/marketing/logo';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 
 function VerifyEmailContent() {
@@ -62,10 +63,7 @@ function VerifyEmailContent() {
     <div className="min-h-dvh bg-gradient-to-br from-violet-50 via-white to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-violet-950 flex items-center justify-center p-4">
       <div className="text-center max-w-sm w-full">
         <div className="inline-flex items-center gap-2.5 mb-8">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center">
-            <Zap className="w-5 h-5 text-white" strokeWidth={2.5} />
-          </div>
-          <span className="text-2xl font-bold bg-gradient-to-r from-violet-700 to-indigo-600 bg-clip-text text-transparent">NuCRM</span>
+          <Logo size={40} tone="adaptive" />
         </div>
         <div
           className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800 p-5 sm:p-8"

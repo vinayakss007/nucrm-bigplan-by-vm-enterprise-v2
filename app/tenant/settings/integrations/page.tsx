@@ -32,6 +32,10 @@ const FIELDS: Record<string,{key:string;label:string;type?:string;placeholder?:s
   slack:  [{key:'webhook_url',label:'Slack Webhook URL',placeholder:'https://hooks.slack.com/services/T.../B.../...'}],
   zapier: [{key:'hook_url',label:'Zapier Webhook URL',placeholder:'https://hooks.zapier.com/hooks/catch/...'}],
   resend: [{key:'api_key',label:'Resend API Key',type:'password',placeholder:'re_...'},{key:'from_email',label:'From Email',placeholder:'noreply@yourcompany.com'}],
+  telegram: [
+    {key:'bot_token',label:'Bot Token',type:'password',placeholder:'123456789:ABCdefGHIjklMNOpqrsTUVwxyz'},
+    {key:'chat_id',label:'Chat ID',placeholder:'123456789'},
+  ],
   // No `verify_token`: the webhook GET handshake is one deployment-level value
   // (`WHATSAPP_WEBHOOK_VERIFY_TOKEN`), not per-tenant config, and nothing reads
   // a tenant copy.

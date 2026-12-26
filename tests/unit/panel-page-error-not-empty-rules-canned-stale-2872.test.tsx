@@ -86,7 +86,6 @@ const TEAMS = '/api/tenant/teams';
 // `categoryFilter`/`search` start empty, so `?${params}` keeps the trailing '?' in the URL the
 // page actually asks for.
 const CANNED = '/api/tenant/canned-responses?';
-const ME = '/api/tenant/me';
 const CANNED_BILLING = '/api/tenant/canned-responses?category=billing';
 const ME = '/api/tenant/me';
 
@@ -141,7 +140,7 @@ const refusedWrite = (message: string) =>
 /** The rule builder is a modal; the header button is index 0 when the empty state also has one. */
 function openRuleBuilder() {
   const add = screen.getAllByRole('button', { name: /add rule/i });
-  fireEvent.click(add[0]);
+  fireEvent.click(add[0]!);
 }
 /** The builder's own container, so a retry can be attributed to the read it belongs to. */
 const builder = () => {
@@ -191,12 +190,12 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
     registry.byUrl = { [RULES]: result, [TEAMS]: teams , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
-     
+
     // #4488: Radix aria-hides the background while the dialog is open, so the
     // page-level caveat retry is only in the tree with hidden:true.
     const retries = screen.getAllByRole('button', { name: /try again/i, hidden: true });
     expect(retries).toHaveLength(2);
-    fireEvent.click(retries[0]);
+    fireEvent.click(retries[0]!);
     expect(result.refetch).toHaveBeenCalledTimes(1);
     expect(teams.refetch).not.toHaveBeenCalled();
   });
@@ -281,7 +280,7 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
     const row = ruleRow('Territory for tickets');
     // The row's two buttons are Edit then the trash icon; the icon has no accessible name.
     await act(async () => {
-      fireEvent.click(row.querySelectorAll('button')[1]);
+      fireEvent.click(row.querySelectorAll('button')[1]!);
     });
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to delete'), { interval: 10 });
     // An action keeps its transient feedback; a page state may not be carried by it.
@@ -437,7 +436,7 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
     wrapped(<CannedResponsesPage />);
     const row = screen.getByText('Invoice timeline').closest('div[class*="bg-card"]') as HTMLElement;
     expect(row).not.toBeNull();
-    fireEvent.click(row.querySelectorAll('button')[0]);
+    fireEvent.click(row.querySelectorAll('button')[0]!);
     expect(screen.getByText('Edit Canned Response')).toBeTruthy();
   });
 
@@ -463,7 +462,7 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
     wrapped(<CannedResponsesPage />);
     const row = screen.getByText('Invoice timeline').closest('div[class*="bg-card"]') as HTMLElement;
     await act(async () => {
-      fireEvent.click(row.querySelectorAll('button')[1]);
+      fireEvent.click(row.querySelectorAll('button')[1]!);
     });
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('no'), { interval: 10 });
     expect(alerts()).toBe('');

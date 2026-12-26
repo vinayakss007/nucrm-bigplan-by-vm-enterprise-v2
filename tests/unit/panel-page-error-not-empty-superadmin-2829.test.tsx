@@ -107,7 +107,7 @@ const dunningRows = {
       tenant: { id: 'tn1', name: 'Northwind Grocers' },
     },
     {
-      id: 'da2', subscriptionId: 'sub-lakes', attemptNumber: 1, status: 'completed',
+      id: 'da2', subscriptionId: 'sub-lakes', attemptNumber: 1, status: 'succeeded',
       scheduledAt: NOW, executedAt: NOW, paymentAmount: 1200,
       errorMessage: null, retryCount: 0,
       tenant: { id: 'tn2', name: 'Lakeside Studio' },

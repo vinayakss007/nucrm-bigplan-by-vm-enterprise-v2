@@ -25,6 +25,11 @@ describe('email/service - Extended', () => {
 
   beforeEach(() => {
     vi.resetModules();
+    // Hermetic SMTP state: a developer's .env.local may point SMTP at a local
+    // sink (Mailpit), which would make "SMTP not configured" cases send mail.
+    for (const key of ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM_EMAIL', 'SMTP_FROM_NAME']) {
+      delete process.env[key];
+    }
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -102,6 +102,12 @@ vi.mock('@/lib/errors-server', () => ({ logError: () => Promise.resolve() }));
 vi.mock('@/lib/api-error', () => ({
   apiError: (err: unknown) => NextResponse.json({ error: `apiError: ${String(err)}` }, { status: 500 }),
 }));
+// Row-limit lookup is covered by tests/unit/data-transfer-limits-5022.test.ts; keep
+// this test's selectQueue deterministic for the quota/rollback assertions.
+vi.mock('@/lib/import/limits', () => ({
+  dataTransferRowLimit: async () => 50000,
+  dataTransferLimitMessage: (entity: string, n: number) => `${entity} ${n}`,
+}));
 
 function req(csv: string) {
   return new Request('http://localhost/api/tenant/leads/import', {

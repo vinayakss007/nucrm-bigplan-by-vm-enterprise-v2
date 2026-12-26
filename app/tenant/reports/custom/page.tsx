@@ -379,7 +379,7 @@ export default function CustomReportBuilder() {
                     <input value={f.value} onChange={e => updateFilter(i, 'value', e.target.value)}
                       aria-label={`Filter value for filter ${i + 1}`}
                       className="flex-1 px-2 py-1.5 rounded-lg border border-border bg-transparent text-xs focus:outline-none focus:ring-1 focus:ring-violet-500" placeholder="Value" />
-                    <button onClick={() => removeFilter(i)} aria-label={`Remove filter ${i + 1}`} className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600">
+                    <button type="button" onClick={() => removeFilter(i)} aria-label={`Remove filter ${i + 1}`} className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/20 text-muted-foreground hover:text-red-600 ml-1">
                       <X className="w-3 h-3" />
                     </button>
                   </div>

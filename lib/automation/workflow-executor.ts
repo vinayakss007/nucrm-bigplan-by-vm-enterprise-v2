@@ -21,6 +21,7 @@ import { eq, and, isNull, sql } from 'drizzle-orm';
 import {
   evaluateCondition,
   getNestedValue,
+  withSnakeAliases,
 } from './workflow-values';
 import { captureError } from '@/lib/capture-error';
 import { nodeData, nodeKind } from './workflow-node-shape';
@@ -80,7 +81,7 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
   }
 
   // Enrich context data
-  const ctx: Record<string, unknown> = { ...inputData, contact_id: contactId, deal_id: dealId, tenant_id: tenantId, user_id: userId, workflow_id: workflowId };
+  const ctx: Record<string, unknown> = { ...withSnakeAliases(inputData), contact_id: contactId, deal_id: dealId, tenant_id: tenantId, user_id: userId, workflow_id: workflowId };
 
   // Load contact data if available.
   // SECURITY: scope by tenantId. contactId originates from the caller-supplied

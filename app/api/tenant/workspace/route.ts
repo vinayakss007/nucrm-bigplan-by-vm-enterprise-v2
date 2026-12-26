@@ -28,8 +28,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         slug: tenants.slug,
         ownerId: tenants.ownerId,
         planId: tenants.planId,
+        // Snake aliases: the settings pages were written against these names.
+        plan_id: tenants.planId,
         status: tenants.status,
         logoUrl: tenants.logoUrl,
+        faviconUrl: tenants.faviconUrl,
         primaryColor: tenants.primaryColor,
         industry: tenants.industry,
         companySize: tenants.companySize,
@@ -43,6 +46,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         // rendered blank names, "Free" prices and zero usage over a real tenant.
         trial_ends_at: tenants.trialEndsAt,
         current_contacts: tenants.currentContacts,
+        current_users: tenants.currentUsers,
         current_deals: tenants.currentDeals,
         plan_name: plans.name,
         price_monthly: plans.priceMonthly,
@@ -173,6 +177,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       updateData.settings = { ...existingSettings, ...(body.settings as Record<string, unknown>) };
     }
     if (body.logo_url !== undefined) updateData.logoUrl = body.logo_url;
+    if (body.favicon_url !== undefined) updateData.faviconUrl = body.favicon_url;
     if (body.subdomain !== undefined) updateData.subdomain = body.subdomain;
     if (body.custom_domain !== undefined) updateData.customDomain = body.custom_domain;
 

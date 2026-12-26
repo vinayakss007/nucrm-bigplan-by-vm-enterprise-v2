@@ -90,11 +90,14 @@ export default async function SolutionPage({ params }: { params: Promise<{ slug:
             </Reveal>
             <div className="space-y-3">
               {s.problems.map((p, i) => (
-                <Reveal key={p} delay={i * 70} className="mk-card flex gap-3.5 p-4">
+                <Reveal key={p.problem} delay={i * 70} className="mk-card flex gap-3.5 p-4">
                   <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-400/20 bg-rose-500/10">
                     <Icon name="AlertTriangle" className="h-4 w-4 text-rose-300" />
                   </span>
-                  <span className="mk-body text-slate-300">{p}</span>
+                  <span className="min-w-0">
+                    <span className="mk-body block text-slate-300">{p.problem}</span>
+                    <span className="mt-1 block text-xs font-medium text-emerald-300">Solved by: {p.solvedBy}</span>
+                  </span>
                 </Reveal>
               ))}
             </div>

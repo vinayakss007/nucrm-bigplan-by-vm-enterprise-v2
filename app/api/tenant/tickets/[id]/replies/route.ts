@@ -16,6 +16,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { interpolateTemplate } from '@/lib/sms';
 import { sendEmail } from '@/lib/email/service';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { renderEmailLayout } from '@/lib/email/layout';
 
 export const POST = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -105,7 +106,10 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
         const result = await sendEmail({
           to: ticket.contactEmail,
           subject: `Re: ${ticket.subject ?? 'your support ticket'}`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px">${escapeHtml(renderedBody).replace(/\n/g, '<br>')}</div>`,
+          html: renderEmailLayout({
+            bodyHtml: escapeHtml(renderedBody).replace(/\n/g, '<br>'),
+            title: `Re: ${ticket.subject ?? 'your support ticket'}`,
+          }),
         });
         if (result.success) emailSent = true;
         else emailError = result.error ?? 'the email provider rejected the message';

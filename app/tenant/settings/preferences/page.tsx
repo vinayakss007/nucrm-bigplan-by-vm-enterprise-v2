@@ -18,7 +18,6 @@ import toast from 'react-hot-toast';
 import { cn } from '@/lib/utils';
 import { labelFieldControl } from '@/components/ui/label-field-controls';
 import SidebarCustomizeSection from '@/components/tenant/settings/sidebar-customize-section';
-
 const LOCALES = [
   { value: 'en',    label: 'English (US)' },
   { value: 'en-GB', label: 'English (UK)' },

@@ -109,7 +109,9 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
           jsonb_set(
             COALESCE(${tenantMembers.notificationPrefs}, '{}'::jsonb),
             '{matrix}',
-            ${JSON.stringify(safe)}::jsonb
+            -- Merge, do not replace: this payload usually carries ONE event,
+            -- and replacing '{matrix}' erased every other event's settings.
+            COALESCE(${tenantMembers.notificationPrefs}->'matrix', '{}'::jsonb) || ${JSON.stringify(safe)}::jsonb
           )
         `,
         updatedAt: new Date(),

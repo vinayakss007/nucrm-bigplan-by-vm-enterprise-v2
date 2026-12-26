@@ -6,11 +6,10 @@
 import Link from 'next/link';
 import { Icon } from '@/components/marketing/icon';
 import { MagneticButton, Reveal, StaggerText } from '@/components/marketing/reveal';
-import { AppPreview } from '@/components/marketing/mocks';
 import { Container, GhostCta, PrimaryCta } from '@/components/marketing/ui';
 import { HERO_PROOF } from '@/lib/marketing/home';
 
-/** The hero: headline, the two calls to action, and the live workspace mock. */
+/** The hero: headline, the two calls to action, and the proof line. */
 export function HomeHero() {
   return (
     <section className="mk-home-hero relative overflow-hidden">
@@ -55,19 +54,6 @@ export function HomeHero() {
               </div>
             </Reveal>
           </div>
-
-          <Reveal delay={170} className="mk-home-product-wrap">
-            <div className="mk-home-product-label"><span>01 / SALES OVERVIEW</span><span>LIVE WORKSPACE</span></div>
-            <div className="mk-home-product">
-              <AppPreview />
-            </div>
-            <div className="mk-home-float-card">
-              <span className="mk-home-float-icon"><Icon name="Sparkles" /></span>
-              <span><strong>Next step, found.</strong><small>3 follow-ups ready for review</small></span>
-              <Icon name="ArrowUpRight" className="mk-home-float-arrow" />
-            </div>
-            <div className="mk-home-product-caption"><span>One customer record, from first hello to paid invoice.</span><span>Scroll to explore ↓</span></div>
-          </Reveal>
         </div>
       </Container>
     </section>

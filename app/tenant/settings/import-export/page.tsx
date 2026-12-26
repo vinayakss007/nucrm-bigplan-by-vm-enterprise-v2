@@ -222,7 +222,12 @@ function ImportExportInner() {
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiFetch(`/api/tenant/export?entity=${entityType}`);
+      // The export route is POST-only; a GET always answered 405.
+      const res = await apiFetch('/api/tenant/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entity: entityType, format: 'csv' }),
+      });
       if (!res.ok) throw new Error('Export failed');
       return res.blob();
     },
@@ -278,6 +283,8 @@ function ImportExportInner() {
           <h1 className="text-xl font-bold">Import / Export</h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
             Import data from CSV or Excel files, or export your data for backup and migration.
+            Bulk transfer is limited per workspace; if you need higher limits, email{' '}
+            <a href="mailto:support@nucrm.io" className="text-violet-600 hover:underline">support@nucrm.io</a>.
           </p>
         </div>
       </div>

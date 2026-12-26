@@ -84,7 +84,7 @@ export const CONTACT_COLUMN_MAP: Record<string, string> = {
   email: 'email', email_address: 'email', emailaddress: 'email',
   phone: 'phone', phone_number: 'phone', mobile: 'phone', telephone: 'phone', fax: 'phone',
   // Company
-  company: 'company_name', company_name: 'company_name', organization: 'company_name', org: 'company_name',
+  company: 'companyId', company_name: 'companyId', organization: 'companyId', org: 'companyId',
   job_title: 'jobTitle', title: 'jobTitle', position: 'jobTitle', role: 'jobTitle',
   // Address
   address: 'address', street: 'address', street_address: 'address',
@@ -216,7 +216,7 @@ export async function processContactImport(
           continue;
         }
 
-        const companyId = await getOrCreateCompany(s(mapped.company_name) || '');
+        const companyId = await getOrCreateCompany(s(mapped.companyId) || '');
         const leadStatus = VALID_STATUSES.includes(s(mapped.leadStatus)) ? s(mapped.leadStatus) : 'new';
         const tags = mapped.tags ? s(mapped.tags).split(/[;|]/).map((t: string) => t.trim()).filter(Boolean) : [];
         const score = mapped.score ? parseInt(s(mapped.score)) : 0;

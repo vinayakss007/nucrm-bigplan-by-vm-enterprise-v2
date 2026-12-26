@@ -104,7 +104,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // could never match a real token. The record is written directly instead.
     const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0] || null;
     const userAgent = (request.headers.get('user-agent') || '').slice(0, 255);
-    const sessionExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    // Impersonation is a short support window, not a day-long login: the
+    // impersonated session row, its cookie and the parked restore cookie all
+    // expire after one hour. Returning to /superadmin ends it immediately
+    // (proxy.ts), this is the hard cap for a forgotten window.
+    const IMPERSONATION_TTL_HOURS = 1;
+    const sessionExpiry = new Date(Date.now() + IMPERSONATION_TTL_HOURS * 60 * 60 * 1000);
     const targetToken = await createToken(targetUserId, 1);
     const targetTokenHash = await hashToken(targetToken);
     // #4509: park a DEDICATED restore credential — minted for this
@@ -117,6 +122,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // successor record (prior-retirement below) or at its 24h expiry.
     const restoreToken = await createToken(ctx.userId, 1);
     const adminTokenHash = await hashToken(restoreToken);
+
+    // Capture the admin's OWN workspace before the impersonation moves it.
+    // `users.last_tenant_id` is RLS-guarded here, but the admin's current
+    // session token resolves to their user record, which carries it.
+    const adminSessionToken = request.cookies.get('nucrm_session')?.value;
+    const adminCurrent = adminSessionToken ? await getCurrentUserForToken(adminSessionToken) : null;
+    const adminLastTenantId = adminCurrent?.lastTenantId ?? null;
+    const adminDefaultTenantId = adminLastTenantId;
 
     let sessionId: string | undefined;
 
@@ -207,7 +220,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           });
       }
 
-      // Update last tenant
+      // Update last tenant. The admin's own pointers were captured above and
+      // are restored by stop() and the stale-session sweep, because leaving
+      // last_tenant_id on the impersonated tenant is how the console user came
+      // back to "a fresh CRM that is not mine".
       await tx
         .update(users)
         .set({ lastTenantId: tenantId, updatedAt: new Date() })
@@ -226,7 +242,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           tenantId,
           reason: reason || null,
           startedAt: new Date(),
-          notes: JSON.stringify({ originalMembershipState, tokenHash: targetTokenHash, adminTokenHash, clientIp, userAgent }),
+          notes: JSON.stringify({ originalMembershipState, tokenHash: targetTokenHash, adminTokenHash, adminLastTenantId, adminDefaultTenantId, clientIp, userAgent }),
         })
         .returning({ id: impersonationSessions.id });
       sessionId = impRow?.id;
@@ -277,8 +293,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       expiresAt,
     });
 
-    await setImpersonationTokenCookie(restoreToken, 1);
-    await setSessionCookie(targetToken, 1);
+    await setImpersonationTokenCookie(restoreToken, IMPERSONATION_TTL_HOURS / 24);
+    await setSessionCookie(targetToken, IMPERSONATION_TTL_HOURS / 24);
 
     await logSuperAdminAction({
       adminId: ctx.userId,

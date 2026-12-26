@@ -35,6 +35,7 @@ export default function ProfileSettingsPage() {
   const [profile, setProfile] = useState({ full_name:'', phone:'', timezone:'UTC', avatar_url:'' });
   const [password, setPassword] = useState({ current:'', newPass:'', confirm:'' });
   const [showPass, setShowPass] = useState(false);
+  const [togglingPref, setTogglingPref] = useState<string | null>(null);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
   // #1328: load current user via TanStack Query (was raw fetch + useEffect).
@@ -53,8 +54,11 @@ export default function ProfileSettingsPage() {
   };
 
   const togglePref = async (k: keyof typeof PREF_EVENTS) => {
+    // One write at a time: rapid clicks used to race on the same matrix row.
+    if (togglingPref) return;
     const event = PREF_EVENTS[k];
     const current = matrix[event] ?? {};
+    setTogglingPref(k);
     try {
       await fetchJsonOrThrow('/api/tenant/notifications/matrix', {
         method: 'PATCH',
@@ -71,6 +75,7 @@ export default function ProfileSettingsPage() {
       await matrixQuery.refetch();
       toast.success('Notification preference saved');
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to save preference'); }
+    finally { setTogglingPref(null); }
   };
   const fetchedUser = data?.user ?? null;
   // Merge local edits saved via the profile mutation on top of the fetched user.
@@ -99,7 +104,12 @@ export default function ProfileSettingsPage() {
 
   const saveProfileMutation = useMutation({
     mutationFn: async () => {
-      const d = await fetchJsonOrThrow<{ user: UserProfile }>('/api/user/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(profile)});
+      // The API's column is first_name (full_name is not a field it accepts),
+      // and omitted keys are left untouched by the route.
+      const body: Record<string, string> = { first_name: profile.full_name };
+      if (profile.phone) body.phone = profile.phone;
+      if (profile.timezone) body.timezone = profile.timezone;
+      const d = await fetchJsonOrThrow<{ user: UserProfile }>('/api/user/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       return d.user;
     },
     onSuccess: (u) => { toast.success('Profile updated'); setUserOverride(prev => ({ ...prev, ...u })); },
@@ -216,6 +226,12 @@ export default function ProfileSettingsPage() {
       {/* Notification preferences */}
       <div className="admin-card p-5 space-y-3">
         <p className="text-sm font-semibold flex items-center gap-2"><Bell className="w-4 h-4"/>Notification Preferences</p>
+        {matrixQuery.error && (
+          <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">
+            Notification settings could not be read, so the buttons show defaults: {matrixQuery.error.message || 'no response from the server'}.{' '}
+            <button onClick={() => void matrixQuery.refetch()} className="underline font-medium">Try again</button>
+          </p>
+        )}
         {[
           {k:'email_task_reminders',label:'Task reminders by email',desc:'Daily email for overdue tasks'},
           {k:'email_deal_updates',label:'Deal stage changes by email',desc:'When a deal moves to a new stage'},
@@ -224,8 +240,11 @@ export default function ProfileSettingsPage() {
           <div key={k} className="flex items-center justify-between py-1.5">
             <div><p className="text-sm">{label}</p><p className="text-xs text-muted-foreground">{desc}</p></div>
             <button type="button" onClick={()=>void togglePref(k as keyof typeof PREF_EVENTS)}
-              className={cn('px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors',prefs[k as keyof typeof prefs]?'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400':'bg-muted text-muted-foreground')}>
-              {prefs[k as keyof typeof prefs]?'On':'Off'}
+              aria-pressed={prefs[k as keyof typeof prefs]}
+              aria-label={`${label}: ${prefs[k as keyof typeof prefs]?'on':'off'}`}
+              disabled={togglingPref !== null || matrixQuery.isLoading || Boolean(matrixQuery.error)}
+              className={cn('px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50',prefs[k as keyof typeof prefs]?'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400':'bg-muted text-muted-foreground')}>
+              {togglingPref===k ? 'Saving…' : prefs[k as keyof typeof prefs]?'On':'Off'}
             </button>
           </div>
         ))}

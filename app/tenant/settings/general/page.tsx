@@ -67,11 +67,10 @@ interface WorkspaceData {
 
 export default function TenantGeneralSettings() {
   const [tenantOverride, setTenantOverride] = useState<WorkspaceData | null>(null);
-  const [form, setForm]     = useState({ name:'', primary_color:'#7c3aed', industry:'', subdomain:'', custom_domain:'', settings:{ timezone:'UTC', currency:'USD', autoInvoiceOnWon:false } });
+  const [form, setForm]     = useState({ name:'', primary_color:'#7c3aed', industry:'', subdomain:'', custom_domain:'', logo_url:'', favicon_url:'', settings:{ timezone:'UTC', currency:'USD', autoInvoiceOnWon:false } });
   const [exporting, setExporting] = useState(false);
   const [checkingSubdomain, setCheckingSubdomain] = useState(false);
-  const [logoPreview, setLogoPreview] = useState<string | null>(null);
-  const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
+  const [uploadingKind, setUploadingKind] = useState<'logo'|'favicon'|null>(null);
   const [subdomainAvailable, setSubdomainAvailable] = useState<boolean|null>(null);
   const [subdomainReason, setSubdomainReason] = useState<string | null>(null);
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
@@ -107,6 +106,7 @@ export default function TenantGeneralSettings() {
         name: fetchedTenant.name || '', primary_color: fetchedTenant.primaryColor || '#7c3aed',
         industry: fetchedTenant.industry || '', subdomain: fetchedTenant.subdomain || '',
         custom_domain: fetchedTenant.customDomain || '',
+        logo_url: fetchedTenant.logoUrl || '', favicon_url: fetchedTenant.faviconUrl || '',
         settings: {
           timezone: fetchedTenant.settings?.timezone || 'UTC',
           currency: fetchedTenant.settings?.currency || 'USD',
@@ -136,6 +136,28 @@ export default function TenantGeneralSettings() {
     setCheckingSubdomain(false);
   };
 
+  const uploadBrandingImage = async (kind: 'logo' | 'favicon', file: File) => {
+    if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)) {
+      toast.error('Choose a PNG, JPEG, GIF or WebP image'); return;
+    }
+    if (file.size > 2 * 1024 * 1024) { toast.error('Image must be 2 MB or smaller'); return; }
+    setUploadingKind(kind);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('kind', kind);
+      const res = await fetchJsonOrThrow<{ data?: { url?: string } }>('/api/tenant/branding/upload', { method: 'POST', body: fd });
+      const url = res.data?.url;
+      if (!url) throw new Error('Upload returned no file URL');
+      setForm(f => ({ ...f, [kind === 'logo' ? 'logo_url' : 'favicon_url']: url }));
+      toast.success(`${kind === 'logo' ? 'Logo' : 'Favicon'} uploaded — save to apply`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploadingKind(null);
+    }
+  };
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       const d = await fetchJsonOrThrow<{ data: WorkspaceData }>('/api/tenant/workspace', { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(form) });
@@ -159,15 +181,31 @@ export default function TenantGeneralSettings() {
   };
 
   const exportData = async () => {
-      setExporting(true);
-    const res = await apiFetch('/api/tenant/export');
-    if (!res.ok) { toast.error('Export failed'); setExporting(false); return; }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href=url; a.download=`nucrm_export_${new Date().toISOString().split('T')[0]}.json`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
-    toast.success('Export downloaded');
-    setExporting(false);
+    setExporting(true);
+    try {
+      // /api/tenant/export is POST-only ({ entity, format }); the old GET
+      // always answered 405. Bundle one file per entity.
+      const entities = ['contacts', 'companies', 'deals', 'leads', 'tasks', 'activities'];
+      const bundle: Record<string, unknown> = {};
+      for (const entity of entities) {
+        const res = await apiFetch('/api/tenant/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entity, format: 'json' }),
+        });
+        if (!res.ok) throw new Error(`Export of ${entity} failed (${res.status})`);
+        bundle[entity] = await res.json();
+      }
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download=`nucrm_export_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      toast.success('Export downloaded');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Export failed');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const copySubdomainLink = () => {
@@ -204,25 +242,22 @@ export default function TenantGeneralSettings() {
               <span id="gen-logo-label" className="block text-xs font-medium text-muted-foreground mb-2">Logo</span>
               <div className="flex items-center gap-3" role="group" aria-labelledby="gen-logo-label">
                 <div className="w-16 h-16 rounded-lg bg-muted flex items-center justify-center border border-border overflow-hidden">
-                  {logoPreview || (tenant && typeof tenant.logoUrl === 'string' && tenant.logoUrl) ? (
-                    <Image src={logoPreview || (tenant && typeof tenant.logoUrl === 'string' ? tenant.logoUrl : '')} className="w-full h-full object-contain" alt="Logo" width={64} height={64} />
+                  {form.logo_url || tenant?.logoUrl ? (
+                    <Image src={form.logo_url || (typeof tenant?.logoUrl === 'string' ? tenant.logoUrl : '')} className="w-full h-full object-contain" alt="Logo" width={64} height={64} />
                   ) : (
                     <Globe className="w-6 h-6 text-muted-foreground" />
                   )}
                 </div>
                 <div>
-                  <label htmlFor="gen-logo-file" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
-                    Upload logo
-                    <input id="gen-logo-file" type="file" accept="image/*" className="hidden" onChange={e => {
+                  <label htmlFor="gen-logo-file" className={cn('cursor-pointer text-xs', uploadingKind === 'logo' ? 'text-muted-foreground' : 'text-violet-600 hover:text-violet-700')}>
+                    {uploadingKind === 'logo' ? 'Uploading…' : 'Upload logo'}
+                    <input id="gen-logo-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" disabled={uploadingKind !== null} onChange={e => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onload = () => setLogoPreview(reader.result as string);
-                        reader.readAsDataURL(file);
-                      }
+                      if (file) void uploadBrandingImage('logo', file);
+                      e.target.value = '';
                     }}/>
                   </label>
-                  <p className="text-xs text-muted-foreground">PNG, JPG up to 2MB</p>
+                  <p className="text-xs text-muted-foreground">PNG, JPG, GIF, WebP up to 2MB</p>
                 </div>
               </div>
             </div>
@@ -230,22 +265,19 @@ export default function TenantGeneralSettings() {
               <span id="gen-favicon-label" className="block text-xs font-medium text-muted-foreground mb-2">Favicon</span>
               <div className="flex items-center gap-3" role="group" aria-labelledby="gen-favicon-label">
                 <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center border border-border overflow-hidden">
-                  {faviconPreview || tenant?.faviconUrl ? (
-                    <Image src={faviconPreview || (tenant?.faviconUrl as string) || ''} className="w-full h-full object-contain" alt="Favicon" width={64} height={64} />
+                  {form.favicon_url || tenant?.faviconUrl ? (
+                    <Image src={form.favicon_url || (tenant?.faviconUrl as string) || ''} className="w-full h-full object-contain" alt="Favicon" width={64} height={64} />
                   ) : (
                     <Globe className="w-4 h-4 text-muted-foreground" />
                   )}
                 </div>
                 <div>
-                  <label htmlFor="gen-favicon-file" className="cursor-pointer text-xs text-violet-600 hover:text-violet-700">
-                    Upload favicon
-                    <input id="gen-favicon-file" type="file" accept="image/*" className="hidden" onChange={e => {
+                  <label htmlFor="gen-favicon-file" className={cn('cursor-pointer text-xs', uploadingKind === 'favicon' ? 'text-muted-foreground' : 'text-violet-600 hover:text-violet-700')}>
+                    {uploadingKind === 'favicon' ? 'Uploading…' : 'Upload favicon'}
+                    <input id="gen-favicon-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" disabled={uploadingKind !== null} onChange={e => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onload = () => setFaviconPreview(reader.result as string);
-                        reader.readAsDataURL(file);
-                      }
+                      if (file) void uploadBrandingImage('favicon', file);
+                      e.target.value = '';
                     }}/>
                   </label>
                   <p className="text-xs text-muted-foreground">32x32 PNG preferred</p>

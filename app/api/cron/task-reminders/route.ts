@@ -10,6 +10,7 @@ import { db } from '@/drizzle/db';
 import { tasks, tenantMembers, users, contacts, notifications } from '@/drizzle/schema';
 import { eq, and, isNull, sql, inArray, gte, lt, gt, asc, or } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { createNotification } from '@/lib/notifications';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
@@ -210,7 +211,7 @@ async function cronRouteHandler(request: NextRequest) {
             const emailResult = await sendEmail({
               to: task.email,
               subject: `Overdue task: ${task.title}`,
-              html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px"><h3 style="color:#dc2626">Task overdue: ${task.title}</h3><p style="color:#6b7280">This task was due ${dueStr} and is now overdue.</p><a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Tasks →</a></div>`,
+              html: renderEmailLayout({ bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px"><h3 style="color:#dc2626">Task overdue: ${task.title}</h3><p style="color:#6b7280">This task was due ${dueStr} and is now overdue.</p><a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Tasks →</a></div>`, title: `Task overdue: ${task.title}` }),
               text: `Task overdue: ${task.title} (due ${dueStr}). View: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks`,
             });
             if (!emailResult.success) {

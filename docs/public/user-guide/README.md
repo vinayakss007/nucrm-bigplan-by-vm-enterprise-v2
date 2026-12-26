@@ -14,12 +14,12 @@ platform.
 
 ### Layout
 
-| Element | Purpose |
-| --- | --- |
+| Element             | Purpose                                                                    |
+| ------------------- | -------------------------------------------------------------------------- |
 | **Left navigation** | Switch between modules: Contacts, Companies, Leads, Deals, Tasks, and more |
-| **Top bar** | Global search, notifications, quick-create, your profile menu |
-| **Main panel** | List, kanban, or detail views for the current module |
-| **Command palette** | **⌘K / Ctrl+K** — search and run actions from anywhere |
+| **Top bar**         | Global search, notifications, quick-create, your profile menu              |
+| **Main panel**      | List, kanban, or detail views for the current module                       |
+| **Command palette** | **⌘K / Ctrl+K** — search and run actions from anywhere                     |
 
 ### Navigating efficiently
 
@@ -64,18 +64,19 @@ changes, and replies appear without refreshing. The bell icon shows unread count
 
 ## Module guides
 
-| Guide | What you'll learn |
-| --- | --- |
-| [Contacts & Companies](./contacts-and-companies.md) | Manage people and organizations, timelines, merging, import/export |
-| [Leads](./leads.md) | Capture and qualify inbound interest, scoring, assignment, conversion |
-| [Deals & Pipelines](./deals-and-pipelines.md) | Track opportunities through stages, forecasting, multi-currency |
-| [Tasks, Activities & Calendar](./tasks-and-activities.md) | Stay on top of to-dos, meetings, calls, and follow-ups |
-| [Sales Documents](./sales-documents.md) | Quotes, invoices, orders, contracts, products, subscriptions |
-| [Support & Knowledge Base](./support-and-kb.md) | Handle tickets with SLAs and publish self-service articles |
-| [Communication](./communication.md) | Email, SMS, WhatsApp, calls, chat, and templates |
-| [Automation & Workflows](./automation.md) | Automate repetitive work with workflows, sequences, and rules |
-| [Reports & Dashboards](./reports-and-dashboards.md) | Build dashboards and reports, analyze performance |
-| [AI Features](./ai-features.md) | Draft, summarize, score, and get insights with AI |
+| Guide                                                         | What you'll learn                                                                                            |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [Contacts & Companies](./contacts-and-companies.md)           | Manage people and organizations, timelines, merging, import/export                                           |
+| [Leads](./leads.md)                                           | Capture and qualify inbound interest, scoring, assignment, conversion                                        |
+| [Deals & Pipelines](./deals-and-pipelines.md)                 | Track opportunities through stages, forecasting, multi-currency                                              |
+| [Tasks, Activities & Calendar](./tasks-and-activities.md)     | Stay on top of to-dos, meetings, calls, and follow-ups                                                       |
+| [Sales Documents](./sales-documents.md)                       | Quotes, invoices, orders, contracts, products, subscriptions                                                 |
+| [Support & Knowledge Base](./support-and-kb.md)               | Handle tickets with SLAs and publish self-service articles                                                   |
+| [Communication](./communication.md)                           | Email, SMS, WhatsApp, calls, chat, and templates                                                             |
+| [Automation & Workflows](./automation.md)                     | Automate repetitive work with workflows, sequences, and rules                                                |
+| [Reports & Dashboards](./reports-and-dashboards.md)           | Build dashboards and reports, analyze performance                                                            |
+| [AI Features](./ai-features.md)                               | Draft, summarize, score, and get insights with AI                                                            |
+| [Migrating from another CRM](./migrating-from-another-crm.md) | Move companies, contacts, deals, leads and tasks in from HubSpot, Salesforce, Pipedrive, Zoho or another CRM |
 
 ---
 

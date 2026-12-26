@@ -19,7 +19,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { confirmThen } from '@/components/ui/confirm-dialog';
 
 interface PendingDeletion { contacts?: number; companies?: number; deals?: number; tasks?: number; leads?: number; total?: number }
-
 interface MeResponse { user?: { totp_enabled?: boolean } & Record<string, unknown> }
 interface TrashSettingsResponse { data?: { retention_days?: number } }
 // #2826: the counts are `pending_deletion` and the date is its sibling — typing this as
@@ -32,25 +31,21 @@ async function toasted<T>(url: string, init: RequestInit, fallback: string): Pro
   try { return await fetchJsonOrThrow<T>(url, init); }
   catch (err) { toast.error(err instanceof Error && err.message ? err.message : fallback); return undefined; }
 }
-
 const ME_QUERY = ['tenant', 'me'] as const;
 const TRASH_SETTINGS_QUERY = ['tenant', 'trash', 'settings'] as const;
 const TRASH_CLEANUP_QUERY = ['tenant', 'trash', 'auto-cleanup'] as const;
 const IP_WHITELIST_QUERY = ['tenant', 'security', 'ip-whitelist'] as const;
-
 export default function SecuritySettingsPage() {
   const _router = useRouter();
   const queryClient = useQueryClient();
-
   // 2FA states
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [totpSeeded, setTotpSeeded] = useState(false);
   const [showTotpSetup, setShowTotpSetup] = useState(false);
-  const [_totpSecret, setTotpSecret] = useState('');
+  const [totpSecret, setTotpSecret] = useState('');
   const [totpQrCode, setTotpQrCode] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
-  
   // Password states
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [passwords, setPasswords] = useState({ current: '', new: '', confirm: '' });
@@ -66,15 +61,12 @@ export default function SecuritySettingsPage() {
   // Trash retention states (editable copy seeded from query)
   const [retentionDays, setRetentionDays] = useState(30);
   const [retentionSeeded, setRetentionSeeded] = useState(false);
-
   // IP whitelist states (editable copy seeded from query)
   const [ipWhitelist, setIpWhitelist] = useState<string[]>([]);
   const [ipEnabled, setIpEnabled] = useState(false);
   const [ipSeeded, setIpSeeded] = useState(false);
   const [newIp, setNewIp] = useState('');
-
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
-
   // #1328: load user + trash retention + IP whitelist via TanStack Query
   // (was raw fetch + useEffect + AbortController plumbing).
   const { data: meData, isLoading: meLoading, error: meError } = useApiQuery<MeResponse>(
@@ -101,7 +93,7 @@ export default function SecuritySettingsPage() {
   const pendingDeletion: PendingDeletion | null = cleanupData?.pending_deletion ?? null;
   const cleanupCutoffDate = cleanupData?.cutoff_date ?? null;
 
-  if (meError) toast.error('Failed to load user data');
+  useEffect(() => { if (meError) toast.error('Failed to load user data'); }, [meError]);
 
   // Seed 2FA state from /api/tenant/me once (guard against background refetch).
   useEffect(() => {
@@ -195,7 +187,7 @@ export default function SecuritySettingsPage() {
 
   const removeIp = (ip: string) => {
     const newList = ipWhitelist.filter(i => i !== ip);
-    saveIpWhitelist(newList, newList.length > 0);
+    saveIpWhitelist(newList, newList.length > 0 && ipEnabled);
   };
 
   // ── Enable 2FA ──────────────────────────────────────────────
@@ -337,6 +329,7 @@ export default function SecuritySettingsPage() {
             <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', totpEnabled ? 'bg-emerald-100 dark:bg-emerald-950/30' : 'bg-muted')}>
               <Shield className={cn('w-5 h-5', totpEnabled ? 'text-emerald-600' : 'text-muted-foreground')} />
             </div>
+            {totpSecret && <p className="text-xs text-muted-foreground mt-3">Can&apos;t scan? Enter this key: <code className="bg-muted px-1.5 py-0.5 rounded font-mono">{totpSecret}</code></p>}
             <div>
               <p className="font-semibold">Two-Factor Authentication</p>
               <p className="text-xs text-muted-foreground">
@@ -460,13 +453,8 @@ export default function SecuritySettingsPage() {
       <Dialog open={showDisable2FA} onOpenChange={(open) => { if (!open) setShowDisable2FA(false); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Shield className="w-5 h-5 text-red-600" />
-              Disable 2FA
-            </DialogTitle>
-            <DialogDescription>
-              Are you sure you want to disable 2FA? Your account will be less secure.
-            </DialogDescription>
+            <DialogTitle className="flex items-center gap-2"><Shield className="w-5 h-5 text-red-600" />Disable 2FA</DialogTitle>
+            <DialogDescription>Are you sure you want to disable 2FA? Your account will be less secure.</DialogDescription>
           </DialogHeader>
             <div className="space-y-3">
               <div>
@@ -516,6 +504,8 @@ export default function SecuritySettingsPage() {
                       if (imgMatch?.[1]) {
                         return <Image src={imgMatch[1]} alt="QR Code for 2FA setup" width={192} height={192} className="w-48 h-48" />;
                       }
+                      // The setup route returns a data: URL from QRCode.toDataURL.
+                      if (totpQrCode.startsWith('data:image')) return <Image src={totpQrCode} alt="QR Code for 2FA setup" width={192} height={192} unoptimized className="w-48 h-48" />;
                       // If it's an SVG, render it directly (sanitized by checking it starts with <svg)
                       if (totpQrCode.startsWith('<svg')) {
                         return <div dangerouslySetInnerHTML={{ __html: sanitizeHTML(totpQrCode) }} />;
@@ -555,12 +545,9 @@ export default function SecuritySettingsPage() {
         <div className="space-y-4">
           {/* Unread, this section would show 30 days and no pending deletions — a retention
               policy the tenant never set (#2829). */}
-          {(trashError || cleanupError) && (
-            <InlineErrorState
-              message={`Failed to load your trash settings: ${(trashError ?? cleanupError)?.message || 'no response from the server'}`}
-              onRetry={() => { refetchTrash(); refetchCleanup(); }}
-            />
-          )}
+          {(trashError || cleanupError) && <InlineErrorState
+            message={`Failed to load your trash settings: ${(trashError ?? cleanupError)?.message || 'no response from the server'}`}
+            onRetry={() => { refetchTrash(); refetchCleanup(); }} />}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-muted/50">
             <div>
               <p className="text-sm font-medium">Retention Period</p>
@@ -618,12 +605,9 @@ export default function SecuritySettingsPage() {
         </div>
 
         <div className="space-y-4">
-          {ipError && (
-            <InlineErrorState
-              message={`Failed to load your IP whitelist: ${ipError.message || 'no response from the server'}`}
-              onRetry={refetchIp}
-            />
-          )}
+          {ipError && <InlineErrorState
+            message={`Failed to load your IP whitelist: ${ipError.message || 'no response from the server'}`}
+            onRetry={refetchIp} />}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-muted/50">
             <div>
               <p className="text-sm font-medium">IP Restriction</p>
@@ -631,7 +615,10 @@ export default function SecuritySettingsPage() {
             </div>
             <button
               onClick={() => saveIpWhitelist(ipWhitelist, !ipEnabled)}
-              disabled={savingIp || ipWhitelist.length === 0}
+              disabled={savingIp || ipWhitelist.length === 0 || Boolean(ipError)}
+              aria-label={ipEnabled ? 'Disable IP restriction' : 'Enable IP restriction'}
+              aria-checked={ipEnabled}
+              role="switch"
               className={cn(
                 "relative inline-flex h-6 w-11 items-center rounded-full transition-colors",
                 ipEnabled ? "bg-violet-600" : "bg-muted"
@@ -666,7 +653,7 @@ export default function SecuritySettingsPage() {
             />
             <button
               onClick={addIp}
-              disabled={!newIp || savingIp}
+              disabled={!newIp || savingIp || Boolean(ipError)}
               className="px-4 py-2 rounded-lg bg-violet-600 text-white text-sm hover:bg-violet-700 disabled:opacity-50"
             >
               Add IP
@@ -679,10 +666,7 @@ export default function SecuritySettingsPage() {
               {ipWhitelist.map((ip) => (
                 <div key={ip} className="flex items-center justify-between p-3 rounded-lg border border-border bg-background">
                   <code className="text-sm font-mono">{ip}</code>
-                  <button
-                    onClick={() => removeIp(ip)}
-                    className="text-red-500 hover:text-red-600 text-sm"
-                  >
+                  <button onClick={() => removeIp(ip)} disabled={savingIp || Boolean(ipError)} className="text-red-500 hover:text-red-600 text-sm disabled:opacity-50 disabled:cursor-not-allowed">
                     Remove
                   </button>
                 </div>

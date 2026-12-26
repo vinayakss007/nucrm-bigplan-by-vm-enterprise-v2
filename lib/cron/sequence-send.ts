@@ -94,7 +94,10 @@ export async function claimStepLog(
       stepId: step.id,
       tenantId: enrollment.tenantId,
       status: 'sending',
-      scheduledAt: enrollment.nextStepAt,
+      // Raw-SQL enrollment rows can surface next_step_at as a string; Drizzle's
+      // timestamp mapper calls value.toISOString() and throws otherwise
+      // (observed as "a.toISOString is not a function" in the cron error log).
+      scheduledAt: enrollment.nextStepAt instanceof Date ? enrollment.nextStepAt : new Date(enrollment.nextStepAt),
     });
     return { kind: 'claimed' };
   }

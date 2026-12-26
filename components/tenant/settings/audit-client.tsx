@@ -145,7 +145,8 @@ export default function AuditLogClient() {
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   const uniqueActions = useMemo(() => {
-    // Use full action names; the API filters by exact action, so first-word tokens never matched.
+    // Full stored action values: the server matches `action` exactly, and
+    // compound actions like `member_created` never matched their first word.
     return [...new Set(logs.map(l => l.action).filter((a): a is string => Boolean(a)))].sort();
   }, [logs]);
 

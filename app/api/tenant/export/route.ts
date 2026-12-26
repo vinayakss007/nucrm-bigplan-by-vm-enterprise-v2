@@ -17,6 +17,8 @@ import { notArchived } from '@/lib/api/deals-archive-filter';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withTenantDb } from '@/lib/db';
+import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
+import { apiFail } from '@/lib/api/api-envelope';
 import { withoutPinnedConnection } from '@/lib/db/request-connection';
 import type { DbClient } from '@/drizzle/db';
 
@@ -228,13 +230,22 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         break;
     }
 
+    const exportLimit = await dataTransferRowLimit(db, ctx.tenantId, 'export');
+
     if (format === 'csv') {
       const csvHeaders = {
         'Content-Type': 'text/csv',
         'Content-Disposition': `attachment; filename="${entity}-export.csv"`,
       };
 
-      const data = await buildQuery!(db).orderBy(sql`id`).limit(10000);
+      const data = await buildQuery!(db).orderBy(sql`id`).limit(exportLimit + 1);
+
+      if (data.length > exportLimit) {
+        return NextResponse.json(
+          apiFail('PAYLOAD_TOO_LARGE', dataTransferLimitMessage('export', exportLimit)),
+          { status: 413 },
+        );
+      }
 
       if (data.length === 0) {
         return new NextResponse('', { status: 200, headers: csvHeaders });
@@ -275,7 +286,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // the result plus the serialized body in memory at once. Stream the exact
     // same body shape ({ data, meta }) in 1k-row chunks, deterministic order.
     const CHUNK_SIZE = 1000;
-    const MAX_ROWS = 10000;
+    const MAX_ROWS = exportLimit;
     const exportedAt = new Date().toISOString();
     const encoder = new TextEncoder();
     let offset = 0;
@@ -310,7 +321,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           offset += CHUNK_SIZE;
           if (rows.length < CHUNK_SIZE || offset >= MAX_ROWS) {
             controller.enqueue(encoder.encode(
-              `],"meta":{"entity":${JSON.stringify(entity)},"total":${total},"exported_at":${JSON.stringify(exportedAt)},"format":"json"}}`,
+              `],"meta":{"entity":${JSON.stringify(entity)},"total":${total},"exported_at":${JSON.stringify(exportedAt)},"limit":${exportLimit},"truncated":${total >= MAX_ROWS},"format":"json"}}`,
             ));
             controller.close();
             closed = true;

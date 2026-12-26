@@ -19,6 +19,7 @@ import { sanitizeHTMLServer } from '@/lib/sanitize';
 import { sequenceEnrollments, sequenceSteps, sequenceStepLogs } from '@/drizzle/schema';
 import { eq, and, inArray, sql } from 'drizzle-orm';
 import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
+import { renderEmailLayout } from '@/lib/email/layout';
 import type { SendWindow } from './send-window';
 import { readGotoStep } from './sequence-branch';
 
@@ -310,11 +311,16 @@ export function buildSequenceEmailPayload(
   const unsubToken = generateUnsubscribeToken(enrollment.contactId);
   const unsubLink = `${APP_URL}/api/unsubscribe?contact=${encodeURIComponent(enrollment.contactId)}&seq=${encodeURIComponent(enrollment.sequenceId)}&token=${unsubToken}`;
   const emailBody = sanitizeHTMLServer(interpolateContactFields(variant?.body ?? step.body ?? step.content ?? '', enrollment.contact));
-  const html = `<div style="font-family:sans-serif;max-width:600px">${emailBody.replace(/\n/g,'<br>')}<br><br><hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0"><p style="font-size:11px;color:#9ca3af">You received this email because you are enrolled in a follow-up sequence. <a href="${unsubLink}" style="color:#9ca3af">Unsubscribe</a></p></div>`;
+  const subject = interpolateContactFields(variant?.subject ?? step.subject ?? 'Follow up', enrollment.contact);
+  const html = renderEmailLayout({
+    bodyHtml: emailBody.replace(/\n/g, '<br>'),
+    title: subject,
+    footerHtml: `You received this email because you are enrolled in a follow-up sequence. <a href="${unsubLink}" style="color:#9ca3af">Unsubscribe</a>`,
+  });
   return {
     stepId: step.id,
     to: enrollment.contact?.email ?? '',
-    subject: interpolateContactFields(variant?.subject ?? step.subject ?? 'Follow up', enrollment.contact),
+    subject,
     html,
     text: emailBody + `\n\nUnsubscribe: ${unsubLink}`,
     bodyText: emailBody,
@@ -322,24 +328,8 @@ export function buildSequenceEmailPayload(
   };
 }
 
-/**
- * Replace the {{first_name}} / {{last_name}} / {{email}} placeholders the
- * sequence builder advertises. Unknown placeholders are left untouched so a
- * typo stays visible instead of silently rendering empty. The result is
- * sanitized by the caller, so contact-supplied text cannot inject HTML.
- */
-export function interpolateContactFields(template: string, contact: DueEnrollment['contact']): string {
-  if (!contact) return template;
-  const values: Record<string, string> = {
-    first_name: contact.firstName ?? '',
-    last_name: contact.lastName ?? '',
-    email: contact.email ?? '',
-  };
-  return template.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (match, rawKey: string) => {
-    const key = rawKey.toLowerCase();
-    return Object.prototype.hasOwnProperty.call(values, key) ? values[key]! : match;
-  });
-}
+import { interpolateContactFields } from './sequence-personalization';
+export { interpolateContactFields } from './sequence-personalization';
 
 /**
  * Advance the enrollment to the next step (or complete it) inside `tx`.

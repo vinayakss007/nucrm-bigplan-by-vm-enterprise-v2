@@ -79,7 +79,7 @@ export const setSystemKeySchema = z.object({
 export const updateRateLimitsSchema = z.object({
   action: z.enum(['update_global', 'update_plan_limits', 'toggle_super_admin_unlimited', 'reset_to_defaults']),
   rateLimits: z.record(z.string(), z.unknown()).optional(),
-  planId: uuidIdSchema.optional(),
+  planId: z.string().trim().max(50).optional(),
   unlimited: z.boolean().optional(),
   userId: uuidIdSchema.optional(),
 });

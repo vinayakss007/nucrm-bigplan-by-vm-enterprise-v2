@@ -20,6 +20,7 @@ import { eq, isNull, and, gt } from 'drizzle-orm';
 import { withAuthLookupContext, setTokenIssueContext, setUserContext, withTokenIssueContext } from '@/lib/db/rls';
 import { createHash, randomBytes } from 'crypto';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { hashPassword, validatePassword } from '@/lib/auth/session';
 import { devLogger } from '@/lib/dev-logger';
 import { logger } from '@/lib/logger';
@@ -139,8 +140,10 @@ export async function requestPasswordReset(
         const emailResult = await sendEmail({
           to: user.email,
           subject: 'Reset your password — NuCRM',
-          html: `
-            <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+          html: renderEmailLayout({
+            title: 'Reset your password',
+            bodyHtml: `
+            <div style="max-width: 600px; margin: 0 auto;">
               <h2>Password Reset Request</h2>
               <p>Hi ${user.fullName || 'there'},</p>
               <p>We received a request to reset your password. Click the button below to create a new password:</p>
@@ -160,6 +163,7 @@ export async function requestPasswordReset(
               </p>
             </div>
           `,
+          }),
           text: `Password Reset\n\nHi ${user.fullName || 'there'},\n\nWe received a request to reset your password. Visit this link to create a new password:\n\n${resetUrl}\n\nThis link expires in ${RESET_TOKEN_EXPIRY_HOURS} hour(s). If you didn't request this, you can safely ignore this email.`,
         });
         if (emailResult.success) {

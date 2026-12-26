@@ -172,6 +172,10 @@ function buildCsp(nonce: string): string {
 function nextWithRequestId(request: NextRequest, requestId: string): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-request-id', requestId);
+  // The tenant layout uses the pathname to exempt /tenant/trial-expired and
+  // /tenant/settings from the trial guard; Next no longer exposes the old
+  // x-invoke-path/next-url headers, so forward it explicitly.
+  requestHeaders.set('x-pathname', request.nextUrl.pathname);
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
@@ -190,6 +194,7 @@ function nextWithCsp(request: NextRequest, requestId: string): NextResponse {
   requestHeaders.set('content-security-policy', csp);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('x-request-id', requestId);
+  requestHeaders.set('x-pathname', request.nextUrl.pathname);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set('content-security-policy', csp);
@@ -243,6 +248,8 @@ const PUBLIC_PATHS = [
   '/api/setup/check', '/api/setup/create-admin', '/api/setup/status',
   '/api/public/tickets', '/api/public/invoices', '/api/public/kb', '/api/public/offers',
   '/api/public/quotes',
+  // Uploaded logo/favicon images are referenced by public portal/form/sign pages.
+  '/api/public/branding',
   // Public booking pages (#4628): the slug is the only credential, same class
   // as offers/sign. The page and its two APIs must be reachable with no session.
   '/api/public/booking', '/book',
@@ -257,7 +264,7 @@ const PUBLIC_PATHS = [
   '/sw.js', '/manifest.json', '/robots.txt', '/sitemap.xml',
 ];
 
-const PUBLIC_PREFIXES = ['/_next', '/favicon', '/images', '/static', '/icons', '/api/v2', '/fonts', '/sounds', '/videos', '/api/tenant/forms/public', '/p/offers', '/p/sign'];
+const PUBLIC_PREFIXES = ['/_next', '/favicon', '/images', '/static', '/icons', '/api/v2', '/fonts', '/sounds', '/videos', '/api/tenant/forms/public', '/forms/public', '/p/offers', '/p/sign'];
 
 /**
  * #2313: single source of truth for the post-login landing path. Matches what
@@ -403,6 +410,28 @@ export async function proxy(request: NextRequest) {
     const redirect = NextResponse.redirect(url);
     redirect.headers.set('x-request-id', requestId);
     return redirect;
+  }
+
+  // Returning to the console while impersonating hands the browser its own
+  // parked session back. Closing the tab cannot run the stop endpoint; the next
+  // console visit can, and the impersonated tenant session must not outlive it
+  // (otherwise the superadmin comes back to a CRM that is not theirs). The
+  // parked cookie is cleared in the same response, so this cannot loop.
+  if (pathname.startsWith('/superadmin') && request.method === 'GET') {
+    const parked = request.cookies.get('nucrm_impersonation')?.value;
+    if (parked) {
+      const restore = NextResponse.redirect(new URL(request.url));
+      restore.headers.set('x-request-id', requestId);
+      restore.cookies.set('nucrm_session', parked, {
+        httpOnly: true,
+        sameSite: 'strict',
+        path: '/',
+        secure: (request.headers.get('x-forwarded-proto') ?? new URL(request.url).protocol.replace(':', '')) === 'https',
+        maxAge: 24 * 60 * 60,
+      });
+      restore.cookies.delete('nucrm_impersonation');
+      return restore;
+    }
   }
 
   // Public API routes: apply rate limiting or pass through

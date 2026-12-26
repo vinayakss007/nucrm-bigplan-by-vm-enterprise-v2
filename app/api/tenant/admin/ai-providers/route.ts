@@ -248,6 +248,25 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: 'provider query param required' }, { status: 400 });
     }
 
+    // Remove both the stored key and the provider's config entry. Removing
+    // only the key left the custom provider in tenants.settings.ai_providers,
+    // so it reappeared on the next GET.
+    const [tenantRow] = await db
+      .select({ settings: tenants.settings })
+      .from(tenants)
+      .where(eq(tenants.id, ctx.tenantId))
+      .limit(1);
+    const storedProviders = (((tenantRow?.settings as Record<string, unknown> | null) ?? {})['ai_providers'] ?? {}) as Record<string, unknown>;
+    const hadConfig = Object.prototype.hasOwnProperty.call(storedProviders, provider);
+    if (hadConfig) {
+      await db
+        .update(tenants)
+        .set({
+          settings: sql`jsonb_set(COALESCE(${tenants.settings}, '{}'::jsonb), '{ai_providers}', COALESCE(${tenants.settings}->'ai_providers', '{}'::jsonb) - ${provider})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(tenants.id, ctx.tenantId));
+    }
     await deleteProviderKey(ctx.tenantId, provider);
 
     // Also remove the provider's non-secret config so a deleted custom provider does not
@@ -265,10 +284,10 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       userId: ctx.userId,
       action: 'delete_ai_provider_key',
       entityType: 'tenant',
-      newData: { provider },
+      newData: { provider, removed_config: hadConfig },
     });
 
-    return NextResponse.json({ ok: true, provider });
+    return NextResponse.json({ ok: true, provider, removed_config: hadConfig });
   } catch (err) {
     return apiError(err);
   }

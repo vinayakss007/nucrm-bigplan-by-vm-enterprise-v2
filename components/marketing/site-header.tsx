@@ -195,7 +195,7 @@ export function SiteHeader() {
               <div className={`grid gap-0 ${group.feature ? 'lg:grid-cols-[1fr_1fr_1fr_0.9fr]' : 'lg:grid-cols-3'}`}>
                 {group.columns.map((col) => (
                   <div key={col.heading} className="border-white/[0.07] p-5 lg:border-r">
-                    <div className="mk-eyebrow mb-3 text-slate-400">{col.heading}</div>
+                    <div className="mk-eyebrow mb-3" style={{ color: '#cbd5e1' }}>{col.heading}</div>
                     <ul className="space-y-0.5">
                       {col.links.map((l) => (
                         <li key={l.href + l.label}>
@@ -212,7 +212,7 @@ export function SiteHeader() {
                               <span className="block text-[13.5px] font-semibold text-slate-200 group-hover:text-white">
                                 {l.label}
                               </span>
-                              {l.desc && <span className="mk-tiny mt-0.5 block">{l.desc}</span>}
+                              {l.desc && <span className="mk-tiny mt-0.5 block" style={{ color: '#94a3b8' }}>{l.desc}</span>}
                             </span>
                           </Link>
                         </li>
@@ -226,7 +226,7 @@ export function SiteHeader() {
                     <div className="mk-dot-bg pointer-events-none absolute inset-0 opacity-40" aria-hidden />
                     <div className="relative">
                       <div className="mk-h4 text-white">{group.feature.heading}</div>
-                      <p className="mk-small mt-2 text-slate-400">{group.feature.body}</p>
+                      <p className="mk-small mt-2" style={{ color: '#cbd5e1' }}>{group.feature.body}</p>
                       <Link prefetch={false}
                         href={group.feature.href}
                         className="mk-link mt-4 inline-flex items-center gap-1.5 text-[13px]"

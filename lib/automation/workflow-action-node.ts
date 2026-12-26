@@ -17,6 +17,7 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import {
   interpolate,
   interpolateHtml,
@@ -60,11 +61,12 @@ export async function executeActionNode(
       case 'send_email': {
         const to = (data.to as string) || (ctx.email as string);
         if (!to) throw new Error('No email recipient');
+        const subject = interpolate((data.subject as string) || 'Message from NuCRM', ctx);
         // #3131: provider rejection resolves {success:false} — must be read + thrown.
         const sent = await sendEmail({
           to,
-          subject: interpolate((data.subject as string) || 'Message from NuCRM', ctx),
-          html: interpolateHtml((data.body as string) || '', ctx),
+          subject,
+          html: renderEmailLayout({ bodyHtml: interpolateHtml((data.body as string) || '', ctx), title: subject }),
         });
         if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
         undo = { kind: 'irreversible', reason: 'the email was already sent' };

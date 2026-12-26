@@ -8,9 +8,10 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
+import { Logo } from '@/components/marketing/logo';
 import { useRouter } from 'next/navigation';
 import { Loader2, Eye, EyeOff, Mail, Lock, User, Building2,
-  Cpu, CheckCircle, ArrowRight, Shield, Rocket, Target
+  CheckCircle, ArrowRight, Shield, Rocket, Target
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useFormValidation } from '@/lib/hooks/use-form-validation';
@@ -136,10 +137,7 @@ export default function SignupPage() {
         <div className="relative z-10 flex flex-col justify-between p-12 xl:p-16 w-full">
           <div>
             <div className="flex items-center gap-3 mb-16">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/20">
-                <Cpu className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-2xl font-bold text-slate-900">NuCRM</span>
+              <Logo size={40} tone="on-light" />
             </div>
             <h1 className="text-3xl xl:text-4xl font-extrabold text-slate-900 leading-tight mb-4">
               Start closing deals<br />faster today
@@ -186,12 +184,12 @@ export default function SignupPage() {
           {/* Mobile logo */}
           <div className="lg:hidden text-center mb-8">
             <div className="inline-flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/20">
-                <Cpu className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-2xl font-bold text-slate-900">NuCRM</span>
+              <Logo size={40} tone="on-light" />
             </div>
           </div>
+          <Link href="/" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900 transition-colors mb-4">
+            ← Back to home
+          </Link>
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-200/50 p-5 sm:p-10">
             <div className="mb-8">

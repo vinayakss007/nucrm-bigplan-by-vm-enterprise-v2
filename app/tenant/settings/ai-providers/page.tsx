@@ -5,7 +5,7 @@
  */
 'use client';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 import {
@@ -45,6 +45,7 @@ const KEY_TYPE_LABELS: Record<KeyType, { label: string; icon: typeof User; color
 };
 
 export default function AIProvidersPage() {
+  const queryClient = useQueryClient();
   const [data, setData] = useState<Record<string, ProviderConfig>>({});
   const [original, setOriginal] = useState<Record<string, ProviderConfig> | null>(null);
   const [showKey, setShowKey] = useState<Record<string, boolean>>({});
@@ -70,6 +71,9 @@ export default function AIProvidersPage() {
     '/api/tenant/admin/ai-providers',
     { retry: false },
   );
+  const failed = Boolean(providersError) && !providersData;
+  const stale = Boolean(providersError) && Boolean(providersData);
+  const loadErrorReason = providersError?.message || 'no response from the server';
   const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
     ['tenant', 'me'],
     '/api/tenant/me',
@@ -77,7 +81,6 @@ export default function AIProvidersPage() {
   );
   const loading = providersLoading || meLoading;
   const isAdmin = meData?.is_admin ?? false;
-  const providersFailed = Boolean(providersError) && !providersData;
 
   const fetchedProviders = providersData?.providers;
   useEffect(() => {
@@ -157,6 +160,12 @@ export default function AIProvidersPage() {
 
   const saveMutation = useMutation({
     mutationFn: async (providers: Record<string, ProviderConfig>) => {
+      // Removed custom providers are absent from the PATCH map; the API merges
+      // that map, so without an explicit DELETE they returned on the next read.
+      const removed = original ? Object.keys(original).filter(id => !(id in providers)) : [];
+      for (const id of removed) {
+        await fetchJsonOrThrow(`/api/tenant/admin/ai-providers?provider=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      }
       await fetchJsonOrThrow('/api/tenant/admin/ai-providers', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -168,10 +177,18 @@ export default function AIProvidersPage() {
       toast.success('AI providers saved');
       const cleared: Record<string, ProviderConfig> = {};
       for (const k of Object.keys(providers)) {
-        cleared[k] = { ...providers[k]!, api_key: undefined, api_key_set: providers[k]!.api_key ? true : providers[k]!.api_key_set };
+        const typed = providers[k]!.api_key;
+        cleared[k] = {
+          ...providers[k]!,
+          api_key: undefined,
+          api_key_set: typed ? true : providers[k]!.api_key_set,
+          api_key_present: typed ? true : providers[k]!.api_key_present,
+          api_key_prefix: typed ? `…${typed.slice(-4)}` : providers[k]!.api_key_prefix,
+        };
       }
       setData(cleared);
       setOriginal(cleared);
+      queryClient.setQueryData(['tenant', 'admin', 'ai-providers'], { providers: cleared });
     },
     onError: (e: Error) => toast.error(e.message || 'Failed'),
   });
@@ -190,15 +207,7 @@ export default function AIProvidersPage() {
     </div>
   );
 
-  if (providersFailed) return (
-    <div className="space-y-5 animate-fade-in">
-      <h1 className="text-xl font-bold flex items-center gap-2"><BrainCircuit className="w-5 h-5 text-violet-600" />AI Providers</h1>
-      <InlineErrorState
-        message={`Failed to load AI providers: ${providersError?.message || 'no response from the server'}. The form is hidden rather than shown empty, so nothing here can be saved over your real configuration.`}
-        onRetry={refetchProviders}
-      />
-    </div>
-  );
+  if (failed) return (<div className="space-y-5 animate-fade-in"><h1 className="text-xl font-bold flex items-center gap-2"><BrainCircuit className="w-5 h-5 text-violet-600" />AI Providers</h1><InlineErrorState message={`Failed to load AI providers: ${loadErrorReason}. The form is hidden rather than shown empty, so nothing here can be saved over your real configuration.`} onRetry={refetchProviders} /></div>);
 
   const ordered = Object.keys(data).sort((a, b) =>
     (data[a]?.fallback_priority ?? 99) - (data[b]?.fallback_priority ?? 99)
@@ -219,13 +228,16 @@ export default function AIProvidersPage() {
           <strong className="text-foreground">Key resolution:</strong> Personal keys (yours) → tenant keys (admin) → system keys (platform). Any provider with a base URL and OpenAI-compatible API works. Set model as any string (e.g. &quot;gpt-4o&quot;, &quot;llama3.1:8b&quot;, &quot;my-fine-tuned-v2&quot;).
         </p>
       </div>
+      {stale && <InlineErrorState message={`Could not refresh AI providers, so this page shows the last read: ${loadErrorReason}`} onRetry={refetchProviders} />}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {ordered.map(p => {
           const cfg = data[p] ?? { enabled: false, default_model: '', temperature: 0.4, max_tokens: 1024, fallback_priority: 99 };
           const preset = AI_PROVIDER_PRESETS[p];
           const isCustom = !preset;
-          const ready = cfg.enabled && ((cfg.api_key_set || !!cfg.api_key || cfg.api_key_present) || !!cfg.base_url);
+          // GET answers api_key_present/api_key_prefix from the vault; older shapes used api_key_set.
+          const keyPresent = Boolean(cfg.api_key_set || cfg.api_key_present);
+          const ready = cfg.enabled && (keyPresent || !!cfg.api_key || !!cfg.base_url);
           const effectiveKeyType = cfg.key_type;
           const keyTypeInfo = effectiveKeyType ? KEY_TYPE_LABELS[effectiveKeyType] : null;
           const models = modelCache[p] ?? [];
@@ -378,7 +390,7 @@ export default function AIProvidersPage() {
               </div>
 
               {/* API key */}
-              <Field label={cfg.api_key_set ? 'API key (replace to update)' : 'API key'}>
+              <Field label={keyPresent ? 'API key (replace to update)' : 'API key'}>
                 <div className="relative">
                   <input
                     type={showKey[p] ? 'text' : 'password'}
@@ -386,7 +398,9 @@ export default function AIProvidersPage() {
                     aria-label="API key"
                     value={cfg.api_key ?? ''}
                     onChange={e => setField(p, 'api_key', e.target.value)}
-                    placeholder={cfg.api_key_set ? '•••••••• already saved' : 'sk-…'}
+                    placeholder={keyPresent
+                      ? (cfg.api_key_prefix ? `•••••••• already saved (${cfg.api_key_prefix})` : '•••••••• already saved')
+                      : 'sk-…'}
                   />
                   <button type="button" onClick={() => setShowKey(s => ({ ...s, [p]: !s[p] }))}
                     className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground">

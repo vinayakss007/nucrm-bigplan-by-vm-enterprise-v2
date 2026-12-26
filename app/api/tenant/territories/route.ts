@@ -119,6 +119,26 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     if (geoConfig !== undefined) updates['geoConfig'] = geoConfig;
     if (assignedTo !== undefined) updates['assignedTo'] = assignedTo;
 
+    // A territory may not become its own descendant: the tree builder treats
+    // every node in a cycle as non-root, so the whole subtree disappears from
+    // the page and can no longer be edited.
+    if (parentId) {
+      let cursor: string | null = parentId;
+      const seen = new Set<string>();
+      while (cursor && !seen.has(cursor)) {
+        if (cursor === id) {
+          return NextResponse.json(apiFail('BAD_REQUEST', 'A territory cannot be nested under itself or one of its own children'), { status: 400 });
+        }
+        seen.add(cursor);
+        const [parent] = await db
+          .select({ parentId: territories.parentId })
+          .from(territories)
+          .where(and(eq(territories.id, cursor), eq(territories.tenantId, ctx.tenantId)))
+          .limit(1);
+        cursor = parent?.parentId ?? null;
+      }
+    }
+
     const concurrencyWhere = concurrencyGuard(territories, parsed.data.expectedUpdatedAt);
     const whereConditions = [eq(territories.id, id), eq(territories.tenantId, ctx.tenantId)];
     if (concurrencyWhere) whereConditions.push(concurrencyWhere);

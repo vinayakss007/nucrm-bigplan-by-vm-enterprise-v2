@@ -457,14 +457,15 @@ export default function AutomationPage() {
                     a.is_active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400' : 'bg-muted text-muted-foreground')}>
                     {a.is_active ? 'ON' : 'OFF'}
                   </span>
-                  <button onClick={() => toggleCustom(a.id, a.is_active ?? false)} disabled={toggling === a.id}
-                    className="text-muted-foreground hover:text-violet-600 transition-colors">
-                    {toggling === a.id ? <Loader2 className="w-6 h-6 animate-spin" /> :
-                      a.is_active ? <ToggleRight className="w-7 h-7 text-violet-600" /> : <ToggleLeft className="w-7 h-7" />}
+                  <button type="button" onClick={() => toggleCustom(a.id, a.is_active ?? false)} disabled={toggling === a.id}
+                    className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg text-muted-foreground hover:text-violet-600 hover:bg-accent transition-colors">
+                    {toggling === a.id ? <Loader2 className="w-5 h-5 animate-spin" /> :
+                      a.is_active ? <ToggleRight className="w-6 h-6 text-violet-600" /> : <ToggleLeft className="w-6 h-6" />}
                   </button>
-                  <button onClick={() => deleteCustom(a.id)} disabled={deleting === a.id}
-                    className="p-1.5 rounded-lg hover:bg-red-50 hover:text-red-500 text-muted-foreground transition-colors">
-                    {deleting === a.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                  <div className="w-px h-6 bg-border mx-1" aria-hidden="true" />
+                  <button type="button" onClick={() => deleteCustom(a.id)} disabled={deleting === a.id} aria-label={`Delete automation ${a.name}`}
+                    className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent hover:border-red-200 hover:bg-red-50 hover:text-red-600 text-muted-foreground transition-colors ml-1">
+                    {deleting === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                   </button>
                 </div>
               </div>

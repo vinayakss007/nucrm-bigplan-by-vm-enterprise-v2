@@ -481,9 +481,7 @@ export default function TeamSettingsClient({ members: initialMembers, invitation
                 <Clock className="w-4 h-4 text-muted-foreground shrink-0"/>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium">{inv.email}</p>
-                  <p className="text-xs text-muted-foreground capitalize">
-                    {inv.role_slug?.replace('_',' ')} · expires {formatDate(inv.expires_at)}
-                  </p>
+                  <p className="text-xs text-muted-foreground capitalize">{inv.role_slug?.replace('_',' ')} · expires {formatDate(inv.expires_at)}</p>
                 </div>
                 <button onClick={()=>cancelInvite(inv.id)}
                   className="text-xs text-muted-foreground hover:text-red-500 px-3 py-1.5 rounded-lg border border-border hover:border-red-300 transition-colors shrink-0">

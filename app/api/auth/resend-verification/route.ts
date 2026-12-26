@@ -11,6 +11,7 @@ import { users, emailVerifications } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 import { randomBytes, createHash } from 'crypto';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -44,7 +45,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const sent = await sendEmail({
       to: user.email,
       subject: 'Verify your NuCRM email address',
-      html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto"><div style="height:4px;background:linear-gradient(90deg,#7c3aed,#4f46e5);border-radius:4px 4px 0 0"></div><div style="padding:40px 32px;background:#fff;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px"><h2 style="margin:0 0 8px;color:#111827">Verify your email</h2><p style="color:#6b7280;margin:0 0 24px">Hi ${user.fullName ?? 'there'}, click below to verify your NuCRM account.</p><a href="${url}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600">Verify Email →</a><p style="color:#9ca3af;font-size:12px;margin-top:24px">Link expires in 24 hours.</p></div></div>`,
+      html: renderEmailLayout({ bodyHtml: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto"><div style="height:4px;background:linear-gradient(90deg,#7c3aed,#4f46e5);border-radius:4px 4px 0 0"></div><div style="padding:40px 32px;background:#fff;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px"><h2 style="margin:0 0 8px;color:#111827">Verify your email</h2><p style="color:#6b7280;margin:0 0 24px">Hi ${user.fullName ?? 'there'}, click below to verify your NuCRM account.</p><a href="${url}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600">Verify Email →</a><p style="color:#9ca3af;font-size:12px;margin-top:24px">Link expires in 24 hours.</p></div></div>` }),
       text: `Verify your NuCRM email: ${url}`,
     });
 

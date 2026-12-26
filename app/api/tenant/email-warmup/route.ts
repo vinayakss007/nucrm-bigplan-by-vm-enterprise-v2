@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { emailWarmupConfigSchema } from '@/lib/api/schemas';
 import { requireAuth, can } from '@/lib/auth/middleware';
@@ -25,7 +26,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const [config] = await db.select()
@@ -62,7 +63,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const rawBody = await readJsonBody(request);
@@ -72,7 +73,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const { from_email, from_name, daily_limit_start, daily_limit_max, ramp_up_days, participants } = v;
 
     if (!from_email) {
-      return NextResponse.json({ error: 'from_email is required' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'from_email is required'), { status: 400 });
     }
 
     const [_config] = await db.transaction(async (tx) => {
@@ -138,13 +139,16 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!can(ctx, 'automations.manage')) {
-      return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      return NextResponse.json(apiFail('FORBIDDEN', 'Permission denied'), { status: 403 });
     }
 
     const rawBody = await readJsonBody(request);
-    const validateToggle = validateBody(emailWarmupConfigSchema, rawBody);
-    if (validateToggle instanceof NextResponse) return validateToggle;
-    const { is_active } = rawBody;
+    // This is a toggle, not a config save: validating it with the full setup
+    // schema made Pause/Resume impossible (it requires from_email).
+    if (typeof rawBody?.is_active !== 'boolean') {
+      return NextResponse.json(apiFail('BAD_REQUEST', 'is_active (boolean) is required'), { status: 400 });
+    }
+    const is_active = rawBody.is_active as boolean;
 
     // Optimistic concurrency: reject if another update happened since client read
     const [currentConfig] = await db.select({ id: emailWarmupConfigs.id })

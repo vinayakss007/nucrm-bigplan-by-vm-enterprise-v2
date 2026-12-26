@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { confirmThen } from '@/components/ui/confirm-dialog';
 
 interface SSOProvider {
   id: string;
@@ -19,28 +20,32 @@ interface SSOProvider {
   isActive: boolean;
 }
 
+const EMPTY_FORM = {
+  name: '',
+  // SAML
+  entityId: '',
+  ssoUrl: '',
+  certificate: '',
+  // OIDC
+  clientId: '',
+  clientSecret: '',
+  issuer: '',
+  authorizationEndpoint: '',
+  tokenEndpoint: '',
+  userinfoEndpoint: '',
+  redirectUri: '',
+};
+
 export default function SSOSettingsPage() {
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [providerType, setProviderType] = useState<'saml' | 'oidc'>('oidc');
-  const [seeded, setSeeded] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [loadedProviderId, setLoadedProviderId] = useState<string | null>(null);
 
   // Form state
-  const [form, setForm] = useState({
-    name: '',
-    // SAML
-    entityId: '',
-    ssoUrl: '',
-    certificate: '',
-    // OIDC
-    clientId: '',
-    clientSecret: '',
-    issuer: '',
-    authorizationEndpoint: '',
-    tokenEndpoint: '',
-    userinfoEndpoint: '',
-    redirectUri: '',
-  });
+  const [form, setForm] = useState({ ...EMPTY_FORM });
 
   // #1328: load SSO providers via TanStack Query (was raw fetch + useEffect).
   // retry:false — the endpoint may 404 for tenants without SSO configured.
@@ -58,93 +63,103 @@ export default function SSOSettingsPage() {
   // #2872: only `data` and `isLoading` were read off the hook, so a failed load looked
   // exactly like a tenant that has no provider — and on this page that resemblance is
   // load-bearing, because `providers.length` is what picks the verb of the page's single
-  // write (`isUpdate` below: PUT with `providers[0].id`, otherwise POST). The ordinary way
-  // into the refused-refresh state is this page's own Save: `saveMutation.onSuccess`
-  // invalidates `['tenant', 'sso']` — the exact key, and `retry: false` means the reload
-  // fails at once — so right after a successful save the operator is holding the rows the
-  // server just confirmed under an error flag nobody read.
+  // write (`isUpdate` below: PUT with the selected provider's id, otherwise POST). The
+  // ordinary way into the refused-refresh state is this page's own Save:
+  // `saveMutation.onSuccess` invalidates `['tenant', 'sso']` — the exact key, and
+  // `retry: false` means the reload fails at once — so right after a successful save the
+  // operator is holding the rows the server just confirmed under an error flag nobody read.
   //
   // Over `failed` the form was never seeded (`providers[0]` does not exist) and the verb
-  // came out "create": POST inserts an unguarded second row (route.ts:138-144) while
-  // `lib/auth/sso.ts:73` and `:137` resolve a sign-in by provider id, so the tenant ends up
-  // with an active provider nobody configured and the real one left untouched. That is the
-  // #2922 shape — a save over an unseeded form is the data-loss path, so the outage names
-  // it and the submit is disabled until the read answers. Over `stale` the form holds the
-  // last read plus the operator's edits and the id it saves to is a provider the read
-  // really saw, so Save stays offered under the caveat.
+  // came out "create": POST inserts an unguarded second row while `lib/auth/sso.ts:73`
+  // and `:137` resolve a sign-in by provider id, so the tenant ends up with an active
+  // provider nobody configured and the real one left untouched. That is the #2922 shape —
+  // a save over an unseeded form is the data-loss path, so the outage names it and the
+  // submit is disabled until the read answers. Over `stale` the form holds the last read
+  // plus the operator's edits and the id it saves to is a provider the read really saw,
+  // so Save stays offered under the caveat.
   const failed = Boolean(ssoError) && !data;
   const stale = Boolean(ssoError) && Boolean(data);
   const reason = ssoError?.message || 'no response from the server';
-  const isUpdate = providers.length > 0;
+  const selectedProvider = creating
+    ? null
+    : providers.find((p) => p.id === selectedId) ?? providers[0] ?? null;
+  const isUpdate = Boolean(selectedProvider);
 
-  // Seed the editable form once from the first existing provider.
+  // Seed the editable form from the selected provider (or keep a blank form while adding).
   useEffect(() => {
-    if (seeded || !data) return;
-    const list = data.data ?? [];
-    if (list.length > 0) {
-      const p = list[0]!;
-      const cfg = (p.config ?? {}) as Record<string, unknown>;
-      const str = (k: string) => (typeof cfg[k] === 'string' ? (cfg[k] as string) : '');
-      setProviderType(p.providerType);
-      setForm({
-        name: p.name || '',
-        entityId: str('entityId'),
-        ssoUrl: str('ssoUrl'),
-        certificate: str('certificate'),
-        clientId: str('clientId'),
-        // #2520: the API no longer returns the OIDC client secret, so the field
-        // starts empty. An empty value on save means "keep what is stored" —
-        // see `keepStoredSecret` in app/api/tenant/sso/route.ts.
-        clientSecret: '',
-        issuer: str('issuer'),
-        authorizationEndpoint: str('authorizationEndpoint'),
-        tokenEndpoint: str('tokenEndpoint'),
-        userinfoEndpoint: str('userinfoEndpoint'),
-        redirectUri: str('redirectUri'),
-      });
-    }
-    setSeeded(true);
-  }, [data, seeded]);
+    if (!data || creating) return;
+    const target = selectedProvider;
+    if (!target) { setLoadedProviderId(null); return; }
+    if (loadedProviderId === target.id) return;
+    const cfg = (target.config ?? {}) as Record<string, unknown>;
+    const str = (k: string) => (typeof cfg[k] === 'string' ? (cfg[k] as string) : '');
+    setProviderType(target.providerType);
+    setForm({
+      name: target.name || '',
+      entityId: str('entityId'),
+      ssoUrl: str('ssoUrl'),
+      certificate: str('certificate'),
+      clientId: str('clientId'),
+      // #2520: the API no longer returns the OIDC client secret, so the field
+      // starts empty. An empty value on save means "keep what is stored" —
+      // see `keepStoredSecret` in app/api/tenant/sso/route.ts.
+      clientSecret: '',
+      issuer: str('issuer'),
+      authorizationEndpoint: str('authorizationEndpoint'),
+      tokenEndpoint: str('tokenEndpoint'),
+      userinfoEndpoint: str('userinfoEndpoint'),
+      redirectUri: str('redirectUri'),
+    });
+    setLoadedProviderId(target.id);
+  }, [data, creating, selectedProvider, loadedProviderId]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       const config: Record<string, string> = {};
+      const trimmed = (v: string) => v.trim();
       if (providerType === 'saml') {
-        config['entityId'] = form.entityId;
-        config['ssoUrl'] = form.ssoUrl;
-        config['certificate'] = form.certificate;
+        // Blank optional URLs are omitted rather than sent as '' (the API rejects them).
+        if (trimmed(form.entityId)) config['entityId'] = trimmed(form.entityId);
+        if (trimmed(form.ssoUrl)) config['ssoUrl'] = trimmed(form.ssoUrl);
+        if (trimmed(form.certificate)) config['certificate'] = trimmed(form.certificate);
       } else {
-        config['clientId'] = form.clientId;
+        if (trimmed(form.clientId)) config['clientId'] = trimmed(form.clientId);
         // Send the secret only when the admin actually typed one. Omitting it lets
         // the API preserve the stored value (#2520); sending '' would be a no-op
         // either way, but an explicit key is the clearer contract.
         if (form.clientSecret.trim()) config['clientSecret'] = form.clientSecret;
-        config['issuer'] = form.issuer;
-        config['authorizationEndpoint'] = form.authorizationEndpoint;
-        config['tokenEndpoint'] = form.tokenEndpoint;
-        config['userinfoEndpoint'] = form.userinfoEndpoint;
-        config['redirectUri'] = form.redirectUri;
+        if (trimmed(form.issuer)) config['issuer'] = trimmed(form.issuer);
+        if (trimmed(form.authorizationEndpoint)) config['authorizationEndpoint'] = trimmed(form.authorizationEndpoint);
+        if (trimmed(form.tokenEndpoint)) config['tokenEndpoint'] = trimmed(form.tokenEndpoint);
+        if (trimmed(form.userinfoEndpoint)) config['userinfoEndpoint'] = trimmed(form.userinfoEndpoint);
+        if (trimmed(form.redirectUri)) config['redirectUri'] = trimmed(form.redirectUri);
       }
 
       const payload = {
         providerType,
         name: form.name,
         config,
-        isActive: true,
+        isActive: selectedProvider?.isActive ?? true,
       };
 
       const method = isUpdate ? 'PUT' : 'POST';
-      const body = isUpdate ? { ...payload, id: providers[0]!.id } : payload;
+      const body = isUpdate && selectedProvider ? { ...payload, id: selectedProvider.id } : payload;
 
       // #3408: canonical client throws on a refused save with the server's message.
-      await fetchJsonOrThrow('/api/tenant/sso', {
+      const res = await fetchJsonOrThrow<{ data?: SSOProvider }>('/api/tenant/sso', {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      return { method, provider: res.data };
     },
-    onSuccess: () => {
+    onSuccess: ({ method, provider }) => {
       setMessage({ type: 'success', text: 'SSO configuration saved successfully.' });
+      if (method === 'POST') {
+        setCreating(false);
+        setLoadedProviderId(null);
+        if (provider?.id) setSelectedId(provider.id);
+      }
       queryClient.invalidateQueries({ queryKey: ['tenant', 'sso'] });
     },
     onError: (err: Error) => {
@@ -152,6 +167,51 @@ export default function SSOSettingsPage() {
     },
   });
   const saving = saveMutation.isPending;
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await fetchJsonOrThrow(`/api/tenant/sso?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      return id;
+    },
+    onSuccess: (id) => {
+      setMessage({ type: 'success', text: 'SSO provider deleted.' });
+      if (selectedId === id) setSelectedId(null);
+      setLoadedProviderId(null);
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'sso'] });
+    },
+    onError: (err: Error) => {
+      setMessage({ type: 'error', text: err.message || 'Network error. Please try again.' });
+    },
+  });
+  const deleting = deleteMutation.isPending;
+
+  function startCreate() {
+    setCreating(true);
+    setSelectedId(null);
+    setLoadedProviderId('__new__');
+    setProviderType('oidc');
+    setForm({ ...EMPTY_FORM });
+    setMessage(null);
+  }
+
+  function selectProvider(id: string) {
+    setCreating(false);
+    setSelectedId(id);
+    setMessage(null);
+  }
+
+  function cancelCreate() {
+    setCreating(false);
+    setLoadedProviderId(null);
+    setMessage(null);
+  }
+
+  function handleDelete(provider: SSOProvider) {
+    if (failed) return;
+    void confirmThen(`Delete SSO provider "${provider.name}"? Existing sign-in links using it will stop working.`, () => {
+      deleteMutation.mutate(provider.id);
+    });
+  }
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -179,9 +239,11 @@ export default function SSOSettingsPage() {
         <p className="mt-1 text-xs text-muted-foreground">
           {failed
             ? 'Provider on file: — (this page could not read it)'
-            : providers.length === 0
-              ? 'No SSO provider configured yet — saving creates the first one.'
-              : `Provider on file: ${providers[0]!.name} — saving updates it`}
+            : creating
+              ? `New provider — saving creates an additional one (${providers.length} on file)`
+              : providers.length === 0
+                ? 'No SSO provider configured yet — saving creates the first one.'
+                : `Provider on file: ${selectedProvider?.name ?? providers[0]!.name} — saving updates it`}
         </p>
       </div>
 
@@ -202,6 +264,50 @@ export default function SSOSettingsPage() {
       {message && (
         <div className={`rounded-md p-3 text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-300' : 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300'}`}>
           {message.text}
+        </div>
+      )}
+
+      {providers.length > 0 && !failed && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium">Configured providers</p>
+            {!creating && (
+              <button type="button" onClick={startCreate} className="rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-accent">
+                Add provider
+              </button>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            {providers.map((p) => {
+              const active = !creating && selectedProvider?.id === p.id;
+              return (
+                <div key={p.id} className={`flex items-center justify-between gap-2 rounded-lg border p-2 ${active ? 'border-violet-500 bg-violet-50 dark:bg-violet-950/20' : 'border-border'}`}>
+                  <button type="button" onClick={() => selectProvider(p.id)} aria-pressed={active}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                    <span className="truncate text-sm font-medium">{p.name}</span>
+                    <span className="text-[11px] uppercase text-muted-foreground">{p.providerType}</span>
+                    <span className={`text-[11px] ${p.isActive ? 'text-emerald-600' : 'text-muted-foreground'}`}>
+                      {p.isActive ? 'active' : 'inactive'}
+                    </span>
+                  </button>
+                  <button type="button" onClick={() => handleDelete(p)} disabled={deleting}
+                    aria-label={`Delete SSO provider ${p.name}`}
+                    className="shrink-0 text-xs text-red-500 hover:text-red-600 disabled:opacity-50">
+                    Delete
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {creating && (
+        <div className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-xs">
+          <span>Adding a new provider</span>
+          <button type="button" onClick={cancelCreate} className="font-medium text-violet-600 hover:underline">
+            Cancel
+          </button>
         </div>
       )}
 

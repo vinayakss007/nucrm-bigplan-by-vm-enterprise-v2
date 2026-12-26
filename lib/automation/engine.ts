@@ -29,12 +29,13 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { sendSmsViaService, sendWhatsAppViaIntegration } from './send-channels';
 import { createNotification } from '@/lib/notifications';
 import { captureError } from '@/lib/capture-error';
 import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
-import { interpolate, interpolateHtml } from './workflow-values';
+import { interpolate, interpolateHtml, withSnakeAliases } from './workflow-values';
 import { runAiDraft } from './ai-draft-action';
 import type { AutomationCondition, AutomationAction } from './types';
 
@@ -81,11 +82,11 @@ async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> 
 
     for (const automation of activeAutomations) {
       try {
-        const enrichedData = {
+       const enrichedData = withSnakeAliases({
           ...payload.data,
           contact_id: payload.contactId ?? payload.data?.['contact_id'],
           deal_id: payload.dealId ?? payload.data?.['deal_id'],
-        };
+        });
 
         if (!meetsConditions(automation.conditions as AutomationCondition[], enrichedData)) continue;
 
@@ -165,6 +166,14 @@ function str(data: Record<string, unknown>, key: string): string | undefined {
 }
 
 /**
+ * Add snake_case aliases for camelCase keys (`firstName` → `first_name`).
+ *
+ * Event payloads are raw Drizzle rows (camelCase), while the condition editor
+ * and the `{{first_name}}` placeholders are written in snake_case. Without the
+ * aliases a condition on `lead_status` read `undefined` and never matched, and
+ * every snake_case variable interpolated to an empty string. Existing keys win.
+ */
+/**
  * Run one configured action. `actionFailures` receives a reason for any action
  * that failed WITHOUT throwing (#3131) — a refused mail must not abort the
  * caller's transaction and roll back the sibling actions the tenant also asked
@@ -179,10 +188,11 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       if (!to) return;
       // #2422/#3045: sendEmail never throws on a provider 4xx/5xx, it returns
       // `{ success: false, error }` — this awaited it and dropped the result.
+      const subject = interpolate(config.subject || 'Automated message from NuCRM', enrichedData);
       const sent = await sendEmail({
         to,
-        subject: config.subject || 'Automated message from NuCRM',
-        html: interpolateHtml(config.body || '', enrichedData),
+        subject,
+        html: renderEmailLayout({ bodyHtml: interpolateHtml(config.body || '', enrichedData), title: subject }),
       });
       if (!sent.success) actionFailures.push(`send_email: ${sent.error ?? 'email provider rejected the automated send'}`);
       break;

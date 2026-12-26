@@ -14,6 +14,7 @@ import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { tenants, users, limitViolations } from '@/drizzle/schema';
 import { eq, and } from 'drizzle-orm';
 import { sendEmail, sendWebhookNotification, sendTelegram } from '@/lib/email/service';
+import { renderEmailLayout } from '@/lib/email/layout';
 import { logger } from '@/lib/logger';
 import type { LimitKind } from './tracker';
 
@@ -80,12 +81,12 @@ export async function notifyLimitHit(hit: LimitHit): Promise<void> {
       const emailResult = await sendEmail({
         to: owner.email,
         subject,
-        html: `
+        html: renderEmailLayout({ bodyHtml: `
           <p>Hi ${owner.fullName ?? 'there'},</p>
           <p>Your workspace <strong>${tenant.name}</strong> just hit its <strong>${labelFor(hit.kind)}</strong> limit (${hit.actual}/${hit.limit}).</p>
           <p>To keep adding records, upgrade your plan from the billing page:</p>
           <p><a href="${process.env['NEXT_PUBLIC_APP_URL'] ?? ''}/tenant/settings/billing">Upgrade plan</a></p>
-        `,
+        ` }),
       });
       if (!emailResult.success) {
         logger.warn('[notifications] Owner limit-alert email rejected by provider', {

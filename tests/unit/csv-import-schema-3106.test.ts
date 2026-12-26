@@ -37,12 +37,24 @@ vi.mock('@/lib/api-error', () => ({
 vi.mock('@/lib/rbac/enforce', () => ({
   enforceFieldWrite: async (_ctx: unknown, _entity: unknown, body: Record<string, unknown>) => ({ body, stripped: [] }),
 }));
-vi.mock('@/drizzle/db', () => ({
-  db: {
-    select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }),
-    transaction: async (cb: (tx: never) => unknown) => cb({} as never),
-  },
+// Row-limit lookup is covered by tests/unit/data-transfer-limits-5022.test.ts; keep
+// this test focused on the CSV-schema contract, not tenant-metadata reads.
+vi.mock('@/lib/import/limits', () => ({
+  dataTransferRowLimit: async () => 50000,
+  dataTransferLimitMessage: (entity: string, n: number) => `${entity} ${n}`,
 }));
+vi.mock('@/drizzle/db', () => {
+  const tx = {
+    select: () => ({ from: () => ({ where: () => ({ limit: () => Promise.resolve([]) }) }) }),
+    execute: async () => undefined,
+  };
+  return {
+    db: {
+      ...tx,
+      transaction: async (cb: (txArg: never) => unknown) => cb(tx as never),
+    },
+  };
+});
 vi.mock('@/lib/import/contacts', () => ({
   MAX_IMPORT_ROWS: 10000,
   parseContactsCsv: () => h.parseContactsRows,

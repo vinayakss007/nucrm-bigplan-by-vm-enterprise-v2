@@ -583,7 +583,8 @@ describe('builder-shaped nodes (type: workflowNode, kind in data.nodeType)', () 
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       to: 'ui@x.com',
       subject: 'Hi Uma',
-      html: '<p>Hello</p>',
+      // The body is wrapped in the shared transactional layout.
+      html: expect.stringContaining('<p>Hello</p>'),
     }));
   });
 

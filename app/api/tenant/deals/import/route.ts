@@ -15,6 +15,8 @@ import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { logAudit } from '@/lib/audit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
+import { apiFail } from '@/lib/api/api-envelope';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
 
 function parseCSV(text: string): Record<string, string>[] {
@@ -41,10 +43,10 @@ const COLUMN_MAP: Record<string, string> = {
   'title': 'title', 'deal_name': 'title', 'deal': 'title', 'name': 'title', 'deal_title': 'title',
   'amount': 'amount', 'value': 'amount', 'deal_amount': 'amount', 'deal_value': 'amount', 'revenue': 'amount',
   'close_date': 'closeDate', 'closedate': 'closeDate', 'expected_close_date': 'closeDate', 'close': 'closeDate',
-  'pipeline': 'pipeline', 'pipeline_name': 'pipeline',
-  'stage': 'stage', 'deal_stage': 'stage', 'stage_name': 'stage',
-  'contact': 'contact', 'contact_email': 'contact', 'contactemail': 'contact',
-  'company': 'company', 'company_name': 'company', 'organization': 'company',
+  'pipeline': 'pipeline_id', 'pipeline_name': 'pipeline_id',
+  'stage': 'stage_id', 'deal_stage': 'stage_id', 'stage_name': 'stage_id',
+  'contact': 'contact_id', 'contact_email': 'contact_id', 'contactemail': 'contact_id', 'primary_contact_email': 'contact_id',
+  'company': 'company_id', 'company_name': 'company_id', 'organization': 'company_id', 'associated_company': 'company_id',
   'assigned_to': 'assignedTo', 'assignedto': 'assignedTo', 'owner': 'assignedTo', 'deal_owner': 'assignedTo',
   'notes': 'notes', 'description': 'notes', 'note': 'notes',
   'tags': 'tags', 'tag': 'tags',
@@ -74,7 +76,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const rows = parseCSV(csv);
     if (!rows.length) return NextResponse.json({ error: 'No data rows found in CSV' }, { status: 400 });
-    if (rows.length > 50000) return NextResponse.json({ error: 'CSV too large (max 50,000 rows)' }, { status: 400 });
+    const rowLimit = await dataTransferRowLimit(db, ctx.tenantId, 'import');
+    if (rows.length > rowLimit) return NextResponse.json(apiFail('PAYLOAD_TOO_LARGE', dataTransferLimitMessage('import', rowLimit)), { status: 413 });
 
     const results = { imported: 0, updated: 0, skipped: 0, skipped_duplicates: 0, errors: [] as string[] };
     const BATCH_SIZE = 500;
@@ -284,19 +287,19 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           }
           seenInFile.add(identityKey);
 
-          const pipelineId = await resolvePipeline(mapped.pipeline);
+          const pipelineId = await resolvePipeline(mapped.pipeline_id);
           if (!pipelineId) {
-            results.errors.push(`Row ${index + 2}: pipeline "${mapped.pipeline || '(default)'}" not found`);
+            results.errors.push(`Row ${index + 2}: pipeline "${mapped.pipeline_id || '(default)'}" not found`);
             results.skipped++;
             continue;
           }
 
-          const stageId = mapped.stage
-            ? await resolveStage(pipelineId, mapped.stage)
+          const stageId = mapped.stage_id
+            ? await resolveStage(pipelineId, mapped.stage_id)
             : null;
 
-          if (mapped.stage && !stageId) {
-            results.errors.push(`Row ${index + 2}: stage "${mapped.stage}" not found in pipeline`);
+          if (mapped.stage_id && !stageId) {
+            results.errors.push(`Row ${index + 2}: stage "${mapped.stage_id}" not found in pipeline`);
             results.skipped++;
             continue;
           }
@@ -319,8 +322,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             continue;
           }
 
-          const contactId = await resolveContact(mapped.contact);
-          const companyId = await resolveCompany(mapped.company);
+          const contactId = await resolveContact(mapped.contact_id);
+          const companyId = await resolveCompany(mapped.company_id);
           const assignedTo = mapped.assignedTo ? await resolveUser(mapped.assignedTo) : ctx.userId;
 
           const tags = mapped.tags ? mapped.tags.split(/[;|]/).map((t: string) => t.trim()).filter(Boolean) : [];

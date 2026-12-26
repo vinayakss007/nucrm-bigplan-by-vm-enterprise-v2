@@ -220,9 +220,9 @@ const PANELS: Panel[] = [
     row: {
       [URLS.fields]: ok({
         fields: [{
-          id: 'cf1', entity_type: 'contact', field_key: 'company_size', field_label: 'Company size',
-          field_type: 'text', is_required: false, is_searchable: true, is_calculated: false,
-          display_order: 1, created_at: NOW,
+          id: 'cf1', entityType: 'contact', fieldKey: 'company_size', fieldLabel: 'Company size',
+          fieldType: 'text', isRequired: false, isSearchable: true, isCalculated: false,
+          displayOrder: 1, createdAt: NOW,
         }],
       }),
       [URLS.features]: ok({ features: [] }),

@@ -96,7 +96,7 @@ describe('Automation Engine', () => {
       const callArgs = (sendEmail as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
       expect(callArgs.to).toBe('test@example.com');
       // Subject is not interpolated (by design - only body is)
-      expect(callArgs.subject).toBe('Hello {{name}}');
+      expect(callArgs.subject).toBe('Hello John');
     });
 
     it('skips automation when conditions not met', async () => {
@@ -148,8 +148,36 @@ describe('Automation Engine', () => {
       expect(sendEmail).toHaveBeenCalled();
       const callArgs = (sendEmail as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
       expect(callArgs.to).toBe('vp@co.com');
-      // Subject template is passed through (interpolation only on body)
-      expect(callArgs.subject).toBe('Big deal: {{title}}');
+      // Subject is interpolated like the body (the UI advertises variables for both).
+      expect(callArgs.subject).toBe('Big deal: Enterprise Contract');
+    });
+
+    it('matches snake_case conditions and placeholders against camelCase payloads', async () => {
+      const { evaluateAutomations } = await import('@/lib/automation/engine');
+      const { db } = await import('@/drizzle/db');
+      const { createNotification } = await import('@/lib/notifications');
+
+      (db.query.automations.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([{
+        id: 'auto-snake',
+        name: 'Hot lead',
+        tenantId: 'tenant-1',
+        triggerType: 'contact.created',
+        isActive: true,
+        // The condition editor writes snake_case; the event payload is a
+        // camelCase Drizzle row.
+        conditions: [{ field: 'lead_status', operator: 'equals', value: 'hot' }],
+        actions: [{ type: 'send_notification', config: { user_id: 'user-abc', title: 'Hot {{first_name}}' } }],
+      }]);
+
+      await evaluateAutomations({
+        tenantId: 'tenant-1',
+        event: 'contact.created',
+        data: { id: 'c1', firstName: 'Ada', leadStatus: 'hot' },
+      });
+
+      expect(createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Hot Ada' }),
+      );
     });
 
     it('handles send_notification action', async () => {
