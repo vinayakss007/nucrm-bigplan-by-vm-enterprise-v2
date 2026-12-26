@@ -87,6 +87,7 @@ const TEAMS = '/api/tenant/teams';
 // page actually asks for.
 const CANNED = '/api/tenant/canned-responses?';
 const CANNED_BILLING = '/api/tenant/canned-responses?category=billing';
+const ME = '/api/tenant/me';
 
 const NOW = '2026-02-11T09:00:00.000Z';
 const ruleRows = {
@@ -171,7 +172,7 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
 
   it('keeps both rules and calls them the last read', () => {
     const result = staleRead(ruleRows);
-    registry.byUrl = { [RULES]: result, [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: result, [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     expect(screen.getByText('Round robin for leads')).toBeTruthy();
     expect(screen.getByText('Territory for tickets')).toBeTruthy();
@@ -186,10 +187,10 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
   it('the caveat re-runs the rules read and not the teams read beside it', () => {
     const result = staleRead(ruleRows);
     const teams = staleRead(teamRows);
-    registry.byUrl = { [RULES]: result, [TEAMS]: teams };
+    registry.byUrl = { [RULES]: result, [TEAMS]: teams , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
-    // eslint-disable-next-line no-console
+     
     // #4488: Radix aria-hides the background while the dialog is open, so the
     // page-level caveat retry is only in the tree with hidden:true.
     const retries = screen.getAllByRole('button', { name: /try again/i, hidden: true });
@@ -201,7 +202,7 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
 
   it('an unread list is an outage, and not "No assignment rules"', () => {
     const result = failed('Request failed (503)');
-    registry.byUrl = { [RULES]: result, [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: result, [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     expect(screen.queryByText('No assignment rules')).toBeNull();
     expect(alerts()).toMatch(/Failed to load assignment rules: Request failed \(503\)/);
@@ -213,14 +214,14 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
   });
 
   it('shows the empty sentence with no alert when empty is what the read answered', () => {
-    registry.byUrl = { [RULES]: ok({ data: [] }), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: ok({ data: [] }), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     expect(screen.getByText('No assignment rules')).toBeTruthy();
     expect(alerts()).toBe('');
   });
 
   it('says none still stands when the last read had none, with the caveat added', () => {
-    registry.byUrl = { [RULES]: staleRead({ data: [] }), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: staleRead({ data: [] }), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     // The sentence is honest here — this list did answer, once. The caveat is what separates it
     // from a read nobody got an answer from.
@@ -230,7 +231,7 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
   });
 
   it('says nothing about freshness when the read answers', () => {
-    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     expect(screen.getByText('Round robin for leads')).toBeTruthy();
     expect(alerts()).toBe('');
@@ -238,14 +239,14 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
   });
 
   it('names the server when the refusal arrives without a message', () => {
-    registry.byUrl = { [RULES]: staleRead(ruleRows, ''), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: staleRead(ruleRows, ''), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     expect(alerts()).toMatch(/no response from the server/);
     expect(screen.getByText('Round robin for leads')).toBeTruthy();
   });
 
   it('leaves a kept rule editable, which is the whole point of keeping the rows', () => {
-    registry.byUrl = { [RULES]: staleRead(ruleRows), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: staleRead(ruleRows), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     // Every row has its own Edit button, so the click has to be scoped to the kept one.
     fireEvent.click(within(ruleRow('Round robin for leads')).getByRole('button', { name: 'Edit' }));
@@ -256,25 +257,25 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
   it('walks the delete path: a good read, then a refused reload, then a good read again', () => {
     // `reload()` is what delete calls, so this hop is the page's ordinary state, and asserting it
     // proves the rows are *kept* rather than re-rendered from a fresh mock.
-    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     const view = wrapped(<AssignmentRulesPage />);
     expect(screen.getByText('Round robin for leads')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
 
-    registry.byUrl = { [RULES]: staleRead(ruleRows), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: staleRead(ruleRows), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     view.rerender(tree(<AssignmentRulesPage />));
     expect(screen.getByText('Round robin for leads')).toBeTruthy();
     expect(alerts()).toMatch(/last read/i);
     expect(screen.queryByText(/Failed to load assignment rules/)).toBeNull();
 
-    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     view.rerender(tree(<AssignmentRulesPage />));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('reports a refused delete as the write it is, and takes no page state from it', async () => {
     refusedWrite('Failed to delete');
-    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok(teamRows) };
+    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok(teamRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     const row = ruleRow('Territory for tickets');
     // The row's two buttons are Edit then the trash icon; the icon has no accessible name.
@@ -294,7 +295,7 @@ describe('assignment-rules: the builder\'s team picker stops answering for the t
 
   it('a refused teams read is an outage at the picker, not a tenant with no teams', () => {
     const teams = failed('Request failed (503)');
-    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: teams };
+    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: teams , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
     // Today the picker collapses to its one placeholder option and the operator cannot tell a
@@ -311,7 +312,7 @@ describe('assignment-rules: the builder\'s team picker stops answering for the t
 
   it('a stale teams read keeps every option and labels them the last read', () => {
     const teams = staleRead(teamRows);
-    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: teams };
+    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: teams , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
     const select = teamPicker();
@@ -327,7 +328,7 @@ describe('assignment-rules: the builder\'s team picker stops answering for the t
   it('the picker\'s retry re-runs the teams read and not the rules read', () => {
     const teams = staleRead(teamRows);
     const rules = staleRead(ruleRows);
-    registry.byUrl = { [RULES]: rules, [TEAMS]: teams };
+    registry.byUrl = { [RULES]: rules, [TEAMS]: teams , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
     fireEvent.click(within(builder()).getByRole('button', { name: /try again/i }));
@@ -336,7 +337,7 @@ describe('assignment-rules: the builder\'s team picker stops answering for the t
   });
 
   it('a tenant that really has no teams sees the placeholder and no alert', () => {
-    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok({ data: [] }) };
+    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: ok({ data: [] }) , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
     const select = teamPicker();
@@ -346,7 +347,7 @@ describe('assignment-rules: the builder\'s team picker stops answering for the t
   });
 
   it('names the server when the teams refusal arrives without a message', () => {
-    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: failed('') };
+    registry.byUrl = { [RULES]: ok(ruleRows), [TEAMS]: failed('') , [ME]: ok({ is_admin: true }) };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
     expect(alerts()).toMatch(/Failed to load your teams.*not the same as having none: no response from the server/);
@@ -419,6 +420,7 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
     registry.byUrl = {
       [CANNED]: ok(cannedRows),
       [CANNED_BILLING]: failed('Request failed (502)'),
+      [ME]: ok({ is_admin: true }),
     };
     wrapped(<CannedResponsesPage />);
     expect(screen.getByText('Invoice timeline')).toBeTruthy();
