@@ -264,7 +264,7 @@ const PUBLIC_PATHS = [
   '/sw.js', '/manifest.json', '/robots.txt', '/sitemap.xml',
 ];
 
-const PUBLIC_PREFIXES = ['/_next', '/favicon', '/images', '/static', '/icons', '/api/v2', '/fonts', '/sounds', '/videos', '/api/tenant/forms/public', '/p/offers', '/p/sign'];
+const PUBLIC_PREFIXES = ['/_next', '/favicon', '/images', '/static', '/icons', '/api/v2', '/fonts', '/sounds', '/videos', '/api/tenant/forms/public', '/forms/public', '/p/offers', '/p/sign'];
 
 /**
  * #2313: single source of truth for the post-login landing path. Matches what
