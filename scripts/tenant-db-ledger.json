@@ -494,11 +494,6 @@
         "app/api/webhooks/telegram/bot/route.ts"
       ]
     },
-    "app/forms": {
-      "reason": "Public form renderer; the lookup goes through the form_lookup_id arm because the visitor is anonymous.",
-      "filedAs": "#3405",
-      "files": ["app/forms/public/[id]/page.tsx"]
-    },
     "app/setup": {
       "reason": "First-run setup page, present only while the install has no tenant.",
       "filedAs": "#3405",
