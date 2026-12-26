@@ -19,6 +19,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * Everything a tenant may DEFINE a custom field for. A definition is a row in
@@ -383,7 +384,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
 
   return NextResponse.json({
     message: `Custom field '${storedFieldKey}' created for ${entityType}`,
-    field: results[0]!,
+    field: stripTenantId(results[0]! as unknown as Record<string, unknown>),
   }, { status: 201 });
 });
 
@@ -443,7 +444,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     return NextResponse.json(apiFail('NOT_FOUND', 'Field not found'), { status: 404 });
   }
 
-  return NextResponse.json({ message: 'Field updated', field: results[0]! });
+  return NextResponse.json({ message: 'Field updated', field: stripTenantId(results[0]! as unknown as Record<string, unknown>) });
 });
 
 // ── DELETE: Remove custom field definition ──────────────────────────────────
@@ -492,8 +493,9 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     return NextResponse.json(apiFail('NOT_FOUND', 'Field not found'), { status: 404 });
   }
 
+  const safeField = stripTenantId(results[0]! as unknown as Record<string, unknown>);
   return NextResponse.json({ 
     message: `Field '${results[0]!.fieldKey}' deleted (data preserved in metadata)`, 
-    field: results[0]! 
+    field: safeField 
   });
 });

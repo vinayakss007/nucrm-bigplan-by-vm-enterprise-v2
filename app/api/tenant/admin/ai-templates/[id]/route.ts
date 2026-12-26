@@ -20,6 +20,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const VALID_KINDS = new Set(['email', 'note', 'reply', 'call_prep']);
 
@@ -34,7 +35,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       where: and(eq(aiDraftTemplates.id, id), eq(aiDraftTemplates.tenantId, ctx.tenantId), isNull(aiDraftTemplates.deletedAt)),
     });
     if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Template not found'), { status: 404 });
-    return NextResponse.json({ template: row });
+    return NextResponse.json({ template: stripTenantId(row as unknown as Record<string, unknown>) });
   } catch (err) {
     return apiError(err);
   }
@@ -90,7 +91,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       entityId: id, newData: { fields: Object.keys(patch) },
     });
 
-    return NextResponse.json({ template: row });
+    return NextResponse.json({ template: stripTenantId(row as unknown as Record<string, unknown>) });
   } catch (err) {
     return apiError(err);
   }

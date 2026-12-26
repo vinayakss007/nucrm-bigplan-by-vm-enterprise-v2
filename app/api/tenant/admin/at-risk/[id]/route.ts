@@ -21,6 +21,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { updateAtRiskRuleSchema } from '@/lib/api/schemas';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const PATCH = withApiRoute(async (req: NextRequest,
   { params }: { params: Promise<{ id: string }> }) => {
@@ -72,7 +73,7 @@ export const PATCH = withApiRoute(async (req: NextRequest,
       newData: row,
     });
 
-    return NextResponse.json(row);
+    return NextResponse.json(stripTenantId(row));
   } catch (error) {
     return apiError(error);
   }

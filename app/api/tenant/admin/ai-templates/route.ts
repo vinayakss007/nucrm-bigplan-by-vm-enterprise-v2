@@ -29,6 +29,7 @@ import { SEED_DRAFT_TEMPLATES } from '@/lib/ai/draft';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createAiTemplateSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const VALID_KINDS = new Set(['email', 'note', 'reply', 'call_prep']);
 
@@ -129,7 +130,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           action: 'install_ai_draft_template', entityType: 'ai_draft_template',
           entityId: row?.id, newData: { slug: seed.slug },
         });
-        return NextResponse.json({ template: row, installed_from_seed: true });
+        return NextResponse.json({ template: stripTenantId(row as unknown as Record<string, unknown>), installed_from_seed: true });
       }
       return NextResponse.json({ error: `unknown seed slug '${body.slug}'` }, { status: 400 });
     }
@@ -161,7 +162,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       entityId: row?.id, newData: { slug, name, kind: body.kind ?? 'email' },
     });
 
-    return NextResponse.json({ template: row });
+    return NextResponse.json({ template: stripTenantId(row as unknown as Record<string, unknown>) });
   } catch (err) {
     void logError({ error: err, context: 'ai-templates POST' });
     return apiError(err);
