@@ -294,8 +294,8 @@ export default function OutOfOfficePage() {
       </Section>
 
       {/* Save bar */}
-      <div className={cn(
-        'sticky bottom-0 -mx-6 px-6 py-3 border-t border-border bg-background/80 backdrop-blur flex items-center justify-end gap-2 transition-opacity',
+      <div inert={!dirty ? true : undefined} className={cn(
+        'sticky bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 py-3 border-t border-border bg-background/80 backdrop-blur flex items-center justify-end gap-2 transition-opacity',
         dirty ? 'opacity-100' : 'opacity-0 pointer-events-none'
       )}>
         <button onClick={() => { if (original) setOoo(original); }} className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground">
