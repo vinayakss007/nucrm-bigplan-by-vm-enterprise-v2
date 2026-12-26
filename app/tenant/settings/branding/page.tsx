@@ -8,6 +8,7 @@
 import { useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
+import { ShieldX } from 'lucide-react';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { brandingFormSchema, validateForm } from '@/lib/validation/forms';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -52,6 +53,12 @@ export default function BrandingSettingsPage() {
     ['tenant', 'branding'],
     '/api/tenant/branding',
   );
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
+
   // #2872: this page read only `data` and `isLoading`, so the two states it could tell
   // apart were "still loading" and "here is your branding" — and the second one was
   // rendered from `useState` defaults whenever the read answered with nothing at all.
@@ -138,9 +145,10 @@ export default function BrandingSettingsPage() {
     saveMutation.mutate();
   }
 
-  if (loading) {
+  if (loading || meLoading) {
     return <div className="p-6">Loading branding settings...</div>;
   }
+  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage branding settings.</p></div>;
 
   return (
     <div className="max-w-2xl space-y-6 p-6">
