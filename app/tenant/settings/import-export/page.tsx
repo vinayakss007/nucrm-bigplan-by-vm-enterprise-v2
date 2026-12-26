@@ -279,8 +279,7 @@ function ImportExportInner() {
 
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
-  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
-  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can import or export data.</p></div>;
+  if (meLoading || !isAdmin) return meLoading ? <div className="p-6 text-sm text-muted-foreground">Loading…</div> : <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can import or export data.</p></div>;
 
   return (
     <div className="space-y-5 animate-fade-in pb-12">
