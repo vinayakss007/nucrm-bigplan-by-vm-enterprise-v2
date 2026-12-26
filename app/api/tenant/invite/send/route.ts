@@ -5,13 +5,14 @@
  */
 import { logAudit } from '@/lib/audit';
 import { apiError } from '@/lib/api-error';
+import { apiFail } from '@/lib/api/api-envelope';
 import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { requireAuth, can } from '@/lib/auth/middleware';
 import { checkLimit } from '@/lib/usage/middleware';
 import { db } from '@/drizzle/db';
-import { tenants, invitations, users, tenantMembers } from '@/drizzle/schema';
-import { eq, and, sql } from 'drizzle-orm';
+import { tenants, invitations, users, tenantMembers, roles } from '@/drizzle/schema';
+import { eq, and, sql, or, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
 import { renderEmailLayout } from '@/lib/email/layout';
 import { randomBytes } from 'crypto';
@@ -76,6 +77,13 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // 2. Check plan user limits (records a violation + alerts owner; only blocks when USAGE_LIMITS=on)
     const overLimit = await checkLimit(ctx, 'users');
     if (overLimit) return overLimit;
+
+    // Reject unknown/soft-deleted roles (mirrors member create/change_role).
+    const [role] = await db.select({ id: roles.id })
+      .from(roles)
+      .where(and(or(isNull(roles.tenantId), eq(roles.tenantId, ctx.tenantId)), eq(roles.slug, roleSlug), isNull(roles.deletedAt)))
+      .limit(1);
+    if (!role) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid role'), { status: 400 });
 
     // Tenant row used for branding/links in the invitation email
     const tenantRow = await db.query.tenants.findFirst({

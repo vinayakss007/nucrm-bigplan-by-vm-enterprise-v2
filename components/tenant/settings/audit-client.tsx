@@ -207,7 +207,7 @@ export default function AuditLogClient() {
         </div>
         <select value={actionF} onChange={e => { setActionF(e.target.value); setPage(0); }} className={inp}>
           <option value="">All actions</option>
-          {uniqueActions.map(a => <option key={a} value={a} className="capitalize">{a}</option>)}
+          {uniqueActions.map(a => <option key={a} value={a} className="capitalize">{a.replace(/_/g, ' ')}</option>)}
         </select>
         <select value={resourceF} onChange={e => { setResourceF(e.target.value); setPage(0); }} className={inp}>
           <option value="">All resources</option>
