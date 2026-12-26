@@ -21,7 +21,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import toast from 'react-hot-toast';
-import { CalendarDays, Copy, Link2, Plus, Trash2, Users } from 'lucide-react';
+import { CalendarDays, Copy, Link2, Plus, Trash2, Users, ShieldX } from 'lucide-react';
 
 interface BookingLink {
   id: string;
@@ -101,6 +101,11 @@ export default function BookingSettingsPage() {
     '/api/tenant/bookings?limit=25',
   );
   const bookings = bookingsQuery.data?.data ?? [];
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
 
   const availability = useMemo(() => {
     const map: Record<string, { start: string; end: string }[]> = {};
@@ -163,6 +168,15 @@ export default function BookingSettingsPage() {
   }
 
   const canCreate = title.trim().length > 0 && slug.length >= 2 && days.length > 0 && windowStart < windowEnd;
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage booking links.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">
