@@ -15,6 +15,7 @@ import { sequences, sequenceSteps, sequenceEnrollments } from '@/drizzle/schema'
 import { eq, and, desc, isNull, getTableColumns, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/sequences
@@ -66,7 +67,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .where(and(...filters))
       .orderBy(desc(sequences.createdAt));
 
-    return NextResponse.json({ data });
+    return NextResponse.json({ data: stripTenantIdMany(data as unknown as Record<string, unknown>[]) });
  
  
   } catch (error) {

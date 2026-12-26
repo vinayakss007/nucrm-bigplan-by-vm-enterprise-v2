@@ -15,6 +15,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createFormSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -43,7 +44,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const total = countResult?.count ?? 0;
  
     const formsWithEmbed = allForms.map((f) => ({
-      ...f,
+      ...(stripTenantId(f as unknown as Record<string, unknown>) as typeof f),
       embed_code: `<iframe src="${appUrl}/lead-capture?form=${f.id}" 
   style="width:100%;min-height:500px;border:none;border-radius:8px;" 
   title="${f.name}" loading="lazy" allow="clipboard-write"></iframe>
