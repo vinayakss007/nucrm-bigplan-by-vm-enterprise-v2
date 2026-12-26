@@ -380,15 +380,13 @@ export default function WebhooksPage() {
               <div className="p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0',
-                    wh.is_active ? 'bg-emerald-100 dark:bg-emerald-950/40' : 'bg-muted')}>
+                  <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', wh.is_active ? 'bg-emerald-100 dark:bg-emerald-950/40' : 'bg-muted')}>
                     <Globe className={cn('w-4 h-4', wh.is_active ? 'text-emerald-600' : 'text-muted-foreground')} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-sm break-words">{wh.name}</p>
-                      <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full',
-                        wh.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>
+                      <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full', wh.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>
                         {wh.is_active ? 'Active' : 'Paused'}
                       </span>
                     </div>
