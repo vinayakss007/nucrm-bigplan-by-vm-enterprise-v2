@@ -223,7 +223,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       } as typeof activities.$inferInsert)
       .returning();
 
-    return NextResponse.json({ data: newActivity }, { status: 201 });
+    const { tenantId: _tenantId, ...safeActivity } = (newActivity ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeActivity }, { status: 201 });
  
  
   } catch (err) {

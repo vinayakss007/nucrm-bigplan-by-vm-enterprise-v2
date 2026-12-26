@@ -134,7 +134,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ data: newAutomation }, { status: 201 });
+    const { tenantId: _tenantId, ...safeAutomation } = (newAutomation ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeAutomation }, { status: 201 });
  
  
   } catch (err) {

@@ -142,7 +142,8 @@ export const PATCH = withApiRoute(async (req: NextRequest,
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    return NextResponse.json({ data: row });
+    const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safe });
  
  
   } catch (err) { 
