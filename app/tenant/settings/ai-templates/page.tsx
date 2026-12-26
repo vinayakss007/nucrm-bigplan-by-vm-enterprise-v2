@@ -10,7 +10,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import {
-  FileEdit, Plus, Save, Sparkles, Loader2, Trash2, Eye, RefreshCw,
+  FileEdit, Plus, Save, Sparkles, Loader2, Trash2, Eye, RefreshCw, ShieldX,
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
@@ -81,6 +81,8 @@ export default function AITemplatesPage() {
   // #1328: list read via TanStack Query (was fetch + useEffect + AbortController).
   const { data, isLoading: loading, error: queryError, refetch, isFetching } =
     useApiQuery<Resp>(TEMPLATES_QUERY, '/api/tenant/admin/ai-templates');
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
+  const isAdmin = meData?.is_admin ?? false;
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: TEMPLATES_QUERY });
 
@@ -166,6 +168,9 @@ export default function AITemplatesPage() {
 
   const installed = data?.templates ?? [];
   const seeds     = data?.seeds ?? [];
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage AI templates.</p></div>;
 
   return (
     <div className="space-y-5 animate-fade-in pb-12">
