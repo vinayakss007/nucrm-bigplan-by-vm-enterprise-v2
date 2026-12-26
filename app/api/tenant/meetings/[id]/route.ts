@@ -17,7 +17,6 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { removeMeetingFromCalendar, syncMeetingToCalendar } from '@/lib/calendar-sync/service';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (_request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -52,7 +51,9 @@ export const GET = withApiRoute(async (_request: NextRequest, { params }: { para
     .limit(1);
 
     if (!row) return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
-    return NextResponse.json({ data: row });
+    // #5061: this explicit selection still carried the tenant key.
+    const { tenantId: _tenantId, ...safeRow } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safeRow });
   } catch (err: unknown) {
     return apiError(err);
   }
@@ -110,7 +111,8 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       void logError({ error: syncErr, context: 'tenant/meetings/[id] PATCH calendar push', level: 'warning' });
     }
 
-    return NextResponse.json({ data: stripTenantId(updated) });
+    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeUpdated });
   } catch (err: unknown) {
     return apiError(err);
   }

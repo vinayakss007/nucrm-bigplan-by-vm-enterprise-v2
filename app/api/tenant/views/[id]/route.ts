@@ -13,7 +13,6 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -37,7 +36,9 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: Params) => 
 
     if (!view) return notFound('View');
 
-    return NextResponse.json({ data: view });
+    // #5061: full-row read; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeView } = view as typeof view & { tenantId?: string };
+    return NextResponse.json({ data: safeView });
   } catch (err: unknown) {
     return apiError(err);
   }
@@ -100,7 +101,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: Params) =
 
     if (!updated) return notFound('View');
 
-    return NextResponse.json({ data: stripTenantId(updated) });
+    const { tenantId: _tenantId, ...safeUpdated } = updated as typeof updated & { tenantId?: string };
+    return NextResponse.json({ data: safeUpdated });
   } catch (err: unknown) {
     return apiError(err);
   }
