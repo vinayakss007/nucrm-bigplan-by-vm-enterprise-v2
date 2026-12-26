@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { 
   Home, Laptop, Handshake, Check, ArrowRight, Loader2, 
-  Sparkles, ShieldCheck, Zap, Layout
+  Sparkles, ShieldCheck, Zap, Layout, ShieldX
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useApiQuery } from '@/lib/query/client';
