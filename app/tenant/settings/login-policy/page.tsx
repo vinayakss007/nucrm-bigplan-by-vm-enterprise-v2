@@ -387,7 +387,7 @@ export default function LoginPolicyPage() {
       </Section>
 
       {/* Save bar */}
-      <div inert={!dirty} className={cn(
+      <div inert={!dirty ? true : undefined} className={cn(
         'sticky bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 py-3 border-t border-border bg-background/80 backdrop-blur flex items-center justify-end gap-2 transition-opacity',
         dirty ? 'opacity-100' : 'opacity-0 pointer-events-none'
       )}>
@@ -459,11 +459,12 @@ function DomainList({ label, hint, domains, newValue, setNewValue, onAdd, onRemo
   label: string; hint?: string; domains: string[];
   newValue: string; setNewValue: (v: string) => void; onAdd: () => void; onRemove: (d: string) => void; danger?: boolean;
 }) {
+  const id = useId();
   return (
     <div>
-      <label htmlFor="login-policy-label" className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
+      <label htmlFor={id} className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
       <div className="flex gap-2">
-        <input id="login-policy-label" className={inp} placeholder="e.g. acme.com" value={newValue}
+        <input id={id} className={inp} placeholder="e.g. acme.com" value={newValue}
           onChange={e => setNewValue(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), onAdd())} />
         <button type="button" onClick={onAdd}

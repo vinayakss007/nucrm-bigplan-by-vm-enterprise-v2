@@ -179,8 +179,8 @@ describe('a status write claims the status it read (#3337)', () => {
     const res = await put({ status: 'active', autoRenew: true });
     const said = await res.text();
     expect(res.status, said).toBe(409);
-    expect(JSON.parse(said).error).toContain('concurrently');
-    expect(JSON.parse(said).error).toContain('active');
+    expect(JSON.parse(said).error.message).toContain('concurrently');
+    expect(JSON.parse(said).error.message).toContain('active');
     expect(state.audits, 'the lost claim was still audit-logged as an update').toEqual([]);
     expect(state.updates).toHaveLength(1);
     // Same-status payload claims too — `{status:'active'}` over a row the gap

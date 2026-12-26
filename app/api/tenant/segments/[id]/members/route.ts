@@ -21,6 +21,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { isEntityId } from '@/lib/id';
 import { evaluateSegment, isSegmentEntityType, SegmentFilterError } from '@/lib/segments/evaluate';
+import { apiFail } from '@/lib/api/api-envelope';
 
 async function loadSegment(id: string, tenantId: string) {
   // #2291: a soft-deleted segment 404s its member list/count and refresh.
@@ -42,10 +43,10 @@ export const GET = withApiRoute(
       if (deny) return deny;
       const { id } = await params;
       // #2781 — the handler's own catch would turn this segment's uuid cast into a 500.
-      if (!isEntityId(id)) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+      if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
 
       const seg = await loadSegment(id, ctx.tenantId);
-      if (!seg) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+      if (!seg) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
 
       const rows = await db
         .select({ entityId: segmentMembers.entityId, addedAt: segmentMembers.addedAt })
@@ -62,7 +63,7 @@ export const GET = withApiRoute(
       });
     } catch (err) {
       await logError({ error: err, context: 'segments/[id]/members GET', requestMethod: 'GET' });
-      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+      return NextResponse.json(apiFail('INTERNAL_ERROR', 'Internal server error'), { status: 500 });
     }
   },
 );
@@ -79,16 +80,13 @@ export const POST = withApiRoute(
       if (deny) return deny;
       const { id } = await params;
       // #2781 — the handler's own catch would turn this segment's uuid cast into a 500.
-      if (!isEntityId(id)) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+      if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
 
       const seg = await loadSegment(id, ctx.tenantId);
-      if (!seg) return NextResponse.json({ error: 'Segment not found' }, { status: 404 });
+      if (!seg) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
 
       if (!isSegmentEntityType(seg.entityType)) {
-        return NextResponse.json(
-          { error: `Segment entity type "${seg.entityType}" is not supported for evaluation` },
-          { status: 422 },
-        );
+        return NextResponse.json(apiFail('UNPROCESSABLE_ENTITY', `Segment entity type "${seg.entityType}" is not supported for evaluation`), { status: 422 });
       }
 
       // Evaluate filters -> matching ids (tenant-scoped, soft-delete excluded).
@@ -101,7 +99,7 @@ export const POST = withApiRoute(
         });
       } catch (e) {
         if (e instanceof SegmentFilterError) {
-          return NextResponse.json({ error: `Invalid segment filters: ${e.message}` }, { status: 422 });
+          return NextResponse.json(apiFail('UNPROCESSABLE_ENTITY', `Invalid segment filters: ${e.message}`), { status: 422 });
         }
         throw e;
       }
@@ -144,7 +142,7 @@ export const POST = withApiRoute(
       });
     } catch (err) {
       await logError({ error: err, context: 'segments/[id]/members POST', requestMethod: 'POST' });
-      return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+      return NextResponse.json(apiFail('INTERNAL_ERROR', 'Internal server error'), { status: 500 });
     }
   },
 );

@@ -294,7 +294,7 @@ export default function OutOfOfficePage() {
       </Section>
 
       {/* Save bar */}
-      <div inert={!dirty} className={cn(
+      <div inert={!dirty ? true : undefined} className={cn(
         'sticky bottom-0 -mx-4 px-4 sm:-mx-6 sm:px-6 py-3 border-t border-border bg-background/80 backdrop-blur flex items-center justify-end gap-2 transition-opacity',
         dirty ? 'opacity-100' : 'opacity-0 pointer-events-none'
       )}>
