@@ -6,12 +6,16 @@
 import { db } from '@/drizzle/db';
 import Image from 'next/image';
 import { forms, tenants } from '@/drizzle/schema';
-import { eq, and } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { setSuperAdminContext } from '@/lib/db/rls';
 import PublicFormClient from './public-form-client';
 
 export default async function PublicFormPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+
+  // Public page has no tenant session; set system context so RLS does not hide the row.
+  await setSuperAdminContext();
 
   // Fetch form with basic tenant branding
   const [form] = await db.select({
@@ -31,7 +35,8 @@ export default async function PublicFormPage({ params }: { params: Promise<{ id:
   .innerJoin(tenants, eq(tenants.id, forms.tenantId))
   .where(and(
     eq(forms.id, id),
-    eq(forms.isActive, true)
+    eq(forms.isActive, true),
+    isNull(forms.deletedAt),
   ))
   .limit(1);
 
