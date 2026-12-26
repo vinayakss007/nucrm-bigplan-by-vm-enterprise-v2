@@ -22,7 +22,6 @@ import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -57,7 +56,13 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       .where(and(eq(quoteLineItems.quoteId, quoteId), isNull(quoteLineItems.deletedAt)))
       .orderBy(asc(quoteLineItems.sortOrder));
 
-    return NextResponse.json({ data: row, line_items: lineItems });
+    // #5061: strip the tenant key from the quote and its lines.
+    const { tenantId: _qtid, ...safeRow } = row as typeof row & { tenantId?: string };
+    const safeLineItems = lineItems.map((li) => {
+      const { tenantId: _ltid, ...safe } = li as typeof li & { tenantId?: string };
+      return safe;
+    });
+    return NextResponse.json({ data: safeRow, line_items: safeLineItems });
  
  
   } catch (err) {
@@ -201,7 +206,8 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       metadata: { changes: allowedFields },
     });
 
-    return NextResponse.json({ data: stripTenantId(updated) });
+    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeUpdated });
  
  
   } catch (err) {

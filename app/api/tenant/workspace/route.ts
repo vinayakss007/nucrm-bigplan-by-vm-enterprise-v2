@@ -15,7 +15,6 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -69,7 +68,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       return row;
     });
 
-    return NextResponse.json({ data: stripTenantId(tenant) });
+    return NextResponse.json({ data: tenant });
  
  
   } catch (err) {
@@ -94,7 +93,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         ownerId: ctx.userId,
         planId: 'free',
         status: 'trialing',
-      }).returning();
+      }).returning({
+        id: tenants.id,
+        name: tenants.name,
+        slug: tenants.slug,
+        status: tenants.status,
+        planId: tenants.planId,
+        createdAt: tenants.createdAt,
+      });
 
       if (!t) throw new Error('Failed to create workspace');
 
@@ -115,7 +121,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         target: [roles.tenantId, roles.slug],
         targetWhere: sql`${roles.deletedAt} IS NULL`,
         set: { permissions: { all: true }, updatedAt: new Date() },
-      }).returning();
+      }).returning({ id: roles.id });
       if (!adminRole) throw new Error('Failed to create workspace admin role');
       await tx.insert(tenantMembers).values({
         tenantId: t.id,
@@ -137,7 +143,16 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return t;
     });
 
-    return NextResponse.json({ data: stripTenantId(tenant) }, { status: 201 });
+    // Return a minimal safe shape (no internal tenant columns / tenantId leak beyond the workspace id).
+    const safe = tenant ? {
+      id: tenant.id,
+      name: tenant.name,
+      slug: tenant.slug,
+      status: tenant.status,
+      planId: tenant.planId,
+      createdAt: tenant.createdAt,
+    } : null;
+    return NextResponse.json({ data: safe }, { status: 201 });
  
  
   } catch (err) {
@@ -193,13 +208,32 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const [tenant] = await db.update(tenants)
       .set(updateData)
       .where(and(eq(tenants.id, ctx.tenantId), ...(updatedAtGuard ? [updatedAtGuard] : [])))
-      .returning();
+      .returning({
+        id: tenants.id,
+        name: tenants.name,
+        slug: tenants.slug,
+        ownerId: tenants.ownerId,
+        planId: tenants.planId,
+        plan_id: tenants.planId,
+        status: tenants.status,
+        logoUrl: tenants.logoUrl,
+        faviconUrl: tenants.faviconUrl,
+        primaryColor: tenants.primaryColor,
+        industry: tenants.industry,
+        companySize: tenants.companySize,
+        country: tenants.country,
+        settings: tenants.settings,
+        subdomain: tenants.subdomain,
+        customDomain: tenants.customDomain,
+        createdAt: tenants.createdAt,
+        updatedAt: tenants.updatedAt,
+      });
 
     if (!tenant) return NextResponse.json({ error: 'Conflicts with another update' }, { status: 409 });
 
     invalidateCache(`workspace:${ctx.tenantId}`);
 
-    return NextResponse.json({ data: stripTenantId(tenant) });
+    return NextResponse.json({ data: tenant });
  
  
   } catch (err) {

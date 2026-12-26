@@ -13,7 +13,6 @@ import { z } from 'zod';
 import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const createCannedSchema = z.object({
   category: z.string().min(1).max(100),
@@ -39,11 +38,16 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     if (category) conditions.push(eq(cannedResponses.category, category));
     if (search) conditions.push(sql`${cannedResponses.title} ilike ${'%' + search + '%'}`);
 
-    const data = await db.select()
+    const fullRows = await db.select()
       .from(cannedResponses)
       .where(and(...conditions))
       .orderBy(desc(cannedResponses.createdAt));
 
+    // #5061: full-row read; the tenant key never leaves the API.
+    const data = fullRows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
     return NextResponse.json({ data });
   } catch (err: unknown) {
     return apiError(err);
@@ -76,7 +80,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       createdBy: ctx.userId,
     }).returning();
 
-    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeRow } = (row ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeRow }, { status: 201 });
   } catch (err: unknown) {
     return apiError(err);
   }

@@ -13,7 +13,6 @@ import { apiError } from '@/lib/api-error';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { z } from 'zod';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const updateEntitySchema = z.object({
   name: z.string().min(1).max(200).optional(),
@@ -43,7 +42,8 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
       .limit(1);
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: stripTenantId(row) });
+    const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safe });
   } catch (err: unknown) {
     return apiError(err);
   }
@@ -87,7 +87,8 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       .returning();
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: stripTenantId(row) });
+    const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safe });
   } catch (err: unknown) {
     return apiError(err);
   }
@@ -110,7 +111,8 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
       .returning();
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: stripTenantId(row) });
+    const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safe });
   } catch (err: unknown) {
     return apiError(err);
   }

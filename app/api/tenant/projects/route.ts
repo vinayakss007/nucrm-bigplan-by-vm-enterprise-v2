@@ -17,7 +17,6 @@ import { escapeLike } from '@/lib/api/sanitize-like';
 import { ModuleRegistry } from '@/lib/modules/registry';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -113,7 +112,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ data: stripTenantId(newProject) }, { status: 201 });
+    // #5061: never hand the tenant key back to the client.
+    const { tenantId: _tenantId, ...safeProject } = (newProject ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeProject }, { status: 201 });
  
  
   } catch (err) {

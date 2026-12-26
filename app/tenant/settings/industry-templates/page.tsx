@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { 
   Home, Laptop, Handshake, Check, ArrowRight, Loader2, 
-  Sparkles, ShieldCheck, Zap, Layout
+  Sparkles, ShieldCheck, Zap, Layout, ShieldX
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useApiQuery } from '@/lib/query/client';
@@ -67,6 +67,11 @@ export default function IndustryTemplatesPage() {
     onError: (err: Error) => toast.error(err.message || 'Failed to apply template'),
   });
   const applying = applyMutation.isPending;
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
 
   const handleApply = () => {
     if (!selectedId) return;
@@ -81,6 +86,9 @@ export default function IndustryTemplatesPage() {
       default: return <Sparkles className="w-6 h-6" />;
     }
   };
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can apply industry templates.</p></div>;
 
   return (
     <div className="max-w-5xl mx-auto py-8 px-4 space-y-12">

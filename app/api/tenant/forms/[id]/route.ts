@@ -15,7 +15,6 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { isEntityId } from '@/lib/id';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -88,7 +87,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .returning();
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: stripTenantId(row) });
+    const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safe });
  
  
   } catch (err) { return apiError(err); }

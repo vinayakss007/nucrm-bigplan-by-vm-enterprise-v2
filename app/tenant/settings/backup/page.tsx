@@ -13,6 +13,7 @@ import {
   HardDrive, Database, Play, CheckCircle, XCircle, Clock, RefreshCw,
   Save, Loader2, Eye, EyeOff, AlertTriangle, Settings,
   type LucideIcon,
+  ShieldX,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -113,6 +114,7 @@ export default function TenantBackupSettingsPage() {
     BACKUPS_QUERY,
     '/api/tenant/backup',
   );
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
 
   const loaded = !configLoading;
   // #1300: prefer standardized { data } envelope, fall back to legacy key.
@@ -209,13 +211,8 @@ export default function TenantBackupSettingsPage() {
 
   const hasConfig = !!(config.endpoint_url || config.bucket || config.access_key);
 
-  if (!loaded) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
+  if (!loaded || meLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (!(meData?.is_admin ?? false)) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage backup settings.</p></div>;
 
   return (
     <div className="space-y-6">

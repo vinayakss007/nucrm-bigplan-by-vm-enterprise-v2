@@ -13,7 +13,6 @@ import { teams, teamMembers } from '@/drizzle/schema';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 // GET /api/tenant/teams — list teams with a live member count.
 export const GET = withApiRoute(async (req: NextRequest) => {
@@ -101,6 +100,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return [newTeam];
     });
 
-    return NextResponse.json({ data: stripTenantId(team) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeTeam } = (team ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeTeam }, { status: 201 });
   } catch (err) { return apiError(err); }
 });

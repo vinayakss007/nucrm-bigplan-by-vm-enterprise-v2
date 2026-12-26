@@ -16,7 +16,6 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const createTaxRateSchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -63,8 +62,13 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     if (country) filters.push(eq(taxRates.country, country));
     if (state) filters.push(eq(taxRates.state, state));
 
-    const rates = await db.select().from(taxRates).where(and(...filters));
+    const fullRows = await db.select().from(taxRates).where(and(...filters));
 
+    // #5061: full-row read; the tenant key never leaves the API.
+    const rates = fullRows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
     return NextResponse.json({ data: rates, total: rates.length });
  
  
@@ -103,7 +107,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       isDefault,
     }).returning();
 
-    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeRow } = (row ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeRow }, { status: 201 });
  
  
   } catch (err) {
@@ -150,7 +155,8 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Tax rate not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ data: stripTenantId(row) });
+    const { tenantId: _tenantId, ...safeRow } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safeRow });
  
  
   } catch (err) {

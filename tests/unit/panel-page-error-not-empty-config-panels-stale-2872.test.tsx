@@ -265,7 +265,7 @@ describe('integrations: each tab answers for its own read (#2872)', () => {
 
   it('keeps the installed rows and calls them the last read when the refresh fails', () => {
     const result = staleRead(instanceRows);
-    registry.byUrl = { [INSTANCES]: result, [PROVIDERS]: ok(providerRows) };
+    registry.byUrl = { [INSTANCES]: result, [PROVIDERS]: ok(providerRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<IntegrationsPage />);
     expect(screen.getByText('Support mailbox')).toBeTruthy();
     expect(alerts()).toContain('Could not refresh your installed integrations');
@@ -276,14 +276,14 @@ describe('integrations: each tab answers for its own read (#2872)', () => {
   });
 
   it('counts the last read on the tabs, rather than dashing a list it is displaying', () => {
-    registry.byUrl = { [INSTANCES]: staleRead(instanceRows), [PROVIDERS]: ok(providerRows) };
+    registry.byUrl = { [INSTANCES]: staleRead(instanceRows), [PROVIDERS]: ok(providerRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<IntegrationsPage />);
     expect(screen.getByRole('button', { name: /Installed \(1\)/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Available \(1\)/ })).toBeTruthy();
   });
 
   it('a list that never answered is still an outage, and never "No integrations installed"', () => {
-    registry.byUrl = { [INSTANCES]: failed('Request failed (500)'), [PROVIDERS]: ok(providerRows) };
+    registry.byUrl = { [INSTANCES]: failed('Request failed (500)'), [PROVIDERS]: ok(providerRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<IntegrationsPage />);
     expect(screen.queryByText('Support mailbox')).toBeNull();
     // The sentence #2852 removed from the failure path must not come back with the new flag.
@@ -293,7 +293,7 @@ describe('integrations: each tab answers for its own read (#2872)', () => {
   });
 
   it('gives the providers tab its own stale state, without touching the installed tab', () => {
-    registry.byUrl = { [INSTANCES]: ok(instanceRows), [PROVIDERS]: staleRead(providerRows, 'Providers failed (503)') };
+    registry.byUrl = { [INSTANCES]: ok(instanceRows), [PROVIDERS]: staleRead(providerRows, 'Providers failed (503)') , [ME]: ok({ is_admin: true }) };
     wrapped(<IntegrationsPage />);
     fireEvent.click(screen.getByRole('button', { name: /Available \(1\)/ }));
     expect(screen.getByText('Twilio SMS')).toBeTruthy();
@@ -303,7 +303,7 @@ describe('integrations: each tab answers for its own read (#2872)', () => {
   });
 
   it('a providers read that never answered still shows the outage banner, not an empty market', () => {
-    registry.byUrl = { [INSTANCES]: ok(instanceRows), [PROVIDERS]: failed('Providers failed (500)') };
+    registry.byUrl = { [INSTANCES]: ok(instanceRows), [PROVIDERS]: failed('Providers failed (500)') , [ME]: ok({ is_admin: true }) };
     wrapped(<IntegrationsPage />);
     fireEvent.click(screen.getByRole('button', { name: /Available \(—\)/ }));
     expect(screen.queryByText('Twilio SMS')).toBeNull();
@@ -311,7 +311,7 @@ describe('integrations: each tab answers for its own read (#2872)', () => {
   });
 
   it('says so when both reads genuinely came back empty', () => {
-    registry.byUrl = { [INSTANCES]: ok({ data: [] }), [PROVIDERS]: ok({ data: [] }) };
+    registry.byUrl = { [INSTANCES]: ok({ data: [] }), [PROVIDERS]: ok({ data: [] }) , [ME]: ok({ is_admin: true }) };
     wrapped(<IntegrationsPage />);
     expect(screen.getByText('No integrations installed. Browse the available ones.')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -321,7 +321,7 @@ describe('integrations: each tab answers for its own read (#2872)', () => {
     // `installedIds` is derived from the instances read, so when that fails the Available grid
     // silently offers to re-install what is already connected. A banner on the *other* tab would
     // tell the person standing here nothing.
-    registry.byUrl = { [INSTANCES]: failed('Instances unread (500)'), [PROVIDERS]: ok(providerRows) };
+    registry.byUrl = { [INSTANCES]: failed('Instances unread (500)'), [PROVIDERS]: ok(providerRows) , [ME]: ok({ is_admin: true }) };
     wrapped(<IntegrationsPage />);
     fireEvent.click(screen.getByRole('button', { name: /Available \(1\)/ }));
     expect(screen.getByText(/may be one you have already connected/)).toBeTruthy();

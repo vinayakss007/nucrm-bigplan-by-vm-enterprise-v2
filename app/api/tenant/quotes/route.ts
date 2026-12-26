@@ -43,7 +43,12 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     if (dealId) conditions.push(eq(quotes.dealId, dealId));
     const whereClause = and(...conditions);
 
-    const results = await db.select().from(quotes).where(whereClause).orderBy(desc(quotes.createdAt)).limit(limit).offset(offset);
+    const fullRows = await db.select().from(quotes).where(whereClause).orderBy(desc(quotes.createdAt)).limit(limit).offset(offset);
+    // #5061: full-row read; the tenant key never leaves the API.
+    const results = fullRows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
 
     const totalRes = await db.select({ count: count() }).from(quotes).where(and(eq(quotes.tenantId, tenantId), isNull(quotes.deletedAt)));
     const total = totalRes[0]?.count ?? 0;
@@ -172,7 +177,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Failed to create quote' }, { status: 500 });
     }
 
-    return NextResponse.json({ quote }, { status: 201 });
+    const { tenantId: _tenantId, ...safeQuote } = quote as typeof quote & { tenantId?: string };
+    return NextResponse.json({ quote: safeQuote }, { status: 201 });
   } catch (error) {
     // Postgres rejecting the caller's status is a bad request, not a server
     // fault; this literal 500 hid it from withApiRoute's classifier.

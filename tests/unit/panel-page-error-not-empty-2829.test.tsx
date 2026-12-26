@@ -43,7 +43,9 @@ const registry = vi.hoisted(() => ({ byUrl: {} as Record<string, QueryResult> })
 
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) =>
-    registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, refetch: vi.fn() },
+    registry.byUrl[url] ?? (url === '/api/tenant/me'
+      ? { data: { is_admin: true }, error: null, isLoading: false, refetch: vi.fn() }
+      : { data: undefined, error: null, isLoading: false, refetch: vi.fn() }),
 }));
 vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn(), info: vi.fn() },

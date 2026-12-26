@@ -15,7 +15,6 @@ import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -46,7 +45,12 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
       .limit(limit)
       .offset(offset);
 
-    return NextResponse.json({ data: rows });
+    // #5061: strip the tenant key from the full-row list response.
+    const safeRows = rows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
+    return NextResponse.json({ data: safeRows });
   } catch (err: unknown) {
     return apiError(err);
   }
@@ -121,7 +125,8 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
       data: cleanData,
     }).returning();
 
-    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeRow } = (row ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeRow }, { status: 201 });
   } catch (err: unknown) {
     return apiError(err);
   }

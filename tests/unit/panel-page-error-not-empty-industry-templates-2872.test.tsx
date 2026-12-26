@@ -46,7 +46,9 @@ const push = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) =>
-    registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, isFetching: false, refetch: vi.fn() },
+    registry.byUrl[url] ?? (url === '/api/tenant/me'
+      ? { data: { is_admin: true }, error: null, isLoading: false, isFetching: false, refetch: vi.fn() }
+      : { data: undefined, error: null, isLoading: false, isFetching: false, refetch: vi.fn() }),
 }));
 vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -58,6 +60,7 @@ vi.mock('next/navigation', () => ({
 import IndustryTemplatesPage from '@/app/tenant/settings/industry-templates/page';
 
 const TEMPLATES = '/api/tenant/industry-templates';
+const ME = '/api/tenant/me';
 
 // RFC 2606 names + TEST-NET-style ids only: the repo is public.
 const card = (over: Record<string, unknown> = {}) => ({
@@ -99,7 +102,7 @@ const messageless = (data?: unknown): QueryResult => ({
 });
 
 function mount(result: QueryResult) {
-  registry.byUrl = { [TEMPLATES]: result };
+  registry.byUrl = { [TEMPLATES]: result, [ME]: ok({ is_admin: true }) };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><IndustryTemplatesPage /></QueryClientProvider>);
 }

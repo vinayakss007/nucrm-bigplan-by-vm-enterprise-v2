@@ -9,7 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 import Link from 'next/link';
-import { Crown, ArrowUpRight, Users, Database, Zap, Loader2, CreditCard, FileText, type LucideIcon } from 'lucide-react';
+import { Crown, ArrowUpRight, Users, Database, Zap, Loader2, CreditCard, FileText, ShieldX, type LucideIcon } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -77,7 +77,9 @@ export default function BillingPage() {
     '/api/tenant/plans',
     { retry: false },
   );
-  const loading = wsLoading || plansLoading;
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
+  const isAdmin = meData?.is_admin ?? false;
+  const loading = wsLoading || plansLoading || meLoading;
   const workspace = wsData?.data ?? null;
   const plans = plansData?.data ?? [];
   // #2872: neither read bound `error`. A workspace read that failed fell into
@@ -200,6 +202,7 @@ export default function BillingPage() {
     </div>
   );
   if (!workspace) return null;
+  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage billing.</p></div>;
 
   const currentPlan = plans.find(p => p.id === workspace.plan_id);
   // The catalogue answering without the workspace plan is not the same as a

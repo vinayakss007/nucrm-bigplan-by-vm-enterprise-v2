@@ -17,7 +17,6 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const createDealProductSchema = z.object({
   product_name: z.string().trim().min(1, 'Product name is required').max(200),
@@ -80,7 +79,12 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       items.map((i) => ({ quantity: i.quantity ?? 1, unit_price: i.price })),
     );
 
-    return NextResponse.json({ data: items, total });
+    // #5061: the full-row select carries the tenant key; clients never need it.
+    const safeItems = items.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
+    return NextResponse.json({ data: safeItems, total });
   } catch (err) { return apiError(err); }
 });
 
@@ -114,7 +118,8 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       price: v.price.toString(),
     }).returning();
 
-    return NextResponse.json({ data: stripTenantId(item) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeItem } = (item ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeItem }, { status: 201 });
   } catch (err) { return apiError(err); }
 });
 
@@ -166,7 +171,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .returning();
 
     if (!updated) return NextResponse.json(apiFail('NOT_FOUND', 'Item not found'), { status: 404 });
-    return NextResponse.json({ data: stripTenantId(updated) });
+    const { tenantId: _tenantId, ...safeUpdated } = updated as typeof updated & { tenantId?: string };
+    return NextResponse.json({ data: safeUpdated });
   } catch (err) { return apiError(err); }
 });
 

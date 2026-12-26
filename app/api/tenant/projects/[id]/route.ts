@@ -69,8 +69,14 @@ export const GET = withApiRoute(async (request: NextRequest,
       eq(projectTasks.tenantId, ctx.tenantId),
     ));
 
+    // #5061: the full-row project and milestone reads carry the tenant key.
+    const { tenantId: _ptid, ...safeProject } = project as typeof project & { tenantId?: string };
+    const safeMilestones = projectMilestones.map((m) => {
+      const { tenantId: _mtid, ...safe } = m as typeof m & { tenantId?: string };
+      return safe;
+    });
     return NextResponse.json({
-      data: { ...project, milestones: projectMilestones, tasks: linkedTasks },
+      data: { ...safeProject, milestones: safeMilestones, tasks: linkedTasks },
     });
  
  
@@ -128,7 +134,8 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ data: updated });
+    const { tenantId: _tenantId, ...safeUpdated } = updated as typeof updated & { tenantId?: string };
+    return NextResponse.json({ data: safeUpdated });
  
  
   } catch (err) {

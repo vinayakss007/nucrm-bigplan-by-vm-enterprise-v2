@@ -15,7 +15,6 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -25,7 +24,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'automation-pro', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const rules = await db
+    const fullRows = await db
       .select()
       .from(assignmentRules)
       .where(
@@ -36,6 +35,11 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       )
       .orderBy(desc(assignmentRules.priority));
 
+    // #5061: full-row read; the tenant key never leaves the API.
+    const rules = fullRows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
     return NextResponse.json({ data: rules });
  
  
@@ -75,7 +79,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       entityType: entityType ?? 'lead',
     }).returning();
 
-    return NextResponse.json({ data: stripTenantId(rule) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeRule } = (rule ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeRule }, { status: 201 });
  
  
   } catch (err) { return apiError(err); }
@@ -120,7 +125,8 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json(apiFail('NOT_FOUND', 'Rule not found'), { status: 404 });
     }
 
-    return NextResponse.json({ data: updated });
+    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeUpdated });
  
  
   } catch (err) { return apiError(err); }

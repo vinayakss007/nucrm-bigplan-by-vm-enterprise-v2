@@ -20,7 +20,6 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { ownerScope } from '@/lib/api/owner-scope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const createActivitySchema = z.object({
   type: z.string().min(1, 'type is required'),
@@ -224,7 +223,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       } as typeof activities.$inferInsert)
       .returning();
 
-    return NextResponse.json({ data: stripTenantId(newActivity) }, { status: 201 });
+    const { tenantId: _tenantId, ...safeActivity } = (newActivity ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeActivity }, { status: 201 });
  
  
   } catch (err) {

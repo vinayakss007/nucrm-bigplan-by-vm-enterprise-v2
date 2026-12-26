@@ -180,7 +180,7 @@ const wrapped = (node: ReactNode) => {
   return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 };
 const mountCompliance = (over: Record<string, QueryResult> = {}) => {
-  registry.byUrl = { [RET]: ok(RETENTION), [GDPR]: ok(GDPR_REQUESTS), [SOC2]: ok(SOC2_REPORTS), ...over };
+  registry.byUrl = { [RET]: ok(RETENTION), [GDPR]: ok(GDPR_REQUESTS), [SOC2]: ok(SOC2_REPORTS), [ME]: ok({ is_admin: true }), ...over };
   return wrapped(<ComplianceSettingsPage />);
 };
 const mountPolicy = (over: Record<string, QueryResult> = {}) => {

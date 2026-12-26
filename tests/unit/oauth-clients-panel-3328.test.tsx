@@ -36,6 +36,7 @@ type QueryResult = {
 };
 
 const LIST_URL = '/api/tenant/oauth-clients';
+const ME = '/api/tenant/me';
 const ROOT = join(process.cwd());
 const PAGE = 'app/tenant/settings/oauth-clients/page.tsx';
 
@@ -49,7 +50,9 @@ const calls = vi.hoisted(() => ({
 
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) =>
-    registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, refetch: vi.fn() },
+    registry.byUrl[url] ?? (url === '/api/tenant/me'
+      ? { data: { is_admin: true }, error: null, isLoading: false, refetch: vi.fn() }
+      : { data: undefined, error: null, isLoading: false, refetch: vi.fn() }),
 }));
 vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -101,7 +104,7 @@ function mount(node: ReactNode, qc = new QueryClient()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  registry.byUrl = { [LIST_URL]: ok(rows) };
+  registry.byUrl = { [LIST_URL]: ok(rows) , [ME]: ok({ is_admin: true }) };
   calls.confirms.length = 0;
   calls.responses.length = 0;
   calls.clipboard.length = 0;
@@ -130,7 +133,7 @@ describe('the list keeps its own shape', () => {
   });
 
   it('says none exist, without an alert, when that is what came back', () => {
-    registry.byUrl = { [LIST_URL]: ok({ data: [] }) };
+    registry.byUrl = { [LIST_URL]: ok({ data: [] }) , [ME]: ok({ is_admin: true }) };
     mount(<OAuthClientsPage />);
     expect(screen.getByText(/No OAuth clients yet/)).toBeTruthy();
     expect(alerts()).toBe('');
@@ -139,7 +142,7 @@ describe('the list keeps its own shape', () => {
 
 describe('a refused refresh is not an empty list (#2872)', () => {
   it('keeps both clients and says the list is the last read', () => {
-    registry.byUrl = { [LIST_URL]: staleRead(rows) };
+    registry.byUrl = { [LIST_URL]: staleRead(rows) , [ME]: ok({ is_admin: true }) };
     mount(<OAuthClientsPage />);
     expect(screen.getByText('Accounting sync')).toBeTruthy();
     expect(screen.getByText('Legacy portal')).toBeTruthy();
@@ -149,14 +152,14 @@ describe('a refused refresh is not an empty list (#2872)', () => {
   });
 
   it('does not call kept rows a failed load, nor an empty list', () => {
-    registry.byUrl = { [LIST_URL]: staleRead(rows) };
+    registry.byUrl = { [LIST_URL]: staleRead(rows) , [ME]: ok({ is_admin: true }) };
     mount(<OAuthClientsPage />);
     expect(alerts()).not.toMatch(/this is a failed request, not an empty list/);
     expect(screen.queryByText(/No OAuth clients yet/)).toBeNull();
   });
 
   it('shows the outage card for a read that never answered', () => {
-    registry.byUrl = { [LIST_URL]: failed('Request failed (503)') };
+    registry.byUrl = { [LIST_URL]: failed('Request failed (503)') , [ME]: ok({ is_admin: true }) };
     mount(<OAuthClientsPage />);
     expect(screen.queryByText('Accounting sync')).toBeNull();
     expect(screen.queryByText(/No OAuth clients yet/)).toBeNull();
@@ -167,14 +170,14 @@ describe('a refused refresh is not an empty list (#2872)', () => {
   });
 
   it('says none exist when the empty list is all the last read has', () => {
-    registry.byUrl = { [LIST_URL]: staleRead({ data: [] }) };
+    registry.byUrl = { [LIST_URL]: staleRead({ data: [] }) , [ME]: ok({ is_admin: true }) };
     mount(<OAuthClientsPage />);
     expect(screen.getByText(/No OAuth clients yet/)).toBeTruthy();
     expect(alerts()).toMatch(/last read/i);
   });
 
   it('re-runs the read from the caveat', () => {
-    registry.byUrl = { [LIST_URL]: staleRead(rows) };
+    registry.byUrl = { [LIST_URL]: staleRead(rows) , [ME]: ok({ is_admin: true }) };
     mount(<OAuthClientsPage />);
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
     expect(registry.byUrl[LIST_URL].refetch).toHaveBeenCalledTimes(1);
