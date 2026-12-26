@@ -48,9 +48,14 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       else stagesByPipelineId.set(stage.pipelineId, [stage]);
     }
 
+    // #5061: the stage rows are full-row reads; the tenant key never leaves the API.
+    const safeStage = (stage: Record<string, unknown>) => {
+      const { tenantId: _tenantId, ...safe } = stage;
+      return safe;
+    };
     const pipelinesWithStages = pipelineList.map(pipeline => ({
       ...pipeline,
-      stages: stagesByPipelineId.get(pipeline.id) ?? []
+      stages: (stagesByPipelineId.get(pipeline.id) ?? []).map(safeStage)
     }));
 
     return NextResponse.json({ data: pipelinesWithStages });
@@ -111,7 +116,13 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return { ...newPipeline, stages: createdStages };
     });
 
-    return NextResponse.json({ data: result }, { status: 201 });
+    // #5061: strip the tenant key from the created pipeline and its stages.
+    const { tenantId: _ptid, ...safePipeline } = result as typeof result & { tenantId?: string };
+    const safeStages = result.stages.map((stage) => {
+      const { tenantId: _stid, ...safe } = stage as typeof stage & { tenantId?: string };
+      return safe;
+    });
+    return NextResponse.json({ data: { ...safePipeline, stages: safeStages } }, { status: 201 });
  
  
   } catch (err) {
