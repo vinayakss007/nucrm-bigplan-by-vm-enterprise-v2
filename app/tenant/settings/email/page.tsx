@@ -6,7 +6,7 @@
 'use client';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Mail, Loader2, CheckCircle, AlertTriangle, Send } from 'lucide-react';
+import { Mail, Loader2, CheckCircle, AlertTriangle, Send, ShieldX } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { useApiQuery } from '@/lib/query/client';
