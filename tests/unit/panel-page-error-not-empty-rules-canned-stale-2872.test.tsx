@@ -87,7 +87,6 @@ const TEAMS = '/api/tenant/teams';
 // page actually asks for.
 const CANNED = '/api/tenant/canned-responses?';
 const CANNED_BILLING = '/api/tenant/canned-responses?category=billing';
-const ME = '/api/tenant/me';
 
 const NOW = '2026-02-11T09:00:00.000Z';
 const ruleRows = {

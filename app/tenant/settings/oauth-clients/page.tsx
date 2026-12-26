@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
-import { Globe, Plus, Trash2, Copy, Check, CheckCircle, RefreshCw } from 'lucide-react';
+import { Globe, Plus, Trash2, Copy, Check, CheckCircle, RefreshCw, ShieldX } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn, formatDate, apiFetch } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -43,6 +43,11 @@ export default function OAuthClientsPage() {
     '/api/tenant/oauth-clients',
   );
   const clients: OAuthClient[] = data?.data ?? [];
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   // #2872's split, same as the API-keys screen: a refused refresh right after a write
   // leaves the previous rows in hand, and "could not load" is the wrong thing to say then.
   const listFailed = Boolean(listError) && !data;
@@ -128,6 +133,15 @@ export default function OAuthClientsPage() {
         toast.error(err instanceof Error ? err.message : 'Could not delete the client');
       }
     },
+  );
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage OAuth clients.</p>
+    </div>
   );
 
   return (
