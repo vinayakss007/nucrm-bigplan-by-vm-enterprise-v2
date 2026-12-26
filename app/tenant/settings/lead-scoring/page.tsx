@@ -251,9 +251,10 @@ export default function LeadScoringRulesPage() {
                         <Edit2 className="w-4 h-4" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => remove(r.id)}
                         disabled={busy === 'delete:' + r.id}
-                        className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 transition-colors"
+                        className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 transition-colors ml-2"
                         title="Delete rule"
                       >
                         {busy === 'delete:' + r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
