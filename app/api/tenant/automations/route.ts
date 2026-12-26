@@ -15,6 +15,7 @@ import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -134,7 +135,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ data: newAutomation }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(newAutomation) }, { status: 201 });
  
  
   } catch (err) {

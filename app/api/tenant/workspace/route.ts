@@ -15,6 +15,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -68,7 +69,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       return row;
     });
 
-    return NextResponse.json({ data: tenant });
+    return NextResponse.json({ data: stripTenantId(tenant) });
  
  
   } catch (err) {
@@ -136,7 +137,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return t;
     });
 
-    return NextResponse.json({ data: tenant }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(tenant) }, { status: 201 });
  
  
   } catch (err) {
@@ -198,7 +199,7 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
 
     invalidateCache(`workspace:${ctx.tenantId}`);
 
-    return NextResponse.json({ data: tenant });
+    return NextResponse.json({ data: stripTenantId(tenant) });
  
  
   } catch (err) {

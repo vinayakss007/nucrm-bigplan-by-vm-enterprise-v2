@@ -18,6 +18,7 @@ import { concurrencyGuard, checkStaleUpdate } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const createTerritorySchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -75,7 +76,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       geoConfig: geoConfig || {},
     }).returning();
 
-    return NextResponse.json({ data: row }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
  
  
   } catch (err) {
@@ -152,7 +153,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const stale = checkStaleUpdate(row);
     if (stale) return stale;
 
-    return NextResponse.json({ data: row });
+    return NextResponse.json({ data: stripTenantId(row) });
  
  
   } catch (err) {

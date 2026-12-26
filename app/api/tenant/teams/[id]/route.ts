@@ -13,6 +13,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 // GET /api/tenant/teams/:id — team detail with its members.
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
@@ -83,7 +84,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .returning();
     if (!updated) return NextResponse.json({ error: 'Team not found' }, { status: 404 });
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
   } catch (err) { return apiError(err); }
 });
 

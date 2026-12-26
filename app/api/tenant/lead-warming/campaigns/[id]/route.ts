@@ -20,6 +20,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
  
  
@@ -183,7 +184,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       return NextResponse.json(apiFail('NOT_FOUND', 'Campaign not found'), { status: 404 });
     }
 
-    return NextResponse.json({ ok: true, data: updated });
+    return NextResponse.json({ ok: true, data: stripTenantId(updated) });
  
  
   } catch (err) {

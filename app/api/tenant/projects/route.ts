@@ -17,6 +17,7 @@ import { escapeLike } from '@/lib/api/sanitize-like';
 import { ModuleRegistry } from '@/lib/modules/registry';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -112,7 +113,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ data: newProject }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(newProject) }, { status: 201 });
  
  
   } catch (err) {

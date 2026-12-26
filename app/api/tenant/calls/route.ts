@@ -16,6 +16,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const createCallSchema = z.object({
   contact_id: uuidIdSchemaWith('contact_id must be a valid UUID'),
@@ -75,7 +76,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       assignedTo: assigned_to ?? null,
     }).returning();
 
-    return NextResponse.json({ data: call }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(call) }, { status: 201 });
  
  
   } catch (err) {

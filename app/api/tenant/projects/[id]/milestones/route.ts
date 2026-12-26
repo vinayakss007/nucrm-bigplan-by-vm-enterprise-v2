@@ -18,6 +18,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -104,7 +105,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       })
       .returning();
 
-    return NextResponse.json({ data: newMilestone }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(newMilestone) }, { status: 201 });
  
  
   } catch (err) {

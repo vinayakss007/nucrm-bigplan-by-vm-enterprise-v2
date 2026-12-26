@@ -14,6 +14,7 @@ import { db } from '@/drizzle/db';
 import { sequences, sequenceSteps, sequenceEnrollments } from '@/drizzle/schema';
 import { eq, and, desc, isNull, getTableColumns, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/sequences
@@ -137,7 +138,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     return NextResponse.json({
       ok: true,
-      data: newSequence,
+      data: stripTenantId(newSequence),
     }, { status: 201 });
  
  

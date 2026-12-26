@@ -17,6 +17,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { removeMeetingFromCalendar, syncMeetingToCalendar } from '@/lib/calendar-sync/service';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (_request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -109,7 +110,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       void logError({ error: syncErr, context: 'tenant/meetings/[id] PATCH calendar push', level: 'warning' });
     }
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
   } catch (err: unknown) {
     return apiError(err);
   }

@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const createCannedSchema = z.object({
   category: z.string().min(1).max(100),
@@ -75,7 +76,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       createdBy: ctx.userId,
     }).returning();
 
-    return NextResponse.json({ data: row }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
   } catch (err: unknown) {
     return apiError(err);
   }

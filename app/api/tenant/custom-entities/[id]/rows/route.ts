@@ -15,6 +15,7 @@ import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -120,7 +121,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
       data: cleanData,
     }).returning();
 
-    return NextResponse.json({ data: row }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
   } catch (err: unknown) {
     return apiError(err);
   }

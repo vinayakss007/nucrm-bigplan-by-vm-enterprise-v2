@@ -15,6 +15,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
  
  
@@ -95,7 +96,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       );
     }
 
-    return NextResponse.json({ data: row });
+    return NextResponse.json({ data: stripTenantId(row) });
  
  
   } catch (err) {

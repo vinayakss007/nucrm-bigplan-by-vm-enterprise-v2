@@ -15,6 +15,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -74,7 +75,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       entityType: entityType ?? 'lead',
     }).returning();
 
-    return NextResponse.json({ data: rule }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(rule) }, { status: 201 });
  
  
   } catch (err) { return apiError(err); }

@@ -16,6 +16,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 // Order status state machine - defines valid transitions
 // #3184: `draft` is the column default (`drizzle/schema/billing.ts`), so it is
@@ -212,7 +213,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       metadata: { changes: allowedFields },
     });
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
  
  
   } catch (err) {

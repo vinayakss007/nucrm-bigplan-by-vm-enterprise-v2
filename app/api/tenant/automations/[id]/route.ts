@@ -16,6 +16,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { withSoftDelete } from '@/lib/db/soft-delete';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/automations/[id]
@@ -142,7 +143,7 @@ export const PATCH = withApiRoute(async (req: NextRequest,
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-    return NextResponse.json({ data: row });
+    return NextResponse.json({ data: stripTenantId(row) });
  
  
   } catch (err) { 

@@ -16,6 +16,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard, checkStaleUpdate } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const retentionPolicySchema = z.object({
   // Must match chk_data_retention_policies_entity_type exactly — the table's
@@ -96,7 +97,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       isActive: v.isActive,
     }).returning();
 
-    return NextResponse.json({ data: policy }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(policy) }, { status: 201 });
  
  
   } catch (err) { return apiError(err); }
@@ -140,7 +141,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const stale = checkStaleUpdate(updated);
     if (stale) return stale;
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
  
  
   } catch (err) { return apiError(err); }

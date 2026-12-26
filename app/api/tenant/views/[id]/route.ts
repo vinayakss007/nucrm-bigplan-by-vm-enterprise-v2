@@ -13,6 +13,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -99,7 +100,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: Params) =
 
     if (!updated) return notFound('View');
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
   } catch (err: unknown) {
     return apiError(err);
   }

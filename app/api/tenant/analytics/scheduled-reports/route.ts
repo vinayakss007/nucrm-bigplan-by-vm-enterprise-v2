@@ -15,6 +15,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { rateLimitRead } from '@/lib/api/read-rate-limit';
 import { addMonthsClamped } from '@/lib/billing/recurrence-date';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 // #1838: wrapped in withApiRoute so requireAuth()'s setTenantContext() and
 // the tenant queries below share one pinned connection (RLS isolation).
@@ -74,7 +75,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       createdBy: ctx.userId,
     }).returning();
 
-    return NextResponse.json({ data: report }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(report) }, { status: 201 });
   } catch (error) {
     void logError({ error, context: 'tenant/analytics/scheduled-reports POST' });
     return NextResponse.json({ error: 'Failed to create report' }, { status: 500 });

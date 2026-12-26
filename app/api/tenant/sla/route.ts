@@ -14,6 +14,7 @@ import { concurrencyGuard, checkStaleUpdate } from '@/lib/api/concurrency';
 import { readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -82,7 +83,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       isActive: true,
     }).returning();
 
-    return NextResponse.json({ data: policy }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(policy) }, { status: 201 });
  
  
   } catch (err) { return apiError(err); }
@@ -127,7 +128,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const stale = checkStaleUpdate(updated);
     if (stale) return stale;
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
  
  
   } catch (err) { return apiError(err); }

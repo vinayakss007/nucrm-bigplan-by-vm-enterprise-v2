@@ -17,6 +17,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const createDealProductSchema = z.object({
   product_name: z.string().trim().min(1, 'Product name is required').max(200),
@@ -113,7 +114,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       price: v.price.toString(),
     }).returning();
 
-    return NextResponse.json({ data: item }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(item) }, { status: 201 });
   } catch (err) { return apiError(err); }
 });
 
@@ -165,7 +166,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .returning();
 
     if (!updated) return NextResponse.json(apiFail('NOT_FOUND', 'Item not found'), { status: 404 });
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
   } catch (err) { return apiError(err); }
 });
 

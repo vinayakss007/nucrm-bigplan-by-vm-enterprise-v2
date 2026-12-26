@@ -108,8 +108,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   allow="clipboard-write"></iframe>
 <!-- Powered by abetworks.in — NuCRM -->`;
 
+    const { tenantId: _tenantId, ...safeForm } = newForm as Record<string, unknown>;
     return NextResponse.json({ 
-      data: { ...newForm, embed_code: embedCode, public_url: `${appUrl}/lead-capture?form=${newForm.id}` }
+      data: { ...safeForm, embed_code: embedCode, public_url: `${appUrl}/lead-capture?form=${newForm.id}` }
     }, { status: 201 });
  
  

@@ -13,6 +13,7 @@ import { db } from '@/drizzle/db';
 import { kbCategories } from '@/drizzle/schema';
 import { eq, and, asc, isNull } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -51,7 +52,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       tenantId: ctx.tenantId, createdBy: ctx.userId,
       name: v.name, slug, description: v.description, icon: body.icon || null, order: v.order || 0,
     }).returning();
-    return NextResponse.json({ data: row }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
  
  
   } catch (err) {

@@ -16,6 +16,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const createTaxRateSchema = z.object({
   name: z.string().min(1, 'name is required'),
@@ -102,7 +103,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       isDefault,
     }).returning();
 
-    return NextResponse.json({ data: row }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
  
  
   } catch (err) {
@@ -149,7 +150,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Tax rate not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ data: row });
+    return NextResponse.json({ data: stripTenantId(row) });
  
  
   } catch (err) {
