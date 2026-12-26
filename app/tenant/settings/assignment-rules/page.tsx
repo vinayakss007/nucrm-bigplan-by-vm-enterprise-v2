@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plus, Zap, Loader2, Trash2 } from 'lucide-react';
+import { Plus, Zap, Loader2, Trash2, ShieldX } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn } from '@/lib/utils';
@@ -88,6 +88,11 @@ export default function AssignmentRulesPage() {
   const teams = teamsData?.data ?? [];
   const teamsFailed = Boolean(teamsError) && !teamsData;
   const teamsStale = Boolean(teamsError) && Boolean(teamsData);
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   const teamsReason = teamsError?.message || 'no response from the server';
 
   const reload = () => queryClient.invalidateQueries({ queryKey: RULES_QUERY });
@@ -170,6 +175,15 @@ export default function AssignmentRulesPage() {
       deleteRule.mutate(id);
     });
   };
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage assignment rules.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">

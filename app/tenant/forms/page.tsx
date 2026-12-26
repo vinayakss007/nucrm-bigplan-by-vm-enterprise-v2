@@ -91,12 +91,7 @@ export default function FormsPage() {
     FORMS_QUERY,
     `/api/tenant/forms?limit=${limit}&offset=${offset}`,
   );
-  const forms: FormItem[] = (data?.data ?? []).map((f) => ({
-    ...f,
-    is_active: f.is_active ?? f.isActive ?? false,
-    submissions_count: f.submissions_count ?? f.submissionsCount ?? f.submissions ?? 0,
-    views_count: f.views_count ?? f.viewsCount ?? 0,
-  }));
+  const forms: FormItem[] = (data?.data ?? []).map((f) => ({ ...f, is_active: f.is_active ?? f.isActive ?? false, submissions_count: f.submissions_count ?? f.submissionsCount ?? f.submissions ?? 0, views_count: f.views_count ?? f.viewsCount ?? 0 }));
   const total = data?.total ?? 0;
   const reload = () => queryClient.invalidateQueries({ queryKey: ['tenant', 'forms'] });
 
@@ -174,15 +169,8 @@ export default function FormsPage() {
   );
   const submissions: FormSubmissionRecord[] = (submissionsData?.data?.submissions ?? []).map((s) => {
     const r = s as unknown as Record<string, unknown>;
-    return {
-      id: String(r.id ?? ''),
-      first_name: String(r.first_name ?? r.firstName ?? ''),
-      last_name: String(r.last_name ?? r.lastName ?? ''),
-      contact_email: String(r.contact_email ?? r.contactEmail ?? ''),
-      contact_id: (r.contact_id ?? r.contactId) as string | undefined,
-      data: (r.data ?? {}) as Record<string, unknown>,
-      created_at: String(r.created_at ?? r.createdAt ?? ''),
-    };
+    const v = (k: string, alt: string) => String(r[k] ?? r[alt] ?? '');
+    return { id: v('id', 'id'), first_name: v('first_name', 'firstName'), last_name: v('last_name', 'lastName'), contact_email: v('contact_email', 'contactEmail'), contact_id: (r.contact_id ?? r.contactId) as string | undefined, data: (r.data ?? {}) as Record<string, unknown>, created_at: v('created_at', 'createdAt') };
   });
   const submissionsFailed = Boolean(submissionsError) && !submissionsData;
   const submissionsStale = Boolean(submissionsError) && Boolean(submissionsData);
