@@ -84,7 +84,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       publishedAt: v.status === 'published' ? new Date() : null,
     }).returning();
 
-    return NextResponse.json({ data: row }, { status: 201 });
+    const { tenantId: _tenantId, ...safeRow } = (row ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeRow }, { status: 201 });
  
  
   } catch (err) {
