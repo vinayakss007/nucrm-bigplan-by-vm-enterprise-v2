@@ -6,8 +6,9 @@
 'use client';
 import { useState, useRef, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Upload, Download, Loader2, AlertTriangle, CheckCircle, X, Database, FileSpreadsheet, ArrowRight, Eye } from 'lucide-react';
+import { Upload, Download, Loader2, AlertTriangle, CheckCircle, X, Database, FileSpreadsheet, ArrowRight, Eye, ShieldX } from 'lucide-react';
 import { cn, apiFetch } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
@@ -66,6 +67,11 @@ export default function ImportExportPage() {
 }
 
 function ImportExportInner() {
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   const [tab, setTab] = useState<'import' | 'export'>('import');
   const [entityType, setEntityType] = useState('contacts');
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -272,6 +278,8 @@ function ImportExportInner() {
   };
 
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
+
+  if (meLoading || !isAdmin) return meLoading ? <div className="p-6 text-sm text-muted-foreground">Loading…</div> : <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can import or export data.</p></div>;
 
   return (
     <div className="space-y-5 animate-fade-in pb-12">
