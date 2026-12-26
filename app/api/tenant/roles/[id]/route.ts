@@ -83,7 +83,8 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       await logError({ error: e, context: 'tenant/roles/[id] PATCH context invalidation' });
     }
 
-    return NextResponse.json({ data: row });
+    const { tenantId: _tenantId, ...safeRow } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safeRow });
  
  
   } catch (err) { 

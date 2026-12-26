@@ -43,11 +43,16 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'compliance', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const policies = await db
+    const fullRows = await db
       .select()
       .from(dataRetentionPolicies)
       .where(eq(dataRetentionPolicies.tenantId, ctx.tenantId));
 
+    // #5061: full-row read; the tenant key never leaves the API.
+    const policies = fullRows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
     return NextResponse.json({ data: policies });
  
  
@@ -96,7 +101,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       isActive: v.isActive,
     }).returning();
 
-    return NextResponse.json({ data: policy }, { status: 201 });
+    const { tenantId: _tenantId, ...safePolicy } = (policy ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safePolicy }, { status: 201 });
  
  
   } catch (err) { return apiError(err); }
@@ -140,7 +146,8 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const stale = checkStaleUpdate(updated);
     if (stale) return stale;
 
-    return NextResponse.json({ data: updated });
+    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeUpdated });
  
  
   } catch (err) { return apiError(err); }
