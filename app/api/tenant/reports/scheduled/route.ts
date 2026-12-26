@@ -51,7 +51,21 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
 
-    const reports = await db.select()
+    const reports = await db.select({
+      id: scheduledReports.id,
+      name: scheduledReports.name,
+      type: scheduledReports.type,
+      frequency: scheduledReports.frequency,
+      recipients: scheduledReports.recipients,
+      config: scheduledReports.config,
+      format: scheduledReports.format,
+      status: scheduledReports.status,
+      lastRunAt: scheduledReports.lastRunAt,
+      nextRunAt: scheduledReports.nextRunAt,
+      createdBy: scheduledReports.createdBy,
+      createdAt: scheduledReports.createdAt,
+      updatedAt: scheduledReports.updatedAt,
+    })
       .from(scheduledReports)
       .where(and(
         eq(scheduledReports.tenantId, ctx.tenantId),
@@ -94,7 +108,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       nextRunAt: nextRun,
     }).returning();
 
-    return NextResponse.json({ data: report }, { status: 201 });
+    const { tenantId: _tenantId, ...safeReport } = report ?? {};
+    return NextResponse.json({ data: safeReport }, { status: 201 });
  
  
   } catch (err) {

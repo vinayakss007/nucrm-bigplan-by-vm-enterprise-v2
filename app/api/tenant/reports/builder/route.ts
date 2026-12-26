@@ -103,7 +103,6 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         groupBy,
         dateRange: dateRange || null,
         generatedAt: new Date().toISOString(),
-        tenantId: tid,
       },
     });
  
