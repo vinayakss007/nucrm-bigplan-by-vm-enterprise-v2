@@ -45,7 +45,12 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     if (category) conditions.push(eq(services.category, category));
     if (search) conditions.push(like(services.name, `%${search}%`));
 
-    const results = await db.select().from(services).where(and(...conditions)).orderBy(desc(services.createdAt));
+    const fullRows = await db.select().from(services).where(and(...conditions)).orderBy(desc(services.createdAt));
+    // #5061: full-row read; the tenant key never leaves the API.
+    const results = fullRows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
     // `data` is the standard envelope used by the other entity endpoints
     // (#655 MG-03); `services` is kept for existing consumers. Additive, so no
     // caller breaks.
@@ -104,7 +109,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       createdBy: userId,
     }).returning();
 
-    return NextResponse.json({ service }, { status: 201 });
+    const { tenantId: _tenantId, ...safeService } = (service ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ service: safeService }, { status: 201 });
   } catch (error) {
     void logError({ error, context: 'tenant/services POST' });
     return NextResponse.json({ error: 'Failed to create service' }, { status: 500 });
