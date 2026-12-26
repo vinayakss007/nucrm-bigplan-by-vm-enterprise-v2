@@ -10,7 +10,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import {
-  Bot, Loader2, CheckCircle2, Info,
+  Bot, Loader2, CheckCircle2, Info, ShieldX,
 } from 'lucide-react';
 
 type Settings = {
@@ -60,10 +60,15 @@ export default function AIAutoFollowupPage() {
   const saving = toggleMutation.isPending;
   // The write's own channel and words: its message, never the read's, and never `undefined`.
   const writeReason = toggleMutation.error?.message || 'no response from the server';
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
+  const isAdmin = meData?.is_admin ?? false;
 
   function toggle() {
     toggleMutation.mutate();
   }
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage AI auto-follow-up settings.</p></div>;
 
   return (
     <div className="space-y-6 animate-fade-in pb-12 max-w-2xl">

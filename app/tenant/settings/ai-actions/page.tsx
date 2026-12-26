@@ -17,7 +17,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import Link from 'next/link';
-import { Bot, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import { Bot, CheckCircle2, Loader2, ShieldCheck, ShieldX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AI_ACTION_KINDS, AI_ACTION_LABELS, AI_WRITE_MODES, AI_WRITE_MODE_DESCRIPTIONS,
@@ -38,6 +38,8 @@ export default function AiActionPolicyPage() {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<AiActionPolicy | null>(null);
   const [saved, setSaved] = useState(false);
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
+  const isAdmin = meData?.is_admin ?? false;
 
   const { data, isLoading: loading, error: loadError, refetch } = useApiQuery<Resp>(
     SETTINGS_QUERY,
@@ -82,6 +84,9 @@ export default function AiActionPolicyPage() {
     else actions[kind] = mode;
     setDraft({ ...policy, actions });
   }
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage AI action policies.</p></div>;
 
   return (
     <div className="space-y-6 animate-fade-in pb-12 max-w-3xl">
