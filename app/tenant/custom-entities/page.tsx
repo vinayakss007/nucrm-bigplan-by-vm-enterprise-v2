@@ -189,10 +189,10 @@ export default function CustomEntitiesPage() {
                 </p>
               </Link>
               <div className="flex items-center gap-1 shrink-0">
-                <button aria-label={`Delete ${entity.name}`} onClick={() => { void requestDelete(entity); }}
-                  className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"><Trash2 className="w-4 h-4" /></button>
+                <button type="button" aria-label={`Delete ${entity.name}`} onClick={() => { void requestDelete(entity); }}
+                  className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent hover:border-red-200 hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"><Trash2 className="w-4 h-4" /></button>
                 <Link href={`/tenant/custom-entities/${entity.id}`} aria-label={`Open ${entity.name}`}
-                  className="p-1.5 rounded hover:bg-accent text-muted-foreground"><ChevronRight className="w-4 h-4" /></Link>
+                  className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg hover:bg-accent text-muted-foreground ml-1"><ChevronRight className="w-4 h-4" /></Link>
               </div>
             </div>
           ))}

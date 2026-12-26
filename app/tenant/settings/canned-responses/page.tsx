@@ -218,11 +218,11 @@ export default function CannedResponsesPage() {
                   <p className="text-xs text-muted-foreground line-clamp-2">{r.content}</p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  <button onClick={() => startEdit(r)} aria-label="Edit canned response" className="p-1.5 rounded-lg text-muted-foreground hover:text-violet-600 hover:bg-accent transition-colors">
-                    <Edit2 className="w-3.5 h-3.5" />
+                  <button type="button" onClick={() => startEdit(r)} aria-label="Edit canned response" className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg text-muted-foreground hover:text-violet-600 hover:bg-accent transition-colors">
+                    <Edit2 className="w-4 h-4" />
                   </button>
-                  <button onClick={() => del(r.id)} aria-label="Delete canned response" className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-accent transition-colors">
-                    <Trash2 className="w-3.5 h-3.5" />
+                  <button type="button" onClick={() => del(r.id)} aria-label="Delete canned response" className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent text-muted-foreground hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors ml-2">
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
