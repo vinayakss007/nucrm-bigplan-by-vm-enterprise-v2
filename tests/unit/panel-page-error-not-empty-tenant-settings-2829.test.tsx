@@ -191,12 +191,13 @@ const PANELS: Panel[] = [
     failUrl: URLS.aiTemplates,
     phrase: 'Failed to load AI templates',
     sentence: 'No saved templates yet',
-    empty: { [URLS.aiTemplates]: ok({ templates: [], seeds: [] }) },
+    empty: { [URLS.aiTemplates]: ok({ templates: [], seeds: [] }), [URLS.me]: adminMe },
     row: {
       [URLS.aiTemplates]: ok({
         templates: [{ id: 't1', slug: 'welcome', name: 'Welcome note', description: null, kind: 'email', tone: null, active: true }],
         seeds: [],
       }),
+      [URLS.me]: adminMe,
     },
     rowText: 'Welcome note',
   },
@@ -432,7 +433,7 @@ describe('the counts a failed read used to report as zero', () => {
   });
 
   it('ai-templates: "Your templates" counts what it cannot see', () => {
-    registryFor(withFailure({ [URLS.aiTemplates]: ok({ templates: [], seeds: [] }) }, URLS.aiTemplates));
+    registryFor(withFailure({ [URLS.aiTemplates]: ok({ templates: [], seeds: [] }), [URLS.me]: adminMe }, URLS.aiTemplates));
     wrap(<AiTemplatesPage />);
     expect(screen.getByText(/Your templates/i).textContent).toContain('(—)');
   });
@@ -443,6 +444,7 @@ describe('the counts a failed read used to report as zero', () => {
         templates: [{ id: 't1', slug: 'welcome', name: 'Welcome note', description: null, kind: 'email', tone: null, active: true }],
         seeds: [],
       }),
+      [URLS.me]: adminMe,
     });
     wrap(<AiTemplatesPage />);
     expect(screen.getByText(/Your templates/i).textContent).toContain('(1)');
