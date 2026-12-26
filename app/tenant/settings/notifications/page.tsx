@@ -263,7 +263,8 @@ export default function NotificationsPage() {
       </div>
 
       {/* Matrix */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
+      <div className="rounded-xl border border-border bg-card overflow-x-auto">
+        <div className="min-w-[520px]">
         <div className="grid grid-cols-[1fr_repeat(3,_80px)_40px] items-center px-4 py-3 border-b border-border bg-muted/20 text-xs font-bold uppercase tracking-wider text-muted-foreground">
           <div>Event</div>
           {(Object.keys(CHANNEL_META) as Channel[]).map(ch => {
@@ -322,6 +323,7 @@ export default function NotificationsPage() {
             </div>
           );
         })}
+        </div>
       </div>
 
       {/* Sticky save bar */}
