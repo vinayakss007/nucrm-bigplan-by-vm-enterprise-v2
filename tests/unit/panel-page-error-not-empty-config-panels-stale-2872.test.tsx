@@ -81,6 +81,7 @@ import IntegrationsPage from '@/app/tenant/integrations/page';
 /** The URL each page asks for, exactly as it builds it. Drift here is the test failing for the
  *  right reason: the page started asking for something else. */
 const TAX = '/api/tenant/tax';
+const ME = '/api/tenant/me';
 const TERRITORIES = '/api/tenant/territories';
 const INSTANCES = '/api/tenant/plugin-engine';
 const PROVIDERS = '/api/tenant/plugin-engine?type=providers';
@@ -144,7 +145,7 @@ describe('tax rates: a refused refresh does not delete the table it just wrote t
   afterEach(cleanup);
 
   it('keeps the rates and calls them the last read, with the reason', () => {
-    registry.byUrl = { [TAX]: staleRead(taxRows) };
+    registry.byUrl = { [TAX]: staleRead(taxRows), [ME]: ok({ is_admin: true }) };
     wrapped(<TaxSettingsPage />);
     expect(within(screen.getByRole('table')).getByText('GST')).toBeTruthy();
     expect(within(screen.getByRole('table')).getByText('VAT')).toBeTruthy();
@@ -155,7 +156,7 @@ describe('tax rates: a refused refresh does not delete the table it just wrote t
   });
 
   it('still counts the last read instead of printing — above the rows it is displaying', () => {
-    registry.byUrl = { [TAX]: staleRead(taxRows) };
+    registry.byUrl = { [TAX]: staleRead(taxRows), [ME]: ok({ is_admin: true }) };
     wrapped(<TaxSettingsPage />);
     expect(screen.queryByText('—')).toBeNull();
     expect(screen.getByText('Active Rates')).toBeTruthy();
@@ -163,14 +164,14 @@ describe('tax rates: a refused refresh does not delete the table it just wrote t
 
   it('binds the last-read banner to the tax query, so Try again re-runs the read that failed', () => {
     const result = staleRead(taxRows);
-    registry.byUrl = { [TAX]: result };
+    registry.byUrl = { [TAX]: result, [ME]: ok({ is_admin: true }) };
     wrapped(<TaxSettingsPage />);
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
     expect(result.refetch).toHaveBeenCalledTimes(1);
   });
 
   it('a list that never answered is still an outage: banner, reason, and the cards unavailable', () => {
-    registry.byUrl = { [TAX]: failed('Request failed (500)') };
+    registry.byUrl = { [TAX]: failed('Request failed (500)'), [ME]: ok({ is_admin: true }) };
     wrapped(<TaxSettingsPage />);
     expect(screen.queryByText('GST')).toBeNull();
     expect(alerts()).toContain('Failed to load tax rates');
@@ -181,7 +182,7 @@ describe('tax rates: a refused refresh does not delete the table it just wrote t
   });
 
   it('says so when a successful read genuinely returned nothing', () => {
-    registry.byUrl = { [TAX]: ok({ data: [] }) };
+    registry.byUrl = { [TAX]: ok({ data: [] }), [ME]: ok({ is_admin: true }) };
     wrapped(<TaxSettingsPage />);
     expect(screen.getByText('No tax rates configured')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -191,7 +192,7 @@ describe('tax rates: a refused refresh does not delete the table it just wrote t
     // This page's `if (error) toast.error(...)` sat in the RENDER BODY — the exact shape #2852
     // removed from its two siblings. A stale state survives on screen, so a render-body toast
     // re-announces one refused refresh on every re-render.
-    registry.byUrl = { [TAX]: staleRead(taxRows) };
+    registry.byUrl = { [TAX]: staleRead(taxRows), [ME]: ok({ is_admin: true }) };
     const view = wrapped(<TaxSettingsPage />);
     view.rerender(tree(<TaxSettingsPage />));
     view.rerender(tree(<TaxSettingsPage />));
