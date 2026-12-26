@@ -26,7 +26,8 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
       .limit(1);
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: row });
+    const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safe });
   } catch (err: unknown) {
     return apiError(err);
   }
@@ -102,7 +103,8 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       .returning();
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: row });
+    const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safe });
   } catch (err: unknown) {
     return apiError(err);
   }
@@ -123,7 +125,8 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
       .returning();
 
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ data: row });
+    const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safe });
   } catch (err: unknown) {
     return apiError(err);
   }
