@@ -94,7 +94,6 @@ export function maskProvider(row: SsoProviderRow) {
   const { clientSecret, ...publicConfig } = (row.config ?? {}) as Record<string, unknown>;
   return {
     id: row.id,
-    tenantId: row.tenantId,
     providerType: row.providerType,
     name: row.name,
     isActive: row.isActive,

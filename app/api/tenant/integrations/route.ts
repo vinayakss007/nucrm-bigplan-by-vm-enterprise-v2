@@ -38,7 +38,8 @@ interface IntegrationRow {
  */
 function maskIntegration(row: IntegrationRow) {
   const { publicConfig, credentialKeys } = splitConfigCredentials(row.config);
-  return { ...row, config: publicConfig, credentialKeys };
+  const { tenantId: _tenantId, ...safe } = row as IntegrationRow & { tenantId?: string };
+  return { ...safe, config: publicConfig, credentialKeys };
 }
 
 export const GET = withApiRoute(async (request: NextRequest) => {
