@@ -87,7 +87,9 @@ const registry = vi.hoisted(() => ({ byUrl: {} as Record<string, QueryResult> })
 // must not be what decides whether the read answered.
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) =>
-    registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, refetch: vi.fn() },
+    registry.byUrl[url] ?? (url === '/api/tenant/me'
+      ? { data: { is_admin: true }, error: null, isLoading: false, refetch: vi.fn() }
+      : { data: undefined, error: null, isLoading: false, refetch: vi.fn() }),
 }));
 // The page toasts only from its write handler. Mocking the module is how this suite proves a READ
 // failure never reaches that channel: the outage cases require the sentence in the panel's own
