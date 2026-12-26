@@ -86,7 +86,6 @@ const TEAMS = '/api/tenant/teams';
 // `categoryFilter`/`search` start empty, so `?${params}` keeps the trailing '?' in the URL the
 // page actually asks for.
 const CANNED = '/api/tenant/canned-responses?';
-const ME = '/api/tenant/me';
 const CANNED_BILLING = '/api/tenant/canned-responses?category=billing';
 
 const NOW = '2026-02-11T09:00:00.000Z';
