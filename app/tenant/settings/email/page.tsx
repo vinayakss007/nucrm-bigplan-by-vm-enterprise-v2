@@ -21,6 +21,11 @@ export default function EmailSettingsPage() {
     '/api/tenant/email/status',
   );
   const providerStatus = statusData?.data;
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
 
   // #1328: test-send via useMutation (was raw fetch + useState flags).
   // A 200 with {ok:false} is thrown so the error branch owns the 'fail' state.
@@ -50,6 +55,15 @@ export default function EmailSettingsPage() {
     { id:'task_reminder', label:'Task Reminders', desc:'Daily email for overdue tasks' },
     { id:'deal_won', label:'Deal Won', desc:'Notification when a deal is won' },
   ];
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage email settings.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-5 animate-fade-in">
