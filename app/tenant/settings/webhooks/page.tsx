@@ -400,12 +400,8 @@ export default function WebhooksPage() {
                   </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
-                    <button onClick={() => startEdit(wh)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">
-                      Edit
-                    </button>
-                    <button onClick={() => toggleActive(wh.id, wh.is_active)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">
-                      {wh.is_active ? 'Pause' : 'Enable'}
-                    </button>
+                    <button onClick={() => startEdit(wh)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">Edit</button>
+                    <button onClick={() => toggleActive(wh.id, wh.is_active)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">{wh.is_active ? 'Pause' : 'Enable'}</button>
                     <button
                       onClick={() => testWebhook(wh.id)}
                       disabled={testing === wh.id || !wh.is_active}
