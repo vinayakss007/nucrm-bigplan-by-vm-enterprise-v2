@@ -37,7 +37,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'whatsapp-bot', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const data = await db.select()
+    const fullRows = await db.select()
       .from(smsTemplates)
       .where(and(
         eq(smsTemplates.tenantId, ctx.tenantId),
@@ -45,6 +45,11 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       ))
       .orderBy(desc(smsTemplates.createdAt));
 
+    // #5061: full-row read; the tenant key never leaves the API.
+    const data = fullRows.map((row) => {
+      const { tenantId: _tenantId, ...safe } = row as typeof row & { tenantId?: string };
+      return safe;
+    });
     return NextResponse.json({ data });
   } catch (err) {
     return apiError(err);
@@ -76,7 +81,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       variables,
     }).returning();
 
-    return NextResponse.json({ data: template }, { status: 201 });
+    const { tenantId: _tenantId, ...safeTemplate } = (template ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeTemplate }, { status: 201 });
   } catch (err) {
     return apiError(err);
   }
@@ -121,7 +127,8 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Template not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ data: updated });
+    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeUpdated });
   } catch (err) {
     return apiError(err);
   }
