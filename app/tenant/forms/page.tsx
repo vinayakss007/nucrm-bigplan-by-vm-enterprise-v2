@@ -426,30 +426,72 @@ export default function FormsPage() {
                             </span>
                           </div>
                           
-                          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                             {Object.entries(sub.data || {}).map(([key, val]) => (
                               <div key={key} className="bg-muted/50 rounded-lg p-2.5">
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{key}</p>
-                                <p className="text-xs font-medium truncate" title={String(val)}>
+                                <p className="text-xs font-medium whitespace-pre-wrap break-words" title={String(val)}>
                                   {typeof val === 'boolean' ? (val ? 'Yes' : 'No') : String(val)}
                                 </p>
                               </div>
                             ))}
                           </div>
-                          
-                          {sub.contact_id && (
-                            <div className="mt-3 flex justify-end">
-                              <button 
-                                onClick={() => {
-                                  setViewingSubmissions(null);
-                                  router.push(`/tenant/contacts/${sub.contact_id}`);
-                                }}
-                                className="text-[11px] font-bold text-violet-600 hover:underline flex items-center gap-1"
+
+                          <div className="mt-3 flex flex-wrap items-center gap-2 justify-end">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const payload = {
+                                  submission_id: sub.id,
+                                  contact_id: sub.contact_id ?? null,
+                                  contact_name: [sub.first_name, sub.last_name].filter(Boolean).join(' ') || null,
+                                  contact_email: sub.contact_email || null,
+                                  submitted_at: sub.created_at,
+                                  data: sub.data ?? {},
+                                };
+                                try {
+                                  await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+                                  toast.success('Submission data copied');
+                                } catch {
+                                  toast.error('Could not copy submission data');
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
+                            >
+                              <Copy className="w-3 h-3" /> Copy data
+                            </button>
+                            {sub.contact_id ? (
+                              <button
+                                type="button"
+                                onClick={() => { setViewingSubmissions(null); router.push(`/tenant/contacts/${sub.contact_id}`); }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100 text-[11px] font-medium transition-colors dark:border-violet-800 dark:bg-violet-950/30 dark:text-violet-300"
                               >
-                                View Contact Profile <ChevronRight className="w-3 h-3" />
+                                View Contact <ChevronRight className="w-3 h-3" />
                               </button>
-                            </div>
-                          )}
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => { setViewingSubmissions(null); router.push('/tenant/contacts/new'); }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
+                              >
+                                Create contact <ChevronRight className="w-3 h-3" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => { setViewingSubmissions(null); router.push('/tenant/leads/new'); }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
+                            >
+                              Create lead <ChevronRight className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setViewingSubmissions(null); router.push('/tenant/deals/new'); }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border hover:bg-accent text-[11px] font-medium transition-colors"
+                            >
+                              Create deal <ChevronRight className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
