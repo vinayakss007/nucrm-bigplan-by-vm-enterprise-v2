@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Plus, Shield, Loader2, Trash2, ToggleLeft, ToggleRight } from 'lucide-react';
+import { Plus, Shield, Loader2, Trash2, ToggleLeft, ToggleRight, ShieldX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
@@ -57,6 +57,11 @@ export default function SlaPage() {
     '/api/tenant/sla',
   );
   const policies: SlaPolicy[] = data?.data ?? [];
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   // #2872: one read, judged by one error flag. Saving, toggling and removing a policy all
   // end in reload(), which invalidates SLA_QUERY — the exact key of this view — so "the
   // write worked, the refresh was refused" is the ordinary state right after any action
@@ -169,6 +174,15 @@ export default function SlaPage() {
   const del = async (id: string) => {
     deleteMutation.mutate(id);
   };
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage SLA policies.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">

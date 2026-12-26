@@ -86,6 +86,7 @@ const TEAMS = '/api/tenant/teams';
 // `categoryFilter`/`search` start empty, so `?${params}` keeps the trailing '?' in the URL the
 // page actually asks for.
 const CANNED = '/api/tenant/canned-responses?';
+const ME = '/api/tenant/me';
 const CANNED_BILLING = '/api/tenant/canned-responses?category=billing';
 
 const NOW = '2026-02-11T09:00:00.000Z';
@@ -189,7 +190,7 @@ describe('assignment-rules: a refused reload after a save or delete keeps the li
     registry.byUrl = { [RULES]: result, [TEAMS]: teams };
     wrapped(<AssignmentRulesPage />);
     openRuleBuilder();
-    // eslint-disable-next-line no-console
+     
     // #4488: Radix aria-hides the background while the dialog is open, so the
     // page-level caveat retry is only in the tree with hidden:true.
     const retries = screen.getAllByRole('button', { name: /try again/i, hidden: true });
@@ -359,7 +360,7 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
 
   it('keeps both responses and calls them the last read', () => {
     const result = staleRead(cannedRows);
-    registry.byUrl = { [CANNED]: result };
+    registry.byUrl = { [CANNED]: result, [ME]: ok({ is_admin: true }) };
     wrapped(<CannedResponsesPage />);
     expect(screen.getByText('Invoice timeline')).toBeTruthy();
     expect(screen.getByText('Thanks for reaching out')).toBeTruthy();
@@ -374,7 +375,7 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
 
   it('an unread list is an outage, and not "No canned responses"', () => {
     const result = failed('Request failed (503)');
-    registry.byUrl = { [CANNED]: result };
+    registry.byUrl = { [CANNED]: result, [ME]: ok({ is_admin: true }) };
     wrapped(<CannedResponsesPage />);
     expect(screen.queryByText('No canned responses')).toBeNull();
     expect(screen.queryByText(/Create templates to speed up ticket replies/)).toBeNull();
@@ -385,14 +386,14 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
   });
 
   it('shows the empty sentence with no alert when empty is what the read answered', () => {
-    registry.byUrl = { [CANNED]: ok({ data: [] }) };
+    registry.byUrl = { [CANNED]: ok({ data: [] }), [ME]: ok({ is_admin: true }) };
     wrapped(<CannedResponsesPage />);
     expect(screen.getByText('No canned responses')).toBeTruthy();
     expect(alerts()).toBe('');
   });
 
   it('says none still stands when the last read had none, with the caveat added', () => {
-    registry.byUrl = { [CANNED]: staleRead({ data: [] }) };
+    registry.byUrl = { [CANNED]: staleRead({ data: [] }), [ME]: ok({ is_admin: true }) };
     wrapped(<CannedResponsesPage />);
     expect(screen.getByText('No canned responses')).toBeTruthy();
     // …and it does not claim the refresh agreed.
@@ -400,14 +401,14 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
   });
 
   it('says nothing about freshness when the read answers', () => {
-    registry.byUrl = { [CANNED]: ok(cannedRows) };
+    registry.byUrl = { [CANNED]: ok(cannedRows), [ME]: ok({ is_admin: true }) };
     wrapped(<CannedResponsesPage />);
     expect(screen.getByText('Invoice timeline')).toBeTruthy();
     expect(alerts()).toBe('');
   });
 
   it('names the server when the refusal arrives without a message', () => {
-    registry.byUrl = { [CANNED]: staleRead(cannedRows, '') };
+    registry.byUrl = { [CANNED]: staleRead(cannedRows, ''), [ME]: ok({ is_admin: true }) };
     wrapped(<CannedResponsesPage />);
     expect(alerts()).toMatch(/no response from the server/);
     expect(screen.getByText('Invoice timeline')).toBeTruthy();
@@ -419,6 +420,7 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
     registry.byUrl = {
       [CANNED]: ok(cannedRows),
       [CANNED_BILLING]: failed('Request failed (502)'),
+      [ME]: ok({ is_admin: true }),
     };
     wrapped(<CannedResponsesPage />);
     expect(screen.getByText('Invoice timeline')).toBeTruthy();
@@ -430,7 +432,7 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
   });
 
   it('leaves a kept response editable, which is the whole point of keeping the rows', () => {
-    registry.byUrl = { [CANNED]: staleRead(cannedRows) };
+    registry.byUrl = { [CANNED]: staleRead(cannedRows), [ME]: ok({ is_admin: true }) };
     wrapped(<CannedResponsesPage />);
     const row = screen.getByText('Invoice timeline').closest('div[class*="bg-card"]') as HTMLElement;
     expect(row).not.toBeNull();
@@ -439,24 +441,24 @@ describe('canned-responses: a refused reload after a save keeps the templates (#
   });
 
   it('walks the create path: a good read, then a refused reload, then a good read again', () => {
-    registry.byUrl = { [CANNED]: ok(cannedRows) };
+    registry.byUrl = { [CANNED]: ok(cannedRows), [ME]: ok({ is_admin: true }) };
     const view = wrapped(<CannedResponsesPage />);
     expect(screen.queryByRole('alert')).toBeNull();
 
-    registry.byUrl = { [CANNED]: staleRead(cannedRows) };
+    registry.byUrl = { [CANNED]: staleRead(cannedRows), [ME]: ok({ is_admin: true }) };
     view.rerender(tree(<CannedResponsesPage />));
     expect(screen.getByText('Invoice timeline')).toBeTruthy();
     expect(alerts()).toMatch(/last read/i);
     expect(screen.queryByText(/Failed to load canned responses/)).toBeNull();
 
-    registry.byUrl = { [CANNED]: ok(cannedRows) };
+    registry.byUrl = { [CANNED]: ok(cannedRows), [ME]: ok({ is_admin: true }) };
     view.rerender(tree(<CannedResponsesPage />));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('reports a refused delete as the write it is, and takes no page state from it', async () => {
     refusedWrite('no');
-    registry.byUrl = { [CANNED]: ok(cannedRows) };
+    registry.byUrl = { [CANNED]: ok(cannedRows), [ME]: ok({ is_admin: true }) };
     wrapped(<CannedResponsesPage />);
     const row = screen.getByText('Invoice timeline').closest('div[class*="bg-card"]') as HTMLElement;
     await act(async () => {

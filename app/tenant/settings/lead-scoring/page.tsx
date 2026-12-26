@@ -10,7 +10,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import {
   Target, Plus, Save, Loader2, Trash2, Edit2, RefreshCw, Play,
-  CheckCircle2, HelpCircle, Sparkles
+  CheckCircle2, HelpCircle, Sparkles, ShieldX
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
@@ -49,6 +49,11 @@ export default function LeadScoringRulesPage() {
     '/api/tenant/admin/lead-scoring',
   );
   const rules: Rule[] = data?.rules ?? [];
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   // #2872: save / delete / install-starters each call load(), which invalidates this exact key,
   // and the Refresh button re-fetches it, so "kept rules + error flag" is the ordinary state right
   // after the operator acts. TanStack keeps `data` when that revalidation is refused, so branching
@@ -123,6 +128,15 @@ export default function LeadScoringRulesPage() {
     : startersMutation.isPending ? 'starters'
     : recomputeMutation.isPending ? 'recompute'
     : null;
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage lead scoring rules.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">
