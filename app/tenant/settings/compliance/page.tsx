@@ -12,6 +12,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { ShieldX } from 'lucide-react';
 
 /** Hand the payload the API already produced to the operator as a file. */
 function downloadJson(filename: string, value: unknown) {
@@ -73,7 +74,7 @@ export default function ComplianceSettingsPage() {
   const policies: RetentionPolicy[] = retData?.data ?? [];
   const gdprRequests = gdprData?.data ?? { exports: [], deletions: [] };
   const soc2Reports: ComplianceRequest[] = soc2Data?.data ?? [];
-  const loading = retLoading || gdprLoading || soc2Loading;
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me'); const loading = retLoading || gdprLoading || soc2Loading;
 
   // #2872: these three reads used to bind `data` and nothing else, so a failure had
   // no channel at all — the tab rendered its create form over an absent table, and
@@ -183,6 +184,8 @@ export default function ComplianceSettingsPage() {
     { id: 'soc2', label: 'SOC 2' },
   ];
 
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!meData?.is_admin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage compliance settings.</p></div>;
   return (
     <div className="max-w-3xl space-y-6 p-6">
       <div>
