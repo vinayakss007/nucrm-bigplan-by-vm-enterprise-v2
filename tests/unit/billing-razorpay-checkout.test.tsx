@@ -29,6 +29,7 @@ vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) => {
     if (url === '/api/tenant/workspace') return { data: { data: state.workspace }, isLoading: false, error: null, refetch: state.refetchWorkspace };
     if (url === '/api/tenant/plans') return { data: { data: state.plans }, isLoading: false, error: null, refetch: vi.fn() };
+    if (url === '/api/tenant/me') return { data: { is_admin: true }, isLoading: false, error: null, refetch: vi.fn() };
     return { data: undefined, isLoading: false, error: null, refetch: vi.fn() };
   },
 }));

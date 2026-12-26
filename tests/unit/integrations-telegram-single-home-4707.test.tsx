@@ -23,7 +23,10 @@ const push = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/lib/query/client', () => ({
-  useApiQuery: () => ({ data: { data: [] }, error: null, isLoading: false, refetch: vi.fn() }),
+  useApiQuery: (_key: unknown, url: string) =>
+    url === '/api/tenant/me'
+      ? { data: { is_admin: true }, error: null, isLoading: false, refetch: vi.fn() }
+      : { data: { data: [] }, error: null, isLoading: false, refetch: vi.fn() },
 }));
 vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
