@@ -83,6 +83,7 @@ const CSAT7 = '/api/tenant/csat/stats?days=7';
 const USAGE = '/api/tenant/analytics/usage';
 const PORTAL_CONFIG = '/api/tenant/portal/config';
 const PORTAL_CLIENTS = '/api/tenant/portal/clients';
+const ME = '/api/tenant/me';
 
 const csatStats = {
   data: {
@@ -259,7 +260,7 @@ describe('portal: neither read may blank the other (#2872)', () => {
 
   it('a refused config reload keeps the settings on screen', () => {
     const result = staleRead(portalConfig);
-    registry.byUrl = { [PORTAL_CONFIG]: result, [PORTAL_CLIENTS]: ok(portalClients) };
+    registry.byUrl = { [PORTAL_CONFIG]: result, [PORTAL_CLIENTS]: ok(portalClients) , [ME]: ok({ is_admin: true }) };
     wrapped(<PortalSettingsPage />);
     expect(screen.getByText('Portal Status')).toBeTruthy();
     expect(screen.getByText('Client Permissions')).toBeTruthy();
@@ -272,7 +273,7 @@ describe('portal: neither read may blank the other (#2872)', () => {
   });
 
   it('an unread config is still an outage over the whole page, not a portal switched off', () => {
-    registry.byUrl = { [PORTAL_CONFIG]: failed('Request failed (500)'), [PORTAL_CLIENTS]: ok(portalClients) };
+    registry.byUrl = { [PORTAL_CONFIG]: failed('Request failed (500)'), [PORTAL_CLIENTS]: ok(portalClients) , [ME]: ok({ is_admin: true }) };
     wrapped(<PortalSettingsPage />);
     expect(screen.queryByText('Portal Status')).toBeNull();
     expect(screen.queryByText('Client Permissions')).toBeNull();
@@ -283,7 +284,7 @@ describe('portal: neither read may blank the other (#2872)', () => {
 
   it('a refused clients reload keeps the roster and still counts it', () => {
     const result = staleRead(portalClients);
-    registry.byUrl = { [PORTAL_CONFIG]: ok(portalConfig), [PORTAL_CLIENTS]: result };
+    registry.byUrl = { [PORTAL_CONFIG]: ok(portalConfig), [PORTAL_CLIENTS]: result , [ME]: ok({ is_admin: true }) };
     wrapped(<PortalSettingsPage />);
     expect(screen.getByText('Coral Realty')).toBeTruthy();
     expect(screen.getByText('Harbor Fitness')).toBeTruthy();
@@ -296,7 +297,7 @@ describe('portal: neither read may blank the other (#2872)', () => {
   });
 
   it('an unread roster dashes its own count and never says "No clients yet"', () => {
-    registry.byUrl = { [PORTAL_CONFIG]: ok(portalConfig), [PORTAL_CLIENTS]: failed('Request failed (500)') };
+    registry.byUrl = { [PORTAL_CONFIG]: ok(portalConfig), [PORTAL_CLIENTS]: failed('Request failed (500)') , [ME]: ok({ is_admin: true }) };
     wrapped(<PortalSettingsPage />);
     expect(clientAccessHeader()).toContain('(—)');
     expect(claimsOutsideAlerts(/No clients yet/)).toEqual([]);
@@ -304,7 +305,7 @@ describe('portal: neither read may blank the other (#2872)', () => {
   });
 
   it('a read that answers "there are none" still says so, with no alert', () => {
-    registry.byUrl = { [PORTAL_CONFIG]: ok(portalConfig), [PORTAL_CLIENTS]: ok({ data: [] }) };
+    registry.byUrl = { [PORTAL_CONFIG]: ok(portalConfig), [PORTAL_CLIENTS]: ok({ data: [] }) , [ME]: ok({ is_admin: true }) };
     wrapped(<PortalSettingsPage />);
     expect(screen.getByText('No clients yet')).toBeTruthy();
     expect(clientAccessHeader()).toContain('(0)');
@@ -312,7 +313,7 @@ describe('portal: neither read may blank the other (#2872)', () => {
   });
 
   it('says nothing about freshness when both reads answer', () => {
-    registry.byUrl = { [PORTAL_CONFIG]: ok(portalConfig), [PORTAL_CLIENTS]: ok(portalClients) };
+    registry.byUrl = { [PORTAL_CONFIG]: ok(portalConfig), [PORTAL_CLIENTS]: ok(portalClients) , [ME]: ok({ is_admin: true }) };
     wrapped(<PortalSettingsPage />);
     expect(screen.getByText('Portal Status')).toBeTruthy();
     expect(screen.getByText('Coral Realty')).toBeTruthy();

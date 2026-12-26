@@ -58,6 +58,7 @@ vi.mock('next/navigation', () => ({
 import IndustryTemplatesPage from '@/app/tenant/settings/industry-templates/page';
 
 const TEMPLATES = '/api/tenant/industry-templates';
+const ME = '/api/tenant/me';
 
 // RFC 2606 names + TEST-NET-style ids only: the repo is public.
 const card = (over: Record<string, unknown> = {}) => ({
@@ -99,7 +100,7 @@ const messageless = (data?: unknown): QueryResult => ({
 });
 
 function mount(result: QueryResult) {
-  registry.byUrl = { [TEMPLATES]: result };
+  registry.byUrl = { [TEMPLATES]: result, [ME]: ok({ is_admin: true }) };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><IndustryTemplatesPage /></QueryClientProvider>);
 }

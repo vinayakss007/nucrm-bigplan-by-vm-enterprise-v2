@@ -8,7 +8,7 @@ import { useState, useEffect, useRef, useId, useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Globe, Save, Loader2, Plus, Trash2, CheckCircle, Users } from 'lucide-react';
+import { Globe, Save, Loader2, Plus, Trash2, CheckCircle, Users, ShieldX } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import toast from 'react-hot-toast';
 import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
@@ -81,6 +81,11 @@ export default function PortalSettingsPage() {
   const clientsStale = Boolean(clientsError) && Boolean(clientsData);
   const configReason = configError?.message || 'no response from the server';
   const clientsReason = clientsError?.message || 'no response from the server';
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
 
   // Seed the editable config once from the query.
   useEffect(() => {
@@ -175,6 +180,9 @@ export default function PortalSettingsPage() {
       </div>
     );
   }
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage portal settings.</p></div>;
 
   return (
     <div className="space-y-6 animate-fade-in">
