@@ -15,6 +15,7 @@ import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -38,7 +39,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     return NextResponse.json({ data: row });
  
@@ -67,10 +68,10 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (body.totalValue !== undefined) {
       const v = parseFloat(body.totalValue);
       if (isNaN(v)) {
-        return NextResponse.json({ error: 'totalValue must be a valid number' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'totalValue must be a valid number'), { status: 400 });
       }
       if (v < 0) {
-        return NextResponse.json({ error: 'totalValue must be non-negative' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'totalValue must be non-negative'), { status: 400 });
       }
       body.totalValue = v;
     }
@@ -84,7 +85,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     }
 
     if (Object.keys(allowedFields).length === 0) {
-      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
     const [existing] = await db
@@ -99,7 +100,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     // Optimistic concurrency: reject if another update happened since client read
     const expectedUpdatedAt = body.expectedUpdatedAt ?? body._updated_at;
     const guard = await concurrencyGuard(db, contracts, contractId, ctx.tenantId, expectedUpdatedAt);
@@ -137,10 +138,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
 
       const allowed = VALID_TRANSITIONS[existing.status as string];
       if (allowed && !allowed.includes(allowedFields.status)) {
-        return NextResponse.json(
-          { error: `Invalid status transition: cannot change from '${existing.status}' to '${allowedFields.status}'` },
-          { status: 400 },
-        );
+        return NextResponse.json(apiFail('BAD_REQUEST', `Invalid status transition: cannot change from '${existing.status}' to '${allowedFields.status}'`), { status: 400 });
       }
     }
 
@@ -165,10 +163,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     // this write, so the transition is refused and nothing else lands (no
     // `contract.updated` audit, no success body).
     if (!updated && claimStatus !== null) {
-      return NextResponse.json(
-        { error: `Contract status changed concurrently — cannot move '${claimStatus}' to '${allowedFields.status}'. Reload and retry.` },
-        { status: 409 },
-      );
+      return NextResponse.json(apiFail('CONFLICT', `Contract status changed concurrently — cannot move '${claimStatus}' to '${allowedFields.status}'. Reload and retry.`), { status: 409 });
     }
 
     await logAudit({
@@ -216,7 +211,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       )
       .returning({ id: contracts.id });
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     await logAudit({
       tenantId: ctx.tenantId,

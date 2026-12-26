@@ -14,6 +14,7 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { isUuid } from '@/lib/id';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const MAX_ROWS = 500;
 const OPERATORS = ['>', '<', '>=', '<=', '==', '!='] as const;
@@ -111,7 +112,7 @@ const ruleColumns = {
 function ruleId(req: NextRequest): string | NextResponse {
   const id = new URL(req.url).searchParams.get('id');
   if (!id || !isUuid(id)) {
-    return NextResponse.json({ error: 'id must be a valid id' }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', 'id must be a valid id'), { status: 400 });
   }
   return id;
 }
@@ -124,7 +125,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const rows = await db
       .select(ruleColumns)
@@ -147,7 +148,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (rateLimited) return rateLimited;
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const validated = validateBody(createRuleSchema, await readJsonBody(req));
     if (validated instanceof NextResponse) return validated;
@@ -166,7 +167,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       createdBy: ctx.userId,
     }).returning(ruleColumns);
 
-    if (!row) return NextResponse.json({ error: 'Could not create approval rule' }, { status: 500 });
+    if (!row) return NextResponse.json(apiFail('INTERNAL_ERROR', 'Could not create approval rule'), { status: 500 });
     return NextResponse.json({ data: toApiRule(row) }, { status: 201 });
   } catch (err: unknown) { return apiError(err); }
 });
@@ -176,7 +177,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const id = ruleId(req);
     if (id instanceof NextResponse) return id;
@@ -204,7 +205,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       ))
       .returning(ruleColumns);
 
-    if (!row) return NextResponse.json({ error: 'Approval rule not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Approval rule not found'), { status: 404 });
     return NextResponse.json({ data: toApiRule(row) });
   } catch (err: unknown) { return apiError(err); }
 });
@@ -214,7 +215,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const id = ruleId(req);
     if (id instanceof NextResponse) return id;
@@ -228,7 +229,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       ))
       .returning({ id: approvalRules.id });
 
-    if (!row) return NextResponse.json({ error: 'Approval rule not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Approval rule not found'), { status: 404 });
     return NextResponse.json({ ok: true });
   } catch (err: unknown) { return apiError(err); }
 });

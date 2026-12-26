@@ -17,6 +17,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,7 +30,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     const { id } = await params;
 
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid project ID'), { status: 400 });
     }
 
     // Verify project belongs to tenant
@@ -42,7 +43,7 @@ export const GET = withApiRoute(async (request: NextRequest,
       ));
 
     if (!project) {
-      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Project not found'), { status: 404 });
     }
 
     const data = await db.select()
@@ -73,7 +74,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     const { id } = await params;
 
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid project ID'), { status: 400 });
     }
 
     // Verify project belongs to tenant
@@ -86,7 +87,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       ));
 
     if (!project) {
-      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Project not found'), { status: 404 });
     }
 
     const body = await readJsonBody(request);
@@ -133,7 +134,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     const { id } = await params;
 
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid project ID'), { status: 400 });
     }
 
     const body = await readJsonBody(request);
@@ -163,7 +164,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       .returning();
 
     if (!updated) {
-      return NextResponse.json({ error: 'Milestone not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Milestone not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: updated });
@@ -193,7 +194,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
     const { id } = await params;
 
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid project ID'), { status: 400 });
     }
 
     const body = await readJsonBody(request);
@@ -210,7 +211,7 @@ export const DELETE = withApiRoute(async (request: NextRequest,
       .returning();
 
     if (!deleted) {
-      return NextResponse.json({ error: 'Milestone not found' }, { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'Milestone not found'), { status: 404 });
     }
 
     return NextResponse.json({ data: { id: deleted.id, deleted: true } });

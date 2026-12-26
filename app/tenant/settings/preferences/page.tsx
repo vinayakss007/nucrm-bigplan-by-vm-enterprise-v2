@@ -110,11 +110,8 @@ export default function PreferencesPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      // GET resolves hard defaults + workspace defaults + overrides; PATCH only
-      // what this user changed, or we pin workspace defaults as overrides.
-      const changed: Record<string, unknown> = {};
-      for (const k of Object.keys(prefs)) if (JSON.stringify(prefs[k]) !== JSON.stringify(original?.[k])) changed[k] = prefs[k];
-      if (!Object.keys(changed).length) return;
+      // #5022: persist only changed keys so workspace defaults stay inheritable.
+      const changed = Object.fromEntries(Object.entries(prefs).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(original[k]))) as Prefs;
       await fetchJsonOrThrow('/api/user/preferences', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changed) });
     },
     onSuccess: () => {

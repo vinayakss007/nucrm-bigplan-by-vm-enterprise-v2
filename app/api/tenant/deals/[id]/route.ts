@@ -28,6 +28,7 @@ import { hasRecordGrant } from '@/lib/rbac/record-scope';
 import { stageDealPatchResponse } from '@/lib/rbac/approval-producer';
 import { scheduleDealLostAutomation } from '@/lib/automation/deal-events';
 import { syncCalculatedFields } from '@/lib/formula/sync';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -65,14 +66,14 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // RBAC: if user lacks view_all, allow own records and explicit per-record
     // read grants (#2597 A2).
     if (!can(ctx, 'deals.view_all')) {
       const isOwner = row.assignedTo === ctx.userId || row.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'deals', row.id, 'read'))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -122,7 +123,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     let normalizedAmount: string | undefined;
     if (rawAmount !== undefined) {
       if (!Number.isFinite(rawAmount) || rawAmount < 0 || rawAmount > 999_999_999) {
-        return NextResponse.json({ error: 'amount must be between 0 and 999,999,999' }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', 'amount must be between 0 and 999,999,999'), { status: 400 });
       }
       normalizedAmount = rawAmount.toString();
     }
@@ -148,7 +149,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
         tenantId: ctx.tenantId,
       });
       if (!stageResult.ok) {
-        return NextResponse.json({ error: stageFailureMessage(stageResult) }, { status: 400 });
+        return NextResponse.json(apiFail('BAD_REQUEST', stageFailureMessage(stageResult)), { status: 400 });
       }
       resolvedStageId = stageResult.stageId;
       resolvedStageName = stageResult.stageName;
@@ -160,13 +161,13 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       .where(and(eq(deals.id, dealId), eq(deals.tenantId, ctx.tenantId), sql`${deals.deletedAt} IS NULL`))
       .limit(1);
 
-    if (!prev) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!prev) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     // RBAC: if user lacks view_all, allow own records and explicit write grants
     if (!can(ctx, 'deals.view_all')) {
       const isOwner = prev.assignedTo === ctx.userId || prev.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'deals', dealId, 'write'))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -333,10 +334,10 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
         .where(and(eq(deals.id, dealId), eq(deals.tenantId, ctx.tenantId), sql`${deals.deletedAt} IS NULL`))
         .limit(1);
 
-      if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      if (!existing) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       const isOwner = existing.assignedTo === ctx.userId || existing.createdBy === ctx.userId;
       if (!isOwner && !(await hasRecordGrant(ctx, 'deals', dealId, 'admin'))) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
       }
     }
 
@@ -367,7 +368,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
       return [r] as const;
     });
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
     await logAudit({
       tenantId: ctx.tenantId,

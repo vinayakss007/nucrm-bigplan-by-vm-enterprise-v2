@@ -27,6 +27,7 @@ import { logAudit } from '@/lib/audit';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { tagActionSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 type Counts = { leads: number; contacts: number; companies: number; total: number };
 
@@ -72,7 +73,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const tags = await aggregateTags(ctx.tenantId);
     return NextResponse.json({ tags, total: tags.length });
@@ -133,7 +134,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (rateLimited) return rateLimited;
     ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
-    if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const body = await readJsonBody(req);
     const parsed = validateBody(tagActionSchema, body);
@@ -141,8 +142,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const { action, tag: fromTag, new_tag: toTag, tags } = parsed.data;
 
     if (action === 'rename') {
-      if (!fromTag || !toTag) return NextResponse.json({ error: 'tag and new_tag required' }, { status: 400 });
-      if (fromTag === toTag) return NextResponse.json({ error: 'old and new must differ' }, { status: 400 });
+      if (!fromTag || !toTag) return NextResponse.json(apiFail('BAD_REQUEST', 'tag and new_tag required'), { status: 400 });
+      if (fromTag === toTag) return NextResponse.json(apiFail('BAD_REQUEST', 'old and new must differ'), { status: 400 });
       const counts = await renameAcrossTables(ctx.tenantId, fromTag, toTag);
       const total = counts.leads + counts.contacts + counts.companies;
       await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'tag_rename', entityType: 'tag',
@@ -153,8 +154,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (action === 'merge') {
       const sources: string[] = (tags ?? []).filter(Boolean);
       const target = toTag ?? '';
-      if (sources.length < 2) return NextResponse.json({ error: 'pick at least 2 source tags' }, { status: 400 });
-      if (!target) return NextResponse.json({ error: 'new_tag (target) required' }, { status: 400 });
+      if (sources.length < 2) return NextResponse.json(apiFail('BAD_REQUEST', 'pick at least 2 source tags'), { status: 400 });
+      if (!target) return NextResponse.json(apiFail('BAD_REQUEST', 'new_tag (target) required'), { status: 400 });
 
       const totalCounts = { leads: 0, contacts: 0, companies: 0 };
       for (const src of sources) {
@@ -169,7 +170,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     }
 
     if (action === 'delete') {
-      if (!fromTag) return NextResponse.json({ error: 'tag required' }, { status: 400 });
+      if (!fromTag) return NextResponse.json(apiFail('BAD_REQUEST', 'tag required'), { status: 400 });
       const counts = await deleteAcrossTables(ctx.tenantId, fromTag);
       const total = counts.leads + counts.contacts + counts.companies;
       await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'tag_delete', entityType: 'tag',
@@ -177,7 +178,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ ok: true, counts, total });
     }
 
-    return NextResponse.json({ error: `unknown action: ${action}` }, { status: 400 });
+    return NextResponse.json(apiFail('BAD_REQUEST', `unknown action: ${action}`), { status: 400 });
  
  
   } catch (err) {
