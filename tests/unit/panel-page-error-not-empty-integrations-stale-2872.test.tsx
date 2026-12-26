@@ -68,6 +68,7 @@ vi.mock('@/components/ui/confirm-dialog', () => ({
 import IntegrationsPage from '@/app/tenant/settings/integrations/page';
 
 const INTEGRATIONS_URL = '/api/tenant/integrations';
+const ME = '/api/tenant/me';
 const NOW = '2026-03-04T10:00:00.000Z';
 
 /** Two connectors, one switched off, so "the rows are still operable" can be read off the
@@ -105,7 +106,7 @@ const alerts = () =>
 let client: QueryClient;
 const mount = (result: QueryResult) => {
   cleanup();
-  registry.byUrl = { [INTEGRATIONS_URL]: result };
+  registry.byUrl = { [INTEGRATIONS_URL]: result, [ME]: ok({ is_admin: true }) };
   return render(
     <QueryClientProvider client={client}>
       <IntegrationsPage />
