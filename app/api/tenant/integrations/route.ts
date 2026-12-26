@@ -36,10 +36,13 @@ interface IntegrationRow {
  * with `app/api/tenant/plugin-engine/route.ts`, because two copies of a secret-name
  * regex drift and the second copy is the one that leaks.
  */
-function maskIntegration(row: IntegrationRow) {
-  const { publicConfig, credentialKeys } = splitConfigCredentials(row.config);
-  const { tenantId: _tenantId, ...safe } = row as IntegrationRow & { tenantId?: string };
-  return { ...safe, config: publicConfig, credentialKeys };
+// #5061 (2026-12-26): `tenantId` leaves the response alongside the credentials.
+// The row still spreads in full — every other column ships, which is what #3761's
+// pin checks — only the tenant key is dropped.
+function maskIntegration(integration: IntegrationRow) {
+  const { publicConfig, credentialKeys } = splitConfigCredentials(integration.config);
+  const { tenantId: _tenantId, ...row } = integration as IntegrationRow & { tenantId?: string };
+  return { ...row, config: publicConfig, credentialKeys };
 }
 
 export const GET = withApiRoute(async (request: NextRequest) => {
