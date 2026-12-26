@@ -42,14 +42,17 @@ export const GET = withApiRoute(async (req: NextRequest) => {
   
     const total = countResult?.count ?? 0;
  
-    const formsWithEmbed = allForms.map((f) => ({
-      ...f,
-      embed_code: `<iframe src="${appUrl}/lead-capture?form=${f.id}" 
+    const formsWithEmbed = allForms.map((f) => {
+      const { tenantId: _tenantId, ...safe } = f as typeof f & { tenantId?: string };
+      return {
+        ...safe,
+        embed_code: `<iframe src="${appUrl}/lead-capture?form=${f.id}" 
   style="width:100%;min-height:500px;border:none;border-radius:8px;" 
   title="${f.name}" loading="lazy" allow="clipboard-write"></iframe>
 <!-- Powered by abetworks.in — NuCRM -->`,
-      public_url: `${appUrl}/lead-capture?form=${f.id}`
-    }));
+        public_url: `${appUrl}/lead-capture?form=${f.id}`
+      };
+    });
 
     return NextResponse.json({ data: formsWithEmbed, total, limit, offset, hasMore: offset + allForms.length < total });
  
@@ -108,8 +111,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   allow="clipboard-write"></iframe>
 <!-- Powered by abetworks.in — NuCRM -->`;
 
+    const { tenantId: _tenantId, ...safeForm } = newForm as typeof newForm & { tenantId?: string };
     return NextResponse.json({ 
-      data: { ...newForm, embed_code: embedCode, public_url: `${appUrl}/lead-capture?form=${newForm.id}` }
+      data: { ...safeForm, embed_code: embedCode, public_url: `${appUrl}/lead-capture?form=${newForm.id}` }
     }, { status: 201 });
  
  
