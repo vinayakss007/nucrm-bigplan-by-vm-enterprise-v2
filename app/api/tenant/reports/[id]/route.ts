@@ -47,7 +47,6 @@ export const GET = withApiRoute(async (request: NextRequest,
 
     const report = await db.select({
       id: savedReports.id,
-      tenantId: savedReports.tenantId,
       name: savedReports.name,
       reportType: savedReports.reportType,
       config: savedReports.config,

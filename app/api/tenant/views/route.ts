@@ -12,6 +12,7 @@ import { savedViews } from '@/drizzle/schema';
 import { eq, and, or, desc, isNull } from 'drizzle-orm';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/views
@@ -88,7 +89,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       isDefault: false,
     }).returning();
 
-    return NextResponse.json({ data: view }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(view) }, { status: 201 });
   } catch (err: unknown) {
     return apiError(err);
   }

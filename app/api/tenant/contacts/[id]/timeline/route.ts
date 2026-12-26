@@ -17,6 +17,7 @@ import { parseLimitOffset } from '@/lib/api/query-params';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { isEntityId } from '@/lib/id';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * Can this caller open the contact these entries belong to?
@@ -167,7 +168,7 @@ export const POST = withApiRoute(async (request: NextRequest,
 
     return NextResponse.json({
       ok: true,
-      data: newActivity,
+      data: stripTenantId(newActivity),
     }, { status: 201 });
  
  

@@ -17,6 +17,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { isEntityId } from '@/lib/id';
 import type { AuthContext } from '@/lib/auth/middleware';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * The trail of a record is read with the record's own rule: `contacts/[id]:82-87`
@@ -154,7 +155,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     // Process mentions for notifications
     await processMentions(description.trim(), ctx.tenantId, ctx.userId, `/tenant/contacts/${id}`);
 
-    return NextResponse.json({ data: row }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
  
  
   } catch (err) { 

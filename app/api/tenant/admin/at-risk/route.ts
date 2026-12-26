@@ -20,6 +20,7 @@ import { logAudit } from '@/lib/audit';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { atRiskRuleSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -78,7 +79,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       newData: row,
     });
 
-    return NextResponse.json(row);
+    return NextResponse.json(stripTenantId(row));
   } catch (error) {
     return apiError(error);
   }

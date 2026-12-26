@@ -462,7 +462,12 @@ describe('#3193 both reads derive the number from sequence_enrollments', () => {
     // Every other column of the row still ships: the derivation replaces the value,
     // not the payload shape the other consumers (`contacts-data-table`, `leads-client`)
     // read off this route.
-    expect(row!).toMatchObject({ id: SEQ, name: 'Nurture drip', status: 'active', tenantId: TENANT });
+    expect(row!).toMatchObject({ id: SEQ, name: 'Nurture drip', status: 'active' });
+    // 2026-12-26 (#5061 response-shape audit): `tenantId` is no longer part of this
+    // payload — the list strips it the way every other list route does, and no
+    // consumer reads it (`automation/page.tsx` and `automation/sequences/page.tsx`
+    // take id/name/status/enrollCount only), so the row is asserted without it.
+    expect(row!).not.toHaveProperty('tenantId');
   });
 
   it('the detail route agrees with the list', async () => {

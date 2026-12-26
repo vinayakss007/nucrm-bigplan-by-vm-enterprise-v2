@@ -250,10 +250,10 @@ export default function CustomEntityRecordsPage() {
                     <td key={f.name} className="px-3 py-2 truncate max-w-[240px]">{cellText(f, row.data[f.name])}</td>
                   ))}
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    <button aria-label="Edit record" onClick={() => openEdit(row)} className="p-1.5 rounded hover:bg-accent text-muted-foreground"><Pencil className="w-4 h-4" /></button>
-                    <button aria-label="Delete record" onClick={() => {
+                    <button type="button" aria-label="Edit record" onClick={() => openEdit(row)} className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg hover:bg-accent text-muted-foreground transition-colors"><Pencil className="w-4 h-4" /></button>
+                    <button type="button" aria-label="Delete record" onClick={() => {
                       void confirmThen('Delete this record?', async () => { await deleteRow.mutateAsync(row.id); });
-                    }} className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"><Trash2 className="w-4 h-4" /></button>
+                    }} className="inline-flex items-center justify-center min-h-9 min-w-9 rounded-lg border border-transparent hover:border-red-200 hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors ml-2"><Trash2 className="w-4 h-4" /></button>
                   </td>
                 </tr>
               ))}

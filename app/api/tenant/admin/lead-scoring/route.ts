@@ -27,6 +27,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard, updatedAtMs } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -90,7 +91,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       entityId: row?.id, newData: { factor: parsed.data.factor, weight: parsed.data.weight },
     });
 
-    return NextResponse.json({ rule: row });
+    return NextResponse.json({ rule: stripTenantId(row as unknown as Record<string, unknown>) });
   } catch (err) {
     return apiError(err);
   }
@@ -140,7 +141,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       entityId: row.id, newData: updateData,
     });
 
-    return NextResponse.json({ rule: row });
+    return NextResponse.json({ rule: stripTenantId(row as unknown as Record<string, unknown>) });
   } catch (err) {
     return apiError(err);
   }

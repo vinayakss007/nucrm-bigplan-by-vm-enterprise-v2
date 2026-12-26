@@ -9,10 +9,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, FileText, ExternalLink, Copy, Check, ToggleLeft, ToggleRight,
-  Trash2, Loader2, X, Eye, ChevronRight, BarChart3 } from 'lucide-react';
+  Trash2, Loader2, X, Eye, BarChart3 } from 'lucide-react';
+import SubmissionActions from './submission-actions';
 import { cn, formatRelativeTime } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import Pagination from '@/components/tenant/pagination';
@@ -62,7 +62,6 @@ const FIELD_TYPES = [
 const limit = 20;
 
 export default function FormsPage() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [_selected, _setSelected] = useState<FormItem | null>(null);
@@ -426,30 +425,18 @@ export default function FormsPage() {
                             </span>
                           </div>
                           
-                          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                             {Object.entries(sub.data || {}).map(([key, val]) => (
                               <div key={key} className="bg-muted/50 rounded-lg p-2.5">
                                 <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-0.5">{key}</p>
-                                <p className="text-xs font-medium truncate" title={String(val)}>
+                                <p className="text-xs font-medium whitespace-pre-wrap break-words" title={String(val)}>
                                   {typeof val === 'boolean' ? (val ? 'Yes' : 'No') : String(val)}
                                 </p>
                               </div>
                             ))}
                           </div>
-                          
-                          {sub.contact_id && (
-                            <div className="mt-3 flex justify-end">
-                              <button 
-                                onClick={() => {
-                                  setViewingSubmissions(null);
-                                  router.push(`/tenant/contacts/${sub.contact_id}`);
-                                }}
-                                className="text-[11px] font-bold text-violet-600 hover:underline flex items-center gap-1"
-                              >
-                                View Contact Profile <ChevronRight className="w-3 h-3" />
-                              </button>
-                            </div>
-                          )}
+
+                          <SubmissionActions sub={sub} onDismiss={() => setViewingSubmissions(null)} />
                         </div>
                       ))}
                     </div>

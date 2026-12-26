@@ -19,6 +19,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { randomUUID } from 'crypto';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 // H-C: upload validation, mirroring app/api/tenant/documents/upload-url.
 // Allowlist (not blocklist): anything not listed is rejected, preventing stored
@@ -144,7 +145,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         parentId: folderId || null,
       }).returning();
 
-      return NextResponse.json({ data: { folder } }, { status: 201 });
+      return NextResponse.json({ data: { folder: stripTenantId(folder) } }, { status: 201 });
     }
 
     // Handle document upload - generate presigned URL
@@ -237,7 +238,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     }).returning();
 
     return NextResponse.json({
-      data: { document: doc, uploadUrl },
+      data: { document: stripTenantId(doc), uploadUrl },
     }, { status: 201 });
  
  

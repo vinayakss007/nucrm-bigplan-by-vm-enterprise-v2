@@ -15,6 +15,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -131,7 +132,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       return NextResponse.json(apiFail('CONFLICT', 'Task is already linked to this project'), { status: 409 });
     }
 
-    return NextResponse.json({ data: link }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(link) }, { status: 201 });
  
  
   } catch (err) {

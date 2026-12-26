@@ -16,6 +16,7 @@ import { concurrencyGuardById, updatedAtMs } from '@/lib/api/concurrency';
 import { isValidNativeTarget, NATIVE_TARGETS } from '@/lib/webhooks/field-mapping';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * Inbound webhook field mappings.
@@ -162,7 +163,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
 
     return NextResponse.json({
       message: `Mapping '${sourceKey}' -> ${targetType}:${targetKey} created for ${entityType}`,
-      mapping: results[0]!,
+      mapping: stripTenantId(results[0]! as unknown as Record<string, unknown>),
     }, { status: 201 });
  
  
@@ -232,7 +233,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json(apiFail('CONFLICT', 'Mapping was modified by another user — please refresh'), { status: 409 });
     }
 
-    return NextResponse.json({ message: 'Mapping updated', mapping: results[0]! });
+    return NextResponse.json({ message: 'Mapping updated', mapping: stripTenantId(results[0]! as unknown as Record<string, unknown>) });
  
  
   } catch (err) {
@@ -270,9 +271,10 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json(apiFail('NOT_FOUND', 'Mapping not found'), { status: 404 });
     }
 
+    const safeMapping = stripTenantId(results[0]! as unknown as Record<string, unknown>);
     return NextResponse.json({
       message: `Mapping '${results[0]!.sourceKey}' deleted`,
-      mapping: results[0]!,
+      mapping: safeMapping,
     });
  
  

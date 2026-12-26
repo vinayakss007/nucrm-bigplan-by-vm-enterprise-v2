@@ -20,6 +20,7 @@ import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const PATCH = withApiRoute(async (req: NextRequest,
   { params }: { params: Promise<{ id: string }> }) => {
@@ -65,7 +66,7 @@ export const PATCH = withApiRoute(async (req: NextRequest,
       entityId: id, newData: body,
     });
 
-    return NextResponse.json({ rule: row });
+    return NextResponse.json({ rule: stripTenantId(row as unknown as Record<string, unknown>) });
   } catch (err) {
     return apiError(err);
   }

@@ -97,7 +97,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       createdBy: ctx.userId,
     }).returning();
 
-    return NextResponse.json({ ok: true, data: created }, { status: 201 });
+    const { tenantId: _tenantId, ...safeCreated } = created ?? {};
+    return NextResponse.json({ ok: true, data: safeCreated }, { status: 201 });
   } catch (err) {
     await logError({ error: err, context: 'reports saved POST', requestMethod: 'POST' });
     return apiError(err);

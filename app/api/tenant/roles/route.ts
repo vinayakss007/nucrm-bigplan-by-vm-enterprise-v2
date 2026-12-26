@@ -14,6 +14,7 @@ import { roles } from '@/drizzle/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -79,7 +80,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ data: newRole }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(newRole) }, { status: 201 });
  
  
   } catch (err) {
