@@ -20,9 +20,10 @@ const data = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/query/client', () => ({
-  useApiQuery: () => ({
-    data: { data: data.integrations }, error: null, isLoading: false, refetch: vi.fn(),
-  }),
+  useApiQuery: (_key: unknown, url: string) => {
+    if (url === '/api/tenant/me') return { data: { is_admin: true }, error: null, isLoading: false, refetch: vi.fn() };
+    return { data: { data: data.integrations }, error: null, isLoading: false, refetch: vi.fn() };
+  },
 }));
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('@/components/ui/confirm-dialog', () => ({
