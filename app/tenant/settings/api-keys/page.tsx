@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
-import { Key, Plus, Trash2, Copy, CheckCircle } from 'lucide-react';
+import { Key, Plus, Trash2, Copy, CheckCircle, ShieldX } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -46,6 +46,11 @@ export default function APIKeysPage() {
     '/api/tenant/api-keys',
   );
   const keys: ApiKey[] = data?.data ?? [];
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  const isAdmin = meData?.is_admin ?? false;
   // #2872: `create` and `del` both end in `reload()`, which invalidates this exact key — so
   // a refused refresh is the ordinary state right after the operator pressed a button, and
   // TanStack Query hands the page back the `data` it already had. `keysError` alone settled
@@ -101,6 +106,15 @@ export default function APIKeysPage() {
   };
 
   const toggleScope = (s:string) => setForm(f=>({...f, scopes: f.scopes.includes(s)?f.scopes.filter(x=>x!==s):[...f.scopes,s]}));
+
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage API keys.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-5 animate-fade-in">
