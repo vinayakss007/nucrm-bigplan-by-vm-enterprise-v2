@@ -6,9 +6,11 @@ const mockValues = vi.fn();
 const mockOnConflictDoNothing = vi.fn();
 mockValues.mockReturnValue({ onConflictDoNothing: mockOnConflictDoNothing });
 mockInsert.mockReturnValue({ values: mockValues });
+// tenant roles can read (not write) the `modules` registry: existence is checked with select().from().where().limit()
+const mockSelect = vi.fn(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 'registered' }] }) }) }));
 
 vi.mock('@/drizzle/db', () => ({
-  db: { insert: mockInsert },
+  db: { insert: mockInsert, select: mockSelect },
 }));
 
 vi.mock('@/drizzle/schema/modules', () => ({

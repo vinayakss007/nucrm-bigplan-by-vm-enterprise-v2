@@ -7,11 +7,13 @@ vi.mock('@/drizzle/db', () => ({
         onConflictDoNothing: vi.fn(),
       })),
     })),
+    // registry existence check (tenant roles may read, not write, `modules`)
+    select: vi.fn(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 'registered' }] }) }) })),
   },
 }));
 
 vi.mock('@/drizzle/schema/modules', () => ({
-  modules: { _table: 'modules' },
+  modules: { _table: 'modules', id: 'id' },
   tenantModules: { _table: 'tenantModules' },
 }));
 
@@ -56,6 +58,7 @@ describe('auto-install', () => {
         onConflictDoNothing: vi.fn(),
       })),
     }));
+    (db.select as ReturnType<typeof vi.fn>).mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [{ id: 'registered' }] }) }) }));
   });
 
   describe('getDefaultModulesForPlan', () => {
@@ -187,130 +190,80 @@ describe('auto-install', () => {
   });
 
   describe('installTemplateModules', () => {
-    it('inserts each valid template module into both tables for the tenant', async () => {
+    // The modules registry is super-admin-write (RLS). Tenant-context installs must only READ it
+    // (select) and insert tenant_modules rows; inserting into `modules` fails under RLS.
+    const captureInserts = async () => {
+      const { db } = await import('@/drizzle/db');
+      const captured: Array<{ table: unknown; data: Record<string, unknown> }> = [];
+      (db.insert as ReturnType<typeof vi.fn>).mockImplementation((table: unknown) => ({
+        values: vi.fn((data: Record<string, unknown>) => {
+          captured.push({ table, data });
+          return { onConflictDoNothing: vi.fn() };
+        }),
+      }));
+      return captured;
+    };
+
+    it('inserts only tenant_modules rows (never the global registry) for each valid template module', async () => {
       const { modules: mTable, tenantModules: tmTable } = await import('@/drizzle/schema/modules');
       const { db } = await import('@/drizzle/db');
       const { installTemplateModules } = await import('@/lib/modules/auto-install');
-
       await installTemplateModules('tenant-1', 'real_estate');
-
-      expect(db.insert).toHaveBeenCalledTimes(6);
-      expect(db.insert).toHaveBeenNthCalledWith(1, mTable);
-      expect(db.insert).toHaveBeenNthCalledWith(2, tmTable);
-      expect(db.insert).toHaveBeenNthCalledWith(3, mTable);
-      expect(db.insert).toHaveBeenNthCalledWith(4, tmTable);
-      expect(db.insert).toHaveBeenNthCalledWith(5, mTable);
-      expect(db.insert).toHaveBeenNthCalledWith(6, tmTable);
+      expect(db.insert).toHaveBeenCalledTimes(3);
+      expect(db.insert).not.toHaveBeenCalledWith(mTable);
+      expect(db.insert).toHaveBeenNthCalledWith(1, tmTable);
+      expect(db.select).toHaveBeenCalledTimes(3);
     });
 
-    it('passes correct values to the modules insert', async () => {
-      const { db } = await import('@/drizzle/db');
+    it('passes correct values to the tenant_modules insert', async () => {
       const { installTemplateModules } = await import('@/lib/modules/auto-install');
-
-      const captured: unknown[] = [];
-      (db.insert as ReturnType<typeof vi.fn>).mockImplementation((table: unknown) => ({
-        values: vi.fn((data: unknown) => {
-          captured.push({ table, data });
-          return { onConflictDoNothing: vi.fn() };
-        }),
-      }));
-
+      const captured = await captureInserts();
       await installTemplateModules('tenant-1', 'real_estate');
-
-      const coreCrmInsert = captured[0] as { table: unknown; data: Record<string, unknown> };
-      expect(coreCrmInsert.data).toMatchObject({
-        id: 'core-crm',
-        name: 'Core CRM',
-        version: '1.0.0',
-        description: 'Core CRM module',
-        category: 'utility',
-        icon: '📋',
-        manifest: expect.objectContaining({ id: 'core-crm' }),
-      });
-
-      const coreCrmTmInsert = captured[1] as { data: Record<string, unknown> };
-      expect(coreCrmTmInsert.data).toMatchObject({
-        tenantId: 'tenant-1',
-        moduleId: 'core-crm',
-        status: 'active',
-        enabledFeatures: [],
-        settings: {},
-      });
+      expect(captured[0]!.data).toMatchObject({ tenantId: 'tenant-1', moduleId: 'core-crm', status: 'active', enabledFeatures: [], settings: {} });
     });
 
     it('skips ghost-module that is not in BUILTIN_MODULES', async () => {
-      const { modules: mTable } = await import('@/drizzle/schema/modules');
-      const { db } = await import('@/drizzle/db');
       const { installTemplateModules } = await import('@/lib/modules/auto-install');
-
-      const captured: unknown[] = [];
-      (db.insert as ReturnType<typeof vi.fn>).mockImplementation((table: unknown) => ({
-        values: vi.fn((data: unknown) => {
-          captured.push({ table, data });
-          return { onConflictDoNothing: vi.fn() };
-        }),
-      }));
-
+      const captured = await captureInserts();
       await installTemplateModules('tenant-1', 'real_estate');
+      const ids = captured.map(c => c.data.moduleId);
+      expect(ids).toEqual(['core-crm', 'automation-basic', 'forms-builder']);
+      expect(ids).not.toContain('ghost-module');
+    });
 
-      const moduleInserts = captured.filter(
-        (c: unknown) => (c as { table: unknown }).table === mTable,
-      ) as Array<{ data: Record<string, unknown> }>;
-      const insertedIds = moduleInserts.map(c => c.data.id);
-      expect(insertedIds).toContain('core-crm');
-      expect(insertedIds).toContain('automation-basic');
-      expect(insertedIds).toContain('forms-builder');
-      expect(insertedIds).not.toContain('ghost-module');
+    it('reports a module as failed (no tenant row) when it is missing from the registry', async () => {
+      const { db } = await import('@/drizzle/db');
+      (db.select as ReturnType<typeof vi.fn>).mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }));
+      const { installTemplateModules } = await import('@/lib/modules/auto-install');
+      const res = await installTemplateModules('tenant-1', 'real_estate');
+      expect(res.failed).toEqual(['core-crm', 'automation-basic', 'forms-builder']);
+      expect(res.installed).toBe(0);
+      expect(db.insert).not.toHaveBeenCalled();
     });
 
     it('is a no-op when template does not exist', async () => {
       const { db } = await import('@/drizzle/db');
       const { installTemplateModules } = await import('@/lib/modules/auto-install');
-
       await installTemplateModules('tenant-1', 'nonexistent');
-
       expect(db.insert).not.toHaveBeenCalled();
     });
 
-    it('logs error to console.error and does not throw when db fails', async () => {
+    it('logs the error and does not throw when the tenant insert fails', async () => {
       const { db } = await import('@/drizzle/db');
       const { installTemplateModules } = await import('@/lib/modules/auto-install');
-
       const error = new Error('Connection refused');
-      (db.insert as ReturnType<typeof vi.fn>).mockImplementation(() => ({
-        values: vi.fn(() => ({
-          onConflictDoNothing: vi.fn().mockRejectedValue(error),
-        })),
-      }));
-
+      (db.insert as ReturnType<typeof vi.fn>).mockImplementation(() => ({ values: vi.fn(() => ({ onConflictDoNothing: vi.fn().mockRejectedValue(error) })) }));
       await expect(installTemplateModules('tenant-1', 'real_estate')).resolves.toMatchObject({ failed: expect.any(Array) });
       expect(mockLoggerError).toHaveBeenCalledWith('[auto-install] Failed to install template module', expect.objectContaining({ error: error.message }));
     });
 
-    it('installs saas template modules (including analytics-pro that gets skipped)', async () => {
-      const { modules: mTable } = await import('@/drizzle/schema/modules');
-      const { db } = await import('@/drizzle/db');
+    it('installs saas template modules (analytics-pro is not a builtin so it is skipped)', async () => {
       const { installTemplateModules } = await import('@/lib/modules/auto-install');
-
-      const captured: unknown[] = [];
-      (db.insert as ReturnType<typeof vi.fn>).mockImplementation((table: unknown) => ({
-        values: vi.fn((data: unknown) => {
-          captured.push({ table, data });
-          return { onConflictDoNothing: vi.fn() };
-        }),
-      }));
-
+      const captured = await captureInserts();
       await installTemplateModules('tenant-1', 'saas');
-
-      const moduleInserts = captured.filter(
-        (c: unknown) => (c as { table: unknown }).table === mTable,
-      ) as Array<{ data: Record<string, unknown> }>;
-      const insertedIds = moduleInserts.map(c => c.data.id);
-      expect(insertedIds).toContain('core-crm');
-      expect(insertedIds).toContain('automation-pro');
-      expect(insertedIds).toContain('ai-assistant');
-      expect(insertedIds).not.toContain('analytics-pro');
-      expect(insertedIds.length).toBe(3);
+      const ids = captured.map(c => c.data.moduleId);
+      expect(ids).toEqual(['core-crm', 'automation-pro', 'ai-assistant']);
+      expect(ids).not.toContain('analytics-pro');
     });
   });
 
