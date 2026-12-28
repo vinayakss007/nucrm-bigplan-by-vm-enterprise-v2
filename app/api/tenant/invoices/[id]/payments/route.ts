@@ -18,7 +18,7 @@ import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm, requireCsrf } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { invoices } from '@/drizzle/schema';
+import { invoices, activities } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
@@ -125,6 +125,30 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
         status: totals.status,
       },
     });
+
+    // Surface the payment on the customer's timeline (best-effort: the payment is already committed).
+    try {
+      const [inv] = await db
+        .select({ contactId: invoices.contactId, dealId: invoices.dealId, invoiceNumber: invoices.invoiceNumber })
+        .from(invoices)
+        .where(and(eq(invoices.id, invoiceId), eq(invoices.tenantId, ctx.tenantId)))
+        .limit(1);
+      if (inv) {
+        await db.insert(activities).values({
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          entityType: 'invoice',
+          entityId: invoiceId,
+          contactId: inv.contactId ?? null,
+          dealId: inv.dealId ?? null,
+          eventType: totals.status === 'paid' ? 'invoice_paid' : 'payment_recorded',
+          description: `Payment of ${v.amount} recorded on invoice ${inv.invoiceNumber ?? ''} (${totals.status})`.replace(/\s+/g, ' '),
+          metadata: { invoice_id: invoiceId, payment_id: payment.id, amount: v.amount, status: totals.status },
+        });
+      }
+    } catch (err) {
+      void logError({ error: err, context: 'invoice payment activity', tenantId: ctx.tenantId, level: 'warning' });
+    }
 
     return NextResponse.json({ data: { payment, invoice: totals } }, { status: 201 });
   } catch (err) {
