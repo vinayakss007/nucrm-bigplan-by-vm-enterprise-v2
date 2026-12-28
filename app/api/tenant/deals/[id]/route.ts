@@ -397,8 +397,8 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
  
 async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals.$inferSelect | undefined) {
   if (!row) return;
-  // Fire Webhooks
-  await fireWebhooks(ctx.tenantId, 'deal.won', {
+  // Fire webhooks detached (#5177): awaiting a fresh-pin fan-out while pinned starved the pool.
+  void fireWebhooks(ctx.tenantId, 'deal.won', {
     id: dealId,
     title: row.title,
     amount: row.amount,
