@@ -134,7 +134,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             status: status ?? 'draft',
             subtotal: subtotal.toFixed(2),
             discount: String(discount ?? 0),
-            tax: taxAmount.toFixed(2),
+            // an explicit document tax is stored as sent; a line-derived one is a computed amount
+            tax: money(tax) > 0 ? String(tax) : taxAmount.toFixed(2),
             totalAmount: totalAmount.toFixed(2),
             expiresAt: expiryDate ? new Date(expiryDate) : null,
             notes,
