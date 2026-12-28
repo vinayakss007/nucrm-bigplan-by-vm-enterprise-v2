@@ -397,11 +397,7 @@ export const DELETE = withApiRoute(async (req: NextRequest, { params }: { params
  
 async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals.$inferSelect | undefined) {
   if (!row) return;
-  // Fire Webhooks
-  // Detached on purpose (#5177): fireWebhooks runs on a FRESH pinned connection (withFreshTenantPin).
-  // Awaiting it here held this request's connection while waiting for a second one, so under
-  // concurrency every request held one and waited for another and the pool starved (500s; writes
-  // that had committed were reported as failures). Delivery itself is the BullMQ `webhooks` worker.
+  // Fire webhooks detached (#5177): awaiting a fresh-pin fan-out while pinned starved the pool.
   void fireWebhooks(ctx.tenantId, 'deal.won', {
     id: dealId,
     title: row.title,
