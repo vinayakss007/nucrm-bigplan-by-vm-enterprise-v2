@@ -345,7 +345,11 @@ export async function POST(req: NextRequest) {
       }
 
       // Trigger "Form Submitted" webhook/automation
-      await fireWebhooks(form.tenantId, 'contact.created', { 
+      // Detached on purpose (#5177): fireWebhooks runs on a FRESH pinned connection (withFreshTenantPin).
+      // Awaiting it here held this request's connection while waiting for a second one, so under
+      // concurrency every request held one and waited for another and the pool starved (500s; writes
+      // that had committed were reported as failures). Delivery itself is the BullMQ `webhooks` worker.
+      void fireWebhooks(form.tenantId, 'contact.created', { 
         form_id: form.id, 
         form_name: form.name,
         contact_id: contactId,
