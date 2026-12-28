@@ -75,6 +75,7 @@
 - [x] D1. Use `deploy/.env.production` as template
 - [x] D2. Run `bash deploy/generate-secrets.sh`
 - [x] D3. `npm run db:migrate`
+- [ ] D3b. `npm run db:seed-plans` — a migrated database has an EMPTY plan catalogue (only the refused-in-production dev seed filled it), so the tenant billing page lists no plans. Idempotent; never overwrites a plan an operator has edited.
 - [x] D4. `npm run build`
 - [x] D5. `pm2 start ecosystem.config.cjs`
 - [x] D6. Set `COOKIE_SECURE=true`
