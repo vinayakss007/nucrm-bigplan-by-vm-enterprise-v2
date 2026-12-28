@@ -343,15 +343,11 @@ export class ModuleRegistry {
     
     try {
       await db.transaction(async (tx) => {
-        await tx.insert(modules).values({
-          id: moduleId,
-          name: manifest.name,
-          version: manifest.version,
-          description: manifest.description,
-          category: manifest.category,
-          icon: manifest.icon,
-          manifest: manifest,
-        }).onConflictDoNothing();
+        // `modules` is the global catalogue and only super-admins may write it (RLS INSERT policy,
+        // evaluated even for ON CONFLICT DO NOTHING). Tenants may only read it, so verify the row
+        // exists instead of inserting; otherwise every tenant-initiated install fails.
+        const [registered] = await tx.select({ id: modules.id }).from(modules).where(eq(modules.id, moduleId)).limit(1);
+        if (!registered) throw new Error(`Module "${moduleId}" is not in the registry (seed the modules table)`);
 
         await tx.insert(tenantModules).values({
           tenantId,
