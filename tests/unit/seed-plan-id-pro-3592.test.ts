@@ -13,7 +13,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const read = (rel: string) => readFileSync(new URL(`../../${rel}`, import.meta.url).pathname, 'utf8');
-const SEED = read('scripts/seed-dev.ts');
+// The plan rows live in scripts/seed/plans.ts (shared by seed-dev.ts and the production seed-plans.ts).
+const SEED = read('scripts/seed/plans.ts');
 const CHECKOUT = read('app/api/tenant/billing/checkout/route.ts');
 const REGISTRY = read('lib/modules/registry.ts');
 const STRIPE_CATALOG = read('lib/stripe-plan-resolution.ts');
