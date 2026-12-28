@@ -1,0 +1,5 @@
+[Unit]
+Description=NuCRM watchdog (health, db, disk, backup freshness)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nucrm-watchdog.sh

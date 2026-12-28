@@ -1,0 +1,20 @@
+[Unit]
+Description=NuCRM background worker
+After=network.target postgresql.service redis-server.service nucrm-s3.service
+Wants=postgresql.service redis-server.service
+StartLimitIntervalSec=0
+[Service]
+WorkingDirectory=/srv/nucrm/app
+Environment=NODE_ENV=production
+Environment=PATH=/usr/local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/local/bin/node /srv/nucrm/app/node_modules/.bin/tsx --import ./scripts/load-env.mjs worker.ts
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+KillMode=control-group
+TimeoutStopSec=30
+[Install]
+WantedBy=multi-user.target

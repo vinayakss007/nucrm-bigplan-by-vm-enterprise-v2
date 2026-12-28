@@ -1,0 +1,7 @@
+[Unit]
+Description=NuCRM encrypted DB backup + restore verification
+After=postgresql.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nucrm-backup.sh
+ExecStartPost=/usr/local/bin/nucrm-backup-verify.sh
