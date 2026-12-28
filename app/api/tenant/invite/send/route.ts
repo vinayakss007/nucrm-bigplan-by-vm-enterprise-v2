@@ -45,20 +45,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const emailLower = email.toLowerCase();
 
     // 1. Check if already a member
-    const _existingMember = await db.query.tenantMembers.findFirst({
-      where: and(
-        eq(tenantMembers.tenantId, ctx.tenantId),
-        eq(tenantMembers.status, 'active')
-      ),
-      with: {
-        user: {
-          where: eq(sql`lower(${users.email})`, emailLower)
-        }
-      }
-    });
-    
-    // Note: Drizzle relational query might need careful 'with' structure if 'user' isn't directly filtered.
-    // Better to use flat query for simplicity here.
+    // (Removed a dead relational query here: it referenced an undefined `user` relation and
+    // threw "reading 'referencedTable'", so every invite returned 500. Its result was unused.)
     const memberCheck = await db
       .select({ id: tenantMembers.id })
       .from(tenantMembers)

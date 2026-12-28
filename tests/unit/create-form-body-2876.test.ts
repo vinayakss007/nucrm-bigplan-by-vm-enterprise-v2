@@ -252,6 +252,20 @@ describe('POST /api/tenant/quotes with the Create Quote modal’s body (#2876)',
     ]);
   });
 
+  // Regression: a line's tax_rate was stored on the line but never reached the document total, so a
+  // quote (and the invoice converted from it) silently dropped the tax.
+  it('derives the document tax from the per-line tax_rate when no document tax is sent', async () => {
+    const res = await postQuote(request('http://localhost/api/tenant/quotes', {
+      title: 'API quote',
+      contact_id: CONTACT,
+      line_items: [{ description: 'Booking', quantity: 1, unit_price: 500000, tax_rate: 18 }],
+    }));
+    expect(res.status).toBe(201);
+    const [quote] = into(quotes);
+    expect(quote?.rows).toMatchObject({ subtotal: '500000.00', tax: '90000.00', totalAmount: '590000.00' });
+    expect(into(quoteLineItems).map((l) => l.rows)).toMatchObject([{ taxPercent: '18' }]);
+  });
+
   it('rejects the body the page used to post', async () => {
     const res = await postQuote(request('http://localhost/api/tenant/quotes', QUOTE_FORM));
     expect(res.status).toBe(400);

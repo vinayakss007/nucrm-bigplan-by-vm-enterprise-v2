@@ -152,6 +152,9 @@ describe('#3387 — one addressing style for every S3 client', () => {
         endpoint: 'https://acct.r2.cloudflarestorage.com',
         credentials: { accessKeyId: 'ak', secretAccessKey: 'sh' },
         forcePathStyle: true,
+        // Presigned PUT URLs must not carry an empty-body CRC32 (BadDigest on upload).
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
       });
       expect(s3ClientOptions({}).region).toBe('us-east-1');
     });

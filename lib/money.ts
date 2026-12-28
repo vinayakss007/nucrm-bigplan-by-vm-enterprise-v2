@@ -49,6 +49,22 @@ export function sumLineItems(
 }
 
 /**
+ * Sum the per-line tax: each line's (quantity * unit_price) * tax_rate / 100, rounded per line so the
+ * running total cannot drift. Quote/invoice documents store `tax_rate` on every line; without this the
+ * document-level `tax` amount stayed 0 and the total silently dropped the line taxes.
+ */
+export function sumLineTax(
+  items: ReadonlyArray<{ quantity?: unknown; unit_price?: unknown; tax_rate?: unknown }>,
+): number {
+  let tax = 0;
+  for (const item of items) {
+    const base = lineTotal(item.quantity ?? 1, item.unit_price ?? 0);
+    tax = round2(tax + round2((base * money(item.tax_rate ?? 0)) / 100));
+  }
+  return tax;
+}
+
+/**
  * Compute a document total = subtotal - discount + tax, rounded to cents and
  * clamped at 0. A discount larger than (subtotal + tax) must not produce a
  * negative total — negative totals corrupt AR/reporting and are treated as

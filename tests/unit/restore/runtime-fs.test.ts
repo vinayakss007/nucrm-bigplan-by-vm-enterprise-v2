@@ -119,6 +119,8 @@ describe('downloadFromS3', () => {
       endpoint: undefined,
       credentials: undefined,
       forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
     });
   });
 
@@ -136,6 +138,8 @@ describe('downloadFromS3', () => {
       endpoint: 'https://acct.r2.cloudflarestorage.com',
       credentials: undefined,
       forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
     });
   });
 
@@ -150,6 +154,8 @@ describe('downloadFromS3', () => {
       endpoint: 'https://acct.r2.example',
       credentials,
       forcePathStyle: true,
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
     });
   });
 

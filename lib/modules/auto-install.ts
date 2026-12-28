@@ -15,6 +15,7 @@
  * Tenants can later selectively add more modules (lead scoring, WhatsApp,
  * email automation, campaigns) through the marketplace.
  */
+import { eq } from 'drizzle-orm';
 import { db } from '@/drizzle/db';
 import { modules, tenantModules } from '@/drizzle/schema/modules';
 
@@ -139,20 +140,16 @@ export async function installTemplateModules(
       const manifest = BUILTIN_MODULES.find(m => m.id === moduleId);
       if (!manifest) { failed.push(moduleId); continue; }
 
-      // Ensure module exists in registry table
-      await db
-        .insert(modules)
-        .values({
-          id: moduleId,
-          name: manifest.name,
-          version: manifest.version,
-          description: manifest.description ?? null,
-          category: manifest.category ?? null,
-          icon: manifest.icon ?? null,
-          manifest: manifest,
-        })
-        .onConflictDoNothing();
-
+      // The `modules` registry is a global, super-admin-managed catalogue: its RLS INSERT
+      // policy rejects tenant roles (even with ON CONFLICT DO NOTHING), which made every
+      // template install fail silently and left blueprints without their modules. Tenants
+      // may only READ the registry, so verify the row exists instead of inserting it.
+      const [registered] = await db.select({ id: modules.id }).from(modules).where(eq(modules.id, moduleId)).limit(1);
+      if (!registered) {
+        logger.error('[auto-install] Module missing from the registry (seed the modules table)', { moduleId });
+        failed.push(moduleId);
+        continue;
+      }
       // Install for tenant (skip if already installed)
       await db
         .insert(tenantModules)

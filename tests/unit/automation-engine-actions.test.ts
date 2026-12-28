@@ -222,6 +222,31 @@ describe('create_task / log_call / assign_contact', () => {
     expect(task!.values.createdBy).toBe('u-1');
   });
 
+  // Regression: on deal.* events `data.id` is the DEAL id. create_task used `contact_id || id`, so the
+  // deal id landed in tasks.contact_id (FK violation: the blueprint automation never created its task).
+  it('create_task on a deal event links the deal and the deal\'s contact (camelCase row), never the deal id as contact', async () => {
+    await fire({ type: 'create_task', config: { title: 'Call after viewing' } },
+      { id: 'deal-9', contactId: 'c-7', title: 'Flat' }, { event: 'deal.stage_changed', userId: 'u-1' });
+    const task = inserted().find((i) => (i.values.title as string) === 'Call after viewing');
+    expect(task!.values.contactId).toBe('c-7');
+    expect(task!.values.dealId).toBe('deal-9');
+  });
+
+  it('create_task on a deal event with no contact leaves contactId null (not the deal id)', async () => {
+    await fire({ type: 'create_task', config: { title: 'Orphan deal task' } },
+      { id: 'deal-9' }, { event: 'deal.won' });
+    const task = inserted().find((i) => (i.values.title as string) === 'Orphan deal task');
+    expect(task!.values.contactId).toBeNull();
+    expect(task!.values.dealId).toBe('deal-9');
+  });
+
+  it('create_task on a contact event still uses the contact id', async () => {
+    await fire({ type: 'create_task', config: { title: 'Welcome call' } }, { id: 'c-3' }, { event: 'contact.created' });
+    const task = inserted().find((i) => (i.values.title as string) === 'Welcome call');
+    expect(task!.values.contactId).toBe('c-3');
+    expect(task!.values.dealId).toBeNull();
+  });
+
   it('log_call inserts a call log (skipped without a contact)', async () => {
     await fire({ type: 'log_call', config: { notes: 'Called {{name}}', direction: 'inbound' } }, { name: 'Bo', contact_id: 'c-1' });
     const call = inserted().find((i) => (i.values.notes as string) === 'Called Bo');

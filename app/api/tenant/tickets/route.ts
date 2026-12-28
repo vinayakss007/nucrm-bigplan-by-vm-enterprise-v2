@@ -10,7 +10,7 @@ import { validateBody, validateQuery, readJsonBody } from '@/lib/api/validate';
 import { createTicketSchema, ticketBodyText, ticketQuerySchema } from '@/lib/api/schemas';
 import { requireAuth, requirePerm, requireModule } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { supportTickets, contacts, users } from '@/drizzle/schema';
+import { supportTickets, contacts, users, activities } from '@/drizzle/schema';
 import { eq, and, desc, sql, isNull } from 'drizzle-orm';
 import { fireWebhooks } from '@/lib/webhooks';
 import { resolveAssignee } from '@/lib/assignment-resolver';
@@ -161,6 +161,20 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
       return inserted;
     });
+
+    // Show the ticket on the customer's timeline (best-effort: the ticket is already committed).
+    if (row.contactId) {
+      await db.insert(activities).values({
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        contactId: row.contactId,
+        entityType: 'ticket',
+        entityId: row.id,
+        eventType: 'ticket_created',
+        description: `Support ticket opened: ${row.subject}`,
+        metadata: { ticket_id: row.id, priority: row.priority },
+      }).catch((err) => void logError({ error: err, context: 'ticket created activity', tenantId: ctx.tenantId, level: 'warning' }));
+    }
 
     fireWebhooks(ctx.tenantId, 'ticket.created', {
       id: row.id,

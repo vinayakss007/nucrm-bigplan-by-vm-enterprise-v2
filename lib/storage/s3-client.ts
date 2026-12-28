@@ -31,6 +31,14 @@ export interface S3ClientOptions {
   endpoint: string | undefined;
   credentials: S3Credentials | undefined;
   forcePathStyle: boolean;
+  /**
+   * SDK >= 3.729 defaults to WHEN_SUPPORTED, which stamps `x-amz-checksum-crc32`
+   * (computed over an EMPTY body) into every presigned PUT URL. The browser then
+   * uploads real bytes and the store rejects them with BadDigest. WHEN_REQUIRED
+   * restores plain presigned URLs that work on AWS S3, R2, SeaweedFS and others.
+   */
+  requestChecksumCalculation: 'WHEN_REQUIRED';
+  responseChecksumValidation: 'WHEN_REQUIRED';
 }
 
 const PATH_STYLE_OFF = ['false', '0', 'off', 'no'];
@@ -52,6 +60,8 @@ export function s3ClientOptions(seed: S3ClientSeed = {}): S3ClientOptions {
     endpoint: seed.endpoint,
     credentials: seed.credentials,
     forcePathStyle: seed.forcePathStyle ?? pathStyleFromEnv(),
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
   };
 }
 
