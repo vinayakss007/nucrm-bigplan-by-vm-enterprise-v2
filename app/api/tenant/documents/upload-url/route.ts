@@ -22,6 +22,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { checkLimit } from '@/lib/usage/middleware';
 import { getSignedPutUrl } from '@/lib/storage/s3';
+import { getS3Config } from '@/lib/storage/s3-config';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
@@ -109,6 +110,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   // helps S3 console previews; the UUID prefix keeps keys collision-free.
   const storageKey = `documents/${ctx.tenantId}/${randomUUID()}${ext}`;
 
+  // Customer files belong in the user-files bucket (S3_BUCKET), the same one POST /documents and the
+  // download route use. lib/storage/s3 defaults to the BACKUP bucket, so omitting this put customer
+  // documents next to database dumps (and under any backup retention/lifecycle rule).
+  const cfg = getS3Config();
+  if (!cfg.configured || !cfg.bucket) {
+    return NextResponse.json(apiFail('STORAGE_NOT_CONFIGURED', 'Document storage is not configured'), { status: 503 });
+  }
+
   let url: string;
   try {
     url = await getSignedPutUrl({
@@ -116,6 +125,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       contentType: mimeType,
       contentLengthBytes: sizeBytes,
       expiresInSeconds: 600,
+      bucket: cfg.bucket,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not sign upload URL';
@@ -126,6 +136,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   return NextResponse.json({
     upload_url: url,
     storage_key: storageKey,
+    bucket: cfg.bucket,
     expires_in_seconds: 600,
     required_headers: {
       'Content-Type': mimeType,
