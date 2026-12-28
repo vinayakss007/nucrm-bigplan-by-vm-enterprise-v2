@@ -490,7 +490,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // #2597 A2: project the created lead through the read restrictions.
     const [created] = newLead ? await enforceFieldRead(ctx, 'leads', [newLead]) : [newLead];
-    return attachStrippedFields(NextResponse.json({ data: created }, { status: 201 }), stripped);
+    // #5061: full-row write; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeCreated } = (created ?? {}) as Record<string, unknown>;
+    return attachStrippedFields(NextResponse.json({ data: safeCreated }, { status: 201 }), stripped);
  
   } catch (error) {
     if (error instanceof InvalidJsonBodyError) return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 });
