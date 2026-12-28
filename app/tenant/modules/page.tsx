@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
-import { Check, Download, Settings, ChevronRight, Loader2, Puzzle } from 'lucide-react';
+import { Check, Download, Settings, ChevronRight, Loader2, Puzzle, ShieldX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
@@ -51,6 +51,7 @@ export default function ModulesPage() {
     MODULES_QUERY,
     '/api/tenant/modules',
   );
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
   const modules: ModuleData[] = data?.data ?? [];
   const load = () => queryClient.invalidateQueries({ queryKey: MODULES_QUERY });
 
@@ -155,6 +156,16 @@ export default function ModulesPage() {
     setSelected(mod);
     setSettingsForm((mod.settings ?? {}) as Record<string, string>);
   };
+
+  // #5021: /api/tenant/modules answers 403 to non-admins; show the gate instead.
+  if (meLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (!meData?.is_admin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can install or disable modules.</p>
+    </div>
+  );
 
   return (
     <div className="max-w-6xl space-y-6 animate-fade-in">
