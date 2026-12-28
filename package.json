@@ -112,6 +112,7 @@
     "start-clean": "bash scripts/start-clean.sh",
     "db:generate": "npx tsx scripts/generate-migration.ts",
     "db:migrate": "npx tsx scripts/migrate.ts",
+    "db:seed-plans": "npx tsx scripts/seed-plans.ts",
     "db:deploy-migrate": "npx tsx --import ./scripts/load-env.mjs scripts/deploy-migrate.ts",
     "db:bootstrap": "npx tsx scripts/migrate.ts --bootstrap",
     "db:bootstrap-test": "DATABASE_SSL=false npx tsx scripts/bootstrap-test-db.ts",
