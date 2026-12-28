@@ -244,7 +244,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // #2597 A2: project the created task through the read restrictions.
     const [created] = await enforceFieldRead(ctx, 'tasks', [{ id: newTask.id, title: newTask.title, description: newTask.description, priority: newTask.priority, status: newTask.status, completed: newTask.completed, due_date: newTask.dueDate ? newTask.dueDate.toISOString() : null, completed_at: newTask.completedAt ? newTask.completedAt.toISOString() : null, contact_id: newTask.contactId, deal_id: newTask.dealId, assigned_to: newTask.assignedTo, created_at: (newTask.createdAt ?? new Date()).toISOString(), updated_at: newTask.updatedAt?.toISOString(), tenant_id: newTask.tenantId, user_id: newTask.createdBy }]);
-    return attachStrippedFields(NextResponse.json({ data: created }, { status: 201 }), stripped);
+    // #5061: full-row write; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeCreated } = (created ?? {}) as Record<string, unknown>;
+    return attachStrippedFields(NextResponse.json({ data: safeCreated }, { status: 201 }), stripped);
  
  
   } catch (err) {

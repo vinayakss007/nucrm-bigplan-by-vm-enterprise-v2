@@ -182,7 +182,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // #2597 A2: project the created company through the read restrictions.
     const [created] = row ? await enforceFieldRead(ctx, 'companies', [row]) : [row];
-    return attachStrippedFields(NextResponse.json({ data: created }, { status: 201 }), stripped);
+    // #5061: full-row write; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeCreated } = (created ?? {}) as Record<string, unknown>;
+    return attachStrippedFields(NextResponse.json({ data: safeCreated }, { status: 201 }), stripped);
  
  
   } catch (err) {
