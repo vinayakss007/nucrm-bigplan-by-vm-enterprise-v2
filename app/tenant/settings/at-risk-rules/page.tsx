@@ -11,7 +11,7 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import {
   AlertTriangle, Plus, Save, Loader2, Trash2, Edit2, 
-  Clock, Zap, MessageSquare, Info
+  Clock, Zap, MessageSquare, Info, ShieldX
 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -55,6 +55,7 @@ export default function AtRiskRulesPage() {
     ['tenant', 'pipelines'],
     '/api/tenant/pipelines',
   );
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
   const rules: AtRiskRule[] = useMemo(() => rulesData ?? [], [rulesData]);
   const pipelines: Pipeline[] = pipelinesData?.data ?? [];
   const loading = rulesLoading || pipelinesLoading;
@@ -118,6 +119,16 @@ export default function AtRiskRulesPage() {
     : null;
 
   const allStages = pipelines.flatMap(p => p.stages.map(s => ({ ...s, pipelineName: p.name })));
+
+  // #5021: /api/tenant/admin/at-risk answers 403 to non-admins; show the gate instead.
+  if (meLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (!meData?.is_admin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage at-risk rules.</p>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in pb-12">

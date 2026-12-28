@@ -37,6 +37,8 @@ function stubQueries(overrides: Partial<Record<'field-permissions' | 'record-per
   mockUseApiQuery.mockImplementation((key: readonly unknown[]) => {
     if (!Array.isArray(key)) return ok;
     const name = key.map((part) => String(part)).join('/');
+    // #5021: the page gates on the admin identity read.
+    if (name === 'tenant/me') return { data: { is_admin: true }, isLoading: false, error: null };
     for (const [tab, result] of Object.entries(table)) {
       if (name.includes(tab)) return result;
     }

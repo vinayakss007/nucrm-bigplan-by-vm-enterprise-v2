@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { useApiQuery } from '@/lib/query/client';
+import { ShieldX } from 'lucide-react';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
 type Tab = 'field-permissions' | 'record-permissions' | 'approval-rules';
@@ -66,6 +67,7 @@ export default function RBACSettingsPage() {
     '/api/tenant/rbac/approval-rules',
     { retry: false },
   );
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
   const fieldPermissions: FieldPermission[] = fpData?.data ?? [];
   const recordPermissions: RecordPermission[] = rpData?.data ?? [];
   const approvalRules: ApprovalRule[] = arData?.data ?? [];
@@ -98,6 +100,16 @@ export default function RBACSettingsPage() {
     { id: 'record-permissions', label: 'Record Permissions' },
     { id: 'approval-rules', label: 'Approval Rules' },
   ];
+
+  // #5021: every /api/tenant/rbac/* write answers 403 to non-admins; gate the page.
+  if (meLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (!meData?.is_admin) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Admin access required</p>
+      <p className="text-sm text-muted-foreground">Only administrators can manage RBAC rules.</p>
+    </div>
+  );
 
   return (
     <div className="max-w-3xl space-y-6 p-6">
