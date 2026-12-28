@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { validateBody, readJsonBody, InvalidJsonBodyError } from '@/lib/api/validate';
 import { createQuoteSchema } from '@/lib/api/schemas';
 import { parsePageLimit } from '@/lib/api/query-params';
-import { sumLineItems, documentTotal, lineTotal } from '@/lib/money';
+import { sumLineItems, sumLineTax, documentTotal, lineTotal, money } from '@/lib/money';
 import { db } from '@/drizzle/db';
 import { quotes, quoteLineItems } from '@/drizzle/schema';
 import { eq, and, desc, sql, count, isNull } from 'drizzle-orm';
@@ -94,7 +94,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     const subtotal = items?.length ? sumLineItems(items) : 0;
-    const totalAmount = documentTotal(subtotal, discount ?? 0, tax);
+    // An explicit document-level tax amount wins; otherwise derive it from the per-line tax rates the
+    // client sent (previously ignored: an 18% line produced a total with no tax and a matching invoice).
+    const taxAmount = money(tax) > 0 ? money(tax) : (items?.length ? sumLineTax(items) : 0);
+    const totalAmount = documentTotal(subtotal, discount ?? 0, taxAmount);
 
     // #1611: Generate the quote number inside the transaction while holding a
     // row lock on the tenant, deriving it from MAX(sequence) (not COUNT(*)).
@@ -131,7 +134,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             status: status ?? 'draft',
             subtotal: subtotal.toFixed(2),
             discount: String(discount ?? 0),
-            tax: String(tax),
+            tax: taxAmount.toFixed(2),
             totalAmount: totalAmount.toFixed(2),
             expiresAt: expiryDate ? new Date(expiryDate) : null,
             notes,

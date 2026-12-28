@@ -166,6 +166,26 @@ function str(data: Record<string, unknown>, key: string): string | undefined {
 }
 
 /**
+ * Resolve the CONTACT a trigger concerns. `data.id` identifies the triggering entity itself, so it is
+ * a contact id only on `contact.*` events: on `deal.*`/`ticket.*`/... events it is a deal/ticket id.
+ * Falling back to it unconditionally wrote a deal id into `tasks.contact_id` (FK violation, task never
+ * created) and made `enroll_sequence` look up a contact that does not exist. Deal rows also arrive
+ * camelCase (`contactId`), which the snake_case-only read missed.
+ */
+function resolveContactId(event: string, data: Record<string, unknown>): string | undefined {
+  const explicit = str(data, 'contact_id') ?? str(data, 'contactId');
+  if (explicit) return explicit;
+  return event.startsWith('contact.') ? str(data, 'id') : undefined;
+}
+
+/** Same rule for the deal: `id` is the deal id only on `deal.*` events. */
+function resolveDealId(event: string, data: Record<string, unknown>): string | undefined {
+  const explicit = str(data, 'deal_id') ?? str(data, 'dealId');
+  if (explicit) return explicit;
+  return event.startsWith('deal.') ? str(data, 'id') : undefined;
+}
+
+/**
  * Add snake_case aliases for camelCase keys (`firstName` → `first_name`).
  *
  * Event payloads are raw Drizzle rows (camelCase), while the condition editor
@@ -253,13 +273,13 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     case 'create_task': {
-      const contactId = str(enrichedData, 'contact_id') || str(enrichedData, 'id');
+      const contactId = resolveContactId(payload.event, enrichedData);
       await dbOrTx.insert(tasks).values({
         tenantId: payload.tenantId,
         title: interpolate(config.title || 'Follow up', enrichedData),
         priority: config.priority || 'medium',
         contactId: contactId || null,
-        dealId: str(enrichedData, 'deal_id') ?? null,
+        dealId: resolveDealId(payload.event, enrichedData) ?? null,
         assignedTo: config.assigned_to || payload.userId || null,
         createdBy: payload.userId || null,
         completed: false,
@@ -268,7 +288,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     case 'enroll_sequence': {
-      const contactId = str(enrichedData, 'contact_id') || str(enrichedData, 'id');
+      const contactId = resolveContactId(payload.event, enrichedData);
       const sequenceId = config.sequence_id;
       if (!contactId || !sequenceId) return;
 
@@ -337,7 +357,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     case 'log_call': {
-      const contactId = str(enrichedData, 'contact_id') || str(enrichedData, 'id');
+      const contactId = resolveContactId(payload.event, enrichedData);
       if (!contactId) return;
       await dbOrTx.insert(callLogs).values({
         tenantId: payload.tenantId,
@@ -391,7 +411,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     case 'assign_contact': {
-      const contactId = str(enrichedData, 'contact_id') || str(enrichedData, 'id');
+      const contactId = resolveContactId(payload.event, enrichedData);
       const assignTo = config.assigned_to || str(enrichedData, 'assigned_to');
       if (!contactId || !assignTo) return;
       await dbOrTx.update(contacts).set({ assignedTo: assignTo, updatedAt: new Date() })
@@ -400,7 +420,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     case 'create_deal': {
-      const contactId = str(enrichedData, 'contact_id') || str(enrichedData, 'id');
+      const contactId = resolveContactId(payload.event, enrichedData);
       const companyId = str(enrichedData, 'company_id') ?? null;
       const pipelineId = config.pipeline_id || null;
       const stageId = config.stage_id || null;
@@ -451,7 +471,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       // Canonical lib/sms sendSMS via the shared channel helper (see send-channels.ts).
       const sent = await sendSmsViaService({
         tenantId: payload.tenantId,
-        contactId: str(enrichedData, 'contact_id') || str(enrichedData, 'id'),
+        contactId: resolveContactId(payload.event, enrichedData),
         to,
         body: interpolate(config.body || '', enrichedData),
         from: typeof config.from_number === 'string' ? config.from_number : undefined,
