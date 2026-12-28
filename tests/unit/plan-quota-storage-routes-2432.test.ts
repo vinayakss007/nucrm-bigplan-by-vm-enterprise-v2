@@ -329,6 +329,9 @@ describe('POST /api/tenant/documents/upload-url — storageGb gate (#2432)', () 
     const body = (await res.json()) as { upload_url: string; storage_key: string };
     expect(body.upload_url).toBe('https://s3/signed-put');
     expect(body.storage_key).toContain(TENANT);
+    // Customer documents go to the user-files bucket. Omitting `bucket` made lib/storage/s3 fall back
+    // to the BACKUP bucket, mixing customer files with database dumps.
+    expect(mockSignPut.mock.calls[0]![0]).toMatchObject({ bucket: 'nucrm-user-files' });
   });
 });
 
