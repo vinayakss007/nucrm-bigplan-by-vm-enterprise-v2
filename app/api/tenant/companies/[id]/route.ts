@@ -65,7 +65,9 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     // #2597 A2: project the detail response through the read restrictions.
     const [projected] = await enforceFieldRead(ctx, 'companies', [row]);
-    return NextResponse.json({ data: projected });
+    // #5061: enforceFieldRead does not drop the tenant key.
+    const { tenantId: _tenantId, ...safeProjected } = projected as typeof projected & { tenantId?: string };
+    return NextResponse.json({ data: safeProjected });
  
  
   } catch (err) { 
@@ -180,7 +182,9 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
 
     // #2597 A2: project the updated company through the read restrictions.
     const [projected] = await enforceFieldRead(ctx, 'companies', [row]);
-    return attachStrippedFields(NextResponse.json({ data: projected }), stripped);
+    // #5061: enforceFieldRead does not drop the tenant key.
+    const { tenantId: _ptid, ...safeProjected } = projected as typeof projected & { tenantId?: string };
+    return attachStrippedFields(NextResponse.json({ data: safeProjected }), stripped);
  
  
   } catch (err) { 

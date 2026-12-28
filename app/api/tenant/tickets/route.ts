@@ -181,7 +181,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       await logError({ error: e, context: 'tickets POST automation import failed', tenantId: ctx.tenantId, userId: ctx.userId, requestMethod: 'POST' });
     }
 
-    return NextResponse.json({ data: row }, { status: 201 });
+    // #5061: this named .returning() selection still carried the tenant key.
+    const { tenantId: _tenantId, ...safeRow } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safeRow }, { status: 201 });
  
  
   } catch (err) {
