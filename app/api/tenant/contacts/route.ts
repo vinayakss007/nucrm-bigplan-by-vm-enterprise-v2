@@ -317,11 +317,15 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       newData: { email: v.email, name: `${v.first_name} ${v.last_name}` } 
     });
 
-    await fireWebhooks(ctx.tenantId, 'contact.created', { 
+    // Detached on purpose (#5177): fireWebhooks runs on a FRESH pinned connection (withFreshTenantPin).
+    // Awaiting it here held this request's connection while waiting for a second one, so under
+    // concurrency every request held one and waited for another and the pool starved (500s; writes
+    // that had committed were reported as failures). Delivery itself is the BullMQ `webhooks` worker.
+    void fireWebhooks(ctx.tenantId, 'contact.created', { 
       id: contact.id, 
       email: v.email, 
       name: `${v.first_name} ${v.last_name}` 
-    });
+    }).catch((err) => logError({ error: err, context: 'tenant/contacts POST contact.created webhook', tenantId: ctx.tenantId }));
 
     // Invalidate dashboard widget caches + the cached list count (#1544 F2) so
     // the new contact reflects in list totals immediately, not after the TTL.
