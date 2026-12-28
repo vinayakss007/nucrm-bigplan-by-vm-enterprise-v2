@@ -1,7 +1,6 @@
 #!/usr/bin/env tsx
-import { db } from '../drizzle/db';
 import { users, tenants, tenantMembers, roles, sessions, pipelines, dealStages, contacts, deals } from '../drizzle/schema';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { hashPassword, createToken, hashToken } from '../lib/auth/session';
 import { withSecurityContext, type RlsTransaction } from '../lib/db/rls';
 import { resolveSeedPassword } from './seed/credential';
@@ -49,6 +48,10 @@ async function ensureUserAndTenant(tx: RlsTransaction) {
 
   if (existingUser.length > 0 && existingUser[0]) {
     const user = existingUser[0];
+    // tenant_members is FORCE-RLS (user/tenant scoped): without the user's own context this lookup returns
+    // nothing and a healthy existing E2E account is reported as "no tenant membership".
+    await tx.execute(sql`SELECT set_config('app.current_user', ${user.id}, true)`);
+    if (user.lastTenantId) await tx.execute(sql`SELECT set_config('app.current_tenant', ${user.lastTenantId}, true)`);
     const existingMembership = await tx.select()
       .from(tenantMembers)
       .where(eq(tenantMembers.userId, user.id))
@@ -80,6 +83,15 @@ async function ensureUserAndTenant(tx: RlsTransaction) {
     ownerId: userId,
     status: 'active',
   });
+
+  // Everything below belongs to the tenant we just created. `roles`, `tenant_members`, `pipelines`... are
+  // FORCE-RLS with `tenant_id = app.current_tenant` in WITH CHECK, and this transaction still carries
+  // the bootstrap context, so without switching it the first tenant-scoped INSERT is rejected
+  // ("new row violates row-level security policy for table roles") and the E2E suite cannot be seeded.
+  await tx.execute(sql`SELECT set_config('app.current_tenant', ${tenantId}, true)`);
+  // `sessions` is user-scoped (sessions_user_own: user_id = app.current_user), so the session row inserted below
+  // needs the new user as the acting user too.
+  await tx.execute(sql`SELECT set_config('app.current_user', ${userId}, true)`);
 
   const [role] = await tx.select()
     .from(roles)
@@ -176,8 +188,8 @@ async function ensurePipelineAndStages(tx: RlsTransaction, tenantId: string) {
   return { pipelineId: pipeline.id, stageIds };
 }
 
-async function ensureContacts(tenantId: string, userId: string) {
-  const existingContacts = await db.select({ id: contacts.id, email: contacts.email })
+async function ensureContacts(tx: RlsTransaction, tenantId: string, userId: string) {
+  const existingContacts = await tx.select({ id: contacts.id, email: contacts.email })
     .from(contacts)
     .where(eq(contacts.tenantId, tenantId));
 
@@ -188,7 +200,7 @@ async function ensureContacts(tenantId: string, userId: string) {
     if (!existingEmails.has(cd.email)) {
       const cid = crypto.randomUUID();
       contactIds.push(cid);
-      await db.insert(contacts).values({
+      await tx.insert(contacts).values({
         id: cid,
         tenantId,
         firstName: cd.first,
@@ -203,7 +215,7 @@ async function ensureContacts(tenantId: string, userId: string) {
   }
 
   if (contactIds.length > 0) {
-    const result = await db.select({ id: contacts.id, email: contacts.email })
+    const result = await tx.select({ id: contacts.id, email: contacts.email })
       .from(contacts)
       .where(eq(contacts.tenantId, tenantId));
     const emailToId = Object.fromEntries(result.filter(c => c.email).map(c => [c.email, c.id]));
@@ -214,8 +226,8 @@ async function ensureContacts(tenantId: string, userId: string) {
   return contactIds;
 }
 
-async function ensureDeals(tenantId: string, pipelineId: string, stageIds: Record<string, string>, contactIds: string[], userId: string) {
-  const existingDeals = await db.select({ id: deals.id, title: deals.title })
+async function ensureDeals(tx: RlsTransaction, tenantId: string, pipelineId: string, stageIds: Record<string, string>, contactIds: string[], userId: string) {
+  const existingDeals = await tx.select({ id: deals.id, title: deals.title })
     .from(deals)
     .where(eq(deals.tenantId, tenantId));
 
@@ -230,7 +242,7 @@ async function ensureDeals(tenantId: string, pipelineId: string, stageIds: Recor
       const stageId = stageIds[stageDef.name];
       if (!stageId) continue;
 
-      await db.insert(deals).values({
+      await tx.insert(deals).values({
         id: crypto.randomUUID(),
         tenantId,
         contactId,
@@ -257,11 +269,17 @@ async function main() {
   const { pipelineId, stageIds } = await withSecurityContext((tx) => ensurePipelineAndStages(tx, tenantId));
   console.log(`Pipeline: ${pipelineId} with ${Object.keys(stageIds).length} stages`);
 
-  const contactIds = await ensureContacts(tenantId, userId);
-  console.log(`Contacts: ${contactIds.length} total`);
-
-  await ensureDeals(tenantId, pipelineId, stageIds, contactIds, userId);
-  const dealCount = (await db.select({ id: deals.id }).from(deals).where(eq(deals.tenantId, tenantId))).length;
+  // contacts/deals are FORCE-RLS (tenant_id = app.current_tenant): run them inside a transaction scoped to
+  // the E2E tenant. The bare `db` handle has no tenant context and every INSERT was rejected.
+  const { contactCount, dealCount } = await withSecurityContext(async (tx) => {
+    await tx.execute(sql`SELECT set_config('app.current_tenant', ${tenantId}, true)`);
+    await tx.execute(sql`SELECT set_config('app.current_user', ${userId}, true)`);
+    const contactIds = await ensureContacts(tx, tenantId, userId);
+    await ensureDeals(tx, tenantId, pipelineId, stageIds, contactIds, userId);
+    const dealRows = await tx.select({ id: deals.id }).from(deals).where(eq(deals.tenantId, tenantId));
+    return { contactCount: contactIds.length, dealCount: dealRows.length };
+  });
+  console.log(`Contacts: ${contactCount} total`);
   console.log(`Deals: ${dealCount} total`);
 
   console.log('E2E seed data ready!');
