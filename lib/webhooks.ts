@@ -195,7 +195,24 @@ export async function fireWebhooks(
               .where(eq(integrations.id, hook.id));
           }).catch((e) => console.warn('[Webhook] Failed to update delivery + integration timestamp', e));
         } catch (err: unknown) {
-          logger.warn(`[webhook] ${hook.name} delivery error: ${err instanceof Error ? err.message : String(err)}`);
+          const msg = err instanceof Error ? err.message : String(err);
+          const nextAttempt = (delivery.attempt ?? 0) + 1;
+          const retryDelay = getRetryDelay(nextAttempt);
+          const isDeadLetter = retryDelay < 0 || nextAttempt > MAX_RETRIES;
+          try {
+            await db.update(webhookQueue)
+              .set({
+                status: isDeadLetter ? 'dead_letter' : 'failed',
+                errorMessage: msg.slice(0, 1000),
+                attempt: nextAttempt,
+                failedAt: new Date(),
+                nextRetryAt: isDeadLetter ? null : new Date(Date.now() + retryDelay),
+              })
+              .where(eq(webhookQueue.id, delivery.id));
+          } catch (dbErr) {
+            console.warn('[Webhook] Failed to record failed delivery', dbErr);
+          }
+          logger.warn(`[webhook] ${hook.name} delivery error: ${msg}`);
         }
       }));
     }

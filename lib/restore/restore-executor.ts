@@ -26,7 +26,7 @@ import {
   parseInsertStatement,
   unquoteIdentifier,
 } from './backup-parser';
-import { validateTableName } from '@/lib/sql-allowlist';
+import { validateTableName, validateIdentifier } from '@/lib/sql-allowlist';
 import { logError } from '@/lib/errors-server';
 import { tenantScope } from '@/lib/tenant-restore-wipe';
 
@@ -220,12 +220,16 @@ export async function rollbackToSnapshot(snapshotId: string, tenantId: string): 
       // Restore from snapshot
       if (Array.isArray(rows) && rows.length > 0) {
         const columns = Object.keys(rows[0]!);
+        for (const col of columns) validateIdentifier(col, 'column');
         const colIdents = columns.map(c => sql.identifier(c));
 
         const chunkSize = 1000;
         for (let i = 0; i < rows.length; i += chunkSize) {
           const chunk = rows.slice(i, i + chunkSize);
           const valueFragments = chunk.map(row => {
+            if ('tenant_id' in row && row.tenant_id !== null && row.tenant_id !== undefined && String(row.tenant_id) !== tenantId) {
+              throw new Error(`Cross-tenant snapshot row rejected for table '${safeTable}'`);
+            }
             const valParams = columns.map(c => sql`${row[c]}`);
             return sql`(${sql.join(valParams, sql`, `)})`;
           });
@@ -332,6 +336,7 @@ export async function executeSelectiveRestore(
               const parsed = parseInsertStatement(statement);
               if (!parsed) { skippedCount++; continue; }
               const nonPkColumns = parsed.columns.filter(c => c !== 'id');
+              for (const col of nonPkColumns) validateIdentifier(col, 'column');
               if (nonPkColumns.length === 0) {
                 const result = await tx.execute(sql`${safeQuery} ON CONFLICT (id) DO NOTHING`);
                 if (result.rowCount && result.rowCount > 0) newCount++;
@@ -492,6 +497,7 @@ function buildSafeInsertQuery(statement: string): SQL | null {
   const tableName = unquoteIdentifier(rawTableName);
   validateTableName(tableName);
   const columns = columnsStr.split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+  for (const col of columns) validateIdentifier(col, 'column');
   const values = parseInsertValues(valuesStr);
   
   if (columns.length !== values.length || columns.length === 0) return null;

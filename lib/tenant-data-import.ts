@@ -5,7 +5,7 @@
  */
 import { db } from '@/drizzle/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { isValidTableName } from '@/lib/sql-allowlist';
+import { isValidTableName, validateIdentifier } from '@/lib/sql-allowlist';
 import { logger } from '@/lib/logger';
 import {
   tenantRestoreLockId,
@@ -176,11 +176,10 @@ export class TenantDataImporter {
       const values = Object.values(row);
       if (columns.length === 0) continue;
 
-      // Determine conflict column — usually 'id'
-      const conflictColumn = columns.includes('id') ? 'id' : (columns[0] ?? 'id');
-
       // Build parameterized INSERT using Drizzle's sql template for safety
+      assertSafeImportColumnsAndTenant(tableName, columns, row, this.tenantId);
       const colList = sql.join(columns.map(c => sql.identifier(c)), sql`, `);
+      const conflictColumn = columns.includes('id') ? 'id' : (columns[0] ?? 'id');
       const placeholders = sql.join(values.map(v => sql`${v}`), sql`, `);
 
       const query = sql`INSERT INTO ${sql.identifier(tableName)} (${colList}) VALUES (${placeholders}) ON CONFLICT (${sql.identifier(conflictColumn)}) DO NOTHING`;
@@ -221,9 +220,7 @@ export class TenantDataImporter {
 
     try {
       await db.transaction(async (tx) => {
-        const rawStatements = sqlString
-          .split(';')
-          .map(s => s.trim())
+        const rawStatements = splitSqlStatements(sqlString)
           .filter(s => s && !/^--/.test(s) && !/^(BEGIN|COMMIT|START|END)/i.test(s));
 
         for (const statement of rawStatements) {
@@ -236,7 +233,7 @@ export class TenantDataImporter {
             }
 
             // Parse the INSERT into a parameterized query
-            const safeQuery = _parseAndBuildInsert(statement);
+            const safeQuery = _parseAndBuildInsert(statement, tenantId);
             if (!safeQuery) {
               result.errors.push({ table: 'sql', error: `Could not parse INSERT statement: ${statement.substring(0, 80)}...` });
               continue;
@@ -261,7 +258,7 @@ export class TenantDataImporter {
   }
 }
 
-function _parseAndBuildInsert(sqlString: string): SQL | null {
+function _parseAndBuildInsert(sqlString: string, tenantId?: string): SQL | null {
   // Accept an optional schema qualifier and optional double-quoted identifiers,
   // e.g. all of:
   //     INSERT INTO contacts (...)
@@ -286,6 +283,16 @@ function _parseAndBuildInsert(sqlString: string): SQL | null {
   const values = parseSQLValues(valuesStr);
 
   if (columns.length !== values.length || columns.length === 0) return null;
+
+  for (let i = 0; i < columns.length; i++) {
+    const col = columns[i]!;
+    if (!/^[a-z_][a-z0-9_]{0,62}$/.test(col)) {
+      return null;
+    }
+    if (tenantId && col === 'tenant_id' && values[i] != null && String(values[i]) !== tenantId) {
+      return null;
+    }
+  }
 
   const colIdents = columns.map(c => sql.identifier(c));
   const valParams = values.map(v => {
@@ -355,4 +362,46 @@ function interpretLiteral(val: string): string | number | boolean | null {
     return val.slice(1, -1).replace(/''/g, "'");
   }
   return val;
+}
+
+function assertSafeImportColumnsAndTenant(
+  tableName: string,
+  columns: string[],
+  row: Record<string, unknown>,
+  tenantId: string,
+): void {
+  for (const col of columns) {
+    validateIdentifier(col, 'column');
+  }
+  if ('tenant_id' in row && row.tenant_id !== null && row.tenant_id !== undefined && String(row.tenant_id) !== tenantId) {
+    throw new Error(`Cross-tenant row rejected for table '${tableName}': row tenant_id does not match target tenant`);
+  }
+}
+
+export function splitSqlStatements(sqlString: string): string[] {
+  const statements: string[] = [];
+  let current = '';
+  let inQuote = false;
+
+  for (let i = 0; i < sqlString.length; i++) {
+    const ch = sqlString[i]!;
+    if (ch === "'") {
+      if (inQuote && sqlString[i + 1] === "'") {
+        current += "''";
+        i++;
+      } else {
+        inQuote = !inQuote;
+        current += ch;
+      }
+    } else if (!inQuote && ch === ';') {
+      const trimmed = current.trim();
+      if (trimmed) statements.push(trimmed);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  const trailing = current.trim();
+  if (trailing) statements.push(trailing);
+  return statements;
 }

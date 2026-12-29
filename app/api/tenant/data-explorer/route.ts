@@ -328,7 +328,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
 
     const result = await db.execute(sql`
       UPDATE ${sql.identifier(table)} SET ${sql.identifier(safeField)} = ${value}, updated_at = now()
-      WHERE id = ${id} AND tenant_id = ${ctx.tenantId}${ownerSql(ctx, table)}${versionCond}
+      WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${ownerSql(ctx, table)}${versionCond}
       RETURNING id, ${sql.identifier(safeField)}
     `);
 
@@ -337,7 +337,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
       // rather than not existing — distinguish so the client can refresh.
       if (expectedUpdatedAt) {
         const [exists] = (await db.execute(sql`
-          SELECT 1 FROM ${sql.identifier(table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId}${ownerSql(ctx, table)} LIMIT 1
+          SELECT 1 FROM ${sql.identifier(table)} WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${ownerSql(ctx, table)} LIMIT 1
         `)).rows;
         if (exists) {
           return NextResponse.json(
@@ -379,7 +379,7 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     if (deleteDeny) return deleteDeny;
 
     const result = await db.execute(sql`
-      UPDATE ${sql.identifier(table)} SET deleted_at = NOW() WHERE id = ${id} AND tenant_id = ${ctx.tenantId}${ownerSql(ctx, table)} RETURNING id
+      UPDATE ${sql.identifier(table)} SET deleted_at = NOW() WHERE id = ${id} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL${ownerSql(ctx, table)} RETURNING id
     `);
 
     if (result.rows.length === 0) {
