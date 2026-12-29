@@ -263,6 +263,15 @@
   .mk-menu-item, .mk-menu-arrow { transition: none; transform: none; }
 }
 
+/* ── Dark inner pages: bring accent text onto the copper palette ────────
+   Pages written before the palette change still carry sky/cyan/indigo accent
+   text, which reads as a stray blue against copper. The homepage already remaps
+   these (see the .mk-home block); this does the same for the dark pages. Text
+   colours only: gradient tiles keep their per-module hues. */
+.mk-root:not(:has(.mk-home)) :is(.text-sky-200, .text-sky-300, .text-sky-400, .text-cyan-300, .text-indigo-300) { color: var(--mk-sky); }
+.mk-root:not(:has(.mk-home)) .hover\:text-sky-300:hover,
+.mk-root:not(:has(.mk-home)) .group:hover .group-hover\:text-sky-300 { color: var(--mk-pearl); }
+
 /* Hairline gradient edge used on hero panels and feature cards. */
 .mk-edge {
   position: relative;
