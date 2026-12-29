@@ -71,14 +71,21 @@ Corrections to the findings above, after reading the code:
 - **Module install failure (P2):** `lib/modules/registry.ts` no longer inserts into the global `modules` table, so the log lines are from older code. Closed; seed the `modules` table in production.
 - **forms `_rsc` 404s:** prefetch of parent segments that have no page (`/tenant/forms/[id]`, `/tenant/forms/public`). Noise, no user impact.
 
-Fixed in the working tree (uncommitted, not pushed):
+Fixed on branch `fix/runtime-audit-2026-12-29` (commits 3231f0da8, ceb3b9c81):
 - `lib/query/client.tsx`: no retry on 4xx responses.
 - `app/tenant/services/page.tsx`: `limit=500` changed to `limit=200` (API maximum) for contacts and companies.
 - `worker.ts`: automation job logs show the event instead of "Automation undefined".
-Tests: 574 unit tests in 25 files that touch these modules pass.
+- `lib/ai/sentiment.ts`: `max_tokens` 256 -> 1024.
 
-Still open (infrastructure or in-progress work, not code I changed):
-- DB pool exhaustion and `tenants.current_contacts` deadlocks: in progress on `fix/tenant-row-deadlocks`.
-- Redis not running; self-signed certificate in the automation worker; SMTP at 127.0.0.1:1025 not running; no backup ever run.
-- AI `max_tokens` too small for reasoning models.
-- Module-gated pages are still listed in the sidebar for plans that lack the module.
+Verification: `tsc --noEmit` clean; full unit suite 1528/1532 files pass, the 4 failures were one stale URL in a test (fixed) and 3 timeouts under parallel load that pass alone and on the base branch.
+
+Fixed elsewhere (other commits on `integration/all-fixes`), verified here:
+- Tenant-row deadlocks (1f3304740): 40 concurrent `POST /api/tenant/contacts` -> 40x 201, 0 deadlocks, 0 pool timeouts, `tenants.current_contacts` = 40.
+- Redis now running; worker logs no errors in the last 30 min; no self-signed errors since 2026-12-28; daily backup ran 2026-12-29 03:00.
+
+Still open before production (filed as issues):
+- Real SMTP provider (Mailpit is a sink).
+- Real object storage (s3rver is interim).
+- Module-gated pages in the sidebar.
+- Lead-scoring AI timeouts.
+- `/tenant/companies` 9.5 s load.
