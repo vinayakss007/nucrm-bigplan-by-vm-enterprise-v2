@@ -14,6 +14,7 @@ import { apiError } from '@/lib/api-error';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest,
   { params }: { params: Promise<{ id: string }> }) => {
@@ -37,7 +38,7 @@ export const GET = withApiRoute(async (request: NextRequest,
       return NextResponse.json({ error: 'Service not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ service });
+    return NextResponse.json({ service: stripTenantId(service) });
  
  
   } catch (error) {
@@ -102,7 +103,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       return NextResponse.json({ error: 'Service not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ service });
+    return NextResponse.json({ service: stripTenantId(service) });
  
  
   } catch (error) {
