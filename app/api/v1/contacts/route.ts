@@ -23,6 +23,7 @@ import { syncCalculatedFields } from '@/lib/formula/sync';
 import { SUNSET_DATE, MIGRATION_GUIDE_URL } from '@/lib/api/deprecation';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { lockTenantRow } from '@/lib/db/tenant-lock';
 
 function addDeprecationHeaders(response: NextResponse) {
   response.headers.set('Deprecation', 'true');
@@ -172,6 +173,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // transaction as the insert (#1837's rule on the tenant door): if the bump
     // fails, the contact does not commit.
     const result = await db.transaction(async (tx) => {
+      await lockTenantRow(tx, ctx.tenantId);
       const [created] = await tx.insert(contacts).values({
         tenantId: ctx.tenantId,
         createdBy: ctx.userId,

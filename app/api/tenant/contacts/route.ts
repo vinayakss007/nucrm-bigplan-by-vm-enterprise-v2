@@ -25,6 +25,7 @@ import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib
 import { getRecordGrantCondition } from '@/lib/rbac/record-scope';
 import { stageContactCreateResponse } from '@/lib/rbac/approval-producer';
 import { syncCalculatedFields } from '@/lib/formula/sync';
+import { lockTenantRow } from '@/lib/db/tenant-lock';
 
  
  
@@ -221,6 +222,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (staged) return staged;
 
     const admission = await db.transaction(async (tx) => {
+      await lockTenantRow(tx, ctx.tenantId);
       if (enforceLimits) {
         const [locked] = await tx
           .select({ currentContacts: tenants.currentContacts, maxContacts: plans.maxContacts })
