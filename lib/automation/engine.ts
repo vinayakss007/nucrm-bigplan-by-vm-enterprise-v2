@@ -25,8 +25,7 @@ import {
   tasks,
   callLogs,
   sequences,
-  sequenceEnrollments,
-  projects,
+  sequenceEnrollments
 } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
@@ -38,6 +37,7 @@ import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
 import { interpolate, interpolateHtml, withSnakeAliases } from './workflow-values';
 import { runAiDraft } from './ai-draft-action';
+import { runCreateProjectAction } from './create-project-action';
 import type { AutomationCondition, AutomationAction } from './types';
 
 export type TriggerEvent =
@@ -447,34 +447,9 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     }
 
     case 'create_project': {
-      // Runtime audit G7: "deal won -> start the delivery project" without a click.
-      const dealId = resolveDealId(payload.event, enrichedData);
-      if (!dealId) { actionFailures.push('create_project: the trigger carries no deal'); return; }
-      const [deal] = await dbOrTx.select({ title: deals.title, contactId: deals.contactId, companyId: deals.companyId, assignedTo: deals.assignedTo })
-        .from(deals)
-        .where(and(eq(deals.id, dealId), eq(deals.tenantId, payload.tenantId), isNull(deals.deletedAt)))
-        .limit(1);
-      if (!deal) { actionFailures.push('create_project: deal not found'); return; }
-      const { ModuleRegistry } = await import('@/lib/modules/registry');
-      const gate = await ModuleRegistry.checkPlanGate(payload.tenantId, 'project-management');
-      if (!gate.ok) { actionFailures.push(`create_project: ${gate.error ?? 'Projects module is not active'}`); return; }
-      // One project per deal: a re-fired trigger (stage moved away and back) must not duplicate it.
-      const [existing] = await dbOrTx.select({ id: projects.id }).from(projects)
-        .where(and(eq(projects.tenantId, payload.tenantId), eq(projects.dealId, dealId), isNull(projects.deletedAt)))
-        .limit(1);
-      if (existing) return;
-      const name = interpolate(config.title || '', { ...enrichedData, deal_title: deal.title }).trim() || deal.title;
-      await dbOrTx.insert(projects).values({
-        tenantId: payload.tenantId,
-        name: name.slice(0, 200),
-        status: 'active',
-        ownerId: config.assigned_to || deal.assignedTo || payload.userId || null,
-        dealId,
-        contactId: deal.contactId ?? null,
-        companyId: deal.companyId ?? null,
-        createdBy: payload.userId || null,
-        updatedBy: payload.userId || null,
-      });
+      await runCreateProjectAction(dbOrTx as NodePgDatabase, {
+        tenantId: payload.tenantId, userId: payload.userId, dealId: resolveDealId(payload.event, enrichedData), config, data: enrichedData,
+      }, actionFailures);
       break;
     }
 
