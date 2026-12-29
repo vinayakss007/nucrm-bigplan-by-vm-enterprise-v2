@@ -72,11 +72,15 @@ Items 1, 2, 7 and 8 need no schema change and remove most of the "separate apps"
 
 | Gap | Status | Change |
 |---|---|---|
-| G1 | Fixed for companies | Company page lists the account's quotes, invoices, orders, contracts and tickets (10 most recent each, each read gated by the module's `*.view` permission). |
-| G2 | Partly fixed | Accepting an offer notifies the quote creator and the deal owner (deduplicated, best-effort after commit) with a link to the quote. The accepted quote shows Convert to Order, Convert to Invoice and Mark deal won. Still open: `quote.accepted` automation trigger and webhook event. |
-| G5 | Fixed | "Convert to Order" stores `quote_id` (validated against the tenant); the order page links its source quote and invoice. |
-| G10 | Fixed for nav and pages | Module-gated nav items locked with a reason; module 403s show "Open Modules" instead of a futile retry. |
-| G3, G4, G6 | Open | Need migrations (link projects, contracts, subscriptions to contact/company/deal). |
-| G7, G8, G9 | Open | Cross-module triggers/actions, real industry flows, stuck hand-offs in Next Actions. |
+| G1 | Fixed | Company page lists the account's quotes, invoices, orders, contracts and tickets (each gated by the module's `*.view` permission). Contact page already had Billing and Tickets tabs. |
+| G2 | Fixed | Offer acceptance notifies the quote creator and deal owner, fires `quote.accepted`, and the quote shows Convert to Order / Convert to Invoice / Mark deal won. |
+| G3 | Fixed | Migration 0161: `projects.contact_id/company_id/deal_id`. Deal page has "Start project" (copies the deal's customer); project page shows the deal, contact and company. |
+| G4 | Fixed | 0161: `contracts.deal_id/quote_id`. Deal page has "Create contract"; contracts list filters by contact/company/deal/quote (`contactId` was ignored before). |
+| G5 | Fixed | "Convert to Order" stores `quote_id`; new `POST /api/tenant/orders/[id]/convert-to-invoice` (locked, idempotent, copies lines); order page links quote and invoice. |
+| G6 | Fixed | Subscriptions already linked contact/company; 0161 adds `deal_id`. |
+| G7 | Partly fixed | New trigger + webhook `quote.accepted`; `invoice.paid` now also fires for payments recorded in the app (was Stripe only). Still open: automation *actions* that create an invoice, project or ticket. |
+| G8 | Open | Real per-industry flows. Needs the first target industry. |
+| G9 | Fixed | Next Actions has "Stuck hand-offs": accepted quotes with no invoice/order, overdue invoices with a balance. |
+| G10 | Fixed | Module-gated nav items locked with a reason; module 403s show "Open Modules". |
 
-Side finding: the orders list has a row button titled "Create Invoice" that opens the *order* create modal pre-filled from the order (`app/tenant/orders/page.tsx`, row actions). Label and action disagree.
+Every linked id from a request is checked against the caller's tenant (`lib/records/tenant-refs.ts`), because the new columns are plain FKs.
