@@ -33,6 +33,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { checkTokenAndLimits, recordUsage } from '@/lib/ai/common';
 import { logError } from '@/lib/errors-server';
 import { chat, GatewayError, type GatewayRequest } from '@/lib/ai/gateway';
+import { gatewayErrorResponse } from '@/lib/ai/gateway-error-response';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import sanitizeHtml from 'sanitize-html';
 
@@ -234,7 +235,7 @@ Score: ${sanitizedContact?.score ?? 0}/100`;
             code: err.code,
           }, { status: 503 });
         }
-        return apiError(err, "Internal server error", 502);
+        return gatewayErrorResponse(err);
       }
       throw err;
     }
