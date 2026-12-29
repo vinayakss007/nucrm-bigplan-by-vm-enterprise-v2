@@ -481,7 +481,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
       <div className="p-2 border-t border-border space-y-0.5 shrink-0">
         {isSuperAdmin && (
           <Link prefetch={false} href="/superadmin/dashboard"
-            className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm font-bold text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/20 transition-colors">
+            className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm font-bold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/20 transition-colors">
             <Crown className="w-4 h-4" />Super Admin
           </Link>
         )}
