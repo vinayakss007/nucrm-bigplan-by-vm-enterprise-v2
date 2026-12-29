@@ -12,6 +12,8 @@ export default tseslint.config(
     ignores: [
       "node_modules/",
       ".next/",
+      // NEXT_DIST_DIR builds (next.config.mjs) land in .next-<name>/.
+      ".next-*/",
       "out/",
       "coverage/",
       "storybook-static/",

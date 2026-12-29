@@ -10,6 +10,8 @@
 # Next.js
 /.next/
 /.next-build/
+# NEXT_DIST_DIR builds (next.config.mjs)
+/.next-*/
 /out/
 
 # Production

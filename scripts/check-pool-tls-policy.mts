@@ -63,6 +63,8 @@ function sourceFiles(dir: string): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (name.startsWith('.') && SKIP_DIRS.has(name)) continue;
+    // next.config.mjs honours NEXT_DIST_DIR, so a build can land in `.next-<x>/`.
+    if (name.startsWith('.next-')) continue;
     if (statSync(p).isDirectory()) {
       if (!SKIP_DIRS.has(name)) out.push(...sourceFiles(p));
     } else if (

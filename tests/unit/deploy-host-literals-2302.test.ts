@@ -78,7 +78,8 @@ const TEXT_EXT = /\.(yml|yaml|conf|sh|tf|tfvars|example|md|txt|json|ts|tsx|cjs|m
 
 const walk = (dir: string, out: string[] = []): string[] => {
   for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name)) continue;
+    // `.next-<x>/` is build output too: next.config.mjs honours NEXT_DIST_DIR.
+    if (SKIP_DIRS.has(name) || name.startsWith('.next-')) continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
     else if (TEXT_EXT.test(name) || name === 'Dockerfile') out.push(p);
