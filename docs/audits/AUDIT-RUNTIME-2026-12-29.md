@@ -83,9 +83,11 @@ Fixed elsewhere (other commits on `integration/all-fixes`), verified here:
 - Tenant-row deadlocks (1f3304740): 40 concurrent `POST /api/tenant/contacts` -> 40x 201, 0 deadlocks, 0 pool timeouts, `tenants.current_contacts` = 40.
 - Redis now running; worker logs no errors in the last 30 min; no self-signed errors since 2026-12-28; daily backup ran 2026-12-29 03:00.
 
-Still open before production (filed as issues):
-- Real SMTP provider (Mailpit is a sink).
-- Real object storage (s3rver is interim).
-- Module-gated pages in the sidebar.
-- Lead-scoring AI timeouts.
-- `/tenant/companies` 9.5 s load.
+Still open before production (need the owner's accounts or decisions; checked on the host 2026-12-29 against `deploy/LAUNCH_RUNBOOK.md`):
+- §2 Domain + TLS: no certificate, port 443 closed; the app is served over plain HTTP on 80 and 3000.
+- §1 Firewall: ufw allows 3000/tcp from anywhere (the runbook allows 22/80/443 only).
+- `APP_URL=http://localhost:3000` in `.env.production.local`: links in emails would point at localhost. Set it to the public HTTPS URL.
+- §6 Email: SMTP goes to Mailpit (a local sink). Needs a real provider (Resend/SES/Brevo) with SPF/DKIM/DMARC.
+- §5 Sentry: `SENTRY_DSN` empty, so production errors are only in local logs.
+- File storage: s3rver on the same disk (interim). Move to managed S3-compatible storage.
+- Workflow gap G8 (industry flows) and automation actions that create records: see `WORKFLOW-CONNECTIVITY-2026-12-29.md`.
