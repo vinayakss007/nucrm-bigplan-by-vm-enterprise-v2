@@ -208,7 +208,8 @@ async function stageEntityChange(
     ctx.tenantId, canonical, entityId, rule.id, ctx.userId, chain,
     { body, baseUpdatedAt: new Date(baseUpdatedAt).toISOString() } satisfies PendingData,
   );
-  void notifyApprovers({ tenantId: ctx.tenantId, requestId: request.id, entityType: canonical, role: rule.approverRoleSlug, requestedBy: ctx.userId });
+  // Awaited, not fire-and-forget: it shares the request's pinned connection (approval-notify.ts).
+  await notifyApprovers({ tenantId: ctx.tenantId, requestId: request.id, entityType: canonical, role: rule.approverRoleSlug, requestedBy: ctx.userId });
   return { kind: 'staged', requestId: request.id, currentStep: request.currentStep };
 }
 
@@ -302,7 +303,8 @@ async function stageEntityCreate(
     ctx.tenantId, canonical, entityId, rule.id, ctx.userId, chain,
     { kind: 'create', body } satisfies PendingData,
   );
-  void notifyApprovers({ tenantId: ctx.tenantId, requestId: request.id, entityType: canonical, role: rule.approverRoleSlug, requestedBy: ctx.userId });
+  // Awaited, not fire-and-forget: it shares the request's pinned connection (approval-notify.ts).
+  await notifyApprovers({ tenantId: ctx.tenantId, requestId: request.id, entityType: canonical, role: rule.approverRoleSlug, requestedBy: ctx.userId });
   return { kind: 'staged', requestId: request.id, currentStep: request.currentStep };
 }
 

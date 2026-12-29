@@ -41,14 +41,22 @@ export async function notifyApprovers(opts: {
 }): Promise<number> {
   try {
     const users = await approversFor(opts.tenantId, opts.role, opts.requestedBy);
-    const sent = await Promise.all(users.map((userId) => createNotification({
-      userId, tenantId: opts.tenantId, type: 'info',
-      title: `Approval needed: ${label(opts.entityType)} change`,
-      body: 'A change is waiting for your approval.',
-      link: INBOX,
-      metadata: { approval_request_id: opts.requestId, kind: 'approval_requested' },
-    })));
-    return sent.filter(Boolean).length;
+    // One at a time: each createNotification opens a nested transaction, and on the
+    // request's single pinned connection parallel ones share savepoint names, abort
+    // each other and lose both the notifications and the caller's audit entry
+    // ("savepoint sp1 does not exist", found by the approvals simulation).
+    let sent = 0;
+    for (const userId of users) {
+      const ok = await createNotification({
+        userId, tenantId: opts.tenantId, type: 'info',
+        title: `Approval needed: ${label(opts.entityType)} change`,
+        body: 'A change is waiting for your approval.',
+        link: INBOX,
+        metadata: { approval_request_id: opts.requestId, kind: 'approval_requested' },
+      });
+      if (ok) sent++;
+    }
+    return sent;
   } catch (err) {
     void logError({ error: err, context: 'approval notify approvers' });
     return 0;

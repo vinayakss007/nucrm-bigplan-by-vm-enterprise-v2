@@ -153,9 +153,11 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (result.status === 'pending') {
       const steps = Array.isArray(result.steps) ? (result.steps as ApprovalStep[]) : [];
       const next = steps.find((s) => s.order === result.currentStep);
-      if (next?.approverRole) void notifyApprovers({ tenantId: ctx.tenantId, requestId: id, entityType: existing.entityType, role: next.approverRole, requestedBy: existing.requestedBy });
+      // Awaited: run concurrently with logAudit below on the request's pinned
+      // connection they aborted each other (lost audit entry + notification).
+      if (next?.approverRole) await notifyApprovers({ tenantId: ctx.tenantId, requestId: id, entityType: existing.entityType, role: next.approverRole, requestedBy: existing.requestedBy });
     } else {
-      void notifyRequester({ tenantId: ctx.tenantId, requestId: id, entityType: existing.entityType, requestedBy: existing.requestedBy, outcome: result.status === 'rejected' ? 'rejected' : 'approved', reason, applied });
+      await notifyRequester({ tenantId: ctx.tenantId, requestId: id, entityType: existing.entityType, requestedBy: existing.requestedBy, outcome: result.status === 'rejected' ? 'rejected' : 'approved', reason, applied });
     }
 
     await logAudit({
