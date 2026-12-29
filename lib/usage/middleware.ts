@@ -18,7 +18,7 @@
  */
 import { NextResponse } from 'next/server';
 import type { AuthContext } from '@/lib/auth/middleware';
-import { NO_TENANT_SENTINEL } from '@/lib/db/rls';
+import { NO_TENANT_SENTINEL, withFreshTenantPin } from '@/lib/db/rls';
 import { getUsageReport, recordViolation, type LimitKind } from './tracker';
 import { notifyLimitHit } from './notifications';
 import { logger } from '@/lib/logger';
@@ -89,12 +89,21 @@ export async function checkLimit(
   // Record the violation regardless of enforcement so analytics stay accurate.
   const { created } = await recordViolation(ctx.tenantId, kind, report.limit, report.actual);
   if (created) {
-    notifyLimitHit({
-      tenantId: ctx.tenantId,
+    // Detached, so on its OWN connection (#5177 pattern, like fireWebhooks). It ran
+    // on the request's pinned connection while the caller's create transaction did:
+    // its BEGIN/COMMIT closed that transaction mid-way, so the contact insert
+    // committed and the activity row and counter update ran outside it (found by
+    // the simulation: 'there is already a transaction in progress', counter drift,
+    // lost audit entries).
+    const tenantId = ctx.tenantId;
+    const limit = report.limit;
+    const actual = report.actual;
+    withFreshTenantPin(tenantId, undefined, () => notifyLimitHit({
+      tenantId,
       kind,
-      limit: report.limit,
-      actual: report.actual,
-    }).catch((err) => {
+      limit,
+      actual,
+    })).catch((err) => {
       logger.warn('[usage-middleware] Failed to send limit-hit notification', {
         tenantId: ctx.tenantId, kind,
         error: err instanceof Error ? err.message : String(err),
