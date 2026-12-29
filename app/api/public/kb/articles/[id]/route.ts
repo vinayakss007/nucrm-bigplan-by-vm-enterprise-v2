@@ -11,6 +11,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
+import { isUuid } from '@/lib/id';
 
 /**
  * Public KB article detail — DECISION (#2284, follow-up to #2221 / PR #2283):
@@ -46,6 +47,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const { id } = await params;
+    // A malformed id reached the uuid cast and answered 500 (and filed an error) instead of 404.
+    if (!isUuid(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Article not found'), { status: 404 });
 
     // One transaction, because the read that proves the row is public and the
     // write that counts the view must see the same tenant — and the response is
@@ -120,6 +123,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const { id } = await params;
+    // A malformed id reached the uuid cast and answered 500 (and filed an error) instead of 404.
+    if (!isUuid(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Article not found'), { status: 404 });
     const counted = await withTenantContext(identity.tenantId, NO_USER_SENTINEL, async (tx) => {
       const [row] = await tx.select({ id: kbArticles.id }).from(kbArticles).where(and(
         eq(kbArticles.id, id),
