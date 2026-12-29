@@ -137,7 +137,13 @@ export function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        retry: 2,
+        // A 4xx is a definitive answer (module not active, not found, bad request,
+        // rate limited): retrying only keeps the page on its spinner and adds load.
+        retry: (failureCount, error) => {
+          const status = (error as { status?: unknown })?.status;
+          if (typeof status === 'number' && status >= 400 && status < 500) return false;
+          return failureCount < 2;
+        },
         staleTime: 30_000,
         gcTime: 5 * 60_000,
       },
