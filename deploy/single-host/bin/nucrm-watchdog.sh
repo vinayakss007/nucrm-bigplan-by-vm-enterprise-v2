@@ -29,4 +29,14 @@ if [ -z "$newest" ] || [ $(( $(date +%s) - $(stat -c %Y "$newest") )) -gt 93600 
 # 5. failed units
 failed=$(systemctl list-units --state=failed --no-legend 'nucrm-*' 'postgresql*' redis-server.service nginx.service 2>/dev/null | awk '{print $2}' | tr '\n' ' ')
 if [ -n "${failed// /}" ]; then alert units "failed units: $failed"; else clear_alert units; fi
+# 6. WAL archiving (point-in-time recovery): failures or a stalled archiver
+arch=$(sudo -u postgres psql -Atqc "select failed_count, coalesce(extract(epoch from now()-last_failed_time)::int,999999), coalesce(extract(epoch from now()-last_archived_time)::int,999999) from pg_stat_archiver" 2>/dev/null)
+if [ -n "$arch" ]; then
+  IFS='|' read -r afail afail_age aok_age <<< "$arch"
+  if [ "$afail_age" -lt 900 ] && [ "$afail_age" -lt "$aok_age" ]; then alert wal "WAL archiving is FAILING (last failure ${afail_age}s ago, last success ${aok_age}s ago) - PITR is broken and pg_wal will grow"; 
+  elif [ "$aok_age" -gt 1200 ]; then alert wal "no WAL archived for ${aok_age}s (archive_timeout is 300s) - check archive_command"; else clear_alert wal; fi
+fi
+# 7. newest base backup (PITR starting point) younger than 26h
+nb=$(ls -1d /srv/nucrm/basebackup/20* 2>/dev/null | sort | tail -1)
+if [ -z "$nb" ] || [ $(( $(date +%s) - $(stat -c %Y "$nb") )) -gt 93600 ]; then alert basebackup "no base backup newer than 26h (newest: ${nb:-none})"; else clear_alert basebackup; fi
 exit 0
