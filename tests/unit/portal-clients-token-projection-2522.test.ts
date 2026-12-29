@@ -22,7 +22,9 @@ const harness = vi.hoisted(() => ({
   selectCalls: [] as unknown[],
   returningCalls: [] as unknown[],
   isAdmin: true,
+  sendEmail: vi.fn(async (_p: { to: string; subject: string; html: string; text?: string }) => ({ success: true }) as { success: boolean; error?: string }),
 }));
+vi.mock('@/lib/email/service', () => ({ sendEmail: (p: { to: string; subject: string; html: string; text?: string }) => harness.sendEmail(p) }));
 
 /** The row as the DATABASE returns it: keyed by column (snake) names. */
 const FULL_DB_ROW: Record<string, unknown> = {
@@ -197,5 +199,31 @@ describe('#2522 portal clients — access_token is never read', () => {
     expect(body.data.access_token).toBeTypeOf('string');
     expect(body.data.login_url).toContain('token=');
     expect(body.data.accessToken, 'the camelCase duplicate must not ride along').toBeUndefined();
+  });
+
+  it('POST emails the client a sign-in link that carries tenant_id (the login page needs all three)', async () => {
+    const { POST } = await import('@/app/api/tenant/portal/clients/route');
+    const res = await POST(request(POST_URL, { name: 'Acme <b>Corp</b>', email: 'contact+x@acme.example' }));
+    const body = (await res.json()) as { data: { login_url: string; email_sent: boolean } };
+    const url = new URL(body.data.login_url);
+    expect(url.searchParams.get('tenant_id')).toBe(TENANT_ID);
+    expect(url.searchParams.get('email'), 'a + in the address must survive the query string').toBe('contact+x@acme.example');
+    expect(url.searchParams.get('token')).toBeTruthy();
+    expect(harness.sendEmail).toHaveBeenCalledTimes(1);
+    const mail = harness.sendEmail.mock.calls[0]![0];
+    expect(mail.to).toBe('contact+x@acme.example');
+    expect(mail.text).toContain(body.data.login_url);
+    expect(mail.html).not.toContain('<b>Corp</b>');
+    expect(body.data.email_sent).toBe(true);
+  });
+
+  it('POST still returns the link and reports email_sent=false when the provider rejects the mail', async () => {
+    harness.sendEmail.mockResolvedValueOnce({ success: false, error: 'SMTP down' });
+    const { POST } = await import('@/app/api/tenant/portal/clients/route');
+    const res = await POST(request(POST_URL, { name: 'Acme', email: 'contact@acme.example' }));
+    const body = (await res.json()) as { data: { login_url: string; email_sent: boolean } };
+    expect(res.status).toBe(200);
+    expect(body.data.login_url).toContain('token=');
+    expect(body.data.email_sent).toBe(false);
   });
 });
