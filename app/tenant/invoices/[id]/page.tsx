@@ -15,6 +15,7 @@ import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { RecurringPanel } from '@/components/tenant/invoices/recurring-panel';
 
 interface Invoice {
   id: string;
@@ -78,7 +79,6 @@ export default function InvoiceDetailPage() {
     { enabled: !!id },
   );
   const invoice = data?.data;
-
   // A refused read is not "this invoice does not exist": 404 is the only
   // answer that means that (the route scopes by tenant and 404s on no match).
   const failed = Boolean(error) && !data;
@@ -87,7 +87,6 @@ export default function InvoiceDetailPage() {
   const reason = error?.message || 'no response from the server';
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: INVOICE_QUERY(id) });
-
   const saveMutation = useMutation({
     mutationFn: async (body: Partial<Invoice>) => {
       // #3408: a refused update reaches onError with the server's reason.
@@ -476,6 +475,7 @@ export default function InvoiceDetailPage() {
             </div>
           )}
 
+          <RecurringPanel invoiceId={id} />
           {/* Notes */}
           {invoice.notes && (
             <div className="admin-card p-4 sm:p-6">
