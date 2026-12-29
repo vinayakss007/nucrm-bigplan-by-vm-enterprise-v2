@@ -251,6 +251,11 @@ describe('subscription-check cron — per-tenant sweep', () => {
 
     // The join target is pinned to the same tenant, never left to RLS alone.
     expect(mockState.eqCalls.some((c) => c.column === 'tenants.id')).toBe(true);
+
+    // The downgrade itself names THIS tenant's row. It used to be bound by status only, which named
+    // every active workspace; the tenant-update trigger rejected that, so no downgrade ever landed.
+    const downgradeTargets = mockState.eqCalls.filter((c) => c.column === 'tenants.id' && (c.value === TENANT_A || c.value === TENANT_B));
+    expect(downgradeTargets.map((c) => c.value)).toEqual([TENANT_A, TENANT_B]);
   });
 
   it('downgrades the tenant, clears the subscription and writes the audit event', async () => {
