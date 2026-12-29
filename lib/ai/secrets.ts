@@ -15,6 +15,7 @@
  * Same shape and threat model as the SSO `client_secret` storage.
  */
 import { db } from '@/drizzle/db';
+import { setIncludeDeleted, type RlsTransaction } from '@/lib/db/rls';
 import { aiProviderSecrets } from '@/drizzle/schema/ai';
 import { encrypt, decrypt } from '@/lib/crypto';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -195,39 +196,45 @@ export async function setProviderKey(
         ...(normalizedBaseUrl !== undefined ? { baseUrl: normalizedBaseUrl } : {}),
         ...(normalizedModelOverride !== undefined ? { modelOverride: normalizedModelOverride } : {}),
       };
-  const [updated] = await db
-    .update(aiProviderSecrets)
-    .set(updateValues)
-    .where(and(...deleteConditions))
-    .returning({ id: aiProviderSecrets.id, keyPrefix: aiProviderSecrets.keyPrefix });
-
-  if (!trimmed) {
-    if (updated) return { keyPrefix: updated.keyPrefix ?? '' };
-    // Only cloud providers with known APIs require a key; custom/self-hosted may not.
-    const needsKey = !['ollama', 'opencode'].includes(provider) && !normalizedBaseUrl;
-    if (needsKey) {
-      throw new SecretsVaultError('invalid_key_type', 'API key cannot be empty for cloud providers');
-    }
-  }
-
-  // Compute display prefix (last 4 chars of the plaintext, masked)
+  // Replacement = soft-delete the prior row + insert the new one, in ONE transaction:
+  //  - the soft-delete writes a tombstone, which the RLS WITH CHECK (migration 0145) only accepts when the
+  //    transaction opts in via app.include_deleted; without it every key replacement failed (500) and the
+  //    workspace was stuck with its first key;
+  //  - atomic: a failed insert can no longer leave the workspace with its old key deleted and no new key.
   const keyPrefix = trimmed ? `…${trimmed.slice(-4)}` : '';
   const encryptedKey = trimmed ? encrypt(trimmed, encryptionKey) : '';
+  return db.transaction(async (tx) => {
+    if (trimmed) await setIncludeDeleted(tx as unknown as RlsTransaction);
+    const [updated] = await tx
+      .update(aiProviderSecrets)
+      .set(updateValues)
+      .where(and(...deleteConditions))
+      .returning({ id: aiProviderSecrets.id, keyPrefix: aiProviderSecrets.keyPrefix });
 
-  await db.insert(aiProviderSecrets).values({
-    tenantId,
-    provider,
-    keyType,
-    userId: keyType === 'personal' ? (opts.userId ?? null) : null,
-    encryptedKey,
-    keyPrefix,
-    baseUrl: normalizedBaseUrl ?? null,
-    modelOverride: normalizedModelOverride ?? null,
-    createdBy: opts.userId ?? null,
-    rotatedAt: new Date(),
+    if (!trimmed) {
+      if (updated) return { keyPrefix: updated.keyPrefix ?? '' };
+      // Only cloud providers with known APIs require a key; custom/self-hosted may not.
+      const needsKey = !['ollama', 'opencode'].includes(provider) && !normalizedBaseUrl;
+      if (needsKey) {
+        throw new SecretsVaultError('invalid_key_type', 'API key cannot be empty for cloud providers');
+      }
+    }
+
+    await tx.insert(aiProviderSecrets).values({
+      tenantId,
+      provider,
+      keyType,
+      userId: keyType === 'personal' ? (opts.userId ?? null) : null,
+      encryptedKey,
+      keyPrefix,
+      baseUrl: normalizedBaseUrl ?? null,
+      modelOverride: normalizedModelOverride ?? null,
+      createdBy: opts.userId ?? null,
+      rotatedAt: new Date(),
+    });
+
+    return { keyPrefix };
   });
-
-  return { keyPrefix };
 }
 
 /**
@@ -474,8 +481,12 @@ export async function deleteProviderKey(
     conditions.push(eq(aiProviderSecrets.userId, userId));
   }
 
-  await db
-    .update(aiProviderSecrets)
-    .set({ deletedAt: new Date() })
-    .where(and(...conditions));
+  // Tombstone write: needs the include_deleted opt-in inside the transaction (RLS, migration 0145).
+  await db.transaction(async (tx) => {
+    await setIncludeDeleted(tx as unknown as RlsTransaction);
+    await tx
+      .update(aiProviderSecrets)
+      .set({ deletedAt: new Date() })
+      .where(and(...conditions));
+  });
 }

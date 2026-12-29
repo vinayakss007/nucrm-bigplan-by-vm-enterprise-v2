@@ -86,12 +86,15 @@ export class GatewayError extends Error {
     | 'unknown';
   provider?: string;
   status?: number;
-  constructor(code: GatewayError['code'], message: string, opts: { provider?: string; status?: number } = {}) {
+  /** Per-provider attempts behind an all_providers_failed error (for user-facing classification). */
+  attempts?: { provider: string; message: string; status?: number }[];
+  constructor(code: GatewayError['code'], message: string, opts: { provider?: string; status?: number; attempts?: { provider: string; message: string; status?: number }[] } = {}) {
     super(message);
     this.code = code;
     this.name = 'GatewayError';
     if (opts.provider) this.provider = opts.provider;
     if (opts.status) this.status = opts.status;
+    if (opts.attempts) this.attempts = opts.attempts;
   }
 }
 
@@ -472,6 +475,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
     throw new GatewayError(
       'all_providers_failed',
       `All providers failed: ${errors.map(e => `${e.provider}(${e.message})`).join('; ')}`,
+      { attempts: errors },
     );
   } finally {
     if (reservedTokens > 0 && !settled) {

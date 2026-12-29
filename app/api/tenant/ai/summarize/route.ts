@@ -12,6 +12,7 @@ import { eq, and } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { GatewayError } from '@/lib/ai/gateway';
+import { gatewayErrorResponse } from '@/lib/ai/gateway-error-response';
 import { requireAiFeature } from '@/lib/ai/plan-gate';
 import { summarizeEntity } from '@/lib/ai/summarize';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
@@ -64,7 +65,6 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       );
     } catch (err) {
       if (err instanceof GatewayError) {
-        const status = err.code === 'no_provider_enabled' || err.code === 'no_key_for_provider' ? 503 : 502;
         // Upstream availability (timeout, rate limit, provider 5xx) is not a
         // platform bug: the caller already gets 502/503 and the attempt is in
         // ai_activity. Warning keeps it visible without filing an error issue.
@@ -74,7 +74,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           level: 'warning',
           captureToSentry: false,
         });
-        return NextResponse.json({ error: status === 503 ? 'AI provider is not configured or unavailable.' : 'AI provider request failed.', code: err.code }, { status }); // #4504: err.message embeds upstream provider text (lib/ai/gateway.ts) — log it, return the stable code + generic text
+        return gatewayErrorResponse(err);
       }
       throw err;
     }
