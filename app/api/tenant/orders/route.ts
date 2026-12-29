@@ -13,6 +13,7 @@ import { eq, and, desc, sql, count, isNull } from 'drizzle-orm';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { logError } from '@/lib/errors-server';
 import { lineTotal, sumLineItems } from '@/lib/money';
 
@@ -50,7 +51,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const total = countResult?.count ?? 0;
 
     return NextResponse.json({ 
-      orders: results, 
+      orders: stripTenantIdMany(results), // #5061: tenant key never leaves the API
       total,
       page,
       limit,
@@ -172,7 +173,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Failed to create order' }, { status: 500 });
     }
 
-    return NextResponse.json({ order }, { status: 201 });
+    return NextResponse.json({ order: stripTenantId(order) }, { status: 201 });
   } catch (error) {
     await logError({ error: error, context: 'orders/POST', requestMethod: 'POST' });
     return NextResponse.json({ error: 'Failed to create order' }, { status: 500 });
