@@ -27,6 +27,7 @@ import { setSsoState, sanitizeRedirectTo } from '@/lib/auth/sso/state';
 import { decrypt } from '@/lib/crypto';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { logError } from '@/lib/errors-server';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export async function GET(request: NextRequest) {
   const limited = await checkRateLimit(request, { action: 'sso-start', max: 20, windowMinutes: 1 });
@@ -129,6 +130,6 @@ export async function GET(request: NextRequest) {
 }
 
 function absoluteCallbackUrl(request: NextRequest): string {
-  const base = process.env['NEXT_PUBLIC_APP_URL'] || `${request.nextUrl.protocol}//${request.nextUrl.host}`;
+  const base = runtimeAppUrlEnv() || `${request.nextUrl.protocol}//${request.nextUrl.host}`;
   return `${base.replace(/\/$/, '')}/api/auth/sso/callback`;
 }

@@ -16,6 +16,7 @@ import { getClientIp } from '@/lib/client-ip';
 import { logError } from '@/lib/errors-server';
 import { withAuthLookupContext, withTokenIssueContext } from '@/lib/db/rls';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const schema = z.object({ email: z.string().email() });
 
@@ -112,7 +113,7 @@ export async function POST(request: NextRequest) {
           });
         });
 
-        const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+        const appUrl = runtimeAppUrlEnv() ?? 'http://localhost:3000';
         const resetUrl = `${appUrl}/auth/reset-password?token=${token}`;
 
         // #3045: sendEmail resolves {success:false} on provider rejection —

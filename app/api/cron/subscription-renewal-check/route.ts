@@ -24,6 +24,7 @@ import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const REMINDER_DAYS = [30, 14, 7, 3];
 
@@ -162,9 +163,9 @@ async function cronRouteHandler(request: NextRequest) {
                 <p style="color:#6b7280">Hi ${escapeHtml(String(member.fullName || 'there'))},</p>
                 <p style="color:#6b7280">The subscription <strong>${escapeHtml(String(sub.name))}</strong> (${escapeHtml(String(sub.planName || 'Plan'))}) renews on <strong>${dateStr}</strong> (${days} days).</p>
                 <p style="color:#6b7280">Amount: $${Number(sub.amount || 0).toFixed(2)} — ${sub.autoRenew ? 'Auto-renewal enabled' : 'Manual renewal required'}</p>
-                <a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/subscriptions/${sub.id}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Subscription →</a>
+                <a href="${runtimeAppUrlEnv()}/tenant/subscriptions/${sub.id}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Subscription →</a>
               </div>` }),
-                text: `Subscription "${sub.name}" renews on ${dateStr} (${days} days). Amount: $${Number(sub.amount || 0).toFixed(2)}. View: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/subscriptions/${sub.id}`,
+                text: `Subscription "${sub.name}" renews on ${dateStr} (${days} days). Amount: $${Number(sub.amount || 0).toFixed(2)}. View: ${runtimeAppUrlEnv()}/tenant/subscriptions/${sub.id}`,
               });
               if (!emailResult.success) {
                 emailRejected = true;

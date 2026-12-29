@@ -10,6 +10,7 @@ import { saveIntegrationConfig } from '@/lib/calendar-sync/service';
 import { parseVerifiedOAuthState } from '@/lib/calendar-sync/state';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withUserContext } from '@/lib/db/rls';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -75,7 +76,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const tenantId = membership.tenantId;
 
     const provider = createGoogleCalendarProvider();
-    const tokens = await provider.exchangeCode(code, `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/tenant/calendar-sync/google/callback`);
+    const tokens = await provider.exchangeCode(code, `${runtimeAppUrlEnv() || 'http://localhost:3000'}/api/tenant/calendar-sync/google/callback`);
 
     await saveIntegrationConfig(tenantId, userId, 'google', tokens);
 

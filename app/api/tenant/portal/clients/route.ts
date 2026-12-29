@@ -19,6 +19,7 @@ import { logError } from '@/lib/errors-server';
 import { decodeSettingValue } from '@/lib/api/setting-value';
 import { hashTokenCredential } from '@/lib/auth/token-hash';
 import { sendPortalInviteEmail } from '@/lib/portal/invite-email';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const PORTAL_CONFIG_KEY = 'portal_config';
 
@@ -112,7 +113,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // The portal login page auto-signs-in only when email, token AND tenant_id are all in the URL;
     // without tenant_id the client was asked for a workspace id nobody had given them.
-    const loginUrl = `${(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '')}/portal/login?`
+    const loginUrl = `${(runtimeAppUrlEnv() || 'http://localhost:3000').replace(/\/$/, '')}/portal/login?`
       + new URLSearchParams({ token: accessToken, email, tenant_id: ctx.tenantId }).toString();
     const [tenant] = await db.select({ name: tenants.name }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
     // Best-effort: the client row is committed. The admin still gets the link (copied in the UI) when mail fails.

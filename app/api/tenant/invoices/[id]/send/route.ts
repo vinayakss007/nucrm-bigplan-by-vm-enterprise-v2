@@ -34,6 +34,7 @@ import { renderEmailLayout } from '@/lib/email/layout';
 import { sanitizeHTMLServer } from '@/lib/sanitize';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export const POST = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -88,7 +89,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     // never received anything, and downstream logic treats 'sent' as "issued".
     // Lesson from #2222 also applies in reverse: SMTP must never run INSIDE the
     // db.transaction — network waits would hold a Postgres transaction open.
-    const pdfUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/tenant/invoices/${id}/pdf`;
+    const pdfUrl = `${runtimeAppUrlEnv() || 'http://localhost:3000'}/api/tenant/invoices/${id}/pdf`;
     const safeContactName = sanitizeHTMLServer(contactName || '');
     const safeInvoiceTitle = sanitizeHTMLServer(invoice.title || '');
     const safeInvoiceNumber = sanitizeHTMLServer(invoice.invoiceNumber || '');

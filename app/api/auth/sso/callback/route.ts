@@ -31,6 +31,7 @@ import { createToken, hashToken, setSessionCookie } from '@/lib/auth/session';
 import { selectLeastPrivilegeRole } from '@/lib/auth/default-role';
 import { decrypt } from '@/lib/crypto';
 import { logError } from '@/lib/errors-server';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const SESSION_TTL_DAYS = 30;
 
@@ -289,12 +290,12 @@ async function upsertUserAndMembership(args: {
 }
 
 function absoluteCallbackUrl(request: NextRequest): string {
-  const base = process.env['NEXT_PUBLIC_APP_URL'] || `${request.nextUrl.protocol}//${request.nextUrl.host}`;
+  const base = runtimeAppUrlEnv() || `${request.nextUrl.protocol}//${request.nextUrl.host}`;
   return `${base.replace(/\/$/, '')}/api/auth/sso/callback`;
 }
 
 function redirectToLogin(message: string): NextResponse {
-  const base = process.env['NEXT_PUBLIC_APP_URL'] || 'http://localhost:3000';
+  const base = runtimeAppUrlEnv() || 'http://localhost:3000';
   const url = new URL('/auth/login', base);
   url.searchParams.set('error', message);
   return NextResponse.redirect(url, 302);

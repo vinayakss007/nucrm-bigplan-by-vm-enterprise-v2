@@ -15,6 +15,7 @@ import { renderEmailLayout } from '@/lib/email/layout';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
@@ -41,7 +42,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     });
 
-    const url = `${process.env.NEXT_PUBLIC_APP_URL}/auth/verify-email?token=${token}`;
+    const url = `${runtimeAppUrlEnv()}/auth/verify-email?token=${token}`;
     
     const sent = await sendEmail({
       to: user.email,

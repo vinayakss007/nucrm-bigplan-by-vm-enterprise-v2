@@ -17,6 +17,7 @@
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export interface EmailOptions {
   to: string | string[];
@@ -109,7 +110,7 @@ class MockEmailService implements EmailService {
   }
 
   async sendVerificationEmail(email: string, token: string): Promise<boolean> {
-    const verifyUrl = `${process.env.NEXT_PUBLIC_APP_URL}/auth/verify?token=${token}`;
+    const verifyUrl = `${runtimeAppUrlEnv()}/auth/verify?token=${token}`;
     
     return this.send({
       to: email,
@@ -128,7 +129,7 @@ class MockEmailService implements EmailService {
   }
 
   async sendPasswordReset(email: string, token: string): Promise<boolean> {
-    const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL}/auth/reset-password?token=${token}`;
+    const resetUrl = `${runtimeAppUrlEnv()}/auth/reset-password?token=${token}`;
     
     return this.send({
       to: email,
@@ -161,9 +162,9 @@ class MockEmailService implements EmailService {
           <li>Set up your sales pipeline</li>
           <li>Invite team members</li>
         </ul>
-        <p>Need help? Check out our <a href="${process.env.NEXT_PUBLIC_APP_URL}/docs">documentation</a>.</p>
+        <p>Need help? Check out our <a href="${runtimeAppUrlEnv()}/docs">documentation</a>.</p>
       `,
-      text: `Welcome to NuCRM, ${name}! Get started at ${process.env.NEXT_PUBLIC_APP_URL}`,
+      text: `Welcome to NuCRM, ${name}! Get started at ${runtimeAppUrlEnv()}`,
     });
   }
 }

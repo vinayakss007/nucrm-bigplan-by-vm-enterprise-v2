@@ -18,6 +18,7 @@ import { renderEmailLayout } from '@/lib/email/layout';
 import { logger } from '@/lib/logger';
 import type { LimitKind } from './tracker';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export interface LimitHit {
   tenantId: string;
@@ -86,7 +87,7 @@ export async function notifyLimitHit(hit: LimitHit): Promise<void> {
           <p>Hi ${escapeHtml(String(owner.fullName ?? 'there'))},</p>
           <p>Your workspace <strong>${escapeHtml(String(tenant.name))}</strong> just hit its <strong>${labelFor(hit.kind)}</strong> limit (${hit.actual}/${hit.limit}).</p>
           <p>To keep adding records, upgrade your plan from the billing page:</p>
-          <p><a href="${process.env['NEXT_PUBLIC_APP_URL'] ?? ''}/tenant/settings/billing">Upgrade plan</a></p>
+          <p><a href="${runtimeAppUrlEnv() ?? ''}/tenant/settings/billing">Upgrade plan</a></p>
         ` }),
       });
       if (!emailResult.success) {
@@ -111,7 +112,7 @@ export async function notifyLimitHit(hit: LimitHit): Promise<void> {
     title: subject,
     message,
     color: '#ef4444',
-    url: `${process.env['NEXT_PUBLIC_APP_URL'] ?? ''}/superadmin/tenants/${tenant.id}`,
+    url: `${runtimeAppUrlEnv() ?? ''}/superadmin/tenants/${tenant.id}`,
   }).catch((err) => {
     logger.warn('[notifications] Failed to send webhook notification', {
       tenantId: hit.tenantId, channel: 'webhook',
@@ -125,7 +126,7 @@ export async function notifyLimitHit(hit: LimitHit): Promise<void> {
     title: subject,
     message,
     icon: '🛑',
-    url: `${process.env['NEXT_PUBLIC_APP_URL'] ?? ''}/superadmin/tenants/${tenant.id}`,
+    url: `${runtimeAppUrlEnv() ?? ''}/superadmin/tenants/${tenant.id}`,
   }).catch((err) => {
     logger.warn('[notifications] Failed to send Telegram notification', {
       tenantId: hit.tenantId, channel: 'telegram',

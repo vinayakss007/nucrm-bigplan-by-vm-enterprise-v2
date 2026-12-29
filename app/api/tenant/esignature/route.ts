@@ -16,6 +16,7 @@ import { eq, and, desc, type SQL } from 'drizzle-orm';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 /**
  * GET /api/tenant/esignature
@@ -114,7 +115,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // #1613: for the built-in provider, return each signer's public signing
     // link so the caller can deliver it (email/copy). External providers host
     // their own signer UI, so no link is returned.
-    const appUrl = process.env['NEXT_PUBLIC_APP_URL']?.replace(/\/$/, '') ?? '';
+    const appUrl = runtimeAppUrlEnv()?.replace(/\/$/, '') ?? '';
     const signerLinks = request.provider === 'internal'
       ? request.signers
           .filter((s) => s.token)

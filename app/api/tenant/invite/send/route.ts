@@ -21,6 +21,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const inviteSendSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -113,7 +114,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       columns: { fullName: true, email: true }
     });
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+    const appUrl = runtimeAppUrlEnv() ?? 'http://localhost:3000';
     const inviteUrl = `${appUrl}/auth/invite?token=${inv.token}`;
     const accent = tenantRow?.primaryColor ?? '#7c3aed';
     const roleName = roleSlug.replace(/_/g, ' ');

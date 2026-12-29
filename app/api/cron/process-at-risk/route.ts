@@ -18,6 +18,7 @@ import { apiError } from '@/lib/api-error';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { apiFail } from '@/lib/api/api-envelope';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'process-at-risk' })) {
@@ -103,7 +104,7 @@ async function cronRouteHandler(request: NextRequest) {
                     <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #b91c1c;">
                       ${deal.atRisk.reasons.map(r => `<li>${escapeHtml(String(r))}</li>`).join('')}
                     </ul>
-                    <a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/deals/${deal.id}" 
+                    <a href="${runtimeAppUrlEnv()}/tenant/deals/${deal.id}" 
                        style="display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 600; color: #7c3aed; text-decoration: none;">
                        View Deal →
                     </a>
@@ -112,14 +113,14 @@ async function cronRouteHandler(request: NextRequest) {
               </div>
 
               <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid #e5e7eb; text-align: center;">
-                <a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/ai/at-risk" 
+                <a href="${runtimeAppUrlEnv()}/tenant/ai/at-risk" 
                    style="background: #7c3aed; color: #fff; padding: 10px 24px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">
                    Open At-Risk Dashboard
                 </a>
               </div>
             </div>
           ` }),
-          text: `Hi ${name}, you have ${deals.length} at-risk deals. View them at ${process.env.NEXT_PUBLIC_APP_URL}/tenant/ai/at-risk`
+          text: `Hi ${name}, you have ${deals.length} at-risk deals. View them at ${runtimeAppUrlEnv()}/tenant/ai/at-risk`
           });
           if (!result.success) {
             emailsRejected++;

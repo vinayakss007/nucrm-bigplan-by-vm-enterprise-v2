@@ -34,6 +34,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { setIncludeDeleted } from '@/lib/db/rls';
 import { apiFail } from '@/lib/api/api-envelope';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -336,7 +337,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
 
     // Send CSAT survey email after transaction commits
     if (surveyToken && surveyContactEmail && ticketSubject) {
-      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const baseUrl = runtimeAppUrlEnv() || 'http://localhost:3000';
       const surveyUrl = `${baseUrl}/public/csat/${surveyToken}`;
       const name = surveyContactName || 'there';
 

@@ -25,6 +25,7 @@ import {
 } from '@/lib/stripe';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
@@ -55,7 +56,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       );
     }
 
-    const appUrl = process.env['NEXT_PUBLIC_APP_URL'] ?? 'http://localhost:3000';
+    const appUrl = runtimeAppUrlEnv() ?? 'http://localhost:3000';
 
     const session = await stripeFetch<StripeBillingPortalSession>('/billing_portal/sessions', {
       method: 'POST',
