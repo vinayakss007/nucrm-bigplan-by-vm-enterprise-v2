@@ -131,5 +131,12 @@ export async function register() {
   }
 }
 
-// Automatically captures all unhandled server-side request errors
-export const onRequestError = Sentry.captureRequestError;
+// Automatically captures all unhandled server-side request errors. Sentry gets
+// them first; the same error is then written to error_logs so the superadmin
+// Errors page shows it even when Sentry is not configured.
+export const onRequestError: typeof Sentry.captureRequestError = async (err, request, context) => {
+  Sentry.captureRequestError(err, request, context);
+  if (process.env['NEXT_RUNTIME'] !== 'nodejs') return;
+  const { recordRequestError } = await import('./lib/request-error-log');
+  await recordRequestError(err, request, context);
+};
