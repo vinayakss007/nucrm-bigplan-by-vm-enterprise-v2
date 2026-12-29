@@ -316,12 +316,13 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // softTables 209, uniqueOnSoft 64, partial 39; #4893's 0158 (platform_stats
     // function body only, no table/index change) makes migrations 161;
     // #4968's 0159 (policy rename only) makes it 162; #4621's 0160
-    // (email_messages.metadata) makes it 163.
+    // (email_messages.metadata) makes it 163; #5184's 0161 (audit_logs chain
+    // unique index, partial on deleted_at) makes it 164, uniqueOnSoft 65, partial 40.
     expect(report.totals).toEqual({
-      migrations: 163,
+      migrations: 164,
       softTables: 209,
-      uniqueOnSoft: 64,
-      partial: 39,
+      uniqueOnSoft: 65,
+      partial: 40,
       absolute: 25,
       conflictSites: expect.any(Number),
     });
@@ -331,7 +332,7 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     const r = run(ROOT, '--json');
     expect(r.status, r.stderr).toBe(0);
     const parsed = JSON.parse(r.stdout);
-    expect(parsed.totals.partial).toBe(39);
+    expect(parsed.totals.partial).toBe(40);
     expect(parsed.findings).toEqual([]);
   });
 });

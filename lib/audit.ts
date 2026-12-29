@@ -9,6 +9,7 @@ import { auditLogs } from '@/drizzle/schema';
 import { logger } from '@/lib/logger';
 import { eq, desc, sql } from 'drizzle-orm';
 import { createHash } from 'crypto';
+import { AUDIT_CHAIN_UNIQUE_INDEX } from '@/lib/audit-chain-constants';
 
 /**
  * #1281: produce a deterministic, fully-canonical JSON string for hashing.
@@ -111,7 +112,8 @@ async function getPreviousHash(tenantId: string, dbOrTx?: DbClient): Promise<str
     .select({ hash: auditLogs.hash })
     .from(auditLogs)
     .where(eq(auditLogs.tenantId, tenantId))
-    .orderBy(desc(auditLogs.createdAt))
+    // id breaks a created_at tie the same way the verifier orders the chain.
+    .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
     .limit(1);
   return latest[0]?.hash ?? null;
 }
@@ -130,13 +132,34 @@ type AuditEntryOpts = {
   dbOrTx?: DbClient;
 };
 
-async function writeAuditEntry(client: DbClient, opts: AuditEntryOpts): Promise<void> {
+/** How many times a write that lost a fork race re-reads the head and tries again. */
+const CHAIN_WRITE_ATTEMPTS = 3;
+
+/**
+ * True when `err` is the unique-index rejection of a forked chain (#5184).
+ * drizzle wraps the driver error, so walk `cause` for the Postgres code.
+ */
+export function isChainForkError(err: unknown): boolean {
+  for (let e: unknown = err, depth = 0; e && depth < 5; depth++) {
+    const o = e as { code?: unknown; constraint?: unknown; message?: unknown; cause?: unknown };
+    if (o.code === '23505' && (o.constraint === AUDIT_CHAIN_UNIQUE_INDEX || String(o.message ?? '').includes(AUDIT_CHAIN_UNIQUE_INDEX))) {
+      return true;
+    }
+    e = o.cause;
+  }
+  return false;
+}
+
+/**
+ * Read the chain head and append one entry. The caller supplies a handle that is
+ * inside a transaction, which is what makes the advisory lock below hold.
+ */
+async function appendChainedEntry(client: DbClient, opts: AuditEntryOpts): Promise<void> {
   // #4239 / #663: serialize per-tenant chain writes. getPreviousHash() reads the
   // current head and the insert below writes a new one; two concurrent calls
   // used to read the same head and insert forked entries with identical hashes.
-  // The advisory lock is transaction-scoped and every production caller supplies
-  // a transaction (withTenantContext opens one; the explicit dbOrTx callers do
-  // too), so it is released when the caller commits or rolls back.
+  // The lock is transaction-scoped, so it only serializes anything when the
+  // handle is in a transaction: writeAuditEntry guarantees that (#5184).
   if (!isMockClient(client)) {
     await client.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${opts.tenantId as string}))`);
   }
@@ -170,6 +193,37 @@ async function writeAuditEntry(client: DbClient, opts: AuditEntryOpts): Promise<
     hash,
     createdAt,
   });
+}
+
+async function writeAuditEntry(client: DbClient, opts: AuditEntryOpts): Promise<void> {
+  // #5184: two things the advisory lock alone did not guarantee.
+  //
+  // 1. The lock is released at transaction end. A handle that is not in a
+  //    transaction (the request's pinned client, or any future caller) held it
+  //    for a single statement, so the head read and the insert were unserialized
+  //    and the chain could fork. Running each attempt through client.transaction()
+  //    makes it a real transaction on such a handle, and a SAVEPOINT inside a
+  //    caller's transaction, where the lock then lasts until that caller commits.
+  // 2. uq_audit_logs_chain now rejects a fork at the database. If a writer still
+  //    loses a race (another process, other code version) the attempt rolls back
+  //    to its savepoint, re-reads the head and tries again, a bounded number of
+  //    times, instead of failing the caller's whole transaction.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      if (typeof (client as { transaction?: unknown }).transaction === 'function') {
+        await client.transaction((tx) => appendChainedEntry(tx as unknown as DbClient, opts));
+      } else {
+        await appendChainedEntry(client, opts);
+      }
+      return;
+    } catch (err) {
+      if (!isChainForkError(err) || attempt >= CHAIN_WRITE_ATTEMPTS) throw err;
+      logger.warn('[audit] Chain fork rejected by uq_audit_logs_chain; re-reading the head', {
+        tenantId: opts.tenantId,
+        attempt,
+      });
+    }
+  }
 }
 
 export async function logAudit(opts: {

@@ -108,7 +108,14 @@ async function main(): Promise<void> {
   console.log(`records total         : ${totalRecords}`);
   console.log(`records walked        : ${checkedRecords}`);
   console.log(`tampering detected    : ${tamperingDetected}`);
+  const historicalForks = chains.reduce((n, c) => n + c.result.historicalForks.length, 0);
+  // #5184: forks from before uq_audit_logs_chain existed. Informational: they are
+  // not rewritten, and they do not fail the run.
+  console.log(`historical forks      : ${historicalForks} (pre-index race forks, known, not tampering)`);
   for (const { id, result } of chains) {
+    for (const f of result.historicalForks.slice(0, 10)) {
+      console.log(`  ~ [${id}] historical fork at record ${f.id} (previous_hash=${f.previousHash ?? 'NULL'})`);
+    }
     for (const g of result.gaps.slice(0, 10)) {
       console.log(`  ! [${id}] break at record ${g.id} (previous_hash=${g.previousHash ?? 'NULL'})`);
     }

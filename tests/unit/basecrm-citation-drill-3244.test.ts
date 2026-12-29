@@ -112,9 +112,9 @@ const PINNED: Array<{
   },
   {
     doc: 'docs/BASECRM/02-DATA-MODEL.md',
-    cite: 'core.ts:420',
+    cite: 'core.ts:428',
     src: 'drizzle/schema/core.ts',
-    line: 420,
+    line: 428,
     has: "pgTable('invitations'",
     why: 'the third, and 233 lines away from sessions, which is the point of pinning it',
   },
@@ -273,7 +273,7 @@ describe('#3244 follow-up — pinned BASECRM citations resolve to what they name
     // `(was :X)` parenthetical this directory's convention requires: 02 still quotes
     // `core.ts:217…` as the mistake, so the check is that the *corrections* are there.
     const two = readFileSync(join(ROOT, 'docs/BASECRM/02-DATA-MODEL.md'), 'utf8');
-    for (const fixed of ['core.ts:185', 'core.ts:420', 'core.ts:120']) {
+    for (const fixed of ['core.ts:185', 'core.ts:428', 'core.ts:120']) {
       expect(two, `02 lost the ${fixed} correction`).toContain(fixed);
     }
   });
