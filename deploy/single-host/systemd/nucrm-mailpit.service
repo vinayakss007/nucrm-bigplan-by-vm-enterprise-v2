@@ -1,0 +1,10 @@
+[Unit]
+Description=NuCRM interim mail sink (Mailpit) - replace with real SMTP/Resend before go-live
+After=network.target
+[Service]
+ExecStart=/usr/local/bin/mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025 --webroot /mailpit/ --database /var/lib/mailpit/mailpit.db
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target

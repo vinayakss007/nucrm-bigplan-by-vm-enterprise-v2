@@ -1,0 +1,12 @@
+[Unit]
+Description=NuCRM local S3 (s3rver) - interim until real object storage
+After=network.target
+[Service]
+WorkingDirectory=/opt/s3rver
+ExecStart=/usr/local/bin/node /opt/s3rver/node_modules/.bin/s3rver -d /srv/nucrm/s3data -a 127.0.0.1 -p 9000 --no-vhost-buckets --allow-mismatched-signatures --configure-bucket nucrm-files
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target
