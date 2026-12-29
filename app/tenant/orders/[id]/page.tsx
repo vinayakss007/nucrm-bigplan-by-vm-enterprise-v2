@@ -18,6 +18,8 @@ import toast from 'react-hot-toast';
 
 interface Order {
   id: string;
+  quoteId?: string | null;
+  invoiceId?: string | null;
   orderNumber: string;
   title: string | null;
   status: string;
@@ -431,6 +433,23 @@ export default function OrderDetailPage() {
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* Linked records (runtime audit G5): the order used to be a dead end. */}
+          {(order.quoteId || order.invoiceId) && (
+            <div className="admin-card p-4 sm:p-6 space-y-2">
+              <p className="text-xs text-muted-foreground">Linked records</p>
+              {order.quoteId && (
+                <Link href={`/tenant/quotes/${order.quoteId}`} className="block text-sm text-violet-600 hover:underline">
+                  View source quote
+                </Link>
+              )}
+              {order.invoiceId && (
+                <Link href={`/tenant/invoices/${order.invoiceId}`} className="block text-sm text-violet-600 hover:underline">
+                  View invoice
+                </Link>
+              )}
             </div>
           )}
 
