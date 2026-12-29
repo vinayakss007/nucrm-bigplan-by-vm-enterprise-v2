@@ -11,7 +11,7 @@
  * rule; this module only decides how the rows are presented and sorted.
  */
 
-export type NextActionKind = 'follow_up' | 'task' | 'reply' | 'approval' | 'sla' | 'at_risk';
+export type NextActionKind = 'follow_up' | 'task' | 'reply' | 'approval' | 'sla' | 'at_risk' | 'handoff';
 
 export interface NextAction {
   id: string;
@@ -35,7 +35,7 @@ export interface NextActionsResult {
   total: number;
 }
 
-export const NEXT_ACTION_KINDS: NextActionKind[] = ['follow_up', 'task', 'reply', 'approval', 'sla', 'at_risk'];
+export const NEXT_ACTION_KINDS: NextActionKind[] = ['follow_up', 'task', 'reply', 'approval', 'sla', 'at_risk', 'handoff'];
 
 export const NEXT_ACTION_KIND_LABELS: Record<NextActionKind, string> = {
   follow_up: 'Follow-ups',
@@ -44,10 +44,12 @@ export const NEXT_ACTION_KIND_LABELS: Record<NextActionKind, string> = {
   approval: 'Approvals',
   sla: 'SLA breaches',
   at_risk: 'At-risk deals',
+  // Runtime audit G9: the customer said yes or owes money and nobody has acted.
+  handoff: 'Stuck hand-offs',
 };
 
 export function emptyCounts(): Record<NextActionKind, number> {
-  return { follow_up: 0, task: 0, reply: 0, approval: 0, sla: 0, at_risk: 0 };
+  return { follow_up: 0, task: 0, reply: 0, approval: 0, sla: 0, at_risk: 0, handoff: 0 };
 }
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
