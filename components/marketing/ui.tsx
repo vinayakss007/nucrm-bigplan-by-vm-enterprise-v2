@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from './icon';
 import { Reveal } from './reveal';
 
@@ -107,22 +107,60 @@ export function Chip({ children, icon }: { children: ReactNode; icon?: string })
   );
 }
 
+/** Colour families for the soft (duotone) tile. Each maps to CSS in marketing.css. */
+export type TileTone = 'copper' | 'amber' | 'rose' | 'teal' | 'indigo' | 'emerald';
+export const TILE_TONES: TileTone[] = ['copper', 'indigo', 'teal', 'amber', 'rose', 'emerald'];
+
+/**
+ * Icon tile.
+ *
+ * `solid` (default) is a lit gradient tile: the accent gradient, a glossy top
+ * highlight, an inset edge and a blurred copy of the gradient underneath as a
+ * glow. `soft` is a duotone tile for dense lists such as the navigation menu: a
+ * tinted surface with a coloured glyph, driven by `tone`.
+ */
 export function IconTile({
   name,
   accent = 'from-blue-500 to-sky-400',
   size = 'md',
+  variant = 'solid',
+  tone = 'copper',
+  tint,
 }: {
   name: string;
   accent?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  variant?: 'solid' | 'soft';
+  tone?: TileTone;
+  /** Explicit colour for the soft variant, overriding `tone`. */
+  tint?: string;
 }) {
-  const dim = size === 'lg' ? 'h-14 w-14 rounded-2xl' : size === 'sm' ? 'h-9 w-9 rounded-[10px]' : 'h-11 w-11 rounded-xl';
-  const ico = size === 'lg' ? 'h-7 w-7' : size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
+  const dim =
+    size === 'lg'
+      ? 'h-14 w-14 rounded-2xl'
+      : size === 'sm'
+        ? 'h-9 w-9 rounded-[10px]'
+        : size === 'xs'
+          ? 'h-8 w-8 rounded-[9px]'
+          : 'h-11 w-11 rounded-xl';
+  const ico = size === 'lg' ? 'h-7 w-7' : size === 'sm' ? 'h-4 w-4' : size === 'xs' ? 'h-[15px] w-[15px]' : 'h-5 w-5';
+
+  if (variant === 'soft') {
+    return (
+      <span className={`mk-tile mk-tile-soft inline-flex shrink-0 items-center justify-center ${dim}`} data-tone={tone} style={tint ? ({ '--tn': tint, '--tn-ink': tint } as CSSProperties) : undefined}>
+        <Icon name={name} className={ico} strokeWidth={1.75} />
+      </span>
+    );
+  }
+
   return (
-    <span
-      className={`inline-flex shrink-0 items-center justify-center bg-gradient-to-br ${accent} ${dim} shadow-lg shadow-black/40 ring-1 ring-inset ring-white/20`}
-    >
-      <Icon name={name} className={`${ico} text-white`} strokeWidth={1.8} />
+    <span className={`mk-tile relative inline-flex shrink-0 items-center justify-center ${dim}`}>
+      <span
+        className={`pointer-events-none absolute inset-x-1 -bottom-1 top-2 -z-10 rounded-2xl bg-gradient-to-br ${accent} opacity-45 blur-md transition-opacity duration-300 group-hover:opacity-80`}
+        aria-hidden
+      />
+      <span className={`absolute inset-0 bg-gradient-to-br ${accent} ${dim.split(' ').pop()}`} aria-hidden />
+      <Icon name={name} className={`relative ${ico} text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.25)]`} strokeWidth={1.8} />
     </span>
   );
 }

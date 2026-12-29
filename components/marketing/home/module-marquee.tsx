@@ -3,8 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { Icon } from '@/components/marketing/icon';
-import { Container, Marquee } from '@/components/marketing/ui';
+import { Container, IconTile, Marquee } from '@/components/marketing/ui';
 import { MODULES } from '@/lib/marketing/modules';
 import { MODULE_TINT } from '@/lib/marketing/tints';
 
@@ -23,9 +22,7 @@ export function HomeModuleMarquee() {
             key={m.id}
             className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-4 py-2.5"
           >
-            <span className="flex shrink-0" style={{ color: MODULE_TINT[m.category] ?? '#a94f32' }}>
-              <Icon name={m.icon} className="h-4 w-4" />
-            </span>
+            <IconTile name={m.icon} variant="soft" size="xs" tint={MODULE_TINT[m.category] ?? '#a94f32'} />
             <span className="whitespace-nowrap text-[13px] font-semibold text-slate-300">{m.name}</span>
           </span>
         ))}

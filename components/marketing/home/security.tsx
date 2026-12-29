@@ -3,9 +3,8 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { Icon } from '@/components/marketing/icon';
 import { Reveal } from '@/components/marketing/reveal';
-import { Container, Eyebrow, GhostCta, Section, TextLink } from '@/components/marketing/ui';
+import { Container, Eyebrow, IconTile, GhostCta, Section, TextLink } from '@/components/marketing/ui';
 import { SECURITY_POINTS, SECURITY_QA } from '@/lib/marketing/home';
 
 /** The trust panel: what an operator has to sign off, and the five questions. */
@@ -24,8 +23,8 @@ export function HomeSecurity() {
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               {SECURITY_POINTS.map((f) => (
                 <div key={f.title} className="flex gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-400/20 bg-emerald-500/10">
-                    <Icon name={f.icon} className="h-4 w-4 text-emerald-300" />
+                  <span className="mt-0.5 shrink-0">
+                    <IconTile name={f.icon} variant="soft" tone="emerald" size="xs" />
                   </span>
                   <span>
                     <span className="block text-[13.5px] font-semibold text-slate-200">{f.title}</span>
