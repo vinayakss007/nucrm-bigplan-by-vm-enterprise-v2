@@ -65,6 +65,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const contactRows: (typeof contacts.$inferInsert)[] = [];
     const companyRows: (typeof companies.$inferInsert)[] = [];
     const leadRows: (typeof leads.$inferInsert)[] = [];
+    const seenEmails = new Set<string>();
+    let skippedDuplicates = 0;
 
     records.forEach((r, idx) => {
       if (entity === 'contacts') {
@@ -72,11 +74,15 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           errors.push({ row: idx + 1, error: 'first_name is required' });
           return;
         }
+        // Same rule as POST /api/tenant/contacts: one contact per email (case-insensitive), stored lower-case.
+        const email = typeof r.email === 'string' && r.email.trim() ? r.email.trim().toLowerCase() : null;
+        if (email && seenEmails.has(email)) { skippedDuplicates++; return; }
+        if (email) seenEmails.add(email);
         contactRows.push({
           tenantId: ctx.tenantId,
           firstName: r.first_name || r.firstName || '',
           lastName: r.last_name || r.lastName || null,
-          email: r.email || null,
+          email,
           phone: r.phone || null,
           jobTitle: r.job_title || r.jobTitle || null,
           leadStatus: 'new',
@@ -124,7 +130,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // switch the mapping just ran through.
     const rowCount = contactRows.length + companyRows.length + leadRows.length;
     if (rowCount === 0) {
-      return NextResponse.json({ data: { imported: 0, errors, total_records: records.length } });
+      return NextResponse.json({ data: { imported: 0, skipped_duplicates: skippedDuplicates, errors, total_records: records.length } });
     }
 
     // Process in batches of 50
@@ -136,6 +142,18 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     let planLimitError: string | null = null;
 
     await db.transaction(async (tx) => {
+      // Skip emails that already exist as live contacts. Under the tenant row lock, so two
+      // concurrent imports of the same people cannot both insert them. Before the quota check, so duplicates
+      // that will not be written do not count against the plan.
+      if (entity === 'contacts' && seenEmails.size > 0) {
+        await tx.execute(sql`SELECT id FROM tenants WHERE id = ${ctx.tenantId} FOR UPDATE`);
+        const existing = await tx.execute(sql`SELECT lower(email) AS email FROM contacts
+          WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND lower(email) = ANY(${sql.param([...seenEmails])}::text[])`);
+        const taken = new Set(((existing as { rows?: Array<{ email: string | null }> }).rows ?? []).map((e) => e.email ?? ''));
+        const before = contactRows.length;
+        contactRows.splice(0, contactRows.length, ...contactRows.filter((c) => !c.email || !taken.has(c.email)));
+        skippedDuplicates += before - contactRows.length;
+      }
       // #3080's rule: the FOR UPDATE lock, the quota test, the writes and the
       // counter bump belong to ONE transaction. An upfront check that commits
       // before any row exists lets two concurrent imports both pass it, and a
@@ -153,7 +171,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           .for('update');
 
         if (lockedTenant && lockedTenant.maxContacts != null
-          && (lockedTenant.currentContacts ?? 0) + rowCount > lockedTenant.maxContacts) {
+          && (lockedTenant.currentContacts ?? 0) + (contactRows.length + leadRows.length) > lockedTenant.maxContacts) {
           planLimitError = `Import would exceed plan limit of ${lockedTenant.maxContacts} contacts`
             + (entity === 'leads' ? ' (leads share the contacts pool).' : '.');
           return;
@@ -199,7 +217,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     return NextResponse.json({
-      data: { imported, errors, total_records: records.length },
+      data: { imported, skipped_duplicates: skippedDuplicates, errors, total_records: records.length },
     });
   } catch (err) {
     return apiError(err);
