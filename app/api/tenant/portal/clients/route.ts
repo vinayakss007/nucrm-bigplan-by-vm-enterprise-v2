@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { portalClients, platformSettings } from '@/drizzle/schema';
+import { portalClients, platformSettings, tenants } from '@/drizzle/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
@@ -18,6 +18,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { decodeSettingValue } from '@/lib/api/setting-value';
 import { hashTokenCredential } from '@/lib/auth/token-hash';
+import { sendPortalInviteEmail } from '@/lib/portal/invite-email';
 
 const PORTAL_CONFIG_KEY = 'portal_config';
 
@@ -109,6 +110,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       })
       .returning(CLIENT_COLUMNS);
 
+    // The portal login page auto-signs-in only when email, token AND tenant_id are all in the URL;
+    // without tenant_id the client was asked for a workspace id nobody had given them.
+    const loginUrl = `${(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '')}/portal/login?`
+      + new URLSearchParams({ token: accessToken, email, tenant_id: ctx.tenantId }).toString();
+    const [tenant] = await db.select({ name: tenants.name }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+    // Best-effort: the client row is committed. The admin still gets the link (copied in the UI) when mail fails.
+    const emailSent = await sendPortalInviteEmail({ to: email, name, workspace: tenant?.name ?? 'your account', loginUrl });
+
     // Show-once by design: `access_token` appears here and nowhere else, so the
     // camelCase column name must not ride along on the projected row as well.
     return NextResponse.json({
@@ -116,7 +125,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       data: {
         ...client,
         access_token: accessToken,
-        login_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/portal/login?token=${accessToken}&email=${email}`,
+        login_url: loginUrl,
+        email_sent: emailSent,
       },
     });
  
