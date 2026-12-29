@@ -26,6 +26,7 @@ import {
   flowRecipeWorkflowInput,
   getFlowRecipe,
 } from '@/lib/automation/flow-recipes';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/workflows
@@ -61,7 +62,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     });
 
     return NextResponse.json({
-      data,
+      data: stripTenantIdMany(data),
     });
  
  
@@ -202,7 +203,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     return NextResponse.json({
       ok: true,
-      data: result,
+      data: stripTenantId(result),
     }, { status: 201 });
  
  

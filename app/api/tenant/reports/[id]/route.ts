@@ -17,6 +17,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { isUuid } from '@/lib/id';
 import { runReportForTenant } from '@/app/api/tenant/reports/run/route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 function invalidReportId(id: string): NextResponse | null {
   return isUuid(id)
@@ -86,7 +87,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     return NextResponse.json({
       data: {
         ...report[0],
-        recentExecutions: executions,
+        recentExecutions: stripTenantIdMany(executions),
       },
     });
  

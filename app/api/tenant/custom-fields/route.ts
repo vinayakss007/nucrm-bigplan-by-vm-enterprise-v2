@@ -19,7 +19,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 /**
  * Everything a tenant may DEFINE a custom field for. A definition is a row in
@@ -160,7 +160,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       orderBy: [asc(customFieldDefs.displayOrder)]
     });
 
-    return NextResponse.json({ entityType, fields });
+    return NextResponse.json({ entityType, fields: stripTenantIdMany(fields) });
   } catch (err) {
     return apiError(err);
   }

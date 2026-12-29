@@ -16,7 +16,7 @@ import { concurrencyGuardById, updatedAtMs } from '@/lib/api/concurrency';
 import { isValidNativeTarget, NATIVE_TARGETS } from '@/lib/webhooks/field-mapping';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 /**
  * Inbound webhook field mappings.
@@ -95,7 +95,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       orderBy: [asc(webhookFieldMappings.entityType), asc(webhookFieldMappings.sourceKey)],
     });
 
-    return NextResponse.json({ mappings, nativeTargets: NATIVE_TARGETS });
+    return NextResponse.json({ mappings: stripTenantIdMany(mappings), nativeTargets: NATIVE_TARGETS });
  
  
   } catch (err) {

@@ -260,7 +260,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     });
 
     return NextResponse.json({
-      data: insights,
+      data: stripTenantIdMany(insights),
     });
  
  

@@ -56,7 +56,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       });
     }
 
-    return NextResponse.json({ data: settings });
+    return NextResponse.json({ data: stripTenantId(settings) });
   } catch (err: unknown) {
     return apiError(err);
   }

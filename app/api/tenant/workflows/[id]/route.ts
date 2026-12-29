@@ -23,7 +23,7 @@ import {
   isWorkflowStatus,
   resolveWorkflowLifecycle,
 } from '@/lib/automation/workflow-lifecycle';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/workflows/[id]
@@ -68,8 +68,8 @@ export const GET = withApiRoute(async (request: NextRequest,
     return NextResponse.json({
       data: {
         ...stripTenantId(workflow),
-        actions,
-        recentExecutions: executions,
+        actions: stripTenantIdMany(actions),
+        recentExecutions: stripTenantIdMany(executions),
       },
     });
  
