@@ -38,6 +38,20 @@ describe('deploy/single-host', () => {
     expect(read('bin/nucrm-backup.sh')).toMatch(/openssl enc -aes-256/);
   });
 
+  it('PITR: WAL archiving never overwrites a different segment, base backups prune WAL, restore never targets production', () => {
+    const arch = read('bin/nucrm-wal-archive.sh');
+    expect(arch).toMatch(/cmp -s/);
+    expect(arch).toMatch(/refusing to overwrite/);
+    expect(arch).toMatch(/mv "\$TMP" "\$DST"/);
+    expect(read('bin/nucrm-basebackup.sh')).toMatch(/pg_archivecleanup/);
+    const restore = read('bin/nucrm-pitr-restore.sh');
+    expect(restore).toMatch(/archive_mode = 'off'/);
+    expect(restore).toMatch(/port = 5499/);
+    expect(restore).toMatch(/recovery ended before configured recovery target was reached/);
+    expect(read('etc/postgresql-pitr.sql')).toMatch(/archive_command = '\/usr\/local\/bin\/nucrm-wal-archive\.sh %p %f'/);
+    expect(read('bin/nucrm-watchdog.sh')).toMatch(/pg_stat_archiver/);
+  });
+
   it('shell scripts parse', () => {
     for (const f of readdirSync(join(DIR, 'bin'))) execFileSync('bash', ['-n', join(DIR, 'bin', f)]);
   });

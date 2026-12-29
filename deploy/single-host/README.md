@@ -27,14 +27,31 @@ sudo install -D -m 600 etc/alert.env.example /etc/nucrm/alert.env           # se
 sudo install -m 644 etc/60-nucrm-hardening.conf /etc/ssh/sshd_config.d/ && sudo sshd -t && sudo systemctl reload ssh
 sudo install -m 644 etc/nucrm-sshd.local /etc/fail2ban/jail.d/ && sudo systemctl restart fail2ban
 sudo install -m 644 etc/logrotate-nucrm /etc/logrotate.d/nucrm
+sudo -u postgres psql -f etc/postgresql-pitr.sql && sudo install -d -o postgres -g postgres -m 700 /srv/nucrm/wal /srv/nucrm/basebackup && sudo systemctl restart postgresql
 sudo install -m 644 etc/90-nucrm-swap.conf /etc/sysctl.d/ && sudo sysctl --system
 sudo install -D -m 644 etc/journald-nucrm.conf /etc/systemd/journald.conf.d/nucrm.conf
 ( umask 077; sudo sh -c 'openssl rand -base64 48 > /etc/nucrm/backup.key' )   # COPY THIS OFF THE HOST
 sudo systemctl daemon-reload
-sudo systemctl enable --now nucrm-web nucrm-worker nucrm-realtime nucrm-cron nucrm-backup.timer nucrm-watchdog.timer
+sudo systemctl enable --now nucrm-web nucrm-worker nucrm-realtime nucrm-cron nucrm-backup.timer nucrm-basebackup.timer nucrm-watchdog.timer
+sudo /usr/local/bin/nucrm-basebackup.sh   # first base backup: PITR starts from here
 ```
 
 Firewall (ufw): allow 22 and 80/443 only; Postgres, Redis, the app (3001) and realtime (4001) listen on loopback.
+
+## Point-in-time recovery (runbook)
+
+Someone deleted or corrupted data at 14:05? Recover a copy as it was at 14:04, _next to_ production:
+
+```bash
+sudo nucrm-pitr-restore.sh "2026-12-29 14:04:00+00"     # newest base backup before the target + archived WAL
+sudo -u postgres psql -h /srv/nucrm/pitr/sock -p 5499 -d nucrm         # inspect
+sudo -u postgres pg_dump -h /srv/nucrm/pitr/sock -p 5499 -d nucrm -t contacts --data-only > rescued.sql   # copy rows back selectively
+sudo nucrm-pitr-restore.sh --stop
+```
+
+The tool first closes and archives production's current WAL segment, so "two minutes ago" is reachable.
+If the target is later than the newest archived transaction it says so and recovers to the end of the archive.
+Replacing production wholesale is a separate, deliberate decision: stop the app, restore, re-point, and take a new base backup.
 
 ## Environment files
 
@@ -46,7 +63,7 @@ better, keep one file and point both at it.
 
 ## Before real customer data
 
-- off-site copy of the encrypted backups and of `/etc/nucrm/backup.key` (without it the backups cannot be decrypted)
+- off-site copy of the encrypted backups, the base backups and the WAL archive (today all on the same disk as the database) and of `/etc/nucrm/backup.key` (without it the backups cannot be decrypted)
 - real object storage (versioned bucket) instead of `nucrm-s3`; real SMTP/Resend instead of `nucrm-mailpit`
 - TLS on 443 with a real domain; `APP_URL` / `NEXT_PUBLIC_APP_URL` set to it
 - build in CI and ship the artefact; do not build on an 8 GB production host
