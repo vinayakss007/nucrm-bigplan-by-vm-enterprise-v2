@@ -255,7 +255,7 @@ describe('kb_articles detail reads (#2291)', () => {
 
   it('public portal [id] GET 404s for a soft-deleted article', async () => {
     harness.state.tables.kb_articles = [DELETED_KB];
-    const { res } = await getJson('http://localhost/api/public/kb/articles/kb-deleted', kbPublicDetailRoute, 'kb-deleted');
+    const { res } = await getJson('http://localhost/api/public/kb/articles/6f1c9d2b-4a3e-4d7f-8b8c-2e3f4a5b6c7d', kbPublicDetailRoute, '6f1c9d2b-4a3e-4d7f-8b8c-2e3f4a5b6c7d'); // real uuid (#5209)
     expect(res.status).toBe(404);
     expect(harness.state.whereSqls[0]).toContain('"kb_articles"."deleted_at" is null');
   });
