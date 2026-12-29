@@ -14,7 +14,7 @@ import { db } from '@/drizzle/db';
 import { followUps, contacts, leads, deals, users } from '@/drizzle/schema';
 import { eq, and, isNull, desc, asc, gte, lte, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 import { parseLimitOffset } from '@/lib/api/query-params';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
