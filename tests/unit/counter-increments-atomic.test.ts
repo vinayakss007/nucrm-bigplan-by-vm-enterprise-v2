@@ -348,8 +348,9 @@ describe('GET kb article detail routes — atomic views increment (#2344)', () =
 
   it('public portal route increments views in SQL', async () => {
     const res = await publicKbGET(
-      jsonRequest('http://localhost:3000/api/public/kb/articles/art-1'),
-      { params: Promise.resolve({ id: 'art-1' }) },
+      // A real uuid: the route 404s a malformed id before reading (#5209).
+      jsonRequest('http://localhost:3000/api/public/kb/articles/5e0b8c1a-3f2d-4c6e-9a7b-1d2e3f4a5b6c'),
+      { params: Promise.resolve({ id: '5e0b8c1a-3f2d-4c6e-9a7b-1d2e3f4a5b6c' }) },
     );
     expect(res.status).toBe(200);
     const upd = kbUpdate();
