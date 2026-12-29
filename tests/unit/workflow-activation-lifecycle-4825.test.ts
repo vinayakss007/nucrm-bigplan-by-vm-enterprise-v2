@@ -90,7 +90,8 @@ async function patch(body: unknown): Promise<Response> {
   return PATCH(request('PATCH', `/api/tenant/workflows/${WF}`, body), { params: Promise.resolve({ id: WF }) });
 }
 
-const NODES = [{ id: 'trg' }, { id: 'a1' }];
+// real builder shapes: an untyped node is rejected (it could never run)
+const NODES = [{ id: 'trg', type: 'trigger' }, { id: 'a1', type: 'action_send_email' }];
 const ACTIONS = [{ action_type: 'send_email' }];
 
 /** The `workflows` row POST inserted, or undefined when it never got there. */
@@ -205,5 +206,14 @@ describe('workflow update persists one lifecycle (#4825)', () => {
 
     expect(res.status).toBe(400);
     expect(updatedWorkflowRow()).toBeUndefined();
+  });
+});
+
+describe('unknown node kinds are rejected on save', () => {
+  it('POST with a node the executor cannot run -> 400 naming the node, nothing written', async () => {
+    const res = await post({ name: 'Broken', trigger_type: 'manual', nodes: [{ id: 'trg', type: 'trigger' }, { id: 'n1', type: 'action' }] });
+    expect(res.status).toBe(400);
+    expect(await res.text()).toMatch(/node n1: unknown type/);
+    expect(inserted).toEqual([]);
   });
 });

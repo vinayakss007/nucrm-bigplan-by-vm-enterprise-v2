@@ -14,6 +14,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { unknownNodeKinds } from '@/lib/automation/workflow-node-shape';
 import { withSoftDelete } from '@/lib/db/soft-delete';
 import { WORKFLOW_TRIGGER_TYPES, isWorkflowTriggerType } from '@/lib/automation/workflow-trigger';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -117,6 +118,10 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       edges,
       actions,
     } = body;
+    const badNodes = nodes !== undefined ? unknownNodeKinds(nodes) : [];
+    if (badNodes.length > 0) {
+      return NextResponse.json(apiFail('VALIDATION_ERROR', `Unsupported workflow node(s): ${badNodes.join('; ')}`), { status: 400 });
+    }
 
     // #2806 (a): `trigger_type` is the kind and the column is gated by
     // chk_workflows_trigger_type, which admits exactly WORKFLOW_TRIGGER_TYPES.
