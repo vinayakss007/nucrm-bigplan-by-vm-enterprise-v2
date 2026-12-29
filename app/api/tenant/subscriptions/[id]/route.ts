@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 import { db } from '@/drizzle/db';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { serviceSubscriptions } from '@/drizzle/schema';
@@ -41,7 +42,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
-    return NextResponse.json({ data: row });
+    return NextResponse.json({ data: stripTenantId(row) });
  
  
   } catch (err) {
@@ -150,7 +151,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       metadata: { changes: allowedFields },
     });
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
  
  
   } catch (err) {

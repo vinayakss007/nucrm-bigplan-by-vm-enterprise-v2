@@ -18,7 +18,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -47,14 +47,15 @@ export const GET = withApiRoute(async (request: NextRequest,
       return NextResponse.json(apiFail('NOT_FOUND', 'Project not found'), { status: 404 });
     }
 
-    const data = await db.select()
+    const fullRows = await db.select()
       .from(milestones)
       .where(and(
         eq(milestones.projectId, id),
         eq(milestones.tenantId, ctx.tenantId),
       ));
 
-    return NextResponse.json({ data });
+    // #5061: full-row read; the tenant key never leaves the API.
+    return NextResponse.json({ data: stripTenantIdMany(fullRows) });
  
  
   } catch (err) {
@@ -168,7 +169,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       return NextResponse.json(apiFail('NOT_FOUND', 'Milestone not found'), { status: 404 });
     }
 
-    return NextResponse.json({ data: updated });
+    return NextResponse.json({ data: stripTenantId(updated) });
  
  
   } catch (err) {
