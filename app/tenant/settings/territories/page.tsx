@@ -14,6 +14,7 @@ import { Plus, Map, X, Loader2, Trash2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 const TERRITORY_TYPES = ['geographic', 'vertical', 'custom'] as const;
 
@@ -37,6 +38,9 @@ const TERRITORIES_QUERY = ['tenant', 'territories'] as const;
 
 export default function TerritoriesPage() {
   const queryClient = useQueryClient();
+  // #5021: every write on this route needs settings.manage; hide the controls instead of 403ing after the click.
+  const { can, ready } = useSettingsIdentity();
+  const canManage = !ready || can('settings.manage');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Territory | null>(null);
   const [form, setForm] = useState({
@@ -166,11 +170,16 @@ export default function TerritoriesPage() {
           <h1 className="text-xl font-bold">Territories</h1>
           <p className="text-sm text-muted-foreground">Organize your sales regions and assign team members to specific territories</p>
         </div>
-        <button onClick={openCreate}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
-          <Plus className="w-4 h-4" />Add Territory
-        </button>
+        {canManage && (
+          <button onClick={openCreate}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
+            <Plus className="w-4 h-4" />Add Territory
+          </button>
+        )}
       </div>
+      {!canManage && (
+        <p className="text-xs text-muted-foreground">View only. Changing territories needs the settings.manage permission.</p>
+      )}
 
       {stale && (
         <InlineErrorState
@@ -190,10 +199,12 @@ export default function TerritoriesPage() {
         <div className="text-center py-12 border border-dashed border-border rounded-2xl">
           <Map className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
           <p className="font-medium">No territories</p>
-          <p className="text-sm text-muted-foreground mt-1">Create territories to organize your sales regions</p>
-          <button onClick={openCreate} className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold mx-auto">
-            <Plus className="w-4 h-4" />Add Territory
-          </button>
+          <p className="text-sm text-muted-foreground mt-1">{canManage ? 'Create territories to organize your sales regions' : 'No territories have been set up yet'}</p>
+          {canManage && (
+            <button onClick={openCreate} className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold mx-auto">
+              <Plus className="w-4 h-4" />Add Territory
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-2">
@@ -214,14 +225,14 @@ export default function TerritoriesPage() {
                     <span>Parent: <strong>{findName(t.parentId)}</strong></span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                {canManage && <div className="flex items-center gap-2 shrink-0">
                   <button onClick={() => openEdit(t)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">
                     Edit
                   </button>
                   <button onClick={() => del(t.id)} aria-label="Delete territory" className="text-muted-foreground hover:text-red-500">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
-                </div>
+                </div>}
               </div>
             </div>
           ))}

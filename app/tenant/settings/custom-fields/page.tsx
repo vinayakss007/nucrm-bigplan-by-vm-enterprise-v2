@@ -27,6 +27,7 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -76,6 +77,9 @@ interface FieldFormData {
 
 export default function TenantCustomFields() {
   const queryClient = useQueryClient();
+  // #5021: creating, editing and deleting a field definition all need settings.manage.
+  const { can, ready } = useSettingsIdentity();
+  const canManage = !ready || can('settings.manage');
   const [entityType, setEntityType] = useState('contact');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -227,13 +231,15 @@ export default function TenantCustomFields() {
             <Eye className="w-4 h-4" />
             Preview Data
           </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="px-3 py-2 text-sm bg-cyan-600 hover:bg-cyan-700 rounded-lg flex items-center gap-1.5 text-white font-medium"
-          >
-            <Plus className="w-4 h-4" />
-            Add Field
-          </button>
+          {canManage && (
+            <button
+              onClick={() => setShowAddModal(true)}
+              className="px-3 py-2 text-sm bg-cyan-600 hover:bg-cyan-700 rounded-lg flex items-center gap-1.5 text-white font-medium"
+            >
+              <Plus className="w-4 h-4" />
+              Add Field
+            </button>
+          )}
         </div>
       </div>
 
@@ -310,7 +316,7 @@ export default function TenantCustomFields() {
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-1">
+                    {canManage && <div className="flex items-center gap-1">
                       <button
                         onClick={() => { setEditingField(field); setShowEditModal(true); }}
                         className="p-1.5 hover:bg-gray-700 rounded"
@@ -325,7 +331,7 @@ export default function TenantCustomFields() {
                       >
                         <Trash2 className="w-4 h-4 text-red-400" />
                       </button>
-                    </div>
+                    </div>}
                   </td>
                 </tr>
               ))}

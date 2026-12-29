@@ -15,6 +15,7 @@ import { Save, Globe, Palette, Download, Loader2,
 import toast from 'react-hot-toast';
 import { cn, apiFetch } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 // Accessible switch row (matches the pattern used on the Preferences page).
 function ToggleRow({ label, desc, checked, onChange }: { label: string; desc?: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -66,6 +67,11 @@ interface WorkspaceData {
 }
 
 export default function TenantGeneralSettings() {
+  // #5021: saving the workspace is admin-only (PATCH /api/tenant/workspace) and export and branding
+  // upload need settings.manage. Show the workspace read-only instead of 403ing after Save.
+  const { isAdmin, can, ready } = useSettingsIdentity();
+  const readOnly = ready && !isAdmin;
+  const canExport = !ready || can('settings.manage');
   const [tenantOverride, setTenantOverride] = useState<WorkspaceData | null>(null);
   const [form, setForm]     = useState({ name:'', primary_color:'#7c3aed', industry:'', subdomain:'', custom_domain:'', logo_url:'', favicon_url:'', settings:{ timezone:'UTC', currency:'USD', autoInvoiceOnWon:false } });
   const [exporting, setExporting] = useState(false);
@@ -233,7 +239,11 @@ export default function TenantGeneralSettings() {
         />
       )}
 
+      {readOnly && (
+        <p className="text-xs text-muted-foreground">View only. Changing workspace settings needs an administrator.</p>
+      )}
       <form onSubmit={save} className="space-y-5">
+        <fieldset disabled={readOnly} className="m-0 min-w-0 space-y-5 border-0 p-0">
         {/* Branding */}
         <div className="admin-card p-5 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold"><Palette className="w-4 h-4 text-muted-foreground"/>Branding</div>
@@ -398,21 +408,24 @@ export default function TenantGeneralSettings() {
           />
         </div>
 
-        <button type="submit" disabled={saving || failed} className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50 transition-colors">
-          {saving ? <Loader2 className="w-4 h-4 animate-spin"/> : <Save className="w-4 h-4"/>}
-          {saving ? 'Saving...' : 'Save Settings'}
-        </button>
+        {!readOnly && (
+          <button type="submit" disabled={saving || failed} className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50 transition-colors">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin"/> : <Save className="w-4 h-4"/>}
+            {saving ? 'Saving...' : 'Save Settings'}
+          </button>
+        )}
+        </fieldset>
       </form>
 
       {/* GDPR */}
-      <div className="admin-card p-5 border-dashed space-y-2">
+      {canExport && <div className="admin-card p-5 border-dashed space-y-2">
         <p className="text-sm font-semibold">Data Export (GDPR Right to Portability)</p>
         <p className="text-xs text-muted-foreground">Download all workspace data as JSON — contacts, companies, deals, tasks, activities.</p>
         <button onClick={exportData} disabled={exporting} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border hover:bg-accent text-sm font-medium disabled:opacity-50 transition-colors">
           {exporting ? <Loader2 className="w-4 h-4 animate-spin"/> : <Download className="w-4 h-4"/>}
           {exporting ? 'Exporting...' : 'Export All Data'}
         </button>
-      </div>
+      </div>}
     </div>
   );
 }
