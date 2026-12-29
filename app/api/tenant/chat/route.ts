@@ -15,6 +15,7 @@ import { createChatSession } from '@/lib/chat';
 import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { parseLimitOffset } from '@/lib/api/query-params';
 
 const createSessionSchema = z.object({
@@ -57,7 +58,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .limit(limit)
       .offset(offset);
 
-    return NextResponse.json({ data, total: countResult?.count ?? 0, limit, offset });
+    return NextResponse.json({ data: stripTenantIdMany(data), total: countResult?.count ?? 0, limit, offset });
   } catch (err) {
     return apiError(err);
   }
@@ -91,7 +92,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       channel: v.channel,
     });
 
-    return NextResponse.json({ data: session }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(session as Record<string, unknown>) }, { status: 201 });
   } catch (err) {
     return apiError(err);
   }

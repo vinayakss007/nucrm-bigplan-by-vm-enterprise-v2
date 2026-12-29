@@ -60,7 +60,6 @@ export const GET = withApiRoute(async (request: NextRequest, context: RouteConte
     return NextResponse.json({
       data: {
         id: plugin.id,
-        tenantId: plugin.tenantId,
         userId: plugin.userId,
         name: plugin.name,
         description: plugin.description,

@@ -30,7 +30,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     const data = plugins.map((p) => ({
       id: p.id,
-      tenantId: p.tenantId,
       userId: p.userId,
       name: p.name,
       description: p.description,
