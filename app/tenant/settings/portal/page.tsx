@@ -113,7 +113,7 @@ export default function PortalSettingsPage() {
 
   const createClientMutation = useMutation({
     mutationFn: async () => {
-      const d = await fetchJsonOrThrow<{ data: PortalClient & { login_url?: string } }>('/api/tenant/portal/clients', {
+      const d = await fetchJsonOrThrow<{ data: PortalClient & { login_url?: string; email_sent?: boolean } }>('/api/tenant/portal/clients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newClient),
@@ -121,7 +121,7 @@ export default function PortalSettingsPage() {
       return d.data;
     },
     onSuccess: async (created) => {
-      toast.success('Client created');
+      toast.success(created?.email_sent ? 'Client created and emailed their sign-in link' : 'Client created (the invite email was not sent)');
       setShowCreate(false);
       setNewClient({ name: '', email: '' });
       queryClient.invalidateQueries({ queryKey: ['tenant', 'portal', 'clients'] });
