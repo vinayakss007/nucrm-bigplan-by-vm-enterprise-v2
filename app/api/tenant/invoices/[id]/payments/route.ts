@@ -21,6 +21,7 @@ import { db } from '@/drizzle/db';
 import { invoices, activities } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
+import { fireWebhooks } from '@/lib/webhooks';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import {
@@ -145,6 +146,18 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
           description: `Payment of ${v.amount} recorded on invoice ${inv.invoiceNumber ?? ''} (${totals.status})`.replace(/\s+/g, ' '),
           metadata: { invoice_id: invoiceId, payment_id: payment.id, amount: v.amount, status: totals.status },
         });
+        // Runtime audit: `invoice.paid` only fired for Stripe-paid invoices, so a payment
+        // recorded here never reached automations or webhooks.
+        if (totals.status === 'paid') {
+          const data = { invoice_id: invoiceId, invoice_number: inv.invoiceNumber ?? null, amount_paid: totals.amountPaid, source: 'manual_payment' };
+          void fireWebhooks(ctx.tenantId, 'invoice.paid', data)
+            .catch((e) => void logError({ error: e, context: 'invoice.paid webhooks (manual payment)', tenantId: ctx.tenantId, level: 'warning' }));
+          const { scheduleAutomations } = await import('@/lib/automation/schedule');
+          await scheduleAutomations({
+            tenantId: ctx.tenantId, userId: ctx.userId, event: 'invoice.paid', data,
+            contactId: inv.contactId ?? undefined, dealId: inv.dealId ?? undefined,
+          });
+        }
       }
     } catch (err) {
       void logError({ error: err, context: 'invoice payment activity', tenantId: ctx.tenantId, level: 'warning' });

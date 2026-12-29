@@ -12,6 +12,7 @@ import { db } from '@/drizzle/db';
 import { quotes, quoteLineItems } from '@/drizzle/schema';
 import { eq, and, asc, sql, inArray, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
+import { emitQuoteAccepted } from '@/lib/quotes/accepted-events';
 import { withConcurrencyGuard } from '@/lib/concurrency';
 import { allowedFromStatus, canTransition, type OfferStatus } from '@/lib/offers';
 import { transitionStatus } from '@/lib/state/transition';
@@ -205,6 +206,14 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       entityId: quoteId,
       metadata: { changes: allowedFields },
     });
+
+    // Runtime audit G7: a status move into 'accepted' is the hand-off moment.
+    if (updated && targetStatus === 'accepted' && existing.status !== 'accepted') {
+      await emitQuoteAccepted({
+        tenantId: ctx.tenantId, quoteId, title: updated.title ?? null, totalAmount: updated.totalAmount ?? null,
+        contactId: updated.contactId ?? null, dealId: updated.dealId ?? null, userId: ctx.userId, source: 'in_app',
+      });
+    }
 
     const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
     return NextResponse.json({ data: safeUpdated });

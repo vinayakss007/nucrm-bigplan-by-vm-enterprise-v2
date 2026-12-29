@@ -28,6 +28,7 @@ export const AUTOMATION_TRIGGER_EVENTS = [
   'task.completed',
   'ticket.created',
   'invoice.paid',
+  'quote.accepted',
   'form.submitted',
   'meeting.created',
 ] as const;
@@ -42,6 +43,7 @@ export const AUTOMATION_TRIGGER_LABELS: Record<string, string> = {
   'deal.won': 'Deal Won',
   'ticket.created': 'Ticket Created',
   'invoice.paid': 'Invoice Paid',
+  'quote.accepted': 'Quote Accepted',
   'form.submitted': 'Form Submitted',
   'meeting.created': 'Meeting Created',
   'contact.updated': 'Contact Updated',

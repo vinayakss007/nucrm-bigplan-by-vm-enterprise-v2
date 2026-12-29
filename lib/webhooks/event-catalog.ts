@@ -76,6 +76,8 @@ export const WebhookEvent = {
   INVOICE_CREATED: 'invoice.created',
   INVOICE_PAID: 'invoice.paid',
   INVOICE_OVERDUE: 'invoice.overdue',
+  // Runtime audit G7: the customer accepted a quote/offer.
+  QUOTE_ACCEPTED: 'quote.accepted',
   PAYMENT_RECEIVED: 'payment.received',
 
   // ── Users ──
