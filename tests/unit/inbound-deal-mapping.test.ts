@@ -22,7 +22,7 @@
  * different queries in sequence (stage by id or name, then the default pipeline,
  * then that pipeline's first stage).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { deals, dealStages, pipelines, webhookInboundLogs } from '@/drizzle/schema';
@@ -214,6 +214,13 @@ function queueDefaultPipelineFallback() {
 function queueStageHit() {
   h.selectQueue.push([{ id: STAGE_ID, pipelineId: PIPELINE_ID }]);
 }
+
+// The route fires webhooks and logs without awaiting them. Under load those
+// tasks can finish during the NEXT test and consume rows it queued on the
+// shared mock select queue. Let them settle before the next test starts.
+afterEach(async () => {
+  for (let i = 0; i < 5; i++) await new Promise<void>((r) => setTimeout(r, 0));
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
