@@ -52,6 +52,13 @@ describe('deploy/single-host', () => {
     expect(read('bin/nucrm-watchdog.sh')).toMatch(/pg_stat_archiver/);
   });
 
+  it('watchdog never restarts a web that is still starting (grace period) and ignores sim units', () => {
+    const w = read('bin/nucrm-watchdog.sh');
+    expect(w).toMatch(/ActiveEnterTimestampMonotonic/);
+    expect(w).toMatch(/-lt 120/);
+    expect(w).toMatch(/grep -v '\^nucrm-sim-'/);
+  });
+
   it('shell scripts parse', () => {
     for (const f of readdirSync(join(DIR, 'bin'))) execFileSync('bash', ['-n', join(DIR, 'bin', f)]);
   });
