@@ -40,6 +40,7 @@ import { openAIChatCompletionsUrl } from './openai-url';
 import { providerErrorDetail } from './provider-error';
 import { estimateCostCents } from './pricing';
 import { createRedactor } from './prompt-redaction';
+import { loadPlatformKeys, ownSetupMissing, type PlatformKey } from './platform-fallback';
 
 export type GatewayMessage = { role: 'user' | 'assistant'; content: string };
 
@@ -152,6 +153,7 @@ function buildProviderChain(
   return [forced, ...enabled.filter(id => id !== forced)];
 }
 
+export const CALLABLE_PROVIDER_IDS = Object.keys(PROVIDER_DEFAULTS); // platform keys are matched against these
 // ── Provider implementations ──────────────────────────────────────────────
 
 export { openAIChatCompletionsUrl, openAIModelsUrl } from './openai-url';
@@ -362,21 +364,29 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
   try {
     const configs = await loadProviderConfigs(req.tenantId);
     const chain = buildProviderChain(configs, req.provider);
+    const platformKeys = await loadPlatformKeys(db, CALLABLE_PROVIDER_IDS);
 
-    if (chain.length === 0) {
-      throw new GatewayError('no_provider_enabled', 'No AI provider is enabled. Configure one at /tenant/settings/ai-providers.');
+    if (chain.length === 0 && platformKeys.length === 0) {
+      throw new GatewayError('no_provider_enabled', 'No AI provider is enabled. Configure one at /tenant/settings/ai-providers, or ask the platform admin to add a key under Super Admin -> Token Control.');
     }
 
     const errors: { provider: string; message: string; status?: number }[] = [];
+    const attempts: { provider: string; platform?: PlatformKey }[] = [
+      ...chain.map((provider) => ({ provider })),
+      ...platformKeys.map((platform) => ({ provider: platform.provider, platform })),
+    ];
 
-    for (let i = 0; i < chain.length; i++) {
-      const provider = chain[i]!;
+    for (let i = 0; i < attempts.length; i++) {
+      const { provider, platform } = attempts[i]!;
+      if (platform && !ownSetupMissing(errors)) break;
       const cfg = configs[provider] ?? { enabled: false, default_model: '', temperature: 0.4, max_tokens: 1024, fallback_priority: 99 };
       const start = Date.now();
 
       let keyData: { plaintext: string; baseUrl: string | null; modelOverride: string | null; keyType: KeyType } | null = null;
       try {
-        keyData = await getProviderKey(req.tenantId, provider, req.userId ?? undefined);
+        keyData = platform
+          ? { plaintext: platform.apiKey, baseUrl: null, modelOverride: null, keyType: 'system' }
+          : await getProviderKey(req.tenantId, provider, req.userId ?? undefined);
       } catch (err) {
         errors.push({ provider, message: `secrets vault: ${(err as Error).message}` });
         // Log a stub activity row so the failure shows up in the audit
@@ -413,7 +423,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
           costCents, latencyMs,
           entityType: req.entityType ?? null, entityId: req.entityId ?? null,
           errorMessage: null,
-          metadata: { ...metadata, attempt: i, fallback_chain: chain, key_type: keyData?.keyType, model_override: modelOverride },
+          metadata: { ...metadata, attempt: i, fallback_chain: chain, key_type: keyData?.keyType, key_source: platform?.source ?? 'workspace', model_override: modelOverride },
         });
 
         // Settle against the pool the call was admitted on. When a fallback from
@@ -461,7 +471,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
           tokensIn: 0, tokensOut: 0, costCents: 0, latencyMs,
           entityType: req.entityType ?? null, entityId: req.entityId ?? null,
           errorMessage: message.slice(0, 1000),
-          metadata: { ...metadata, attempt: i, fallback_chain: chain, key_type: keyData?.keyType, model_override: modelOverride },
+          metadata: { ...metadata, attempt: i, fallback_chain: chain, key_type: keyData?.keyType, key_source: platform?.source ?? 'workspace', model_override: modelOverride },
         });
 
         // 400 / 422 (and other non-auth 4xx) are fatal — bail out

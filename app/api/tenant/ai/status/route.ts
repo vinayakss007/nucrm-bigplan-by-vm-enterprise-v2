@@ -22,6 +22,8 @@ import { aiActivity } from '@/drizzle/schema/ai';
 import { eq, sql, and, gte } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { listProviderKeyMeta } from '@/lib/ai/secrets';
+import { loadPlatformKeys } from '@/lib/ai/platform-fallback';
+import { CALLABLE_PROVIDER_IDS } from '@/lib/ai/gateway';
 import { getAtRiskDeals } from '@/lib/ai/at-risk';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -64,6 +66,8 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       };
     });
     const enabled_count = providers.filter(p => p.status === 'ready').length;
+    // Super-admin platform keys answer for a workspace with no ready provider of its own (names only).
+    const platform_providers = (await loadPlatformKeys(db, CALLABLE_PROVIDER_IDS)).map((k) => k.provider);
 
     // Today's counters from ai_activity. midnightLocal is approximate but the
     // index-friendly path here uses a single `created_at >= now()::date` predicate
@@ -111,6 +115,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     return NextResponse.json({
       providers,
       enabled_count,
+      platform_providers,
       draft_count_today,
       scoring_runs_today,
       tokens_today,
