@@ -5431,10 +5431,10 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   transactions and deliberately did **not** wrap this one. This entry records why leaving it was the
   right call, and what makes the non-atomicity recoverable instead of permanent.
 - **The whole surface is two routes.** `grep -rn "status: 'processing'" app/` → **2** hits,
-  `app/api/tenant/compliance/gdpr/route.ts:112` and `app/api/tenant/compliance/soc2/route.ts:80` (both re-pinned from `:105`/`:74` when **#2611**'s bulk sweep landed above the inserts).
+  `app/api/tenant/compliance/gdpr/route.ts:133` and `app/api/tenant/compliance/soc2/route.ts:80` (both re-pinned from `:105`/`:74` when **#2611**'s bulk sweep landed above the inserts; gdpr re-pinned again from `:112` on 2026-12-29 when the erasure guard, #5181, landed above the insert).
   `grep -rln complianceRequests app/ lib/ components/ scripts/` → **3** files: those two routes and the
   new `lib/compliance/request-lifecycle.ts`. Nothing else in the tree can write this table.
-- **What strands a row.** The insert lands (`gdpr/route.ts:109-115`, `soc2/route.ts:77-83`), and then
+- **What strands a row.** The insert lands (`gdpr/route.ts:130-136`, was `:109-115` before #5181, `soc2/route.ts:77-83`), and then
   either the process dies — **PP-029**'s drain deadline, an OOM kill, a redeploy — or the work throws and
   the `failed` write throws as well, or the work *succeeds* and the `completed` write throws. The last two
   leave a row saying `processing` about work that has already happened.
@@ -5442,7 +5442,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   from inside the `try` their own `catch` serves, so a request whose erasure ran and whose marker UPDATE
   then threw fell into that `catch` and wrote `failed`. `markRequestCompleted` (`:192`) and
   `markRequestFailed` (`:226`) are now called *outside* the work `try` and swallow their own failure,
-  returning `false`; the 201 body reports that as `recordUpdateFailed` (`gdpr/route.ts:155`,
+  returning `false`; the 201 body reports that as `recordUpdateFailed` (`gdpr/route.ts:176`, was `:155` before #5181,
   `soc2/route.ts:118`). The response says what the work did, the record says what the record could take,
   and the two are never allowed to overwrite each other.
 - **The rule.** `isStaleProcessing` (`:108`) is true for a `processing` row strictly older than
