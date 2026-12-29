@@ -310,6 +310,9 @@ async function executeNode(
       if (kind.startsWith('action_')) {
         const actionType = kind.replace('action_', '');
         await executeActionNode(dbOrTx, actionType, data, executionId, tenantId, userId, ctx, actionFailures, dryRun);
+      } else {
+        // Was skipped silently and the run still said "completed"; report it so the execution is marked failed.
+        actionFailures.push(`node ${nodeId}: unknown type "${kind}"`);
       }
       break;
     }
