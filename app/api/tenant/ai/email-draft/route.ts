@@ -21,6 +21,7 @@ import { chat, GatewayError } from '@/lib/ai/gateway';
 import { gatewayErrorResponse } from '@/lib/ai/gateway-error-response';
 import { requireAiFeature } from '@/lib/ai/plan-gate';
 import { hydrateDraftContext, interpolate, type EntityType } from '@/lib/ai/draft';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /** Human-readable descriptions of each supported purpose, fed to the model. */
 const PURPOSE_GUIDANCE: Record<string, string> = {
@@ -229,7 +230,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     // Flatten results for API compatibility
     const flattenedDrafts = drafts.map(d => ({
-      ...d.draft,
+      ...stripTenantId(d.draft), // #5061
       first_name: d.contact?.firstName,
       last_name: d.contact?.lastName,
       email: d.contact?.email

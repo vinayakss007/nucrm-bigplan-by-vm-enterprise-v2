@@ -16,6 +16,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
 import { clientDbErrorResponse } from '@/lib/api/db-client-error';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -54,7 +55,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // #2973: node-postgres returns Postgres `decimal` columns as strings, so
     // taxRate arrived in the API response as "5.00" instead of 5. Coerce it to
     // a number so clients receive a numeric value.
-    const normalized = results.map(r => ({ ...r, taxRate: money(r.taxRate) }));
+    const normalized = stripTenantIdMany(results).map(r => ({ ...r, taxRate: money(r.taxRate) })); // #5061
 
     // Count must apply the SAME filters as the results query, otherwise
     // pagination totals are wrong whenever a status/contactId filter is set.

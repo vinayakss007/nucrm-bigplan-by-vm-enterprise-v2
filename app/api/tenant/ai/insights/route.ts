@@ -18,6 +18,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { chat, GatewayError } from '@/lib/ai/gateway';
 import { requireAiFeature } from '@/lib/ai/plan-gate';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 interface GeneratedInsight {
   type: string;
@@ -208,7 +209,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     return NextResponse.json({
       ok: true,
       ai: usedAi,
-      insights: savedInsights,
+      insights: stripTenantIdMany(savedInsights),
       entity: entityData,
     });
  
