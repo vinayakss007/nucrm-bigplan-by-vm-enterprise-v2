@@ -15,6 +15,7 @@ import { buildAuthorizeUrl, signOAuthState } from '@/lib/plugins/oauth';
 import { apiError } from '@/lib/api-error';
 import { apiFail } from '@/lib/api/api-envelope';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 /**
  * Start the OAuth2 authorization-code connect flow for a saved plugin.
@@ -48,7 +49,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json(apiFail('BAD_REQUEST', 'Plugin is not configured for OAuth2 authorization code'), { status: 400 });
     }
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    const appUrl = runtimeAppUrlEnv();
     if (!appUrl) {
       return NextResponse.json(apiFail('CONFIG_ERROR', 'NEXT_PUBLIC_APP_URL is not configured'), { status: 500 });
     }

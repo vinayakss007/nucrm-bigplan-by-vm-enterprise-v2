@@ -16,6 +16,7 @@ import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { normalizePhone, placeOutboundCall } from '@/lib/voice/twilio';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const dialSchema = z.object({
   contact_id: uuidIdSchemaWith('contact_id must be a valid UUID'),
@@ -57,7 +58,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json(apiFail('BAD_REQUEST', 'No valid phone number for this contact'), { status: 400 });
     }
 
-    const base = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
+    const base = runtimeAppUrlEnv() || new URL(req.url).origin;
     const [row] = await db
       .insert(voiceCalls)
       .values({

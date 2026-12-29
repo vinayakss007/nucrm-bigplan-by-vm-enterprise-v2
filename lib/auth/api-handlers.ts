@@ -26,6 +26,7 @@ import { checkLoginIpAllowed } from '@/lib/ip-whitelist';
 import { validateBody, readJsonBody, InvalidJsonBodyError } from '@/lib/api/validate';
 import { loginSchema, signupSchema } from '@/lib/api/schemas';
 import { redactEmail } from '@/lib/logger/pii';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 // ── Login ─────────────────────────────────────────────────────
 function loginRespond(request: NextRequest, isForm: boolean, data: Record<string, unknown>, status = 200) {
@@ -445,7 +446,7 @@ export async function POST_signup(request: NextRequest) {
           tokenHash: vHash,
           expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
         }).then(() => {
-          const verifyUrl = `${process.env.NEXT_PUBLIC_APP_URL}/auth/verify-email?token=${vToken}`;
+          const verifyUrl = `${runtimeAppUrlEnv()}/auth/verify-email?token=${vToken}`;
           // #3045: sendEmail never throws — it resolves {success:false}, so
           // the old .catch() was dead code and a rejected verification email
           // was silent. Keep it fire-and-forget (awaiting here would hold the
@@ -471,7 +472,7 @@ export async function POST_signup(request: NextRequest) {
       title: '🎉 New User Signed Up',
       message: `**${user.fullName}** (${user.email}) joined\nWorkspace: **${tenant.name}** (\`${tenant.slug}\`)`,
       color: '#10b981',
-      url: `${process.env.NEXT_PUBLIC_APP_URL}/tenant`,
+      url: `${runtimeAppUrlEnv()}/tenant`,
     }).catch((e) => { logger.error('[auth/signup] Webhook notification failed', { error: e instanceof Error ? e.message : String(e) }); });
 
     // Send Telegram notification if user configured it (fire-and-forget)
@@ -483,7 +484,7 @@ export async function POST_signup(request: NextRequest) {
       // infra in transit) may log the message body. Redact to first-char+domain.
       message: `${user.fullName} (${redactEmail(user.email)}) joined\nWorkspace: ${tenant.name} (${tenant.slug})`,
       icon: '🟢',
-      url: `${process.env.NEXT_PUBLIC_APP_URL}/tenant`,
+      url: `${runtimeAppUrlEnv()}/tenant`,
     }).catch((e) => { logger.error('[auth/signup] Telegram notification failed', { error: e instanceof Error ? e.message : String(e) }); });
 
     return signupResponse;

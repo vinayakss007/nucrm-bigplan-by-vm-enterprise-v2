@@ -5,6 +5,7 @@
  */
 import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
 import { renderEmailLayout } from '@/lib/email/layout';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 // ── Email Template Wrapper ────────────────────────────────────────────────
 
@@ -15,7 +16,7 @@ import { renderEmailLayout } from '@/lib/email/layout';
  */
 export function unsubscribeUrl(contactId: string): string | null {
   try {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://app.nucrm.io';
+    const appUrl = runtimeAppUrlEnv() || 'https://app.nucrm.io';
     const token = generateUnsubscribeToken(contactId);
     return `${appUrl}/api/unsubscribe?contact=${encodeURIComponent(contactId)}&token=${token}`;
   } catch {

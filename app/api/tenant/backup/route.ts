@@ -14,6 +14,7 @@ import { createBackupSchema } from '@/lib/api/schemas';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 /**
  * GET /api/tenant/backup
@@ -85,7 +86,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (validated instanceof NextResponse) return validated;
     const backupType = validated.data.backup_type === 'schema' ? 'schema' : 'full';
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const baseUrl = runtimeAppUrlEnv() || 'http://localhost:3000';
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 300000);
 

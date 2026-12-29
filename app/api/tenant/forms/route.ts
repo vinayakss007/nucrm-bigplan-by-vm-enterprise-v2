@@ -15,6 +15,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createFormSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -38,7 +39,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       orderBy: [desc(forms.createdAt)]
     });
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const appUrl = runtimeAppUrlEnv() || 'http://localhost:3000';
   
     const total = countResult?.count ?? 0;
  
@@ -104,7 +105,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     }
 
     // Generate embed code with abetworks branding
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const appUrl = runtimeAppUrlEnv() || 'http://localhost:3000';
     const embedCode = `<iframe src="${appUrl}/lead-capture?form=${newForm.id}" 
   style="width:100%;min-height:500px;border:none;border-radius:8px;" 
   title="${name.trim()}" loading="lazy"

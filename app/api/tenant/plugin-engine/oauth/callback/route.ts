@@ -13,6 +13,7 @@ import type { PluginAuthConfig } from '@/lib/plugins/types';
 import { exchangeAuthorizationCode, verifyOAuthState } from '@/lib/plugins/oauth';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 /**
  * OAuth2 authorization-code callback. Verifies the signed state, exchanges the
@@ -20,7 +21,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
  * browser back to the plugins page with a visible outcome.
  */
 export const GET = withApiRoute(async (request: NextRequest) => {
-  const base = (process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin).replace(/\/$/, '');
+  const base = (runtimeAppUrlEnv() || request.nextUrl.origin).replace(/\/$/, '');
   const back = (query: Record<string, string>) => {
     const url = new URL('/tenant/plugins', base);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);

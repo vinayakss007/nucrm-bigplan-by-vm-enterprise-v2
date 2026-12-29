@@ -17,6 +17,7 @@ import { logError } from '@/lib/errors-server';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { apiFail } from '@/lib/api/api-envelope';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 // Both reminder buckets are drained in ordered keyset pages, never a bare
 // .limit(200): an unordered cap silently drops every task past the cap for
@@ -212,8 +213,8 @@ async function cronRouteHandler(request: NextRequest) {
             const emailResult = await sendEmail({
               to: task.email,
               subject: `Overdue task: ${task.title}`,
-              html: renderEmailLayout({ bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px"><h3 style="color:#dc2626">Task overdue: ${escapeHtml(String(task.title))}</h3><p style="color:#6b7280">This task was due ${dueStr} and is now overdue.</p><a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Tasks →</a></div>`, title: `Task overdue: ${escapeHtml(String(task.title))}` }),
-              text: `Task overdue: ${task.title} (due ${dueStr}). View: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks`,
+              html: renderEmailLayout({ bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px"><h3 style="color:#dc2626">Task overdue: ${escapeHtml(String(task.title))}</h3><p style="color:#6b7280">This task was due ${dueStr} and is now overdue.</p><a href="${runtimeAppUrlEnv()}/tenant/tasks" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Tasks →</a></div>`, title: `Task overdue: ${escapeHtml(String(task.title))}` }),
+              text: `Task overdue: ${task.title} (due ${dueStr}). View: ${runtimeAppUrlEnv()}/tenant/tasks`,
             });
             if (!emailResult.success) {
               emailFailed++;

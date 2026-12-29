@@ -18,6 +18,7 @@ import { logError } from '@/lib/errors-server';
 import { checkSLABreach, DEFAULT_SLA_TIMES, type SLADefinition } from '@/lib/sla';
 import { apiFail } from '@/lib/api/api-envelope';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 /**
  * SLA Breach Detection Cron
@@ -355,7 +356,7 @@ async function sendBreachNotification(
           <p><strong>Priority:</strong> ${escapeHtml(String(ticket.priority))}</p>
           <p><strong>Overdue by:</strong> ${minutesOverdue} minutes</p>
           <p><strong>Escalation level:</strong> ${escalationLevel}</p>
-          <a href="${process.env['NEXT_PUBLIC_APP_URL'] ?? ''}/tenant/support" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Ticket →</a>
+          <a href="${runtimeAppUrlEnv() ?? ''}/tenant/support" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Ticket →</a>
         </div>` }),
       });
       if (!emailResult.success) void logError({ error: new Error(`SLA escalation email rejected: ${emailResult.error ?? 'provider failure'}`), context: 'cron/sla-check escalation email' });

@@ -18,6 +18,7 @@ import { logError } from '@/lib/errors-server';
 import { getS3Config } from '@/lib/storage/s3-config';
 import { invalidateGitHubIssueConfigCache } from '@/lib/errors/github-config';
 import { DEFAULT_GITHUB_REPO } from '@/lib/errors/github-issue';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const ALLOWED = [
   'platform_name', 'support_email', 'app_url', 'allow_signups', 'require_email_verify',
@@ -67,7 +68,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const defaults: Record<string, string> = {
       platform_name: 'NuCRM',
       support_email: '',
-      app_url: process.env.NEXT_PUBLIC_APP_URL ?? '',
+      app_url: runtimeAppUrlEnv() ?? '',
       allow_signups: 'true',
       require_email_verify: 'true',
       maintenance_mode: 'false',

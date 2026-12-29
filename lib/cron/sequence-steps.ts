@@ -22,6 +22,7 @@ import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
 import { renderEmailLayout } from '@/lib/email/layout';
 import type { SendWindow } from './send-window';
 import { readGotoStep } from './sequence-branch';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export type DueEnrollment = {
   id: string;
@@ -305,7 +306,7 @@ export function buildSequenceEmailPayload(
   step: SequenceStepRow,
   variant?: { subject?: string; body?: string },
 ): PendingEmailSend {
-  const APP_URL = process.env.NEXT_PUBLIC_APP_URL || '';
+  const APP_URL = runtimeAppUrlEnv() || '';
   // #1169: include the HMAC token so these links keep working now
   // that /api/unsubscribe requires and verifies it.
   const unsubToken = generateUnsubscribeToken(enrollment.contactId);

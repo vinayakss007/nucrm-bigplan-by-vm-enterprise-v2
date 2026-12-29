@@ -24,6 +24,7 @@ import {
   type UnreadNotificationRow,
   type DigestMember,
 } from '@/lib/notifications/digest';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const JOB = 'notification-digest';
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -38,7 +39,7 @@ async function cronRouteHandler(request: NextRequest) {
   if (refusal) return refusal;
 
   const since = new Date(Date.now() - WINDOW_MS);
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? '';
+  const appUrl = runtimeAppUrlEnv() ?? '';
   let emailsSent = 0;
   let emailsRejected = 0;
 

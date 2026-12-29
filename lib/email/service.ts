@@ -9,6 +9,7 @@ import { escapeHtml } from '@/lib/email/escape-html';
 import { generateUnsubscribeToken } from '@/lib/email/unsubscribe-token';
 import { getTenantResendConfig, type TenantResendConfig } from '@/lib/integrations/resend-config';
 import type * as Nodemailer from 'nodemailer';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 /**
  * A single file attachment for an outgoing email.
@@ -57,7 +58,7 @@ export interface SendResult {
  */
 export function unsubscribeUrl(contactId: string): string {
   // Token helper resolves UNSUBSCRIBE_SECRET || NEXTAUTH_SECRET and throws if neither is set (sign/verify never drift).
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://app.nucrm.io';
+  const appUrl = runtimeAppUrlEnv() || 'https://app.nucrm.io';
   return `${appUrl}/api/unsubscribe?contact=${encodeURIComponent(contactId)}&token=${generateUnsubscribeToken(contactId)}`;
 }
 export function buildUnsubscribeHeaders(contactId: string): { 'List-Unsubscribe': string; 'List-Unsubscribe-Post': string } {

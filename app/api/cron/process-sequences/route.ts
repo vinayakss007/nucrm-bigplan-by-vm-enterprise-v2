@@ -34,6 +34,7 @@ import { buildSequenceWhatsAppPayload, claimStepLog, confirmStepSend } from '@/l
 import { sendWhatsAppTextViaIntegration } from '@/lib/automation/send-channels';
 import { isWithinSendWindow, nextSendWindowStart, readSendWindow } from '@/lib/cron/send-window';
 import { chooseAbVariant, readAbVariants, readGotoStep } from '@/lib/cron/sequence-branch';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 const SEQUENCE_LOCK_KEY = 'cron:process-sequences';
 const SEQUENCE_LOCK_TTL = 120; // 2 minutes
@@ -377,7 +378,7 @@ async function cronRouteHandler(req: NextRequest) {
           }
 
           const message = claim.message;
-          const APP_URL = process.env.NEXT_PUBLIC_APP_URL || '';
+          const APP_URL = runtimeAppUrlEnv() || '';
           let success = true;
           let errorMessage: string | null = null;
 

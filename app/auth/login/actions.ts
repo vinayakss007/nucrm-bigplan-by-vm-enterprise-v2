@@ -6,13 +6,14 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { logError } from '@/lib/errors-server';
+import { runtimeAppUrlEnv } from '@/lib/app-url';
 
 export async function loginAction(formData: FormData) {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
 
   try {
-    const baseUrl = process.env['APP_URL'] || process.env['NEXT_PUBLIC_APP_URL'] || 'http://localhost:3000';
+    const baseUrl = process.env['APP_URL'] || runtimeAppUrlEnv() || 'http://localhost:3000';
     // #3046: this self-call had no deadline — a hung DB pinned the server
     // action forever and every user retry stacked another hung handler.
     const res = await fetch(`${baseUrl}/api/auth/login`, {
