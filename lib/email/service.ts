@@ -55,20 +55,13 @@ export interface SendResult {
  * Build RFC 8058 compliant List-Unsubscribe and List-Unsubscribe-Post headers.
  * The unsubscribe URL uses an HMAC token so contacts cannot forge unsub requests.
  */
-export function buildUnsubscribeHeaders(contactId: string): {
-  'List-Unsubscribe': string;
-  'List-Unsubscribe-Post': string;
-} {
+export function unsubscribeUrl(contactId: string): string {
+  // Token helper resolves UNSUBSCRIBE_SECRET || NEXTAUTH_SECRET and throws if neither is set (sign/verify never drift).
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://app.nucrm.io';
-  // Shared helper resolves UNSUBSCRIBE_SECRET || NEXTAUTH_SECRET and throws if
-  // neither is set, so the sign side and the /api/unsubscribe verify side can
-  // never drift.
-  const token = generateUnsubscribeToken(contactId);
-  const unsubUrl = `${appUrl}/api/unsubscribe?contact=${encodeURIComponent(contactId)}&token=${token}`;
-  return {
-    'List-Unsubscribe': `<${unsubUrl}>`,
-    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-  };
+  return `${appUrl}/api/unsubscribe?contact=${encodeURIComponent(contactId)}&token=${generateUnsubscribeToken(contactId)}`;
+}
+export function buildUnsubscribeHeaders(contactId: string): { 'List-Unsubscribe': string; 'List-Unsubscribe-Post': string } {
+  return { 'List-Unsubscribe': `<${unsubscribeUrl(contactId)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
 }
 
 function getFromAddress(): string {
