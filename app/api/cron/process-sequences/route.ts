@@ -397,7 +397,8 @@ async function cronRouteHandler(req: NextRequest) {
               to: message.to,
               subject: message.subject,
               html: trackedHtml,
-              text: message.text
+              text: message.text,
+              contactId: enrollment.contactId, // RFC 8058 List-Unsubscribe + one-click (Gmail/Yahoo bulk-sender rule)
             });
 
             // #2422: sendEmail reports a provider rejection as
