@@ -57,10 +57,9 @@ export default function EsignaturePage() {
     provider: 'internal' as string,
     signers: [{ name: '', email: '' }] as Signer[],
   });
-  // The signing request is only useful if its signer links reach the signer, and
-  // the internal provider sends no email: the create route returns the links and
-  // this page used to throw the response away, so nobody could ever deliver one.
-  const [createdLinks, setCreatedLinks] = useState<Array<{ name: string; email: string; url: string }>>([]);
+  // The create route emails each signer and returns the links plus `emailed` (who got the mail),
+  // so the admin can hand-deliver any link whose email was not sent.
+  const [createdLinks, setCreatedLinks] = useState<Array<{ name: string; email: string; url: string; emailed?: boolean }>>([]);
 
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
@@ -95,7 +94,7 @@ export default function EsignaturePage() {
   const createRequest = useMutation({
     mutationFn: async () => {
       // #3408: canonical client throws on a refused create with the server's message.
-      return fetchJsonOrThrow<{ signerLinks?: Array<{ name: string; email: string; url: string }> }>('/api/tenant/esignature', {
+      return fetchJsonOrThrow<{ signerLinks?: Array<{ name: string; email: string; url: string }>; emailed?: string[] }>('/api/tenant/esignature', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -108,7 +107,7 @@ export default function EsignaturePage() {
     onSuccess: (res) => {
       toast.success('Signing request created');
       setShowCreate(false);
-      if (res.signerLinks?.length) setCreatedLinks(res.signerLinks);
+      if (res.signerLinks?.length) setCreatedLinks(res.signerLinks.map((l) => ({ ...l, emailed: res.emailed?.includes(l.email) })));
       queryClient.invalidateQueries({ queryKey: ['tenant', 'esignature'] });
     },
     onError: (e: Error) => toast.error(e.message || 'Failed to create signing request'),
@@ -157,17 +156,17 @@ export default function EsignaturePage() {
         </button>
       </div>
 
-      {/* The links are the only delivery mechanism for the internal provider. */}
+      {/* Emailed links are marked; any link not emailed must be sent by hand. */}
       {createdLinks.length > 0 && (
         <div className="rounded-xl border border-violet-300 dark:border-violet-800/50 bg-violet-50/50 dark:bg-violet-950/20 p-4 space-y-2">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold">Signing links</p>
             <button onClick={() => setCreatedLinks([])} className="text-xs text-muted-foreground hover:text-foreground">Dismiss</button>
           </div>
-          <p className="text-xs text-muted-foreground">Send each link to its signer — the built-in provider does not email them.</p>
+          <p className="text-xs text-muted-foreground">Each signer was emailed their link. Any marked “not emailed” must be sent by hand.</p>
           {createdLinks.map((l) => (
             <div key={l.url} className="flex items-center gap-2">
-              <span className="text-xs shrink-0">{l.name} · {l.email}</span>
+              <span className="text-xs shrink-0">{l.name} · {l.email} · {l.emailed ? 'emailed' : 'not emailed'}</span>
               <code className="flex-1 min-w-0 truncate text-[11px] px-2 py-1 rounded bg-background border border-border">{l.url}</code>
               <button onClick={() => void navigator.clipboard.writeText(l.url)} className="text-xs font-medium text-violet-600 hover:underline shrink-0">Copy</button>
             </div>
