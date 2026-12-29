@@ -65,6 +65,7 @@
  * exists: no banner was rendered for a read that never answered, and nothing was said
  * when a kept read's refresh was refused.
  */
+import { GDPR_ERASURE_CONFIRMATION } from '@/lib/compliance/erasure-guard';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -683,15 +684,31 @@ describe('the ratchet this slice is measured by (#2872)', () => {
 });
 
 describe('compliance · GDPR actions', () => {
-  it('asks before the irreversible erasure and sends nothing until confirmed', async () => {
+  it('asks before the irreversible erasure and sends nothing until the phrase is typed', async () => {
     mountCompliance();
     openTab('GDPR');
     fireEvent.click(screen.getByRole('button', { name: /request data deletion/i }));
     expect(globalThis.fetch).not.toHaveBeenCalled();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^delete$/i }));
+    // The erase button stays disabled until the exact phrase is typed (the server enforces it too).
+    const erase = await screen.findByRole('button', { name: /erase personal data/i });
+    expect((erase as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/to confirm/i), { target: { value: 'erase' } });
+    expect((erase as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/to confirm/i), { target: { value: GDPR_ERASURE_CONFIRMATION } });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    fireEvent.click(erase);
 
-    await waitFor(() => expect(writeBodies).toEqual([{ type: 'delete' }]));
+    await waitFor(() => expect(writeBodies).toEqual([{ type: 'delete', confirm: GDPR_ERASURE_CONFIRMATION }]));
+  });
+
+  it('cancelling the erasure sends nothing', async () => {
+    mountCompliance();
+    openTab('GDPR');
+    fireEvent.click(screen.getByRole('button', { name: /request data deletion/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /^cancel$/i }));
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /request data deletion/i })).toBeTruthy();
   });
 
   it('downloads the export payload instead of discarding it', async () => {

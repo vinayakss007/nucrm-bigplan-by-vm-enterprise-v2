@@ -32,6 +32,7 @@
  * rejects anything else at write time, so this file cannot say "the reaper is
  * legal" from a list it invented.
  */
+import { GDPR_ERASURE_CONFIRMATION } from '@/lib/compliance/erasure-guard';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -71,6 +72,8 @@ vi.mock('@/drizzle/db', () => {
           orderBy: () => ({
             limit: () => Promise.resolve(H.state.selectQueue.shift() ?? []),
           }),
+          // owner lookup for the erasure guard (no orderBy): the caller is the owner
+          limit: () => Promise.resolve([{ ownerId: 'user-1' }]),
         }),
       }),
     }),
@@ -130,6 +133,7 @@ vi.mock('@/lib/auth/middleware', () => ({
     isSuperAdmin: false,
   })),
 }));
+vi.mock('@/lib/audit', () => ({ logAudit: vi.fn(async () => undefined) }));
 vi.mock('@/lib/modules/gate', () => ({ requireModule: vi.fn(async () => null) }));
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: (fn: unknown) => fn }));
 vi.mock('@/lib/api/validate', () => ({
@@ -491,7 +495,7 @@ describe('#2530 POST /api/tenant/compliance/gdpr records what actually happened'
     mockAnonymize.mockResolvedValue({ tenantId: TENANT_ID, categories: { contacts: 3 }, anonymizedRecords: 3 });
     H.state.failStatus = 'completed';
 
-    const res = await post('/api/tenant/compliance/gdpr', { type: 'delete' });
+    const res = await post('/api/tenant/compliance/gdpr', { type: 'delete', confirm: GDPR_ERASURE_CONFIRMATION });
     const body = await json(res);
 
     expect(res.status).toBe(201);
@@ -504,7 +508,7 @@ describe('#2530 POST /api/tenant/compliance/gdpr records what actually happened'
   it('a failed erasure is recorded as failed with its reason', async () => {
     mockAnonymize.mockRejectedValue(new Error('contacts table missing'));
 
-    const res = await post('/api/tenant/compliance/gdpr', { type: 'delete' });
+    const res = await post('/api/tenant/compliance/gdpr', { type: 'delete', confirm: GDPR_ERASURE_CONFIRMATION });
 
     expect(res.status).toBe(500);
     expect(updates()[0]!.set).toMatchObject({ status: 'failed', errorMessage: 'contacts table missing' });
