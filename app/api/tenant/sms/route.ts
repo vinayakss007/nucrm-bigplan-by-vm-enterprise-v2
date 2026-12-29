@@ -17,6 +17,7 @@ import { uuidIdSchema } from '@/lib/validation/uuid';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 const sendSMSSchema = z.object({
   to: z.string().min(1),
@@ -56,7 +57,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .limit(limit)
       .offset(offset);
 
-    return NextResponse.json({ data, total: countResult?.count ?? 0, limit, offset });
+    return NextResponse.json({ data: stripTenantIdMany(data), total: countResult?.count ?? 0, limit, offset });
   } catch (err) {
     return apiError(err);
   }

@@ -17,6 +17,7 @@ import { uuidIdSchema } from '@/lib/validation/uuid';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 const approvalActionSchema = z.object({
   request_id: uuidIdSchema,
@@ -44,7 +45,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .limit(limit)
       .offset(offset);
 
-    return NextResponse.json({ data: results });
+    return NextResponse.json({ data: stripTenantIdMany(results) });
   } catch (err: unknown) { return apiError(err); }
 });
 

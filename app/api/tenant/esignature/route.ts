@@ -16,6 +16,7 @@ import { eq, and, desc, type SQL } from 'drizzle-orm';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/esignature
@@ -51,7 +52,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .limit(limit)
       .offset(offset);
 
-    return NextResponse.json({ data, total: data.length });
+    return NextResponse.json({ data: stripTenantIdMany(data), total: data.length });
  
  
   } catch (err) {
@@ -125,7 +126,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // `emailed` tells the caller which signers still need the link delivered by hand.
     const emailed = await emailSignerLinks(ctx.tenantId, documentId, signerLinks);
 
-    return NextResponse.json({ data: request, signerLinks, emailed }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(request as unknown as Record<string, unknown>), signerLinks, emailed }, { status: 201 });
  
  
   } catch (err) {

@@ -20,6 +20,7 @@ import { sendEmail } from '@/lib/email/service';
 import { renderEmailLayout } from '@/lib/email/layout';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { counterpartyEmail, replySubject } from '@/lib/email-sync/inbox';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const replySchema = z.object({ body: z.string().trim().min(1).max(20_000) });
 
@@ -66,7 +67,7 @@ export const GET = withApiRoute(async (request: NextRequest,
       ))
       .orderBy(asc(emailMessages.sentAt));
 
-    return NextResponse.json({ data: { thread, messages } });
+    return NextResponse.json({ data: { thread: stripTenantId(thread), messages } });
   } catch (err) {
     return apiError(err);
   }

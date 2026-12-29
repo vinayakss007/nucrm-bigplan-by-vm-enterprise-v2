@@ -13,6 +13,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const dunningConfigSchema = z.object({
   maxRetries: z.number().min(1).max(10).optional().default(3),
@@ -127,7 +128,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
       return NextResponse.json({
         data: {
-          ...newSettings,
+          ...stripTenantId(newSettings),
           message: 'Dunning configuration created',
         },
       });

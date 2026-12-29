@@ -17,6 +17,7 @@ import { leadWarmingEvents } from '@/drizzle/schema/lead-warming';
 import { eq, and, or, isNull } from 'drizzle-orm';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -42,7 +43,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       ))
       .orderBy(leadWarmingEvents.eventMonth, leadWarmingEvents.eventDay);
 
-    return NextResponse.json({ data: events });
+    return NextResponse.json({ data: stripTenantIdMany(events) });
  
  
   } catch (err) {
@@ -103,7 +104,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ ok: true, data: event }, { status: 201 });
+    return NextResponse.json({ ok: true, data: stripTenantId(event) }, { status: 201 });
  
  
   } catch (err) {

@@ -70,7 +70,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
     .groupBy(leadWarmingReplies.intent);
 
     return NextResponse.json({
-      data: campaign,
+      data: stripTenantId(campaign),
       recentMessages,
       intentBreakdown,
     });

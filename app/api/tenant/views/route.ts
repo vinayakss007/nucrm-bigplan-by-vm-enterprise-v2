@@ -12,7 +12,7 @@ import { savedViews } from '@/drizzle/schema';
 import { eq, and, or, desc, isNull } from 'drizzle-orm';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/views
@@ -44,7 +44,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .where(and(...filters))
       .orderBy(desc(savedViews.createdAt));
 
-    return NextResponse.json({ data: views });
+    return NextResponse.json({ data: stripTenantIdMany(views) });
   } catch (err: unknown) {
     return apiError(err);
   }
