@@ -53,3 +53,12 @@ export function SettingsIdentityProvider({ children }: { children: ReactNode }) 
 export function useSettingsIdentity(): SettingsIdentity {
   return useContext(SettingsIdentityContext);
 }
+
+/**
+ * Whether to show a write control that needs `permission` (#5021). True until
+ * /me has answered, so an admin never sees the control flash away and back.
+ */
+export function useSettingsPermission(permission: string): boolean {
+  const { can, ready } = useSettingsIdentity();
+  return !ready || can(permission);
+}

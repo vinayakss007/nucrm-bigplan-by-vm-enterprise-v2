@@ -61,7 +61,14 @@ vi.mock('@/lib/query/client', () => ({
 vi.mock('@/components/tenant/settings/settings-identity', async (orig) => {
   const actual = await orig<typeof import('@/components/tenant/settings/settings-identity')>();
   // Keep the real hook reachable so the provider's own can() can be probed on the same context instance.
-  return { ...actual, useSettingsIdentity: () => identity, realUseSettingsIdentity: actual.useSettingsIdentity };
+  return {
+    ...actual,
+    useSettingsIdentity: () => identity,
+    // Same rule as the real hook, read from the test identity.
+    useSettingsPermission: (perm: string) => !identity.ready || identity.can(perm),
+    realUseSettingsIdentity: actual.useSettingsIdentity,
+    realUseSettingsPermission: actual.useSettingsPermission,
+  };
 });
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 vi.mock('@/components/ui/confirm-dialog', () => ({ confirmThen: (_m: string, fn: () => unknown) => fn(), ConfirmDialog: () => null }));
@@ -192,6 +199,22 @@ describe('#5021 SettingsIdentityProvider.can()', () => {
     meResponse.value = { is_admin: false, permissions: { 'settings.manage': true } };
     expect(probe('settings.manage').can).toBe(true);
     expect(probe('billing.manage').can).toBe(false);
+  });
+
+  it('useSettingsPermission shows controls until /me answers, then follows can()', () => {
+    const realPerm = (identityModule as unknown as { realUseSettingsPermission: (p: string) => boolean }).realUseSettingsPermission;
+    const show = (perm: string) => {
+      let out = false;
+      const Probe = () => { out = realPerm(perm); return null; };
+      wrap(<SettingsIdentityProvider><Probe /></SettingsIdentityProvider>);
+      return out;
+    };
+    meResponse.value = undefined;
+    expect(show('settings.manage')).toBe(true);
+    meResponse.value = { is_admin: false, permissions: {} };
+    expect(show('settings.manage')).toBe(false);
+    meResponse.value = { is_admin: false, permissions: { 'settings.manage': true } };
+    expect(show('settings.manage')).toBe(true);
   });
 
   it('is not ready until /me has answered', () => {

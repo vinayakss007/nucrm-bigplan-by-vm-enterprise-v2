@@ -27,7 +27,7 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
+import { useSettingsPermission } from '@/components/tenant/settings/settings-identity';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -77,9 +77,7 @@ interface FieldFormData {
 
 export default function TenantCustomFields() {
   const queryClient = useQueryClient();
-  // #5021: creating, editing and deleting a field definition all need settings.manage.
-  const { can, ready } = useSettingsIdentity();
-  const canManage = !ready || can('settings.manage');
+  const canManage = useSettingsPermission('settings.manage'); // #5021: every field-definition write needs it
   const [entityType, setEntityType] = useState('contact');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -231,15 +229,10 @@ export default function TenantCustomFields() {
             <Eye className="w-4 h-4" />
             Preview Data
           </button>
-          {canManage && (
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="px-3 py-2 text-sm bg-cyan-600 hover:bg-cyan-700 rounded-lg flex items-center gap-1.5 text-white font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              Add Field
-            </button>
-          )}
+          {canManage && <button onClick={() => setShowAddModal(true)}
+            className="px-3 py-2 text-sm bg-cyan-600 hover:bg-cyan-700 rounded-lg flex items-center gap-1.5 text-white font-medium">
+            <Plus className="w-4 h-4" />Add Field
+          </button>}
         </div>
       </div>
 

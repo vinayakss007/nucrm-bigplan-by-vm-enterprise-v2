@@ -14,7 +14,7 @@ import { Plus, Map, X, Loader2, Trash2 } from 'lucide-react';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import toast from 'react-hot-toast';
-import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
+import { useSettingsPermission } from '@/components/tenant/settings/settings-identity';
 
 const TERRITORY_TYPES = ['geographic', 'vertical', 'custom'] as const;
 
@@ -39,8 +39,7 @@ const TERRITORIES_QUERY = ['tenant', 'territories'] as const;
 export default function TerritoriesPage() {
   const queryClient = useQueryClient();
   // #5021: every write on this route needs settings.manage; hide the controls instead of 403ing after the click.
-  const { can, ready } = useSettingsIdentity();
-  const canManage = !ready || can('settings.manage');
+  const canManage = useSettingsPermission('settings.manage');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Territory | null>(null);
   const [form, setForm] = useState({
