@@ -12,6 +12,7 @@ import { eq, and, sql, inArray } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { addJob } from '@/lib/queue';
+import { apiFail } from '@/lib/api/api-envelope';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -52,7 +53,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (!template_id) return NextResponse.json({ error: 'template_id required' }, { status: 400 });
     if (!contact_ids?.length) return NextResponse.json({ error: 'contact_ids required (min 1)' }, { status: 400 });
     if (contact_ids.length > 50) return NextResponse.json({ error: 'Max 50 recipients per request' }, { status: 400 });
-    if (!contact_ids.every((id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) return NextResponse.json({ error: 'contact_ids must be UUIDs' }, { status: 400 });
+    if (!contact_ids.every((id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) return NextResponse.json(apiFail('INVALID_CONTACT_IDS', 'contact_ids must be UUIDs'), { status: 400 });
 
     // Fetch template
     const [template] = await db
