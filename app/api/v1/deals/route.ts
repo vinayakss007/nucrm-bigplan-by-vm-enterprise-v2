@@ -22,6 +22,7 @@ import { syncCalculatedFields } from '@/lib/formula/sync';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { checkLimit } from '@/lib/usage/middleware';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -55,7 +56,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     const results = await db.select({
       id: deals.id,
-      tenant_id: deals.tenantId,
       title: deals.title,
       value: deals.amount,
       stage_id: deals.stageId,
@@ -186,8 +186,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // Map back to snake_case for response
     const responseData = {
-      ...result,
-      tenant_id: result.tenantId,
+      ...stripTenantId(result), // #5061: no tenant key in the public API
       contact_id: result.contactId,
       company_id: result.companyId,
       stage_id: result.stageId,
