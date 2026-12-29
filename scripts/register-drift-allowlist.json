@@ -17,16 +17,6 @@
       "reason": "Same #3408 forecast shift as the shorthand pointer above, cited by full path in a second register sentence."
     },
     {
-      "cite": "app/api/tenant/compliance/gdpr/route.ts:112",
-      "regLines": [5433],
-      "reason": "Pre-existing drift from #3917's compliance write path: the status line moved below the insert values declaration."
-    },
-    {
-      "cite": "app/api/tenant/compliance/soc2/route.ts:80",
-      "regLines": [5433],
-      "reason": "Same #3917 compliance write-path shift, cited for the SOC2 twin."
-    },
-    {
       "cite": "app/api/tenant/plugins/webhook/[id]/route.ts:100",
       "regLines": [4065],
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
@@ -67,11 +57,6 @@
       "reason": "Pre-existing drift already on origin/main (not introduced by this change): the cited line content moved when the target file changed. Not re-pinned here; re-pinning docs/infra/PREPROD-ISSUE-REGISTER.md line numbers to current content is a tracked docs follow-up under #2416. Recorded so it is visible, not silent."
     },
     {
-      "cite": "contract-renewal-check/route.ts:209",
-      "regLines": [2573],
-      "reason": "Positional shift after the Dec 2026 UX-batch merge: the cited statement moved but is unchanged. no open PR re-pins it yet; the register pointer is corrected on its next revision."
-    },
-    {
       "cite": "deploy/docker-compose.production.yml:691",
       "regLines": [4472],
       "reason": "Pre-existing drift on main after #3854's docker-compose hardening: the cited postgres_exporter DATA_SOURCE_NAME line moved above a new volumes block. This PR does not touch compose files; the re-pin belongs to that follow-up, and this entry goes stale once it lands."
@@ -80,16 +65,6 @@
       "cite": "docs/README.md:75",
       "regLines": [60, 76, 105, 123, 150, 168, 201, 217, 5273],
       "reason": "Chronic, not accidental: the register's header bullets and entry sections quote this README sentence, and that sentence is the README's own re-pin of a pointer INTO the register - so any entry that adds register header text moves the line the pointer names, and this cite reads as drift by construction. PP-072 (#2558) minted it with the rule at :4651, PP-073 (#2567) moved it to :4774, PP-065 (#2507) to :4810, PP-074 (#2526, shipped as #2568) to :4940, PP-070 (#2534, since merged) to :5013, the #2566 addendum to :5079 (the fourteenth, and the first that mints no entry of its own), PP-075 (#2560, shipped as #2569) to :5172, PP-076 (#2561, shipped as #2581) re-pinned it to :5194, PP-078 (#2587) to :5312, and this merge of #2578 adds PP-077's header bullet, summary row and section above the rule too, so the sentence now reads :5425. The number is per-tree: #2569 measures its own lines because both edit the same header, so whichever merges last re-derives this entry. Prune it the day the README points at the rule by heading text instead of a line number."
-    },
-    {
-      "cite": "gdpr/route.ts:109",
-      "regLines": [5436],
-      "reason": "Pre-existing drift from #3917's GDPR insert: the insert declaration moved above the complianceType assignment."
-    },
-    {
-      "cite": "gdpr/route.ts:155",
-      "regLines": [5444],
-      "reason": "Pre-existing drift from #3917's GDPR status-claim change: recordUpdateFailed moved within the update payload."
     },
     {
       "cite": "invoices/route.ts:190",
@@ -200,11 +175,6 @@
       "cite": "soc2/route.ts:118",
       "regLines": [5445],
       "reason": "Same #3917 SOC2 status-claim change."
-    },
-    {
-      "cite": "soc2/route.ts:77",
-      "regLines": [5436],
-      "reason": "Same #3917 SOC2 insert shift, cited by shorthand path."
     },
     {
       "cite": "tests/unit/portal-auth.test.ts:75",
