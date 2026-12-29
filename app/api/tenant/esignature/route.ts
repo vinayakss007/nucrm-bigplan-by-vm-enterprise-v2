@@ -9,6 +9,7 @@ import { apiError } from '@/lib/api-error';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { requireModule } from '@/lib/modules/gate';
 import { createSigningRequest } from '@/lib/esignature';
+import { emailSignerLinks } from '@/lib/esignature-invite-email';
 import { db } from '@/drizzle/db';
 import { signingRequests } from '@/drizzle/schema/esignature';
 import { eq, and, desc, type SQL } from 'drizzle-orm';
@@ -120,7 +121,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
           .map((s) => ({ email: s.email, name: s.name, url: `${appUrl}/p/sign/${s.token}` }))
       : [];
 
-    return NextResponse.json({ data: request, signerLinks }, { status: 201 });
+    // The request is recorded as 'sent'; make that true by emailing each signer. Best-effort:
+    // `emailed` tells the caller which signers still need the link delivered by hand.
+    const emailed = await emailSignerLinks(ctx.tenantId, documentId, signerLinks);
+
+    return NextResponse.json({ data: request, signerLinks, emailed }, { status: 201 });
  
  
   } catch (err) {
