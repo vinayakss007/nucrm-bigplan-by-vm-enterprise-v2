@@ -89,7 +89,7 @@ const workflowRow = (): Row | undefined => inserted.find((r) => 'triggerType' in
 
 const NODES = [
   { id: 'trg', type: 'workflowNode', data: { nodeType: 'trigger', config: {} } },
-  { id: 'a1', type: 'workflowNode', data: { nodeType: 'action', config: { action_type: 'send_notification' } } },
+  { id: 'a1', type: 'workflowNode', data: { nodeType: 'action_send_notification', config: {} } },
 ];
 const EDGES = [{ id: 'e1', source: 'trg', target: 'a1' }];
 
