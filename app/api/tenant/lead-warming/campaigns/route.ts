@@ -17,6 +17,7 @@ import { leadWarmingCampaigns } from '@/drizzle/schema/lead-warming';
 import { eq, and, desc, isNull } from 'drizzle-orm';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -46,7 +47,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .where(and(...conditions))
       .orderBy(desc(leadWarmingCampaigns.createdAt));
 
-    return NextResponse.json({ data: campaigns });
+    return NextResponse.json({ data: stripTenantIdMany(campaigns) });
  
  
   } catch (err) {

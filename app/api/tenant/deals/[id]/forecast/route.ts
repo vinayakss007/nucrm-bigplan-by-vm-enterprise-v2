@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 const forecastSchema = z.object({
   expected_close_date: z.string().nullable().optional(),
@@ -67,7 +68,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       )
       .limit(1);
 
-    return NextResponse.json({ data: forecast ?? null });
+    return NextResponse.json({ data: stripTenantId(forecast) });
   } catch (err) { return apiError(err); }
 });
 

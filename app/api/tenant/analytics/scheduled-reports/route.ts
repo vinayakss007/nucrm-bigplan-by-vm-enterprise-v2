@@ -15,7 +15,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { rateLimitRead } from '@/lib/api/read-rate-limit';
 import { addMonthsClamped } from '@/lib/billing/recurrence-date';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 // #1838: wrapped in withApiRoute so requireAuth()'s setTenantContext() and
 // the tenant queries below share one pinned connection (RLS isolation).
@@ -37,7 +37,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .where(and(eq(scheduledReports.tenantId, ctx.tenantId), isNull(scheduledReports.deletedAt)))
       .orderBy(desc(scheduledReports.createdAt));
 
-    return NextResponse.json({ data: reports });
+    return NextResponse.json({ data: stripTenantIdMany(reports) });
   } catch (error) {
     void logError({ error, context: 'tenant/analytics/scheduled-reports GET' });
     return NextResponse.json({ error: 'Failed to fetch reports' }, { status: 500 });

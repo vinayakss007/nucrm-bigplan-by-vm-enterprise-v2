@@ -29,7 +29,7 @@ import { SEED_DRAFT_TEMPLATES } from '@/lib/ai/draft';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createAiTemplateSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 const VALID_KINDS = new Set(['email', 'note', 'reply', 'call_prep']);
 
@@ -89,7 +89,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       active: true,
     }));
 
-    return NextResponse.json({ templates: rows, seeds });
+    return NextResponse.json({ templates: stripTenantIdMany(rows), seeds });
   } catch (err) {
     return apiError(err);
   }

@@ -27,7 +27,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard, updatedAtMs } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -45,7 +45,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .where(and(eq(leadScoringRules.tenantId, ctx.tenantId), isNull(leadScoringRules.deletedAt)))
       .orderBy(desc(leadScoringRules.weight), asc(leadScoringRules.sortOrder), desc(leadScoringRules.createdAt));
 
-    return NextResponse.json({ rules: rows });
+    return NextResponse.json({ rules: stripTenantIdMany(rows) });
   } catch (err) {
     return apiError(err);
   }

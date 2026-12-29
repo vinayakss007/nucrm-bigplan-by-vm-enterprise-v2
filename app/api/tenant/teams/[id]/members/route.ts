@@ -12,6 +12,7 @@ import { teams, teamMembers } from '@/drizzle/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 async function loadTeam(tenantId: string, id: string) {
   const [team] = await db
@@ -62,7 +63,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       })
       .returning();
 
-    return NextResponse.json({ data: member }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(member) }, { status: 201 });
   } catch (err) { return apiError(err); }
 });
 

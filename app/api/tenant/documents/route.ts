@@ -19,7 +19,7 @@ import { readJsonBody } from '@/lib/api/validate';
 import { randomUUID } from 'crypto';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 // H-C: upload validation, mirroring app/api/tenant/documents/upload-url.
 // Allowlist (not blocklist): anything not listed is rejected, preventing stored
@@ -113,7 +113,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .where(and(...folderFilters))
       .orderBy(desc(documentFolders.createdAt));
 
-    return NextResponse.json({ data: { documents: docs, folders }, page, limit, total: Number(countRow?.total ?? 0) });
+    return NextResponse.json({ data: { documents: stripTenantIdMany(docs), folders: stripTenantIdMany(folders) }, page, limit, total: Number(countRow?.total ?? 0) });
  
  
   } catch (err) { return apiError(err); }
