@@ -172,7 +172,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .where(and(eq(tenantMembers.tenantId, ctx.tenantId), eq(tenantMembers.status, 'active')))
       .orderBy(asc(tenantMembers.joinedAt)),
       
-      db.select()
+      // #5061: explicit columns. A bare select() shipped `token` and `tenantId` to anyone with team.view.
+      db.select({
+        id: invitations.id, email: invitations.email, roleSlug: invitations.roleSlug,
+        invitedBy: invitations.invitedBy, expiresAt: invitations.expiresAt, createdAt: invitations.createdAt,
+      })
       .from(invitations)
       .where(and(
         eq(invitations.tenantId, ctx.tenantId),
@@ -182,7 +186,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       .orderBy(desc(invitations.createdAt)),
     ]);
 
-    return NextResponse.json({ data: members, invitations: invites, tenantId: ctx.tenantId });
+    return NextResponse.json({ data: members, invitations: invites });
  
  
   } catch (err) {

@@ -262,7 +262,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       newData: { original_name: file.name, size: file.size, resource_type, resource_id },
     });
 
-    return NextResponse.json({ data: attachment }, { status: 201 });
+    // #5061: the row carries `tenantId` and the storage key (which is prefixed with the tenant id).
+    const { tenantId: _tenantId, filePath: _filePath, ...safeAttachment } = attachment;
+    return NextResponse.json({ data: safeAttachment }, { status: 201 });
 
   } catch (err) {
     await logError({ error: err, context: 'files POST', requestMethod: 'POST' });

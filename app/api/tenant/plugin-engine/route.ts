@@ -54,7 +54,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       const { publicConfig, credentialKeys } = splitConfigCredentials(inst.config);
       return {
         id: inst.id,
-        tenantId: inst.tenantId,
         providerId: inst.type,
         label: inst.name,
         config: publicConfig,

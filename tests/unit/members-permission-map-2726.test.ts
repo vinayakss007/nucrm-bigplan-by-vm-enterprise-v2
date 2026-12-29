@@ -170,6 +170,11 @@ describe('the roster the pickers actually need is untouched (#2726)', () => {
     const { res, json, text } = await list(false);
     expect(res.status, text).toBe(200);
     expect(Array.isArray(json['invitations'])).toBe(true);
-    expect(json['tenantId']).toBe(TENANT);
+    // #5061: the workspace id is not echoed back, and invitation rows never carry the invite token.
+    expect(json).not.toHaveProperty('tenantId');
+    for (const inv of json['invitations'] as Record<string, unknown>[]) {
+      expect(inv).not.toHaveProperty('token');
+      expect(inv).not.toHaveProperty('tenantId');
+    }
   });
 });
