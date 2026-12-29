@@ -110,7 +110,10 @@ async function cronRouteHandler(request: Request) {
             // #3407: the stale-subscription read above is unlocked. Claim the
             // from-state so a tenant that was upgraded/reactivated in the gap
             // is not written back to cancelled by this fallback job.
-            .where(inArray(tenants.status, ['trialing', 'active', 'past_due']));
+            // Scoped to THIS tenant. Without eq(tenants.id) the statement named every trialing/active/past_due
+            // workspace; the tenant-update trigger (42501 "tenant update outside active workspace") rejected it,
+            // so no fallback downgrade ever succeeded and the job failed daily.
+            .where(and(eq(tenants.id, tenantId), inArray(tenants.status, ['trialing', 'active', 'past_due'])));
 
           const subIds = staleSubscriptions.map(s => s.subscriptionId);
 
