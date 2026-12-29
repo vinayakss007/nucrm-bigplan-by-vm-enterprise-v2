@@ -318,6 +318,9 @@ export const contracts = pgTable('contracts', {
   
   contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
   companyId: uuid('company_id').references(() => companies.id, { onDelete: 'set null' }),
+  // 0161: the deal and quote this contract formalises (runtime audit G4).
+  dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
+  quoteId: uuid('quote_id').references(() => quotes.id, { onDelete: 'set null' }),
   
   title: text('title').notNull(),
   contractNumber: text('contract_number'),
@@ -346,6 +349,8 @@ export const contracts = pgTable('contracts', {
   tenantIdx: utils.tenantIdx(table),
   contactIdx: index('idx_contracts_contact').on(table.contactId),
   companyIdx: index('idx_contracts_company').on(table.companyId),
+  dealIdx: index('idx_contracts_deal').on(table.dealId),
+  quoteIdx: index('idx_contracts_quote').on(table.quoteId),
   statusIdx: index('idx_contracts_status').on(table.tenantId, table.status),
   activeIdx: utils.activeIdx(table),
   // #1054: index the self-referential parentContractId used for renewal chains.
@@ -479,6 +484,8 @@ export const serviceSubscriptions = pgTable('service_subscriptions', {
 
   contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
   companyId: uuid('company_id').references(() => companies.id, { onDelete: 'set null' }),
+  // 0161: the deal that sold this subscription (runtime audit G6).
+  dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
 
   name: text('name').notNull(),
   planName: text('plan_name'),
@@ -506,6 +513,7 @@ export const serviceSubscriptions = pgTable('service_subscriptions', {
   tenantIdx: utils.tenantIdx(table),
   contactIdx: index('idx_service_subscriptions_contact').on(table.contactId),
   companyIdx: index('idx_service_subscriptions_company').on(table.companyId),
+  dealIdx: index('idx_service_subscriptions_deal').on(table.dealId),
   statusIdx: index('idx_service_subscriptions_status').on(table.tenantId, table.status),
   activeIdx: utils.activeIdx(table),
 

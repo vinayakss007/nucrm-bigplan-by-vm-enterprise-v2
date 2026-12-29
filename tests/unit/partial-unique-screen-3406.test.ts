@@ -316,9 +316,10 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // softTables 209, uniqueOnSoft 64, partial 39; #4893's 0158 (platform_stats
     // function body only, no table/index change) makes migrations 161;
     // #4968's 0159 (policy rename only) makes it 162; #4621's 0160
-    // (email_messages.metadata) makes it 163.
+    // (email_messages.metadata) makes it 163; the runtime audit's 0161
+    // (workflow link columns + plain FK indexes, no table/partial-unique change) makes it 164.
     expect(report.totals).toEqual({
-      migrations: 163,
+      migrations: 164,
       softTables: 209,
       uniqueOnSoft: 64,
       partial: 39,

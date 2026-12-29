@@ -185,6 +185,8 @@ export const orderQuerySchema = z.object({
 export const createSubscriptionSchema = z.object({
   contact_id: uuid,
   company_id: uuid,
+  /** 0161: the deal that sold this subscription (runtime audit G6). */
+  deal_id: uuid,
   service_id: uuid,
   name: z.string().trim().max(200).optional(),
   plan_name: z.string().trim().max(200).nullable().optional(),
@@ -244,6 +246,9 @@ export const createContractSchema = z.object({
   title: requiredString.max(200),
   contact_id: uuid,
   company_id: uuid,
+  // 0161: the deal and quote this contract formalises (runtime audit G4).
+  deal_id: uuid,
+  quote_id: uuid,
   type: z.enum(CONTRACT_TYPES).nullable().optional(),
   status: z.enum(CONTRACT_STATUSES).optional().default('draft'),
   start_date: z.string().date().default(() => new Date().toISOString().split('T')[0]!),

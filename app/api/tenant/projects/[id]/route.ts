@@ -13,6 +13,7 @@ import { projects, milestones, projectTasks, tasks, users } from '@/drizzle/sche
 import { eq, and, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
+import { firstForeignRef } from '@/lib/records/tenant-refs';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -108,6 +109,9 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
 
+    const badRef = await firstForeignRef(ctx.tenantId, { contact_id: v.contact_id, company_id: v.company_id, deal_id: v.deal_id });
+    if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
+
     const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;
     const guard = await concurrencyGuard(db, projects, id, ctx.tenantId, expectedUpdatedAt);
     if (guard) return guard;
@@ -120,6 +124,9 @@ export const PATCH = withApiRoute(async (request: NextRequest,
         ...(v.start_date !== undefined && { startDate: v.start_date }),
         ...(v.end_date !== undefined && { endDate: v.end_date }),
         ...(v.owner_id !== undefined && { ownerId: v.owner_id }),
+        ...(v.contact_id !== undefined && { contactId: v.contact_id || null }),
+        ...(v.company_id !== undefined && { companyId: v.company_id || null }),
+        ...(v.deal_id !== undefined && { dealId: v.deal_id || null }),
         updatedAt: new Date(),
         updatedBy: ctx.userId,
       })

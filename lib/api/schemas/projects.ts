@@ -15,6 +15,10 @@ export const createProjectSchema = z.object({
   start_date: z.string().date().optional().nullable(),
   end_date: z.string().date().optional().nullable(),
   owner_id: uuid,
+  // 0161 workflow links (runtime audit G3): the customer and the deal that sold it.
+  contact_id: uuid,
+  company_id: uuid,
+  deal_id: uuid,
 });
 
 export const updateProjectSchema = createProjectSchema.partial();

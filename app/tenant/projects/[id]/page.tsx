@@ -5,8 +5,9 @@
  */
 import { requireTenantCtx, can } from '@/lib/tenant/context';
 import { db } from '@/drizzle/db';
-import { projects, milestones, projectTasks, tasks, users, tenantMembers } from '@/drizzle/schema';
-import { eq, and, isNull, desc } from 'drizzle-orm';
+import { projects, milestones, projectTasks, tasks, users, tenantMembers, contacts, companies, deals } from '@/drizzle/schema';
+import { eq, and, isNull, desc, sql } from 'drizzle-orm';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ProjectDetailClient from '@/components/tenant/project-detail-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
@@ -32,9 +33,20 @@ export default async function ProjectDetailPage({ params }: PageProps) {
     createdAt: projects.createdAt,
     updatedAt: projects.updatedAt,
     ownerName: users.fullName,
+    // 0161 (runtime audit G3): who the work is for and the deal that sold it.
+    // Each join repeats the tenant key so a stray id can never surface another tenant's name.
+    contactId: contacts.id,
+    contactName: sql<string | null>`nullif(trim(concat_ws(' ', ${contacts.firstName}, ${contacts.lastName})), '')`,
+    companyId: companies.id,
+    companyName: companies.name,
+    dealId: deals.id,
+    dealTitle: deals.title,
   })
   .from(projects)
   .leftJoin(users, eq(users.id, projects.ownerId))
+  .leftJoin(contacts, and(eq(contacts.id, projects.contactId), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
+  .leftJoin(companies, and(eq(companies.id, projects.companyId), eq(companies.tenantId, ctx.tenantId), isNull(companies.deletedAt)))
+  .leftJoin(deals, and(eq(deals.id, projects.dealId), eq(deals.tenantId, ctx.tenantId), isNull(deals.deletedAt)))
   .where(
     and(
       eq(projects.id, id),
@@ -107,7 +119,22 @@ export default async function ProjectDetailPage({ params }: PageProps) {
     canDelete: can(ctx, 'projects.delete'),
   };
 
+  const forLinks = [
+    project.dealId && { href: `/tenant/deals/${project.dealId}`, label: `Deal: ${project.dealTitle ?? 'deal'}` },
+    project.contactId && { href: `/tenant/contacts/${project.contactId}`, label: `Contact: ${project.contactName ?? 'contact'}` },
+    project.companyId && { href: `/tenant/companies/${project.companyId}`, label: `Company: ${project.companyName ?? 'company'}` },
+  ].filter((l): l is { href: string; label: string } => Boolean(l));
+
   return (
+    <>
+    {forLinks.length > 0 && (
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+        <span>For</span>
+        {forLinks.map(l => (
+          <Link key={l.href} href={l.href} className="text-violet-600 hover:underline">{l.label}</Link>
+        ))}
+      </div>
+    )}
     <ProjectDetailClient key={id}
       project={{
         id: project.id,
@@ -147,6 +174,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
       }))}
       permissions={permissions}
     />
+    </>
   );
 
   });

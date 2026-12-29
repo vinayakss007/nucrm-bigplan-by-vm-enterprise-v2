@@ -7,8 +7,10 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { FileText, ListChecks, Receipt } from 'lucide-react';
-import { fetchJsonSafe } from '@/lib/fetch-json';
+import { useRouter } from 'next/navigation';
+import { FileText, ListChecks, Receipt, FolderKanban, FileSignature, Plus } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
 
 /**
  * Field names below are the camelCase Drizzle row shapes actually returned by
@@ -32,6 +34,10 @@ interface QuoteItem {
   status?: string | null;
 }
 
+/** GET /api/tenant/projects?dealId= -> { data }; GET /api/tenant/contracts?dealId= -> { contracts } (0161). */
+interface ProjectItem { id: string; name?: string | null; status?: string | null }
+interface ContractItem { id: string; title?: string | null; status?: string | null; totalValue?: string | number | null }
+
 interface InvoiceItem {
   id: string;
   invoiceNumber?: string | null;
@@ -53,7 +59,11 @@ function formatDate(value: string | null | undefined): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString();
 }
 
-export default function DealRelatedPanel({ dealId }: { dealId: string }) {
+export default function DealRelatedPanel({ dealId, dealTitle, dealValue }: { dealId: string; dealTitle?: string; dealValue?: number | string | null }) {
+  const router = useRouter();
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [contracts, setContracts] = useState<ContractItem[]>([]);
+  const [creating, setCreating] = useState<'project' | 'contract' | null>(null);
   const [followUps, setFollowUps] = useState<FollowUpItem[]>([]);
   const [quotes, setQuotes] = useState<QuoteItem[]>([]);
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
@@ -69,6 +79,17 @@ export default function DealRelatedPanel({ dealId }: { dealId: string }) {
       // A refused feed used to become `{}`, rendering "No … linked to this
       // deal" for every section during a partial outage.
       const getJson = (url: string) => fetchJsonSafe<Record<string, unknown>>(url, { signal });
+
+      // Delivery hand-off (runtime audit G3/G4). A module that is off answers 403;
+      // that hides the section rather than flagging the whole panel as failed.
+      const [pRes, cRes] = await Promise.all([
+        getJson(`/api/tenant/projects?dealId=${encodeURIComponent(dealId)}`),
+        getJson(`/api/tenant/contracts?dealId=${encodeURIComponent(dealId)}`),
+      ]);
+      if (!cancelled && !signal.aborted) {
+        setProjects(pRes.status === 'ok' && Array.isArray(pRes.data.data) ? (pRes.data.data as ProjectItem[]) : []);
+        setContracts(cRes.status === 'ok' && Array.isArray(cRes.data.contracts) ? (cRes.data.contracts as ContractItem[]) : []);
+      }
 
       const [fuRes, qRes, iRes] = await Promise.all([
         // follow-ups filters server-side on deal_id (snake_case param)
@@ -102,6 +123,34 @@ export default function DealRelatedPanel({ dealId }: { dealId: string }) {
     };
   }, [dealId]);
 
+  // One click from a won deal to delivery: the server copies the deal's contact and company.
+  async function startFromDeal(kind: 'project' | 'contract') {
+    setCreating(kind);
+    try {
+      const name = dealTitle?.trim() || 'Deal';
+      if (kind === 'project') {
+        const res = await fetchJsonOrThrow<{ data: { id: string } }>('/api/tenant/projects', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, deal_id: dealId }),
+        });
+        toast.success('Project started');
+        router.push(`/tenant/projects/${res.data.id}`);
+      } else {
+        const value = Number(dealValue ?? 0);
+        const res = await fetchJsonOrThrow<{ contract: { id: string } }>('/api/tenant/contracts', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: name, deal_id: dealId, ...(Number.isFinite(value) && value > 0 ? { value } : {}) }),
+        });
+        toast.success('Contract created');
+        router.push(`/tenant/contracts/${res.contract.id}`);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : `Could not create the ${kind}`);
+    } finally {
+      setCreating(null);
+    }
+  }
+
   if (loading) {
     return (
       <div className="animate-pulse space-y-3">
@@ -118,6 +167,61 @@ export default function DealRelatedPanel({ dealId }: { dealId: string }) {
           Some related records could not be loaded — empty sections here would be a lie.
         </div>
       )}
+      {/* Delivery: projects and contracts started from this deal */}
+      <section>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <FolderKanban className="w-4 h-4" /> Projects ({projects.length})
+          </h3>
+          <button type="button" disabled={creating !== null} onClick={() => void startFromDeal('project')}
+            className="text-xs text-violet-600 hover:underline inline-flex items-center gap-1 disabled:opacity-50">
+            <Plus className="w-3 h-3" /> Start project
+          </button>
+        </div>
+        {projects.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No project for this deal yet</p>
+        ) : (
+          <div className="space-y-1">
+            {projects.slice(0, 5).map((p) => (
+              <Link key={p.id} href={`/tenant/projects/${p.id}`} className="flex items-center justify-between p-2 rounded border text-sm hover:bg-muted/50">
+                <span className="truncate">{p.name || `Project ${p.id.slice(0, 8)}`}</span>
+                <span className="text-xs px-1.5 py-0.5 bg-muted rounded capitalize">{p.status || 'active'}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <FileSignature className="w-4 h-4" /> Contracts ({contracts.length})
+          </h3>
+          <button type="button" disabled={creating !== null} onClick={() => void startFromDeal('contract')}
+            className="text-xs text-violet-600 hover:underline inline-flex items-center gap-1 disabled:opacity-50">
+            <Plus className="w-3 h-3" /> Create contract
+          </button>
+        </div>
+        {contracts.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No contract for this deal yet</p>
+        ) : (
+          <div className="space-y-1">
+            {contracts.slice(0, 5).map((c) => {
+              const amount = formatAmount(c.totalValue);
+              return (
+                <Link key={c.id} href={`/tenant/contracts/${c.id}`} className="flex items-center justify-between p-2 rounded border text-sm hover:bg-muted/50">
+                  <span className="truncate">{c.title || `Contract ${c.id.slice(0, 8)}`}</span>
+                  <div className="flex items-center gap-2">
+                    {amount && <span className="text-xs font-medium">{amount}</span>}
+                    <span className="text-xs px-1.5 py-0.5 bg-muted rounded capitalize">{c.status || 'draft'}</span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       {/* Follow-ups */}
       <section>
         <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
