@@ -18,6 +18,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { chat, GatewayError } from '@/lib/ai/gateway';
+import { gatewayErrorResponse } from '@/lib/ai/gateway-error-response';
 import { requireAiFeature } from '@/lib/ai/plan-gate';
 import { hydrateDraftContext, interpolate, type EntityType } from '@/lib/ai/draft';
 
@@ -131,8 +132,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       });
     } catch (err) {
       if (err instanceof GatewayError) {
-        const status = err.code === 'no_provider_enabled' || err.code === 'no_key_for_provider' ? 503 : 502;
-        return NextResponse.json({ error: 'AI provider unavailable', code: err.code }, { status });
+        return gatewayErrorResponse(err);
       }
       throw err;
     }

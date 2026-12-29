@@ -1908,7 +1908,7 @@ inferred.
   independently and the grep is exact. Every `ai_providers` reference is to a **JSONB key inside
   `tenants.settings`**, never the table:
   ```
-  lib/ai/gateway.ts:124                           (t?.settings)['ai_providers']   -- re-pinned 2026-12-17 from :142; prior re-pin 2026-10-29 from :143: f1efc909b (#3362) removed one line above it
+  lib/ai/gateway.ts:127                           (t?.settings)['ai_providers']   -- re-pinned 2026-12-29 from :124 (#5187 added GatewayError.attempts above it); prior re-pins 2026-12-17 from :142 and 2026-10-29 from :143 (f1efc909b, #3362)
   app/api/tenant/ai/status/route.ts:43            (t?.settings)['ai_providers']
   app/api/tenant/admin/ai-providers/route.ts:189   '{ai_providers}'   -- jsonb_set path (re-pinned 2026-12-17 from :188)
   ```
