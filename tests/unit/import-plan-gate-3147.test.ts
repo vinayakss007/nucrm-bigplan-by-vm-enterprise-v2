@@ -25,6 +25,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 const h = vi.hoisted(() => ({
   /** Results for successive select() chains, in call order. */
   selects: [] as unknown[][],
+  /** Emails already in the workspace (answer to the importer's duplicate lookup). */
+  existingEmails: [] as string[],
   /** Rows handed to an insert, with the table they were aimed at. */
   inserts: [] as Array<{ table: string; rows: unknown[] }>,
   /** Objects handed to an update().set(). */
@@ -54,6 +56,8 @@ function makeChain(label: string): Record<string, unknown> {
   });
   chain.then = (ok?: (v: unknown) => unknown, err?: (reason: unknown) => unknown) =>
     Promise.resolve(next()).then(ok, err);
+  // tenant row lock + existing-email lookup run through execute; no existing contacts by default
+  chain.execute = vi.fn(async () => ({ rows: h.existingEmails.map((email: string) => ({ email })) }));
 
   chain.insert = vi.fn((table: { __name?: string }) => ({
     values: (rows: unknown[]) => {
@@ -95,9 +99,9 @@ vi.mock('@/drizzle/schema', () => ({
 }));
 vi.mock('drizzle-orm', () => ({
   eq: (a: unknown, b: unknown) => ({ eq: [a, b] }),
-  sql: (strings: TemplateStringsArray, ...values: unknown[]) => ({
+  sql: Object.assign((strings: TemplateStringsArray, ...values: unknown[]) => ({
     sql: Array.from(strings).join('?'), values,
-  }),
+  }), { param: (v: unknown) => v }),
 }));
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <T>(fn: T) => fn }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: () => Promise.resolve(null) }));
@@ -124,7 +128,8 @@ function queuePlan(currentContacts: number | null, maxContacts: number | null): 
 
 const rec = (over: Record<string, string> = {}) => ({ first_name: 'Ada', email: 'ada@import.test', ...over });
 const records = (n: number, over: Record<string, string> = {}) =>
-  Array.from({ length: n }, (_, i) => rec({ ...over, first_name: `Ada ${i}` }));
+  // distinct emails: the importer now skips repeats of the same email (one contact per email)
+  Array.from({ length: n }, (_, i) => rec({ email: `ada${i}@import.test`, ...over, first_name: `Ada ${i}` }));
 
 async function runRoute(body: Record<string, unknown>): Promise<Response> {
   const { POST } = await import('@/app/api/tenant/import/route');
@@ -134,6 +139,7 @@ async function runRoute(body: Record<string, unknown>): Promise<Response> {
 beforeEach(() => {
   vi.clearAllMocks();
   h.selects = [];
+  h.existingEmails = [];
   h.inserts = [];
   h.patches = [];
   h.locks = [];
@@ -248,5 +254,27 @@ describe('the generic importer is gated like the CSV one (#3147)', () => {
     queuePlan(null, 2);
     const allowed = await runRoute({ entity: 'contacts', records: records(2) });
     expect(allowed.status).toBe(200);
+  });
+});
+
+describe('the generic importer does not create duplicate contacts', () => {
+  it('skips repeats of the same email in one batch (case-insensitive) and stores emails lower-case', async () => {
+    queuePlan(0, null);
+    const res = await runRoute({ entity: 'contacts', records: [
+      { first_name: 'A', email: 'Asha@Example.com' }, { first_name: 'A2', email: 'asha@example.com ' }, { first_name: 'B', email: 'b@example.com' }] });
+    const body = (await res.json()) as { data: { imported: number; skipped_duplicates: number } };
+    expect(body.data.skipped_duplicates).toBe(1);
+    const rows = h.inserts.filter((i) => i.table === 'contacts').flatMap((i) => i.rows as Array<{ email: string }>);
+    expect(rows.map((r) => r.email)).toEqual(['asha@example.com', 'b@example.com']);
+  });
+
+  it('skips emails that already exist as live contacts in the workspace', async () => {
+    h.existingEmails = ['b@example.com'];
+    queuePlan(0, null);
+    const res = await runRoute({ entity: 'contacts', records: [{ first_name: 'A', email: 'a@example.com' }, { first_name: 'B', email: 'B@example.com' }] });
+    const body = (await res.json()) as { data: { imported: number; skipped_duplicates: number } };
+    expect(body.data.skipped_duplicates).toBe(1);
+    const rows = h.inserts.filter((i) => i.table === 'contacts').flatMap((i) => i.rows as Array<{ email: string }>);
+    expect(rows.map((r) => r.email)).toEqual(['a@example.com']);
   });
 });
