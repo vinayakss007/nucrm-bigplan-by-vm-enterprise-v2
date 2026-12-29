@@ -63,6 +63,9 @@ function sourceFiles(dir: string): string[] {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (name.startsWith('.') && SKIP_DIRS.has(name)) continue;
+    // Build output: NEXT_DIST_DIR puts it in .next-<anything> (this host builds into
+    // .next-fix13, .next-fix17 ...), and compiled chunks are not pool sites.
+    if (name.startsWith('.next')) continue;
     if (statSync(p).isDirectory()) {
       if (!SKIP_DIRS.has(name)) out.push(...sourceFiles(p));
     } else if (
