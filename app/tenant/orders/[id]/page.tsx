@@ -10,7 +10,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import Link from 'next/link';
-import { ArrowLeft, Edit2, Trash2, Save, X, Package, Truck, CheckCircle, Clock, Calendar } from 'lucide-react';
+import { ArrowLeft, Edit2, Trash2, Save, X, Package, Truck, CheckCircle, Clock, Calendar, Receipt } from 'lucide-react';
+import { convertOrderToInvoice } from '@/lib/billing/convert-order';
+import OrderLinkedRecords from '@/components/tenant/order-linked-records';
 import { cn, formatDate } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -249,6 +251,23 @@ export default function OrderDetailPage() {
           {order.title && <p className="text-sm text-muted-foreground mt-1">{order.title}</p>}
         </div>
         <div className="flex items-center gap-2">
+          {!order.invoiceId && order.status !== 'cancelled' && order.status !== 'refunded' && (
+            <button
+              onClick={() => confirmThen(`Create an invoice from order ${order.orderNumber}?`, async () => {
+                try {
+                  const data = await convertOrderToInvoice(order.id);
+                  toast.success(`Invoice ${data.invoiceNumber} created`);
+                  router.push(`/tenant/invoices/${data.invoiceId}`);
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : 'Failed to create invoice');
+                  void refetch();
+                }
+              }, 'always', 'Create invoice')}
+              className="flex items-center gap-1.5 px-3 py-2 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors"
+            >
+              <Receipt className="w-3.5 h-3.5" /> Create invoice
+            </button>
+          )}
           <button onClick={handleEdit} className="flex items-center gap-1.5 px-3 py-2 text-sm border border-border rounded-lg hover:bg-accent transition-colors">
             <Edit2 className="w-3.5 h-3.5" /> Edit
           </button>
@@ -436,22 +455,7 @@ export default function OrderDetailPage() {
             </div>
           )}
 
-          {/* Linked records (runtime audit G5): the order used to be a dead end. */}
-          {(order.quoteId || order.invoiceId) && (
-            <div className="admin-card p-4 sm:p-6 space-y-2">
-              <p className="text-xs text-muted-foreground">Linked records</p>
-              {order.quoteId && (
-                <Link href={`/tenant/quotes/${order.quoteId}`} className="block text-sm text-violet-600 hover:underline">
-                  View source quote
-                </Link>
-              )}
-              {order.invoiceId && (
-                <Link href={`/tenant/invoices/${order.invoiceId}`} className="block text-sm text-violet-600 hover:underline">
-                  View invoice
-                </Link>
-              )}
-            </div>
-          )}
+          <OrderLinkedRecords quoteId={order.quoteId} invoiceId={order.invoiceId} />
 
           {/* Contact */}
           {order.contactId && (
