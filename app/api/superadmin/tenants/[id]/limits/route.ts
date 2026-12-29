@@ -15,6 +15,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { isEntityId } from '@/lib/id';
 import { apiFail } from '@/lib/api/api-envelope';
+import { DEFAULT_IMPORT_ROW_LIMIT, DEFAULT_EXPORT_ROW_LIMIT } from '@/lib/import/limits';
 
 const LIMIT_FIELDS = [
   'maxUsers', 'maxContacts', 'maxDeals', 'maxStorageBytes',
@@ -22,6 +23,24 @@ const LIMIT_FIELDS = [
   'maxActiveAutomations', 'maxTickets', 'maxForms',
   'maxCustomFieldsPerEntity', 'maxFileUploadBytes',
 ] as const;
+
+// #5023: per-workspace bulk import/export row caps. They live in
+// tenants.metadata (`import_row_limit` / `export_row_limit`), which is where
+// dataTransferRowLimit() in lib/import/limits.ts reads them, so they are kept
+// apart from the settings.limitOverrides used by the fields above.
+const ROW_LIMIT_FIELDS = {
+  importRowLimit: { metaKey: 'import_row_limit', fallback: DEFAULT_IMPORT_ROW_LIMIT },
+  exportRowLimit: { metaKey: 'export_row_limit', fallback: DEFAULT_EXPORT_ROW_LIMIT },
+} as const;
+type RowLimitField = keyof typeof ROW_LIMIT_FIELDS;
+const ROW_LIMIT_KEYS = Object.keys(ROW_LIMIT_FIELDS) as RowLimitField[];
+
+// Same lookup as dataTransferRowLimit(), including its legacy shared key, so
+// the panel shows the limit that is actually enforced.
+function rowLimitOverride(meta: Record<string, unknown>, field: RowLimitField): number | null {
+  const n = Number(meta[ROW_LIMIT_FIELDS[field].metaKey] ?? meta['data_transfer_row_limit']);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
 
 export const GET = withApiRoute(async (request: NextRequest,
   { params }: { params: Promise<{ id: string }> }) => {
@@ -36,7 +55,7 @@ export const GET = withApiRoute(async (request: NextRequest,
 
     const tenant = await db.query.tenants.findFirst({
       where: eq(tenants.id, id),
-      columns: { planId: true, settings: true },
+      columns: { planId: true, settings: true, metadata: true },
     });
 
     if (!tenant) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
@@ -80,6 +99,13 @@ export const GET = withApiRoute(async (request: NextRequest,
       };
     }
 
+    const meta = (tenant.metadata as Record<string, unknown> | null) ?? {};
+    for (const field of ROW_LIMIT_KEYS) {
+      const override = rowLimitOverride(meta, field);
+      const planDefault = ROW_LIMIT_FIELDS[field].fallback;
+      limits[field] = { planDefault, override, effective: override ?? planDefault };
+    }
+
     return NextResponse.json({ data: limits, planId: tenant.planId });
   } catch (error) {
     await logError({ error, context: 'superadmin/tenants/[id]/limits GET', requestMethod: 'GET' });
@@ -101,7 +127,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
 
     const tenant = await db.query.tenants.findFirst({
       where: eq(tenants.id, id),
-      columns: { settings: true },
+      columns: { settings: true, metadata: true },
     });
 
     if (!tenant) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
@@ -112,6 +138,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     const unknownKeys = Object.keys(body ?? {}).filter(
       k => k !== 'expectedUpdatedAt' && k !== '_updated_at'
         && !(LIMIT_FIELDS as readonly string[]).includes(k)
+        && !(ROW_LIMIT_KEYS as string[]).includes(k)
     );
     if (unknownKeys.length) {
       return NextResponse.json(
@@ -143,11 +170,36 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       }
     }
 
+    const currentMeta = (tenant.metadata as Record<string, unknown> | null) ?? {};
+    const newMeta: Record<string, unknown> = { ...currentMeta };
+    const rowLimitChanges: Record<string, { from: number | null; to: number | null }> = {};
+    for (const field of ROW_LIMIT_KEYS) {
+      if (!(field in body)) continue;
+      const val = body[field];
+      const from = rowLimitOverride(currentMeta, field);
+      let to: number | null;
+      if (val === null || val === 'null' || val === '' || val === undefined) {
+        to = null;
+      } else {
+        const num = Number(val);
+        // 0 or a fraction would silently fall back to the default in
+        // dataTransferRowLimit(), so it is refused rather than stored.
+        if (!Number.isInteger(num) || num < 1) {
+          return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be a whole number of at least 1`), { status: 400 });
+        }
+        to = num;
+      }
+      const { metaKey } = ROW_LIMIT_FIELDS[field];
+      if (to === null) delete newMeta[metaKey];
+      else newMeta[metaKey] = to;
+      if (from !== to) rowLimitChanges[field] = { from, to };
+    }
+
     const newSettings = { ...currentSettings, limitOverrides: newOverrides };
 
     const [updated] = await db
       .update(tenants)
-      .set({ settings: newSettings })
+      .set({ settings: newSettings, metadata: newMeta })
       .where(eq(tenants.id, id))
       .returning();
 
@@ -159,10 +211,10 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       action: 'tenant.settings_changed',
       targetType: 'tenant',
       targetId: id,
-      metadata: { limitOverrides: Object.keys(newOverrides) },
+      metadata: { limitOverrides: Object.keys(newOverrides), rowLimitChanges },
     });
 
-    return NextResponse.json({ ok: true, limitOverrides: newOverrides });
+    return NextResponse.json({ ok: true, limitOverrides: newOverrides, rowLimitChanges });
   } catch (error) {
     await logError({ error, context: 'superadmin/tenants/[id]/limits PATCH', requestMethod: 'PATCH' });
     return NextResponse.json(apiFail('INTERNAL_ERROR', 'Failed'), { status: 500 });

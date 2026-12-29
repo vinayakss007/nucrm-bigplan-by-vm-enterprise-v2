@@ -17,6 +17,7 @@ import toast from 'react-hot-toast';
 import { confirmThen, ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
+import { LIMIT_FIELDS } from '@/components/superadmin/tenant-limit-fields';
 import TenantFeaturesPanel from '@/components/superadmin/tenant-features-panel';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
 import { planLabel, PLAN_IDS as PLANS } from '@/lib/billing/plan-labels';
@@ -37,19 +38,6 @@ const BILLING_TYPE_COLORS: Record<string,string> = {
 };
 const STATUSES = ['trialing','active','suspended','cancelled','past_due','trial_expired','churned','deleted'];
 const BILLING_TYPES = ['trial','stripe','manual','lifetime','complimentary'];
-const LIMIT_FIELDS: { key: string; label: string; unit?: string }[] = [
-  { key: 'maxUsers', label: 'Users' },
-  { key: 'maxContacts', label: 'Contacts' },
-  { key: 'maxDeals', label: 'Deals' },
-  { key: 'maxStorageBytes', label: 'Storage', unit: 'bytes' },
-  { key: 'maxApiCallsPerDay', label: 'API Calls / Day' },
-  { key: 'maxAiTokensPerDay', label: 'AI Tokens / Day' },
-  { key: 'maxEmailsPerDay', label: 'Emails / Day' },
-  { key: 'maxActiveAutomations', label: 'Active Automations' },
-  { key: 'maxTickets', label: 'Tickets' },
-  { key: 'maxForms', label: 'Forms' },
-  { key: 'maxCustomFieldsPerEntity', label: 'Custom Fields / Entity' },
-];
 
 function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: () => void; onClose: () => void }) {
   const [f, setF] = useState({
