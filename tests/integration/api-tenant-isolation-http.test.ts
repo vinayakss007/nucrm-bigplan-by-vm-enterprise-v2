@@ -175,7 +175,10 @@ describe('Tenant Isolation HTTP (#666)', () => {
       }));
       expect(res.status).toBe(201);
       const body = await res.json();
-      expect(body.data.tenant_id).toBe('tenant-a-001');
+      // #5061: the tenant key is never returned; the row is still the one just created.
+      expect(body.data.id).toBe('c-new');
+      expect(body.data).not.toHaveProperty('tenant_id');
+      expect(body.data).not.toHaveProperty('tenantId');
       // #3409: the row this door admits is priced in the same transaction, so a
       // create that leaves `tenants.current_contacts` where it was is a failure
       // here, not just in the unit screen.
