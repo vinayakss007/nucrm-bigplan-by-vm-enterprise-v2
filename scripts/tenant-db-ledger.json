@@ -354,6 +354,7 @@
         "app/api/tenant/onboarding/complete/route.ts",
         "app/api/tenant/onboarding/progress/route.ts",
         "app/api/tenant/onboarding/route.ts",
+        "app/api/tenant/orders/[id]/convert-to-invoice/route.ts",
         "app/api/tenant/orders/[id]/route.ts",
         "app/api/tenant/orders/route.ts",
         "app/api/tenant/permissions/approvals/route.ts",

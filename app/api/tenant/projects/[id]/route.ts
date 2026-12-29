@@ -109,7 +109,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
 
-    const badRef = await firstForeignRef(ctx.tenantId, { contact_id: v.contact_id, company_id: v.company_id, deal_id: v.deal_id });
+    const badRef = await firstForeignRef(db, ctx.tenantId, { contact_id: v.contact_id, company_id: v.company_id, deal_id: v.deal_id });
     if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
 
     const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;
