@@ -16,6 +16,7 @@ import { eq, and, sql, desc, isNull, ilike, or } from 'drizzle-orm';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { ModuleRegistry } from '@/lib/modules/registry';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { firstForeignRef, dealParties } from '@/lib/records/tenant-refs';
 import { parseLimitOffset } from '@/lib/api/query-params';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
@@ -34,6 +35,14 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // #3752: server-side search so the projects table's q filters the whole
     // tenant, not just the current page (DataTable only filters loaded rows).
     if (q) filters.push(or(ilike(projects.name, `%${escapeLike(q)}%`), ilike(projects.description, `%${escapeLike(q)}%`))!);
+    // 0162: list a deal's / contact's / company's projects (runtime audit G3).
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    for (const [param, column] of [['dealId', projects.dealId], ['contactId', projects.contactId], ['companyId', projects.companyId]] as const) {
+      const value = searchParams.get(param);
+      if (!value) continue;
+      if (!UUID.test(value)) return NextResponse.json({ error: `Invalid ${param}` }, { status: 400 });
+      filters.push(eq(column, value));
+    }
 
     const [countRes] = await db.select({
       count: sql<number>`count(*)::int`,
@@ -49,6 +58,9 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       startDate: projects.startDate,
       endDate: projects.endDate,
       ownerId: projects.ownerId,
+      contactId: projects.contactId,
+      companyId: projects.companyId,
+      dealId: projects.dealId,
       createdAt: projects.createdAt,
       ownerName: users.fullName,
       taskCount: sql<number>`(
@@ -98,6 +110,11 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
 
+    const badRef = await firstForeignRef(ctx.tenantId, { contact_id: v.contact_id, company_id: v.company_id, deal_id: v.deal_id });
+    if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
+    // Started from a deal: the project is for the deal's customer unless told otherwise.
+    const fromDeal = v.deal_id ? await dealParties(ctx.tenantId, v.deal_id) : null;
+
     const [newProject] = await db.insert(projects)
       .values({
         tenantId: ctx.tenantId,
@@ -107,6 +124,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         startDate: v.start_date ?? null,
         endDate: v.end_date ?? null,
         ownerId: v.owner_id || ctx.userId,
+        contactId: v.contact_id || fromDeal?.contactId || null,
+        companyId: v.company_id || fromDeal?.companyId || null,
+        dealId: v.deal_id || null,
         createdBy: ctx.userId,
         updatedBy: ctx.userId,
       })

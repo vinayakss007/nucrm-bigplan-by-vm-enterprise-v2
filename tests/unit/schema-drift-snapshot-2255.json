@@ -2545,6 +2545,7 @@
       "contract_type",
       "created_at",
       "created_by",
+      "deal_id",
       "deleted_at",
       "deleted_by",
       "document_url",
@@ -2553,6 +2554,7 @@
       "metadata",
       "notes",
       "parent_contract_id",
+      "quote_id",
       "renewed_at",
       "signed_at",
       "start_date",
@@ -2731,6 +2733,7 @@
       "currency",
       "current_period_end",
       "current_period_start",
+      "deal_id",
       "deleted_at",
       "deleted_by",
       "id",
@@ -3399,8 +3402,11 @@
       "tenant_id"
     ],
     "projects": [
+      "company_id",
+      "contact_id",
       "created_at",
       "created_by",
+      "deal_id",
       "deleted_at",
       "deleted_by",
       "description",
@@ -4780,6 +4786,12 @@
     "idx_email_threads_contact",
     "idx_email_messages_tenant",
     "uq_email_messages_tenant_provider",
-    "idx_email_messages_thread"
+    "idx_email_messages_thread",
+    "idx_projects_contact",
+    "idx_projects_company",
+    "idx_projects_deal",
+    "idx_contracts_deal",
+    "idx_contracts_quote",
+    "idx_service_subscriptions_deal"
   ]
 }
