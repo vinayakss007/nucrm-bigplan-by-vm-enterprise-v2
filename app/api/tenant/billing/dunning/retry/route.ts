@@ -16,6 +16,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { isStripeConfigured, stripeFetch } from '@/lib/stripe';
 import { currencyFromProvider } from '@/lib/billing-currency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 const retrySchema = z.object({
   subscriptionId: uuidIdSchemaWith('Invalid subscription ID'),
@@ -283,7 +284,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       orderBy: (dunningAttempts, { desc }) => [desc(dunningAttempts.attemptNumber)],
     });
 
-    return NextResponse.json({ data: attempts });
+    return NextResponse.json({ data: stripTenantIdMany(attempts) });
   } catch (err: unknown) {
     return apiError(err);
   }
