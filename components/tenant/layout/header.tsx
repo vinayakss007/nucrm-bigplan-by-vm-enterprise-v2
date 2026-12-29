@@ -446,7 +446,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
                 </Link>
                 {profile?.is_super_admin && (
                   <Link href="/superadmin/dashboard" onClick={()=>setShowProfile(false)}
-                    className="flex items-center gap-3 px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/20 transition-colors">
+                    className="flex items-center gap-3 px-4 py-2 text-sm text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/20 transition-colors">
                     <Crown className="w-3.5 h-3.5"/>Super Admin
                   </Link>
                 )}
