@@ -78,7 +78,7 @@ Items 1, 2, 7 and 8 need no schema change and remove most of the "separate apps"
 | G4 | Fixed | 0161: `contracts.deal_id/quote_id`. Deal page has "Create contract"; contracts list filters by contact/company/deal/quote (`contactId` was ignored before). |
 | G5 | Fixed | "Convert to Order" stores `quote_id`; new `POST /api/tenant/orders/[id]/convert-to-invoice` (locked, idempotent, copies lines); order page links quote and invoice. |
 | G6 | Fixed | Subscriptions already linked contact/company; 0161 adds `deal_id`. |
-| G7 | Partly fixed | New trigger + webhook `quote.accepted`; `invoice.paid` now also fires for payments recorded in the app (was Stripe only). Still open: automation *actions* that create an invoice, project or ticket. |
+| G7 | Mostly fixed | New trigger + webhook `quote.accepted`; `invoice.paid` now also fires for payments recorded in the app (was Stripe only); new rule action `create_project` (deal won / quote accepted -> project with the deal's customer, once per deal). Still open: rule actions that create an invoice or ticket, and the same actions as visual-workflow nodes. |
 | G8 | Open | Real per-industry flows. Needs the first target industry. |
 | G9 | Fixed | Next Actions has "Stuck hand-offs": accepted quotes with no invoice/order, overdue invoices with a balance. |
 | G10 | Fixed | Module-gated nav items locked with a reason; module 403s show "Open Modules". |
