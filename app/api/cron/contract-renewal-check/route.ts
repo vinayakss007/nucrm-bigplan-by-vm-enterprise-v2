@@ -23,6 +23,7 @@ import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
+import { escapeHtml } from '@/lib/email/escape-html';
 
 const REMINDER_DAYS = [30, 14, 7, 3];
 
@@ -191,8 +192,8 @@ async function cronRouteHandler(request: NextRequest) {
               subject: `Contract "${contract.title}" expires in ${days} days`,
               html: renderEmailLayout({ title: 'Contract Renewal Reminder', bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px">
               <h2 style="color:#111827">Contract Renewal Reminder</h2>
-              <p style="color:#6b7280">Hi ${member.fullName || 'there'},</p>
-              <p style="color:#6b7280">The contract <strong>${contract.title}</strong> (${contract.contractNumber || 'N/A'}) expires on <strong>${dateStr}</strong> (${days} days).</p>
+              <p style="color:#6b7280">Hi ${escapeHtml(String(member.fullName || 'there'))},</p>
+              <p style="color:#6b7280">The contract <strong>${escapeHtml(String(contract.title))}</strong> (${escapeHtml(String(contract.contractNumber || 'N/A'))}) expires on <strong>${dateStr}</strong> (${days} days).</p>
               <p style="color:#6b7280">Total value: $${Number(contract.totalValue || 0).toFixed(2)}</p>
               <a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/contracts/${contract.id}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Contract →</a>
             </div>` }),

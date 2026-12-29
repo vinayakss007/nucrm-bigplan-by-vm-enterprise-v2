@@ -17,6 +17,7 @@ import { sendEmail, sendWebhookNotification, sendTelegram } from '@/lib/email/se
 import { renderEmailLayout } from '@/lib/email/layout';
 import { logger } from '@/lib/logger';
 import type { LimitKind } from './tracker';
+import { escapeHtml } from '@/lib/email/escape-html';
 
 export interface LimitHit {
   tenantId: string;
@@ -82,8 +83,8 @@ export async function notifyLimitHit(hit: LimitHit): Promise<void> {
         to: owner.email,
         subject,
         html: renderEmailLayout({ bodyHtml: `
-          <p>Hi ${owner.fullName ?? 'there'},</p>
-          <p>Your workspace <strong>${tenant.name}</strong> just hit its <strong>${labelFor(hit.kind)}</strong> limit (${hit.actual}/${hit.limit}).</p>
+          <p>Hi ${escapeHtml(String(owner.fullName ?? 'there'))},</p>
+          <p>Your workspace <strong>${escapeHtml(String(tenant.name))}</strong> just hit its <strong>${labelFor(hit.kind)}</strong> limit (${hit.actual}/${hit.limit}).</p>
           <p>To keep adding records, upgrade your plan from the billing page:</p>
           <p><a href="${process.env['NEXT_PUBLIC_APP_URL'] ?? ''}/tenant/settings/billing">Upgrade plan</a></p>
         ` }),
