@@ -13,6 +13,7 @@ import { eq, and, desc, count, isNull } from 'drizzle-orm';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { logError } from '@/lib/errors-server';
 import { clientDbErrorResponse } from '@/lib/api/db-client-error';
 
@@ -42,7 +43,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const countResult = await db.select({ count: count() }).from(contracts).where(and(...filters));
     const total = countResult[0]?.count ?? 0;
 
-    return NextResponse.json({ contracts: results, total, page, limit, totalPages: Math.ceil(total / limit) });
+    return NextResponse.json({ contracts: stripTenantIdMany(results), total, page, limit, totalPages: Math.ceil(total / limit) });
   } catch (error) {
     await logError({ error, context: 'tenant/contracts GET', requestMethod: 'GET' });
     return NextResponse.json({ error: 'Failed to fetch contracts' }, { status: 500 });
@@ -90,7 +91,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       createdBy: userId,
     }).returning();
 
-    return NextResponse.json({ contract }, { status: 201 });
+    return NextResponse.json({ contract: stripTenantId(contract) }, { status: 201 });
   } catch (error) {
     // Postgres rejecting the caller's status is a bad request, not a server
     // fault; this literal 500 hid it from withApiRoute's classifier.

@@ -14,6 +14,7 @@ import { db } from '@/drizzle/db';
 import { followUps, contacts, leads, deals, users } from '@/drizzle/schema';
 import { eq, and, isNull, desc, asc, gte, lte, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { parseLimitOffset } from '@/lib/api/query-params';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
@@ -129,7 +130,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ data: newFollowUp }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(newFollowUp) }, { status: 201 });
  
  
   } catch (err) {
