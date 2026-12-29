@@ -1986,7 +1986,7 @@ costs off)` with RLS engaged: `Index Scan using idx_email_opens_tenant on email_
   is `POST /api/superadmin/selective-restore/execute`'s **first write**, before the SSE stream opens. The
   probe used the strongest context a super admin can have — bypass GUC on, no tenant pinned — and it
   still lost, so no request shape fixes it: `requireAuth` pins one pooled client for the whole request
-  (`lib/api/with-api-route.ts:101 (re-pinned 2026-12-17 from :90; prior re-pin 2026-11-21 from `:88` — #3716 added the canonical API-envelope import; guard:register-drift)`) whose tenant is the **caller's**, never the restore target's, and the <!-- re-pinned 2026-12-11; superseded number 89 -->
+  (`lib/api/with-api-route.ts:99 (re-pinned 2026-12-17 from :90; prior re-pin 2026-11-21 from `:88` — #3716 added the canonical API-envelope import; guard:register-drift)`) whose tenant is the **caller's**, never the restore target's, and the <!-- re-pinned 2026-12-11; superseded number 89 -->
   policy compares `tenant_id` to exactly that setting. `createAuditLog` swallows its own failure, so the
   attempt leaves no row anywhere. The HTTP endpoint itself was not exercised against preprod: a
   successful `execute` restores data into a real tenant, so the policy was tested at the database.
@@ -2497,7 +2497,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   (77 s ×4, 80 s ×2) ⇒ those exceeded 77 s. 75.3 s sits at the top of the band. The match is only as good as the instrument:
   **a 30 s tick can bound a 75 s job to ±30 s and nothing better.**
 - **The one metric that could measure the duration cannot see this job.** `http_request_duration` is recorded only inside
-  `withApiRoute`'s `finally` (`lib/api/with-api-route.ts:189-198 (re-pinned 2026-12-17 from :178-187; prior re-pin 2026-11-21 from `:155-164` — #3716 added apiFail() to the two synthesized error branches above the finally; re-pinned 2026-11-17 from `:153-162`; guard:register-drift)`), and per PP-049 only 3 of 22 cron routes are wrapped. <!-- re-pinned 2026-12-11; superseded number 162 -->
+  `withApiRoute`'s `finally` (`lib/api/with-api-route.ts:187-196 (re-pinned 2026-12-17 from :178-187; prior re-pin 2026-11-21 from `:155-164` — #3716 added apiFail() to the two synthesized error branches above the finally; re-pinned 2026-11-17 from `:153-162`; guard:register-drift)`), and per PP-049 only 3 of 22 cron routes are wrapped. <!-- re-pinned 2026-12-11; superseded number 162 -->
   `topk(6, max_over_time(http_request_duration_ms{path=~"/api/cron/.*"}[24h]))` returns exactly three series —
   `POST /api/cron/cleanup` **70299 ms**, `/api/cron/auto-backup` 7299, `/api/cron/retry-webhooks` 6796 — and
   **`/api/cron/process-sequences` is absent**. So the only route-duration metric in the stack is blind to the 75 s job.
@@ -2598,7 +2598,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   `lib/db/pool.ts:168,183,190`, `drizzle/db.ts:73-84 (re-pinned 2026-10-15 from `:69-81`: #2623 genericised `transaction`)`, `app/api/cron/process-sequences/route.ts:43 (re-pinned 2026-12-22 from :41)-72,78-141,151,344 (re-pinned 2026-12-17 from :37-68,74-120,130,327) (**#3348** rewrote the :36 secret check in place; two lines in, two out, so no coordinate in the file moved)`
   (re-pinned 2026-10-10: **#2539** added one import line above `POST`, shifting every coordinate in this file by 1; again 2026-10-18 from `:35-66,72-118,128,297` — **#2795**/**#2810** added one more line above `POST` *and* 28 lines between `:129` and `:326`, so the far coordinate moved 29, not 1),
   `lib/email/tracking.ts:39-41`, `lib/ai/sentiment.ts:172-183` (re-pinned 2026-12-29 from `:169-180`), `lib/errors-server.ts:321 (re-pinned 2026-12-23 from :312)` (same #3016 shift, re-pinned 2026-11-13 from `:231` for **#3516**),
-  `lib/api/with-api-route.ts:119-180 (re-pinned 2026-12-17 from :108-169; prior re-pin 2026-11-21 from `:106-162` — #3716 shifted the wrapper body with the envelope import and apiFail() branches; guard:register-drift)`, `deploy/cron/crontab`, `deploy/cron/run-cron.sh`, <!-- re-pinned 2026-12-11; superseded number 107 -->
+  `lib/api/with-api-route.ts:117-178 (re-pinned 2026-12-17 from :108-169; prior re-pin 2026-11-21 from `:106-162` — #3716 shifted the wrapper body with the envelope import and apiFail() branches; guard:register-drift)`, `deploy/cron/crontab`, `deploy/cron/run-cron.sh`, <!-- re-pinned 2026-12-11; superseded number 107 -->
   `deploy/pgbouncer/pgbouncer.ini:2,10,20`, `deploy/docker-compose.preprod.yml:36,47,144,152`. Related: **PP-028** (the 200 ms
   budget), **PP-030/PP-049** (cron honesty), **PP-036/037/039** (the same latency on the request side), **PP-051** (which
   sweeps are even on the schedule).
@@ -2639,7 +2639,7 @@ entry ships nothing.
   today — so a PM2-era deploy of this same tree would silently drop two live jobs while gaining three dead ones.
 - **The code promises the schedule it does not have.** `recurring-invoice-generator/route.ts:7` "runs daily (#1631)",
   `lead-warming/route.ts:12` "Schedule: Daily at 9:00 AM", `backup/route.ts:21` "Called daily by cron — runs pg_dump",
-  `sla-check/route.ts:22` (re-pinned 2026-12-17 from :21) "Runs periodically (e.g., every 5-10 minutes)", `process-lead-scoring/route.ts:8` "Cron: Nightly
+  `sla-check/route.ts:23` (re-pinned 2026-12-29 from :22, runtimeAppUrlEnv import; 2026-12-17 from :21) "Runs periodically (e.g., every 5-10 minutes)", `process-lead-scoring/route.ts:8` "Cron: Nightly
   Lead Scoring Recompute". And nothing else calls them: `checkSLABreach`'s only non-test consumer is
   `app/api/cron/sla-check/route.ts:193 (re-pinned 2026-12-29 from `:191` for the escapeHtml import; re-pinned 2026-12-16 from `:189` for **#3408**'s envelope import; re-pinned 2026-11-21 from `:156` — #3741 added the real-policy-UUID resolver above the breach check; re-pinned 2026-10-28 from `:150`: **#3315** added the recipient-reporting counters
   above the scan loop); `bulkScoreLeads`'s only non-test consumer is `process-lead-scoring`;
@@ -5471,7 +5471,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   `compliance_requests` in the loop whose generated policy is `CREATE POLICY tenant_isolation …` with no
   `FOR` clause (`:178-180`) — therefore `FOR ALL`, so a tenant-scoped UPDATE is permitted — and the GUC
   that policy reads is held for the whole handler by `withApiRoute`'s
-  `runWithTenantCarrier(() => withPinnedConnection(fn))` (`lib/api/with-api-route.ts:235 (re-pinned 2026-12-17 from :224; prior re-pin 2026-11-21 from `:201` — #3716 grew the catch block above with apiFail(); re-pinned 2026-11-17 from `:199`; guard:register-drift)`, <!-- re-pinned 2026-12-11; superseded number 208 -->
+  `runWithTenantCarrier(() => withPinnedConnection(fn))` (`lib/api/with-api-route.ts:233 (re-pinned 2026-12-17 from :224; prior re-pin 2026-11-21 from `:201` — #3716 grew the catch block above with apiFail(); re-pinned 2026-11-17 from `:199`; guard:register-drift)`, <!-- re-pinned 2026-12-11; superseded number 208 -->
   `lib/db/tenant-carrier.ts:11`). The reaper's `UPDATE` pins `id` + `tenant_id` + `status = 'processing'`,
   so it is CAS-guarded against a marker that landed during the read and cannot move another tenant's row
   even if a future caller handed it one; the two markers pin `id` + `tenant_id` and hold **no** status
