@@ -33,6 +33,7 @@ import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { setIncludeDeleted } from '@/lib/db/rls';
 import { apiFail } from '@/lib/api/api-envelope';
+import { escapeHtml } from '@/lib/email/escape-html';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -346,8 +347,8 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
         subject: `How was your support experience? — ${ticketSubject}`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px;">
-            <h2 style="color: #1a1a1a; margin-bottom: 8px;">Hi ${name},</h2>
-            <p style="color: #555; margin-bottom: 24px;">Your support ticket <strong>${ticketSubject}</strong> has been resolved. We'd love to hear your feedback!</p>
+            <h2 style="color: #1a1a1a; margin-bottom: 8px;">Hi ${escapeHtml(String(name))},</h2>
+            <p style="color: #555; margin-bottom: 24px;">Your support ticket <strong>${escapeHtml(String(ticketSubject))}</strong> has been resolved. We'd love to hear your feedback!</p>
             <div style="background: #f8f8f8; border-radius: 12px; padding: 24px; text-align: center; margin-bottom: 24px;">
               <p style="color: #333; font-size: 16px; margin-bottom: 16px;">How would you rate your experience?</p>
               <a href="${surveyUrl}?score=1" style="font-size: 32px; text-decoration: none; margin: 0 4px;">😞</a>

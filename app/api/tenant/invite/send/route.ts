@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
+import { escapeHtml } from '@/lib/email/escape-html';
 
 const inviteSendSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -131,23 +132,23 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       subject: `${inviter?.fullName ?? 'Someone'} invited you to join ${tenantRow?.name} on NuCRM`,
       html: renderEmailLayout({ bodyHtml: `
         <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto">
-          <div style="height:4px;background:linear-gradient(90deg,${accent},#4f46e5);border-radius:4px 4px 0 0"></div>
+          <div style="height:4px;background:linear-gradient(90deg,${escapeHtml(String(accent))},#4f46e5);border-radius:4px 4px 0 0"></div>
           <div style="padding:40px 32px;background:#fff;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px">
-            <div style="width:48px;height:48px;background:${accent};border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:20px">
-              <span style="color:#fff;font-size:20px;font-weight:700">${tenantRow?.name?.charAt(0)?.toUpperCase()}</span>
+            <div style="width:48px;height:48px;background:${escapeHtml(String(accent))};border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:20px">
+              <span style="color:#fff;font-size:20px;font-weight:700">${escapeHtml(String(tenantRow?.name?.charAt(0)?.toUpperCase()))}</span>
             </div>
-            <h2 style="margin:0 0 8px;color:#111827;font-size:20px">You're invited to ${tenantRow?.name}</h2>
+            <h2 style="margin:0 0 8px;color:#111827;font-size:20px">You're invited to ${escapeHtml(String(tenantRow?.name))}</h2>
             <p style="color:#6b7280;margin:0 0 8px;font-size:14px">
-              <strong>${inviter?.fullName ?? inviter?.email}</strong> has invited you to join as
-              <strong style="text-transform:capitalize">${roleName}</strong>.
+              <strong>${escapeHtml(String(inviter?.fullName ?? inviter?.email))}</strong> has invited you to join as
+              <strong style="text-transform:capitalize">${escapeHtml(String(roleName))}</strong>.
             </p>
             <p style="color:#6b7280;margin:0 0 28px;font-size:14px">Click the button below to accept and set up your account.</p>
-            <a href="${inviteUrl}" style="display:inline-block;background:${accent};color:#fff;padding:13px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
+            <a href="${inviteUrl}" style="display:inline-block;background:${escapeHtml(String(accent))};color:#fff;padding:13px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
               Accept Invitation →
             </a>
             <p style="color:#9ca3af;font-size:12px;margin-top:24px">
               Link expires in 7 days.<br>
-              <a href="${inviteUrl}" style="color:${accent};word-break:break-all">${inviteUrl}</a>
+              <a href="${inviteUrl}" style="color:${escapeHtml(String(accent))};word-break:break-all">${inviteUrl}</a>
             </p>
           </div>
         </div>` }),

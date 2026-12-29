@@ -15,6 +15,7 @@ import { checkRateLimit, limiters, getRateLimitHeaders } from '@/lib/rate-limit'
 import { getClientIp } from '@/lib/client-ip';
 import { logError } from '@/lib/errors-server';
 import { withAuthLookupContext, withTokenIssueContext } from '@/lib/db/rls';
+import { escapeHtml } from '@/lib/email/escape-html';
 
 const schema = z.object({ email: z.string().email() });
 
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
           <div style="height:4px;background:linear-gradient(90deg,#7c3aed,#4f46e5);border-radius:4px 4px 0 0"></div>
           <div style="padding:40px 32px;background:#fff;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px">
             <h2 style="margin:0 0 8px;color:#111827">Reset your password</h2>
-            <p style="color:#6b7280;margin:0 0 24px">Hi ${user.fullName ?? 'there'}, click the button below to reset your password. This link expires in 1 hour.</p>
+            <p style="color:#6b7280;margin:0 0 24px">Hi ${escapeHtml(String(user.fullName ?? 'there'))}, click the button below to reset your password. This link expires in 1 hour.</p>
             <a href="${resetUrl}" style="display:inline-block;background:#7c3aed;color:#fff;padding:12px 28px;border-radius:8px;text-decoration:none;font-weight:600">Reset Password →</a>
             <p style="color:#9ca3af;font-size:12px;margin-top:24px">If you didn't request this, ignore this email. Your password won't change.</p>
           </div>
