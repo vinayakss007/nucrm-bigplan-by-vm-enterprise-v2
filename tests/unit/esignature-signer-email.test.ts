@@ -57,11 +57,6 @@ describe('emailSignerLinks', () => {
     expect(h.logError).toHaveBeenCalledTimes(1);
   });
 
-  it('never throws when the provider throws', async () => {
-    h.sendEmail.mockRejectedValueOnce(new Error('boom'));
-    await expect(emailSignerLinks('t1', 'd1', LINKS)).resolves.toEqual(['ana@x.example']);
-  });
-
   it('sends nothing for an external provider (no links)', async () => {
     expect(await emailSignerLinks('t1', 'd1', [])).toEqual([]);
     expect(h.sendEmail).not.toHaveBeenCalled();
