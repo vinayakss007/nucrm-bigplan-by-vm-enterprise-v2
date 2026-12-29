@@ -6,7 +6,6 @@
 import { db } from '@/drizzle/db';
 import { platformSettings } from '@/drizzle/schema';
 import { eq, and } from 'drizzle-orm';
-import { decodeSettingValue } from '@/lib/api/setting-value';
 import { logger } from '@/lib/logger';
 import { withTenantContext, type RlsTransaction } from '@/lib/db/rls';
 
@@ -23,6 +22,35 @@ export type IpCheckReason =
  * empty list means "no restriction", so a value we had to give up on must be
  * re-checked at the next sign-in rather than pinned open for a whole TTL.
  */
+/**
+ * The stored `ip_whitelist` setting (#5022).
+ *
+ * The row used to hold a bare array, and "enabled" was inferred from its
+ * length. So switching the allowlist off had to erase the list, and an IP
+ * added while it was off was lost on reload. The row now holds
+ * `{ ips, enabled }`. A legacy bare array still reads as before: a non-empty
+ * list is enforced. Returns null when the value is unreadable.
+ */
+export function parseIpWhitelistSetting(raw: unknown): { ips: string[]; enabled: boolean } | null {
+  let value: unknown = raw;
+  if (value === null || value === undefined || value === '') return { ips: [], enabled: false };
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value); } catch { return null; }
+  }
+  if (Array.isArray(value)) {
+    const ips = value.filter((x): x is string => typeof x === 'string');
+    return { ips, enabled: ips.length > 0 };
+  }
+  if (typeof value === 'object' && value !== null) {
+    const rec = value as { ips?: unknown; enabled?: unknown };
+    if (!Array.isArray(rec.ips)) return null;
+    const ips = rec.ips.filter((x): x is string => typeof x === 'string');
+    // An empty list can never be enforced: it would lock every sign-in out.
+    return { ips, enabled: rec.enabled === true && ips.length > 0 };
+  }
+  return null;
+}
+
 async function readWhitelistRow(tenantId: string, tx?: RlsTransaction): Promise<{ ips: string[]; cacheable: boolean }> {
   const source = tx ?? db;
   const [setting] = await source
@@ -41,7 +69,7 @@ async function readWhitelistRow(tenantId: string, tx?: RlsTransaction): Promise<
   // ("203.0.113.9"), threw, and the catch returned [] — which `checkIpWhitelist`
   // reads as "no whitelist configured" and so allows every IP. A tenant that had
   // configured a restriction would have been silently unprotected.
-  const decoded = decodeSettingValue<readonly string[] | null>(setting.value, null, 'array');
+  const decoded = parseIpWhitelistSetting(setting.value);
   if (decoded === null) {
     // Fail open, but loudly: an empty whitelist means "no restriction", so a row
     // we cannot read must not look like a deliberate choice to allow everyone.
@@ -50,7 +78,8 @@ async function readWhitelistRow(tenantId: string, tx?: RlsTransaction): Promise<
     });
     return { ips: [], cacheable: false };
   }
-  return { ips: decoded as string[], cacheable: true };
+  // A stored but switched-off list restricts nothing.
+  return { ips: decoded.enabled ? decoded.ips : [], cacheable: true };
 }
 
 export async function getTenantWhitelist(tenantId: string, tx?: RlsTransaction): Promise<string[]> {

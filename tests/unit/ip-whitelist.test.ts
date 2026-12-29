@@ -66,6 +66,20 @@ describe('checkLoginIpAllowed', () => {
     expect(await gate('10.0.0.1').then((r) => r.reason)).toBe('no-whitelist');
   });
 
+  // #5022: the row stores { ips, enabled }, so a list can be kept while off.
+  it('enforces a stored list only while it is switched on', async () => {
+    currentRows = [{ value: { ips: ['10.0.0.1'], enabled: true } }];
+    expect(await gate('10.0.0.99')).toEqual({ allowed: false, reason: 'not-matched' });
+    await resetCache();
+    currentRows = [{ value: { ips: ['10.0.0.1'], enabled: false } }];
+    expect(await gate('10.0.0.99')).toEqual({ allowed: true, reason: 'no-whitelist' });
+  });
+
+  it('never enforces an empty list, even if it is marked enabled', async () => {
+    currentRows = [{ value: { ips: [], enabled: true } }];
+    expect(await gate('10.0.0.99').then((r) => r.reason)).toBe('no-whitelist');
+  });
+
   it('allows an IP on the list and blocks one that is not', async () => {
     currentRows = [{ value: JSON.stringify(['10.0.0.1', '10.0.0.2']) }];
     expect(await gate('10.0.0.2')).toEqual({ allowed: true, reason: 'matched' });
@@ -177,5 +191,27 @@ describe('checkLoginIpAllowed — whitelist cache', () => {
     expect(await gate('10.0.0.99').then((r) => r.reason)).toBe('not-matched');
     expect(withTenantContext).toHaveBeenCalledTimes(2);
     now.mockRestore();
+  });
+});
+
+describe('parseIpWhitelistSetting (#5022)', () => {
+  it('reads the legacy bare array as enforced when non-empty', async () => {
+    const { parseIpWhitelistSetting } = await import('@/lib/ip-whitelist');
+    expect(parseIpWhitelistSetting(['10.0.0.1'])).toEqual({ ips: ['10.0.0.1'], enabled: true });
+    expect(parseIpWhitelistSetting(JSON.stringify(['10.0.0.1']))).toEqual({ ips: ['10.0.0.1'], enabled: true });
+    expect(parseIpWhitelistSetting('[]')).toEqual({ ips: [], enabled: false });
+  });
+
+  it('keeps the list when the allowlist is switched off', async () => {
+    const { parseIpWhitelistSetting } = await import('@/lib/ip-whitelist');
+    expect(parseIpWhitelistSetting({ ips: ['10.0.0.1'], enabled: false })).toEqual({ ips: ['10.0.0.1'], enabled: false });
+  });
+
+  it('treats a missing value as off and an unreadable one as null', async () => {
+    const { parseIpWhitelistSetting } = await import('@/lib/ip-whitelist');
+    expect(parseIpWhitelistSetting(undefined)).toEqual({ ips: [], enabled: false });
+    expect(parseIpWhitelistSetting('not json')).toBeNull();
+    expect(parseIpWhitelistSetting({ enabled: true })).toBeNull();
+    expect(parseIpWhitelistSetting(42)).toBeNull();
   });
 });
