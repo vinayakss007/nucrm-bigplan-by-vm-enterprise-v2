@@ -173,14 +173,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pub
     // one click away. Best-effort, after the commit: a notification failure must
     // never turn a recorded acceptance into an error for the buyer.
     const recipients = new Set([offer.createdBy, outcome.dealOwnerId].filter((id): id is string => Boolean(id)));
-    await Promise.allSettled([...recipients].map((userId) => createNotification({
-      userId,
-      tenantId: offer.tenantId,
-      type: 'info',
-      title: `Offer accepted: ${offer.title ?? 'quote'}`.slice(0, 200),
-      body: `${email ?? 'The buyer'} accepted. Next: create the invoice or order and mark the deal won.`,
-      link: `/tenant/quotes/${offer.id}`,
-    })));
+    // One at a time: parallel nested transactions on one connection share savepoint
+    // names and abort each other (see lib/rbac/approval-notify.ts).
+    for (const userId of recipients) {
+      await createNotification({
+        userId,
+        tenantId: offer.tenantId,
+        type: 'info',
+        title: `Offer accepted: ${offer.title ?? 'quote'}`.slice(0, 200),
+        body: `${email ?? 'The buyer'} accepted. Next: create the invoice or order and mark the deal won.`,
+        link: `/tenant/quotes/${offer.id}`,
+      }).catch(() => false);
+    }
 
     await emitQuoteAccepted({
       tenantId: offer.tenantId, quoteId: offer.id, title: offer.title ?? null, totalAmount: offer.totalAmount ?? null,

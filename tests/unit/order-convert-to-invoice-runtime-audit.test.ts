@@ -19,25 +19,26 @@ const m = vi.hoisted(() => {
     invoiceLines: [] as Row[],
     orderUpdates: [] as Row[],
     locked: false,
+    quoteTaken: false,
   };
-  const selectChain = (rowsFor: (table: unknown) => unknown[]) => {
+  const selectChain = (rowsFor: (table: unknown, fields?: Record<string, unknown>) => unknown[], fields?: Record<string, unknown>) => {
     let table: unknown;
     const chain: Record<string, unknown> = {};
     chain.from = (t: unknown) => { table = t; return chain; };
     chain.where = () => chain;
     chain.for = (mode: string) => { if (mode === 'update') state.locked = true; return chain; };
-    chain.limit = () => Promise.resolve(rowsFor(table));
-    chain.then = (resolve: (v: unknown) => unknown) => Promise.resolve(rowsFor(table)).then(resolve);
+    chain.limit = () => Promise.resolve(rowsFor(table, fields));
+    chain.then = (resolve: (v: unknown) => unknown) => Promise.resolve(rowsFor(table, fields)).then(resolve);
     return chain;
   };
   const tx = {
     execute: vi.fn(async () => undefined),
-    select: vi.fn(() => selectChain((t) => {
+    select: vi.fn((fields?: Record<string, unknown>) => selectChain((t, f) => {
       if (t === tables.orders) return state.order ? [state.order] : [];
       if (t === tables.orderLineItems) return state.lines;
-      if (t === tables.invoices) return [{ maxNum: 4 }];
+      if (t === tables.invoices) return f && 'maxNum' in f ? [{ maxNum: 4 }] : (state.quoteTaken ? [{ id: 'inv-first' }] : []);
       return [];
-    })),
+    }, fields)),
     insert: vi.fn((t: unknown) => ({
       values: (rows: unknown) => {
         const list = (Array.isArray(rows) ? rows : [rows]) as Row[];
@@ -94,7 +95,7 @@ const baseOrder = (over: Row = {}): Row => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(m.state, { order: null, lines: [], invoices: [], invoiceLines: [], orderUpdates: [], locked: false });
+  Object.assign(m.state, { order: null, lines: [], invoices: [], invoiceLines: [], orderUpdates: [], locked: false, quoteTaken: false });
 });
 
 describe('POST /api/tenant/orders/[id]/convert-to-invoice', () => {
@@ -115,6 +116,14 @@ describe('POST /api/tenant/orders/[id]/convert-to-invoice', () => {
     expect(m.state.invoiceLines.map(l => l.total)).toEqual(['100.00', '20.00']);
     expect(m.state.invoiceLines.every(l => l.invoiceId === 'inv-new' && l.tenantId === TENANT)).toBe(true);
     expect(m.state.orderUpdates[0]).toMatchObject({ invoiceId: 'inv-new' });
+  });
+
+  it('a second order from an already-invoiced quote is invoiced without the quote link', async () => {
+    m.state.order = baseOrder();
+    m.state.quoteTaken = true;
+    const { status } = await convert();
+    expect(status).toBe(200);
+    expect(m.state.invoices[0]).toMatchObject({ orderId: ORDER, quoteId: undefined });
   });
 
   it('a second conversion answers 409 with the existing invoice and writes nothing', async () => {

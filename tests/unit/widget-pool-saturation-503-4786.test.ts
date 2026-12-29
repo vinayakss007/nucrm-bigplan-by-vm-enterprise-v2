@@ -73,3 +73,14 @@ describe('contacts widget pool saturation (#4786)', () => {
     expect(m.logError).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('pool saturation behind a drizzle wrapper (simulation load test, 2026-12-29)', () => {
+  it('is recognised through the error cause chain', async () => {
+    const { isPoolSaturationError } = await import('@/lib/db/pool-saturation');
+    const pg = new Error('timeout exceeded when trying to connect');
+    const wrapped = Object.assign(new Error('Failed query: begin\nparams: '), { cause: pg });
+    expect(isPoolSaturationError(wrapped)).toBe(true);
+    expect(isPoolSaturationError(new Error('Connection terminated due to connection timeout'))).toBe(true);
+    expect(isPoolSaturationError(Object.assign(new Error('Failed query: select'), { cause: new Error('syntax error') }))).toBe(false);
+  });
+});

@@ -113,9 +113,9 @@ function AddContactModal({ companies, teamMembers, onClose, onSuccess }: { compa
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5"/>
             <div className="flex-1">
               <p className="text-sm font-semibold text-amber-700 dark:text-amber-400">Duplicate email detected</p>
-              <p className="text-xs text-amber-600/80 mt-0.5">A contact with this email already exists.</p>
+              <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">A contact with this email already exists.</p>
             </div>
-            <Link href={`/tenant/contacts/${dupWarning.id}`} className="text-xs font-semibold text-amber-600 hover:underline whitespace-nowrap">View existing →</Link>
+            <Link href={`/tenant/contacts/${dupWarning.id}`} className="text-xs font-semibold text-amber-800 dark:text-amber-300 hover:underline whitespace-nowrap">View existing →</Link>
           </div>
         )}
 

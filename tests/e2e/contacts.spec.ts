@@ -55,7 +55,8 @@ test.describe('Contacts', () => {
     await expect(dialog).toBeVisible();
     await dialog.locator('input').nth(0).fill('Test');
     await dialog.locator('input').nth(1).fill('User');
-    await dialog.locator('input').nth(2).fill('testuser@example.com');
+    // Unique per run: a fixed address hit the duplicate-email guard on every run after the first.
+    await dialog.locator('input').nth(2).fill(`testuser-${Date.now()}@example.com`);
 
     const submitBtn = dialog.getByRole('button', { name: 'Add Contact' });
     await expect(submitBtn).toBeVisible();
