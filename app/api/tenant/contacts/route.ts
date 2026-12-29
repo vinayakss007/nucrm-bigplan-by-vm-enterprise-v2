@@ -99,7 +99,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     const data = await db.select({
       id: contacts.id,
-      tenantId: contacts.tenantId,
       companyId: contacts.companyId,
       firstName: contacts.firstName,
       lastName: contacts.lastName,
@@ -131,7 +130,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       // #2597 A2: project the list through the role's read restrictions.
       data: await enforceFieldRead(ctx, 'contacts', data.map(c => ({
         id: c.id,
-        tenant_id: c.tenantId,
         company_id: c.companyId,
         first_name: c.firstName,
         last_name: c.lastName,

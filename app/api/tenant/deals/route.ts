@@ -324,7 +324,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     await cache.delByPattern(`tenant:${ctx.tenantId}:deals:*`).catch((e: unknown) =>
       logError({ error: e as Error, context: 'tenant/deals POST cache invalidate' })
     );
-    const createdRow = { id: deal.id, title: deal.title, amount: (deal.amount ?? '0').toString(), stage_id: deal.stageId, pipeline_id: deal.pipelineId, close_date: deal.closeDate ? deal.closeDate.toISOString() : null, contact_id: deal.contactId, company_id: deal.companyId, assigned_to: deal.assignedTo, status: (deal.metadata as Record<string, unknown>)?.status as string | undefined, created_at: (deal.createdAt ?? new Date()).toISOString(), updated_at: deal.updatedAt?.toISOString(), tenant_id: deal.tenantId, user_id: deal.createdBy };
+    const createdRow = { id: deal.id, title: deal.title, amount: (deal.amount ?? '0').toString(), stage_id: deal.stageId, pipeline_id: deal.pipelineId, close_date: deal.closeDate ? deal.closeDate.toISOString() : null, contact_id: deal.contactId, company_id: deal.companyId, assigned_to: deal.assignedTo, status: (deal.metadata as Record<string, unknown>)?.status as string | undefined, created_at: (deal.createdAt ?? new Date()).toISOString(), updated_at: deal.updatedAt?.toISOString(), user_id: deal.createdBy };
     const [projected] = await enforceFieldRead(ctx, 'deals', [createdRow]);
     return attachStrippedFields(NextResponse.json({ data: projected }, { status: 201 }), stripped);
   
