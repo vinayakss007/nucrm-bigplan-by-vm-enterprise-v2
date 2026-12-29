@@ -60,7 +60,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     const data = await db.select({
       id: meetings.id,
-      tenantId: meetings.tenantId,
       userId: meetings.userId,
       contactId: meetings.contactId,
       dealId: meetings.dealId,
@@ -86,7 +85,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     return NextResponse.json({
       data: data.map(m => ({
         id: m.id,
-        tenant_id: m.tenantId,
         user_id: m.userId,
         contact_id: m.contactId,
         deal_id: m.dealId,
