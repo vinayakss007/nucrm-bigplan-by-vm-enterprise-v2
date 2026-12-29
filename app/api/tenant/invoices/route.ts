@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { validateBody, validateQuery, readJsonBody, InvalidJsonBodyError } from '@/lib/api/validate';
 import { createInvoiceSchema, invoiceQuerySchema } from '@/lib/api/schemas';
-import { sumLineItems, lineTotal, money, round2 } from '@/lib/money';
+import { sumLineItems, sumLineTax, lineTotal, money, round2 } from '@/lib/money';
 import { db } from '@/drizzle/db';
 import { invoices, invoiceLineItems } from '@/drizzle/schema';
 import { eq, and, desc, sql, count, isNull } from 'drizzle-orm';
@@ -127,7 +127,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const taxableAmount = round2(Math.max(0, subtotal - discountAmount));
     const resolvedTaxRate = money(taxRate ?? 0);
-    const taxAmount = round2(resolvedTaxRate / 100 * taxableAmount);
+    // A document-level rate wins. Without one, the per-line rates the client sent apply: each line's tax was
+    // already stored on the line, but the header ignored it, so an 18% line produced a tax-free total that did
+    // not reconcile with its own lines (the quote route got the same fix in #5094).
+    const taxAmount = resolvedTaxRate > 0
+      ? round2(resolvedTaxRate / 100 * taxableAmount)
+      : (items?.length ? sumLineTax(items) : 0);
     const totalAmount = round2(Math.max(0, taxableAmount + taxAmount));
 
     // #1462: Generate the invoice number inside the transaction while holding a
