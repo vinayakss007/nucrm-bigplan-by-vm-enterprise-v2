@@ -23,6 +23,7 @@ import { logError } from '@/lib/errors-server';
 import { createNotification } from '@/lib/notifications';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { getRecordGrantCondition } from '@/lib/rbac/record-scope';
 import { stageLeadCreateResponse } from '@/lib/rbac/approval-producer';
@@ -488,12 +489,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     scheduleLeadCreatedAutomation({ tenantId: ctx.tenantId, userId: ctx.userId, lead: newLead })
       .catch((err) => logError({ error: err, context: 'tenant/leads scheduleAutomations lead.created' }));
 
-    // #2597 A2: project the created lead through the read restrictions.
+    // #2597 A2: project the created lead through the read restrictions; #5061: the tenant key never leaves the API.
     const [created] = newLead ? await enforceFieldRead(ctx, 'leads', [newLead]) : [newLead];
-    // #5061: full-row write; the tenant key never leaves the API.
-    const { tenantId: _tenantId, ...safeCreated } = (created ?? {}) as Record<string, unknown>;
-    return attachStrippedFields(NextResponse.json({ data: safeCreated }, { status: 201 }), stripped);
- 
+    return attachStrippedFields(NextResponse.json({ data: stripTenantId(created as Record<string, unknown>) }, { status: 201 }), stripped);
   } catch (error) {
     if (error instanceof InvalidJsonBodyError) return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 });
     await logError({ error, context: 'tenant/leads POST', requestMethod: 'POST' });
