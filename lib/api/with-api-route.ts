@@ -61,6 +61,7 @@ import { clientErrorFromDbCode, runWithHttpMethod } from '@/lib/api/db-client-er
 import { apiFail } from '@/lib/api/api-envelope';
 import { ConcurrencyError, InvalidExpectedUpdatedAtError } from '@/lib/concurrency';
 import { metrics } from '@/lib/metrics';
+import { isPoolSaturationError } from '@/lib/db/pool-saturation';
 
 /**
  * Collapse variable path segments (numeric ids, UUIDs) to `[id]` so the
@@ -73,15 +74,12 @@ function normalizeMetricPath(pathname: string): string {
 }
 
 /**
- * True when `err` is pg-pool failing to hand out a connection in time
- * (`DATABASE_CONNECTION_TIMEOUT_MS`). A saturated pool is a capacity event,
- * not an application error: routes that catch their own errors should rethrow
- * this instead of answering 500, so withApiRoute can return 503 + Retry-After
- * (and the error is not filed as a code bug by logError).
+ * A saturated pool is a capacity event, not an application error: routes that
+ * catch their own errors should rethrow this instead of answering 500, so
+ * withApiRoute can return 503 + Retry-After. Lives in lib/db/pool-saturation so
+ * apiError() can use it without importing this module.
  */
-export function isPoolSaturationError(err: unknown): boolean {
-  return err instanceof Error && /timeout exceeded when trying to connect/i.test(err.message);
-}
+export { isPoolSaturationError };
 
 /**
  * A Next.js App Router route handler: receives the request and an optional

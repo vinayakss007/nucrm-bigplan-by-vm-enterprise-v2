@@ -20,10 +20,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
+const failure = vi.hoisted(() => ({ message: 'relation "activities" does not exist' }));
 vi.mock('@/drizzle/db', () => ({
   db: {
     select: () => {
-      throw new Error('timeout exceeded when trying to connect');
+      throw new Error(failure.message);
     },
   },
 }));
@@ -74,5 +75,15 @@ describe('GET /api/tenant/activities failure status (#4723)', () => {
 
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'Internal server error' });
+  });
+
+  it('answers 503 + Retry-After (still not 200) when the pool is saturated', async () => {
+    failure.message = 'timeout exceeded when trying to connect';
+    const res = await GET(new NextRequest(new URL('/api/tenant/activities', 'http://localhost:3000'), {
+      method: 'GET',
+      headers: { 'x-forwarded-for': '127.0.0.1' },
+    }));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('Retry-After')).toBe('2');
   });
 });

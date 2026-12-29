@@ -11,6 +11,8 @@ import { sendCriticalErrorAlert } from '@/lib/critical-error-alert';
 import { InvalidJsonBodyError } from '@/lib/api/validate';
 import { ConcurrencyError, InvalidExpectedUpdatedAtError } from '@/lib/concurrency';
 import { clientErrorFromDbCode, currentHttpMethod, dbQueryFailureDiagnostics } from '@/lib/api/db-client-error';
+import { isPoolSaturationError } from '@/lib/db/pool-saturation';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * @deprecated Use `handleError()` from `@/lib/errors` for new code.
@@ -35,6 +37,17 @@ import { clientErrorFromDbCode, currentHttpMethod, dbQueryFailureDiagnostics } f
  *   } catch (err: any) { return apiError(err); }
  */
 export function apiError(err: unknown, message = 'Internal server error', status = 500) {
+  // The pool could not hand out a connection in time: a capacity event. Same
+  // answer withApiRoute gives for one that escapes the handler (#2122), so the
+  // ~all routes that catch their own errors no longer turn it into a 500, a
+  // Sentry issue and a critical-error alert.
+  if (isPoolSaturationError(err)) {
+    logger.warn('[api]', { status: 503, message: 'database pool saturated' });
+    return NextResponse.json(
+      apiFail('POOL_SATURATED', 'Service temporarily overloaded, please retry'),
+      { status: 503, headers: { 'Retry-After': '2' } },
+    );
+  }
   const isDev = process.env.NODE_ENV === 'development';
   const errMsg = err instanceof Error ? err.message : String(err);
 
