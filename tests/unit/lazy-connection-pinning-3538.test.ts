@@ -113,4 +113,42 @@ describe('Issue #3538: Lazy connection pinning in withApiRoute and requireAuth',
     expect(fakePool.connect).toHaveBeenCalledTimes(1);
     expect(fakeClient.release).toHaveBeenCalledTimes(1);
   });
+
+  it('concurrent first queries share ONE checkout, and it is released (simulation load test)', async () => {
+    const { withApiRoute } = await import('../../lib/api/with-api-route');
+    const { getPinnedClient } = await import('../../lib/db/request-connection');
+    let release!: () => void;
+    fakePool.connect.mockImplementationOnce(() => new Promise((r) => { release = () => r(fakeClient); }));
+
+    const GET = withApiRoute(async (_req: NextRequest) => {
+      const client = getPinnedClient()!;
+      const both = Promise.all([client.query('select 1'), client.query('select 2')]);
+      release();
+      await both;
+      return NextResponse.json({ ok: true });
+    });
+
+    const res = await GET(new NextRequest('http://localhost/api/tenant/contacts'), undefined as never);
+    expect((res as Response).status).toBe(200);
+    expect(fakePool.connect).toHaveBeenCalledTimes(1);
+    expect(fakeClient.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed checkout is not cached: the next query retries', async () => {
+    const { withApiRoute } = await import('../../lib/api/with-api-route');
+    const { getPinnedClient } = await import('../../lib/db/request-connection');
+    fakePool.connect.mockRejectedValueOnce(new Error('timeout exceeded when trying to connect'));
+
+    const GET = withApiRoute(async (_req: NextRequest) => {
+      const client = getPinnedClient()!;
+      await expect(client.query('select 1')).rejects.toThrow(/timeout exceeded/);
+      await client.query('select 2');
+      return NextResponse.json({ ok: true });
+    });
+
+    const res = await GET(new NextRequest('http://localhost/api/tenant/contacts'), undefined as never);
+    expect((res as Response).status).toBe(200);
+    expect(fakePool.connect).toHaveBeenCalledTimes(2);
+    expect(fakeClient.release).toHaveBeenCalledTimes(1);
+  });
 });
