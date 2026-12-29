@@ -20,6 +20,7 @@ import { isEntityId } from '@/lib/id';
 import { clientDbErrorResponse } from '@/lib/api/db-client-error';
 import { captureLead } from '@/lib/leads/capture';
 import { triageFormSubmission } from '@/lib/forms/triage';
+import { lockTenantRow } from '@/lib/db/tenant-lock';
 
 const formSubmitSchema = z.object({
   form_id: z.string().min(1, 'Form ID is required'),
@@ -163,6 +164,7 @@ export async function POST(req: NextRequest) {
     let capturedLeadId: string | null = null;
 
     await withTenantContext(form.tenantId, NO_USER_SENTINEL, async (tx) => {
+      await lockTenantRow(tx, form.tenantId);
       if (email) {
         // #1130: read within the transaction (tx.query, not db.query) so the
         // existence check and the insert below see a consistent snapshot and

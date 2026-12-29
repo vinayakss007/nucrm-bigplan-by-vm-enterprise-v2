@@ -26,6 +26,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { getRecordGrantCondition } from '@/lib/rbac/record-scope';
 import { stageLeadCreateResponse } from '@/lib/rbac/approval-producer';
+import { lockTenantRow } from '@/lib/db/tenant-lock';
 
 // Whitelist for sort columns to prevent SQL injection
 
@@ -292,11 +293,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (staged) return staged;
 
     // ── Workflow: every lead is attached to a contact at intake (one contact, many leads) ──
-    // #2343: lead_oid now collides loudly against the unique
-    // idx_leads_tenant_oid. generateLeadOid holds the tenant-row FOR UPDATE
-    // lock so a collision is a vanishingly rare residual race — retry the
-    // whole create so it still lands instead of surfacing a 500.
+    // #2343: a lead_oid collision (idx_leads_tenant_oid) is a rare residual race; retry the whole create.
+    // The tenant row is locked FIRST, the same order as every writer of it (lib/db/tenant-lock.ts).
     const createLeadTx = () => db.transaction(async (tx) => {
+      await lockTenantRow(tx, ctx.tenantId);
       let lockedTenant: { currentContacts: number | null; maxContacts: number | null } | undefined;
       if (limitsEnforce(ctx)) {
         const [locked] = await tx

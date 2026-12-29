@@ -25,6 +25,7 @@ import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { checkLimit, limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
 import { enforceFieldWrite, enforceFieldRead } from '@/lib/rbac/enforce';
+import { lockTenantRow } from '@/lib/db/tenant-lock';
 
 const scanBodySchema = z.object({
   text: z.string().min(1, 'Text is required').max(10000, 'Text too long'),
@@ -133,6 +134,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const enforceLimits = limitsEnforce(ctx);
 
     const admission = await db.transaction(async (tx) => {
+      await lockTenantRow(tx, ctx.tenantId);
       if (enforceLimits) {
         const [locked] = await tx
           .select({ currentContacts: tenants.currentContacts, maxContacts: plans.maxContacts })
