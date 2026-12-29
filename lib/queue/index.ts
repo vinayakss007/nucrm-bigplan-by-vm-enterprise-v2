@@ -45,6 +45,7 @@ export const JOB_TYPES = [
   'webhooks',
   'tenant-cleanup',
   'analytics-event',
+  'backup',
 ] as const;
 
 export type JobType = typeof JOB_TYPES[number];
@@ -69,9 +70,27 @@ export interface JobOptions {
   attempts?: number;
 }
 
+/** What a caller polling a job can learn about it (#4993). */
+export interface QueueJobStatus {
+  id: string;
+  state: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'unknown';
+  result?: unknown;
+  failedReason?: string;
+}
+
 export interface QueueAdapter {
   provider: QueueProvider;
   addJob(jobType: JobType, data: unknown, options?: JobOptions): Promise<void>;
+  /** Like addJob, but answers with the job id so the caller can poll it. */
+  enqueue(jobType: JobType, data: unknown, options?: JobOptions): Promise<string>;
+  /** Null when the job is unknown or has aged out of retention. */
+  getJob(jobType: JobType, id: string): Promise<QueueJobStatus | null>;
+  /**
+   * The `worker:heartbeat` the worker process writes every 30 s with a 60 s
+   * TTL (worker.ts). Null when no worker has checked in, which is how a
+   * producer can tell that a job it enqueues would never be drained.
+   */
+  getWorkerHeartbeat(): Promise<{ workers?: Record<string, boolean> } | null>;
   close(): Promise<void>;
 }
 
@@ -131,18 +150,48 @@ async function createRedisAdapter(redisUrl: string): Promise<QueueAdapter> {
     );
   }
 
+  const add = async (jobType: JobType, data: unknown, options?: JobOptions) => {
+    const queue = queues.get(jobType);
+    if (!queue) throw new Error(`Unknown job type: ${jobType}`);
+
+    return await queue.add(jobType, data, {
+      delay: options?.delay,
+      priority: options?.priority,
+      attempts: options?.attempts || 3,
+      backoff: { type: 'exponential', delay: 1000 },
+    });
+  };
+
   return {
     provider: 'redis',
     async addJob(jobType: JobType, data: unknown, options?: JobOptions) {
+      await add(jobType, data, options);
+    },
+    async enqueue(jobType: JobType, data: unknown, options?: JobOptions) {
+      const job = await add(jobType, data, options);
+      if (!job.id) throw new Error(`[Queue] ${jobType} job was accepted without an id`);
+      return job.id;
+    },
+    async getJob(jobType: JobType, id: string) {
       const queue = queues.get(jobType);
       if (!queue) throw new Error(`Unknown job type: ${jobType}`);
-
-      await queue.add(jobType, data, {
-        delay: options?.delay,
-        priority: options?.priority,
-        attempts: options?.attempts || 3,
-        backoff: { type: 'exponential', delay: 1000 },
-      });
+      const job = await queue.getJob(id);
+      if (!job) return null;
+      const raw: string = await job.getState();
+      const known = ['waiting', 'active', 'completed', 'failed', 'delayed'] as const;
+      const state: QueueJobStatus['state'] = (known as readonly string[]).includes(raw)
+        ? (raw as QueueJobStatus['state'])
+        : raw === 'waiting-children' || raw === 'prioritized' ? 'waiting' : 'unknown';
+      return { id, state, result: job.returnvalue, failedReason: job.failedReason || undefined };
+    },
+    async getWorkerHeartbeat() {
+      const raw = await connection.get('worker:heartbeat');
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw) as { workers?: Record<string, boolean> };
+      } catch {
+        return null;
+      }
     },
     async close() {
       for (const [, queue] of queues) {
@@ -166,6 +215,21 @@ export async function addJob(jobType: JobType, data: unknown, options?: JobOptio
 /**
  * Close all queue connections (for graceful shutdown)
  */
+export async function enqueueJob(jobType: JobType, data: unknown, options?: JobOptions): Promise<string> {
+  const queue = await getQueueAdapter();
+  return await queue.enqueue(jobType, data, options);
+}
+
+export async function getJobStatus(jobType: JobType, id: string): Promise<QueueJobStatus | null> {
+  const queue = await getQueueAdapter();
+  return await queue.getJob(jobType, id);
+}
+
+export async function getWorkerHeartbeat(): Promise<{ workers?: Record<string, boolean> } | null> {
+  const queue = await getQueueAdapter();
+  return await queue.getWorkerHeartbeat();
+}
+
 export async function closeQueue(): Promise<void> {
   if (adapter) {
     await adapter.close();

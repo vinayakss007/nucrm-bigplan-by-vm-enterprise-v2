@@ -627,6 +627,7 @@
       "reason": "Backup service runs in system context because it dumps/restores whole organizations.",
       "filedAs": "#3405",
       "files": [
+        "lib/backups/backup-job.ts",
         "lib/backups/backup-service.ts",
         "lib/backups/script-backup-record.ts"
       ]
