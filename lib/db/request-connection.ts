@@ -260,13 +260,27 @@ export async function withPinnedConnection<T>(
     let leakId: number | undefined;
     let serialized: PoolClient | undefined;
 
-    const ensureConnected = async (): Promise<PoolClient> => {
-      if (!rawClient) {
-        rawClient = await getPool().connect();
-        leakId = trackClient(new Error('pinned-connection acquired'));
-        serialized = serializeClientQueries(rawClient);
+    // One checkout per request, even when the handler's first queries start
+    // together. A plain `if (!rawClient) rawClient = await connect()` let two
+    // concurrent first queries each check out a connection: the second overwrote
+    // the first, which was never released (a pool leak), and the request's
+    // statements were split across two connections, so a transaction began on one
+    // and continued on the other ("there is already a transaction in progress",
+    // "RELEASE SAVEPOINT can only be used in transaction blocks" -- found by the
+    // simulation load test, where a saturated pool widened the window).
+    let connecting: Promise<PoolClient> | undefined;
+    const ensureConnected = (): Promise<PoolClient> => {
+      if (!connecting) {
+        connecting = getPool().connect().then((c) => {
+          rawClient = c;
+          leakId = trackClient(new Error('pinned-connection acquired'));
+          serialized = serializeClientQueries(c);
+          return c;
+        });
+        // A failed checkout must not be cached: the next query retries.
+        connecting.catch(() => { connecting = undefined; });
       }
-      return rawClient;
+      return connecting;
     };
 
     const target = Object.create(Client.prototype) as PoolClient;
