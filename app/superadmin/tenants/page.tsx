@@ -19,7 +19,7 @@ import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import TenantFeaturesPanel from '@/components/superadmin/tenant-features-panel';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
-import { planLabel } from '@/lib/billing/plan-labels';
+import { planLabel, PLAN_IDS as PLANS } from '@/lib/billing/plan-labels';
 const STATUS_COLORS: Record<string,string> = {
   active:       'bg-emerald-500/15 text-emerald-400',
   trialing:     'bg-amber-500/15 text-amber-400',
@@ -35,7 +35,6 @@ const BILLING_TYPE_COLORS: Record<string,string> = {
   lifetime:      'text-purple-400',
   complimentary: 'text-pink-400',
 };
-const PLANS = ['free','starter','pro','enterprise','lifetime'];
 const STATUSES = ['trialing','active','suspended','cancelled','past_due','trial_expired','churned','deleted'];
 const BILLING_TYPES = ['trial','stripe','manual','lifetime','complimentary'];
 const LIMIT_FIELDS: { key: string; label: string; unit?: string }[] = [

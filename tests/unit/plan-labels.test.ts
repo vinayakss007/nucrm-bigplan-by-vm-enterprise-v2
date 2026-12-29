@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { planLabel, PLAN_LABELS } from '@/lib/billing/plan-labels';
+import { planLabel, PLAN_LABELS, PLAN_IDS } from '@/lib/billing/plan-labels';
 import { PLAN_ROWS } from '../../scripts/seed/plans';
 import { PLANS } from '@/lib/marketing/pricing';
 
@@ -10,6 +10,10 @@ describe('plan display names (0162)', () => {
     expect(planLabel('starter')).toBe('Pro');
     expect(planLabel('pro')).toBe('Business');
     expect(planLabel('enterprise')).toBe('Enterprise');
+  });
+
+  it('lists plan ids in display order (super admin tenant dropdowns)', () => {
+    expect(PLAN_IDS).toEqual(['free', 'starter', 'pro', 'enterprise', 'lifetime']);
   });
 
   it('passes unknown ids through and tolerates empty input', () => {

@@ -24,6 +24,9 @@ export const PLAN_LABELS: Readonly<Record<string, string>> = {
   lifetime: 'Lifetime',
 };
 
+/** Every plan id a tenant can be assigned, in display order. */
+export const PLAN_IDS: readonly string[] = Object.keys(PLAN_LABELS);
+
 /** Display name for a plan id. Unknown ids are returned as-is. */
 export function planLabel(planId: string | null | undefined): string {
   if (!planId) return '';
