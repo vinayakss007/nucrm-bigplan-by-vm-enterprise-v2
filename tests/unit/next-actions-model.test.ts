@@ -63,5 +63,7 @@ describe('next-actions model (#4708)', () => {
       expect(counts[kind]).toBe(0);
     }
     expect(NEXT_ACTION_KINDS).toContain('at_risk');
+    // Runtime audit G9: accepted quotes with nothing downstream and overdue invoices.
+    expect(NEXT_ACTION_KINDS).toContain('handoff');
   });
 });

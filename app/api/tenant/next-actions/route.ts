@@ -13,9 +13,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, can } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { approvalRequests, contacts, followUps, slaBreaches, supportTickets, tasks } from '@/drizzle/schema';
+import { approvalRequests, contacts, followUps, slaBreaches, supportTickets, tasks, quotes, invoices, orders } from '@/drizzle/schema';
 import { leadWarmingReplies } from '@/drizzle/schema/lead-warming';
-import { and, eq, isNull, lte, notInArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, lte, notInArray, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { logError } from '@/lib/errors-server';
@@ -186,6 +186,53 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         href: `/tenant/deals/${d.id}`,
         dueAt: null,
         priority: d.atRisk.severity === 'high' ? 'high' as const : d.atRisk.severity === 'medium' ? 'medium' as const : 'low' as const,
+      }));
+    }));
+  }
+
+  // ── Stuck hand-offs (runtime audit G9) ────────────────────────────
+  // An accepted quote with no invoice and no order, and an overdue invoice with a
+  // balance: the two moments money is dropped. Non-admins see their own records.
+  if (can(ctx, 'quotes.view')) {
+    actions.push(...await source('handoff', failed, async () => {
+      const rows = await db.select({ id: quotes.id, title: quotes.title, acceptedAt: quotes.acceptedAt })
+        .from(quotes)
+        .where(and(
+          eq(quotes.tenantId, ctx.tenantId),
+          isNull(quotes.deletedAt),
+          eq(quotes.status, 'accepted'),
+          sql`NOT EXISTS (SELECT 1 FROM ${invoices} i WHERE i.quote_id = ${quotes.id} AND i.tenant_id = ${ctx.tenantId} AND i.deleted_at IS NULL)`,
+          sql`NOT EXISTS (SELECT 1 FROM ${orders} o WHERE o.quote_id = ${quotes.id} AND o.tenant_id = ${ctx.tenantId} AND o.deleted_at IS NULL)`,
+          ctx.isAdmin ? undefined : eq(quotes.createdBy, ctx.userId),
+        ))
+        .orderBy(quotes.acceptedAt)
+        .limit(PER_KIND_LIMIT);
+      return rows.map((r) => ({
+        id: r.id, kind: 'handoff' as const, title: `Accepted: ${r.title}`, subtitle: 'No invoice or order yet',
+        href: `/tenant/quotes/${r.id}`, dueAt: r.acceptedAt?.toISOString() ?? null, priority: 'high' as const,
+      }));
+    }));
+  }
+  if (can(ctx, 'invoices.view')) {
+    actions.push(...await source('handoff', failed, async () => {
+      const rows = await db.select({
+        id: invoices.id, invoiceNumber: invoices.invoiceNumber, dueDate: invoices.dueDate, balanceDue: invoices.balanceDue,
+      })
+        .from(invoices)
+        .where(and(
+          eq(invoices.tenantId, ctx.tenantId),
+          isNull(invoices.deletedAt),
+          inArray(invoices.status, ['sent', 'partially_paid', 'overdue', 'pending']),
+          lt(invoices.dueDate, sql`CURRENT_DATE`),
+          gt(invoices.balanceDue, '0'),
+          ctx.isAdmin ? undefined : eq(invoices.createdBy, ctx.userId),
+        ))
+        .orderBy(invoices.dueDate)
+        .limit(PER_KIND_LIMIT);
+      return rows.map((r) => ({
+        id: r.id, kind: 'handoff' as const, title: `Overdue: ${r.invoiceNumber ?? 'invoice'}`,
+        subtitle: `Balance ${Number(r.balanceDue ?? 0).toFixed(2)} unpaid`,
+        href: `/tenant/invoices/${r.id}`, dueAt: r.dueDate ? new Date(String(r.dueDate)).toISOString() : null, priority: 'high' as const,
       }));
     }));
   }
