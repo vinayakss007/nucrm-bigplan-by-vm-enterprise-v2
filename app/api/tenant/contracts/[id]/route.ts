@@ -41,7 +41,9 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 
-    return NextResponse.json({ data: row });
+    // #5061: full-row read; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeRow } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: safeRow });
  
  
   } catch (err) {
@@ -175,7 +177,8 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
       metadata: { changes: allowedFields },
     });
 
-    return NextResponse.json({ data: updated });
+    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeUpdated });
  
  
   } catch (err) {

@@ -71,7 +71,9 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     // #2973: node-postgres returns Postgres `decimal` columns as strings, so
     // taxRate arrived as "5.00" instead of 5. Coerce to a number.
-    return NextResponse.json({ data: { ...row, taxRate: money(row.taxRate) } });
+    // #5061: full-row read; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeRow } = row as typeof row & { tenantId?: string };
+    return NextResponse.json({ data: { ...safeRow, taxRate: money(row.taxRate) } });
 
 
   } catch (err) {
@@ -307,7 +309,9 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     // #2973: node-postgres returns Postgres `decimal` columns as strings, so
     // coerce taxRate to a number in the response.
-    return NextResponse.json({ data: { ...updated, taxRate: money(updated?.taxRate) } });
+    // #5061: full-row write; the tenant key never leaves the API.
+    const { tenantId: _ptid, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: { ...safeUpdated, taxRate: money(updated?.taxRate) } });
 
 
   } catch (err) {

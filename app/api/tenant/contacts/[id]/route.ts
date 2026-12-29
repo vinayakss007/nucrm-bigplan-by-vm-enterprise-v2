@@ -100,7 +100,9 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     // #2597 A2: project the response through the role's read restrictions.
     const [projected] = row ? await enforceFieldRead(ctx, 'contacts', [row]) : [row];
-    return NextResponse.json({ data: projected });
+    // #5061: full-row read; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeProjected } = (projected ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeProjected });
  
  
   } catch (err) {
@@ -323,7 +325,9 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
 
     // #2597 A2: project the response through the role's read restrictions.
     const [projected] = row ? await enforceFieldRead(ctx, 'contacts', [row]) : [row];
-    return attachStrippedFields(NextResponse.json({ data: projected }), stripped);
+    // #5061: full-row write; the tenant key never leaves the API.
+    const { tenantId: _ptid, ...safeProjected } = (projected ?? {}) as Record<string, unknown>;
+    return attachStrippedFields(NextResponse.json({ data: safeProjected }), stripped);
  
  
   } catch (err) {
