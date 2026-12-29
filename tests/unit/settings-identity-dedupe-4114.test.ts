@@ -13,7 +13,8 @@ describe('#4114: one identity read for the settings shell', () => {
 
   it('the layout wraps settings in one shared identity provider', () => {
     expect(layout).toMatch(/<SettingsIdentityProvider>/);
-    expect(provider).toMatch(/useApiQuery<\{ is_admin\?: boolean \}>\(\s*\['tenant', 'me'\]/);
+    // #5021: the provider's response type grew (is_super_admin, permissions); the pin is the single shared read.
+    expect(provider).toMatch(/useApiQuery<\{[^}]*is_admin\?: boolean[^}]*\}>\(\s*\['tenant', 'me'\]/);
   });
 
   it('the nav and mobile picker consume the context instead of fetching', () => {
