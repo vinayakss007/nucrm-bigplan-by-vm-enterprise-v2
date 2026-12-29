@@ -33,6 +33,8 @@ const m = vi.hoisted(() => {
   chain.from = vi.fn(() => chain);
   chain.where = vi.fn(() => chain);
   chain.limit = vi.fn(() => Promise.resolve(next()));
+  // invoice row lock (SELECT ... FOR UPDATE): terminal, does not consume a queued select result
+  chain.for = vi.fn(() => Promise.resolve([]));
   chain.then = (ok?: (v: unknown) => unknown, err?: (reason: unknown) => unknown) => Promise.resolve(next()).then(ok, err);
 
   chain.update = vi.fn(() => {

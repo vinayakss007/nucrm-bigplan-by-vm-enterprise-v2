@@ -76,11 +76,30 @@ function toCents(value: number): number {
  * `void` invoice keeps its status: recording a refund against a cancelled
  * invoice should not quietly resurrect it as `sent`.
  */
+/**
+ * Serialize every payment-ledger change for one invoice (#payment-race).
+ *
+ * The overpayment check reads the invoice total and the ledger sum, then inserts. Without a row lock,
+ * concurrent requests (double-click, client retry, two staff members) all read the same "outstanding"
+ * amount, all pass, and all insert: three full payments of 1,100 landed on a 1,100 invoice, and each
+ * transaction recalculated amount_paid from its own snapshot, so the invoice said 1,100 while the
+ * ledger held 3,300. Locking the invoice row first makes check + insert + recalc atomic per invoice.
+ * Re-entrant inside one transaction, so callers that already hold it are unaffected.
+ */
+async function lockInvoice(tx: DbTransaction, invoiceId: string, tenantId: string): Promise<void> {
+  await tx
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(invoices.id, invoiceId), eq(invoices.tenantId, tenantId)))
+    .for('update');
+}
+
 export async function recalculateInvoicePayments(
   tx: DbTransaction,
   invoiceId: string,
   tenantId: string
 ): Promise<InvoiceTotals> {
+  await lockInvoice(tx, invoiceId, tenantId);
   const [invoice] = await tx
     .select({ totalAmount: invoices.totalAmount, status: invoices.status, paidAt: invoices.paidAt })
     .from(invoices)
@@ -187,6 +206,7 @@ export async function recordInvoicePayment(
   }
 
   return withTenantDb(input.tenantId, input.userId, async (tx) => {
+    await lockInvoice(tx, input.invoiceId, input.tenantId);
     const [invoice] = await tx
       .select({
         id: invoices.id,
@@ -297,6 +317,7 @@ export async function updateInvoicePayment(input: UpdatePaymentInput): Promise<R
   }
 
   return withTenantDb(input.tenantId, input.userId, async (tx) => {
+    await lockInvoice(tx, input.invoiceId, input.tenantId);
     const [payment] = await tx
       .select()
       .from(invoicePayments)
@@ -377,6 +398,7 @@ export async function voidInvoicePayment(opts: {
   userId: string;
 }): Promise<InvoiceTotals> {
   return withTenantDb(opts.tenantId, opts.userId, async (tx) => {
+    await lockInvoice(tx, opts.invoiceId, opts.tenantId);
     const [payment] = await tx
       .select({ id: invoicePayments.id })
       .from(invoicePayments)

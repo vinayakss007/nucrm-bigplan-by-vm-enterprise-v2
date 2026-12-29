@@ -21,6 +21,8 @@ const m = vi.hoisted(() => {
   chain.where = vi.fn(() => chain);
   chain.orderBy = vi.fn(() => Promise.resolve(next()));
   chain.limit = vi.fn(() => Promise.resolve(next()));
+  // invoice row lock (SELECT ... FOR UPDATE): terminal, does not consume a queued select result
+  chain.for = vi.fn(() => Promise.resolve([]));
   chain.then = (ok?: (v: unknown) => unknown, err?: (reason: unknown) => unknown) => Promise.resolve(next()).then(ok, err);
 
   const updateSet = vi.fn();
@@ -46,7 +48,7 @@ const m = vi.hoisted(() => {
   }));
   chain.transaction = vi.fn(async (cb: (tx: Record<string, unknown>) => unknown) => cb(chain));
 
-  return { db: chain, selects, updateSet, inserts };
+  return { db: chain, chain, next, selects, updateSet, inserts };
 });
 
 vi.mock('@/drizzle/db', () => ({ db: m.db }));
@@ -215,6 +217,25 @@ describe('recordInvoicePayment', () => {
     expect((err as PaymentError).status).toBe(422);
     expect((err as Error).message).toContain('10.00');
     expect(m.inserts).toHaveLength(0);
+  });
+
+  it('locks the invoice row FOR UPDATE before the overpayment check (concurrent payments serialize)', async () => {
+    queue(
+      [{ id: INVOICE, status: 'sent', totalAmount: '100.00' }],
+      [{ total: '0.00' }],
+      [{ totalAmount: '100.00', status: 'sent' }],
+      [{ total: '100.00' }],
+    );
+    const forCalls: number[] = [];
+    let step = 0;
+    (m.chain.for as ReturnType<typeof vi.fn>).mockImplementation(() => { forCalls.push(++step); return Promise.resolve([]); });
+    (m.chain.limit as ReturnType<typeof vi.fn>).mockImplementation(() => { step++; return Promise.resolve(m.next()); });
+
+    await recordInvoicePayment({ invoiceId: INVOICE, tenantId: TENANT, userId: USER, amount: 100, paymentDate: '2026-07-27' });
+
+    expect(m.chain.for).toHaveBeenCalledWith('update');
+    expect(forCalls[0]).toBe(1); // the very first statement is the row lock
+    expect(m.inserts).toHaveLength(1);
   });
 
   it('permits overpayment when explicitly allowed, and skips the balance query', async () => {

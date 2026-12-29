@@ -78,6 +78,8 @@ function makeTx(rows: { invoice: Record<string, unknown>; ledgerSum: string }) {
   chain.from = () => chain;
   chain.where = () => chain;
   chain.limit = () => next();
+  // invoice row lock (SELECT ... FOR UPDATE): terminal, does not consume a queued select result
+  chain.for = () => Promise.resolve([]);
   chain.then = (ok?: (v: unknown) => unknown, err?: (reason: unknown) => unknown) => next().then(ok, err);
   chain.update = () => ({
     set: (values: Record<string, unknown>) => {
