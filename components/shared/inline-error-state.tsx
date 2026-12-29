@@ -5,7 +5,8 @@
  */
 'use client';
 
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, Boxes, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -25,7 +26,11 @@ export interface InlineErrorStateProps {
   className?: string;
 }
 
+/** A module-gated 403 ("Module not active: <id>") cannot be fixed by retrying. */
+const MODULE_INACTIVE = /Module not active\b/;
+
 export default function InlineErrorState({ message, onRetry, className }: InlineErrorStateProps) {
+  const moduleInactive = MODULE_INACTIVE.test(message);
   return (
     <div
       role="alert"
@@ -39,7 +44,15 @@ export default function InlineErrorState({ message, onRetry, className }: Inline
         <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span className="truncate">{message}</span>
       </span>
-      {onRetry && (
+      {moduleInactive ? (
+        <Link
+          href="/tenant/modules"
+          className="inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border border-red-300 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors"
+        >
+          <Boxes className="w-3 h-3" aria-hidden="true" />
+          Open Modules
+        </Link>
+      ) : onRetry && (
         <button
           type="button"
           onClick={onRetry}

@@ -80,7 +80,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href:'/tenant/subscriptions', label:'Subscriptions', icon:RefreshCw,     keywords:'recurring mrr' },
       { href:'/tenant/products',     label:'Products',      icon:Boxes,         keywords:'catalog sku price book' },
       { href:'/tenant/documents',    label:'Documents',     icon:FileText,      keywords:'files folders templates' },
-      { href:'/tenant/esignature',   label:'E-Signature',   icon:FileSignature, keywords:'signing requests envelope' },
+      { href:'/tenant/esignature',   label:'E-Signature',   icon:FileSignature, keywords:'signing requests envelope', module:'sales-quotes' },
       { href:'/tenant/services',      label:'Services',      icon:Wrench,        keywords:'offerings' },
     ],
   },
@@ -109,8 +109,8 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { href:'/tenant/reports',       label:'Reports',      icon:FileBarChart, perm:'reports.view', keywords:'dashboards charts' },
       { href:'/tenant/analytics',     label:'Analytics',    icon:BarChart3,    perm:'reports.view', keywords:'metrics insights', module:'analytics-pro' },
-      { href:'/tenant/visitors',      label:'Visitors',     icon:Activity,     keywords:'website traffic page views' },
-      { href:'/tenant/leaderboards',  label:'Leaderboards', icon:Trophy,       keywords:'gamification ranking' },
+      { href:'/tenant/visitors',      label:'Visitors',     icon:Activity,     keywords:'website traffic page views', module:'ai-assistant' },
+      { href:'/tenant/leaderboards',  label:'Leaderboards', icon:Trophy,       keywords:'gamification ranking', module:'analytics-pro' },
     ],
   },
   {
