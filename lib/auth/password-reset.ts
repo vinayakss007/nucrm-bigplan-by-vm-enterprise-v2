@@ -24,6 +24,7 @@ import { renderEmailLayout } from '@/lib/email/layout';
 import { hashPassword, validatePassword } from '@/lib/auth/session';
 import { devLogger } from '@/lib/dev-logger';
 import { logger } from '@/lib/logger';
+import { escapeHtml } from '@/lib/email/escape-html';
 
 const RESET_TOKEN_EXPIRY_HOURS = 1;
 const RESET_TOKEN_LENGTH = 32;
@@ -145,7 +146,7 @@ export async function requestPasswordReset(
             bodyHtml: `
             <div style="max-width: 600px; margin: 0 auto;">
               <h2>Password Reset Request</h2>
-              <p>Hi ${user.fullName || 'there'},</p>
+              <p>Hi ${escapeHtml(String(user.fullName || 'there'))},</p>
               <p>We received a request to reset your password. Click the button below to create a new password:</p>
               <p style="text-align: center; margin: 30px 0;">
                 <a href="${resetUrl}" style="background-color: #7c3aed; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">

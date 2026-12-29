@@ -17,6 +17,7 @@ import { formatCurrency } from '@/lib/utils';
 import { apiError } from '@/lib/api-error';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { apiFail } from '@/lib/api/api-envelope';
+import { escapeHtml } from '@/lib/email/escape-html';
 
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'process-at-risk' })) {
@@ -87,20 +88,20 @@ async function cronRouteHandler(request: NextRequest) {
           html: renderEmailLayout({ title: `At-Risk Deals: ${deals.length}`, bodyHtml: `
             <div style="max-width: 600px; margin: 0 auto; padding: 20px; color: #374151;">
               <h2 style="color: #d97706; margin-bottom: 8px;">At-Risk Deals Warning</h2>
-              <p style="font-size: 16px; margin-bottom: 24px;">Hi ${name}, NuCRM identified ${deals.length} deals in your pipeline that require immediate attention.</p>
+              <p style="font-size: 16px; margin-bottom: 24px;">Hi ${escapeHtml(String(name))}, NuCRM identified ${deals.length} deals in your pipeline that require immediate attention.</p>
               
               <div style="space-y: 16px;">
                 ${deals.map(deal => `
                   <div style="border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; margin-bottom: 16px; background: #fffcf9;">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
-                      <div style="font-weight: bold; font-size: 16px; color: #111827;">${deal.title}</div>
+                      <div style="font-weight: bold; font-size: 16px; color: #111827;">${escapeHtml(String(deal.title))}</div>
                       <div style="font-weight: bold; color: #111827;">${formatCurrency(deal.amount)}</div>
                     </div>
                     <div style="font-size: 13px; color: #6b7280; margin-bottom: 12px;">
                       Stage: ${deal.stageName} | Contact: ${deal.contactName}
                     </div>
                     <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #b91c1c;">
-                      ${deal.atRisk.reasons.map(r => `<li>${r}</li>`).join('')}
+                      ${deal.atRisk.reasons.map(r => `<li>${escapeHtml(String(r))}</li>`).join('')}
                     </ul>
                     <a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/deals/${deal.id}" 
                        style="display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 600; color: #7c3aed; text-decoration: none;">

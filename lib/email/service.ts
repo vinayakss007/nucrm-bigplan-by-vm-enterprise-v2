@@ -356,8 +356,8 @@ export async function alertSuperAdmin(subject: string, message: string): Promise
     to: adminEmail,
     subject: `[NuCRM Alert] ${subject}`,
     html: `<div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px">
-      <h3 style="color:#dc2626;margin:0 0 12px">${subject}</h3>
-      <pre style="background:#f3f4f6;padding:16px;border-radius:8px;font-size:13px;white-space:pre-wrap">${message}</pre>
+      <h3 style="color:#dc2626;margin:0 0 12px">${escapeHtml(subject)}</h3>
+      <pre style="background:#f3f4f6;padding:16px;border-radius:8px;font-size:13px;white-space:pre-wrap">${escapeHtml(message)}</pre>
       <p style="color:#9ca3af;font-size:12px;margin-top:16px">Sent from NuCRM monitoring</p>
     </div>`,
     text: `${subject}\n\n${message}`,

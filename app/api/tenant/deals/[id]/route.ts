@@ -408,7 +408,7 @@ async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals
   // Send Email
   if (row.contactId) {
     try {
-      const { sendEmail } = await import('@/lib/email/service');
+      const [{ sendEmail }, { escapeHtml }] = await Promise.all([import('@/lib/email/service'), import('@/lib/email/escape-html')]);
       const { renderEmailLayout } = await import('@/lib/email/layout');
       const [contactData] = await db
         .select({
@@ -438,11 +438,11 @@ async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals
           to: contactData.email,
           subject: `Great news from ${contactData.tenantName}!`,
           html: renderEmailLayout({ title: `Great news from ${contactData.tenantName}!`, bodyHtml: `<div>
-            <p>Hi ${contactData.firstName || 'there'},</p>
-            <p>We're excited to move forward — your deal <strong>${row!.title}</strong> has been marked as <strong>Won</strong>!</p>
+            <p>Hi ${escapeHtml(String(contactData.firstName || 'there'))},</p>
+            <p>We're excited to move forward — your deal <strong>${escapeHtml(String(row!.title))}</strong> has been marked as <strong>Won</strong>!</p>
             <p>Our team will be in touch shortly with next steps.</p>
             <br/>
-            <p>Best regards,<br/>${contactData.tenantName} Team</p>
+            <p>Best regards,<br/>${escapeHtml(String(contactData.tenantName))} Team</p>
           </div>` }),
         });
         if (!emailResult.success) {
