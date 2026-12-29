@@ -46,6 +46,8 @@ interface OrderDraft {
   expectedDeliveryDate: string;
   notes: string;
   items: LineItemDraft[];
+  /** Set when the order is converted from a quote; links the order to it. */
+  quoteId?: string;
 }
 
 interface QuoteDraft {
@@ -116,6 +118,7 @@ export function orderPayload(form: OrderDraft) {
   return {
     title: form.title.trim(),
     contact_id: blankToNull(form.contactId),
+    ...(form.quoteId ? { quote_id: form.quoteId } : {}),
     order_date: blankToNull(form.orderDate),
     expected_delivery_date: blankToNull(form.expectedDeliveryDate),
     notes: blankToNull(form.notes),

@@ -142,6 +142,8 @@ export const quoteQuerySchema = z.object({
 export const createOrderSchema = z.object({
   contact_id: uuid,
   company_id: uuid,
+  /** The quote this order was converted from ("Convert to Order"). */
+  quote_id: uuid,
   title: z.string().trim().max(200).optional(),
   status: z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']).optional().default('pending'),
   order_date: z.string().date().optional().nullable(),

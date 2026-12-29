@@ -3,7 +3,7 @@
 Date: 2026-12-29. Method: read the record pages, APIs, database links (`drizzle/schema`), automation engine (`lib/automation`), public offer/booking/form endpoints and the 13 industry templates (`lib/modules/industry-templates.ts`).
 
 ## Short answer
-The sales chain is connected: **Lead → Contact/Deal → Quote → Invoice → Payment**. After the sale the chain stops. Orders, contracts, projects, tickets and subscriptions are separate islands, and the contact page does not show most of what a customer has. Automations can only create tasks and deals, so they cannot carry work from one module to the next. That is why the app feels siloed.
+The sales chain is connected: **Lead → Contact/Deal → Quote → Invoice → Payment**, and the contact page has Billing and Tickets tabs. After the sale the chain stops: orders, contracts, projects and subscriptions are islands, and the company page showed only contacts, leads and deals. Automations can only create tasks and deals, so they cannot carry work from one module to the next. That is why the app feels siloed.
 
 ## How real work flows (all industries)
 ```
@@ -31,7 +31,7 @@ Each arrow should be one click (or automatic) and carry the customer, company, d
 
 | # | Gap | Effect on users | Evidence |
 |---|---|---|---|
-| G1 | **Contact and company pages are not a 360° view.** Contact page reads calls, meetings, tasks, history, deals only. Company page reads only the company. | A salesperson or support agent cannot see a customer's quotes, invoices, open tickets, contracts, orders or projects in one place. They hop between modules and search. | `contact-detail-client.tsx` (APIs: calls, contacts, history, meetings, tasks) |
+| G1 | **Company page is not a 360° view.** It shows contacts, leads and deals only. *(Correction: the contact page does have Tickets and Billing tabs covering invoices, orders, contracts, subscriptions and quotes; the first version of this report missed them.)* | A B2B account's quotes, invoices, orders, contracts and tickets were reachable only module by module. | `app/tenant/companies/[id]/page.tsx` |
 | G2 | **Accepting an offer does nothing downstream.** It sets the quote to `accepted` and writes one activity. Deal stays in its stage, no invoice/order draft, no `quote.accepted` trigger, owner is not told. | The best moment in sales (customer said yes) needs manual work in 3 places. | `app/api/public/offers/[publicToken]/accept/route.ts` |
 | G3 | **Projects have no link to deal, contact or company.** `projects` only has `owner_id`. | Won work cannot be handed to delivery. Agencies, consultants, builders, IT services lose the thread. | `drizzle/schema/projects.ts` |
 | G4 | **Contracts are not linked to deals or quotes**, and no "Create contract" from a deal or accepted quote. | Legal step is retyped. | `contracts` has `contact_id company_id` only |
@@ -67,3 +67,16 @@ Each arrow should be one click (or automatic) and carry the customer, company, d
 8. **Mid-flow module prompts (G10).** On deal page: "Next: send a quote" with lock + upgrade when the module is off. *Small, and it sells upgrades.*
 
 Items 1, 2, 7 and 8 need no schema change and remove most of the "separate apps" feeling.
+
+## Status after fix pass (branch `fix/runtime-audit-2026-12-29`)
+
+| Gap | Status | Change |
+|---|---|---|
+| G1 | Fixed for companies | Company page lists the account's quotes, invoices, orders, contracts and tickets (10 most recent each, each read gated by the module's `*.view` permission). |
+| G2 | Partly fixed | Accepting an offer notifies the quote creator and the deal owner (deduplicated, best-effort after commit) with a link to the quote. The accepted quote shows Convert to Order, Convert to Invoice and Mark deal won. Still open: `quote.accepted` automation trigger and webhook event. |
+| G5 | Fixed | "Convert to Order" stores `quote_id` (validated against the tenant); the order page links its source quote and invoice. |
+| G10 | Fixed for nav and pages | Module-gated nav items locked with a reason; module 403s show "Open Modules" instead of a futile retry. |
+| G3, G4, G6 | Open | Need migrations (link projects, contracts, subscriptions to contact/company/deal). |
+| G7, G8, G9 | Open | Cross-module triggers/actions, real industry flows, stuck hand-offs in Next Actions. |
+
+Side finding: the orders list has a row button titled "Create Invoice" that opens the *order* create modal pre-filled from the order (`app/tenant/orders/page.tsx`, row actions). Label and action disagree.

@@ -297,6 +297,12 @@ export default function QuoteDetailPage() {
             >
               <Receipt className="w-3 h-3" /> Convert to Invoice
             </button>
+            {quote.dealId && (
+              // The customer said yes: the deal is the third hand-off, one click away.
+              <Link href={`/tenant/deals/${quote.dealId}`} className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-400 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors">
+                <CheckCircle className="w-3 h-3" /> Mark deal won
+              </Link>
+            )}
           </>
         )}
       </div>
