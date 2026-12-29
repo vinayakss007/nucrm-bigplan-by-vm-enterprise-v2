@@ -177,8 +177,8 @@ export default function SuperAdminModulesPage() {
         {[
           { label: 'Total Modules', value: failed ? '—' : modules.length, color: 'text-white' },
           { label: 'Free', value: failed ? '—' : modules.filter(m => m.planAccess?.free?.enabled).length, color: 'text-slate-400' },
-          { label: 'Starter', value: failed ? '—' : modules.filter(m => m.planAccess?.starter?.enabled).length, color: 'text-blue-400' },
-          { label: 'Pro', value: failed ? '—' : modules.filter(m => m.planAccess?.pro?.enabled).length, color: 'text-violet-400' },
+          { label: 'Pro', value: failed ? '—' : modules.filter(m => m.planAccess?.starter?.enabled).length, color: 'text-blue-400' },
+          { label: 'Business', value: failed ? '—' : modules.filter(m => m.planAccess?.pro?.enabled).length, color: 'text-violet-400' },
         ].map(s => (
           <div key={s.label} className="rounded-xl border border-white/10 bg-white/5 p-4">
             <p className="text-xs text-white/40">{s.label}</p>

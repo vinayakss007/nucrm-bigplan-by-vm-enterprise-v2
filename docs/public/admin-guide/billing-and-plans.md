@@ -8,8 +8,9 @@ Manage your workspace's subscription, understand plan limits, and handle payment
 
 ## Plans
 
-Your workspace is on a **plan** (for example free, starter, pro, or enterprise). The plan
-determines:
+Your workspace is on a **plan**: Free, Pro, Business or Enterprise. Internally these have the
+ids `free`, `starter`, `pro` and `enterprise`, so the plan sold as **Pro** has id `starter` and
+**Business** has id `pro`. The plan determines:
 
 - **Feature access** — which capabilities are unlocked.
 - **Resource limits** — caps on things like users, contacts, deals, automations, storage, API

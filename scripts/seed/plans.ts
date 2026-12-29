@@ -2,9 +2,12 @@
  * Canonical plan catalogue. Single source of truth for the dev seed (scripts/seed-dev.ts) and the
  * production-safe seed (scripts/seed-plans.ts).
  *
- * Prices match the public pricing page (/pricing): Free $0 (up to 2 users), Starter $29,
- * Professional $79, Enterprise $199, per user per month. The plan id for Professional is `pro`
- * everywhere (checkout enum, modules registry pricing, Stripe price catalog, billing UI), #3592.
+ * Prices match the public pricing page (/pricing): Free $0 (up to 2 users), Pro $29,
+ * Business $79, Enterprise $199, per user per month.
+ *
+ * Display names and ids differ on purpose. The ids `starter` and `pro` are stored on tenants and
+ * used by checkout, the modules registry, the Stripe price catalog and the billing UI (#3592), so
+ * they stay. Only the names changed: id `starter` is shown as "Pro" and id `pro` as "Business".
  * Record/contact allowances are soft allowances: they only block when USAGE_LIMITS=on.
  */
 export const PLAN_ROWS = [
@@ -23,7 +26,7 @@ export const PLAN_ROWS = [
   },
   {
     id: 'starter',
-    name: 'Starter',
+    name: 'Pro',
     slug: 'starter',
     description: 'For growing teams',
     priceMonthly: '29',
@@ -39,7 +42,7 @@ export const PLAN_ROWS = [
     // modules registry pricing, Stripe price catalog, billing UI). Seeding
     // `professional` created a plan the app could never resolve.
     id: 'pro',
-    name: 'Professional',
+    name: 'Business',
     slug: 'pro',
     description: 'For scaling businesses',
     priceMonthly: '79',

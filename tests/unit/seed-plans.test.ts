@@ -4,7 +4,8 @@ import { PLAN_ROWS } from '../../scripts/seed/plans';
 
 /** The production plan catalogue must match what /pricing promises, and be defined in exactly one place. */
 describe('plan catalogue (scripts/seed/plans.ts)', () => {
-  it('has the four canonical plan ids, with Professional as `pro` (#3592)', () => {
+  it('has the four canonical plan ids, with Business as `pro` (#3592, 0162)', () => {
+    expect(PLAN_ROWS.map((p) => p.name)).toEqual(['Free', 'Pro', 'Business', 'Enterprise']);
     expect(PLAN_ROWS.map((p) => p.id)).toEqual(['free', 'starter', 'pro', 'enterprise']);
   });
 

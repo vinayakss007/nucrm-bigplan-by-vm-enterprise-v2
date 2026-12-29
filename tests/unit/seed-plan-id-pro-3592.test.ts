@@ -48,7 +48,7 @@ describe('#3592 the seeded plan ids are canonical', () => {
     }
   });
 
-  it('keeps the display name while changing only the id and slug', () => {
-    expect(SEED).toMatch(/id: 'pro',\s*\n\s*name: 'Professional',\s*\n\s*slug: 'pro',/);
+  it('keeps id and slug `pro` while the display name is Business (0162)', () => {
+    expect(SEED).toMatch(/id: 'pro',\s*\n\s*name: 'Business',\s*\n\s*slug: 'pro',/);
   });
 });

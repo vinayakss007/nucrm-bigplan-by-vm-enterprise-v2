@@ -13,6 +13,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import Link from 'next/link';
 import { ArrowLeft, Building2, Mail, Users, Calendar, Shield, Edit, Save, Loader2, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { planLabel } from '@/lib/billing/plan-labels';
 
 interface Tenant {
   id: string;
@@ -221,7 +222,7 @@ export default function TenantDetailPage() {
                   className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-transparent text-sm"
                 >
                   {['free', 'starter', 'pro', 'enterprise'].map(p => (
-                    <option key={p} value={p}>{p}</option>
+                    <option key={p} value={p}>{planLabel(p)}</option>
                   ))}
                 </select>
               </div>
@@ -232,7 +233,7 @@ export default function TenantDetailPage() {
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_COLORS[tenant.status] || 'bg-slate-500/15 text-slate-400'}`}>
                   {tenant.status}
                 </span>
-                <span className="text-sm text-muted-foreground capitalize">{tenant.plan_name || tenant.plan_id} plan</span>
+                <span className="text-sm text-muted-foreground capitalize">{tenant.plan_name || planLabel(tenant.plan_id)} plan</span>
               </div>
               {tenant.billing_type && (
                 <p className="text-sm">Billing: <span className="capitalize">{tenant.billing_type}</span></p>

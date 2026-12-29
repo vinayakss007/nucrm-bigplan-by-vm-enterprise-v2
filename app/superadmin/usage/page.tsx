@@ -10,6 +10,7 @@ import { BarChart3, RefreshCw, Search, AlertTriangle, ChevronDown, ChevronUp } f
 import { cn } from '@/lib/utils';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/charts/lazy-recharts';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { planLabel } from '@/lib/billing/plan-labels';
 
 interface TenantUsage {
   id: string;
@@ -192,7 +193,7 @@ export default function UsagePage() {
                   <p className="text-sm font-medium text-white">{t.name}</p>
                   <p className={cn('text-[10px] capitalize mt-0.5', t.status==='active'?'text-emerald-400':t.status==='trialing'?'text-amber-400':'text-white/30')}>{t.status}</p>
                 </td>
-                <td className="px-4 py-3"><span className={cn('text-xs font-semibold capitalize', PLAN_COLORS[t.plan_id]||'text-white/30')}>{t.plan_id}</span></td>
+                <td className="px-4 py-3"><span className={cn('text-xs font-semibold capitalize', PLAN_COLORS[t.plan_id]||'text-white/30')}>{planLabel(t.plan_id)}</span></td>
                 {[
                   { used:t.current_contacts, max:t.max_contacts, pct:t.contact_pct },
                   { used:t.current_deals,    max:t.max_deals,    pct:0 },

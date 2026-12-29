@@ -220,7 +220,7 @@ describe('tenant settings audit: one read, two opposite failures (#2872)', () =>
     wrapped(<TenantSettingsAuditPage />);
     expect(screen.getByText('Acme Freight')).toBeTruthy();
     expect(screen.getByText('acme-freight')).toBeTruthy();
-    expect(screen.getByText('enterprise')).toBeTruthy();
+    expect(screen.getByText('Enterprise')).toBeTruthy(); // plan id shown by its name (0162)
     expect(screen.getByText('active')).toBeTruthy();
     expect(statValue('Members')).toBe('7');
     expect(statValue('Users')).toBe('12');

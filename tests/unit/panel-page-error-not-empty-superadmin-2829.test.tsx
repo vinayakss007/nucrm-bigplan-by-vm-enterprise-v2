@@ -219,8 +219,8 @@ const PANELS: Panel[] = [
     numbers: [
       { label: 'Total Modules', onRows: '1' },
       { label: 'Free', onRows: '0' },
-      { label: 'Starter', onRows: '1' },
       { label: 'Pro', onRows: '1' },
+      { label: 'Business', onRows: '1' },
     ],
   },
   {
