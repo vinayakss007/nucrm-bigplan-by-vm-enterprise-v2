@@ -71,7 +71,9 @@ export class CriticalDataCapture {
     try {
       // One read for the whole batch instead of one round trip per record (#4067).
       const result = await db.execute(
-        sql`SELECT * FROM ${sql.identifier(tableName)} WHERE id = ANY(${recordIds})`
+        // One array parameter cast to uuid[]: interpolating the JS array made drizzle expand it into separate params,
+        // so this always failed and the catch below silently skipped the pre-delete safety copy.
+        sql`SELECT * FROM ${sql.identifier(tableName)} WHERE id = ANY(${sql.param(recordIds)}::uuid[])`
       );
       const rows = Array.isArray(result.rows) ? result.rows : [];
       const retainedUntil = new Date(Date.now() + RETENTION_DAYS * 24 * 60 * 60 * 1000);
