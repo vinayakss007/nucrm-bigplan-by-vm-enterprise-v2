@@ -212,7 +212,15 @@ export async function getAllFlags(): Promise<FeatureFlag[]> {
   const redis = getRedisClient();
   if (redis) {
     try {
-      const keys = await redis.keys('ff:*');
+      // SCAN, not KEYS: KEYS blocks Redis while it walks the whole keyspace.
+      const found = new Set<string>();
+      let cursor = '0';
+      do {
+        const [next, batch] = await redis.scan(cursor, 'MATCH', 'ff:*', 'COUNT', '100');
+        cursor = next;
+        for (const k of batch) found.add(k);
+      } while (cursor !== '0');
+      const keys = [...found];
       if (keys.length > 0) {
         const values = await redis.mget(...keys);
         for (const raw of values) {
