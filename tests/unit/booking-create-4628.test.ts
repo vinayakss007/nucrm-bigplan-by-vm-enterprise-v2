@@ -31,6 +31,8 @@ const H = vi.hoisted(() => {
   };
 
   state.tx = {
+    // lockTenantRow (tenant row FOR UPDATE before any write; lib/db/tenant-lock.ts)
+    execute: async () => ({ rows: [] }),
     select: () => ({
       from: (t: { __table: string }) => ({
         where: () => ({

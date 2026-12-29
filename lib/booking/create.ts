@@ -35,6 +35,7 @@ import {
   weekdayKey,
 } from './availability';
 import { findBookingLinkBySlug, type BookingLinkRowLike } from './service';
+import { lockTenantRow } from '@/lib/db/tenant-lock';
 
 export interface CreateBookingInput {
   guestName: string;
@@ -121,6 +122,7 @@ export async function createBooking(
   let committed: BookingCommitted | null = null;
   try {
     committed = await withTenantContext(link.tenantId, NO_USER_SENTINEL, async (tx) => {
+      await lockTenantRow(tx, link.tenantId);
       const [fresh] = await tx
         .select({
           id: bookingLinks.id,

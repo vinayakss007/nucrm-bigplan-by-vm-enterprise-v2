@@ -22,6 +22,7 @@ import { contacts, deals, tasks, companies, leads, projects, tenants } from '@/d
 import { setIncludeDeleted } from '@/lib/db/rls';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import type { db as dbType } from '@/drizzle/db';
+import { lockTenantRow } from '@/lib/db/tenant-lock';
 
 /** Cap for one bulk restore request; the sibling bulk routes use the same 500. */
 export const MAX_BULK_RESTORE = 500;
@@ -110,6 +111,8 @@ export async function restoreTrashRow(
   // setIncludeDeleted() on the outer db client would not carry into the tx.
   return db.transaction(async (tx): Promise<RestoreRowOutcome> => {
     await setIncludeDeleted(tx);
+    // restoring a contact bumps the tenant counter: same lock order as every contact writer
+    if (resourceType === 'contact') await lockTenantRow(tx, ctx.tenantId);
 
     const [current] = await tx
       .select({ updatedAt: table.updatedAt })

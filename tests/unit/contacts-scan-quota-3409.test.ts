@@ -37,6 +37,8 @@ const state = vi.hoisted(() => ({
   writes: [] as string[],
   /** did the transaction issue the FOR UPDATE read? */
   locked: false,
+  /** did the transaction take the tenant-row lock (lockTenantRow) before writing? */
+  rowLocked: false,
   /** how many transactions were opened (a refused pre-flight opens none) */
   transactions: 0,
   /** what the pre-flight answered; null means "let it through" */
@@ -66,6 +68,8 @@ function insertable(rows: unknown[]) {
 }
 
 const tx = {
+  // lockTenantRow: SELECT ... FOR UPDATE on the tenant row, always first (lock order, lib/db/tenant-lock.ts)
+  execute: () => { state.rowLocked = true; state.writes.push('lock:tenant-row'); return Promise.resolve({ rows: [] }); },
   select: () => {
     const builder: Record<string, unknown> = {};
     const chain = () => builder;
@@ -163,6 +167,7 @@ beforeEach(() => {
   state.bumpFails = false;
   state.writes = [];
   state.locked = false;
+  state.rowLocked = false;
   state.transactions = 0;
   state.preflight = null;
   state.enforce = true;
@@ -224,11 +229,13 @@ describe('the card scanner charges the plan like every other contact door (#3409
     expect(state.writes).toHaveLength(0);
   });
 
-  it('with enforcement off the write still bumps, and no lock is taken', async () => {
+  it('with enforcement off the write still bumps; the quota re-read is skipped but the row lock is still taken first', async () => {
     state.enforce = false;
     const res = await callScan();
     expect(res.status).toBe(201);
-    expect(state.locked).toBe(false);
+    expect(state.locked).toBe(false); // no plan/quota re-read
+    expect(state.rowLocked).toBe(true); // lock order: tenant row before any write (deadlock fix)
+    expect(state.writes[0]).toBe('lock:tenant-row');
     expect(state.writes).toContain('update:counter');
   });
 

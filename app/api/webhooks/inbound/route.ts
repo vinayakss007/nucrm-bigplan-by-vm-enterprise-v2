@@ -30,6 +30,7 @@ import { logError } from '@/lib/errors-server';
 import { devLogger } from '@/lib/dev-logger';
 import { validateJsonb } from '@/lib/validation/jsonb';
 import { apiFail } from '@/lib/api/api-envelope';
+import { lockTenantRow } from '@/lib/db/tenant-lock';
 import {
   applyFieldMappings,
   loadFieldMappings,
@@ -381,6 +382,7 @@ async function handleContact(
   userId: string,
   tx: RlsTransaction
 ): Promise<EntityResult> {
+  await lockTenantRow(tx, tenantId); // may create a contact + bump the counter: lock first (lib/db/tenant-lock.ts)
   const d = normalizeFields(raw);
 
   const email = sanitizeString(d['email'] as string, 255)?.toLowerCase() ?? null;
@@ -458,9 +460,7 @@ async function handleContact(
     createdAt: new Date(),
   }).returning({ id: contacts.id });
 
-  // #3409: an inbound webhook is a contact-creating door like any other, and
-  // this one answered `action: 'created'` while the tenant's quota column stayed
-  // where it was. The update paths above must NOT pay — they admit no row.
+  // #3409: a contact-creating door like any other; the update paths above must NOT pay (they admit no row).
   if (newContact) {
     await tx
       .update(tenants)
