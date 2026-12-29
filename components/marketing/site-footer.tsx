@@ -9,6 +9,7 @@ import { STUDIO_PRODUCTS } from '@/lib/marketing/abetworks';
 import { Icon } from './icon';
 import { AbetworksWordmark, Logo } from './logo';
 import { SocialIcon } from './social-icons';
+import { IconTile } from './ui';
 
 /**
  * Mega footer.
@@ -64,10 +65,8 @@ export function SiteFooter() {
                   href={`/abetworks/${p.slug}`}
                   className="group flex items-start gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-2.5 transition-colors hover:border-sky-400/25 hover:bg-white/[0.045]"
                 >
-                  <span
-                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${p.accent} ring-1 ring-inset ring-white/20`}
-                  >
-                    <Icon name={p.icon} className="h-3.5 w-3.5 text-white" />
+                  <span className="mt-0.5 shrink-0">
+                    <IconTile name={p.icon} accent={p.accent} size="xs" />
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[13px] font-semibold text-slate-200 group-hover:text-white">{p.name}</span>

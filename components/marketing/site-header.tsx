@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NAV } from '@/lib/marketing/site';
 import { Icon } from './icon';
 import { Logo } from './logo';
+import { IconTile, TILE_TONES } from './ui';
 
 /**
  * Marketing header.
@@ -191,48 +192,44 @@ export function SiteHeader() {
             aria-hidden={!on}
             inert={!on}
           >
-            <div className="mk-glass mk-overlay-glass mt-2 w-full max-w-[1100px] overflow-hidden rounded-2xl border border-white/[0.1] shadow-[0_40px_90px_-30px_rgba(0,0,0,0.9)]">
+            <div className="mk-menu mt-2 w-full max-w-[1100px] overflow-hidden rounded-2xl">
               <div className={`grid gap-0 ${group.feature ? 'lg:grid-cols-[1fr_1fr_1fr_0.9fr]' : 'lg:grid-cols-3'}`}>
-                {group.columns.map((col) => (
-                  <div key={col.heading} className="border-white/[0.07] p-5 lg:border-r">
-                    <div className="mk-eyebrow mb-3" style={{ color: '#cbd5e1' }}>{col.heading}</div>
-                    <ul className="space-y-0.5">
-                      {col.links.map((l) => (
-                        <li key={l.href + l.label}>
-                          <Link prefetch={false}
-                            href={l.href}
-                            className="group flex gap-3 rounded-xl p-2 transition-colors hover:bg-white/[0.05]"
-                          >
-                            {l.icon && (
-                              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-slate-400 transition-colors group-hover:border-sky-400/30 group-hover:text-sky-300">
-                                <Icon name={l.icon} className="h-3.5 w-3.5" />
+                {group.columns.map((col, ci) => {
+                  const tone = TILE_TONES[ci % TILE_TONES.length];
+                  return (
+                    <div key={col.heading} className="mk-menu-col p-4">
+                      <div className="mk-menu-eyebrow mk-eyebrow mb-2 px-2">{col.heading}</div>
+                      <ul className="space-y-0.5">
+                        {col.links.map((l) => (
+                          <li key={l.href + l.label}>
+                            <Link prefetch={false} href={l.href} className="mk-menu-item group flex items-center gap-3 rounded-xl p-2">
+                              {l.icon && <IconTile name={l.icon} variant="soft" tone={tone} size="sm" />}
+                              <span className="min-w-0 flex-1">
+                                <span className="mk-menu-label block text-[13.5px] font-semibold">{l.label}</span>
+                                {l.desc && <span className="mk-menu-desc mt-0.5 block text-[12px] leading-snug">{l.desc}</span>}
                               </span>
-                            )}
-                            <span className="min-w-0">
-                              <span className="block text-[13.5px] font-semibold text-slate-200 group-hover:text-white">
-                                {l.label}
-                              </span>
-                              {l.desc && <span className="mk-tiny mt-0.5 block" style={{ color: '#94a3b8' }}>{l.desc}</span>}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+                              <Icon name="ArrowUpRight" className="mk-menu-arrow h-3.5 w-3.5 shrink-0" />
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })}
 
                 {group.feature && (
-                  <div className="relative overflow-hidden bg-gradient-to-br from-blue-600/22 via-sky-600/10 to-transparent p-5">
-                    <div className="mk-dot-bg pointer-events-none absolute inset-0 opacity-40" aria-hidden />
-                    <div className="relative">
-                      <div className="mk-h4 text-white">{group.feature.heading}</div>
-                      <p className="mk-small mt-2" style={{ color: '#cbd5e1' }}>{group.feature.body}</p>
-                      <Link prefetch={false}
-                        href={group.feature.href}
-                        className="mk-link mt-4 inline-flex items-center gap-1.5 text-[13px]"
-                      >
+                  <div className="mk-menu-feature relative overflow-hidden p-5">
+                    <div className="mk-dot-bg pointer-events-none absolute inset-0 opacity-30" aria-hidden />
+                    <div className="relative flex h-full flex-col">
+                      <span className="mk-menu-badge inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold">
+                        <Icon name="Sparkles" className="h-3 w-3" />
+                        Why NuCRM
+                      </span>
+                      <div className="mk-h4 mk-menu-label mt-3">{group.feature.heading}</div>
+                      <p className="mk-small mk-menu-desc mt-2">{group.feature.body}</p>
+                      <Link prefetch={false} href={group.feature.href} className="mk-menu-cta group mt-auto inline-flex w-fit items-center gap-1.5 pt-4 text-[13px] font-semibold">
                         {group.feature.cta}
-                        <Icon name="ArrowRight" className="h-3.5 w-3.5" />
+                        <Icon name="ArrowRight" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                       </Link>
                     </div>
                   </div>
@@ -289,9 +286,9 @@ export function SiteHeader() {
                             <Link prefetch={false}
                               key={l.href + l.label}
                               href={l.href}
-                              className="flex min-h-[42px] items-center gap-2.5 rounded-lg px-1 text-[14px] text-slate-400"
+                              className="flex min-h-[44px] items-center gap-3 rounded-lg px-1 text-[14px] text-slate-300"
                             >
-                              {l.icon && <Icon name={l.icon} className="h-4 w-4 text-slate-600" />}
+                              {l.icon && <IconTile name={l.icon} variant="soft" size="xs" tone="copper" />}
                               {l.label}
                             </Link>
                           ))}

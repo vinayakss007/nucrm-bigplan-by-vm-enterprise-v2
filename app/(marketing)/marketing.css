@@ -169,6 +169,109 @@
   }
 }
 
+/* ── Icon tiles ─────────────────────────────────────────────────────── */
+
+/* Solid tile: lit edge, glossy top half, inner shade. The accent gradient and
+   the glow underneath come from the component so every module keeps its hue. */
+.mk-tile { isolation: isolate; transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+.mk-tile:not(.mk-tile-soft) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -10px 16px -8px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.mk-tile:not(.mk-tile-soft)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 52%);
+  pointer-events: none;
+}
+.group:hover > .mk-tile,
+.group:hover .mk-tile { transform: translateY(-2px) scale(1.04); }
+
+/* Soft tile: duotone. A tinted surface and a coloured glyph, one hue per tone. */
+.mk-tile-soft {
+  --tn: #cf8152;
+  --tn-ink: #f0b98a;
+  color: var(--tn-ink);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--tn) 26%, transparent), color-mix(in srgb, var(--tn) 7%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tn) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.mk-tile-soft[data-tone='amber'] { --tn: #e4b66f; --tn-ink: #f3cf94; }
+.mk-tile-soft[data-tone='rose'] { --tn: #d9677a; --tn-ink: #f0a1ae; }
+.mk-tile-soft[data-tone='teal'] { --tn: #3fb5a6; --tn-ink: #7fdacd; }
+.mk-tile-soft[data-tone='indigo'] { --tn: #7f8cf0; --tn-ink: #b3bcff; }
+.mk-tile-soft[data-tone='emerald'] { --tn: #4cbf86; --tn-ink: #8fe0b7; }
+.mk-root:has(.mk-home) .mk-tile-soft { --tn-ink: color-mix(in srgb, var(--tn) 78%, #2d2a23); }
+@media (prefers-reduced-motion: reduce) {
+  .mk-tile, .group:hover .mk-tile { transition: none; transform: none; }
+}
+
+/* ── Navigation mega-menu ───────────────────────────────────────────── */
+
+.mk-menu {
+  --menu-bg: linear-gradient(180deg, rgba(36, 31, 24, 0.99), rgba(24, 21, 16, 0.99));
+  --menu-line: rgba(243, 230, 208, 0.12);
+  --menu-eyebrow: #b3a692;
+  --menu-label: #f7f1e7;
+  --menu-desc: #a99e8c;
+  --menu-hover: rgba(246, 235, 215, 0.06);
+  --menu-hover-line: rgba(212, 139, 83, 0.4);
+  --menu-accent: #e8aa70;
+  background: var(--menu-bg);
+  border: 1px solid var(--menu-line);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 40px 90px -30px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+.mk-root:has(.mk-home) .mk-menu {
+  --menu-bg: linear-gradient(180deg, #fffdf8, #f7f1e5);
+  --menu-line: rgba(49, 45, 37, 0.13);
+  --menu-eyebrow: #6b6152;
+  --menu-label: #26251f;
+  --menu-desc: #5c5445;
+  --menu-hover: rgba(169, 79, 50, 0.07);
+  --menu-hover-line: rgba(169, 79, 50, 0.3);
+  --menu-accent: #a94f32;
+  box-shadow: 0 30px 70px -28px rgba(52, 43, 30, 0.35), 0 2px 8px rgba(52, 43, 30, 0.06);
+}
+.mk-menu-col + .mk-menu-col { border-left: 1px solid var(--menu-line); }
+.mk-menu-eyebrow { color: var(--menu-eyebrow); }
+.mk-menu .mk-menu-label { color: var(--menu-label); }
+.mk-menu .mk-menu-desc { color: var(--menu-desc); font-weight: 400; }
+.mk-menu-item {
+  position: relative;
+  border: 1px solid transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.mk-menu-item:hover,
+.mk-menu-item:focus-visible { background: var(--menu-hover); border-color: var(--menu-hover-line); transform: translateX(2px); }
+.mk-menu-arrow { color: var(--menu-accent); opacity: 0; transform: translate(-4px, 4px); transition: opacity 0.2s ease, transform 0.25s ease; }
+.mk-menu-item:hover .mk-menu-arrow,
+.mk-menu-item:focus-visible .mk-menu-arrow { opacity: 1; transform: translate(0, 0); }
+.mk-menu-feature {
+  background:
+    radial-gradient(ellipse 90% 70% at 100% 0%, rgba(212, 139, 83, 0.3), transparent 65%),
+    linear-gradient(160deg, rgba(212, 139, 83, 0.1), transparent 60%);
+  border-left: 1px solid var(--menu-line);
+}
+.mk-root:has(.mk-home) .mk-menu-feature {
+  background:
+    radial-gradient(ellipse 90% 70% at 100% 0%, rgba(205, 142, 78, 0.28), transparent 65%),
+    linear-gradient(160deg, rgba(169, 79, 50, 0.07), transparent 60%);
+}
+.mk-menu-badge { color: var(--menu-accent); background: color-mix(in srgb, var(--menu-accent) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--menu-accent) 32%, transparent); }
+.mk-menu .mk-menu-cta { color: var(--menu-accent); }
+@media (prefers-reduced-motion: reduce) {
+  .mk-menu-item, .mk-menu-arrow { transition: none; transform: none; }
+}
+
+/* ── Dark inner pages: bring accent text onto the copper palette ────────
+   Pages written before the palette change still carry sky/cyan/indigo accent
+   text, which reads as a stray blue against copper. The homepage already remaps
+   these (see the .mk-home block); this does the same for the dark pages. Text
+   colours only: gradient tiles keep their per-module hues. */
+.mk-root:not(:has(.mk-home)) :is(.text-sky-200, .text-sky-300, .text-sky-400, .text-cyan-300, .text-indigo-300) { color: var(--mk-sky); }
+.mk-root:not(:has(.mk-home)) .hover\:text-sky-300:hover,
+.mk-root:not(:has(.mk-home)) .group:hover .group-hover\:text-sky-300 { color: var(--mk-pearl); }
+
 /* Hairline gradient edge used on hero panels and feature cards. */
 .mk-edge {
   position: relative;
@@ -1005,6 +1108,8 @@
    Restore the pre-remap Tailwind values inside the mock; the higher
    specificity (two classes + attribute) beats the remap rules. */
 .mk-home .mk-home-product .text-white { color: #ffffff !important; }
+/* Solid icon tiles keep their own hue and a white glyph on the light page. */
+.mk-home .mk-tile:not(.mk-tile-soft) .text-white { color: #ffffff !important; }
 .mk-home .mk-home-product [class*='text-slate-100'] { color: #f1f5f9 !important; }
 .mk-home .mk-home-product [class*='text-slate-200'] { color: #e2e8f0 !important; }
 .mk-home .mk-home-product [class*='text-slate-300'] { color: #cbd5e1 !important; }
@@ -1013,8 +1118,8 @@
 .mk-home .mk-home-product [class*='text-slate-600'] { color: #475569 !important; }
 .mk-home [class*='border-white/'] { border-color: rgba(49, 45, 37, .13) !important; }
 .mk-home [class*='bg-white/[0.0'], .mk-home [class*='bg-black/'] { background-color: rgba(86, 71, 50, .045) !important; }
-.mk-home [class*='from-blue-'], .mk-home [class*='from-sky-'], .mk-home [class*='from-cyan-'], .mk-home [class*='from-indigo-'], .mk-home [class*='from-violet-'] { --tw-gradient-from: #a94f32 var(--tw-gradient-from-position) !important; --tw-gradient-to: rgb(169 79 50 / 0) var(--tw-gradient-to-position) !important; }
-.mk-home [class*='to-blue-'], .mk-home [class*='to-sky-'], .mk-home [class*='to-cyan-'], .mk-home [class*='to-indigo-'], .mk-home [class*='to-violet-'] { --tw-gradient-to: #d0a261 var(--tw-gradient-to-position) !important; }
+.mk-home [class*='from-blue-']:not(.mk-tile *), .mk-home [class*='from-sky-']:not(.mk-tile *), .mk-home [class*='from-cyan-']:not(.mk-tile *), .mk-home [class*='from-indigo-']:not(.mk-tile *), .mk-home [class*='from-violet-']:not(.mk-tile *) { --tw-gradient-from: #a94f32 var(--tw-gradient-from-position) !important; --tw-gradient-to: rgb(169 79 50 / 0) var(--tw-gradient-to-position) !important; }
+.mk-home [class*='to-blue-']:not(.mk-tile *), .mk-home [class*='to-sky-']:not(.mk-tile *), .mk-home [class*='to-cyan-']:not(.mk-tile *), .mk-home [class*='to-indigo-']:not(.mk-tile *), .mk-home [class*='to-violet-']:not(.mk-tile *) { --tw-gradient-to: #d0a261 var(--tw-gradient-to-position) !important; }
 .mk-home section[id] { scroll-margin-top: 88px; }
 .mk-home section[id] .mk-h2, .mk-home section[id] .mk-h3, .mk-home section[id] .mk-h4 { color: #2d2a23; }
 .mk-home section:nth-of-type(even) {
