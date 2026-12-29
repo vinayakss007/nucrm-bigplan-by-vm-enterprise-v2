@@ -161,4 +161,76 @@ describe('db/runParallelReads (#4055 parallel-read escape hatch)', () => {
     const bVal: boolean = b;
     expect([sLen, nPlus, bVal]).toEqual([1, 43, true]);
   });
+  // #5177: the request already holds its pinned client while it waits for
+  // workers. When the pool has nothing spare, fanning out makes every in-flight
+  // request wait on the others, so the reads must run on the held connection.
+  describe('pool starvation (#5177)', () => {
+    const counters = (c: { max: number; total: number; idle: number; waiting: number }) =>
+      Object.assign(mockPool, {
+        options: { max: c.max },
+        totalCount: c.total,
+        idleCount: c.idle,
+        waitingCount: c.waiting,
+      });
+    const clearCounters = () => {
+      for (const k of ['options', 'totalCount', 'idleCount', 'waitingCount']) {
+        delete (mockPool as Record<string, unknown>)[k];
+      }
+    };
+
+    it('checks out no worker clients when the pool has no spare connections', async () => {
+      const { withPinnedConnection, getPinnedClient, runParallelReads } = await import('@/lib/db/request-connection');
+      try {
+        await withPinnedConnection(async () => {
+          const parent = getPinnedClient();
+          counters({ max: 10, total: 10, idle: 0, waiting: 3 });
+          const before = mockPool.connect.mock.calls.length;
+          const seen: unknown[] = [];
+          const task = (n: number) => async () => { seen.push(getPinnedClient()); return n; };
+
+          const res = await runParallelReads([task(1), task(2), task(3)], { concurrency: 4 });
+
+          expect(res).toEqual([1, 2, 3]);
+          expect(mockPool.connect.mock.calls.length).toBe(before);
+          expect(seen.every((c) => c === parent)).toBe(true);
+        });
+      } finally {
+        clearCounters();
+      }
+    });
+
+    it('never takes the last spare connection and never exceeds what is spare', async () => {
+      const { withPinnedConnection, runParallelReads } = await import('@/lib/db/request-connection');
+      try {
+        await withPinnedConnection(async () => {
+          // 10 max, 8 open, 1 idle => 3 could be handed out; one stays back => 2 workers.
+          counters({ max: 10, total: 8, idle: 1, waiting: 0 });
+          const before = mockPool.connect.mock.calls.length;
+          const res = await runParallelReads(
+            [async () => 1, async () => 2, async () => 3, async () => 4],
+            { concurrency: 4 },
+          );
+          expect(res).toEqual([1, 2, 3, 4]);
+          expect(mockPool.connect.mock.calls.length - before).toBe(2);
+        });
+      } finally {
+        clearCounters();
+      }
+    });
+
+    it('runs the work on the held connection when a worker cannot check one out', async () => {
+      const { withPinnedConnection, runParallelReads } = await import('@/lib/db/request-connection');
+      try {
+        await withPinnedConnection(async () => {
+          counters({ max: 10, total: 2, idle: 0, waiting: 0 });
+          mockPool.connect.mockRejectedValueOnce(new Error('timeout exceeded when trying to connect'));
+          mockPool.connect.mockRejectedValueOnce(new Error('timeout exceeded when trying to connect'));
+          const res = await runParallelReads([async () => 'a', async () => 'b', async () => 'c'], { concurrency: 2 });
+          expect(res).toEqual(['a', 'b', 'c']);
+        });
+      } finally {
+        clearCounters();
+      }
+    });
+  });
 });

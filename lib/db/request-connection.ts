@@ -378,6 +378,33 @@ const SNAPSHOT_GUCS_SQL =
   "current_setting('app.current_user', true) AS current_user, " +
   "current_setting('app.is_super_admin', true) AS is_super_admin";
 
+/**
+ * How many more connections the pool could hand out right now without making
+ * anyone wait, or undefined when the pool does not expose its counters.
+ *
+ * Why this exists (#5177): the request already HOLDS its pinned client while it
+ * waits for these workers. Under load every in-flight request does the same, so
+ * a pool of N is fully held by requests that are each waiting for a second (or
+ * fifth) connection that only another waiting request could release. Nothing
+ * makes progress until connectionTimeoutMillis fires and the request 500s.
+ * Fanning out is only worth it when connections are actually spare.
+ */
+function spareConnections(pool: ReturnType<typeof getPool>): number | undefined {
+  const p = pool as unknown as {
+    options?: { max?: number };
+    totalCount?: number;
+    idleCount?: number;
+    waitingCount?: number;
+  };
+  const max = p.options?.max;
+  if (typeof max !== 'number' || typeof p.totalCount !== 'number') return undefined;
+  const idle = p.idleCount ?? 0;
+  const waiting = p.waitingCount ?? 0;
+  // Idle clients plus room to open new ones, minus callers already queued, and
+  // one kept back so a fan-out never takes the last connection in the pool.
+  return Math.max(0, idle + (max - p.totalCount) - waiting - 1);
+}
+
 export async function runParallelReads<T extends readonly unknown[]>(
   tasks: { [K in keyof T]: () => Promise<T[K]> },
   options?: ParallelReadsOptions,
@@ -403,13 +430,23 @@ export async function runParallelReads<T extends readonly unknown[]>(
     // Carrier-only snapshot (or empty fail-closed GUCs) still steps below.
   }
 
-  const workers = Math.max(1, Math.min(options?.concurrency ?? 4, fns.length));
+  let workers = Math.max(1, Math.min(options?.concurrency ?? 4, fns.length));
+  const spare = spareConnections(getPool());
+  if (spare !== undefined) workers = Math.min(workers, spare);
+  const done: boolean[] = new Array(fns.length).fill(false);
   const results: unknown[] = new Array(fns.length);
   let next = 0;
   let failed = false;
 
   const worker = async (): Promise<void> => {
-    const raw = await getPool().connect();
+    let raw: PoolClient;
+    try {
+      raw = await getPool().connect();
+    } catch {
+      // No connection to spare after all: leave the work for the fallback below
+      // instead of failing a read the pinned client can run itself.
+      return;
+    }
     const leakId = trackClient(new Error('parallel-read client acquired (#4055)'));
     try {
       await raw.query(
@@ -423,6 +460,7 @@ export async function runParallelReads<T extends readonly unknown[]>(
           if (i >= fns.length) return;
           try {
             results[i] = await fns[i]!();
+            done[i] = true;
           } catch (err) {
             failed = true;
             throw err;
@@ -438,5 +476,14 @@ export async function runParallelReads<T extends readonly unknown[]>(
   };
 
   await Promise.all(Array.from({ length: workers }, () => worker()));
+
+  // Whatever no worker ran (no spare connections, or a worker could not check one
+  // out) runs one at a time on the connection this request already holds.
+  for (let i = 0; i < fns.length && !failed; i++) {
+    if (!done[i]) {
+      results[i] = await fns[i]!();
+      done[i] = true;
+    }
+  }
   return results as unknown as T;
 }
