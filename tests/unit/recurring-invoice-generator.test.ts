@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NextRequest } from 'next/server';
 import type { CronTenantSweep } from '@/lib/cron/tenant-scope';
+import { eq as mockedEq } from 'drizzle-orm';
 
 // ── Captured writes so tests can assert on what the cron inserted/updated ─────
 type Row = Record<string, unknown>;
 const inserted: { table: string; values: Row | Row[] }[] = [];
 const updated: { set: Row }[] = [];
+/** When set, the locked re-read reports this schedule (another run already advanced it). */
+let lockedSchedule: string | null = null;
+const ID_COL = 'invoices.id';
 
 // The list of due templates the SELECT on `invoices` returns.
 let dueTemplates: Row[] = [];
@@ -53,9 +57,17 @@ function makeSelectChain() {
 // Transaction stub: provides select (for MAX number), insert, update, execute.
 const tx = {
   execute: vi.fn().mockResolvedValue(undefined),
-  select: vi.fn().mockReturnValue({
-    from: () => ({ where: () => Promise.resolve([{ maxNum: 41 }]) }),
-  }),
+  // where() serves the MAX(number) read; .for('update') is the in-transaction re-read of the
+  // template's schedule, answered from the template the route just named in eq(invoices.id, …).
+  select: vi.fn().mockImplementation(() => ({
+    from: () => ({ where: () => Object.assign(Promise.resolve([{ maxNum: 41 }]), {
+      for: () => {
+        const ids = vi.mocked(mockedEq).mock.calls.filter((c) => c[0] === ID_COL).map((c) => c[1]);
+        const t = dueTemplates.find((d) => d['id'] === ids[ids.length - 1]);
+        return Promise.resolve(t ? [{ nextBillingDate: lockedSchedule ?? t['nextBillingDate'], isRecurring: true }] : []);
+      },
+    }) }),
+  })),
   insert: vi.fn().mockImplementation((table: unknown) => ({
     values: (vals: Row | Row[]) => {
       inserted.push({ table: String(table), values: vals });
@@ -167,12 +179,26 @@ describe('recurring-invoice-generator cron', () => {
     updated.length = 0;
     dueTemplates = [];
     lineItems = [];
+    lockedSchedule = null;
     mockSweepTenants.mockImplementation(async (_context, body) => {
       await body(TENANT_A);
       return { visited: 1, skipped: [], failed: [] };
     });
     // #3298: no `@/lib/crypto` stub — makeReq() sends the real CRON_SECRET and the
     // denial case sends no header at all.
+  });
+
+  it('does not bill a template twice when another run already advanced it (no duplicate invoice, no skipped period)', async () => {
+    dueTemplates = [templateFixture()];
+    lineItems = [lineItemFixture];
+    // The template was read as due on 2026-02-01, but by the time this run holds the row lock
+    // another run has billed it and moved the schedule on.
+    lockedSchedule = '2026-03-01';
+    const { POST } = await import('@/app/api/cron/recurring-invoice-generator/route');
+    const body = await (await POST(makeReq())).json();
+    expect(body).toMatchObject({ ok: true, due: 1, generated: 0, already_billed: 1, failed: 0 });
+    expect(inserted).toHaveLength(0);
+    expect(updated).toHaveLength(0);
   });
 
   it('rejects requests without a valid cron secret', async () => {
@@ -388,9 +414,9 @@ describe('recurring-invoice-generator cron', () => {
     const tenantEqs = vi
       .mocked(eq)
       .mock.calls.filter(([column, value]) => column === 'invoices.tenant_id' && value === TENANT_A);
-    // due-template scan, MAX(sequence) lookup and the schedule advance, in the
-    // one-tenant run. Without them the job would insert rows RLS then rejects.
-    expect(tenantEqs).toHaveLength(3);
+    // due-template scan, the locked schedule re-read, MAX(sequence) lookup and the
+    // schedule advance, in the one-tenant run. Without them the job would insert rows RLS then rejects.
+    expect(tenantEqs).toHaveLength(4);
 
     expect(vi.mocked(eq)).toHaveBeenCalledWith('invoice_line_items.tenant_id', TENANT_A);
 

@@ -956,8 +956,10 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
       + 'write is context-bound at runtime even though a static walk cannot see it. #4886 added '
       + 'one more: process-sequences resolves a named email template with emailTemplates.tenantId '
       + 'bound inside the same tenant transaction, again context-bound at runtime but invisible to '
-      + 'the static walk.',
-    maxFindings: 56,
+      + 'the static walk. The recurring-invoice generator added one more: it re-reads the template '
+      + 'schedule FOR UPDATE inside the same sweepTenants transaction so an overlapping run cannot '
+      + 'bill a period twice, context-bound at runtime like the MAX(number) read beside it.',
+    maxFindings: 57,
   },
 ];
 

@@ -122,6 +122,7 @@ async function cronRouteHandler(request: NextRequest) {
 
     let due = 0;
     let generated = 0;
+    let alreadyBilledCount = 0;
     const errors: Array<{ invoiceId: string; error: string }> = [];
 
     // `invoices` and `invoice_line_items` each carry one policy, tenant_isolation,
@@ -241,6 +242,7 @@ async function cronRouteHandler(request: NextRequest) {
             dueDate = nextDue.toISOString().split('T')[0]!;
           }
 
+          let alreadyBilled = false;
           for (let attempt = 0; attempt < MAX_NUMBER_RETRIES; attempt++) {
             try {
               await db.transaction(async (tx) => {
@@ -248,6 +250,13 @@ async function cronRouteHandler(request: NextRequest) {
                 // `tenants` carries tenants_read_all USING true, so this row is
                 // visible — and lockable — in the tenant's own context.
                 await tx.execute(sql`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`);
+
+                // The template was read before this transaction. Re-read its schedule under the lock: if another
+                // run (or a retry) already billed this period, nextBillingDate has moved and billing again would
+                // send the customer a duplicate invoice and skip a period. Skip instead.
+                const [current] = await tx.select({ nextBillingDate: invoices.nextBillingDate, isRecurring: invoices.isRecurring })
+                  .from(invoices).where(and(eq(invoices.id, template.id), eq(invoices.tenantId, tenantId))).for('update');
+                if (!current?.isRecurring || current.nextBillingDate !== template.nextBillingDate) { alreadyBilled = true; return; }
 
                 const [maxRow] = await tx
                   .select({
@@ -358,7 +367,7 @@ async function cronRouteHandler(request: NextRequest) {
             }
           }
 
-          generated++;
+          if (alreadyBilled) alreadyBilledCount++; else generated++;
         } catch (err) {
           errors.push({
             invoiceId: template.id,
@@ -377,6 +386,7 @@ async function cronRouteHandler(request: NextRequest) {
     logger.info('[cron/recurring-invoice-generator] run complete', {
       due,
       generated,
+      already_billed: alreadyBilledCount,
       failed: errors.length,
       tenants_checked: sweep.visited,
       tenants_skipped: sweep.skipped.length,
@@ -389,6 +399,7 @@ async function cronRouteHandler(request: NextRequest) {
       ok: sweep.failed.length === 0,
       due,
       generated,
+      already_billed: alreadyBilledCount,
       failed: errors.length,
       errors,
       tenants_checked: sweep.visited,
