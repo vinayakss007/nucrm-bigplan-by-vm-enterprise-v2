@@ -181,7 +181,9 @@ export default function SecuritySettingsPage() {
       toast.error('IP already in whitelist');
       return;
     }
-    saveIpWhitelist([...ipWhitelist, newIp], ipWhitelist.length === 0 ? true : ipEnabled);
+    // #5022: adding an address never switches enforcement on by itself; the
+    // admin turns it on with the toggle once the list is complete.
+    saveIpWhitelist([...ipWhitelist, newIp], ipEnabled);
     setNewIp('');
   };
 

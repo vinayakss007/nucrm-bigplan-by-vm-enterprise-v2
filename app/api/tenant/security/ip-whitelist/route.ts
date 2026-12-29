@@ -15,8 +15,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { decodeSettingValue } from '@/lib/api/setting-value';
-import { invalidateIpWhitelistCache } from '@/lib/ip-whitelist';
+import { invalidateIpWhitelistCache, parseIpWhitelistSetting } from '@/lib/ip-whitelist';
 
 const IP_WHITELIST_KEY = 'ip_whitelist';
 
@@ -37,9 +36,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       ))
       .limit(1);
 
-    const ips = decodeSettingValue<string[]>(setting?.value, [], 'array');
+    // #5022: the list and the switch are stored separately, so a list that is
+    // switched off is still returned and can be switched back on.
+    const { ips, enabled } = parseIpWhitelistSetting(setting?.value) ?? { ips: [], enabled: false };
 
-    return NextResponse.json({ data: { ips, enabled: ips.length > 0 } });
+    return NextResponse.json({ data: { ips, enabled } });
  
  
   } catch (err) {
@@ -63,7 +64,10 @@ export const PUT = withApiRoute(async (request: NextRequest) => {
     const ipArray = v.ips;
     const enabled = v.enabled;
 
-    const value = enabled && ipArray.length > 0 ? JSON.stringify(ipArray) : '[]';
+    // #5022: keep the list when the allowlist is switched off. An empty list is
+    // never stored as enabled, because it would block every sign-in.
+    const isEnabled = enabled && ipArray.length > 0;
+    const value = { ips: ipArray, enabled: isEnabled };
 
     const expectedUpdatedAt: string | Date | null | undefined = (rawBody as Record<string, unknown>).expectedUpdatedAt as string | Date | null ?? (rawBody as Record<string, unknown>)._updated_at as string | Date | null;
 
@@ -98,7 +102,7 @@ export const PUT = withApiRoute(async (request: NextRequest) => {
     // to the very next sign-in, not after the TTL.
     invalidateIpWhitelistCache(ctx.tenantId);
 
-    return NextResponse.json({ ok: true, ips: ipArray, enabled: enabled && ipArray.length > 0 });
+    return NextResponse.json({ ok: true, ips: ipArray, enabled: isEnabled });
  
  
   } catch (err) {
