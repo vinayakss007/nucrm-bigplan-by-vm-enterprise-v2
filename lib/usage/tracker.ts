@@ -201,10 +201,14 @@ export async function getCount(tenantId: string, kind: LimitKind): Promise<numbe
 
 /** Compose the limit + actual count for a single kind. */
 export async function getUsageReport(tenantId: string, kind: LimitKind): Promise<UsageReport> {
-  const [plan, actual] = await Promise.all([
-    getPlanLimits(tenantId),
-    getCount(tenantId, kind),
-  ]);
+  // Sequential, not Promise.all: each read opens its own transaction (withTenantDb),
+  // and inside a request both run on the request's single pinned connection. In
+  // parallel the second BEGIN landed inside the first transaction ("there is already
+  // a transaction in progress"), the first COMMIT closed both, and work that ran in
+  // between lost its transaction -- the simulation found it as lost contact-create
+  // audit entries; production logs showed the same warning ~70 times a day.
+  const plan = await getPlanLimits(tenantId);
+  const actual = await getCount(tenantId, kind);
   const limit = limitFor(plan, kind);
   const exceeded = limit != null && actual >= limit;
   const remaining = limit == null ? null : Math.max(0, limit - actual);
