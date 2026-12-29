@@ -229,7 +229,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Failed to create invoice' }, { status: 500 });
     }
 
-    return NextResponse.json({ data: invoice }, { status: 201 });
+    // #5061: full-row write; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeInvoice } = invoice as typeof invoice & { tenantId?: string };
+    return NextResponse.json({ data: safeInvoice }, { status: 201 });
   } catch (error) {
     // A CHECK the caller's value violates is their fault, not ours — this route
     // ends its own catch with a literal 500, so withApiRoute never sees it.

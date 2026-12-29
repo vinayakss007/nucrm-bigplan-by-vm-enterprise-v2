@@ -125,7 +125,9 @@ export const PATCH = withApiRoute(async (request: NextRequest,
       );
     }
 
-    return NextResponse.json({ data: contact });
+    // #5061: full-row write; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeContact } = contact as typeof contact & { tenantId?: string };
+    return NextResponse.json({ data: safeContact });
  
  
   } catch (err) { 
