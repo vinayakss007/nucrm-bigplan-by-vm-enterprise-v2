@@ -4,6 +4,11 @@ vi.mock('@/lib/usage/tracker', () => ({
   getUsageReport: vi.fn(),
   recordViolation: vi.fn(),
 }));
+// The limit-hit notification runs detached on its own connection; run it inline here.
+vi.mock('@/lib/db/rls', async (orig) => ({
+  ...(await orig<typeof import('@/lib/db/rls')>()),
+  withFreshTenantPin: vi.fn(async (_t: string, _u: string | undefined, fn: () => Promise<unknown>) => fn()),
+}));
 vi.mock('@/lib/usage/notifications', () => ({
   notifyLimitHit: vi.fn(() => Promise.resolve()),
 }));
@@ -128,6 +133,10 @@ describe('checkLimit', () => {
     });
     vi.mocked(recordViolation).mockResolvedValue({ created: true });
     await checkLimit(ctx(), 'deals', { enforce: false });
+    await vi.waitFor(() => expect(notifyLimitHit).toHaveBeenCalled());
+    // On its own connection, never the request's pinned one (simulation finding).
+    const { withFreshTenantPin } = await import('@/lib/db/rls');
+    expect(withFreshTenantPin).toHaveBeenCalledWith('t1', undefined, expect.any(Function));
     expect(notifyLimitHit).toHaveBeenCalledWith({
       tenantId: 't1',
       kind: 'deals',
