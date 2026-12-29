@@ -22,8 +22,9 @@ import { apiError } from '@/lib/api-error';
 import { apiFail } from '@/lib/api/api-envelope';
 import { logAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
-import { approveRequest, rejectRequest } from '@/lib/rbac/approval-workflows';
+import { approveRequest, rejectRequest, type ApprovalStep } from '@/lib/rbac/approval-workflows';
 import { applyApprovedChange } from '@/lib/rbac/approval-producer';
+import { notifyApprovers, notifyRequester } from '@/lib/rbac/approval-notify';
 import { resumeWaitingWorkflow } from '@/lib/automation/workflow-executor';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
@@ -147,6 +148,16 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }
     }
 
+    // Tell the next approver (an intermediate chain step) or the requester (a final decision).
+    // After the decision committed; best-effort, never fails the response.
+    if (result.status === 'pending') {
+      const steps = Array.isArray(result.steps) ? (result.steps as ApprovalStep[]) : [];
+      const next = steps.find((s) => s.order === result.currentStep);
+      if (next?.approverRole) void notifyApprovers({ tenantId: ctx.tenantId, requestId: id, entityType: existing.entityType, role: next.approverRole, requestedBy: existing.requestedBy });
+    } else {
+      void notifyRequester({ tenantId: ctx.tenantId, requestId: id, entityType: existing.entityType, requestedBy: existing.requestedBy, outcome: result.status === 'rejected' ? 'rejected' : 'approved', reason, applied });
+    }
+
     await logAudit({
       tenantId: ctx.tenantId,
       userId: ctx.userId,
@@ -159,7 +170,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     return NextResponse.json({
       ok: true,
       id,
-      status: action === 'approve' ? 'approved' : 'rejected',
+      // An intermediate chain step leaves the request pending; saying 'approved' there was wrong.
+      status: result.status,
       reason: action === 'reject' ? reason : null,
       ...(applied ? { applied } : {}),
       ...(resumed ? { workflow_resume: resumed } : {}),

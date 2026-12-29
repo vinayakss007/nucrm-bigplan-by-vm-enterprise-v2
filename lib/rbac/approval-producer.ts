@@ -25,6 +25,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/drizzle/db';
 import { activities, approvalRequests, approvalRules, companies, contacts, deals, leads, tasks, tenants } from '@/drizzle/schema';
 import { checkNeedsApproval, requestApproval, type ApprovalRule } from '@/lib/rbac/approval-workflows';
+import { notifyApprovers } from '@/lib/rbac/approval-notify';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import type { AuthContext } from '@/lib/auth/middleware';
 import { executeAiAction } from '@/lib/ai/action-executors';
@@ -207,6 +208,7 @@ async function stageEntityChange(
     ctx.tenantId, canonical, entityId, rule.id, ctx.userId, chain,
     { body, baseUpdatedAt: new Date(baseUpdatedAt).toISOString() } satisfies PendingData,
   );
+  void notifyApprovers({ tenantId: ctx.tenantId, requestId: request.id, entityType: canonical, role: rule.approverRoleSlug, requestedBy: ctx.userId });
   return { kind: 'staged', requestId: request.id, currentStep: request.currentStep };
 }
 
@@ -300,6 +302,7 @@ async function stageEntityCreate(
     ctx.tenantId, canonical, entityId, rule.id, ctx.userId, chain,
     { kind: 'create', body } satisfies PendingData,
   );
+  void notifyApprovers({ tenantId: ctx.tenantId, requestId: request.id, entityType: canonical, role: rule.approverRoleSlug, requestedBy: ctx.userId });
   return { kind: 'staged', requestId: request.id, currentStep: request.currentStep };
 }
 
