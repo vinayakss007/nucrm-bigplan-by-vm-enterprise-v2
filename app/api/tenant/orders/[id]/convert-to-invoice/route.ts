@@ -21,7 +21,8 @@ import { eq, and, isNull, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
 import { logAudit } from '@/lib/audit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { z } from 'zod';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 type Outcome =
@@ -31,6 +32,8 @@ type Outcome =
   | { kind: 'created'; invoice: typeof invoices.$inferSelect; order: typeof orders.$inferSelect };
 
 const NOT_INVOICEABLE = new Set(['cancelled', 'refunded']);
+
+const convertOrderBodySchema = z.object({ due_date: z.string().date().optional() }).strict();
 
 export const POST = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -45,15 +48,17 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     const { id } = await params;
     if (!id) return NextResponse.json({ error: 'Order ID required' }, { status: 400 });
 
-    let body: { due_date?: unknown } = {};
+    // An empty body is fine (the due date defaults to 30 days); a malformed one is a 400.
+    let raw: unknown = {};
     try {
-      body = (await readJsonBody(req)) as { due_date?: unknown };
+      raw = await readJsonBody(req);
     } catch {
-      body = {};
+      raw = {};
     }
-    const dueDate = typeof body.due_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.due_date)
-      ? body.due_date
-      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const validated = validateBody(convertOrderBodySchema, raw ?? {});
+    if (validated instanceof NextResponse) return validated;
+    const dueDate = validated.data.due_date
+      ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
     const MAX_RETRIES = 3;
     let outcome: Outcome | undefined;

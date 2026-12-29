@@ -77,7 +77,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Start date and billing frequency are required' }, { status: 400 });
     }
 
-    const badRef = await firstForeignRef(tenantId, { contact_id: contactId, company_id: companyId, deal_id: dealId });
+    const badRef = await firstForeignRef(db, tenantId, { contact_id: contactId, company_id: companyId, deal_id: dealId });
     if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
 
     // start_date/end_date/trial_end_date are zod `z.string().date()` values and the

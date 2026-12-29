@@ -11,8 +11,16 @@
  * The error never says whether the id exists in another tenant (same rule as
  * lib/record-links.ts assertRecordInTenant).
  */
-import { db } from '@/drizzle/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
+
+/**
+ * The caller's client (the route's `db` inside its request pin, or a tx). Taking it as
+ * a parameter keeps this module off the raw pool, so the lookup always runs in the
+ * tenant context the caller already bound (#3405).
+ */
+export interface RefClient {
+  execute: (query: SQL) => Promise<{ rows?: unknown[] }>;
+}
 
 const REF_TABLES = {
   contact_id: 'contacts',
@@ -28,6 +36,7 @@ export type TenantRefField = keyof typeof REF_TABLES;
  * every given id is valid. Null/undefined/'' values are skipped (they clear a link).
  */
 export async function firstForeignRef(
+  client: RefClient,
   tenantId: string,
   refs: Partial<Record<TenantRefField, string | null | undefined>>,
 ): Promise<TenantRefField | null> {
@@ -36,7 +45,7 @@ export async function firstForeignRef(
     if (!id) continue;
     const table = REF_TABLES[field];
     if (!table) continue;
-    const result = await db.execute<{ found: boolean }>(sql`
+    const result = await client.execute(sql`
       SELECT EXISTS (
         SELECT 1 FROM ${sql.identifier(table)}
          WHERE id = ${id} AND tenant_id = ${tenantId} AND deleted_at IS NULL
@@ -54,10 +63,11 @@ export async function firstForeignRef(
  * when the deal is not a live record of this tenant.
  */
 export async function dealParties(
+  client: RefClient,
   tenantId: string,
   dealId: string,
 ): Promise<{ contactId: string | null; companyId: string | null } | null> {
-  const result = await db.execute<{ contact_id: string | null; company_id: string | null }>(sql`
+  const result = await client.execute(sql`
     SELECT contact_id, company_id FROM deals
      WHERE id = ${dealId} AND tenant_id = ${tenantId} AND deleted_at IS NULL
      LIMIT 1

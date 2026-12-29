@@ -58,6 +58,7 @@ vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }
 vi.mock('@/lib/modules/registry', () => ({ ModuleRegistry: { checkPlanGate: vi.fn(async () => ({ ok: true })) } }));
 
 import { firstForeignRef, dealParties } from '@/lib/records/tenant-refs';
+import { db } from '@/drizzle/db';
 
 function post(url: string, body: unknown) {
   return new NextRequest(new URL(url, 'http://localhost:3000'), {
@@ -76,15 +77,15 @@ beforeEach(() => {
 
 describe('firstForeignRef', () => {
   it('accepts live ids of this tenant and skips empty values', async () => {
-    expect(await firstForeignRef(TENANT, { deal_id: DEAL, contact_id: CONTACT, company_id: null, quote_id: '' })).toBeNull();
+    expect(await firstForeignRef(db as never, TENANT, { deal_id: DEAL, contact_id: CONTACT, company_id: null, quote_id: '' })).toBeNull();
   });
 
   it('names the first id that is not this tenant\'s', async () => {
-    expect(await firstForeignRef(TENANT, { deal_id: DEAL, contact_id: FOREIGN })).toBe('contact_id');
+    expect(await firstForeignRef(db as never, TENANT, { deal_id: DEAL, contact_id: FOREIGN })).toBe('contact_id');
   });
 
   it('scopes every lookup to the tenant and to live rows', async () => {
-    await firstForeignRef(TENANT, { deal_id: DEAL });
+    await firstForeignRef(db as never, TENANT, { deal_id: DEAL });
     const q = h.state.executed[0]!;
     expect(q.sql).toContain('tenant_id = $2');
     expect(q.sql).toContain('deleted_at IS NULL');
@@ -92,8 +93,8 @@ describe('firstForeignRef', () => {
   });
 
   it('dealParties returns the deal\'s customer, or null outside the tenant', async () => {
-    expect(await dealParties(TENANT, DEAL)).toEqual({ contactId: CONTACT, companyId: COMPANY });
-    expect(await dealParties('b0000000-0000-4000-8000-000000000000', DEAL)).toBeNull();
+    expect(await dealParties(db as never, TENANT, DEAL)).toEqual({ contactId: CONTACT, companyId: COMPANY });
+    expect(await dealParties(db as never, 'b0000000-0000-4000-8000-000000000000', DEAL)).toBeNull();
   });
 });
 

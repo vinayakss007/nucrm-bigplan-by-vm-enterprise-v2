@@ -71,7 +71,10 @@ vi.mock('@/lib/auth/middleware', () => ({
 }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: vi.fn(async () => undefined) }));
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <H>(h: H): H => h }));
-vi.mock('@/lib/api/validate', () => ({ readJsonBody: vi.fn(async () => ({})) }));
+vi.mock('@/lib/api/validate', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate');
+  return { ...actual, readJsonBody: vi.fn(async () => ({})) };
+});
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn(async () => undefined) }));
 

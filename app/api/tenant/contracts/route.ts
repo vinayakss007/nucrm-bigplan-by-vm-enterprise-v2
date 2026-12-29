@@ -79,10 +79,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Title and start date are required' }, { status: 400 });
     }
 
-    const badRef = await firstForeignRef(tenantId, { contact_id: contactId, company_id: companyId, deal_id: dealId, quote_id: quoteId });
+    const badRef = await firstForeignRef(db, tenantId, { contact_id: contactId, company_id: companyId, deal_id: dealId, quote_id: quoteId });
     if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
     // Started from a deal: the contract is with the deal's customer unless told otherwise.
-    const fromDeal = dealId ? await dealParties(tenantId, dealId) : null;
+    const fromDeal = dealId ? await dealParties(db, tenantId, dealId) : null;
 
     const [contract] = await db.insert(contracts).values({
       tenantId,
