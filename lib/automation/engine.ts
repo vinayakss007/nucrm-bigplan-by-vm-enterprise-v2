@@ -45,6 +45,7 @@ export type TriggerEvent =
   | 'task.created' | 'task.completed'
   | 'ticket.created' | 'meeting.created' | 'form.submitted'
   | 'invoice.created' | 'invoice.paid'
+  | 'quote.accepted'
   // Inbound webhook requests are a trigger KIND, not an entity event (#4754):
   // it reaches `webhook`-kind workflows, not `automations` rules.
   | 'webhook.received';

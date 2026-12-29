@@ -25,7 +25,7 @@ const WEBHOOK_EVENT_GROUPS = [
   { label: 'Companies', events: ['company.created','company.updated','company.deleted'] },
   { label: 'Leads', events: ['lead.created','lead.updated','lead.deleted','lead.converted'] },
   { label: 'Tickets', events: ['ticket.created','ticket.resolved'] },
-  { label: 'Finance', events: ['invoice.created','invoice.paid','product.created','product.updated','product.deleted'] },
+  { label: 'Finance', events: ['invoice.created','invoice.paid','quote.accepted','product.created','product.updated','product.deleted'] },
   { label: 'Other', events: ['form.submitted','automation.triggered','module.installed','module.disabled'] },
 ];
 
