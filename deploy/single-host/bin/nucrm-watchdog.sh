@@ -12,10 +12,14 @@ alert() { # key, message  (1h cooldown per key)
 }
 clear_alert() { rm -f "$STATE/$1"; }
 
-# 1. web health, 3 tries; restart if hung
-ok=0; for i in 1 2 3; do
+# 1. web health, 3 tries; restart if hung. Grace period: never judge (or restart) a web that started < 120 s ago,
+#    otherwise a slow boot after a deploy is mistaken for a hang and restarted again (and could loop).
+since=$(systemctl show -p ActiveEnterTimestampMonotonic --value nucrm-web 2>/dev/null || echo 0)
+now_us=$(awk '{printf "%d", $1*1000000}' /proc/uptime)
+if [ "$(systemctl is-active nucrm-web)" != active ] || [ $(( (now_us - since) / 1000000 )) -lt 120 ]; then SKIP_WEB=1; else SKIP_WEB=0; fi
+if [ "$SKIP_WEB" = 1 ]; then ok=1; else ok=0; for i in 1 2 3; do
   code=$(curl -s -m 8 -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/health); [ "$code" = 200 ] && { ok=1; break; }; sleep 3
-done
+done; fi
 if [ $ok = 1 ]; then clear_alert web; else
   alert web "web /api/health failing (last HTTP $code) - restarting nucrm-web"; systemctl restart nucrm-web
 fi
@@ -27,7 +31,7 @@ used=$(df --output=pcent / | tail -1 | tr -dc 0-9); if [ "$used" -ge 85 ]; then 
 newest=$(ls -1t /srv/nucrm/backups/nucrm_daily_*.dump.enc 2>/dev/null | head -1)
 if [ -z "$newest" ] || [ $(( $(date +%s) - $(stat -c %Y "$newest") )) -gt 93600 ]; then alert backup "no backup newer than 26h (newest: ${newest:-none})"; else clear_alert backup; fi
 # 5. failed units
-failed=$(systemctl list-units --state=failed --no-legend 'nucrm-*' 'postgresql*' redis-server.service nginx.service 2>/dev/null | awk '{print $2}' | tr '\n' ' ')
+failed=$(systemctl list-units --state=failed --no-legend 'nucrm-*' 'postgresql*' redis-server.service nginx.service 2>/dev/null | awk '{print $2}' | grep -v '^nucrm-sim-' | tr '\n' ' ')
 if [ -n "${failed// /}" ]; then alert units "failed units: $failed"; else clear_alert units; fi
 # 6. WAL archiving (point-in-time recovery): failures or a stalled archiver
 arch=$(sudo -u postgres psql -Atqc "select failed_count, coalesce(extract(epoch from now()-last_failed_time)::int,999999), coalesce(extract(epoch from now()-last_archived_time)::int,999999) from pg_stat_archiver" 2>/dev/null)
