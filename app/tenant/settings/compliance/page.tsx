@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { confirmThen } from '@/components/ui/confirm-dialog';
+import { GdprErasureButton } from '@/components/tenant/settings/gdpr-erasure-button';
 import { ShieldX } from 'lucide-react';
 
 /** Hand the payload the API already produced to the operator as a file. */
@@ -115,13 +115,13 @@ export default function ComplianceSettingsPage() {
   });
 
   const gdprMutation = useMutation({
-    mutationFn: async (type: 'export' | 'delete') => {
+    mutationFn: async ({ type, confirm }: { type: 'export' | 'delete'; confirm?: string }) => {
       // The POST runs the job synchronously and returns its result: the export
       // payload (previously discarded) or the deletion summary.
       const body = await fetchJsonOrThrow<{ data?: { result?: unknown } }>('/api/tenant/compliance/gdpr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type }),
+        body: JSON.stringify({ type, confirm }),
       });
       return { type, result: body.data?.result };
     },
@@ -156,18 +156,10 @@ export default function ComplianceSettingsPage() {
     setMessage(null);
     retentionMutation.mutate();
   }
-  function requestGDPR(type: 'export' | 'delete') {
+  function requestGDPR(type: 'export' | 'delete', confirm?: string) {
     setMessage(null);
-    // Deletion is not a ticket: the POST anonymizes the tenant's data before it
-    // answers. Ask first, and say what actually happens.
-    if (type === 'delete') {
-      void confirmThen(
-        "This immediately and irreversibly anonymizes this tenant's personal data across the workspace. Continue?",
-        () => gdprMutation.mutate('delete'),
-      );
-      return;
-    }
-    gdprMutation.mutate(type);
+    // Erasure carries the typed confirmation the server requires (GdprErasureButton).
+    gdprMutation.mutate({ type, confirm });
   }
   function generateSOC2Report() {
     setMessage(null);
@@ -355,13 +347,7 @@ export default function ComplianceSettingsPage() {
             >
               Request Data Export
             </button>
-            <button
-              onClick={() => requestGDPR('delete')}
-              disabled={saving}
-              className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-            >
-              Request Data Deletion
-            </button>
+            <GdprErasureButton disabled={saving} onConfirm={(c) => requestGDPR('delete', c)} />
           </div>
 
           {(gdprRequests.exports.length > 0 || gdprRequests.deletions.length > 0) && (

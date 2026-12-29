@@ -11,6 +11,10 @@ import { requireAuth } from '@/lib/auth/middleware';
 import { requireModule } from '@/lib/modules/gate';
 import { db } from '@/drizzle/db';
 import { complianceRequests } from '@/drizzle/schema/compliance';
+import { tenants } from '@/drizzle/schema';
+import { checkErasureAllowed } from '@/lib/compliance/erasure-guard';
+import { logAudit } from '@/lib/audit';
+import { apiFail } from '@/lib/api/api-envelope';
 import { eq, and, desc } from 'drizzle-orm';
 import { exportTenantData, type GDPRExportData, type GDPRDeletionResult } from '@/lib/compliance/gdpr';
 import { anonymizeTenantData } from '@/lib/compliance/gdpr';
@@ -104,6 +108,20 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         { error: 'Invalid type. Must be "export" or "delete".' },
         { status: 400 }
       );
+    }
+
+    if (requestType === 'delete') {
+      // Irreversible, workspace-wide: enforced here, never only in the UI (see lib/compliance/erasure-guard.ts).
+      const [tenant] = await db.select({ ownerId: tenants.ownerId }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+      const decision = checkErasureAllowed({
+        authMethod: ctx.authMethod, isSuperAdmin: ctx.isSuperAdmin, isAdmin: ctx.isAdmin,
+        userId: ctx.userId, ownerId: tenant?.ownerId ?? null, confirm: body.confirm,
+      });
+      if (!decision.ok) {
+        await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'gdpr_erasure_refused', entityType: 'tenant', entityId: ctx.tenantId, metadata: { code: decision.code } });
+        return NextResponse.json(apiFail(decision.code, decision.message), { status: decision.status });
+      }
+      await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'gdpr_erasure_started', entityType: 'tenant', entityId: ctx.tenantId, metadata: { reason: body.reason ?? null } });
     }
 
     const complianceType = requestType === 'export' ? 'gdpr_export' : 'gdpr_delete';
