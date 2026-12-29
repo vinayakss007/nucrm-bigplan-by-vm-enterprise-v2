@@ -90,13 +90,13 @@ export default function ServicesPage() {
 
   const { data: contactsData, error: contactsError } = useApiQuery<{ data?: Contact[] }>(
     CONTACTS_QUERY,
-    '/api/tenant/contacts?limit=500',
+    '/api/tenant/contacts?limit=200',
   );
   const contacts: Contact[] = contactsData?.data ?? [];
 
   const { data: companiesData, error: companiesError } = useApiQuery<{ data?: Company[] }>(
     COMPANIES_QUERY,
-    '/api/tenant/companies?limit=500',
+    '/api/tenant/companies?limit=200',
   );
   const companies: Company[] = companiesData?.data ?? [];
 

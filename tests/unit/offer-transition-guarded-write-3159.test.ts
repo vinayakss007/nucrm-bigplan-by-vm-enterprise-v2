@@ -60,6 +60,9 @@ const state = {
   viewedIncrements: 0,
   emails: [] as { to: string }[],
   audits: [] as Record<string, unknown>[],
+  /** Rows `tx.select()` resolves to (the accept route reads the deal owner). */
+  selectRows: [] as unknown[],
+  notified: [] as Record<string, unknown>[],
   minted: 'MINTED-AAAAAAAAAAAAAAAAAAAAAA',
 };
 
@@ -105,8 +108,8 @@ const tx: Record<string, unknown> = {
   },
   select: () => {
     const builder: Record<string, unknown> = {};
-    for (const m of ['from', 'where', 'orderBy']) builder[m] = () => builder;
-    builder['then'] = (resolve: (v: unknown) => unknown) => resolve([]);
+    for (const m of ['from', 'where', 'orderBy', 'limit']) builder[m] = () => builder;
+    builder['then'] = (resolve: (v: unknown) => unknown) => resolve(state.selectRows);
     return builder;
   },
 };
@@ -133,6 +136,9 @@ vi.mock('@/lib/audit', () => ({
 }));
 vi.mock('@/lib/email/service', () => ({
   sendEmail: vi.fn(async (msg: { to: string }) => { state.emails.push(msg); return { success: true }; }),
+}));
+vi.mock('@/lib/notifications', () => ({
+  createNotification: vi.fn(async (n: Record<string, unknown>) => { state.notified.push(n); return true; }),
 }));
 vi.mock('@/lib/sanitize', () => ({ sanitizeHTMLServer: (s: string) => s }));
 vi.mock('@/lib/db/rls', () => ({
@@ -171,6 +177,8 @@ beforeEach(() => {
   state.viewedIncrements = 0;
   state.emails = [];
   state.audits = [];
+  state.selectRows = [];
+  state.notified = [];
   state.minted = 'MINTED-AAAAAAAAAAAAAAAAAAAAAA';
 });
 
@@ -370,6 +378,36 @@ describe('accept claims its transition, and so does its expire arm (#3159)', () 
     expect(guard).not.toContain('cancelled');
     expect(state.metadataPatches[0]).toHaveProperty('accepted_at');
     expect(state.inserted.map(i => i.table)).toEqual(['activities']);
+  });
+
+  it('an accepted offer notifies the quote creator and the deal owner, once each', async () => {
+    const OWNER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const DEAL = '77777777-7777-4777-8777-777777777777';
+    state.quote = offerRow({ createdBy: USER, dealId: DEAL });
+    state.updateReturns = [[won]];
+    state.selectRows = [{ assignedTo: OWNER }];
+    const res = await publicCall('accept', { email: 'buyer@example.test' });
+    expect(res.status, await res.text()).toBe(200);
+    expect(state.notified.map(n => n.userId).sort()).toEqual([USER, OWNER].sort());
+    for (const n of state.notified) {
+      expect(n.link).toBe(`/tenant/quotes/${QUOTE}`);
+      expect(n.tenantId).toBe(TENANT);
+      expect(String(n.title)).toContain('Spring rollout');
+    }
+  });
+
+  it('does not notify twice when the creator owns the deal, and not at all on a 409', async () => {
+    state.quote = offerRow({ createdBy: USER, dealId: '77777777-7777-4777-8777-777777777777' });
+    state.updateReturns = [[won]];
+    state.selectRows = [{ assignedTo: USER }];
+    expect((await publicCall('accept', {})).status).toBe(200);
+    expect(state.notified).toHaveLength(1);
+
+    state.notified = [];
+    state.updates = [];
+    state.updateReturns = [[]];
+    expect((await publicCall('accept', {})).status).toBe(409);
+    expect(state.notified).toHaveLength(0);
   });
 
   it('an accept that arrives second writes nothing and answers 409', async () => {

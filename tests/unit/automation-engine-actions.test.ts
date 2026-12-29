@@ -48,7 +48,8 @@ vi.mock('@/drizzle/schema', () => ({
   automations: { tenantId: 'a.tenantId', isActive: 'a.isActive', triggerType: 'a.trigger', createdAt: 'a.createdAt' },
   automationRuns: {},
   contacts: { id: 'c.id', tenantId: 'c.tenantId', tags: 'c.tags', deletedAt: 'c.deletedAt', doNotContact: 'c.doNotContact', unsubscribed: 'c.unsubscribed' },
-  deals: { id: 'd.id', tenantId: 'd.tenantId' },
+  deals: { id: 'd.id', tenantId: 'd.tenantId', title: 'd.title', contactId: 'd.contactId', companyId: 'd.companyId', assignedTo: 'd.assignedTo', deletedAt: 'd.deletedAt' },
+  projects: { __table: 'projects', id: 'p.id', tenantId: 'p.tenantId', dealId: 'p.dealId', deletedAt: 'p.deletedAt' },
   tasks: { id: 'tk.id', tenantId: 'tk.tenantId' },
   callLogs: {},
   integrations: { tenantId: 'i.tenantId', type: 'i.type', isActive: 'i.isActive' },
@@ -57,6 +58,8 @@ vi.mock('@/drizzle/schema', () => ({
   sequenceSteps: { tenantId: 'ss.tenantId', sequenceId: 'ss.sequenceId', stepNumber: 'ss.stepNumber', isActive: 'ss.isActive', deletedAt: 'ss.deletedAt', delayDays: 'ss.delayDays', delayHours: 'ss.delayHours', delayMinutes: 'ss.delayMinutes' },
 }));
 vi.mock('@/drizzle/relations', () => ({}));
+const planGate = vi.fn(async () => ({ ok: true }));
+vi.mock('@/lib/modules/registry', () => ({ ModuleRegistry: { checkPlanGate: (...a: unknown[]) => planGate(...(a as [])) } }));
 vi.mock('drizzle-orm', () => {
   const sqlFn = (strings: TemplateStringsArray, ...v: unknown[]) => ({ __sql: strings.join('?'), values: v });
   // `activeStepWhere` in lib/cron/sequence-steps.ts composes its id list with
@@ -524,5 +527,38 @@ describe('condition operators (extra)', () => {
   it('unknown operator blocks the automation', async () => {
     await cond('bogus', 'x', { v: 'x' })();
     expect(createNotification).not.toHaveBeenCalled();
+  });
+});
+
+describe('create_project (runtime audit G7: deal won -> delivery project)', () => {
+  const deal = { title: 'Acme rollout', contactId: 'c-9', companyId: 'co-9', assignedTo: 'u-owner' };
+
+  it('starts a project for the deal with the deal\'s customer and owner', async () => {
+    h.selectQueue = [[deal], []];
+    await fire({ type: 'create_project', config: { title: '' } }, { deal_id: 'd-1' });
+    const project = inserted().find((i) => (i.table as { __table?: string }).__table === 'projects');
+    expect(project?.values).toMatchObject({
+      tenantId: 't-1', name: 'Acme rollout', dealId: 'd-1', contactId: 'c-9', companyId: 'co-9', ownerId: 'u-owner', status: 'active',
+    });
+  });
+
+  it('interpolates a configured name', async () => {
+    h.selectQueue = [[deal], []];
+    await fire({ type: 'create_project', config: { title: 'Onboarding: {{deal_title}}' } }, { deal_id: 'd-1' });
+    expect(inserted().some((i) => i.values.name === 'Onboarding: Acme rollout')).toBe(true);
+  });
+
+  it('does not create a second project for the same deal', async () => {
+    h.selectQueue = [[deal], [{ id: 'p-existing' }]];
+    await fire({ type: 'create_project' }, { deal_id: 'd-1' });
+    expect(inserted().some((i) => (i.table as { __table?: string }).__table === 'projects')).toBe(false);
+  });
+
+  it('records a failure (no insert) when the trigger has no deal or the module is off', async () => {
+    await fire({ type: 'create_project' }, {});
+    planGate.mockResolvedValueOnce({ ok: false, error: 'Module not active: project-management' } as never);
+    h.selectQueue = [[deal], []];
+    await fire({ type: 'create_project' }, { deal_id: 'd-1' });
+    expect(inserted().some((i) => (i.table as { __table?: string }).__table === 'projects')).toBe(false);
   });
 });

@@ -79,7 +79,7 @@ const MODULES_URL = '/api/superadmin/tenants/t1/modules';
 const BACKUPS_URL = '/api/superadmin/selective-restore/backups';
 const RESTORE_LOGS_URL = '/api/superadmin/selective-restore/logs';
 const SERVICES_URL = '/api/tenant/services';
-const SERVICE_CONTACTS_URL = '/api/tenant/contacts?limit=500';
+const SERVICE_CONTACTS_URL = '/api/tenant/contacts?limit=200';
 const CALLS_URL = '/api/tenant/calls?limit=100';
 const CALL_CONTACTS_URL = '/api/tenant/contacts?limit=200';
 const BACKUP_CONFIG_URL = '/api/tenant/backup/config';

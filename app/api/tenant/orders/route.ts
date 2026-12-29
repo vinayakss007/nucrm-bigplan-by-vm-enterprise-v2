@@ -8,7 +8,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createOrderSchema } from '@/lib/api/schemas';
 import { parsePageLimit } from '@/lib/api/query-params';
 import { db } from '@/drizzle/db';
-import { orders, orderLineItems } from '@/drizzle/schema';
+import { orders, orderLineItems, quotes } from '@/drizzle/schema';
 import { eq, and, desc, sql, count, isNull } from 'drizzle-orm';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
@@ -78,10 +78,20 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const validated = validateBody(createOrderSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
-    const { contact_id: contactId, company_id: companyId, title, line_items: items, shipping_address: shippingAddress, tracking_number: _trackingNumber, notes, status, order_date: orderDate, expected_delivery_date: expectedDeliveryDate } = v;
+    const { contact_id: contactId, company_id: companyId, quote_id: quoteIdRaw, title, line_items: items, shipping_address: shippingAddress, tracking_number: _trackingNumber, notes, status, order_date: orderDate, expected_delivery_date: expectedDeliveryDate } = v;
 
     if (!items?.length) {
       return NextResponse.json({ error: 'At least one line item is required' }, { status: 400 });
+    }
+
+    // Workflow link (runtime audit G5): "Convert to Order" now records which quote
+    // the order came from. The quote must be this tenant's and live.
+    const quoteId = quoteIdRaw || null;
+    if (quoteId) {
+      const [q] = await db.select({ id: quotes.id }).from(quotes)
+        .where(and(eq(quotes.id, quoteId), eq(quotes.tenantId, tenantId), isNull(quotes.deletedAt)))
+        .limit(1);
+      if (!q) return NextResponse.json({ error: 'Quote not found' }, { status: 400 });
     }
 
     // #3109: cost the order the way quotes and invoices do. A raw float
@@ -115,6 +125,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             tenantId,
             contactId: contactId ?? null,
             companyId: companyId ?? null,
+            quoteId,
             orderNumber,
             // #2876: the modal's Title / Order Date / Expected Delivery inputs used to be
             // dropped on the floor here — the page posted `title`/`orderDate` while the

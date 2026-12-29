@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
+import { firstForeignRef } from '@/lib/records/tenant-refs';
 import { createSubscriptionSchema } from '@/lib/api/schemas';
 import { db } from '@/drizzle/db';
 import { serviceSubscriptions } from '@/drizzle/schema';
@@ -70,11 +71,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const validated = validateBody(createSubscriptionSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
-    const { contact_id: contactId, company_id: companyId, status, start_date: startDate, end_date: endDate, trial_end_date: trialEndDate, billing_frequency: billingFrequency, auto_renew: autoRenew, name, plan_name: planName, amount, quantity: _quantity } = v;
+    const { contact_id: contactId, company_id: companyId, deal_id: dealId, status, start_date: startDate, end_date: endDate, trial_end_date: trialEndDate, billing_frequency: billingFrequency, auto_renew: autoRenew, name, plan_name: planName, amount, quantity: _quantity } = v;
 
     if (!startDate || !billingFrequency) {
       return NextResponse.json({ error: 'Start date and billing frequency are required' }, { status: 400 });
     }
+
+    const badRef = await firstForeignRef(db, tenantId, { contact_id: contactId, company_id: companyId, deal_id: dealId });
+    if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
 
     // start_date/end_date/trial_end_date are zod `z.string().date()` values and the
     // columns are drizzle `date()` (string mode) — pass the ISO strings through
@@ -83,6 +87,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       tenantId,
       contactId: contactId || null,
       companyId: companyId || null,
+      dealId: dealId || null,
       // #2876: the modal asks for a Name, a Plan Name and an Amount and all three were
       // dropped here — the page posted camelCase, this schema declared none of them, so
       // the insert kept its hard-coded 'Subscription' / null / '0'. The amount is what

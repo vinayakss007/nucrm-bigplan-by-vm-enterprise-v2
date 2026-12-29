@@ -284,7 +284,7 @@ const automationWorker = new Worker(
   'run-automation',
   async (job) => {
     const { automationId, contactId, dealId, tenantId, userId, triggerData, eventType } = job.data;
-    logger.info(`[Automation Worker] Processing job: ${job.id} - Automation ${automationId}`);
+    logger.info(`[Automation Worker] Processing job: ${job.id} - ${automationId ? `automation ${automationId}` : `event ${eventType || 'contact.created'}`}`);
     
     try {
       const { processTriggerEvent } = await import('@/lib/automation/dispatch');
@@ -299,7 +299,7 @@ const automationWorker = new Worker(
         dealId: dealId || undefined,
       });
       
-      logger.info(`[Automation Worker] Automation ${automationId} completed successfully`);
+      logger.info(`[Automation Worker] job ${job.id} completed successfully`);
       return { success: true, automationId };
     } catch (error) {
       logger.error(`[Automation Worker] Failed:`, { error: errorText(error) });

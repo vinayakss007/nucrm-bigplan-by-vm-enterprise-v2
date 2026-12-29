@@ -57,6 +57,7 @@ export type WebhookEvent =
   | 'lead.created'    | 'lead.updated'     | 'lead.deleted' | 'lead.converted'
   | 'ticket.created'  | 'ticket.resolved'
   | 'invoice.created' | 'invoice.paid'
+  | 'quote.accepted'
   | 'product.created' | 'product.updated'  | 'product.deleted'
   | 'form.submitted'
   | 'automation.triggered'

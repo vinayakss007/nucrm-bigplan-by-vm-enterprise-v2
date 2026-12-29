@@ -121,7 +121,13 @@ export async function apiFetcher<T = unknown>(url: string, headers?: Record<stri
   if (!res.ok) {
     // `body` was already consumed above; reading res.json() again always
     // rejected, so callers lost the server's message and info.
-    throw new ApiQueryError(`Request failed (${res.status})`, res.status, body);
+    // A module-gated 403 says exactly what to do ("Module not active: sales-quotes");
+    // "Request failed (403)" did not, so keep the server's text for that case.
+    const serverError = (body as { error?: unknown } | null)?.error;
+    const message = res.status === 403 && typeof serverError === 'string' && /^Module not active\b/.test(serverError)
+      ? serverError
+      : `Request failed (${res.status})`;
+    throw new ApiQueryError(message, res.status, body);
   }
   // A 200 is not proof of success: see failureFromBody above.
   const failure = failureFromBody(body, res.status);
@@ -137,7 +143,13 @@ export function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        retry: 2,
+        // A 4xx is a definitive answer (module not active, not found, bad request,
+        // rate limited): retrying only keeps the page on its spinner and adds load.
+        retry: (failureCount, error) => {
+          const status = (error as { status?: unknown })?.status;
+          if (typeof status === 'number' && status >= 400 && status < 500) return false;
+          return failureCount < 2;
+        },
         staleTime: 30_000,
         gcTime: 5 * 60_000,
       },

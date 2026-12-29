@@ -19,7 +19,10 @@
  *   - audit log entry
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { quotes, activities } from '@/drizzle/schema';
+import { quotes, activities, deals } from '@/drizzle/schema';
+import { and, eq, isNull } from 'drizzle-orm';
+import { createNotification } from '@/lib/notifications';
+import { emitQuoteAccepted } from '@/lib/quotes/accepted-events';
 import { transitionStatus } from '@/lib/state/transition';
 import { allowedFromStatus as transitionFrom } from '@/lib/state/transitions';
 import { apiError } from '@/lib/api-error';
@@ -51,7 +54,7 @@ type AcceptOutcome =
   // admit between the read above and the write below. Reported as data, not by
   // throwing, so the pool gets a clean connection either way (#2446's K2 rule).
   | { kind: 'conflict' }
-  | { kind: 'accepted'; acceptedAt: Date };
+  | { kind: 'accepted'; acceptedAt: Date; dealOwnerId: string | null };
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ publicToken: string }> }) {
   try {
@@ -136,7 +139,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pub
         });
       }
 
-      return { kind: 'accepted', acceptedAt: now };
+      // Read the deal owner in the same tenant-scoped transaction so the hand-off
+      // notification below reaches the person who has to act on the yes.
+      let dealOwnerId: string | null = null;
+      if (offer.dealId) {
+        const [deal] = await tx.select({ assignedTo: deals.assignedTo }).from(deals)
+          .where(and(eq(deals.id, offer.dealId), eq(deals.tenantId, offer.tenantId), isNull(deals.deletedAt)))
+          .limit(1);
+        dealOwnerId = deal?.assignedTo ?? null;
+      }
+
+      return { kind: 'accepted', acceptedAt: now, dealOwnerId };
     });
 
     if (outcome.kind === 'expired') return NextResponse.json({ error: 'Offer has expired' }, { status: 410 });
@@ -152,6 +165,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pub
       entityType: 'quote',
       entityId: offer.id,
       newData: { accepted_by_email: email },
+    });
+
+    // Workflow hand-off (runtime audit G2): the accept used to write one activity
+    // and stop, so nobody learned the customer said yes. Tell the quote's creator
+    // and the deal owner, pointing at the quote where invoice/order/deal-won are
+    // one click away. Best-effort, after the commit: a notification failure must
+    // never turn a recorded acceptance into an error for the buyer.
+    const recipients = new Set([offer.createdBy, outcome.dealOwnerId].filter((id): id is string => Boolean(id)));
+    await Promise.allSettled([...recipients].map((userId) => createNotification({
+      userId,
+      tenantId: offer.tenantId,
+      type: 'info',
+      title: `Offer accepted: ${offer.title ?? 'quote'}`.slice(0, 200),
+      body: `${email ?? 'The buyer'} accepted. Next: create the invoice or order and mark the deal won.`,
+      link: `/tenant/quotes/${offer.id}`,
+    })));
+
+    await emitQuoteAccepted({
+      tenantId: offer.tenantId, quoteId: offer.id, title: offer.title ?? null, totalAmount: offer.totalAmount ?? null,
+      contactId: offer.contactId ?? null, dealId: offer.dealId ?? null, userId: null, source: 'offer_link',
     });
 
     return NextResponse.json({ ok: true, status: 'accepted', accepted_at: outcome.acceptedAt.toISOString() });

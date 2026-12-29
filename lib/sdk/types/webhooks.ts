@@ -23,6 +23,7 @@ export type WebhookEventType =
   | 'ticket.resolved'
   | 'invoice.created'
   | 'invoice.paid'
+  | 'quote.accepted'
   | 'company.created'
   | 'company.updated'
   | 'document.created'

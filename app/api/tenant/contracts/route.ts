@@ -5,6 +5,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
+import { firstForeignRef, dealParties } from '@/lib/records/tenant-refs';
 import { createContractSchema } from '@/lib/api/schemas';
 import { parsePageLimit } from '@/lib/api/query-params';
 import { db } from '@/drizzle/db';
@@ -26,7 +27,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
-    const _contactId = searchParams.get('contactId');
     const { page, limit, offset } = parsePageLimit(searchParams);
 
     // Soft-deleted contracts (deletedAt set by DELETE /contracts/[id]) must
@@ -34,6 +34,15 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const filters = [eq(contracts.tenantId, tenantId), isNull(contracts.deletedAt)];
     if (status) {
       filters.push(eq(contracts.status, status));
+    }
+    // `contactId` used to be read into an unused variable, so the contact page's
+    // "Contracts" link listed every contract in the workspace (runtime audit).
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    for (const [param, column] of [['contactId', contracts.contactId], ['companyId', contracts.companyId], ['dealId', contracts.dealId], ['quoteId', contracts.quoteId]] as const) {
+      const value = searchParams.get(param);
+      if (!value) continue;
+      if (!UUID.test(value)) return NextResponse.json({ error: `Invalid ${param}` }, { status: 400 });
+      filters.push(eq(column, value));
     }
 
     const results = await db.select().from(contracts).where(and(...filters)).orderBy(desc(contracts.startDate)).limit(limit).offset(offset);
@@ -64,16 +73,23 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const validated = validateBody(createContractSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
-    const { contact_id: contactId, company_id: companyId, title, type: contractType, start_date: startDate, end_date: endDate, value: totalValue, description, terms, status } = v;
+    const { contact_id: contactId, company_id: companyId, deal_id: dealId, quote_id: quoteId, title, type: contractType, start_date: startDate, end_date: endDate, value: totalValue, description, terms, status } = v;
 
     if (!title || !startDate) {
       return NextResponse.json({ error: 'Title and start date are required' }, { status: 400 });
     }
 
+    const badRef = await firstForeignRef(db, tenantId, { contact_id: contactId, company_id: companyId, deal_id: dealId, quote_id: quoteId });
+    if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
+    // Started from a deal: the contract is with the deal's customer unless told otherwise.
+    const fromDeal = dealId ? await dealParties(db, tenantId, dealId) : null;
+
     const [contract] = await db.insert(contracts).values({
       tenantId,
-      contactId: contactId || null,
-      companyId: companyId || null,
+      contactId: contactId || fromDeal?.contactId || null,
+      companyId: companyId || fromDeal?.companyId || null,
+      dealId: dealId || null,
+      quoteId: quoteId || null,
       title,
       contractNumber: null,
       // 'other' is not in chk_contracts_contract_type, so this default made

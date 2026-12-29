@@ -5,6 +5,7 @@
  */
 import { pgTable, uuid, text, timestamp, boolean, index, uniqueIndex, date } from 'drizzle-orm/pg-core';
 import { users } from './core';
+import { contacts, companies, deals } from './crm';
 import { tasks } from './tasks';
 import * as utils from './utils';
 
@@ -20,6 +21,10 @@ export const projects = pgTable('projects', {
   endDate: date('end_date'),
 
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
+  // 0162: who the work is for and which deal sold it (runtime audit G3).
+  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
+  companyId: uuid('company_id').references(() => companies.id, { onDelete: 'set null' }),
+  dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
 
   metadata: utils.metadata(),
   ...utils.audit(),
@@ -30,6 +35,9 @@ export const projects = pgTable('projects', {
     tenantIdx: utils.tenantIdx(table),
     statusIdx: index('idx_projects_status').on(table.tenantId, table.status),
     ownerIdx: index('idx_projects_owner').on(table.ownerId),
+    contactIdx: index('idx_projects_contact').on(table.contactId),
+    companyIdx: index('idx_projects_company').on(table.companyId),
+    dealIdx: index('idx_projects_deal').on(table.dealId),
     activeIdx: utils.activeIdx(table),
   
   drz2255_idx_projects_created_by: index('idx_projects_created_by').on(table.createdBy),};

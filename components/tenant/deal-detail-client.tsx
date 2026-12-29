@@ -626,7 +626,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
             <h2 className="text-sm font-semibold">Related Records</h2>
           </div>
           <div className="p-5">
-            <DealRelatedPanel dealId={deal.id} />
+            <DealRelatedPanel dealId={deal.id} dealTitle={deal.title} dealValue={deal.value} />
           </div>
         </div>
       )}

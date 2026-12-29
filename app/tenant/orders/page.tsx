@@ -11,7 +11,9 @@ import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery, ApiQueryError } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { confirmThen } from '@/components/ui/confirm-dialog';
+import { convertOrderToInvoice } from '@/lib/billing/convert-order';
 import { Plus, Search, Package, X, FileText, Loader2 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -29,6 +31,7 @@ interface Order {
   expectedDeliveryDate: string | null;
   totalAmount: string;
   contactId: string | null;
+  invoiceId?: string | null;
 }
 
 const statusColors: Record<string, string> = {
@@ -53,6 +56,7 @@ const ORDER_CONTACTS_QUERY = ['tenant', 'contacts', 'for-orders'] as const;
 
 function OrdersPageInner() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const initialContactId = searchParams.get('contactId') || '';
   // Quote detail's "Convert to Order" links here with the quote id; this page
@@ -73,6 +77,7 @@ function OrdersPageInner() {
     expectedDeliveryDate: '',
     notes: '',
     items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }],
+    quoteId: '',
   });
 
   // Prefill the create modal from the quote the "Convert to Order" button names.
@@ -91,6 +96,7 @@ function OrdersPageInner() {
           ...f,
           title: res.data.title,
           contactId: res.data.contactId || f.contactId,
+          quoteId: fromQuoteId,
           items: (res.line_items ?? []).map(li => ({
             rowId: randomUUID(),
             description: li.description ?? '',
@@ -153,7 +159,7 @@ function OrdersPageInner() {
     onSuccess: () => {
       toast.success('Order created successfully');
       setShowModal(false);
-      setForm({ title: '', contactId: '', orderDate: new Date().toISOString().split('T')[0], expectedDeliveryDate: '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
+      setForm({ title: '', contactId: '', orderDate: new Date().toISOString().split('T')[0], expectedDeliveryDate: '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }], quoteId: '' });
       queryClient.invalidateQueries({ queryKey: ORDERS_QUERY });
     },
     onError: () => toast.error('Failed to create order'),
@@ -349,11 +355,20 @@ function OrdersPageInner() {
                     </td>
                     <td className="px-4 py-3">
                       <button
-                        onClick={() => {
-                          setForm({ title: order.title || '', contactId: order.contactId || '', orderDate: order.orderDate, expectedDeliveryDate: order.expectedDeliveryDate || '', notes: '', items: [{ rowId: randomUUID(), description: '', quantity: '1', unitPrice: '0' }] });
-                          setShowModal(true);
-                        }}
-                        className="p-1.5 hover:bg-accent rounded transition-colors text-violet-600" title="Create Invoice"
+                        // Was: opened the *order* create modal under a "Create Invoice" title.
+                        onClick={() => confirmThen(`Create an invoice from order ${order.orderNumber}?`, async () => {
+                          try {
+                            const data = await convertOrderToInvoice(order.id);
+                            toast.success(`Invoice ${data.invoiceNumber} created`);
+                            router.push(`/tenant/invoices/${data.invoiceId}`);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : 'Failed to create invoice');
+                          }
+                        }, 'always', 'Create invoice')}
+                        disabled={Boolean(order.invoiceId) || order.status === 'cancelled' || order.status === 'refunded'}
+                        className="p-1.5 hover:bg-accent rounded transition-colors text-violet-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                        title={order.invoiceId ? 'Already invoiced' : 'Create Invoice'}
+                        aria-label={order.invoiceId ? 'Already invoiced' : `Create invoice from order ${order.orderNumber}`}
                       ><FileText className="w-3.5 h-3.5" /></button>
                     </td>
                   </tr>

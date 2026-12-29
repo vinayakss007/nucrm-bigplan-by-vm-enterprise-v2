@@ -26,6 +26,8 @@ const _CAPABILITIES = AI_CAPABILITIES ?? [];
 type Status = {
   providers: { id: string; enabled: boolean; status: 'ready' | 'missing_key' | 'error' }[];
   enabled_count: number;
+  /** Super-admin platform providers available to this workspace (names only). */
+  platform_providers?: string[];
   draft_count_today: number;
   scoring_runs_today: number;
   at_risk_count: number;
@@ -54,6 +56,8 @@ export default function AIHubPage() {
   }
 
   const providersUp = status?.enabled_count ?? 0;
+  const platformProviders = status?.platform_providers ?? [];
+  const aiReady = providersUp > 0 || platformProviders.length > 0;
   const totalProviders = status?.providers?.length ?? Object.keys(_PRESETS).length;
 
   return (
@@ -84,12 +88,14 @@ export default function AIHubPage() {
         {!failed && (
           <div className={cn(
             'flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium',
-            providersUp > 0
+            aiReady
               ? 'border-emerald-300/60 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300'
               : 'border-amber-300/60  bg-amber-50  text-amber-700  dark:bg-amber-950/30  dark:text-amber-300',
           )}>
-            {providersUp > 0 ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-            {providersUp} / {totalProviders} provider{providersUp === 1 ? '' : 's'} configured
+            {aiReady ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+            {providersUp > 0 || platformProviders.length === 0
+              ? `${providersUp} / ${totalProviders} provider${providersUp === 1 ? '' : 's'} configured`
+              : `Using platform AI (${platformProviders.join(', ')})`}
           </div>
         )}
       </div>

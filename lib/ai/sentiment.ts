@@ -49,7 +49,10 @@ Rules:
       action: 'sentiment_analysis',
       system: systemPrompt,
       messages: [{ role: 'user', content: text.slice(0, 2000) }],
-      max_tokens: 256,
+      // 256 was exhausted by reasoning models before any answer was written
+      // ("reasoning exhausted max_tokens before any answer"); the JSON reply
+      // itself is ~60 tokens, so the larger cap only costs when it is needed.
+      max_tokens: 1024,
       temperature: 0.1,
       entityType: 'sentiment_analysis',
     });

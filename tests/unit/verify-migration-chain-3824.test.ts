@@ -64,8 +64,8 @@ describe('schema-equality gate (#3826)', () => {
 describe('verify-chain journal', () => {
   it('loads every journal entry the verifier must prove', () => {
     const entries = loadJournal();
-    expect(entries.length).toBe(164); // #5184 appended 0161_audit_chain_unique
+    expect(entries.length).toBe(165); // runtime audit appended 0162_workflow_links
     expect(entries[0]?.tag).toBe('0000_init');
-    expect(entries.at(-1)?.tag).toBe('0161_audit_chain_unique'); // #5184 appended 0161
+    expect(entries.at(-1)?.tag).toBe('0162_workflow_links'); // runtime audit appended 0162
   });
 });

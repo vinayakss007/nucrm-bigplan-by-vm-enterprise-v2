@@ -7,10 +7,10 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { requireTenantCtx } from '@/lib/tenant/context';
 import { db } from '@/drizzle/db';
-import { companies, contacts as contactsTable, leads as leadsTable, deals as dealsTable, dealStages } from '@/drizzle/schema';
-import { eq, and, sql, desc } from 'drizzle-orm';
+import { companies, contacts as contactsTable, leads as leadsTable, deals as dealsTable, dealStages, quotes as quotesTable, invoices as invoicesTable, orders as ordersTable, contracts as contractsTable, supportTickets } from '@/drizzle/schema';
+import { eq, and, or, sql, desc, type AnyColumn } from 'drizzle-orm';
 import { formatDate, formatCurrency } from '@/lib/utils';
-import { ArrowLeft, Globe, Phone, Building2, Users, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Globe, Phone, Building2, Users, TrendingUp, FileText, Receipt, ShoppingCart, FileSignature, LifeBuoy } from 'lucide-react';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
 import CompanyDetailActions from '@/components/tenant/company-detail-actions';
@@ -110,6 +110,38 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
     ))
     .orderBy(desc(dealsTable.createdAt))
   ]);
+
+  // Workflow gap G1 (runtime audit): the company page stopped at deals, so the
+  // account's quotes, invoices, orders, contracts and tickets were only reachable
+  // module by module. Each read runs only for a user who may view that module.
+  type Related = { id: string; label: string | null; amount: string | null; status: string | null };
+  // A record belongs to the account when it names the company, or names one of the
+  // company's contacts (a quote raised for Ada at Acme is Acme's even if company_id
+  // was left blank). The contact subquery repeats the tenant key.
+  const ofAccount = (companyCol: AnyColumn, contactCol: AnyColumn) => or(
+    eq(companyCol, company.id),
+    sql`${contactCol} IN (SELECT id FROM contacts WHERE company_id = ${company.id} AND tenant_id = ${tid} AND deleted_at IS NULL)`,
+  );
+  const none = async (): Promise<Related[]> => [];
+  const [relQuotes, relInvoices, relOrders, relContracts, relTickets] = await runParallelReads<[Related[], Related[], Related[], Related[], Related[]]>([
+    can(ctx, 'quotes.view') ? () => db.select({ id: quotesTable.id, label: sql<string | null>`coalesce(${quotesTable.title}, ${quotesTable.quoteNumber})`, amount: quotesTable.totalAmount, status: quotesTable.status })
+      .from(quotesTable).where(and(ofAccount(quotesTable.companyId, quotesTable.contactId), eq(quotesTable.tenantId, tid), sql`${quotesTable.deletedAt} IS NULL`)).orderBy(desc(quotesTable.createdAt)).limit(10) : none,
+    can(ctx, 'invoices.view') ? () => db.select({ id: invoicesTable.id, label: sql<string | null>`coalesce(${invoicesTable.invoiceNumber}, ${invoicesTable.title})`, amount: invoicesTable.totalAmount, status: invoicesTable.status })
+      .from(invoicesTable).where(and(ofAccount(invoicesTable.companyId, invoicesTable.contactId), eq(invoicesTable.tenantId, tid), sql`${invoicesTable.deletedAt} IS NULL`)).orderBy(desc(invoicesTable.createdAt)).limit(10) : none,
+    can(ctx, 'orders.view') ? () => db.select({ id: ordersTable.id, label: sql<string | null>`coalesce(${ordersTable.orderNumber}, ${ordersTable.title})`, amount: ordersTable.totalAmount, status: ordersTable.status })
+      .from(ordersTable).where(and(ofAccount(ordersTable.companyId, ordersTable.contactId), eq(ordersTable.tenantId, tid), sql`${ordersTable.deletedAt} IS NULL`)).orderBy(desc(ordersTable.createdAt)).limit(10) : none,
+    can(ctx, 'contracts.view') ? () => db.select({ id: contractsTable.id, label: contractsTable.title, amount: contractsTable.totalValue, status: contractsTable.status })
+      .from(contractsTable).where(and(ofAccount(contractsTable.companyId, contractsTable.contactId), eq(contractsTable.tenantId, tid), sql`${contractsTable.deletedAt} IS NULL`)).orderBy(desc(contractsTable.createdAt)).limit(10) : none,
+    can(ctx, 'tickets.view') ? () => db.select({ id: supportTickets.id, label: supportTickets.subject, amount: sql<string | null>`NULL`, status: supportTickets.status })
+      .from(supportTickets).where(and(ofAccount(supportTickets.companyId, supportTickets.contactId), eq(supportTickets.tenantId, tid), sql`${supportTickets.deletedAt} IS NULL`)).orderBy(desc(supportTickets.createdAt)).limit(10) : none,
+  ]);
+  const relatedSections = [
+    { key: 'quotes', title: 'Quotes', icon: FileText, rows: relQuotes, href: '/tenant/quotes' },
+    { key: 'invoices', title: 'Invoices', icon: Receipt, rows: relInvoices, href: '/tenant/invoices' },
+    { key: 'orders', title: 'Orders', icon: ShoppingCart, rows: relOrders, href: '/tenant/orders' },
+    { key: 'contracts', title: 'Contracts', icon: FileSignature, rows: relContracts, href: '/tenant/contracts' },
+    { key: 'tickets', title: 'Tickets', icon: LifeBuoy, rows: relTickets, href: '/tenant/tickets' },
+  ].filter(sec => sec.rows.length > 0);
 
   const STAGE_COLOR: Record<string, string> = {
     lead: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
@@ -299,6 +331,26 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
           )}
+
+          {/* Quotes, invoices, orders, contracts, tickets for this account */}
+          {relatedSections.map(sec => (
+            <div key={sec.key} className="admin-card overflow-hidden">
+              <div className="px-5 py-3 border-b border-border flex items-center gap-2">
+                <sec.icon className="w-4 h-4 text-muted-foreground" />
+                <h2 className="text-sm font-semibold">{sec.title} ({sec.rows.length}{sec.rows.length === 10 ? '+' : ''})</h2>
+              </div>
+              <div className="divide-y divide-border">
+                {sec.rows.map(r => (
+                  <Link key={r.id} href={`${sec.href}/${r.id}`}
+                    className="flex items-center gap-3 px-5 py-3 hover:bg-accent/30 transition-colors">
+                    <p className="flex-1 min-w-0 text-sm font-medium truncate">{r.label || r.id.slice(0, 8)}</p>
+                    {r.amount != null && <p className="text-sm font-bold text-violet-600 shrink-0">{formatCurrency(Number(r.amount))}</p>}
+                    {r.status && <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize bg-muted shrink-0">{r.status.replace(/_/g, ' ')}</span>}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

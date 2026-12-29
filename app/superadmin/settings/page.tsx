@@ -288,9 +288,16 @@ export default function SuperAdminSettingsPage() {
         {/* CRM Features */}
         <Sec icon={Zap} title="CRM Features" desc="Toggle product features platform-wide">
           <Tog k="contact_score_enabled" label="Contact Scoring" desc="Automatically score contacts based on activity"/>
-          <Tog k="ai_features_enabled" label="AI Features" desc="Enable AI-powered suggestions (requires Anthropic API key)"/>
+          <Tog k="ai_features_enabled" label="AI Features" desc="Show AI features to workspaces"/>
           {bool('ai_features_enabled')&&(
-            <div><label htmlFor="sa-anthropic-api-key" className={lbl}>Anthropic API Key</label><PwdInp id="sa-anthropic-api-key" k="anthropic_api_key" placeholder="sk-ant-..."/></div>
+            <>
+              <div><label htmlFor="sa-anthropic-api-key" className={lbl}>Anthropic API Key</label><PwdInp id="sa-anthropic-api-key" k="anthropic_api_key" placeholder="sk-ant-..."/></div>
+              <p className="text-xs text-white/40">
+                Platform AI keys serve every workspace that has no key of its own. Add them under{' '}
+                <a href="/superadmin/token-control" className="underline">Token Control</a> (service = openai, anthropic, groq, deepseek, opencode or subq; mark it primary),
+                or set <code>ANTHROPIC_API_KEY</code> on the server. A key typed here is not stored.
+              </p>
+            </>
           )}
         </Sec>
 

@@ -37,6 +37,7 @@ import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
 import { interpolate, interpolateHtml, withSnakeAliases } from './workflow-values';
 import { runAiDraft } from './ai-draft-action';
+import { runCreateProjectAction } from './create-project-action';
 import type { AutomationCondition, AutomationAction } from './types';
 
 export type TriggerEvent =
@@ -45,6 +46,7 @@ export type TriggerEvent =
   | 'task.created' | 'task.completed'
   | 'ticket.created' | 'meeting.created' | 'form.submitted'
   | 'invoice.created' | 'invoice.paid'
+  | 'quote.accepted'
   // Inbound webhook requests are a trigger KIND, not an entity event (#4754):
   // it reaches `webhook`-kind workflows, not `automations` rules.
   | 'webhook.received';
@@ -441,6 +443,13 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       // later ceiling read low by the deals this rule made.
       await dbOrTx.update(tenants).set({ currentDeals: sql`COALESCE(${tenants.currentDeals}, 0) + 1` })
         .where(eq(tenants.id, payload.tenantId));
+      break;
+    }
+
+    case 'create_project': {
+      await runCreateProjectAction(dbOrTx as NodePgDatabase, {
+        tenantId: payload.tenantId, userId: payload.userId, dealId: resolveDealId(payload.event, enrichedData), config, data: enrichedData,
+      }, actionFailures);
       break;
     }
 
