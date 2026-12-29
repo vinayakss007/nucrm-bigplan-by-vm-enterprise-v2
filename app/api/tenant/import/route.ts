@@ -149,7 +149,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         await tx.execute(sql`SELECT id FROM tenants WHERE id = ${ctx.tenantId} FOR UPDATE`);
         const existing = await tx.execute(sql`SELECT lower(email) AS email FROM contacts
           WHERE tenant_id = ${ctx.tenantId} AND deleted_at IS NULL AND lower(email) = ANY(${sql.param([...seenEmails])}::text[])`);
-        const taken = new Set(((existing as { rows?: Array<{ email: string | null }> }).rows ?? []).map((e) => e.email ?? ''));
+        const taken = new Set(((existing.rows ?? []) as Array<{ email: string | null }>).map((e) => e.email ?? ''));
         const before = contactRows.length;
         contactRows.splice(0, contactRows.length, ...contactRows.filter((c) => !c.email || !taken.has(c.email)));
         skippedDuplicates += before - contactRows.length;
