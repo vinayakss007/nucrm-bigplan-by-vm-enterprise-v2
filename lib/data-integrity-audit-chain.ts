@@ -12,6 +12,7 @@
 import { getPool } from '@/lib/db/pool';
 import { validateIdentifier } from '@/lib/sql-allowlist';
 import type { Pool, PoolClient } from 'pg';
+import { AUDIT_CHAIN_UNIQUE_SINCE } from '@/lib/audit-chain-constants';
 
 export interface AuditChainEntry {
   id: string;
@@ -25,6 +26,14 @@ export interface AuditChainResult {
   totalRecords: number;
   checkedRecords: number;
   gaps: AuditChainEntry[];
+  /**
+   * Entries created before uq_audit_logs_chain existed whose back-pointer names an
+   * EARLIER entry that is still in the chain: two entries sharing one predecessor,
+   * which is how a race forks the chain. Reported, not counted as tampering, and
+   * never rewritten (editing an audit hash is itself tampering). A fork after the
+   * cutoff is impossible, so one there stays in `gaps` (#5184).
+   */
+  historicalForks: AuditChainEntry[];
   tamperingDetected: boolean;
   /** Why the chain could not be walked, if it could not be. */
   errors: string[];
@@ -53,6 +62,9 @@ export async function verifyAuditChainIntegrity(
   const tableName = validateIdentifier(rawTableName, 'table');
 
   const gaps: AuditChainEntry[] = [];
+  const historicalForks: AuditChainEntry[] = [];
+  const seenHashes = new Set<string>();
+  const forkCutoff = Date.parse(AUDIT_CHAIN_UNIQUE_SINCE);
   let totalRecords = 0;
   let checkedRecords = 0;
   let tamperingDetected = false;
@@ -94,7 +106,7 @@ export async function verifyAuditChainIntegrity(
     let previousHash: string | null = null;
     let isFirstRecord = true;
 
-    for (const row of rows.rows as Array<{ id: string; previous_hash: string | null; hash: string | null }>) {
+    for (const row of rows.rows as Array<{ id: string; previous_hash: string | null; hash: string | null; created_at: Date | string | null }>) {
       checkedRecords++;
       const backPointer: string | null = row.previous_hash ?? null;
       const entry: AuditChainEntry = {
@@ -113,11 +125,22 @@ export async function verifyAuditChainIntegrity(
       // leave a null back-pointer on a record that is not the first.
       if (!isFirstRecord && backPointer !== previousHash) {
         entry.gapDetected = true;
-        entry.tamperingSuspected = true;
-        tamperingDetected = true;
-        gaps.push(entry);
+        // A back-pointer to an earlier entry that is still present, on a row from
+        // before the unique index, is a race fork rather than a splice. Anything
+        // else (null, an unknown hash, or any row after the cutoff) is not.
+        const createdMs = row.created_at ? new Date(row.created_at).getTime() : NaN;
+        const isHistoricalFork =
+          backPointer !== null && seenHashes.has(backPointer) && createdMs < forkCutoff;
+        if (isHistoricalFork) {
+          historicalForks.push(entry);
+        } else {
+          entry.tamperingSuspected = true;
+          tamperingDetected = true;
+          gaps.push(entry);
+        }
       }
 
+      if (row.hash) seenHashes.add(row.hash);
       previousHash = row.hash ?? null;
       isFirstRecord = false;
     }
@@ -129,6 +152,7 @@ export async function verifyAuditChainIntegrity(
       totalRecords: 0,
       checkedRecords: 0,
       gaps: [],
+      historicalForks: [],
       tamperingDetected: false,
       errors: [
         `Could not walk the audit chain in "${tableName}": ` +
@@ -149,6 +173,7 @@ export async function verifyAuditChainIntegrity(
     totalRecords,
     checkedRecords,
     gaps,
+    historicalForks,
     tamperingDetected,
     errors: [],
     clean: gaps.length === 0,

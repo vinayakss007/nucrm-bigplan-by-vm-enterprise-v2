@@ -393,7 +393,13 @@ export const auditLogs = pgTable('audit_logs', {
   drz2255_idx_audit_logs_tenant_created: index('idx_audit_logs_tenant_created').on(table.tenantId, table.createdAt.desc()),
   drz2255_idx_audit_logs_user: index('idx_audit_logs_user').on(table.tenantId, table.userId, table.createdAt.desc()),
   drz2255_idx_audit_logs_resource: index('idx_audit_logs_resource').on(table.tenantId, table.entityType, table.entityId, table.createdAt.desc()),
-  drz2255_idx_audit_logs_action: index('idx_audit_logs_action').on(table.tenantId, table.action, table.createdAt.desc()),};
+  drz2255_idx_audit_logs_action: index('idx_audit_logs_action').on(table.tenantId, table.action, table.createdAt.desc()),
+    // #5184: a hash is the predecessor of at most one entry per workspace, so the
+    // chain cannot fork. Rows before the cutoff are excluded: existing forks are
+    // not rewritten. Mirrors drizzle/migrations/0161_audit_chain_unique.sql.
+    chainUnique: uniqueIndex('uq_audit_logs_chain')
+      .on(table.tenantId, table.previousHash)
+      .where(sql`${table.previousHash} IS NOT NULL AND ${table.deletedAt} IS NULL AND ${table.createdAt} >= '2027-01-01 00:00:00+00'`),};
 });
 
 export const notifications = pgTable('notifications', {

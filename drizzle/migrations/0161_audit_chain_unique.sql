@@ -1,0 +1,21 @@
+-- 0161: make a forked audit hash chain impossible at the database (#5184).
+--
+-- `audit_logs.previous_hash` links each entry to its predecessor within a
+-- workspace. The only thing stopping two entries from naming the same
+-- predecessor (a fork) was the application's per-tenant advisory lock. That
+-- lock is held only for the life of a transaction, so a write through a handle
+-- that is not in one, or a process running other code, silently forks the chain
+-- and the integrity check then reports tampering that did not happen.
+--
+-- The partial unique index states the rule where it cannot be bypassed: within a
+-- workspace a hash is the predecessor of at most one entry. It is limited to rows
+-- created on or after 2027-01-01 (AUDIT_CHAIN_UNIQUE_SINCE in
+-- lib/audit-chain-constants.ts) because forks that already exist must not be
+-- rewritten: editing an audit hash is itself tampering. verifyAuditChainIntegrity
+-- reports those separately as historical forks.
+--
+-- `deleted_at IS NULL` is part of the predicate for the partial-unique guard
+-- (#3406); audit rows are immutable (0042), so it never excludes a real row.
+--
+-- CONCURRENTLY (#3301): built without blocking writes. Idempotent.
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "uq_audit_logs_chain" ON "audit_logs" ("tenant_id", "previous_hash") WHERE "previous_hash" IS NOT NULL AND "deleted_at" IS NULL AND "created_at" >= '2027-01-01 00:00:00+00';
