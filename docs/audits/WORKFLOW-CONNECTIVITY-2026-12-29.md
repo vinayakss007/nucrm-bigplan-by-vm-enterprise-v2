@@ -74,10 +74,10 @@ Items 1, 2, 7 and 8 need no schema change and remove most of the "separate apps"
 |---|---|---|
 | G1 | Fixed | Company page lists the account's quotes, invoices, orders, contracts and tickets (each gated by the module's `*.view` permission). Contact page already had Billing and Tickets tabs. |
 | G2 | Fixed | Offer acceptance notifies the quote creator and deal owner, fires `quote.accepted`, and the quote shows Convert to Order / Convert to Invoice / Mark deal won. |
-| G3 | Fixed | Migration 0161: `projects.contact_id/company_id/deal_id`. Deal page has "Start project" (copies the deal's customer); project page shows the deal, contact and company. |
-| G4 | Fixed | 0161: `contracts.deal_id/quote_id`. Deal page has "Create contract"; contracts list filters by contact/company/deal/quote (`contactId` was ignored before). |
+| G3 | Fixed | Migration 0162: `projects.contact_id/company_id/deal_id`. Deal page has "Start project" (copies the deal's customer); project page shows the deal, contact and company. |
+| G4 | Fixed | 0162: `contracts.deal_id/quote_id`. Deal page has "Create contract"; contracts list filters by contact/company/deal/quote (`contactId` was ignored before). |
 | G5 | Fixed | "Convert to Order" stores `quote_id`; new `POST /api/tenant/orders/[id]/convert-to-invoice` (locked, idempotent, copies lines); order page links quote and invoice. |
-| G6 | Fixed | Subscriptions already linked contact/company; 0161 adds `deal_id`. |
+| G6 | Fixed | Subscriptions already linked contact/company; 0162 adds `deal_id`. |
 | G7 | Mostly fixed | New trigger + webhook `quote.accepted`; `invoice.paid` now also fires for payments recorded in the app (was Stripe only); new rule action `create_project` (deal won / quote accepted -> project with the deal's customer, once per deal). Still open: rule actions that create an invoice or ticket, and the same actions as visual-workflow nodes. |
 | G8 | Open | Real per-industry flows. Needs the first target industry. |
 | G9 | Fixed | Next Actions has "Stuck hand-offs": accepted quotes with no invoice/order, overdue invoices with a balance. |

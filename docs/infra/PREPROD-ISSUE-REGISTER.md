@@ -5759,7 +5759,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   pins CI and local to the same measured object — **#1908**'s DB ledger, the dedup a provider retry
   really meets — instead of letting the environment choose which of two locks the test proved.
   (2) `completeWebhookEvent` stamps `'processed'` (`lib/webhooks/idempotency.ts:96`), not
-  `'completed'`; the schema comment at `drizzle/schema/billing.ts:463` (re-pinned 2026-12-29 from `:458`: 0161 link columns shifted it) is the authority. The last case
+  `'completed'`; the schema comment at `drizzle/schema/billing.ts:463` (re-pinned 2026-12-29 from `:458`: 0162 link columns shifted it) is the authority. The last case
   is the control the file exists for: the base revision's own `UPDATE tenants … WHERE id=$1`, on the
   connection that moved a row one case earlier, answers **rowCount 0** — and the paired statement on
   `subscriptions` answers **0 under a context naming A, 1 under B's own workspace**, which is **0031**'s
