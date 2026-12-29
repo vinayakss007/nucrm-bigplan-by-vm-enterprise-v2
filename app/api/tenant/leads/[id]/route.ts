@@ -142,18 +142,19 @@ export const GET = withApiRoute(async (request: NextRequest,
       limit: 50
     });
     
-    return NextResponse.json({
-      // #2597 A2: project the lead (and joined display fields) through the
-      // role's read restrictions; `activities` is synthetic, not a DB column,
-      // so it survives as an unrestricted key.
-      data: (await enforceFieldRead(ctx, 'leads', [{
-        ...lead,
-        assigned_name: assignedUser?.fullName,
-        assigned_avatar: assignedUser?.avatarUrl,
-        created_by_name: creator?.fullName,
-        activities,
-      }]))[0],
-    });
+    // #2597 A2: project the lead (and joined display fields) through the
+    // role's read restrictions; `activities` is synthetic, not a DB column,
+    // so it survives as an unrestricted key.
+    const [projectedLead] = await enforceFieldRead(ctx, 'leads', [{
+      ...lead,
+      assigned_name: assignedUser?.fullName,
+      assigned_avatar: assignedUser?.avatarUrl,
+      created_by_name: creator?.fullName,
+      activities,
+    }]);
+    // #5061: full-row read; the tenant key never leaves the API.
+    const { tenantId: _tenantId, ...safeLead } = (projectedLead ?? {}) as Record<string, unknown>;
+    return NextResponse.json({ data: safeLead });
  
  
   } catch (error) {
@@ -302,7 +303,9 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     
     // #2597 A2: project the updated lead through the read restrictions.
     const [projected] = updatedLead ? await enforceFieldRead(ctx, 'leads', [updatedLead]) : [updatedLead];
-    return attachStrippedFields(NextResponse.json({ data: projected }), stripped);
+    // #5061: full-row write; the tenant key never leaves the API.
+    const { tenantId: _ptid, ...safeProjected } = (projected ?? {}) as Record<string, unknown>;
+    return attachStrippedFields(NextResponse.json({ data: safeProjected }), stripped);
  
  
   } catch (error) {
