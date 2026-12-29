@@ -10,6 +10,7 @@ import { resolvePortalContact, resolvePortalIdentity } from '@/lib/portal-auth';
 import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
+import { isUuid } from '@/lib/id';
 import { renderInvoicePdf } from '@/lib/pdf/render';
 import { mapInvoiceToPdfData, type InvoiceRow, type LineItemRow } from '@/lib/pdf/mappers';
 import { contacts, invoiceLineItems, invoices, tenants } from '@/drizzle/schema';
@@ -28,6 +29,8 @@ export async function GET(
     if (!identity) return NextResponse.json(apiFail('AUTH_REQUIRED', 'Authentication required'), { status: 401 });
 
     const invoiceId = (await params).id;
+    // A malformed id reached the uuid cast and answered 500 (and filed an error) instead of 404.
+    if (!isUuid(invoiceId)) return NextResponse.json(apiFail('NOT_FOUND', 'Invoice not found'), { status: 404 });
     const result = await withTenantContext(identity.tenantId, NO_USER_SENTINEL, async (tx) => {
       const contact = await resolvePortalContact(identity, tx);
       if (!contact) return null;
