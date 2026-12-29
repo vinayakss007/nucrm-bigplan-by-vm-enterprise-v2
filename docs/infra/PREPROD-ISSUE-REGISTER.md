@@ -3676,7 +3676,7 @@ database`, and exactly two FAILs:
   `has_void=false`, `has_cancelled=false`. The two independent instruments agree.
 - **Both values are reachable writes, not dead vocabulary.** `INVOICE_STATUSES`
   (`lib/api/schemas/billing.ts:42-52`) lists 9 statuses including `'void'`;
-  `app/api/tenant/invoices/[id]/route.ts:143 (re-pinned 2026-12-22 from :141)` (re-pinned 2026-10-22 from `:139`: `d78d7698` (#2973) added 2 lines above the mutable list) includes `status` in its mutable field list and `:166`
+  `app/api/tenant/invoices/[id]/route.ts:145 (re-pinned 2026-12-29 from :143)` (re-pinned 2026-10-22 from `:139`: `d78d7698` (#2973) added 2 lines above the mutable list) includes `status` in its mutable field list and `:166`
   validates the incoming value _against that same constant_, so `{"status":"void"}` clears validation and
   reaches the UPDATE. On the enrollment side the writes are literal: `app/api/unsubscribe/route.ts:67` (re-pinned 2026-10-25 from `:56`: **#3237**'s claim transaction re-flowed the function above it) and
   `lib/email/resend-event-handlers.ts:92 (re-pinned 2026-12-22 from :91)` and `:272` each set `status: 'cancelled'` (re-pinned 2026-10-31 from the route's old `:261`/`:435`, which **#3246 step 4b**'s handler split moved into the lib; those in turn re-pinned on
@@ -3812,7 +3812,7 @@ CONSTRAINT` + `ADD CONSTRAINT` widenings, so they are not exposed to PP-058's RL
   `tests/unit/constraint-vocab-registry.test.ts`, `drizzle/migrations/0112_invoice_status_vocab.sql`,
   `drizzle/migrations/0120_sequence_enrollments_cancelled_status.sql`. Evidence read: `pg_constraint`
   literal counts + `pg_get_constraintdef`, `drizzle.__drizzle_migrations` row count, `INVOICE_STATUSES`
-  (`lib/api/schemas/billing.ts:42-52`), `app/api/tenant/invoices/[id]/route.ts:143 (re-pinned 2026-12-22 from :141),166` (the first re-pinned 2026-10-22 from `:139`, same #2973 shift),
+  (`lib/api/schemas/billing.ts:42-52`), `app/api/tenant/invoices/[id]/route.ts:145 (re-pinned 2026-12-29 from :143),168 (from :166)` (the first re-pinned 2026-10-22 from `:139`, same #2973 shift),
   `app/api/unsubscribe/route.ts:42-67,132-134` (the first range re-pinned 2026-10-25 from `:42-56` and the second from `:121-123`, both for **#3237**'s claim transaction), `lib/email/resend-event-handlers.ts:92 (re-pinned 2026-12-22 from :91),272` (re-pinned 2026-10-31 from the route's old `:261,435` after **#3246** split the handlers into the lib),
   `lib/cron/sequence-steps.ts:107,120,405,415` (re-pinned 2026-12-17 from :100,114,377,386), `app/api/tenant/contacts/[id]/enroll/route.ts:149` (re-pinned 2026-12-05 from `:145`: #4270's explicit isEntityId guard and canonical apiFail import added four lines above the call) (re-pinned 2026-10-24 from `:123` for **#3193**'s 22-line grow above the call; `:123` from `:126` 2026-10-18 for **#2740**/**#2813**),
   `lib/api/db-client-error.ts:83,105-111,145`,
