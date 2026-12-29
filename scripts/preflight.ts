@@ -233,7 +233,7 @@ function checkEmail(): void {
   if (!resendOk && smtpOk && isLoopbackHost(smtpHost!)) {
     prodFail('email:delivery', `SMTP_HOST=${smtpHost} is a local mail sink (e.g. Mailpit) — mail is captured, never delivered`);
   }
-  const from = (process.env.EMAIL_FROM || process.env.SMTP_FROM_EMAIL || '').trim();
+  const from = (process.env.SMTP_FROM_EMAIL || '').trim(); // the sender lib/email/service.ts actually uses
   const fromDomain = from.includes('@') ? from.split('@').pop()!.replace(/>$/, '').toLowerCase() : '';
   if (!from) {
     prodFail('email:from', 'SMTP_FROM_EMAIL is not set — the sender falls back to a domain you do not own');
