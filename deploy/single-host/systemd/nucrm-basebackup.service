@@ -1,0 +1,6 @@
+[Unit]
+Description=NuCRM daily base backup (PITR) + WAL retention
+After=postgresql.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nucrm-basebackup.sh

@@ -1,0 +1,8 @@
+/root/nucrm-bigplan-by-vm-enterprise-v2/nucrm.log {
+    daily
+    rotate 14
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
