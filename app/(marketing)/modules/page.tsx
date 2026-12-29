@@ -27,8 +27,8 @@ export const metadata: Metadata = {
 
 const PLAN_LABEL: Record<PlanKey, string> = {
   free: 'Free',
-  starter: 'Starter',
-  pro: 'Professional',
+  starter: 'Pro',
+  pro: 'Business',
   enterprise: 'Enterprise',
 };
 

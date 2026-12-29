@@ -126,7 +126,7 @@ describe('billing overview: a workspace read that failed is not a blank screen (
     registry.byUrl = { [WORKSPACE]: staleRead(workspaceRead), [PLANS]: ok(plansRead) , [ME]: ok({ is_admin: true }) };
     wrapped(<BillingPage />);
     expect(bodyText()).toMatch(/Current Plan/);
-    expect(screen.getByText('pro')).toBeTruthy();
+    expect(screen.getByText('Business')).toBeTruthy(); // plan id `pro` is shown by its name (0162)
     expect(alerts()).toMatch(/last read/i);
     expect(alerts()).toMatch(/Request failed \(504\)/);
     expect(alerts()).not.toMatch(/Failed to load this workspace's billing state/i);

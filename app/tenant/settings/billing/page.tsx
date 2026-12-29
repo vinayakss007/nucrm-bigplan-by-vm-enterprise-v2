@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { loadRazorpayCheckout } from '@/lib/billing/razorpay-checkout';
+import { planLabel } from '@/lib/billing/plan-labels';
 
 interface BillingPlan {
   id: string;
@@ -106,7 +107,7 @@ export default function BillingPage() {
     } else if (workspaceStale) {
       toast('Returned from checkout. Plan details may be out of date.');
     } else if (workspace) {
-      toast(`Returned from checkout. Current plan: ${workspace.plan_id}.`);
+      toast(`Returned from checkout. Current plan: ${planLabel(workspace.plan_id)}.`);
     }
     window.history.replaceState({}, '', '/tenant/settings/billing');
   }, [wsData, wsError, workspace, workspaceFailed, workspaceStale]);
@@ -241,7 +242,7 @@ export default function BillingPage() {
           <div>
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Current Plan</p>
             <p className="text-2xl font-bold capitalize flex items-center gap-2">
-              {workspace.plan_id}
+              {planLabel(workspace.plan_id)}
               {isEnterprise && <Crown className="w-5 h-5 text-amber-400"/>}
             </p>
             {currentPlan && <p className="text-sm text-muted-foreground mt-0.5">{currentPlan.price_monthly===0?'Free':`${formatCurrency(currentPlan.price_monthly)}/month`}</p>}

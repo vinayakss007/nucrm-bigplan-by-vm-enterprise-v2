@@ -285,8 +285,8 @@ describe('modules: a refused reload keeps the plan offerings matrix (#2872)', ()
     wrapped(<ModulesPage />);
     expect(statValue('Total Modules')).toBe('2');
     expect(statValue('Free')).toBe('1');
-    expect(statValue('Starter')).toBe('1');
-    expect(statValue('Pro')).toBe('2');
+    expect(statValue('Pro')).toBe('1');
+    expect(statValue('Business')).toBe('2');
   });
 
   it('an unread matrix is still an outage, and never "Modules will appear here"', () => {
@@ -295,7 +295,7 @@ describe('modules: a refused reload keeps the plan offerings matrix (#2872)', ()
     expect(claimsOutsideAlerts(/Modules will appear here|No modules configured/)).toEqual([]);
     expect(alerts()).toContain('Failed to load the plan offerings');
     expect(alerts()).not.toContain('Could not refresh');
-    for (const label of ['Total Modules', 'Free', 'Starter', 'Pro']) {
+    for (const label of ['Total Modules', 'Free', 'Pro', 'Business']) {
       dashed(label);
     }
   });

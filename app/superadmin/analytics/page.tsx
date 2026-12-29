@@ -9,6 +9,7 @@ import { BarChart3 } from 'lucide-react';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from '@/components/charts/lazy-recharts';
 import { formatCurrency } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { planLabel } from '@/lib/billing/plan-labels';
 
 const TICK   = { fill:'rgba(255,255,255,0.3)', fontSize:10 };
 const TIP    = { background:'hsl(222,32%,9%)', border:'1px solid rgba(255,255,255,0.1)', borderRadius:8, fontSize:11 };
@@ -226,7 +227,7 @@ export default function SuperAdminAnalyticsPage() {
                 <span className="text-[10px] text-white/20 w-4 shrink-0">{i+1}</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium text-white truncate">{t.name}</p>
-                  <p className="text-[10px] text-white/30 capitalize">{t.plan_id}</p>
+                  <p className="text-[10px] text-white/30">{planLabel(t.plan_id)}</p>
                 </div>
                 <span className="text-xs text-violet-400 font-bold shrink-0">{(t.current_contacts||0).toLocaleString()}</span>
               </div>

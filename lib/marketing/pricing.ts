@@ -7,7 +7,9 @@
  * Plans, the comparison matrix and pricing FAQ.
  *
  * The four tiers below match the plan keys the product gates modules against
- * (free / starter / pro / enterprise — see lib/modules/registry.ts). List
+ * (free / starter / pro / enterprise — see lib/modules/registry.ts). The ids
+ * are not the display names: `starter` is sold as "Pro" and `pro` as
+ * "Business" (scripts/seed/plans.ts). List
  * prices are commercial decisions and live only in this file, so they can be
  * changed without touching any page.
  */
@@ -50,7 +52,7 @@ export const PLANS: Plan[] = [
   },
   {
     id: 'starter',
-    name: 'Starter',
+    name: 'Pro',
     price: '$29',
     period: 'per user / month',
     pitch: 'For small teams that have outgrown one pipeline and want messaging in the CRM.',
@@ -74,14 +76,14 @@ export const PLANS: Plan[] = [
   },
   {
     id: 'pro',
-    name: 'Professional',
+    name: 'Business',
     price: '$79',
     period: 'per user / month',
     featured: true,
     pitch: 'For revenue teams that want the AI, the automation builder and the analytics.',
     cta: { label: 'Start free trial', href: '/auth/signup' },
     includes: [
-      'Everything in Starter',
+      'Everything in Pro',
       'AI assistant: drafting, scoring, summaries, churn risk',
       'Visual automation builder with branching and delays',
       'Email sequences and lead warming',
@@ -245,7 +247,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'How does AI billing work?',
-    a: 'Every plan from Professional up includes an AI credit allowance, metered per workspace and visible by user and feature. If you would rather use your own provider account, add your key and the platform allowance is bypassed entirely.',
+    a: 'Every plan from Business up includes an AI credit allowance, metered per workspace and visible by user and feature. If you would rather use your own provider account, add your key and the platform allowance is bypassed entirely.',
   },
   {
     q: 'Do you support single sign-on?',
@@ -257,6 +259,6 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'What does support actually look like?',
-    a: 'Free is community-supported. Starter gets email support, Professional gets priority response, and Enterprise gets a named contact, onboarding assistance and a contractual service-level agreement.',
+    a: 'Free is community-supported. Pro gets email support, Business gets priority response, and Enterprise gets a named contact, onboarding assistance and a contractual service-level agreement.',
   },
 ];

@@ -23,6 +23,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import SubscriptionPlanComparison, { type SubscriptionPlan } from '@/components/tenant/billing/subscription-plan-comparison';
 import SubscriptionCancelDialog from '@/components/tenant/billing/subscription-cancel-dialog';
+import { planLabel } from '@/lib/billing/plan-labels';
 
 interface SubscriptionInfo {
   planId?: string | null;
@@ -276,7 +277,7 @@ export default function SubscriptionPage() {
           <div>
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">Current Plan</p>
             <p className="text-2xl font-bold capitalize flex items-center gap-2">
-              {subscription?.planName || workspace.plan_id}
+              {subscription?.planName || planLabel(workspace.plan_id)}
               {isEnterprise && <Crown className="w-5 h-5 text-amber-400"/>}
             </p>
             {currentPlan && (

@@ -19,6 +19,7 @@ import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import TenantFeaturesPanel from '@/components/superadmin/tenant-features-panel';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
+import { planLabel, PLAN_IDS as PLANS } from '@/lib/billing/plan-labels';
 const STATUS_COLORS: Record<string,string> = {
   active:       'bg-emerald-500/15 text-emerald-400',
   trialing:     'bg-amber-500/15 text-amber-400',
@@ -34,7 +35,6 @@ const BILLING_TYPE_COLORS: Record<string,string> = {
   lifetime:      'text-purple-400',
   complimentary: 'text-pink-400',
 };
-const PLANS = ['free','starter','pro','enterprise','lifetime'];
 const STATUSES = ['trialing','active','suspended','cancelled','past_due','trial_expired','churned','deleted'];
 const BILLING_TYPES = ['trial','stripe','manual','lifetime','complimentary'];
 const LIMIT_FIELDS: { key: string; label: string; unit?: string }[] = [
@@ -142,7 +142,7 @@ function EditModal({ tenant, onSave, onClose }: { tenant: TenantInfo; onSave: ()
             <div>
               <label htmlFor="sa-t-plan" className="block text-xs text-white/50 mb-1">Plan</label>
               <select id="sa-t-plan" value={f.plan_id} onChange={e=>setF(p=>({...p,plan_id:e.target.value}))} className={inp}>
-                {PLANS.map(p=><option key={p} value={p} className="bg-slate-900 capitalize">{p}</option>)}
+                {PLANS.map(p=><option key={p} value={p} className="bg-slate-900">{planLabel(p)}</option>)}
               </select>
             </div>
             <div>
@@ -461,7 +461,7 @@ export default function SuperAdminTenantsPage() {
           <form onSubmit={create} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2"><label htmlFor="sa-t-organization-name" className={lbl}>Organization Name *</label><input id="sa-t-organization-name" value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} required className={inp} placeholder="Acme Corp" autoFocus/></div>
-              <div><label htmlFor="sa-t-plan-2" className={lbl}>Plan</label><select id="sa-t-plan-2" value={form.plan_id} onChange={e=>setForm(f=>({...f,plan_id:e.target.value}))} className={inp}>{PLANS.map(p=><option key={p} value={p} className="bg-card capitalize">{p}</option>)}</select></div>
+              <div><label htmlFor="sa-t-plan-2" className={lbl}>Plan</label><select id="sa-t-plan-2" value={form.plan_id} onChange={e=>setForm(f=>({...f,plan_id:e.target.value}))} className={inp}>{PLANS.map(p=><option key={p} value={p} className="bg-card">{planLabel(p)}</option>)}</select></div>
               <div><label htmlFor="sa-t-status-2" className={lbl}>Status</label><select id="sa-t-status-2" value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))} className={inp}>{STATUSES.map(s=><option key={s} value={s} className="bg-card capitalize">{s}</option>)}</select></div>
               <div><label htmlFor="sa-t-billing-type-2" className={lbl}>Billing Type</label><select id="sa-t-billing-type-2" value={form.billing_type} onChange={e=>setForm(f=>({...f,billing_type:e.target.value}))} className={inp}>{BILLING_TYPES.map(b=><option key={b} value={b} className="bg-card capitalize">{b}</option>)}</select></div>
               <div><label htmlFor="sa-t-trial-days" className={lbl}>Trial Days</label><input id="sa-t-trial-days" type="number" value={form.trial_days} onChange={e=>setForm(f=>({...f,trial_days:e.target.value}))} className={inp} min="0"/></div>
@@ -534,7 +534,7 @@ export default function SuperAdminTenantsPage() {
                   </td>
                   {/* Plan + billing */}
                   <td className="px-4 py-3">
-                    <span className="text-xs font-semibold text-foreground capitalize">{t.plan_name||t.plan_id}</span>
+                    <span className="text-xs font-semibold text-foreground capitalize">{t.plan_name||planLabel(t.plan_id)}</span>
                     <p className={cn('text-[10px] capitalize mt-0.5', BILLING_TYPE_COLORS[t.billing_type||'trial']||'text-muted-foreground/50')}>{t.billing_type||'trial'}</p>
                     {t.stripe_customer_id&&<p className="text-[10px] text-muted-foreground/40 font-mono mt-0.5">Stripe ✓</p>}
                   </td>

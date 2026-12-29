@@ -317,9 +317,10 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // function body only, no table/index change) makes migrations 161;
     // #4968's 0159 (policy rename only) makes it 162; #4621's 0160
     // (email_messages.metadata) makes it 163; #5184's 0161 (audit_logs chain
-    // unique index, partial on deleted_at) makes it 164, uniqueOnSoft 65, partial 40.
+    // unique index, partial on deleted_at) makes it 164, uniqueOnSoft 65, partial 40;
+    // #5206's 0162 (plan display names, data only, no index) makes it 165.
     expect(report.totals).toEqual({
-      migrations: 164,
+      migrations: 165,
       softTables: 209,
       uniqueOnSoft: 65,
       partial: 40,

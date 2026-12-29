@@ -53,8 +53,9 @@ describe('marketing truth regressions', () => {
     expect(marketingAnalytics?.features).not.toContain('CSV export');
   });
 
-  it('uses the shipped Professional name for the pro plan', () => {
-    expect(PLANS.find((plan) => plan.id === 'pro')?.name).toBe('Professional');
+  it('sells id `starter` as Pro and id `pro` as Business, matching the seed (0162)', () => {
+    expect(PLANS.find((plan) => plan.id === 'starter')?.name).toBe('Pro');
+    expect(PLANS.find((plan) => plan.id === 'pro')?.name).toBe('Business');
   });
 
   it('removes contact-band pricing language when pricing per user', () => {

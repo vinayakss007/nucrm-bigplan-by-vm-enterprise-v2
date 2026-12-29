@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { planLabel } from '@/lib/billing/plan-labels';
 
 interface TenantSettingsData {
   tenant: {
@@ -213,7 +214,7 @@ export default function TenantSettingsAuditPage() {
           </h1>
           <p className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
             <span className="font-mono">{t.slug}</span>
-            <span className="px-1.5 py-0.5 bg-muted rounded uppercase tracking-wider text-[10px] font-bold">{t.plan_id}</span>
+            <span className="px-1.5 py-0.5 bg-muted rounded uppercase tracking-wider text-[10px] font-bold">{planLabel(t.plan_id)}</span>
             <span className={cn('px-1.5 py-0.5 rounded uppercase tracking-wider text-[10px] font-bold',
               t.status === 'active' ? 'bg-emerald-100 text-emerald-700' :
               t.status === 'trialing' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700')}>{t.status}</span>
