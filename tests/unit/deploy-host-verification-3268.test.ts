@@ -11,7 +11,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   assertBackupRole,
   assertBucketsReachable,
@@ -190,6 +190,12 @@ describe('#3268 — S3 buckets must answer HeadBucket', () => {
   });
 
   it('fails when S3 is not configured, naming the missing variables', async () => {
+    // The gap is described from process.env; blank anything a developer
+    // .env.local loaded so the message names what is missing.
+    onTestFinished(() => vi.unstubAllEnvs());
+    for (const k of ['S3_BUCKET', 'BACKUP_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_ACCESS_KEY', 'AWS_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_SECRET_KEY', 'AWS_SECRET_ACCESS_KEY']) {
+      vi.stubEnv(k, '');
+    }
     await expect(
       assertBucketsReachable(
         s3Config({

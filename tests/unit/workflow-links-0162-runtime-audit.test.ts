@@ -119,7 +119,7 @@ describe('POST /api/tenant/projects with deal_id', () => {
     const { POST } = await import('@/app/api/tenant/projects/route');
     const res = await (POST as unknown as (r: NextRequest) => Promise<Response>)(post('/api/tenant/projects', { name: 'Rollout', deal_id: FOREIGN }));
     expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: expect.stringContaining('deal_id') });
+    expect(await res.json()).toMatchObject({ ok: false, error: { code: 'INVALID_REFERENCE', message: expect.stringContaining('deal_id') } });
     expect(h.state.inserted).toHaveLength(0);
   });
 

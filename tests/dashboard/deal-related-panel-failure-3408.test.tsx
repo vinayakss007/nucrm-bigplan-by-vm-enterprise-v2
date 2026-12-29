@@ -12,6 +12,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
+
 import DealRelatedPanel from '@/components/tenant/deal-related-panel';
 
 const resp = (body: unknown, ok = true, status = 200) => ({ ok, status, json: async () => body }) as Response;

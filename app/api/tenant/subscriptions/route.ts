@@ -78,7 +78,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     const badRef = await firstForeignRef(db, tenantId, { contact_id: contactId, company_id: companyId, deal_id: dealId });
-    if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
+    if (badRef) return NextResponse.json(apiFail('INVALID_REFERENCE', `${badRef} does not reference a record in this workspace`), { status: 400 });
 
     // start_date/end_date/trial_end_date are zod `z.string().date()` values and the
     // columns are drizzle `date()` (string mode) — pass the ISO strings through

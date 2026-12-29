@@ -21,6 +21,9 @@ const FAKE = vi.hoisted(() => {
   // The script reads DATABASE_URL at start-up; set it before any module — and
   // any db helper pulled in through the script — evaluates.
   process.env.DATABASE_URL = url;
+  // The script prefers BACKUP_DATABASE_URL; vitest.setup.ts may load one from
+  // a developer .env.local, which would replace the fake URL under test.
+  delete process.env.BACKUP_DATABASE_URL;
   return {
     url,
     password: 'FakeNotARealPassw0rd',

@@ -28,6 +28,9 @@ const FAKE = vi.hoisted(() => {
   const url =
     'postgresql://nucrm_verify:FakeNotARealPassw0rd@db.internal:5432/nucrm?sslmode=require';
   process.env.DATABASE_URL = url;
+  // The script prefers BACKUP_DATABASE_URL; vitest.setup.ts may load one from
+  // a developer .env.local, which would replace the fake URL under test.
+  delete process.env.BACKUP_DATABASE_URL;
   return { url, password: 'FakeNotARealPassw0rd', host: 'db.internal' };
 });
 

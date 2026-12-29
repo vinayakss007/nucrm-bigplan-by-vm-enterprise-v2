@@ -255,9 +255,9 @@ export default function OrderDetailPage() {
             <button
               onClick={() => confirmThen(`Create an invoice from order ${order.orderNumber}?`, async () => {
                 try {
-                  const data = await convertOrderToInvoice(order.id);
-                  toast.success(`Invoice ${data.invoiceNumber} created`);
-                  router.push(`/tenant/invoices/${data.invoiceId}`);
+                  const invoice = await convertOrderToInvoice(order.id);
+                  toast.success(`Invoice ${invoice.invoiceNumber} created`);
+                  router.push(`/tenant/invoices/${invoice.invoiceId}`);
                 } catch (err) {
                   toast.error(err instanceof Error ? err.message : 'Failed to create invoice');
                   void refetch();

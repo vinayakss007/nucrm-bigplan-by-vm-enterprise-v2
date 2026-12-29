@@ -14,6 +14,7 @@
  */
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { orders, orderLineItems, invoices, invoiceLineItems, activities } from '@/drizzle/schema';
@@ -46,7 +47,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     if (deny) return deny;
 
     const { id } = await params;
-    if (!id) return NextResponse.json({ error: 'Order ID required' }, { status: 400 });
+    if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'Order ID required'), { status: 400 });
 
     // An empty body is fine (the due date defaults to 30 days); a malformed one is a 400.
     let raw: unknown = {};
@@ -148,13 +149,16 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       }
     }
 
-    if (!outcome) return NextResponse.json({ error: 'Failed to create invoice' }, { status: 500 });
-    if (outcome.kind === 'not_found') return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    if (!outcome) return NextResponse.json(apiFail('INTERNAL_ERROR', 'Failed to create invoice'), { status: 500 });
+    if (outcome.kind === 'not_found') return NextResponse.json(apiFail('NOT_FOUND', 'Order not found'), { status: 404 });
     if (outcome.kind === 'already') {
-      return NextResponse.json({ error: 'Order already converted to invoice', invoiceId: outcome.invoiceId }, { status: 409 });
+      return NextResponse.json(
+        { ...apiFail('ALREADY_INVOICED', 'Order already converted to invoice', { invoiceId: outcome.invoiceId }), invoiceId: outcome.invoiceId },
+        { status: 409 },
+      );
     }
     if (outcome.kind === 'cancelled') {
-      return NextResponse.json({ error: 'A cancelled or refunded order cannot be invoiced' }, { status: 409 });
+      return NextResponse.json(apiFail('ORDER_NOT_INVOICEABLE', 'A cancelled or refunded order cannot be invoiced'), { status: 409 });
     }
 
     const { invoice, order } = outcome;

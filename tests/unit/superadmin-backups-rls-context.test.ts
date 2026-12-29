@@ -228,6 +228,10 @@ describe('POST /api/superadmin/restore', () => {
   it('downloads through the resolved S3 config, not the raw AWS_* env vars', async () => {
     vi.stubEnv('S3_BUCKET', 'nucrm-files');
     vi.stubEnv('BACKUP_BUCKET', '');
+    // S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY win over the short names; blank
+    // them so a developer .env.local cannot supply the credentials instead.
+    vi.stubEnv('S3_ACCESS_KEY_ID', '');
+    vi.stubEnv('S3_SECRET_ACCESS_KEY', '');
     vi.stubEnv('S3_ACCESS_KEY', 'AKIAEXAMPLE');
     vi.stubEnv('S3_SECRET_KEY', 'secretexample');
     vi.stubEnv('S3_ENDPOINT', 'http://minio:9000');

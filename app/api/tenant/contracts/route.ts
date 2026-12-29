@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { firstForeignRef, dealParties } from '@/lib/records/tenant-refs';
 import { createContractSchema } from '@/lib/api/schemas';
@@ -41,7 +42,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     for (const [param, column] of [['contactId', contracts.contactId], ['companyId', contracts.companyId], ['dealId', contracts.dealId], ['quoteId', contracts.quoteId]] as const) {
       const value = searchParams.get(param);
       if (!value) continue;
-      if (!UUID.test(value)) return NextResponse.json({ error: `Invalid ${param}` }, { status: 400 });
+      if (!UUID.test(value)) return NextResponse.json(apiFail('INVALID_FILTER', `Invalid ${param}`), { status: 400 });
       filters.push(eq(column, value));
     }
 
@@ -80,7 +81,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     const badRef = await firstForeignRef(db, tenantId, { contact_id: contactId, company_id: companyId, deal_id: dealId, quote_id: quoteId });
-    if (badRef) return NextResponse.json({ error: `${badRef} does not reference a record in this workspace` }, { status: 400 });
+    if (badRef) return NextResponse.json(apiFail('INVALID_REFERENCE', `${badRef} does not reference a record in this workspace`), { status: 400 });
     // Started from a deal: the contract is with the deal's customer unless told otherwise.
     const fromDeal = dealId ? await dealParties(db, tenantId, dealId) : null;
 

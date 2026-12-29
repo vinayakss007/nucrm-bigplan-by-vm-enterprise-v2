@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createOrderSchema } from '@/lib/api/schemas';
 import { parsePageLimit } from '@/lib/api/query-params';
@@ -91,7 +92,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       const [q] = await db.select({ id: quotes.id }).from(quotes)
         .where(and(eq(quotes.id, quoteId), eq(quotes.tenantId, tenantId), isNull(quotes.deletedAt)))
         .limit(1);
-      if (!q) return NextResponse.json({ error: 'Quote not found' }, { status: 400 });
+      if (!q) return NextResponse.json(apiFail('QUOTE_NOT_FOUND', 'Quote not found'), { status: 400 });
     }
 
     // #3109: cost the order the way quotes and invoices do. A raw float
