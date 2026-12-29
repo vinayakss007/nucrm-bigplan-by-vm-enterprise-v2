@@ -10,9 +10,13 @@ vi.mock('ioredis', () => {
       disconnect: vi.fn(),
       get: vi.fn((key: string) => Promise.resolve(store.get(key) || null)),
       set: vi.fn((key: string, value: string) => { store.set(key, value); return Promise.resolve('OK'); }),
-      keys: vi.fn((pattern: string) => {
+      // SCAN mock: returns one key per page so the cursor loop is exercised.
+      scan: vi.fn((cursor: string, _m: string, pattern: string) => {
         const prefix = pattern.replace('*', '');
-        return Promise.resolve([...store.keys()].filter(k => k.startsWith(prefix)));
+        const all = [...store.keys()].filter(k => k.startsWith(prefix));
+        const i = Number(cursor);
+        const next = i + 1 < all.length ? String(i + 1) : '0';
+        return Promise.resolve([next, all.slice(i, i + 1)]);
       }),
       mget: vi.fn((...keys: string[]) => Promise.resolve(keys.map(k => store.get(k) || null))),
       quit: vi.fn().mockResolvedValue(undefined),
