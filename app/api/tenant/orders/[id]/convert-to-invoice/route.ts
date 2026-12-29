@@ -85,6 +85,17 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
           }).from(invoices).where(eq(invoices.tenantId, ctx.tenantId));
           const invoiceNumber = `INV-${String(((maxRow?.maxNum as number) ?? 0) + 1).padStart(5, '0')}`;
 
+          // One live invoice per quote (uq_invoices_quote_id). A quote shipped as two
+          // orders bills twice; only the first invoice carries the quote link, the
+          // rest link the order alone instead of failing on the unique index.
+          let quoteLink: string | undefined;
+          if (order.quoteId) {
+            const [taken] = await tx.select({ id: invoices.id }).from(invoices)
+              .where(and(eq(invoices.quoteId, order.quoteId), eq(invoices.tenantId, ctx.tenantId), isNull(invoices.deletedAt)))
+              .limit(1);
+            if (!taken) quoteLink = order.quoteId;
+          }
+
           const lines = await tx.select().from(orderLineItems)
             .where(and(eq(orderLineItems.orderId, id), eq(orderLineItems.tenantId, ctx.tenantId), isNull(orderLineItems.deletedAt)));
 
@@ -94,7 +105,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
             contactId: order.contactId ?? undefined,
             companyId: order.companyId ?? undefined,
             orderId: order.id,
-            quoteId: order.quoteId ?? undefined,
+            quoteId: quoteLink,
             invoiceNumber,
             title: order.title ?? `Invoice for ${order.orderNumber}`,
             status: 'draft',
