@@ -177,7 +177,8 @@ export async function archiveAuditLogs(
     const ids = batchRows.map((r) => r.id);
     await dbClient.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL app.allow_audit_purge = 'on'`);
-      await tx.execute(sql`DELETE FROM audit_logs WHERE id = ANY(${ids})`);
+      // one uuid[] parameter (an interpolated JS array expands into separate params and the DELETE always failed)
+      await tx.execute(sql`DELETE FROM audit_logs WHERE id = ANY(${sql.param(ids)}::uuid[])`);
     });
 
     archived += batchRows.length;
