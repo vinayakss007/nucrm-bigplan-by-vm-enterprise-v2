@@ -23,7 +23,6 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 interface TrashItem {
   resource_type: string;
   id: string;
-  tenant_id: string;
   deleted_at: Date | null;
   deleted_by: string | null;
   name: string | null;
@@ -48,7 +47,6 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .select({
         resource_type: sql<string>`'contact'`,
         id: contacts.id,
-        tenant_id: contacts.tenantId,
         deleted_at: contacts.deletedAt,
         deleted_by: contacts.deletedBy,
         name: sql<string>`${contacts.firstName} || ' ' || ${contacts.lastName}`,
@@ -62,7 +60,6 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .select({
         resource_type: sql<string>`'deal'`,
         id: deals.id,
-        tenant_id: deals.tenantId,
         deleted_at: deals.deletedAt,
         deleted_by: deals.deletedBy,
         name: deals.title,
@@ -76,7 +73,6 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .select({
         resource_type: sql<string>`'task'`,
         id: tasks.id,
-        tenant_id: tasks.tenantId,
         deleted_at: tasks.deletedAt,
         deleted_by: tasks.deletedBy,
         name: tasks.title,
@@ -93,7 +89,6 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .select({
         resource_type: sql<string>`'company'`,
         id: companies.id,
-        tenant_id: companies.tenantId,
         deleted_at: companies.deletedAt,
         deleted_by: companies.deletedBy,
         name: companies.name,
@@ -107,7 +102,6 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .select({
         resource_type: sql<string>`'lead'`,
         id: leads.id,
-        tenant_id: leads.tenantId,
         deleted_at: leads.deletedAt,
         deleted_by: leads.deletedBy,
         name: sql<string>`${leads.firstName} || ' ' || ${leads.lastName}`,
@@ -124,7 +118,6 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .select({
         resource_type: sql<string>`'project'`,
         id: projects.id,
-        tenant_id: projects.tenantId,
         deleted_at: projects.deletedAt,
         deleted_by: projects.deletedBy,
         name: projects.name,

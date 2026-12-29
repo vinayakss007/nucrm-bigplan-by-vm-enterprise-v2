@@ -43,7 +43,6 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
     const [row] = await db
       .select({
         id: deals.id,
-        tenantId: deals.tenantId,
         title: deals.title,
         stageId: deals.stageId,
         amount: deals.amount,
