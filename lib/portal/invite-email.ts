@@ -29,7 +29,7 @@ export async function sendPortalInviteEmail(opts: { to: string; name: string; wo
       </div>`,
     }),
     text: `Hi ${opts.name},\n\n${opts.workspace} has given you access to its client portal.\nOpen it here (this link signs you in, do not forward it):\n${opts.loginUrl}\n`,
-  }).catch((err: unknown) => ({ success: false as const, error: err instanceof Error ? err.message : String(err) }));
+  });
   if (!result.success) {
     void logError({ error: new Error(`Portal invite email rejected: ${result.error ?? 'provider failure'}`), context: 'portal invite email' });
     return false;
