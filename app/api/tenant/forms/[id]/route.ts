@@ -15,6 +15,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { isEntityId } from '@/lib/id';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -46,7 +47,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
     .orderBy(desc(formSubmissions.createdAt))
     .limit(50);
 
-    return NextResponse.json({ data: { ...form, submissions } });
+    return NextResponse.json({ data: { ...stripTenantId(form), submissions } });
  
  
   } catch (err) { return apiError(err); }

@@ -20,6 +20,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * #2737 — the same ceiling `contacts/bulk` puts on an id list (`MAX_BULK`): this
@@ -77,7 +78,7 @@ export const GET = withApiRoute(async (request: NextRequest,
       ));
 
     return NextResponse.json({
-      data: { ...sequence, enrollCount: enrolled?.count ?? 0 },
+      data: { ...stripTenantId(sequence), enrollCount: enrolled?.count ?? 0 },
     });
  
  

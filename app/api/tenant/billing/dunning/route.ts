@@ -104,7 +104,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
       return NextResponse.json({
         data: {
-          ...existingSettings,
+          ...stripTenantId(existingSettings),
           ...config,
           message: 'Dunning configuration updated',
         },

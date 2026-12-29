@@ -16,6 +16,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { withSoftDelete } from '@/lib/db/soft-delete';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/tenant/automations/[id]
@@ -72,7 +73,7 @@ export const GET = withApiRoute(async (req: NextRequest,
 
     return NextResponse.json({
       data: {
-        ...automation,
+        ...stripTenantId(automation),
         created_by_name: createdByName,
         recent_runs: recentRuns
       }
