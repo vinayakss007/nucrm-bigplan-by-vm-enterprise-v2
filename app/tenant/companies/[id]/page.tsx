@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { requireTenantCtx } from '@/lib/tenant/context';
 import { db } from '@/drizzle/db';
 import { companies, contacts as contactsTable, leads as leadsTable, deals as dealsTable, dealStages, quotes as quotesTable, invoices as invoicesTable, orders as ordersTable, contracts as contractsTable, supportTickets } from '@/drizzle/schema';
-import { eq, and, sql, desc } from 'drizzle-orm';
+import { eq, and, or, sql, desc, type AnyColumn } from 'drizzle-orm';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { ArrowLeft, Globe, Phone, Building2, Users, TrendingUp, FileText, Receipt, ShoppingCart, FileSignature, LifeBuoy } from 'lucide-react';
 import { withTenantScope } from '@/lib/api/with-api-route';
@@ -115,18 +115,25 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
   // account's quotes, invoices, orders, contracts and tickets were only reachable
   // module by module. Each read runs only for a user who may view that module.
   type Related = { id: string; label: string | null; amount: string | null; status: string | null };
+  // A record belongs to the account when it names the company, or names one of the
+  // company's contacts (a quote raised for Ada at Acme is Acme's even if company_id
+  // was left blank). The contact subquery repeats the tenant key.
+  const ofAccount = (companyCol: AnyColumn, contactCol: AnyColumn) => or(
+    eq(companyCol, company.id),
+    sql`${contactCol} IN (SELECT id FROM contacts WHERE company_id = ${company.id} AND tenant_id = ${tid} AND deleted_at IS NULL)`,
+  );
   const none = async (): Promise<Related[]> => [];
   const [relQuotes, relInvoices, relOrders, relContracts, relTickets] = await runParallelReads<[Related[], Related[], Related[], Related[], Related[]]>([
     can(ctx, 'quotes.view') ? () => db.select({ id: quotesTable.id, label: sql<string | null>`coalesce(${quotesTable.title}, ${quotesTable.quoteNumber})`, amount: quotesTable.totalAmount, status: quotesTable.status })
-      .from(quotesTable).where(and(eq(quotesTable.companyId, company.id), eq(quotesTable.tenantId, tid), sql`${quotesTable.deletedAt} IS NULL`)).orderBy(desc(quotesTable.createdAt)).limit(10) : none,
+      .from(quotesTable).where(and(ofAccount(quotesTable.companyId, quotesTable.contactId), eq(quotesTable.tenantId, tid), sql`${quotesTable.deletedAt} IS NULL`)).orderBy(desc(quotesTable.createdAt)).limit(10) : none,
     can(ctx, 'invoices.view') ? () => db.select({ id: invoicesTable.id, label: sql<string | null>`coalesce(${invoicesTable.invoiceNumber}, ${invoicesTable.title})`, amount: invoicesTable.totalAmount, status: invoicesTable.status })
-      .from(invoicesTable).where(and(eq(invoicesTable.companyId, company.id), eq(invoicesTable.tenantId, tid), sql`${invoicesTable.deletedAt} IS NULL`)).orderBy(desc(invoicesTable.createdAt)).limit(10) : none,
+      .from(invoicesTable).where(and(ofAccount(invoicesTable.companyId, invoicesTable.contactId), eq(invoicesTable.tenantId, tid), sql`${invoicesTable.deletedAt} IS NULL`)).orderBy(desc(invoicesTable.createdAt)).limit(10) : none,
     can(ctx, 'orders.view') ? () => db.select({ id: ordersTable.id, label: sql<string | null>`coalesce(${ordersTable.orderNumber}, ${ordersTable.title})`, amount: ordersTable.totalAmount, status: ordersTable.status })
-      .from(ordersTable).where(and(eq(ordersTable.companyId, company.id), eq(ordersTable.tenantId, tid), sql`${ordersTable.deletedAt} IS NULL`)).orderBy(desc(ordersTable.createdAt)).limit(10) : none,
+      .from(ordersTable).where(and(ofAccount(ordersTable.companyId, ordersTable.contactId), eq(ordersTable.tenantId, tid), sql`${ordersTable.deletedAt} IS NULL`)).orderBy(desc(ordersTable.createdAt)).limit(10) : none,
     can(ctx, 'contracts.view') ? () => db.select({ id: contractsTable.id, label: contractsTable.title, amount: contractsTable.totalValue, status: contractsTable.status })
-      .from(contractsTable).where(and(eq(contractsTable.companyId, company.id), eq(contractsTable.tenantId, tid), sql`${contractsTable.deletedAt} IS NULL`)).orderBy(desc(contractsTable.createdAt)).limit(10) : none,
+      .from(contractsTable).where(and(ofAccount(contractsTable.companyId, contractsTable.contactId), eq(contractsTable.tenantId, tid), sql`${contractsTable.deletedAt} IS NULL`)).orderBy(desc(contractsTable.createdAt)).limit(10) : none,
     can(ctx, 'tickets.view') ? () => db.select({ id: supportTickets.id, label: supportTickets.subject, amount: sql<string | null>`NULL`, status: supportTickets.status })
-      .from(supportTickets).where(and(eq(supportTickets.companyId, company.id), eq(supportTickets.tenantId, tid), sql`${supportTickets.deletedAt} IS NULL`)).orderBy(desc(supportTickets.createdAt)).limit(10) : none,
+      .from(supportTickets).where(and(ofAccount(supportTickets.companyId, supportTickets.contactId), eq(supportTickets.tenantId, tid), sql`${supportTickets.deletedAt} IS NULL`)).orderBy(desc(supportTickets.createdAt)).limit(10) : none,
   ]);
   const relatedSections = [
     { key: 'quotes', title: 'Quotes', icon: FileText, rows: relQuotes, href: '/tenant/quotes' },
