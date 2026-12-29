@@ -226,7 +226,7 @@ const bulkEmailWorker = new Worker(
   'send-bulk-emails',
   async (job) => {
     const { subject, body, tenantId: _tenantId } = job.data;
-    type BulkEmailRecipient = { email: string; first_name?: string; last_name?: string };
+    type BulkEmailRecipient = { contact_id?: string; email: string; first_name?: string; last_name?: string };
     const recipients = (job.data.recipients ?? []) as BulkEmailRecipient[];
     logger.info(`[Bulk Email Worker] Processing job: ${job.id} - Sending to ${recipients.length} recipients`);
     
@@ -234,7 +234,7 @@ const bulkEmailWorker = new Worker(
     // persisted in the BullMQ completed set (Redis). Store the masked email so
     // no raw recipient address sits in Redis or shows up in a job dump.
     const results: Array<{ email: string; success: boolean; error?: string }> = [];
-    const { sendEmail } = await import('@/lib/email/service');
+    const [{ sendEmail }, { unsubscribeFooter }] = await Promise.all([import('@/lib/email/service'), import('@/lib/email/unsubscribe-footer')]);
 
     // Process in parallel batches to reduce total time
     for (let i = 0; i < recipients.length; i += BULK_BATCH_SIZE) {
@@ -248,10 +248,9 @@ const bulkEmailWorker = new Worker(
           const rawFirstName = recipient.first_name || '';
           const safeFirstName = escapeHtml(String(rawFirstName));
           const sendResult = await sendEmail({
-            to: recipient.email,
-            subject,
-            html: body.replace(/\{first_name\}/g, safeFirstName),
-            text: body.replace(/\{first_name\}/g, rawFirstName),
+            to: recipient.email, subject, contactId: recipient.contact_id, // contactId -> RFC 8058 List-Unsubscribe headers
+            html: body.replace(/\{first_name\}/g, safeFirstName) + unsubscribeFooter(recipient.contact_id).html,
+            text: body.replace(/\{first_name\}/g, rawFirstName) + unsubscribeFooter(recipient.contact_id).text,
           });
           // #2998: a provider rejection comes back as {success:false}, never
           // throws — without this check every recipient was reported as sent.

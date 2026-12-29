@@ -70,6 +70,8 @@ vi.mock('drizzle-orm', () => ({
     {
       identifier: (name: string) => ({ op: 'identifier', name }),
       join: (parts: unknown[], separator: unknown) => ({ op: 'join', parts, separator }),
+      // the array of ids is ONE parameter (sql.param(ids)::uuid[]), not expanded into many
+      param: (value: unknown) => value,
     }
   ),
   isNull: (a: unknown) => ({ op: 'isNull', a }),

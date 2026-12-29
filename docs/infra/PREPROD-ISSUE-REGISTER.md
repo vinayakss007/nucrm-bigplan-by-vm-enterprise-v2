@@ -1018,7 +1018,7 @@ image`), so **restarting worker or realtime silently deploys whatever `nucrm-app
 - **Fix (applied, deployed).** `exitProcess: false` **and** `endPool: false` at the one
   instrumentation call site, plus `stop_grace_period: 120s` on the `app` service. `endPool` is a
   new option, defaulting to `true` so the polite close survives for any caller that owns its whole
-  process (today `worker.ts:804` (re-pinned 2026-12-21 from :797; earlier 2026-12-17 from :758; prior re-pin 2026-12-14 from :757 — #4662's unsubscribe link in the send-email worker; prior re-pin 2026-12-12 from :756 — #4511 logger import above; prior re-pin 2026-12-11 from :753 — **#4055**; re-pinned 2026-11-11 from `:737`: **#3312**'s tenant-bound webhook worker <!-- re-pinned 2026-12-11; superseded number 744 -->
+  process (today `worker.ts:803` (re-pinned 2026-12-29 from :804 — #5193 bulk-email unsubscribe; re-pinned 2026-12-21 from :797; earlier 2026-12-17 from :758; prior re-pin 2026-12-14 from :757 — #4662's unsubscribe link in the send-email worker; prior re-pin 2026-12-12 from :756 — #4511 logger import above; prior re-pin 2026-12-11 from :753 — **#4055**; re-pinned 2026-11-11 from `:737`: **#3312**'s tenant-bound webhook worker <!-- re-pinned 2026-12-11; superseded number 744 -->
   added six lines above the shutdown block; was `:737` since 2026-11-04, `:739` before that — **#3411** deleted worker.ts's own copy of
   the job-name list in favour of the queue's exported `JOB_TYPES`, a net −2 lines above the shutdown block;
   re-pinned 2026-10-27 from `:716`: #3299 wrapped the two tenant-URL POSTs in `postToTenantUrl`, which is 12 lines of import and helper above the shutdown block; the `:676` this entry carried until the merge was where `63a5ea25` (#2998)'s 13 lines had put it, and #3290's per-handler `withTenantContext` sat between the two) and `realtime.ts:198` (re-pinned 2026-10-31 from `:224`: #3319's tenant resolution above the handshake moved the two installs up; #3289 had earlier lifted the handshake resolution out of `realtime.ts` into `lib/realtime/handshake.ts`, removing the `db`/`tenantMembers`/`eq`/`and` imports and the cookie helper above the handler block) install their own handlers and never call
@@ -1908,7 +1908,7 @@ inferred.
   independently and the grep is exact. Every `ai_providers` reference is to a **JSONB key inside
   `tenants.settings`**, never the table:
   ```
-  lib/ai/gateway.ts:124                           (t?.settings)['ai_providers']   -- re-pinned 2026-12-17 from :142; prior re-pin 2026-10-29 from :143: f1efc909b (#3362) removed one line above it
+  lib/ai/gateway.ts:127                           (t?.settings)['ai_providers']   -- re-pinned 2026-12-29 from :124 (#5187 added GatewayError.attempts above it); prior re-pins 2026-12-17 from :142 and 2026-10-29 from :143 (f1efc909b, #3362)
   app/api/tenant/ai/status/route.ts:43            (t?.settings)['ai_providers']
   app/api/tenant/admin/ai-providers/route.ts:189   '{ai_providers}'   -- jsonb_set path (re-pinned 2026-12-17 from :188)
   ```

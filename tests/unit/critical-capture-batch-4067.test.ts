@@ -9,7 +9,8 @@ const method = src.slice(start, end);
 
 describe('critical-data capture batching (#4067 follow-up)', () => {
   it('reads all deleted records with one ANY() query', () => {
-    expect(method).toContain('WHERE id = ANY(${recordIds})');
+    // one uuid[] parameter: an interpolated JS array is expanded by drizzle and the query always failed
+    expect(method).toContain('WHERE id = ANY(${sql.param(recordIds)}::uuid[])');
     expect(method).not.toContain('for (const recordId of recordIds)');
   });
 

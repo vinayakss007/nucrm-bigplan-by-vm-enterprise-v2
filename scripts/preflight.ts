@@ -227,6 +227,45 @@ function checkEmail(): void {
   } else {
     prodFail('email', 'no RESEND_API_KEY or SMTP_HOST — password resets/invites/notifications will not send');
   }
+
+  // A transport that "works" is not mail that arrives. These three fail silently: the app logs a successful
+  // send and nobody ever receives it (seen on the production VM, 2026-12-29).
+  if (!resendOk && smtpOk && isLoopbackHost(smtpHost!)) {
+    prodFail('email:delivery', `SMTP_HOST=${smtpHost} is a local mail sink (e.g. Mailpit) — mail is captured, never delivered`);
+  }
+  const from = (process.env.SMTP_FROM_EMAIL || '').trim(); // the sender lib/email/service.ts actually uses
+  const fromDomain = from.includes('@') ? from.split('@').pop()!.replace(/>$/, '').toLowerCase() : '';
+  if (!from) {
+    prodFail('email:from', 'SMTP_FROM_EMAIL is not set — the sender falls back to a domain you do not own');
+  } else if (PLACEHOLDER_DOMAINS.has(fromDomain) || fromDomain.endsWith('.local') || fromDomain === 'localhost') {
+    prodFail('email:from', `sender ${from} uses a placeholder domain — real mail servers reject or spam it (no SPF/DKIM possible)`);
+  } else {
+    ok('email:from', from);
+  }
+  checkPublicUrl('APP_URL');
+  checkPublicUrl('NEXT_PUBLIC_APP_URL');
+}
+
+const PLACEHOLDER_DOMAINS = new Set(['yourdomain.com', 'example.com', 'example.org', 'example.net', 'domain.com', 'test.com']);
+
+function isLoopbackHost(host: string): boolean {
+  const h = host.trim().toLowerCase();
+  return h === 'localhost' || h === '::1' || h.startsWith('127.');
+}
+
+/** Links in every email are built from these: a localhost or plain-HTTP base sends recipients nowhere (or to http). */
+function checkPublicUrl(key: string): void {
+  const raw = process.env[key];
+  if (!raw) return;
+  let url: URL;
+  try { url = new URL(raw); } catch { prodFail(`url:${key}`, `${raw} is not a valid URL`); return; }
+  if (isLoopbackHost(url.hostname)) {
+    prodFail(`url:${key}`, `${raw} points at this machine — links in emails and redirects will not work for anyone else`);
+  } else if (url.protocol !== 'https:') {
+    prodFail(`url:${key}`, `${raw} is plain HTTP — session cookies and email links need HTTPS on a real domain`);
+  } else {
+    ok(`url:${key}`, url.origin);
+  }
 }
 
 // ── 8. Off-site backup storage ────────────────────────────────────────────────

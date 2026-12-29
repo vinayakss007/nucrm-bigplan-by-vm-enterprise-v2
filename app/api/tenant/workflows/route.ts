@@ -14,6 +14,7 @@ import { workflows, workflowActions } from '@/drizzle/schema';
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { unknownNodeKinds } from '@/lib/automation/workflow-node-shape';
 import { apiFail } from '@/lib/api/api-envelope';
 import {
   WORKFLOW_STATUSES,
@@ -139,6 +140,11 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       // A brand-new workflow that is not active is a draft, not a paused one.
       inactiveStatus: 'draft',
     });
+
+    const badNodes = unknownNodeKinds(nodes);
+    if (badNodes.length > 0) {
+      return NextResponse.json(apiFail('VALIDATION_ERROR', `Unsupported workflow node(s): ${badNodes.join('; ')}`), { status: 400 });
+    }
 
     if (lifecycle?.status === 'active') {
       if (nodes.length === 0) {

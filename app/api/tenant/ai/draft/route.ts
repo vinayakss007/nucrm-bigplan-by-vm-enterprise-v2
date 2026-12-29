@@ -38,6 +38,7 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { chat, GatewayError } from '@/lib/ai/gateway';
+import { gatewayErrorResponse } from '@/lib/ai/gateway-error-response';
 import { requireAiFeature } from '@/lib/ai/plan-gate';
 import {
   hydrateDraftContext,
@@ -158,8 +159,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       });
     } catch (err) {
       if (err instanceof GatewayError) {
-        const status = err.code === 'no_provider_enabled' || err.code === 'no_key_for_provider' ? 503 : 502;
-        return NextResponse.json({ error: "Internal server error", code: err.code }, { status });
+        return gatewayErrorResponse(err);
       }
       throw err;
     }
