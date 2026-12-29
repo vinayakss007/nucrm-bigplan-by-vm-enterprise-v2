@@ -52,7 +52,7 @@ export async function emailSignerLinks(tenantId: string, documentId: string, lin
         </div>`,
       }),
       text: `Hi ${link.name || 'there'},\n\n${workspace} has sent you "${docName}" to review and sign:\n${link.url}\n\nThis link is personal to you. Do not forward it.\n`,
-    }).catch((err: unknown) => ({ success: false as const, error: err instanceof Error ? err.message : String(err) }));
+    });
     if (result.success) sent.push(link.email);
     else void logError({ error: new Error(`E-signature signer email rejected: ${result.error ?? 'provider failure'}`), context: 'esignature signer email' });
   }
