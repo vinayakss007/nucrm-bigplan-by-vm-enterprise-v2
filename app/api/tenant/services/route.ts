@@ -13,6 +13,7 @@ import { eq, and, desc, like, isNull, type SQL} from 'drizzle-orm';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiError } from '@/lib/api-error';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -58,11 +59,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
  
  
   } catch (error) {
+    // M1: `detail: error.message` sent drizzle's `Failed query: <SQL>` to the
+    // client. apiError logs the detail and answers a fixed message.
     void logError({ error, context: 'tenant/services GET' });
-    return NextResponse.json({ 
-      error: 'Failed to fetch services', 
-      detail: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    return apiError(error, 'Failed to fetch services');
   }
 });
 

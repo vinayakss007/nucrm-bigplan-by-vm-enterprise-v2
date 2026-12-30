@@ -40,7 +40,8 @@ async function source(
     return await fn();
   } catch (err) {
     void logError({ error: err, context: `next-actions ${kind}` });
-    failed.push({ kind, message: err instanceof Error ? err.message : 'source failed' });
+    // M1: the raw message is a DB/driver error; the UI shows this text verbatim.
+    failed.push({ kind, message: `${kind.replace(/_/g, ' ')} is temporarily unavailable` });
     return [];
   }
 }

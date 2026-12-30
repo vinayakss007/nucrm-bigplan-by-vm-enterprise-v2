@@ -239,7 +239,9 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
             results.push({ index, id, resource_type, status: 'failed', error: outcome.error ?? 'Restore failed' });
           }
         } catch (err) {
-          results.push({ index, id, resource_type, status: 'failed', error: err instanceof Error ? err.message : 'Restore failed' });
+          // M1: a DB error's message carries the failed SQL; log it, report a fixed reason.
+          void logError({ error: err, context: 'trash bulk restore item', tenantId: ctx.tenantId, metadata: { resource_type, id } });
+          results.push({ index, id, resource_type, status: 'failed', error: 'Restore failed' });
         }
       }
 
