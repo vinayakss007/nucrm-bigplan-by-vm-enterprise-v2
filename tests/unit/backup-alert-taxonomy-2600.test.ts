@@ -101,8 +101,9 @@ const resolvedTypes = (source: Source): string[] => {
 
 const load = (files: string[]): Source[] => files.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
 
-const CRON_SOURCES = load(walkTs('app/api/cron'));
-const APP_SOURCES = load(walkTs('app'));
+// lib/backups holds the nightly job body the cron route enqueues (audit H1).
+const CRON_SOURCES = load([...walkTs('app/api/cron'), ...walkTs('lib/backups')]);
+const APP_SOURCES = load([...walkTs('app'), ...walkTs('lib/backups')]);
 
 const SYNTH = (text: string): Source => ({ file: 'synthetic/route.ts', text });
 
@@ -204,6 +205,6 @@ describe('#2600 backup alert types are written and resolved symmetrically', () =
       'verify_error',
       'verify_failed',
     ]);
-    expect(byFile.get('app/api/cron/backup/route.ts')).toEqual(['no_backup']);
+    expect(byFile.get('lib/backups/scheduled-backup.ts')).toEqual(['no_backup']);
   });
 });

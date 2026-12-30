@@ -14,9 +14,14 @@
  * emailed. Meanwhile every cause that *did* reach the catch shared one
  * `error_logs.code`, 'BACKUP_FAILED'.
  *
- * This spec owns the route's two promises: a failure is reported no matter where
+ * This spec owns the job's two promises: a failure is reported no matter where
  * in the job it happens, and the code in the log row and the alert names the
  * cause. `tests/unit/backup-error-classification-3275.test.ts` owns the mapping.
+ *
+ * Database audit H1 moved the job body into the backup worker
+ * (lib/backups/scheduled-backup.ts); the route validates and enqueues. The
+ * failure cases below therefore run the job itself and read its classified
+ * outcome, which is what the route used to answer with.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -127,12 +132,18 @@ vi.mock('@/lib/backups/integrity', () => ({
   CHECKSUM_ALGORITHM: 'sha256',
 }));
 
+async function runJob() {
+  const { runScheduledBackup } = await import('@/lib/backups/scheduled-backup');
+  const outcome = await runScheduledBackup('full');
+  if (outcome.ok) throw new Error('expected a failed run');
+  return outcome.classified;
+}
+
 async function postUrl(url: string) {
   const { POST } = await import('@/app/api/cron/backup/route');
   return POST(new Request(url, { method: 'POST' }) as unknown as import('next/server').NextRequest);
 }
 
-const BACKUP_URL = 'http://localhost/api/cron/backup?type=full';
 const rowsFor = (table: string) => sent.writes.filter((w) => w.table === table);
 
 describe('#3275 the backup cron reports every failure it can cause', () => {
@@ -159,10 +170,10 @@ describe('#3275 the backup cron reports every failure it can cause', () => {
 
   it('reports the refused backup_records INSERT instead of escaping to the error boundary', async () => {
     refuseBackupRecords = true;
-    const res = await postUrl(BACKUP_URL);
+    const classified = await runJob();
 
-    expect(res.status).toBe(503);
-    expect(sent.apiErrors[0]?.message).toMatch(/backup_records/);
+    expect(classified.status).toBe(503);
+    expect(classified.message).toMatch(/backup_records/);
     // The three sinks the silent 500 used to miss:
     expect(rowsFor('error_logs').map((w) => w.values.code)).toContain('BACKUP_RECORD_WRITE_REFUSED');
     expect(sent.logErrors.some((l) => l.metadata?.code === 'BACKUP_RECORD_WRITE_REFUSED')).toBe(true);
@@ -173,11 +184,11 @@ describe('#3275 the backup cron reports every failure it can cause', () => {
 
   it('treats an INSERT that returns no row as the record-write cause', async () => {
     insertRows = [];
-    const res = await postUrl(BACKUP_URL);
+    const classified = await runJob();
 
-    expect(res.status).toBe(500);
+    expect(classified.status).toBe(500);
     expect(rowsFor('error_logs').map((w) => w.values.code)).toContain('BACKUP_RECORD_WRITE_FAILED');
-    expect(sent.apiErrors[0]?.message).toMatch(/backup_records/);
+    expect(classified.message).toMatch(/backup_records/);
   });
 
   it('marks the row failed and names the config cause when the dump role cannot bypass RLS', async () => {
@@ -185,19 +196,18 @@ describe('#3275 the backup cron reports every failure it can cause', () => {
     dumpError = new BackupConfigurationError(
       'Backup refused: pg_dump role "nucrm" is neither superuser nor BYPASSRLS. Set BACKUP_DATABASE_URL to a connection as a role with BYPASSRLS.',
     );
-    const res = await postUrl(BACKUP_URL);
+    const classified = await runJob();
 
-    expect(res.status).toBe(503);
+    expect(classified.status).toBe(503);
     expect(sent.updates.map((u) => u.status)).toContain('failed');
     expect(rowsFor('error_logs').map((w) => w.values.code)).toContain('BACKUP_CONFIG_REFUSED');
     expect(sent.alerts[0]?.text).toMatch(/BYPASSRLS/);
   });
 
-  it('never puts driver text in the answer, whatever the cause', async () => {
+  it('never puts driver text in the classified answer, whatever the cause', async () => {
     refuseBackupRecords = true;
-    const res = await postUrl(BACKUP_URL);
-    const body = await res.json();
+    const classified = await runJob();
 
-    expect(body.error).not.toMatch(/Failed query|params:|permission denied|42501/);
+    expect(classified.message).not.toMatch(/Failed query|params:|permission denied|42501/);
   });
 });

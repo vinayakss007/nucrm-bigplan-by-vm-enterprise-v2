@@ -58,7 +58,8 @@ describe("#2540 the backup directory has one name and one precedence", () => {
 describe("#2540 every reader goes through the resolver", () => {
   const readers = [
     "lib/backups/backup-service.ts",
-    "app/api/cron/backup/route.ts",
+    // The nightly job body moved out of app/api/cron/backup (audit H1).
+    "lib/backups/scheduled-backup.ts",
     "app/api/superadmin/restore/route.ts",
     "app/api/system/health/route.ts",
   ];

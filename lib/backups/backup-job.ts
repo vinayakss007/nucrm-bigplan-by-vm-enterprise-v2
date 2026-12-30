@@ -34,11 +34,14 @@ export type BackupJobPayload =
       adminId: string;
       adminEmail: string;
     }
-  | { kind: 'restore'; backupId: string; adminId: string; adminEmail: string };
+  | { kind: 'restore'; backupId: string; adminId: string; adminEmail: string }
+  // The nightly dump from POST /api/cron/backup (scheduled-backup.ts).
+  | { kind: 'scheduled'; backupType: 'full' | 'schema' | 'selective' };
 
 export type BackupJobResult =
   | { kind: 'create'; backupId: string; filename: string; sizeBytes: number }
-  | { kind: 'restore'; success: boolean; message: string };
+  | { kind: 'restore'; success: boolean; message: string }
+  | ({ kind: 'scheduled' } & Record<string, unknown>);
 
 /**
  * A dump or restore is never retried automatically. A second pg_dump after a
@@ -48,6 +51,17 @@ export type BackupJobResult =
 export const BACKUP_JOB_OPTIONS = { attempts: 1 } as const;
 
 export async function runBackupJob(payload: BackupJobPayload): Promise<BackupJobResult> {
+  if (payload.kind === 'scheduled') {
+    // Not pinned: the scheduled path scopes the super-admin context to each of
+    // its own write transactions (withSecurityContext), as the route did.
+    const { runScheduledBackup } = await import('@/lib/backups/scheduled-backup');
+    const outcome = await runScheduledBackup(payload.backupType);
+    // The failure is already recorded, logged and emailed; failing the job
+    // keeps its state honest. Only the classified, body-safe text goes in.
+    if (!outcome.ok) throw new Error(`${outcome.classified.code}: ${outcome.classified.message}`);
+    return { kind: 'scheduled', ...outcome.body };
+  }
+
   return await withPinnedConnection(async () => {
     await setSuperAdminContext();
 
