@@ -15,9 +15,16 @@ import type { ContactDeal } from './contact-detail-types';
 // contact-detail-client.tsx (file-size ratchet) — behavior unchanged.
 
 // ── QuickAdd: Deal inline ──────────────────────────────────────
-export function QuickAddDeal({ contactId, _companies, onAdded }: {
-  contactId: string;
-  _companies: Pick<Company, 'id' | 'name'>[];
+// UX audit (flow ★1): companyId lets the company page (and a contact that
+// belongs to a company) create the deal already linked to that company.
+export function dealRelationFields(contactId?: string | null, companyId?: string | null) {
+  return { ...(contactId ? { contact_id: contactId } : {}), ...(companyId ? { company_id: companyId } : {}) };
+}
+
+export function QuickAddDeal({ contactId, companyId, _companies = [], onAdded }: {
+  contactId?: string | null;
+  companyId?: string | null;
+  _companies?: Pick<Company, 'id' | 'name'>[];
   onAdded: (deal: ContactDeal) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -35,7 +42,7 @@ export function QuickAddDeal({ contactId, _companies, onAdded }: {
     setSaving(true);
     try {
       const data = await fetchJsonOrThrow<{ data: ContactDeal }>('/api/tenant/deals', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, contact_id: contactId, value: parsedValue }),
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, ...dealRelationFields(contactId, companyId), value: parsedValue }),
       });
       toast.success('Deal created'); setOpen(false); setForm({ title:'', value:'', stage:'lead', close_date:'' }); onAdded(data.data);
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to create deal'); }
