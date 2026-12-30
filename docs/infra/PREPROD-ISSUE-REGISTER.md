@@ -4875,7 +4875,7 @@ into the column-drift PR. `0125`'s footer names the gap and leaves it here on pu
   `PRIMARY KEY (id)`; `(segment_id, entity_id)` is the identity **in practice** — no code path
   addresses a member by `id` (the members routes query and delete by segment/tenant only) and
   three bulk callers (`leads/bulk/route.ts:383 (re-pinned 2026-12-22 from :382; re-pinned 2026-11-17 from `:376` — later edits grew the audit-ids block above the insert by six lines; guard:register-drift; re-pinned 2026-10-16 from `:326`: #2647 bulk gate; re-pinned again the same day from `:348`: #2692/#2693 added the lead owner scope 13 lines above; re-pinned 2026-10-18 from `:361`: #2793's `firstStepDueAt` import (#2813) added one line above; re-pinned 2026-10-23 from `:362`: #3148's `add_to_segment` role gate added 2 lines above; re-pinned 2026-10-25 from `:364`: **#3220** grew the audit-ids block above it and rewrote the enroll as a `.returning()` chain)`, `contacts/bulk/route.ts:470 (re-pinned 2026-11-21 from `:468` — #3746 added the payload/updates fallback two lines above; guard:register-drift) (re-pinned 2026-10-16 from `:436`: #2673 added the `contacts.view_all` scope 20 lines above; was `:414` for #2647. Re-pinned again the same day from `:456`: that scope moved into `lib/api/owner-scope.ts`, 4 lines shorter; re-pinned 2026-10-18 from `:452`: #2813 added 4 lines above, returning it to the number it briefly held before that move; re-pinned 2026-10-23 from `:456`: #3123's `restore` case — the `auditIds` declaration and the `restoreBulkContacts` branch — added 12 lines above; the number did not move on 2026-10-25 but its text did: **#3220** replaced the one-line `onConflictDoNothing()` with the `const inserted = await db` chain, so the cite re-pins to this revision to keep saying what the sentence claims)`,
-  `deals/bulk/route.ts:436 (re-pinned 2026-12-22 from :435; re-pinned 2026-11-17: **#3409**'s quota-admission rewrite shortened the file by 44 lines; re-pinned 2026-10-16 from `:472`: #2671 added the `deals.view_all` scope 6 lines above; was `:446` for #2616/#2641; re-pinned 2026-10-23 from `:478`: #3148's `add_to_segment` role gate added 2 lines above; re-pinned 2026-10-25 from `:480`: **#3220**'s chain replaced the statement and the `affected =` line took the old number)`) already assume the pair is unique — so the misleading
+  `deals/bulk/route.ts:439 (re-pinned 2026-12-30 from :436 when #5308's body schema landed above it; re-pinned 2026-12-22 from :435; re-pinned 2026-11-17: **#3409**'s quota-admission rewrite shortened the file by 44 lines; re-pinned 2026-10-16 from `:472`: #2671 added the `deals.view_all` scope 6 lines above; was `:446` for #2616/#2641; re-pinned 2026-10-23 from `:478`: #3148's `add_to_segment` role gate added 2 lines above; re-pinned 2026-10-25 from `:480`: **#3220**'s chain replaced the statement and the `affected =` line took the old number)`) already assume the pair is unique — so the misleading
   `idx_segment_members_pk` is replaced by `uq_segment_members_segment_entity`, a UNIQUE btree
   over the same two columns, which keeps AC4's lookup role in the same object.
 - **AC2 — dedupe before constraint, in the right RLS context.** The repair runs per tenant
@@ -5431,10 +5431,10 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   transactions and deliberately did **not** wrap this one. This entry records why leaving it was the
   right call, and what makes the non-atomicity recoverable instead of permanent.
 - **The whole surface is two routes.** `grep -rn "status: 'processing'" app/` → **2** hits,
-  `app/api/tenant/compliance/gdpr/route.ts:133` and `app/api/tenant/compliance/soc2/route.ts:80` (both re-pinned from `:105`/`:74` when **#2611**'s bulk sweep landed above the inserts; gdpr re-pinned again from `:112` on 2026-12-29 when the erasure guard, #5181, landed above the insert).
+  `app/api/tenant/compliance/gdpr/route.ts:131` and `app/api/tenant/compliance/soc2/route.ts:85` (re-pinned from `:133`/`:80` on 2026-12-30 when #5308's body schemas landed above the inserts; both re-pinned from `:105`/`:74` when **#2611**'s bulk sweep landed above the inserts; gdpr re-pinned again from `:112` on 2026-12-29 when the erasure guard, #5181, landed above the insert).
   `grep -rln complianceRequests app/ lib/ components/ scripts/` → **3** files: those two routes and the
   new `lib/compliance/request-lifecycle.ts`. Nothing else in the tree can write this table.
-- **What strands a row.** The insert lands (`gdpr/route.ts:130-136`, was `:109-115` before #5181, `soc2/route.ts:77-83`), and then
+- **What strands a row.** The insert lands (`gdpr/route.ts:128-134`, was `:130-136` before #5308 and `:109-115` before #5181, `soc2/route.ts:85-91`, was `:77-83` before #5308), and then
   either the process dies — **PP-029**'s drain deadline, an OOM kill, a redeploy — or the work throws and
   the `failed` write throws as well, or the work *succeeds* and the `completed` write throws. The last two
   leave a row saying `processing` about work that has already happened.
@@ -5442,8 +5442,8 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   from inside the `try` their own `catch` serves, so a request whose erasure ran and whose marker UPDATE
   then threw fell into that `catch` and wrote `failed`. `markRequestCompleted` (`:192`) and
   `markRequestFailed` (`:226`) are now called *outside* the work `try` and swallow their own failure,
-  returning `false`; the 201 body reports that as `recordUpdateFailed` (`gdpr/route.ts:176`, was `:155` before #5181,
-  `soc2/route.ts:118`). The response says what the work did, the record says what the record could take,
+  returning `false`; the 201 body reports that as `recordUpdateFailed` (`gdpr/route.ts:174`, was `:176` before #5308 and `:155` before #5181,
+  `soc2/route.ts:123`, was `:118` before #5308). The response says what the work did, the record says what the record could take,
   and the two are never allowed to overwrite each other.
 - **The rule.** `isStaleProcessing` (`:108`) is true for a `processing` row strictly older than
   `PROCESSING_DEADLINE_MS` (`:66`, 15 minutes). The number is sized from the work, not picked:

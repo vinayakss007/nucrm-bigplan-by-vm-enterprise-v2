@@ -52,7 +52,7 @@ vi.mock('@/lib/auth/middleware', () => ({
   requirePerm: vi.fn(() => null),
   can: vi.fn(() => true),
 }));
-vi.mock('@/lib/api/validate', () => ({ readJsonBody: mockReadJsonBody }));
+vi.mock('@/lib/api/validate', async () => ({ ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')), readJsonBody: mockReadJsonBody }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: vi.fn(async () => null) }));
 vi.mock('@/lib/api/read-rate-limit', () => ({ rateLimitRead: vi.fn(async () => null) }));
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }));
@@ -105,9 +105,9 @@ describe('deals bulk — field_permissions gate on column writes (#2616)', () =>
       body: {},
       stripped: 'stage_id' in body ? ['stage_id'] : [],
     }));
-    await queueSelects([{ id: 'd1' }]);
+    await queueSelects([{ id: 'd1111111-1111-4111-8111-111111111111' }]);
 
-    const res = await post({ action: 'stage', deal_ids: ['d1'], payload: { stage_id: 'S1' } });
+    const res = await post({ action: 'stage', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111' } });
     expect(res.status).toBe(403);
     const json = await res.json() as { error: string };
     expect(json.error).toContain('stage_id');
@@ -116,9 +116,9 @@ describe('deals bulk — field_permissions gate on column writes (#2616)', () =>
 
   it('stage action succeeds when enforceFieldWrite passes through', async () => {
     mockEnforceFieldWrite.mockImplementation(passthrough);
-    await queueSelects([{ id: 'd1' }], [{ id: 'S1' }]);
+    await queueSelects([{ id: 'd1111111-1111-4111-8111-111111111111' }], [{ id: '51111111-1111-4111-8111-111111111111' }]);
 
-    const res = await post({ action: 'stage', deal_ids: ['d1'], payload: { stage_id: 'S1' } });
+    const res = await post({ action: 'stage', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111' } });
     expect(res.status).toBe(200);
     const json = await res.json() as { affected: number };
     expect(json.affected).toBe(1);
@@ -130,9 +130,9 @@ describe('deals bulk — field_permissions gate on column writes (#2616)', () =>
       body: {},
       stripped: 'assigned_to' in body ? ['assigned_to'] : [],
     }));
-    await queueSelects([{ id: 'd1' }]);
+    await queueSelects([{ id: 'd1111111-1111-4111-8111-111111111111' }]);
 
-    const res = await post({ action: 'assign', deal_ids: ['d1'], payload: { assigned_to: 'u-2' } });
+    const res = await post({ action: 'assign', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { assigned_to: 'a2222222-2222-4222-8222-222222222222' } });
     expect(res.status).toBe(403);
     expect((await res.json() as { error: string }).error).toContain('assigned_to');
     expect(mockUpdate).not.toHaveBeenCalled();
@@ -143,16 +143,16 @@ describe('deals bulk — field_permissions gate on column writes (#2616)', () =>
       expect(body).toHaveProperty('stage_id');
       return { body: { ...body }, stripped: [] };
     });
-    await queueSelects([{ id: 'd1' }], [{ id: 'S1' }]);
+    await queueSelects([{ id: 'd1111111-1111-4111-8111-111111111111' }], [{ id: '51111111-1111-4111-8111-111111111111' }]);
 
-    const res = await post({ action: 'close', deal_ids: ['d1'], payload: { stage_id: 'S1', outcome: 'won' } });
+    const res = await post({ action: 'close', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111', outcome: 'won' } });
     expect(res.status).toBe(200);
   });
 
   it('actions without column writes (archive) never hit the probe', async () => {
-    await queueSelects([{ id: 'd1' }]);
+    await queueSelects([{ id: 'd1111111-1111-4111-8111-111111111111' }]);
 
-    const res = await post({ action: 'archive', deal_ids: ['d1'], payload: {} });
+    const res = await post({ action: 'archive', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: {} });
     expect(res.status).toBe(200);
     expect(mockEnforceFieldWrite).not.toHaveBeenCalled();
   });
