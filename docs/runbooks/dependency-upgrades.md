@@ -229,10 +229,10 @@ Never inside a CVE PR. Separate branch, and:
 3. Expect real code changes: `tailwindcss@4` replaces the config file with CSS
    `@theme`; `typescript@7` is a new compiler line and will surface latent
    errors across a codebase this size.
-4. `npm outdated` reports "Latest" — for `@types/bcryptjs`, `@types/dompurify`
-   and `@types/uuid` that column is *lower* than what is installed. Those are
-   deprecated stub packages; the real packages ship their own types now. Delete
-   the stubs rather than chasing them.
+4. If `npm outdated` reports a "Latest" *lower* than what is installed for an
+   `@types/*` package, it is a deprecated stub: the real package ships its own
+   types. Delete the stub rather than chasing it (`@types/bcryptjs`,
+   `@types/dompurify` and `@types/uuid` were removed this way).
 5. `.github/dependabot.yml` deliberately ignores majors for `next`, `react`,
    `react-dom`, `drizzle-orm`, `typescript`. Respect that: a human opens those.
 
