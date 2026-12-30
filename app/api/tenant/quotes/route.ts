@@ -9,8 +9,9 @@ import { createQuoteSchema } from '@/lib/api/schemas';
 import { parsePageLimit } from '@/lib/api/query-params';
 import { sumLineItems, sumLineTax, documentTotal, lineTotal, money } from '@/lib/money';
 import { db } from '@/drizzle/db';
-import { quotes, quoteLineItems } from '@/drizzle/schema';
-import { eq, and, desc, sql, count, isNull } from 'drizzle-orm';
+import { quotes, quoteLineItems, contacts } from '@/drizzle/schema';
+import { eq, and, or, desc, sql, count, isNull, inArray } from 'drizzle-orm';
+import { isUuid } from '@/lib/id';
 import { requireAuth, requireModule, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -35,12 +36,22 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const status = searchParams.get('status');
     const contactId = searchParams.get('contactId');
     const dealId = searchParams.get('dealId');
+    const companyId = searchParams.get('company_id');
+    if (companyId && !isUuid(companyId)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid company_id'), { status: 400 });
     const { page, limit, offset } = parsePageLimit(searchParams);
 
     const conditions = [eq(quotes.tenantId, tenantId), isNull(quotes.deletedAt)];
     if (status) conditions.push(eq(quotes.status, status));
     if (contactId) conditions.push(eq(quotes.contactId, contactId));
     if (dealId) conditions.push(eq(quotes.dealId, dealId));
+    // UX audit (company related records): the company's own quotes plus those
+    // of its contacts, same tenant only.
+    if (companyId) {
+      conditions.push(or(
+        eq(quotes.companyId, companyId),
+        inArray(quotes.contactId, db.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.tenantId, tenantId), eq(contacts.companyId, companyId), isNull(contacts.deletedAt)))),
+      )!);
+    }
     const whereClause = and(...conditions);
 
     const fullRows = await db.select().from(quotes).where(whereClause).orderBy(desc(quotes.createdAt)).limit(limit).offset(offset);
@@ -50,7 +61,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       return safe;
     });
 
-    const totalRes = await db.select({ count: count() }).from(quotes).where(and(eq(quotes.tenantId, tenantId), isNull(quotes.deletedAt)));
+    // The company view needs its own count; other callers keep the tenant-wide total.
+    const totalRes = await db.select({ count: count() }).from(quotes).where(companyId ? whereClause : and(eq(quotes.tenantId, tenantId), isNull(quotes.deletedAt)));
     const total = totalRes[0]?.count ?? 0;
 
     return NextResponse.json({
