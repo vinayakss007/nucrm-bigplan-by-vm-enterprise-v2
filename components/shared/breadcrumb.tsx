@@ -7,6 +7,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useSyncExternalStore } from 'react';
 import { ChevronRight, Home } from 'lucide-react';
 
 /**
@@ -15,6 +16,12 @@ import { ChevronRight, Home } from 'lucide-react';
  * Usage:
  *   <Breadcrumb /> — auto-generates from current URL
  *   <Breadcrumb items={[{ label: 'Contacts', href: '/tenant/contacts' }, { label: 'John Doe' }]} />
+ *
+ * Record names: the auto-generated trail shows a record id as "Detail". A
+ * detail page names its own crumb with `useBreadcrumbLabel(name)` (client) or
+ * `<BreadcrumbLabel label={name} />` (server page), so the trail reads
+ * "Deals › Acme renewal". The label is held for the page's path only and is
+ * cleared when the page unmounts, so it never leaks onto another route.
  */
 
 interface BreadcrumbItem {
@@ -73,11 +80,79 @@ const PATH_LABELS: Record<string, string> = {
   forecast: 'Forecast',
 };
 
+// ── Record-name override (one at a time: the mounted detail page) ──────────
+export interface BreadcrumbLabelOverride {
+  /** Path of the crumb to rename, e.g. `/tenant/deals/<id>`. */
+  path: string;
+  label: string;
+}
+
+const LABEL_MAX = 80;
+let override: BreadcrumbLabelOverride | null = null;
+const listeners = new Set<() => void>();
+const notify = () => { for (const l of listeners) l(); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+const getOverride = () => override;
+const getServerOverride = (): BreadcrumbLabelOverride | null => null;
+
+/** Name the crumb for `path`. A blank label clears nothing and sets nothing. */
+export function setBreadcrumbLabel(path: string, label: string | null | undefined): void {
+  const clean = (label ?? '').replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX);
+  if (!clean) return;
+  if (override?.path === path && override.label === clean) return;
+  override = { path, label: clean };
+  notify();
+}
+
+/** Drop the override, but only if it still belongs to `path`. */
+export function clearBreadcrumbLabel(path: string): void {
+  if (override?.path !== path) return;
+  override = null;
+  notify();
+}
+
+/** Give the current page's crumb a display name (falls back to the URL-derived label). */
+export function useBreadcrumbLabel(label: string | null | undefined): void {
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!pathname) return;
+    setBreadcrumbLabel(pathname, label);
+    return () => clearBreadcrumbLabel(pathname);
+  }, [pathname, label]);
+}
+
+/** {@link useBreadcrumbLabel} for server-rendered pages. Renders nothing. */
+export function BreadcrumbLabel({ label }: { label: string | null | undefined }) {
+  useBreadcrumbLabel(label);
+  return null;
+}
+
+/**
+ * The auto-generated trail for `pathname`, with the override applied to the
+ * crumb whose href matches its path. Without a matching override every crumb
+ * keeps its URL-derived label ("Detail" for ids).
+ */
+export function resolveBreadcrumbs(pathname: string, labelOverride: BreadcrumbLabelOverride | null): BreadcrumbItem[] {
+  const items = generateFromPath(pathname);
+  if (!labelOverride) return items;
+  return items.map(item => (item.href === labelOverride.path ? { ...item, label: labelOverride.label } : item));
+}
+
+/**
+ * Settings pages render their own, richer trail (SettingsBreadcrumb in
+ * app/tenant/settings/layout.tsx), so the global one stays out of the way.
+ */
+export function hasOwnBreadcrumb(pathname: string): boolean {
+  return pathname === '/tenant/settings' || pathname.startsWith('/tenant/settings/');
+}
+
 export function Breadcrumb({ items, className = '' }: BreadcrumbProps) {
   const pathname = usePathname();
+  const labelOverride = useSyncExternalStore(subscribe, getOverride, getServerOverride);
 
   // Auto-generate from pathname if no items provided
-  const breadcrumbs = items || generateFromPath(pathname);
+  if (!items && hasOwnBreadcrumb(pathname)) return null;
+  const breadcrumbs = items || resolveBreadcrumbs(pathname, labelOverride);
 
   // Don't show breadcrumbs on dashboard (root)
   if (breadcrumbs.length <= 1) return null;
