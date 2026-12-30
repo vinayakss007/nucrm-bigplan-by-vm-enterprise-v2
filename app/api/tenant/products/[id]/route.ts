@@ -19,15 +19,16 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
+import { aliasPrice } from '@/lib/api/alias-price';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-const updateProductSchema = z.object({
+const updateProductSchema = z.preprocess(aliasPrice, z.object({
   name: z.string().trim().min(1).max(200).optional(),
   description: z.string().trim().max(2000).nullable().optional(),
   sku: z.string().trim().max(100).nullable().optional(),
   base_price: z.coerce.number().min(0).optional(),
-});
+}));
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: RouteContext) => {
   try {
