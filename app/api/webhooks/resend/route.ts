@@ -21,6 +21,7 @@ import { handleHardBounce, handleReply, handleSoftBounce } from '@/lib/email/res
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { allowUnverifiedWebhooks } from '@/lib/webhooks/verification-skip';
 import { apiFail } from '@/lib/api/api-envelope';
+import { claimWebhookEvent, completeWebhookEvent, releaseWebhookEvent } from '@/lib/webhooks/idempotency';
 
 const VALID_RESEND_EVENT_TYPES = [
   'email.bounced',
@@ -168,42 +169,72 @@ async function handleResend(req: NextRequest) {
       attributed = scope;
     }
 
-    switch (event.type) {
-      case 'email.bounced': {
-        if (!email || !attributed) break;
-        
-        // Determine if this is a hard or soft bounce
-        // Resend may provide bounce_type in data; default to hard for safety
-        const bounceType = event.data.bounce_type === 'soft' ? 'soft' : 'hard';
-
-        if (bounceType === 'hard') {
-          // Hard bounce: immediately set doNotContact
-          await handleHardBounce(attributed, email, event.type);
-        } else {
-          // Soft bounce: track and escalate after threshold
-          await handleSoftBounce(attributed, email);
-        }
-        break;
+    // Svix delivers at-least-once and retries with the same svix-id. A replayed
+    // soft bounce used to count again toward the 3-in-7-days DNC threshold, and
+    // a replayed reply was applied twice. Claim the delivery in the provider
+    // ledger (#1908, same as Stripe/Razorpay) before any write. The svix-id is
+    // covered by the signature; it can only be absent on the unverified path
+    // (ALLOW_INSECURE_WEBHOOKS), where there is nothing trustworthy to key on.
+    const deliveryId = req.headers.get('svix-id');
+    let claimed = false;
+    if (attributed && deliveryId) {
+      claimed = await claimWebhookEvent({
+        provider: 'resend',
+        eventId: deliveryId,
+        eventType: event.type,
+        // tenant_id stays NULL like the Stripe/Razorpay claims: the 0088 insert
+        // policy admits a NULL-tenant row only from the security context.
+      });
+      if (!claimed) {
+        logger.info(`[resend-webhook] Duplicate delivery ${deliveryId} (ledger) — skipping`);
+        return NextResponse.json({ received: true, duplicate: true });
       }
-      case 'email.complained': {
-        if (email && attributed) {
-          // Complaints always immediately DNC
-          await handleHardBounce(attributed, email, event.type);
-        }
-        break;
-      }
-      case 'email.delivered':
-        // Optional: track delivery in email_log if needed
-        break;
-      case 'email.replied':
-        if (email && attributed) {
-          await handleReply(attributed, email);
-        }
-        break;
-      default:
-        logger.info(`[resend-webhook] Unhandled event: ${event.type}`);
     }
 
+    try {
+      switch (event.type) {
+        case 'email.bounced': {
+          if (!email || !attributed) break;
+        
+          // Determine if this is a hard or soft bounce
+          // Resend may provide bounce_type in data; default to hard for safety
+          const bounceType = event.data.bounce_type === 'soft' ? 'soft' : 'hard';
+
+          if (bounceType === 'hard') {
+            // Hard bounce: immediately set doNotContact
+            await handleHardBounce(attributed, email, event.type);
+          } else {
+            // Soft bounce: track and escalate after threshold
+            await handleSoftBounce(attributed, email);
+          }
+          break;
+        }
+        case 'email.complained': {
+          if (email && attributed) {
+            // Complaints always immediately DNC
+            await handleHardBounce(attributed, email, event.type);
+          }
+          break;
+        }
+        case 'email.delivered':
+          // Optional: track delivery in email_log if needed
+          break;
+        case 'email.replied':
+          if (email && attributed) {
+            await handleReply(attributed, email);
+          }
+          break;
+        default:
+          logger.info(`[resend-webhook] Unhandled event: ${event.type}`);
+      }
+    } catch (err) {
+      // Free the claim so Svix's retry of this failed delivery is processed,
+      // not dropped as a duplicate; the outer catch answers 500 to trigger it.
+      if (claimed && deliveryId) await releaseWebhookEvent('resend', deliveryId);
+      throw err;
+    }
+
+    if (claimed && deliveryId) await completeWebhookEvent('resend', deliveryId);
     return NextResponse.json({ received: true });
  
  
