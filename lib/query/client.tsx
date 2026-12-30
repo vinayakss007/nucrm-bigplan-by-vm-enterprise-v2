@@ -121,7 +121,10 @@ export async function apiFetcher<T = unknown>(url: string, headers?: Record<stri
   if (!res.ok) {
     // `body` was already consumed above; reading res.json() again always
     // rejected, so callers lost the server's message and info.
-    throw new ApiQueryError(`Request failed (${res.status})`, res.status, body);
+    const failed = new ApiQueryError(`Request failed (${res.status})`, res.status, body);
+    // #5369: say why when the server did ("Module not active: forms-builder"), not just the code.
+    if (failed.serverMessage) failed.message = failed.serverMessage;
+    throw failed;
   }
   // A 200 is not proof of success: see failureFromBody above.
   const failure = failureFromBody(body, res.status);
@@ -137,7 +140,9 @@ export function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        retry: 2,
+        // A 4xx cannot succeed on retry (408 and 429 can), so show it straight away (#5369).
+        retry: (failureCount: number, error: unknown) =>
+          failureCount < 2 && !(error instanceof ApiQueryError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429),
         staleTime: 30_000,
         gcTime: 5 * 60_000,
       },
