@@ -36,6 +36,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
     address: companies.address,
     notes: companies.notes,
     createdAt: companies.createdAt,
+    updatedAt: companies.updatedAt,
     tenantId: companies.tenantId,
   })
   .from(companies)
@@ -149,6 +150,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
             phone: company.phone,
             address: company.address,
             notes: company.notes,
+            updated_at: company.updatedAt?.toISOString() ?? null,
           }}
           canEdit={can(ctx, 'companies.edit')}
           canDelete={can(ctx, 'companies.delete')}

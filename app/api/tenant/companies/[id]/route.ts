@@ -13,7 +13,8 @@ import { companies, contacts } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { fireWebhooks } from '@/lib/webhooks';
-import { concurrencyGuard } from '@/lib/api/concurrency';
+import { updatedAtMs } from '@/lib/api/concurrency';
+import { readExpectedUpdatedAt, isSameUpdatedAt, recordConflictResponse } from '@/lib/api/record-conflict';
 import { logError } from '@/lib/errors-server';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -102,8 +103,13 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     }
 
     const rawBody = await readJsonBody(req);
+    // Optimistic concurrency (H3 audit): the `updated_at` the client loaded.
+    // Read the synthetic lock key off the raw body — it is not a DB column, so
+    // field-permission stripping never touches it (#2597). Absent = no check.
+    const precondition = readExpectedUpdatedAt(rawBody);
+    if (!precondition.ok) return precondition.response;
+    const expectedUpdatedAt = precondition.value;
     // #2597 A2: drop keys the role may not write (STRIP, not 403) before the column map.
-    // The synthetic `expectedUpdatedAt` concurrency key is unrestricted and survives.
     const { body, stripped } = await enforceFieldWrite(ctx, 'companies', rawBody);
     const validated = validateBody(updateCompanySchema, body);
     if (validated instanceof NextResponse) return validated;
@@ -113,6 +119,10 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     // #2597 A3 producer: a rule-matched edit is staged, not applied. Companies
     // PATCH has no preloaded row in the admin branch, so read the CAS base here.
     const base = await loadBaseUpdatedAt('companies', id, ctx.tenantId);
+    // A stale token is refused before anything is staged or written.
+    if (expectedUpdatedAt && !isSameUpdatedAt(expectedUpdatedAt, base)) {
+      return recordConflictResponse(ctx, 'companies', companies, id);
+    }
     if (base) {
       const staged = await stageCompanyPatchResponse(ctx, id, { ...v }, v, base);
       if (staged) return staged;
@@ -152,23 +162,22 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (v.tags !== undefined) updateData.tags = v.tags;
     if (v.custom_fields !== undefined) updateData.customFields = v.custom_fields;
 
-    // Optimistic concurrency: reject if another update happened since client
-    // read. Read the synthetic lock key off the raw body — it is not a DB
-    // column, so field-permission stripping never touches it (#2597).
-    const expectedUpdatedAt = rawBody.expectedUpdatedAt ? new Date(rawBody.expectedUpdatedAt) : null;
-    const guard = await concurrencyGuard(db, companies, id, ctx.tenantId, expectedUpdatedAt);
-    if (guard) return guard;
-
+    // The version check is part of the UPDATE itself (#3849, H3 audit), so a
+    // write that lands after the check above still makes this one match 0 rows.
     const [row] = await db.update(companies)
       .set(updateData)
       .where(and(
         eq(companies.id, id),
         eq(companies.tenantId, ctx.tenantId),
-        isNull(companies.deletedAt)
+        isNull(companies.deletedAt),
+        ...(expectedUpdatedAt ? [updatedAtMs(companies, expectedUpdatedAt)] : []),
       ))
       .returning();
 
-    if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!row) {
+      if (expectedUpdatedAt) return recordConflictResponse(ctx, 'companies', companies, id);
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
 
     await logAudit({ 
       tenantId: ctx.tenantId, 

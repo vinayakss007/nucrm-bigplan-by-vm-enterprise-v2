@@ -12,7 +12,8 @@ import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { confirmThen } from '@/components/ui/confirm-dialog';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, expectedVersion } from '@/lib/fetch-json';
+import { showSaveError } from '@/components/shared/record-conflict-toast';
 
 export interface EditableCompany {
   id: string;
@@ -23,6 +24,8 @@ export interface EditableCompany {
   phone?: string | null;
   address?: string | null;
   notes?: string | null;
+  /** Optimistic-lock token sent back on save (H3 audit). */
+  updated_at?: string | null;
 }
 
 const inp = 'w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40';
@@ -82,13 +85,14 @@ export default function CompanyDetailActions({
           phone: form.phone || null,
           address: form.address || null,
           notes: form.notes || null,
+          ...expectedVersion(company.updated_at),
         }),
       });
       toast.success('Company updated');
       setShowEdit(false);
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Failed to update company');
+      showSaveError(err, 'Failed to update company');
     } finally {
       setSaving(false);
     }

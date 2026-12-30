@@ -26,7 +26,8 @@ import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, expectedVersion } from '@/lib/fetch-json';
+import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { orderRecordTabs } from '@/components/tenant/records/record-tab-order';
 
 const DEFAULT_STAGES = [
@@ -65,6 +66,7 @@ interface DealDetail {
   description?: string | null;
   notes?: string | null;
   created_at?: Date | string | null;
+  updatedAt?: Date | string | null; // optimistic-lock token sent back on save (H3 audit)
   contact_id?: string | null;
   first_name?: string | null;
   last_name?: string | null;
@@ -199,21 +201,19 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
       const stageIsId = stages.some(s => s.id === stageValue);
       // #3408: a refused edit throws with the server's reason and keeps the dialog open.
       await fetchJsonOrThrow(`/api/tenant/deals/${deal.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...rest,
           ...(stageIsId ? { stage_id: stageValue } : { stage: stageValue }),
           value: Number(editForm.value) || 0,
           probability: Number(editForm.probability) || 10,
+          ...expectedVersion(deal.updatedAt),
         }),
       });
       toast.success('Deal updated');
       setShowEdit(false);
       router.refresh();
-    } catch {
-      toast.error('Failed to update deal');
-    } finally {
+    } catch (err) { showSaveError(err, 'Failed to update deal'); } finally {
       setSaving(false);
     }
   };
