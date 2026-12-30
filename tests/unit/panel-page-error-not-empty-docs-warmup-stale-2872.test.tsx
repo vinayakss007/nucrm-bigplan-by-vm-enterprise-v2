@@ -67,6 +67,7 @@ vi.mock('next/navigation', () => ({
 
 import DocumentsPage from '@/app/tenant/documents/page';
 import WarmupDashboardPage from '@/app/tenant/settings/email/warmup/page';
+import { SettingsIdentityProvider } from '@/components/tenant/settings/settings-identity';
 
 /** Exactly as each page builds it — at the root `documents` still appends the `?`. */
 const DOCS = '/api/tenant/documents?';
@@ -106,7 +107,8 @@ const alerts = () =>
 
 const tree = (node: ReactNode) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    {node}
+    {/* The settings layout mounts this; warmup gates on it (#5021). /me answers admin above. */}
+    <SettingsIdentityProvider>{node}</SettingsIdentityProvider>
   </QueryClientProvider>
 );
 const wrapped = (node: ReactNode) => {

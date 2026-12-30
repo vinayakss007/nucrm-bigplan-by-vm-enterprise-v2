@@ -74,6 +74,7 @@ import InvoicesPage from '@/app/tenant/settings/billing/invoices/page';
 import WebhooksPage from '@/app/tenant/settings/webhooks/page';
 import WebhookLogsPage from '@/app/tenant/settings/webhooks/logs/page';
 import WarmupPage from '@/app/tenant/settings/email/warmup/page';
+import { SettingsIdentityProvider } from '@/components/tenant/settings/settings-identity';
 import AutomationPage from '@/app/tenant/automation/page';
 import SequencesPage from '@/app/tenant/automation/sequences/page';
 import UsagePage from '@/app/tenant/settings/usage/page';
@@ -109,7 +110,7 @@ const failed = (message: string): QueryResult => ({
 
 function mount(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><SettingsIdentityProvider>{ui}</SettingsIdentityProvider></QueryClientProvider>);
 }
 
 const WARMUP_CONFIG = {
