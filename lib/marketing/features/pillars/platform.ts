@@ -30,7 +30,7 @@ export const platformPillar: Pillar = {
         'Granular permission matrix per module and action',
         'Record-level and field-level permission rules',
         'Team hierarchy, territories and out-of-office delegation',
-        'Per-workspace branding: logo, colours and custom domain',
+        'Per-workspace branding: logo and colours',
       ],
     },
     {
@@ -50,7 +50,7 @@ export const platformPillar: Pillar = {
         'Immutable audit log for tenant and administrator actions',
         'Field-level edit history with before/after values',
         'Active session listing and remote revocation',
-        'Automated backups with point-in-time and selective restore',
+        'Automated backups, with restores run by our team',
         'Soft delete with recoverable trash and retention policies',
         'Usage metering per workspace: records, storage, API calls and AI credits',
       ],

@@ -110,7 +110,7 @@ export const NAV: NavGroup[] = [
         links: [
           { label: 'Module marketplace', href: '/modules', desc: '20 modules, switch on as needed', icon: 'Blocks' },
           { label: 'Integrations', href: '/integrations', desc: 'Connect any API with a key', icon: 'Plug' },
-          { label: 'Security & compliance', href: '/security', desc: 'GDPR, SOC 2, residency', icon: 'Lock' },
+          { label: 'Security & compliance', href: '/security', desc: 'GDPR, audit trail, residency', icon: 'Lock' },
           { label: 'Developer API', href: '/integrations#api', desc: 'Full REST API and webhooks', icon: 'Code2' },
         ],
       },
@@ -209,7 +209,7 @@ export const NAV: NavGroup[] = [
         links: [
           // Points at the public API overview, not /docs — that page is an
           // operator install guide and discloses infrastructure detail.
-          { label: 'Developer API', href: '/integrations#api', desc: 'Endpoints, webhooks and the SDK', icon: 'BookOpen' },
+          { label: 'Developer API', href: '/integrations#api', desc: 'Endpoints, webhooks and OAuth apps', icon: 'BookOpen' },
           { label: 'Security', href: '/security', desc: 'How we protect your data', icon: 'ShieldCheck' },
           { label: 'FAQ', href: '/pricing#faq', desc: 'Answers to the common ones', icon: 'HelpCircle' },
         ],
@@ -312,9 +312,9 @@ export const PLATFORM_STATS = [
 
 export const TRUST_BADGES = [
   'GDPR data requests',
-  'SOC 2 controls',
+  'SOC 2 self-assessment',
   'SSO & SAML',
   'Two-factor auth',
-  'Field-level encryption',
+  'Encrypted credentials',
   'Full audit trail',
 ] as const;

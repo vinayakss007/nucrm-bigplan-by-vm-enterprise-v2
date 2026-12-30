@@ -64,8 +64,9 @@ describe('marketing truth regressions', () => {
   });
 
   it('reconciles white-label packaging', () => {
-    expect(planRow('White label and custom domain').pro).toBe('Limited');
-    expect(planRow('White label and custom domain').enterprise).toBe(true);
+    // Custom domains are stored but never routed (marketing-claims audit), so the row no longer promises one.
+    expect(planRow('White label branding (logo and colours)').pro).toBe('Limited');
+    expect(planRow('White label branding (logo and colours)').enterprise).toBe(true);
   });
 
   it('reconciles webhook packaging and limited claims', () => {

@@ -56,7 +56,7 @@ export default function TermsPage() {
         <li>You are responsible for what happens under your account, including actions by users you invite</li>
         <li>Keep credentials confidential and enable two-factor authentication; tell us promptly about any compromise</li>
         <li>You must provide accurate account and billing information and keep it current</li>
-        <li>One person may not share a named user seat with another; add a seat instead</li>
+        <li>One person may not share a named user login with another; invite another user instead</li>
         <li>You must be legally capable of entering a contract and not barred from using the service under applicable law</li>
       </ul>
 
@@ -102,9 +102,9 @@ export default function TermsPage() {
 
       <h2 id="payment">Payment</h2>
       <ul>
-        <li>Paid plans are billed per user, monthly or annually in advance, plus any module add-ons</li>
+        <li>Paid plans are billed per workspace, monthly or annually in advance, plus any module add-ons. Each plan includes a set number of users</li>
         <li>Fees are exclusive of tax; we add tax where we are required to collect it</li>
-        <li>Adding users mid-cycle is pro-rated; removing users takes effect at the next renewal</li>
+        <li>Adding or removing users within your plan&apos;s user allowance does not change the price; changing plan or add-ons follows the proration rules shown at the time of the change</li>
         <li>Subscriptions renew automatically until cancelled. Annual renewals are notified in advance</li>
         <li>Unpaid invoices may lead to suspension after written notice. Your data is not deleted during suspension</li>
         <li>We may change list prices with at least 30 days&apos; notice, effective from your next renewal</li>

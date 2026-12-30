@@ -24,13 +24,13 @@ export const CONNECTORS: Connector[] = [
   { name: 'SendGrid', category: 'Email delivery', icon: 'Send', what: 'Transactional and bulk email delivery with tracking', builtIn: true },
   { name: 'Mailgun', category: 'Email delivery', icon: 'Mail', what: 'Email delivery with per-domain sending', builtIn: true },
   { name: 'Resend', category: 'Email delivery', icon: 'MailCheck', what: 'Modern transactional email delivery', builtIn: true },
-  { name: 'Gmail', category: 'Mailbox sync', icon: 'Inbox', what: 'Two-way mailbox sync with automatic logging', builtIn: true },
-  { name: 'Outlook', category: 'Mailbox sync', icon: 'Inbox', what: 'Two-way mailbox sync with automatic logging', builtIn: true },
+  { name: 'Gmail', category: 'Mailbox sync', icon: 'Inbox', what: 'Reads your mailbox into the CRM and logs it to contacts', builtIn: true },
+  { name: 'Outlook', category: 'Mailbox sync', icon: 'Inbox', what: 'Reads your mailbox into the CRM and logs it to contacts', builtIn: true },
   { name: 'WhatsApp Business', category: 'Messaging', icon: 'MessageCircle', what: 'Template messages, auto-replies and broadcasts', builtIn: true },
   { name: 'SMS gateways', category: 'Messaging', icon: 'Smartphone', what: 'Outbound SMS with delivery webhooks', builtIn: true },
   { name: 'Telegram', category: 'Messaging', icon: 'SendHorizontal', what: 'Internal alerting and notification bot', builtIn: true },
   { name: 'Slack', category: 'Chat-ops', icon: 'Hash', what: 'Post deal, lead and ticket alerts into channels', builtIn: true },
-  { name: 'Stripe', category: 'Payments', icon: 'CreditCard', what: 'Payment tracking against invoices and subscriptions', builtIn: true },
+  { name: 'Stripe', category: 'Payments', icon: 'CreditCard', what: 'Billing for your NuCRM subscription and add-ons; payments on your own invoices are recorded by hand', builtIn: true },
   { name: 'OpenAI', category: 'AI providers', icon: 'Sparkles', what: 'Drafting, summarisation and scoring with your own key', builtIn: true },
   { name: 'Anthropic Claude', category: 'AI providers', icon: 'Sparkles', what: 'Alternative assistant provider with your own key', builtIn: true },
   { name: 'Google Calendar', category: 'Calendar', icon: 'CalendarDays', what: 'Two-way meeting and availability sync', builtIn: true },
@@ -62,7 +62,7 @@ export const CONNECTOR_CATEGORIES = [
 export const ENGINE_POINTS = [
   {
     title: 'Bring a URL and a key',
-    body: 'Point the integration engine at an API, give it credentials, and it discovers the request patterns instead of making you write a mapping file.',
+    body: 'Point the integration engine at an API, give it credentials, and define the endpoints you need with request and response templates.',
     icon: 'Plug',
   },
   {
@@ -76,8 +76,8 @@ export const ENGINE_POINTS = [
     icon: 'Activity',
   },
   {
-    title: 'Build your own module',
-    body: 'The module SDK lets you ship a real extension — its own screens, its own data, its own permissions — on top of the platform.',
+    title: 'Build your own connector',
+    body: 'Plugins let you package an HTTP integration — its authentication, endpoints and request templates — with every call logged.',
     icon: 'Blocks',
   },
 ] as const;

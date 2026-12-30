@@ -139,7 +139,7 @@ describe('#3429 — the refactor is code motion, so the page still says the same
     ['security QA', 'Do you train models on it?'],
     ['compare heading', 'Honestly, next to the alternatives'],
     ['compare teaser chip', 'NuCRM vs Pipedrive'],
-    ['pricing heading', 'Per user, plus the modules you switch on'],
+    ['pricing heading', 'Per workspace, plus the modules you switch on'],
     ['pricing plan', 'Most teams'],
     ['faq heading', 'The things people ask before signing up'],
   ];
@@ -163,7 +163,7 @@ describe('#3429 — the refactor is code motion, so the page still says the same
       'It writes the follow-up you keep postponing',
       'Draw the process once, then stop thinking about it',
       'Twelve subscriptions, twelve sources of truth',
-      'Backups, selective restore, trash, undo',
+      'Backups, recoverable trash, undo',
       'No. And you can supply your own AI provider key.',
     ]) {
       expect(sources.filter((s) => s.includes(unique))).toHaveLength(1);

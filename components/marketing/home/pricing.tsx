@@ -17,8 +17,8 @@ export function HomePricing() {
       <Container>
         <SectionHeading
           eyebrow="Pricing"
-          title="Per user, plus the modules you switch on"
-          sub="No per-contact charges, no marketing-tier maths, no negotiating for a feature you assumed was included. Start free and stay there as long as it works."
+          title="Per workspace, plus the modules you switch on"
+          sub="No per-contact charges, no marketing-tier maths, no negotiating for a feature you assumed was included. Start with a 14-day free trial, no card needed."
         />
 
         <div className="mt-14 grid gap-4 md:grid-cols-2 xl:grid-cols-4">

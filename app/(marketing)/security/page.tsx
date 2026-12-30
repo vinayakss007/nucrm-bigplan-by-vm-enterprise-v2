@@ -23,7 +23,7 @@ import {
 export const metadata: Metadata = {
   title: 'Security, compliance & reliability',
   description:
-    'How NuCRM protects your data: workspace isolation at the data layer, field-level permissions, SSO, encryption, immutable audit trails, GDPR request handling and tested backups.',
+    'How NuCRM protects your data: workspace isolation at the data layer, field-level permissions, SSO, encryption of stored credentials, immutable audit trails, GDPR request handling and automated backups.',
   alternates: { canonical: '/security' },
 };
 
@@ -123,8 +123,8 @@ export default function SecurityPage() {
           <Reveal delay={100} className="mk-card mt-6 flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
             <Icon name="ClipboardCheck" className="h-6 w-6 shrink-0 text-amber-300" />
             <p className="mk-small flex-1 !text-slate-300">
-              <strong>On certification, plainly:</strong> the controls the SOC 2 trust criteria expect are implemented in
-              the product. Where you need an external attestation report, ask us for the current status rather than
+              <strong>On certification, plainly:</strong> many controls the SOC 2 trust criteria expect are built into
+              the product, and its SOC 2 report is a self-assessment, not an attestation. Where you need an external attestation report, ask us for the current status rather than
               inferring it from a logo — we would rather answer the question than imply an answer.
             </p>
             <GhostCta href="/contact">Ask us</GhostCta>

@@ -170,7 +170,7 @@ export default function ContactPage() {
 
       <CtaBand
         title="Or skip the conversation entirely"
-        sub="The free plan needs no card and no call. Sign up, import a slice of your data, and judge it yourself."
+        sub="The free trial needs no card and no call. Sign up, import a slice of your data, and judge it yourself."
         primary={{ label: 'Start free', href: '/auth/signup' }}
         secondary={{ label: 'About abetworks', href: '/abetworks' }}
       />

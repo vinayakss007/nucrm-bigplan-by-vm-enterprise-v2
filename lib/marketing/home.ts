@@ -34,7 +34,7 @@ export const UNIFIED_POINTS = [
   'One customer record carrying every deal, ticket, quote, invoice and message',
   'One permission model, so access rules apply everywhere at once',
   'One audit trail that can answer who changed what, and when',
-  'One subscription, priced per user plus the modules you actually switch on',
+  'One subscription, priced per workspace plus the modules you actually switch on',
   'One place to look when a customer asks "where are we with this?"',
 ];
 
@@ -61,7 +61,7 @@ export const BENTO = [
 
 /** The hero's three "you are not risking anything" ticks. */
 export const HERO_PROOF = [
-  'Free plan, always',
+  '14-day free trial, no card',
   'Your data stays yours',
   'Ready in an afternoon',
 ];
@@ -70,7 +70,7 @@ export const INTEGRATION_BULLETS = [
   'Built-in connectors for email delivery, mailbox sync, messaging, chat-ops, payments, calendar and identity',
   'Connect almost any other API from a workflow action — no waiting for us to build a logo tile',
   'Outbound webhooks with retries, delivery logs and a replayable dead-letter queue',
-  'A documented REST API covering every entity, plus OAuth apps and a module SDK',
+  'A documented REST API covering every entity, plus OAuth apps and API keys',
 ];
 
 /** Trust tiles — the sentence a security review quotes back. */
@@ -80,7 +80,7 @@ export const SECURITY_POINTS = [
   { title: 'SSO and 2FA', body: 'SAML, OpenID Connect, TOTP, IP rules', icon: 'Fingerprint' },
   { title: 'Provable history', body: 'Audit log plus field-level diffs', icon: 'ScrollText' },
   { title: 'GDPR handled in product', body: 'Access, erasure, portability, retention', icon: 'Scale' },
-  { title: 'Recoverable by design', body: 'Backups, selective restore, trash, undo', icon: 'DatabaseBackup' },
+  { title: 'Recoverable by design', body: 'Backups, recoverable trash, undo', icon: 'DatabaseBackup' },
 ];
 
 /** The five questions a buyer asks before the demo ends. */

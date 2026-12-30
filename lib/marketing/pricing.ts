@@ -12,6 +12,15 @@
  * "Business" (scripts/seed/plans.ts). List
  * prices are commercial decisions and live only in this file, so they can be
  * changed without touching any page.
+ *
+ * Keep the copy honest to the code (marketing-claims audit):
+ * - Plan checkout bills one unit per workspace (lib/stripe/checkout-line-item.ts,
+ *   app/api/tenant/billing/checkout/route.ts), so prices are per workspace and
+ *   the user count is an allowance (scripts/seed/plans.ts maxUsers).
+ * - Signup creates a trial (DEFAULT_TRIAL_DAYS, 14 by default) and the app is
+ *   locked to settings and billing once it ends (lib/tenant/context.ts).
+ * - A module with a price above 0 on a plan in lib/modules/registry.ts is a
+ *   paid add-on on that plan, so it is never listed under `includes`.
  */
 
 export type Plan = {
@@ -32,12 +41,12 @@ export const PLANS: Plan[] = [
     id: 'free',
     name: 'Free',
     price: '$0',
-    period: 'forever',
-    pitch: 'For founders and duos who need a real CRM instead of a spreadsheet.',
-    cta: { label: 'Start free', href: '/auth/signup' },
+    period: 'for a 14-day trial',
+    pitch: 'Try the core CRM with your own data for 14 days. No card needed. Choose a paid plan to keep using it.',
+    cta: { label: 'Start free trial', href: '/auth/signup' },
     includes: [
       'Contacts, companies, deals and tasks',
-      'One pipeline with drag-and-drop kanban',
+      'Pipelines with drag-and-drop kanban',
       'Calendar, activities and notes',
       'Core dashboard widgets',
       'Five one-click automations',
@@ -45,7 +54,7 @@ export const PLANS: Plan[] = [
     ],
     limits: [
       { label: 'Users', value: 'Up to 2' },
-      { label: 'Pipelines', value: '1' },
+      { label: 'Trial length', value: '14 days' },
       { label: 'Records', value: 'Starter allowance' },
       { label: 'Support', value: 'Community' },
     ],
@@ -54,21 +63,19 @@ export const PLANS: Plan[] = [
     id: 'starter',
     name: 'Pro',
     price: '$29',
-    period: 'per user / month',
-    pitch: 'For small teams that have outgrown one pipeline and want messaging in the CRM.',
-    cta: { label: 'Start free trial', href: '/auth/signup' },
+    period: 'per workspace / month',
+    pitch: 'For small teams that want a shared CRM and can add helpdesk, quotes or messaging when they need them.',
+    cta: { label: 'Sign up, then upgrade', href: '/auth/signup' },
     includes: [
-      'Everything in Free',
+      'Everything in Free, for up to 5 users',
       'Unlimited pipelines and custom stages',
-      'Leads with scoring and assignment rules',
-      'Support desk with tickets and notes',
-      'Quotes and proposals with print-ready output',
-      'Forms builder with embeddable forms',
-      'Email sync, WhatsApp and smart segments available as add-ons',
+      'Leads and custom fields',
       'Lead, ticket and invoice dashboard widgets',
+      'Helpdesk, quotes, forms and the automation builder available as add-ons',
+      'Email sync, WhatsApp and smart segments available as add-ons',
     ],
     limits: [
-      { label: 'Users', value: 'Within plan allowance' },
+      { label: 'Users', value: 'Up to 5' },
       { label: 'Pipelines', value: 'Unlimited' },
       { label: 'Custom fields', value: 'Included' },
       { label: 'Support', value: 'Email' },
@@ -78,25 +85,23 @@ export const PLANS: Plan[] = [
     id: 'pro',
     name: 'Business',
     price: '$79',
-    period: 'per user / month',
+    period: 'per workspace / month',
     featured: true,
-    pitch: 'For revenue teams that want the AI, the automation builder and the analytics.',
-    cta: { label: 'Start free trial', href: '/auth/signup' },
+    pitch: 'For revenue teams that want quote to cash, project management and access to the AI and analytics add-ons.',
+    cta: { label: 'Sign up, then upgrade', href: '/auth/signup' },
     includes: [
-      'Everything in Pro',
-      'AI assistant: drafting, scoring, summaries, churn risk',
-      'Visual automation builder with branching and delays',
-      'Email sequences and lead warming',
-      'Custom report builder, dashboards and scheduled reports',
-      'Revenue forecasting and team performance reporting',
-      'Quote to cash: invoices, orders, contracts, subscriptions, e-signature',
+      'Everything in Pro, for up to 25 users',
+      'Invoices, orders, contracts and subscriptions',
       'Project management with milestones',
-      'Industry blueprints and calculated fields',
-      'Compliance suite with GDPR requests and retention policies',
+      'CSAT surveys and a branded customer portal',
+      'AI assistant and lead warming available as add-ons',
+      'Report builder, forecasting and calculated fields available as add-ons',
+      'Industry blueprints and the compliance suite available as add-ons',
+      'Every Pro add-on, at the same price',
     ],
     limits: [
-      { label: 'Users', value: 'Within plan allowance' },
-      { label: 'AI credits', value: 'Included allowance' },
+      { label: 'Users', value: 'Up to 25' },
+      { label: 'AI assistant', value: 'Add-on' },
       { label: 'Automations', value: 'Within plan allowance' },
       { label: 'Support', value: 'Priority' },
     ],
@@ -105,7 +110,7 @@ export const PLANS: Plan[] = [
     id: 'enterprise',
     name: 'Enterprise',
     price: '$199',
-    period: 'per user / month; annual billing available',
+    period: 'per workspace / month; annual billing available',
     pitch: 'For groups, agencies and regulated businesses that need every module and every control.',
     cta: { label: 'Talk to sales', href: '/contact' },
     includes: [
@@ -113,10 +118,10 @@ export const PLANS: Plan[] = [
       'Multiple isolated workspaces under one account',
       'SSO with SAML and OpenID Connect',
       'Custom roles with record and field-level permissions',
-      'White label: your logo, colours and domain',
+      'White label: your logo and colours',
       'Territories, team hierarchy and approvals',
-      'Automated backups with point-in-time and selective restore',
-      'Audit exports, DLP policies and IP allow-listing',
+      'Automated backups, with restores run by our team on request',
+      'Audit exports and IP allow-listing',
       'Dedicated onboarding, named contact and service-level agreement',
     ],
     limits: [
@@ -137,9 +142,9 @@ export const PLAN_MATRIX: {
     group: 'Core CRM',
     rows: [
       { label: 'Contacts, companies, deals, tasks', free: true, starter: true, pro: true, enterprise: true },
-      { label: 'Pipelines', free: '1', starter: 'Unlimited', pro: 'Unlimited', enterprise: 'Unlimited' },
+      { label: 'Pipelines', free: 'Unlimited', starter: 'Unlimited', pro: 'Unlimited', enterprise: 'Unlimited' },
       { label: 'Kanban and table views', free: true, starter: true, pro: true, enterprise: true },
-      { label: 'Leads with scoring and routing', free: false, starter: true, pro: true, enterprise: true },
+      { label: 'Leads with scoring and routing', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
       { label: 'Custom fields and picklists', free: false, starter: true, pro: true, enterprise: true },
       { label: 'Saved views and advanced search', free: true, starter: true, pro: true, enterprise: true },
       { label: 'Import, export and recoverable trash', free: true, starter: true, pro: true, enterprise: true },
@@ -148,22 +153,22 @@ export const PLAN_MATRIX: {
   {
     group: 'AI',
     rows: [
-      { label: 'AI email drafting', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'Lead scoring and deal prediction', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'Summarisation and sentiment', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'At-risk and churn detection', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'Bring your own provider key', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'AI credit budgets and usage logs', free: false, starter: false, pro: true, enterprise: true },
+      { label: 'AI email drafting', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'Lead scoring and deal prediction', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'Summarisation and sentiment', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'At-risk and churn detection', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'Bring your own provider key', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'AI credit budgets and usage logs', free: false, starter: false, pro: 'Add-on', enterprise: true },
     ],
   },
   {
     group: 'Automation',
     rows: [
       { label: 'One-click starter automations', free: true, starter: true, pro: true, enterprise: true },
-      { label: 'Visual workflow builder', free: false, starter: 'Add-on', pro: true, enterprise: true },
-      { label: 'Conditional branching and delays', free: false, starter: 'Add-on', pro: true, enterprise: true },
-      { label: 'Email sequences', free: false, starter: 'Add-on', pro: true, enterprise: true },
-      { label: 'Lead warming with reply intent', free: false, starter: false, pro: true, enterprise: true },
+      { label: 'Visual workflow builder', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
+      { label: 'Conditional branching and delays', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
+      { label: 'Email sequences', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
+      { label: 'Lead warming with reply intent', free: false, starter: false, pro: 'Add-on', enterprise: true },
       { label: 'Webhooks with retries and dead-letter replay', free: 'Limited', starter: true, pro: true, enterprise: true },
     ],
   },
@@ -171,9 +176,9 @@ export const PLAN_MATRIX: {
     group: 'Conversations',
     rows: [
       { label: 'Email send, template and track', free: true, starter: true, pro: true, enterprise: true },
-      { label: 'Gmail and Outlook two-way sync', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
+      { label: 'Gmail and Outlook mailbox sync (read and log)', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
       { label: 'WhatsApp Business messaging', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
-      { label: 'SMS and live chat', free: false, starter: true, pro: true, enterprise: true },
+      { label: 'SMS and live chat', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
       { label: 'Forms builder and embeddable forms', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
       { label: 'Sending-domain warmup', free: false, starter: false, pro: true, enterprise: true },
     ],
@@ -181,19 +186,19 @@ export const PLAN_MATRIX: {
   {
     group: 'Revenue operations',
     rows: [
-      { label: 'Quotes and proposals (print-ready)', free: false, starter: 'Add-on', pro: true, enterprise: true },
+      { label: 'Quotes and proposals (print-ready)', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
       { label: 'Public offer links with accept and decline', free: false, starter: true, pro: true, enterprise: true },
-      { label: 'Invoices, orders and payment tracking', free: false, starter: false, pro: true, enterprise: true },
+      { label: 'Invoices, orders and manual payment tracking', free: false, starter: false, pro: true, enterprise: true },
       { label: 'Contracts, subscriptions and renewals', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'E-signature', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'Multi-currency and tax rules', free: false, starter: false, pro: true, enterprise: true },
+      { label: 'E-signature', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'Multi-currency and tax rules', free: false, starter: false, pro: 'Add-on', enterprise: true },
     ],
   },
   {
     group: 'Support',
     rows: [
-      { label: 'Tickets with notes and assignment', free: false, starter: true, pro: true, enterprise: true },
-      { label: 'SLA policies and breach alerts', free: false, starter: false, pro: true, enterprise: true },
+      { label: 'Tickets with notes and assignment', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
+      { label: 'SLA policies and breach alerts', free: false, starter: 'Add-on', pro: 'Add-on', enterprise: true },
       { label: 'CSAT surveys', free: false, starter: false, pro: true, enterprise: true },
       { label: 'Knowledge base', free: false, starter: true, pro: true, enterprise: true },
       { label: 'Branded customer portal', free: false, starter: false, pro: true, enterprise: true },
@@ -203,11 +208,11 @@ export const PLAN_MATRIX: {
     group: 'Analytics',
     rows: [
       { label: 'Core dashboard widgets', free: true, starter: true, pro: true, enterprise: true },
-      { label: 'Custom report builder', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'Scheduled report delivery', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'Revenue forecasting', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'Team performance and leaderboards', free: false, starter: true, pro: true, enterprise: true },
-      { label: 'Calculated fields', free: false, starter: false, pro: true, enterprise: true },
+      { label: 'Custom report builder', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'Scheduled report delivery', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'Revenue forecasting', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'Team performance and leaderboards', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'Calculated fields', free: false, starter: false, pro: 'Add-on', enterprise: true },
     ],
   },
   {
@@ -218,11 +223,11 @@ export const PLAN_MATRIX: {
       { label: 'Custom roles, record and field permissions', free: false, starter: false, pro: true, enterprise: true },
       { label: 'SSO with SAML and OpenID Connect', free: false, starter: false, pro: false, enterprise: true },
       { label: 'Multiple isolated workspaces', free: false, starter: false, pro: false, enterprise: true },
-      { label: 'White label and custom domain', free: false, starter: false, pro: 'Limited', enterprise: true },
+      { label: 'White label branding (logo and colours)', free: false, starter: false, pro: 'Limited', enterprise: true },
       { label: 'Audit log and change history', free: false, starter: true, pro: true, enterprise: true },
-      { label: 'Automated backup and selective restore', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'GDPR requests and retention policies', free: false, starter: false, pro: true, enterprise: true },
-      { label: 'IP allow-listing and DLP policies', free: false, starter: false, pro: false, enterprise: true },
+      { label: 'Automated backups', free: false, starter: false, pro: true, enterprise: true },
+      { label: 'GDPR requests and retention policies', free: false, starter: false, pro: 'Add-on', enterprise: true },
+      { label: 'IP allow-listing', free: false, starter: false, pro: false, enterprise: true },
       { label: 'Full REST API', free: 'Limited', starter: true, pro: true, enterprise: true },
     ],
   },
@@ -235,7 +240,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'What happens when the free trial ends?',
-    a: 'Nothing is deleted. The workspace drops back to the Free plan and the modules above that tier become read-only until you choose a plan. Your data stays exactly where it is.',
+    a: 'Every new workspace starts with a 14-day free trial. When it ends, the workspace is locked: you can still reach settings and billing, but the rest of the app is unavailable until you choose a paid plan. Nothing is deleted, and your data is there again as soon as you upgrade.',
   },
   {
     q: 'Can I move from another CRM without losing history?',
@@ -243,11 +248,11 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Is there a per-record or per-contact charge?',
-    a: 'No. Pricing is per user. Each plan carries a generous record, storage and API allowance, and usage is visible in the workspace so you are never surprised by an overage invoice.',
+    a: 'No. Pricing is per workspace, plus any add-on modules you switch on. Each plan carries a user and record allowance, and usage is visible in the workspace. There are no overage charges.',
   },
   {
     q: 'How does AI billing work?',
-    a: 'Every plan from Business up includes an AI credit allowance, metered per workspace and visible by user and feature. If you would rather use your own provider account, add your key and the platform allowance is bypassed entirely.',
+    a: 'The AI assistant is an add-on on Business and is included on Enterprise. It needs a provider key: add your own, or use a platform key if one has been set up for your workspace. Usage is logged per workspace, by user and feature.',
   },
   {
     q: 'Do you support single sign-on?',
@@ -255,7 +260,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Can one account run several brands or clients?',
-    a: 'Yes. Enterprise supports multiple isolated workspaces under one account, each with its own data separation, users, branding and custom domain. It is the reason agencies and groups pick NuCRM.',
+    a: 'Yes. Enterprise supports multiple isolated workspaces under one account, each with its own data separation, users and branding. It is the reason agencies and groups pick NuCRM.',
   },
   {
     q: 'What does support actually look like?',

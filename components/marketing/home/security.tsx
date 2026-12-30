@@ -18,7 +18,7 @@ export function HomeSecurity() {
             <h2 className="mk-h2 text-white">Built for the person who has to sign it off</h2>
             <p className="mk-lead mt-4">
               Workspace data is separated beneath the application, not merely filtered in the interface. Permissions go
-              down to the field. Every change is recorded. Backups have been restored, not just scheduled.
+              down to the field. Every change is recorded. Backups run on a schedule.
             </p>
             <div className="mt-7 grid gap-3 sm:grid-cols-2">
               {SECURITY_POINTS.map((f) => (

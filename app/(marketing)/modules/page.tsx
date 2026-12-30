@@ -211,7 +211,7 @@ export default function ModulesPage() {
 
       <CtaBand
         title="Start with the core, add the rest when you need it"
-        sub="The free plan includes a real pipeline, not a countdown. Switch modules on the day they become useful."
+        sub="The 14-day free trial runs on the real core CRM. Switch modules on the day they become useful."
       />
     </>
   );
