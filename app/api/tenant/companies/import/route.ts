@@ -16,26 +16,8 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
 import { apiFail } from '@/lib/api/api-envelope';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
+import { parseCsv as parseCSV } from '@/lib/import/csv';
 
-function parseCSV(text: string): Record<string, string>[] {
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 2) return [];
-  const headers = lines[0]!.split(',').map(h => h.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'));
-  return lines.slice(1).map(line => {
-    const values = parseCSVLine(line);
-    return Object.fromEntries(headers.map((h, i) => [h, values[i]?.trim() ?? '']));
-  });
-}
-
-function parseCSVLine(line: string): string[] {
-  const result: string[] = []; let current = ''; let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === '"') { if (inQuotes && line[i + 1] === '"') { current += '"'; i++; } else inQuotes = !inQuotes; }
-    else if (line[i] === ',' && !inQuotes) { result.push(current); current = ''; }
-    else current += line[i];
-  }
-  result.push(current); return result;
-}
 
 const COLUMN_MAP: Record<string, string> = {
   'name': 'name', 'company_name': 'name', 'company': 'name', 'organization': 'name',
