@@ -328,9 +328,11 @@ export default function BrandingSettingsPage() {
             value={form.customCss}
             onChange={e => setForm(f => ({ ...f, customCss: e.target.value }))}
             rows={4}
-            placeholder="/* Add custom CSS rules here */"
+            placeholder="--brand-radius: 12px; --brand-font: Inter, sans-serif;"
             className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-sm shadow-sm focus:border-violet-500 focus:ring-violet-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
           />
+          {/* #5310: only --brand-* variables are kept; anything else is dropped when rendered. */}
+          <p className="mt-1 text-xs text-muted-foreground">Only <code>--brand-*</code> variable declarations are applied. Selectors, braces, @-rules and url() are ignored.</p>
         </div>
 
         {/* Submit */}
