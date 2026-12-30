@@ -27,6 +27,26 @@ import { safeFetch } from '@/lib/security/ssrf';
 import { runSmsChannelAction, runWhatsAppChannelAction } from './send-channels';
 import type { ConfigValue } from './types';
 import type { UndoRecord } from './workflow-undo';
+import { captureError } from '@/lib/capture-error';
+
+/**
+ * An external send (email, SMS, WhatsApp, webhook, notification) queued while
+ * the graph is walked and delivered only after the walk's transaction commits.
+ *
+ * The walk runs inside a DB transaction. A send made inside it could not be
+ * rolled back: a later failure undid the run's DB writes but not the message,
+ * and a retry sent it again. Queueing the send means a rolled-back segment
+ * never delivers anything. The recipient, subject and body are resolved when
+ * the action is queued, so the send uses the context at its place in the graph.
+ */
+export interface DeferredAction {
+  actionType: string;
+  data: Record<string, unknown>;
+  executionId: string;
+  tenantId: string;
+  send: () => Promise<void>;
+  undo: UndoRecord;
+}
 
 export async function executeActionNode(
   dbOrTx: NodePgDatabase | typeof db,
@@ -37,7 +57,8 @@ export async function executeActionNode(
   userId: string | undefined,
   ctx: Record<string, unknown>,
   actionFailures: string[],
-  dryRun = false
+  dryRun: boolean,
+  outbox: DeferredAction[],
 ): Promise<void> {
   const actionLog = {
     executionId,
@@ -48,6 +69,8 @@ export async function executeActionNode(
   };
   // #4737: what reversing this action would take, recorded next to its result.
   let undo: UndoRecord | null = null;
+  // Set by the external-send branches; queued below instead of run in the transaction.
+  let deferred: Pick<DeferredAction, 'send' | 'undo'> | null = null;
 
   try {
     // #4737: a dry run records the intent and performs nothing.
@@ -62,30 +85,37 @@ export async function executeActionNode(
         const to = (data.to as string) || (ctx.email as string);
         if (!to) throw new Error('No email recipient');
         const subject = interpolate((data.subject as string) || 'Message from NuCRM', ctx);
-        // #3131: provider rejection resolves {success:false} — must be read + thrown.
-        const sent = await sendEmail({
-          to,
-          subject,
-          html: renderEmailLayout({ bodyHtml: interpolateHtml((data.body as string) || '', ctx), title: subject }),
-        });
-        if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
-        undo = { kind: 'irreversible', reason: 'the email was already sent' };
+        const html = renderEmailLayout({ bodyHtml: interpolateHtml((data.body as string) || '', ctx), title: subject });
+        deferred = {
+          send: async () => {
+            // #3131: provider rejection resolves {success:false} — must be read + thrown.
+            const sent = await sendEmail({ to, subject, html });
+            if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
+          },
+          undo: { kind: 'irreversible', reason: 'the email was already sent' },
+        };
         break;
       }
 
       case 'send_sms': {
         const to = (data.to as string) || (ctx.phone as string);
         if (!to) throw new Error('No phone number available for SMS');
-        await runSmsChannelAction({ tenantId, contactId: ctx.contact_id as string | undefined, to, body: interpolate((data.body as string) || '', ctx) });
-        undo = { kind: 'irreversible', reason: 'the SMS was already sent' };
+        const sms = { tenantId, contactId: ctx.contact_id as string | undefined, to, body: interpolate((data.body as string) || '', ctx) };
+        deferred = {
+          send: () => runSmsChannelAction(sms),
+          undo: { kind: 'irreversible', reason: 'the SMS was already sent' },
+        };
         break;
       }
 
       case 'send_whatsapp': {
         const to = (data.to as string) || (ctx.phone as string);
         if (!to) throw new Error('No phone number available for WhatsApp');
-        await runWhatsAppChannelAction({ tenantId, to, templateName: data.template_name as string | undefined, language: data.language as string | undefined, components: data.template_components as ConfigValue[] | undefined });
-        undo = { kind: 'irreversible', reason: 'the WhatsApp message was already sent' };
+        const message = { tenantId, to, templateName: data.template_name as string | undefined, language: data.language as string | undefined, components: data.template_components as ConfigValue[] | undefined };
+        deferred = {
+          send: () => runWhatsAppChannelAction(message),
+          undo: { kind: 'irreversible', reason: 'the WhatsApp message was already sent' },
+        };
         break;
       }
 
@@ -161,35 +191,45 @@ export async function executeActionNode(
       case 'send_notification': {
         const targetUserId = (data.user_id as string) || (ctx.user_id as string);
         if (!targetUserId) break;
-        const stored = await createNotification({
+        const notification = {
           userId: targetUserId,
           tenantId,
-          type: 'system',
+          type: 'system' as const,
           title: interpolate((data.title as string) || 'Workflow notification', ctx),
           body: data.body ? interpolate(data.body as string, ctx) : undefined,
           link: (data.link as string) || undefined,
-        });
-        if (!stored) throw new Error('notification was not persisted');
-        undo = { kind: 'irreversible', reason: 'the notification was already delivered' };
+        };
+        deferred = {
+          send: async () => {
+            const stored = await createNotification(notification);
+            if (!stored) throw new Error('notification was not persisted');
+          },
+          undo: { kind: 'irreversible', reason: 'the notification was already delivered' },
+        };
         break;
       }
 
       case 'fire_webhook': {
         const url = data.url as string;
         if (!url) break;
-        const res = await safeFetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            event: 'workflow.action',
-            timestamp: new Date().toISOString(),
-            tenant_id: tenantId,
-            data: ctx,
-          }),
-          signal: AbortSignal.timeout(10_000),
+        const body = JSON.stringify({
+          event: 'workflow.action',
+          timestamp: new Date().toISOString(),
+          tenant_id: tenantId,
+          data: ctx,
         });
-        if (!res.ok) throw new Error(`webhook returned HTTP ${res.status}`);
-        undo = { kind: 'irreversible', reason: 'the webhook was already delivered' };
+        deferred = {
+          send: async () => {
+            const res = await safeFetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body,
+              signal: AbortSignal.timeout(10_000),
+            });
+            if (!res.ok) throw new Error(`webhook returned HTTP ${res.status}`);
+          },
+          undo: { kind: 'irreversible', reason: 'the webhook was already delivered' },
+        };
         break;
       }
 
@@ -250,6 +290,13 @@ export async function executeActionNode(
         throw new Error(`Unknown workflow action type: ${actionType}`);
     }
 
+    if (deferred) {
+      // Delivered (and logged with its real outcome) by deliverDeferredActions
+      // once the transaction has committed.
+      outbox.push({ actionType, data, executionId, tenantId, ...deferred });
+      return;
+    }
+
     actionLog.status = 'success';
   } catch (err: unknown) {
     actionLog.status = 'failed';
@@ -257,19 +304,82 @@ export async function executeActionNode(
     // Recorded before the log write so a failing insert cannot erase the fact
     // that this action did not happen.
     actionFailures.push(`${actionType}: ${message}`);
-    await dbOrTx.insert(workflowExecutionLogs).values({
-      workflowExecutionId: executionId,
-      tenantId,
-      message: `Action ${actionType} failed: ${message}`,
-      level: 'info',
-      stepName: actionType,
-    });
+    await writeFailureLog(dbOrTx, executionId, tenantId, actionType, message);
   } finally {
-    await dbOrTx.insert(workflowActionLogs).values({
-      ...actionLog,
+    if (!deferred || actionLog.status === 'failed') {
+      await writeActionLog(dbOrTx, { ...actionLog, completedAt: new Date(), result: { actionType, data, ...(undo ? { undo } : {}) } });
+    }
+  }
+}
+
+/** The run-log line for a failed action. */
+function writeFailureLog(
+  dbOrTx: NodePgDatabase | typeof db,
+  executionId: string,
+  tenantId: string,
+  actionType: string,
+  message: string,
+) {
+  return dbOrTx.insert(workflowExecutionLogs).values({
+    workflowExecutionId: executionId,
+    tenantId,
+    message: `Action ${actionType} failed: ${message}`,
+    level: 'info',
+    stepName: actionType,
+  });
+}
+
+/** The `workflow_action_logs` row for one action attempt. */
+function writeActionLog(dbOrTx: NodePgDatabase | typeof db, row: typeof workflowActionLogs.$inferInsert) {
+  return dbOrTx.insert(workflowActionLogs).values(row);
+}
+
+/**
+ * Deliver the sends queued by executeActionNode. Call only after the
+ * transaction that queued them has committed, never inside one.
+ *
+ * Each item is taken off the queue before it runs, so a send is attempted at
+ * most once. Its outcome is written like an inline action's: a failure joins
+ * `actionFailures` (and so the run's status, #3139) and gets a run-log line,
+ * and every attempt gets its action-log row. A failed log write after a send
+ * is reported, not thrown, so the remaining committed sends still go out.
+ */
+export async function deliverDeferredActions(
+  dbOrTx: NodePgDatabase | typeof db,
+  outbox: DeferredAction[],
+  actionFailures: string[],
+): Promise<void> {
+  for (let item = outbox.shift(); item; item = outbox.shift()) {
+    const { actionType, data, executionId, tenantId } = item;
+    const startedAt = new Date();
+    let status = 'success';
+    let undo: UndoRecord | null = null;
+    try {
+      await item.send();
+      undo = item.undo;
+    } catch (err: unknown) {
+      status = 'failed';
+      const message = err instanceof Error ? err.message : String(err);
+      actionFailures.push(`${actionType}: ${message}`);
+      await logSafely(() => writeFailureLog(dbOrTx, executionId, tenantId, actionType, message));
+    }
+    await logSafely(() => writeActionLog(dbOrTx, {
+      executionId,
+      tenantId,
+      actionId: null,
+      status,
+      startedAt,
       completedAt: new Date(),
       result: { actionType, data, ...(undo ? { undo } : {}) },
-    });
+    }));
+  }
+}
+
+async function logSafely(write: () => PromiseLike<unknown>): Promise<void> {
+  try {
+    await write();
+  } catch (err) {
+    captureError(err, 'workflow:deferred-action-log');
   }
 }
 
