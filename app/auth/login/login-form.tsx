@@ -324,9 +324,9 @@ export default function LoginForm() {
                     name="remember_me"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-violet-600 focus:ring-violet-500 dark:bg-slate-800"
+                    className="w-4 h-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
                   />
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Remember me</span>
+                  <span className="text-sm text-slate-600">Remember me</span>
                 </label>
               </div>
               <button
