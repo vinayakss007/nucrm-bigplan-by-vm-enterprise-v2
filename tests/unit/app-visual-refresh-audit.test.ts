@@ -69,10 +69,28 @@ describe('muted-foreground is a readable secondary grey (AA on every surface)', 
         expect(contrast(muted, token(src, surface))).toBeGreaterThanOrEqual(AA);
       });
     }
+    // #4393 E2E (axe) failed on `text-muted-foreground/80` over a hovered
+    // `hover:bg-accent/30` table row: the opacity variants must stay AA too.
+    for (const alpha of [0.8, 0.7]) {
+      it(`${theme}: muted-foreground/${alpha * 100} on a hovered accent/30 row >= 4.5:1`, () => {
+        const mix = (fg: [number, number, number], bg: [number, number, number], a: number) =>
+          fg.map((v, i) => a * v + (1 - a) * bg[i]!) as [number, number, number];
+        const lum = (c: [number, number, number]) => {
+          const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const row = mix(rgb(BRAND_TOKENS[BRAND][theme].accent), rgb(token(src, 'card')), 0.3);
+        const text = mix(rgb(muted), row, alpha);
+        const [hi, lo] = [lum(text), lum(row)].sort((x, y) => y - x) as [number, number];
+        expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(AA);
+      });
+    }
     it(`${theme}: is visibly lighter than the foreground (hierarchy)`, () => {
       const fg = token(src, 'foreground');
       const bg = token(src, 'background');
-      expect(contrast(fg, bg) / contrast(muted, bg)).toBeGreaterThan(1.8);
+      // 1.6, not more: the /70 and /80 opacity variants (74 uses) must stay AA,
+      // which caps how light the token can go (the old near-black gave ~1.5).
+      expect(contrast(fg, bg) / contrast(muted, bg)).toBeGreaterThan(1.6);
     });
   }
 
