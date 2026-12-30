@@ -71,29 +71,67 @@ export interface TwoFactorPolicyInput {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+function twoFactorSettings(tenantSettings: unknown): Record<string, unknown> {
+  const settings = (tenantSettings ?? {}) as Record<string, unknown>;
+  const policy = (settings['login_policy'] ?? {}) as Record<string, unknown>;
+  return (policy['two_factor'] ?? {}) as Record<string, unknown>;
+}
+
+/** The tenant's two_factor.enforcement ('off' | 'optional' | 'required'), or undefined when unset. */
+export function twoFactorEnforcement(tenantSettings: unknown): string | undefined {
+  const e = twoFactorSettings(tenantSettings)['enforcement'];
+  return typeof e === 'string' ? e : undefined;
+}
+
 /**
- * True when this sign-in must end in an enrollment-only session.
+ * True when the policy is 'required' but has no `required_since` stamp: it
+ * was saved before the login-policy route started stamping it. The first
+ * evaluation persists the stamp (lib/auth/two-factor-policy.ts) so the grace
+ * period runs from then.
+ */
+export function needsRequiredSinceStamp(tenantSettings: unknown): boolean {
+  const tf = twoFactorSettings(tenantSettings);
+  return tf['enforcement'] === 'required' && tf['required_since'] === undefined;
+}
+
+export interface TwoFactorPolicyStatus {
+  /** The tenant requires 2FA, the user has no TOTP and is not a super admin. */
+  applies: boolean;
+  /** Grace period over: this sign-in gets an enrollment-only session. */
+  enroll: boolean;
+  /** End of the grace period while it is still running, else null. */
+  deadline: Date | null;
+}
+
+/**
+ * The tenant "2FA required" decision for one user.
  *
- * - TOTP already enabled: no; the login TOTP step covers them.
- * - Super admin: no; platform accounts are outside any tenant policy and keep
- *   their existing sign-in (TOTP step only if they enabled it themselves).
- * - enforcement other than 'required': no.
+ * - TOTP already enabled: does not apply; the login TOTP step covers them.
+ * - Super admin: does not apply; platform accounts are outside any tenant
+ *   policy and keep their existing sign-in.
+ * - enforcement other than 'required': does not apply.
  * - Grace period: the settings page promises existing users
  *   `grace_period_days` to set up 2FA. It runs from `required_since`, which
- *   the login-policy route stamps when enforcement becomes 'required'. A policy
- *   saved before that stamp existed has no start date, so the grace period is
- *   treated as over: enforcing a saved "required" is the fail-closed reading.
+ *   the login-policy route stamps when enforcement becomes 'required'. A
+ *   policy saved before that stamp existed has none; it counts as "starts
+ *   now", and the caller persists the stamp on that first evaluation. A stamp
+ *   that is present but unreadable is treated as expired (fail closed).
  */
-export function requiresTwoFactorEnrollment(input: TwoFactorPolicyInput): boolean {
-  if (input.totpEnabled === true || input.isSuperAdmin === true) return false;
-  const settings = (input.tenantSettings ?? {}) as Record<string, unknown>;
-  const policy = (settings['login_policy'] ?? {}) as Record<string, unknown>;
-  const twoFactor = (policy['two_factor'] ?? {}) as Record<string, unknown>;
-  if (twoFactor['enforcement'] !== 'required') return false;
+export function twoFactorPolicyStatus(input: TwoFactorPolicyInput): TwoFactorPolicyStatus {
+  const none: TwoFactorPolicyStatus = { applies: false, enroll: false, deadline: null };
+  if (input.totpEnabled === true || input.isSuperAdmin === true) return none;
+  const tf = twoFactorSettings(input.tenantSettings);
+  if (tf['enforcement'] !== 'required') return none;
 
-  const grace = Number(twoFactor['grace_period_days'] ?? 0);
-  const since = Date.parse(String(twoFactor['required_since'] ?? ''));
-  if (!Number.isFinite(since) || !(grace > 0)) return true;
   const now = (input.now ?? new Date()).getTime();
-  return now >= since + grace * DAY_MS;
+  const grace = Number(tf['grace_period_days'] ?? 0);
+  const since = tf['required_since'] === undefined ? now : Date.parse(String(tf['required_since']));
+  if (!Number.isFinite(since) || !(grace > 0)) return { applies: true, enroll: true, deadline: null };
+  const end = since + grace * DAY_MS;
+  return now >= end ? { applies: true, enroll: true, deadline: null } : { applies: true, enroll: false, deadline: new Date(end) };
+}
+
+/** True when this sign-in must end in an enrollment-only session. */
+export function requiresTwoFactorEnrollment(input: TwoFactorPolicyInput): boolean {
+  return twoFactorPolicyStatus(input).enroll;
 }

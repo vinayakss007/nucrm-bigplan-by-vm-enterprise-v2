@@ -9,8 +9,8 @@
  */
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { tenantMembers, tenants, users } from '@/drizzle/schema';
-import { withUserContext, type RlsTransaction } from '@/lib/db/rls';
-import { requiresTwoFactorEnrollment } from '@/lib/auth/two-factor-enrollment';
+import { isMockClient, withUserContext, type RlsTransaction } from '@/lib/db/rls';
+import { needsRequiredSinceStamp, twoFactorPolicyStatus, type TwoFactorPolicyStatus } from '@/lib/auth/two-factor-enrollment';
 
 export interface TwoFactorPolicyUser {
   id: string;
@@ -18,8 +18,49 @@ export interface TwoFactorPolicyUser {
   isSuperAdmin: boolean | null;
 }
 
+const NOT_APPLICABLE: TwoFactorPolicyStatus = { applies: false, enroll: false, deadline: null };
+
 /**
- * Whether this password sign-in must get an enrollment-only session.
+ * Persist two_factor.required_since = now() on a 'required' policy that has
+ * none (saved before the login-policy route stamped it), and return the
+ * settings with the stamp in place.
+ *
+ * One idempotent UPDATE: the WHERE re-checks that enforcement is still
+ * 'required' and the key is still absent, so concurrent sign-ins stamp once
+ * and a later re-save by an admin is never overwritten. `tenants` updates are
+ * confined to app.current_tenant by the 0152 trigger, so the statement runs
+ * with the tenant pinned transaction-locally and the caller's value is put
+ * back afterwards (the reset route keeps using its transaction). The caller
+ * must already carry app.current_user (tenants_authenticated_update) and must
+ * have proven the user is an active member of `tenantId`.
+ */
+export async function stampTwoFactorRequiredSince(tx: RlsTransaction, tenantId: string, settings: unknown): Promise<unknown> {
+  if (!needsRequiredSinceStamp(settings) || isMockClient(tx)) return settings;
+  const prev = await tx.execute(sql`SELECT current_setting('app.current_tenant', true) AS prev`);
+  const prevTenant = String((prev.rows[0] as { prev?: string | null } | undefined)?.prev ?? '');
+  await tx.execute(sql`SELECT set_config('app.current_tenant', ${tenantId}, true)`);
+  try {
+    await tx.execute(sql`
+      UPDATE tenants
+         SET settings = jsonb_set(
+               settings,
+               '{login_policy,two_factor,required_since}',
+               to_jsonb(to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+               true)
+       WHERE id = ${tenantId}
+         AND settings #>> '{login_policy,two_factor,enforcement}' = 'required'
+         AND settings #> '{login_policy,two_factor,required_since}' IS NULL`);
+    // Zero rows means another request stamped it (or an admin re-saved) in
+    // between; read back whatever is stored now either way.
+    const [row] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+    return row?.settings ?? settings;
+  } finally {
+    await tx.execute(sql`SELECT set_config('app.current_tenant', ${prevTenant}, true)`);
+  }
+}
+
+/**
+ * The 2FA policy status of this password sign-in.
  *
  * The tenant is the one requireAuth will put the session in: the active
  * membership matching users.last_tenant_id, else the oldest active one. The
@@ -30,10 +71,10 @@ export interface TwoFactorPolicyUser {
  * session the tenant's policy may forbid. Pass `tx` when the caller already
  * holds a transaction scoped to this user (password reset).
  */
-export async function loginRequiresTwoFactorEnrollment(user: TwoFactorPolicyUser, tx?: RlsTransaction): Promise<boolean> {
-  if (user.totpEnabled === true || user.isSuperAdmin === true) return false;
-  const read = async (t: RlsTransaction) =>
-    await t.select({ settings: tenants.settings })
+export async function signInTwoFactorStatus(user: TwoFactorPolicyUser, tx?: RlsTransaction): Promise<TwoFactorPolicyStatus> {
+  if (user.totpEnabled === true || user.isSuperAdmin === true) return NOT_APPLICABLE;
+  const read = async (t: RlsTransaction) => {
+    const [row] = await t.select({ tenantId: tenants.id, settings: tenants.settings })
       .from(tenantMembers)
       .innerJoin(tenants, eq(tenants.id, tenantMembers.tenantId))
       .innerJoin(users, eq(users.id, tenantMembers.userId))
@@ -43,10 +84,14 @@ export async function loginRequiresTwoFactorEnrollment(user: TwoFactorPolicyUser
         asc(tenantMembers.createdAt),
       )
       .limit(1);
-  const [row] = tx ? await read(tx) : await withUserContext(user.id, read);
-  return requiresTwoFactorEnrollment({
-    tenantSettings: row?.settings,
-    totpEnabled: user.totpEnabled,
-    isSuperAdmin: user.isSuperAdmin,
-  });
+    if (!row) return undefined;
+    return row.tenantId ? await stampTwoFactorRequiredSince(t, row.tenantId, row.settings) : row.settings;
+  };
+  const settings = tx ? await read(tx) : await withUserContext(user.id, read);
+  return twoFactorPolicyStatus({ tenantSettings: settings, totpEnabled: user.totpEnabled, isSuperAdmin: user.isSuperAdmin });
+}
+
+/** Whether this password sign-in must get an enrollment-only session. */
+export async function loginRequiresTwoFactorEnrollment(user: TwoFactorPolicyUser, tx?: RlsTransaction): Promise<boolean> {
+  return (await signInTwoFactorStatus(user, tx)).enroll;
 }

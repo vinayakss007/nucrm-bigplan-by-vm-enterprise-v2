@@ -143,8 +143,11 @@ describe('requiresTwoFactorEnrollment (the policy decision)', () => {
     const since = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * 86_400_000).toISOString();
     expect(r({ ...base, tenantSettings: policy({ enforcement: 'required', grace_period_days: 7, required_since: since(3) }) })).toBe(false);
     expect(r({ ...base, tenantSettings: policy({ enforcement: 'required', grace_period_days: 7, required_since: since(7) }) })).toBe(true);
-    // Saved before the stamp existed: no start date, so the grace period is over.
-    expect(r({ ...base, tenantSettings: policy({ enforcement: 'required', grace_period_days: 7 }) })).toBe(true);
+    // Saved before the stamp existed: the grace period starts now (the caller persists the stamp).
+    expect(r({ ...base, tenantSettings: policy({ enforcement: 'required', grace_period_days: 7 }) })).toBe(false);
+    expect(r({ ...base, tenantSettings: policy({ enforcement: 'required', grace_period_days: 0 }) })).toBe(true);
+    // A stamp that is present but unreadable fails closed.
+    expect(r({ ...base, tenantSettings: policy({ enforcement: 'required', grace_period_days: 7, required_since: 'garbage' }) })).toBe(true);
   });
 
   it('allows only the setup page and the enrollment APIs', async () => {
