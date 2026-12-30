@@ -210,7 +210,7 @@ export default function FollowUpsPage() {
         <div className="admin-card p-6 sm:p-8 text-center">
           <ListChecks className="w-8 h-8 text-muted-foreground/40 mx-auto mb-3" />
           <p className="text-sm font-medium text-muted-foreground">No follow-ups found</p>
-          <p className="text-xs text-muted-foreground/60 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             {statusFilter ? 'Try changing the status filter' : 'Create a follow-up from a contact or deal'}
           </p>
         </div>
@@ -227,7 +227,7 @@ export default function FollowUpsPage() {
                     {fu.description && (
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{fu.description}</p>
                     )}
-                    <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground/70">
+                    <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
                       {fu.dueDate && (
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3 h-3" />

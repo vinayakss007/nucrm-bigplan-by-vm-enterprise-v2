@@ -219,7 +219,7 @@ export default function PicklistsPage() {
               )}>
               <Icon className="w-3.5 h-3.5" />
               {label}
-              <span className="text-[11px] text-muted-foreground/60 tabular-nums">{count}</span>
+              <span className="text-[11px] text-muted-foreground tabular-nums">{count}</span>
             </button>
           );
         })}
@@ -305,7 +305,7 @@ export default function PicklistsPage() {
           ))}
         </div>
 
-        <p className="text-[11px] text-muted-foreground/70 px-1">
+        <p className="text-[11px] text-muted-foreground px-1">
           Up to 100 options per list. The slug is auto-generated from the label if you leave it blank.
         </p>
       </div>

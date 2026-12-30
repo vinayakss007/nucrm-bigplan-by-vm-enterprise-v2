@@ -73,7 +73,7 @@ export default function ProductEntryClient({ product, _tenantId, _userId }: Prod
         <div className="flex-1">
           <h1 className="text-xl font-bold tracking-tight">{product.name}</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{product.description}</p>
-          <p className="text-xs text-muted-foreground/60 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Full CRM access available - this is your focused starting point
           </p>
         </div>

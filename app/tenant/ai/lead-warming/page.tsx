@@ -399,7 +399,7 @@ function StatCard({ icon: Icon, label, value, accent }: { icon: typeof Mail; lab
       accent === 'amber' ? 'border-amber-300/80 bg-amber-50/40 dark:bg-amber-950/20' :
       'border-border/80 bg-card',
     )}>
-      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">
+      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
         <Icon className="w-3 h-3" /> <span className="truncate">{label}</span>
       </div>
       <p className="text-2xl font-black tabular-nums mt-1">{value}</p>

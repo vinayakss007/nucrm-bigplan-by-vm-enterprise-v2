@@ -281,7 +281,7 @@ export default function ApprovalsPage() {
                   <span className={cn('text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded', STATUS_COLORS[row.status])}>
                     {row.status}
                   </span>
-                  <span className="text-xs font-mono text-muted-foreground/60 truncate" title={row.rule_id}>
+                  <span className="text-xs font-mono text-muted-foreground truncate" title={row.rule_id}>
                     Rule: {row.rule_id}
                   </span>
                 </div>
@@ -391,7 +391,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
                          'text-red-700 dark:text-red-400';
   return (
     <div className="rounded-xl border-2 border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
       <p className={cn('text-3xl font-black mt-1 tabular-nums', toneClass)}>{value}</p>
     </div>
   );

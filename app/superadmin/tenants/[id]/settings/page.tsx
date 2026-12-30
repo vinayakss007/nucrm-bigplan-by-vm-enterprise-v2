@@ -351,7 +351,7 @@ export default function TenantSettingsAuditPage() {
             {Object.entries(pl).map(([cat, list]) => (
               <div key={cat} className="rounded-lg border border-border p-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
-                  {cat.replace(/_/g, ' ')} <span className="text-muted-foreground/50 font-normal">({list?.length ?? 0})</span>
+                  {cat.replace(/_/g, ' ')} <span className="text-muted-foreground font-normal">({list?.length ?? 0})</span>
                 </p>
                 <div className="flex flex-wrap gap-1">
                   {(list ?? []).slice(0, 12).map((e: { value: string; label: string }) => (
@@ -369,7 +369,7 @@ export default function TenantSettingsAuditPage() {
       {s.other_keys != null && s.other_keys.length > 0 && (
         <div className="rounded-xl border border-dashed border-border p-4 text-xs">
           <p className="font-semibold text-muted-foreground mb-1">Other settings keys present:</p>
-          <p className="font-mono text-muted-foreground/80">{s.other_keys.join(', ')}</p>
+          <p className="font-mono text-muted-foreground">{s.other_keys.join(', ')}</p>
         </div>
       )}
     </div>
