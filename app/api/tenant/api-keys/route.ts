@@ -9,12 +9,14 @@ import { requireAuth, can } from '@/lib/auth/middleware';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createApiKeySchema } from '@/lib/api/schemas';
 import { generateApiKey } from '@/lib/auth/api-key';
+import { scopesCreatorCannotGrant } from '@/lib/auth/api-key-scopes';
 import { db } from '@/drizzle/db';
 import { apiKeys, tenantMembers } from '@/drizzle/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
 
 /**
  * GET /api/tenant/api-keys
@@ -89,6 +91,19 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const validated = validateBody(createApiKeySchema, body);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
+
+    // Audit 2026-12-30 finding 1: keys can't out-rank their creator, and a key
+    // can't mint keys.
+    if (ctx.authMethod === 'api_key') {
+      return NextResponse.json(apiFail('FORBIDDEN', 'API keys cannot create API keys; sign in instead'), { status: 403 });
+    }
+    const refused = scopesCreatorCannotGrant(ctx, v.scopes, (perm) => can(ctx, perm));
+    if (refused.length > 0) {
+      return NextResponse.json(
+        apiFail('SCOPE_NOT_GRANTABLE', `You can't grant these scopes: ${refused.join(', ')}`),
+        { status: 403 },
+      );
+    }
 
     // #4299: use the validated expiry contract, never the raw body. The UI used
     // to send `expires_days` (a string) while this route read `expires_in_days`,

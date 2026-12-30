@@ -283,7 +283,9 @@ describe('requireApiKeyScope (#2215)', () => {
   it('allows a key carrying the exact scope, a resource wildcard, or all', () => {
     expect(requireApiKeyScope(apiKeyCtx({ permissions: { 'leads:read': true } }), 'leads:read')).toBeNull();
     expect(requireApiKeyScope(apiKeyCtx({ permissions: { 'leads:all': true } }), 'leads:write')).toBeNull();
-    expect(requireApiKeyScope(apiKeyCtx({ permissions: { all: true } }), 'tasks:write')).toBeNull();
+    // A full-access key now carries the 'scope:all' marker, not the role-level
+    // `all` grant (audit 2026-12-30, finding 1).
+    expect(requireApiKeyScope(apiKeyCtx({ permissions: { 'scope:all': true } }), 'tasks:write')).toBeNull();
   });
 
   it('leaves JWT consumers completely untouched', () => {

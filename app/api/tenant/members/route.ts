@@ -202,6 +202,8 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
+    // Audit 2026-12-30 finding 1: membership and role changes need a signed-in admin, never an API key.
+    if (ctx.authMethod === 'api_key') return NextResponse.json(apiFail('FORBIDDEN', 'Member changes require a signed-in admin'), { status: 403 });
 
     const rawPatch = await readJsonBody(request);
     const patchValidated = validateBody(updateMemberSchema, rawPatch);
