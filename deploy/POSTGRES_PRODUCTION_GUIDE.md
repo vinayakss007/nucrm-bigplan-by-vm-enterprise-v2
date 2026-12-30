@@ -194,8 +194,10 @@ bash deploy/scripts/backup.sh --restore /var/backups/nucrm/nucrm_backup_20260722
 
 ### 3.4 Point-in-Time Recovery (PITR)
 
-If WAL archiving is configured, you can restore to any point in time. Because
-Postgres is on the host, run these against the host instance (adjust paths):
+If WAL archiving is configured, you can restore to any point in time. Setup,
+base backups, retention and the full PITR procedure for the host instance are in
+[`deploy/postgres/WAL-ARCHIVING.md`](./postgres/WAL-ARCHIVING.md). In outline
+(adjust paths):
 
 ```bash
 # 1. Stop app
