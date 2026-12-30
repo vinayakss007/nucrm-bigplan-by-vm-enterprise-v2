@@ -82,6 +82,7 @@ vi.mock('next/navigation', () => ({
 import TerritoriesPage from '@/app/tenant/settings/territories/page';
 import CustomFieldsPage from '@/app/tenant/settings/custom-fields/page';
 import GeneralPage from '@/app/tenant/settings/general/page';
+import WarmupDashboardPage from '@/app/tenant/settings/email/warmup/page';
 import * as identityModule from '@/components/tenant/settings/settings-identity';
 
 const { SettingsIdentityProvider } = identityModule;
@@ -172,6 +173,35 @@ describe('#5021 general', () => {
     unknown();
     wrap(<GeneralPage />);
     expect(screen.getByText('Save Settings')).toBeTruthy();
+  });
+});
+
+describe('#5021 email warmup', () => {
+  // Every method on /api/tenant/email-warmup requires automations.manage, the read included.
+  it('a member without automations.manage sees the access notice and no setup', () => {
+    wrap(<WarmupDashboardPage />);
+    expect(screen.getByText('Access required')).toBeTruthy();
+    expect(screen.queryByText('Setup Warmup')).toBeNull();
+  });
+
+  it('settings.manage alone is not enough', () => {
+    asManager();
+    wrap(<WarmupDashboardPage />);
+    expect(screen.getByText('Access required')).toBeTruthy();
+  });
+
+  it('a user with automations.manage gets the dashboard', () => {
+    Object.assign(identity, { isAdmin: false, ready: true, can: (p: string) => p === 'automations.manage' });
+    wrap(<WarmupDashboardPage />);
+    expect(screen.queryByText('Access required')).toBeNull();
+    expect(screen.getAllByText('Setup Warmup').length).toBeGreaterThan(0);
+  });
+
+  it('shows neither the gate nor the controls before the identity read has answered', () => {
+    unknown();
+    wrap(<WarmupDashboardPage />);
+    expect(screen.queryByText('Access required')).toBeNull();
+    expect(screen.queryByText('Setup Warmup')).toBeNull();
   });
 });
 

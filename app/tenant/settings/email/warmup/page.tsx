@@ -10,10 +10,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { Mail, TrendingUp, Users, Clock, Pause, Play, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Mail, TrendingUp, Users, Clock, Pause, Play, Loader2, AlertTriangle, CheckCircle2, ShieldX } from 'lucide-react';
 import { cn, formatDateTimeShort } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 interface WarmupConfig {
   id: string;
@@ -57,10 +58,16 @@ export default function WarmupDashboardPage() {
   });
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
+  // #5021: every method on /api/tenant/email-warmup requires automations.manage. Without it the
+  // read answered 403 and the page offered "Setup Warmup" over an error, so don't fetch, show the gate.
+  const { can, ready: identityReady } = useSettingsIdentity();
+  const allowed = can('automations.manage');
+
   // #1328: load config + pool via TanStack Query (was raw fetch + useEffect).
   const { data, isLoading: loading, error: warmupError, refetch: refetchWarmup } = useApiQuery<{ config?: WarmupConfig | null; pool?: PoolParticipant[] }>(
     WARMUP_QUERY,
     '/api/tenant/email-warmup',
+    { enabled: allowed },
   );
   const config: WarmupConfig | null = data?.config ?? null;
   const pool: PoolParticipant[] = data?.pool ?? [];
@@ -121,6 +128,15 @@ export default function WarmupDashboardPage() {
   const removeParticipant = (i: number) => setForm(f => ({ ...f, participants: f.participants.filter((_, idx) => idx !== i) }));
   const updateParticipant = (i: number, field: 'email' | 'name', value: string) =>
     setForm(f => ({ ...f, participants: f.participants.map((p, idx) => idx === i ? { ...p, [field]: value } : p) }));
+
+  if (!identityReady) return <div className="flex items-center justify-center h-64"><Loader2 className="w-6 h-6 animate-spin text-violet-500" /></div>;
+  if (!allowed) return (
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+      <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+      <p className="font-medium">Access required</p>
+      <p className="text-sm text-muted-foreground">Managing email warmup needs the automations permission. Ask a workspace admin.</p>
+    </div>
+  );
 
   const daysActive = config?.startedAt && now !== null
     ? Math.floor((now - new Date(config.startedAt).getTime()) / 86400000)
