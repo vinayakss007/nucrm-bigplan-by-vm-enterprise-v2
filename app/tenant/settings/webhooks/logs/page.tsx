@@ -12,6 +12,7 @@ import { Webhook, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2, Clock, L
 import toast from 'react-hot-toast';
 import { cn, formatDateTimeShort } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 interface WebhookLog {
   id: string;
@@ -41,6 +42,9 @@ function getStatusConfig(status: string) {
 const limit = 20;
 
 export default function WebhookLogsPage() {
+  // #5021: retry/purge answer 403 unless the caller is an admin (reads are open); hide them, don't 403 after the click.
+  const { isAdmin, ready: identityReady } = useSettingsIdentity();
+  const canManage = !identityReady || isAdmin;
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [eventFilter, setEventFilter] = useState<string>('');
@@ -237,7 +241,7 @@ export default function WebhookLogsPage() {
                         {formatDateTimeShort(log.deliveredAt || log.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {(log.status === "failed" || log.status === "dead_letter") && (
+                        {canManage && (log.status === "failed" || log.status === "dead_letter") && (
                           <button
                             onClick={() => retry.mutate(log.id)}
                             disabled={retry.isPending}

@@ -27,10 +27,14 @@ interface DLQEntry {
 }
 
 import { postDlqAction } from '@/lib/api/dlq-client';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 const limit = 20;
 
 export default function WebhookDLQPage() {
+  // #5021: retry/purge answer 403 unless the caller is an admin (reads are open); hide them, don't 403 after the click.
+  const { isAdmin, ready: identityReady } = useSettingsIdentity();
+  const canManage = !identityReady || isAdmin;
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
 
@@ -99,7 +103,7 @@ export default function WebhookDLQPage() {
           <h1 className="text-xl font-bold">Dead Letter Queue</h1>
           <p className="text-sm text-muted-foreground">Failed webhook deliveries that exceeded retry limits</p>
         </div>
-        {entries.length > 0 && (
+        {canManage && entries.length > 0 && (
           <button
             onClick={retryAll}
             disabled={purging}
@@ -159,7 +163,7 @@ export default function WebhookDLQPage() {
                     Created: {formatDateTimeShort(entry.createdAt)}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                {canManage && <div className="flex items-center gap-2 shrink-0">
                   <button
                     onClick={() => retryEntry(entry.id)}
                     disabled={retrying.has(entry.id)}
@@ -175,7 +179,7 @@ export default function WebhookDLQPage() {
                     <Trash2 className="w-3 h-3" />
                     Purge
                   </button>
-                </div>
+                </div>}
               </div>
             </div>
           ))}
