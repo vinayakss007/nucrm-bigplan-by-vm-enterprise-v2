@@ -26,29 +26,9 @@ import { setSuperAdminContext } from '@/lib/db/rls';
 import { createBackup } from '@/lib/backups/backup-service';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
 
-export type BackupJobPayload =
-  | {
-      kind: 'create';
-      backupType: 'full' | 'schema' | 'selective';
-      tenantId?: string;
-      adminId: string;
-      adminEmail: string;
-    }
-  | { kind: 'restore'; backupId: string; adminId: string; adminEmail: string }
-  // The nightly dump from POST /api/cron/backup (scheduled-backup.ts).
-  | { kind: 'scheduled'; backupType: 'full' | 'schema' | 'selective' };
-
-export type BackupJobResult =
-  | { kind: 'create'; backupId: string; filename: string; sizeBytes: number }
-  | { kind: 'restore'; success: boolean; message: string }
-  | ({ kind: 'scheduled' } & Record<string, unknown>);
-
-/**
- * A dump or restore is never retried automatically. A second pg_dump after a
- * failure doubles the load for the same refusal, and a second restore could
- * apply the same rows twice. The operator retries from the console.
- */
-export const BACKUP_JOB_OPTIONS = { attempts: 1 } as const;
+export type { BackupJobPayload, BackupJobResult } from '@/lib/backups/backup-job-contract';
+export { BACKUP_JOB_OPTIONS } from '@/lib/backups/backup-job-contract';
+import type { BackupJobPayload, BackupJobResult } from '@/lib/backups/backup-job-contract';
 
 export async function runBackupJob(payload: BackupJobPayload): Promise<BackupJobResult> {
   if (payload.kind === 'scheduled') {

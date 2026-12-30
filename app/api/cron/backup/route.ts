@@ -8,7 +8,7 @@ import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
 import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { backupFailure, BACKUP_ERROR_CODES } from '@/lib/backups/backup-error';
-import { BACKUP_JOB_OPTIONS, type BackupJobPayload } from '@/lib/backups/backup-job';
+import { BACKUP_JOB_OPTIONS, type BackupJobPayload } from '@/lib/backups/backup-job-contract';
 import { reportBackupFailure } from '@/lib/backups/scheduled-backup';
 import { apiFail } from '@/lib/api/api-envelope';
 
