@@ -18,27 +18,8 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
 import { apiFail } from '@/lib/api/api-envelope';
+import { parseCsv as parseCSV } from '@/lib/import/csv';
 
-/** Minimal RFC4180-ish parser: quoted fields, escaped quotes, CRLF. */
-function parseCSV(text: string): Record<string, string>[] {
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 2) return [];
-  const headers = lines[0]!.split(',').map(h => h.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_'));
-  return lines.slice(1).map(line => {
-    const out: string[] = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQuotes && line[i + 1] === '"') { current += '"'; i++; } else inQuotes = !inQuotes;
-      } else if (ch === ',' && !inQuotes) { out.push(current); current = ''; }
-      else current += ch;
-    }
-    out.push(current);
-    return Object.fromEntries(headers.map((h, i) => [h, out[i]?.trim() ?? '']));
-  });
-}
 
 const TASK_COLUMN_MAP: Record<string, string> = {
   title: 'title', task: 'title', name: 'title', subject: 'title', task_name: 'title',
