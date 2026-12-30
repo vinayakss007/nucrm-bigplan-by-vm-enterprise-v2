@@ -10,6 +10,7 @@ import { webhookQueue } from '@/drizzle/schema/support';
 import { eq, and, lte, asc, isNull, inArray, sql } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
 import { addJob } from '@/lib/queue';
+import { jobIdFor } from '@/lib/queue/job-id';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
@@ -196,7 +197,9 @@ async function fireWebhooksInner(
         // `X-NuCRM-Signature` was generated over these exact bytes; Slack gets
         // its own rendered `text` body instead of the event JSON.
         serializedPayload: targets[index]?.serialized ?? payload,
-      }, { attempts: 1 });
+        // One delivery row, one job: the persisted row id is the natural key,
+        // so a repeated enqueue of the same delivery is a no-op in BullMQ.
+      }, { attempts: 1, jobId: jobIdFor('webhooks', delivery.id) });
       return delivery.id;
     }));
 

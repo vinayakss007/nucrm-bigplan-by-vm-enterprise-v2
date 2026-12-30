@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { verifySecret } from '@/lib/crypto';
 import { addJob } from '@/lib/queue';
+import { jobIdFor } from '@/lib/queue/job-id';
 import { processWhatsAppPayload } from '@/lib/whatsapp/webhook-processor';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -68,7 +69,13 @@ export async function POST(req: NextRequest) {
     // 500 so Meta redelivers instead of us acknowledging a lost message.
     let enqueued = false;
     try {
-      await addJob('whatsapp-webhook', body, { attempts: 5 });
+      // Meta redelivers a payload it thinks we missed (lost 200, timeout) with
+      // the same bytes, so the body's HMAC is the natural key: a redelivery of
+      // a payload still held by the queue is not processed twice.
+      await addJob('whatsapp-webhook', body, {
+        attempts: 5,
+        jobId: jobIdFor('whatsapp-webhook', expectedSignature.slice('sha256='.length)),
+      });
       enqueued = true;
     } catch (enqueueErr) {
       void logError({ error: enqueueErr, context: 'webhooks/whatsapp queue unavailable, inline fallback', level: 'warning' });

@@ -184,7 +184,7 @@ describe('webhooks', () => {
       expect(mockAddJob).toHaveBeenCalledWith(
         'webhooks',
         expect.objectContaining({ webhookQueueId: 'delivery-1', tenantId: 'tenant-1' }),
-        { attempts: 1 },
+        { attempts: 1, jobId: 'webhooks-delivery-1' },
       );
 
       vi.unstubAllGlobals();
