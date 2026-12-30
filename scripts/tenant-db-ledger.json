@@ -629,6 +629,7 @@
       "files": [
         "lib/backups/backup-job.ts",
         "lib/backups/backup-service.ts",
+        "lib/backups/database-restore.ts",
         "lib/backups/script-backup-record.ts"
       ]
     },
