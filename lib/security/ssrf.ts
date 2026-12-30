@@ -16,11 +16,12 @@
  * internal-only services and database ports, or enumerate the private network
  * through response/timing differences.
  *
- * DNS rebinding protection: `safeFetch` resolves DNS *before* connecting and
- * validates every resolved IP against the private-range blocklist.  This closes
- * the TOCTOU window where a hostname initially resolves to a public IP (passing
- * hostname-level checks) but is re-bound to a private IP before the TCP
- * connection completes.
+ * DNS rebinding protection: `safeFetch` resolves DNS *before* connecting,
+ * validates every resolved IP against the private-range blocklist, and then
+ * pins the connection to those vetted IPs (see `ssrf-pinned-dispatcher.ts`).
+ * `fetch` never resolves the name a second time, so a hostname that answers a
+ * public IP to the check and a private IP to the connect cannot reach the
+ * private IP.
  *
  * Escape hatch: set `SSRF_ALLOWED_HOSTS` (comma-separated hostnames) to let a
  * self-hosted operator deliberately permit specific internal hosts. Note that
@@ -29,6 +30,7 @@
  */
 
 import { resolve4, resolve6 } from 'dns/promises';
+import { createPinnedDispatcher, type PinnedDispatcher } from './ssrf-pinned-dispatcher';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -214,7 +216,17 @@ export function isPrivateIpv6(ip: string): boolean {
     return isPrivateIpv4(embedded);
   }
 
+  // 64:ff9b::/96 (NAT64) and 2002::/16 (6to4) embed an IPv4 that a translator
+  // or relay may route to: judge the embedded IPv4.
+  const isNat64 = first === 0x64 && groups[1] === 0xff9b && groups.slice(2, 6).every((g) => g === 0);
+  if (isNat64) return isPrivateIpv4(hextetsToIpv4(groups[6]!, groups[7]!));
+  if (first === 0x2002) return isPrivateIpv4(hextetsToIpv4(groups[1]!, groups[2]!));
+
   return false;
+}
+
+function hextetsToIpv4(high: number, low: number): string {
+  return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
 }
 
 /** True when the hostname is a name that only resolves inside a private network. */
@@ -389,15 +401,36 @@ export async function resolveAndValidateIp(
   return ips;
 }
 
+function isIpLiteral(hostname: string): boolean {
+  return parseIpv4(hostname) !== null || hostname.includes(':');
+}
+
+/**
+ * Resolve and vet `hostname`, then return a dispatcher pinned to the vetted
+ * IPs. Returns undefined for IP literals and allowlisted hosts, which need no
+ * DNS lookup (literals are checked by `assertSafeUrl`).
+ */
+async function pinnedDispatcherFor(
+  hostname: string,
+  allowedHosts: string[]
+): Promise<PinnedDispatcher | undefined> {
+  const ips = await resolveAndValidateIp(hostname, allowedHosts);
+  if (matchesAllowlist(hostname, allowedHosts) || isIpLiteral(hostname)) return undefined;
+  return createPinnedDispatcher(hostname, ips);
+}
+
 /**
  * SSRF-aware `fetch`. Validates the target first, disables automatic redirect
  * following, and re-validates every redirect `location` before following it
  * (up to `MAX_REDIRECT_HOPS`) so a 3xx cannot smuggle the request to an
  * internal address.
  *
- * DNS rebinding protection: the hostname is resolved via DNS and every
- * resulting IP is checked against the private-range blocklist *before* the
- * fetch connection is opened.
+ * DNS rebinding protection: the hostname is resolved via DNS, every
+ * resulting IP is checked against the private-range blocklist, and the
+ * connection is pinned to exactly those IPs through a per-hop dispatcher, so
+ * `fetch` cannot resolve the name again to a different (private) address.
+ * Each redirect hop is re-validated and re-pinned. Allowlisted hosts and IP
+ * literals need no lookup and are not pinned.
  *
  * @throws {SsrfBlockedError} when the initial URL or any redirect target fails
  * validation, or the redirect hop limit is exceeded.
@@ -419,22 +452,34 @@ export async function safeFetch(
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
     const parsedUrl = new URL(target);
 
-    // DNS rebinding protection: resolve and validate IPs before connecting.
-    await resolveAndValidateIp(parsedUrl.hostname, allowedHosts);
+    // DNS rebinding protection: resolve and validate IPs, then pin the
+    // connection to them so fetch cannot resolve the name a second time.
+    const dispatcher = await pinnedDispatcherFor(parsedUrl.hostname, allowedHosts);
 
-    const requestInit: RequestInit = {
+    const requestInit: RequestInit & { dispatcher?: PinnedDispatcher } = {
       ...init,
       redirect: 'manual',
       signal: init?.signal ?? AbortSignal.timeout(timeoutMs),
+      ...(dispatcher ? { dispatcher } : {}),
     };
 
-    const response = await fetch(target, requestInit);
+    let response: Response;
+    try {
+      response = await fetch(target, requestInit);
+    } catch (err) {
+      void dispatcher?.destroy().catch(() => undefined);
+      throw err;
+    }
 
     const isRedirect = response.status >= 300 && response.status < 400;
-    if (!isRedirect) return response;
-
-    const location = response.headers?.get('location');
-    if (!location) return response;
+    const location = isRedirect ? response.headers?.get('location') : null;
+    if (!location) {
+      // Graceful close: the agent shuts down once this response body is read.
+      void dispatcher?.close().catch(() => undefined);
+      return response;
+    }
+    // The redirect response is discarded; drop its connection now.
+    void dispatcher?.destroy().catch(() => undefined);
 
     if (hop === MAX_REDIRECT_HOPS) {
       throw new SsrfBlockedError(`too many redirects (limit ${MAX_REDIRECT_HOPS})`);
