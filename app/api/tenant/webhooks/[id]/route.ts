@@ -17,6 +17,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { checkSaveTimeUrlSafety } from '@/lib/security/ssrf';
 import { setIncludeDeleted } from '@/lib/db/rls';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * #2276: the signing secret is shown exactly once (at creation, POST).
@@ -116,7 +117,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
 
     return NextResponse.json({ 
       data: { 
-        ...row, 
+        // #5061: the row comes from a bare .returning(); drop the tenant key before it ships.
+        ...stripTenantId(row), 
         config: maskedConfig,
         url: (returnedConfig['url'] as string | undefined),
         events: (returnedConfig['events'] as string[] | undefined) 
