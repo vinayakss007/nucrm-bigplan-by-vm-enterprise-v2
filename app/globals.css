@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 @layer base {
+  /* --primary, --primary-foreground, --ring, --accent and --accent-foreground
+     are brand tokens. They are emitted by the plugin in tailwind.config.ts from
+     its BRAND flag (copper or violet), so they are not set here. */
   :root {
     --background: 220 14% 96%;
     --foreground: 0 0% 0%;
@@ -10,20 +13,37 @@
     --card-foreground: 0 0% 0%;
     --popover: 220 13% 99%;
     --popover-foreground: 0 0% 0%;
-    --primary: 250 84% 54%;
-    --primary-foreground: 0 0% 100%;
     --secondary: 220 14% 94%;
     --secondary-foreground: 0 0% 0%;
     --muted: 220 14% 94%;
-    --muted-foreground: 215 10% 20%;
-    --accent: 250 60% 96%;
-    --accent-foreground: 250 84% 40%;
+    /* Secondary text: a visible grey, kept well above WCAG AA (4.5:1) because
+       the 125% root (7160b95de) was chosen for legibility. Was 215 10% 20%
+       (11-13:1, near-black, no hierarchy against the 0% foreground).
+       215 16% 36% on background 6.46:1, card 6.94:1, muted/secondary 6.19:1,
+       white 7.11:1. */
+    --muted-foreground: 215 16% 36%;
     --destructive: 0 80% 56%;
     --destructive-foreground: 0 0% 98%;
     --border: 220 11% 86%;
     --input: 220 11% 86%;
-    --ring: 250 84% 54%;
     --radius: 0.75rem;
+
+    /* Status colours. Text = DEFAULT on soft (badges) or on card; solid = foreground on DEFAULT.
+       Warning is yellow-amber (OKLCH hue ~81) rather than amber-700 (hue ~49), which was
+       indistinguishable from copper-600 (hue ~47). */
+    --success: 142 72% 29%;
+    --success-foreground: 0 0% 100%;
+    --success-soft: 141 79% 93%;
+    --warning: 43 100% 25%;
+    --warning-foreground: 0 0% 100%;
+    --warning-soft: 50 95% 88%;
+    --info: 224 76% 48%;
+    --info-foreground: 0 0% 100%;
+    --info-soft: 214 95% 93%;
+
+    /* Resting card shadow (light). */
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 3px rgb(0 0 0 / 0.06);
+    --card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.05), 0 4px 12px rgb(0 0 0 / 0.08);
   }
   .dark {
     --background: 222 24% 8%;
@@ -32,19 +52,30 @@
     --card-foreground: 0 0% 100%;
     --popover: 222 20% 11%;
     --popover-foreground: 0 0% 100%;
-    --primary: 252 87% 67%;
-    --primary-foreground: 0 0% 100%;
     --secondary: 222 20% 14%;
     --secondary-foreground: 0 0% 100%;
     --muted: 222 20% 14%;
-    --muted-foreground: 215 14% 88%;
-    --accent: 250 35% 16%;
-    --accent-foreground: 252 87% 74%;
+    /* Was 215 14% 88% (12-14:1, almost as bright as the white foreground).
+       215 16% 68% on background 8.04:1, card 7.49:1, muted/secondary 6.92:1. */
+    --muted-foreground: 215 16% 68%;
     --destructive: 0 70% 52%;
     --destructive-foreground: 0 0% 98%;
     --border: 222 16% 18%;
     --input: 222 16% 18%;
-    --ring: 252 87% 67%;
+
+    --success: 142 69% 58%;
+    --success-foreground: 145 60% 8%;
+    --success-soft: 142 40% 14%;
+    --warning: 45 95% 58%;
+    --warning-foreground: 40 60% 8%;
+    --warning-soft: 42 50% 14%;
+    --info: 213 94% 68%;
+    --info-foreground: 222 60% 10%;
+    --info-soft: 220 45% 17%;
+
+    /* Dark cards: the lighter --card plus the 1px border carry the edge; keep shadows faint. */
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+    --card-shadow-hover: 0 2px 6px rgb(0 0 0 / 0.3);
   }
 }
 
@@ -52,7 +83,7 @@
   html { font-size: 125%; }
   * { @apply border-border; box-sizing: border-box; }
   html, body { max-width: 100%; overflow-x: clip; }
-  body { @apply bg-background text-foreground; min-width: 0; font-weight: 500; font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  body { @apply bg-background text-foreground; min-width: 0; font-weight: 400; font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
   code, pre, kbd { font-family: var(--font-jetbrains-mono), 'DM Mono', monospace; }
 
   img { max-width: 100%; height: auto; }
@@ -76,6 +107,10 @@
     input, select, textarea { font-size: 16px !important; }
   }
 
+  /* Body copy is 400. Labels, buttons and table headers stay at 500 unless a
+     font-* class says otherwise (classes win over these element rules). */
+  label, button, th, legend { font-weight: 500; }
+
   /* Heading scale — bolder, tighter tracking for modern SaaS feel */
   h1 { @apply text-[2.5rem] font-extrabold leading-[1.1] tracking-tight; }
   h2 { @apply text-[2rem] font-extrabold leading-[1.15] tracking-tight; }
@@ -85,11 +120,22 @@
 }
 
 @layer components {
+  /* Shared card surface (~390 uses). Resting state: 1px --border plus a soft
+     shadow so cards separate from the grey background. */
   .admin-card {
-    @apply bg-card rounded-lg;
-    @apply transition-all duration-200 ease-out;
-    @apply hover:shadow-sm hover:shadow-primary/5;
+    @apply bg-card rounded-lg border border-border;
+    box-shadow: var(--card-shadow);
+    transition: box-shadow 200ms ease-out, border-color 200ms ease-out, background-color 200ms ease-out, transform 200ms ease-out;
     @apply p-3;
+  }
+  /* Hover lift only on cards that are actually interactive. */
+  a.admin-card:hover,
+  button.admin-card:hover,
+  .admin-card[role="button"]:hover,
+  .admin-card[data-interactive]:hover {
+    box-shadow: var(--card-shadow-hover);
+    border-color: hsl(var(--primary) / 0.35);
+    transform: translateY(-1px);
   }
   .admin-card.no-pad { @apply p-0; }
   .admin-sidebar { background: hsl(222, 32%, 5%); border-right: 1px solid rgba(255,255,255,0.05); }
@@ -197,7 +243,9 @@
 /* ── Font rendering fix ───────────────────────────────────────── */
 html { font-size: 125%; text-rendering: optimizeLegibility; }
 body { font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "ss01" 1, "ss02" 1; }
-p, span, div, li, td, th { font-weight: 500; -webkit-font-smoothing: antialiased; }
+/* No font-weight here: forcing one on span/div broke inheritance (a <span> inside a
+   font-bold button rendered at 500). Weights come from body, the base rules and classes. */
+p, span, div, li, td, th { -webkit-font-smoothing: antialiased; }
 h1,h2,h3,h4,h5,h6 { letter-spacing: -0.02em; }
 
 /* ── Sidebar transition ───────────────────────────────────────── */
@@ -224,6 +272,7 @@ input:focus:not(:focus-visible), textarea:focus:not(:focus-visible), select:focu
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .admin-card:hover { transform: none !important; }
 }
 
 /* ── High contrast mode improvements ─────────────────────────── */
@@ -252,7 +301,7 @@ th { white-space: nowrap; }
 }
 
 /* ── Better selection color ───────────────────────────────────── */
-::selection { background: hsl(252 87% 67% / 0.2); color: inherit; }
+::selection { background: hsl(var(--primary) / 0.2); color: inherit; }
 
 /* ── Superadmin dark scrollbar ────────────────────────────────── */
 .dark-scrollbar { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent; }
@@ -288,8 +337,11 @@ html[data-reduce-motion="true"] *::after {
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
+html[data-reduce-motion="true"] .admin-card:hover { transform: none !important; }
 
-/* Accent colour — overrides the violet primary */
+/* Accent colour — overrides the brand primary. The presets are mid-tone colours
+   designed for white text, and the focus ring follows the chosen accent. */
+html[data-accent] { --primary-foreground: 0 0% 100%; --ring: var(--primary); }
 html[data-accent="violet"]  { --primary: 261 73% 53%; }
 html[data-accent="indigo"]  { --primary: 239 84% 67%; }
 html[data-accent="blue"]    { --primary: 217 91% 60%; }
