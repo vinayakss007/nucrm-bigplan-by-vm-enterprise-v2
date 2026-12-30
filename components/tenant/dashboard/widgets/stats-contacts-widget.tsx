@@ -17,6 +17,7 @@ export default function StatsContactsWidget({ data }: WidgetProps) {
       sub={`${data?.companyCount ?? '—'} companies`}
       color="bg-violet-50 dark:bg-violet-950/30 text-violet-600"
       href="/tenant/contacts"
+      createHref="/tenant/contacts?action=create"
     />
   );
 }
