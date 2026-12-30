@@ -13,7 +13,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname!, '../..');
-const src = readFileSync(join(ROOT, 'app/api/cron/backup/route.ts'), 'utf8');
+// The terminal writes moved with the job body into the worker (database audit H1).
+const src = readFileSync(join(ROOT, 'lib/backups/scheduled-backup.ts'), 'utf8');
 
 describe('#3407: backup terminal writes claim the running from-state', () => {
   it('the failure report only moves a still-running row', () => {

@@ -26,28 +26,22 @@ import { setSuperAdminContext } from '@/lib/db/rls';
 import { createBackup } from '@/lib/backups/backup-service';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
 
-export type BackupJobPayload =
-  | {
-      kind: 'create';
-      backupType: 'full' | 'schema' | 'selective';
-      tenantId?: string;
-      adminId: string;
-      adminEmail: string;
-    }
-  | { kind: 'restore'; backupId: string; adminId: string; adminEmail: string };
-
-export type BackupJobResult =
-  | { kind: 'create'; backupId: string; filename: string; sizeBytes: number }
-  | { kind: 'restore'; success: boolean; message: string };
-
-/**
- * A dump or restore is never retried automatically. A second pg_dump after a
- * failure doubles the load for the same refusal, and a second restore could
- * apply the same rows twice. The operator retries from the console.
- */
-export const BACKUP_JOB_OPTIONS = { attempts: 1 } as const;
+export type { BackupJobPayload, BackupJobResult } from '@/lib/backups/backup-job-contract';
+export { BACKUP_JOB_OPTIONS } from '@/lib/backups/backup-job-contract';
+import type { BackupJobPayload, BackupJobResult } from '@/lib/backups/backup-job-contract';
 
 export async function runBackupJob(payload: BackupJobPayload): Promise<BackupJobResult> {
+  if (payload.kind === 'scheduled') {
+    // Not pinned: the scheduled path scopes the super-admin context to each of
+    // its own write transactions (withSecurityContext), as the route did.
+    const { runScheduledBackup } = await import('@/lib/backups/scheduled-backup');
+    const outcome = await runScheduledBackup(payload.backupType);
+    // The failure is already recorded, logged and emailed; failing the job
+    // keeps its state honest. Only the classified, body-safe text goes in.
+    if (!outcome.ok) throw new Error(`${outcome.classified.code}: ${outcome.classified.message}`);
+    return { kind: 'scheduled', ...outcome.body };
+  }
+
   return await withPinnedConnection(async () => {
     await setSuperAdminContext();
 

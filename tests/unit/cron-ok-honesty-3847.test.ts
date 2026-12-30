@@ -50,7 +50,8 @@ const crons = [
   },
   {
     name: 'backup',
-    file: 'app/api/cron/backup/route.ts',
+    // The job body (and its answer) runs in the backup worker now (audit H1).
+    file: 'lib/backups/scheduled-backup.ts',
     ok: /ok: !offsiteError/,
   },
 ] as const;

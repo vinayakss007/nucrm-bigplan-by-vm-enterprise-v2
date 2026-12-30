@@ -105,7 +105,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({
         ok: true,
         ...cronData,
-        message: 'Backup completed successfully',
+        // 202: the cron route queued the dump for the backup worker (audit H1).
+        message: cronRes.status === 202 ? 'Backup queued; it runs in the background worker' : 'Backup completed successfully',
       });
     } else {
       const cronError = await cronRes.json().catch((err) => { void logError({ error: err, context: 'backup cron response parse failed', tenantId: ctx.tenantId, userId: ctx.userId, requestMethod: 'POST' }); return { error: `HTTP ${cronRes.status}` }; });

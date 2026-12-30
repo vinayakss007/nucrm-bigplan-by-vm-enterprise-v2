@@ -249,7 +249,7 @@ describe('#3408 the real tree', () => {
 
   it('the nine alert call sites that used to end in a dead .catch() now bind the result', () => {
     const files = [
-      'app/api/cron/backup/route.ts',
+      'lib/backups/scheduled-backup.ts',
       'app/api/cron/backup-health/route.ts',
       'app/api/cron/backup-verify/route.ts',
       'app/api/cron/auto-backup/route.ts',

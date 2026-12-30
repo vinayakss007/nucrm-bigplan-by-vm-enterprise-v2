@@ -15,7 +15,11 @@ How NuCRM backs up data, how to restore it, and how to recover from disasters.
   (`lib/backups/`). Backups are uploaded to **S3-compatible object storage**.
 - **Encryption at rest:** when `BACKUP_ENCRYPTION_KEY` is set, `pg_dump` output is encrypted with
   **AES-256-GCM** before upload. `BACKUP_ENCRYPTION_KEY_PREV` allows key rotation without
-  invalidating older backups.
+  invalidating older backups. In production the nightly `/api/cron/backup` dump is **refused**
+  (recorded as `failed`, logged as `BACKUP_CONFIG_REFUSED` and emailed) when the key is not set.
+- **Nightly full dump:** `/api/cron/backup` (02:30) only queues the job; the `backup` worker runs
+  `pg_dump`, encrypts, checksums and uploads. With no worker running the route answers 503
+  `BACKUP_WORKER_UNAVAILABLE` and alerts.
 - **Retention:** `BACKUP_RETENTION_DAYS` controls how long backup objects are kept.
 - **Verification:** the `backup-verify` and `backup-health` cron jobs check that backups exist and
   are restorable; `npm run backup:verify` verifies on demand.
