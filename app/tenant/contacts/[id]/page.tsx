@@ -26,6 +26,7 @@ import {
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import ContactDetailClient from '@/components/tenant/contact-detail-client';
+import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import RecordNextAction from '@/components/tenant/records/record-next-action';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
@@ -286,6 +287,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         tags: contact.tags,
       }}
     />
+    <BreadcrumbLabel label={`${contact.first_name ?? ''} ${contact.last_name ?? ''}`.trim() || contact.email} />
     <RecordNextAction entityType="contact" entityId={contactId} contactId={contactId} contactEmail={contact.email ?? null} />
     <ContactDetailClient key={contactId}
       contact={contact}
