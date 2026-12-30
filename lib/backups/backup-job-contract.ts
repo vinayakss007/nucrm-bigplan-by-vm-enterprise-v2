@@ -22,12 +22,24 @@ export type BackupJobPayload =
     }
   | { kind: 'restore'; backupId: string; adminId: string; adminEmail: string }
   // The nightly dump from POST /api/cron/backup (scheduled-backup.ts).
-  | { kind: 'scheduled'; backupType: 'full' | 'schema' | 'selective' };
+  | { kind: 'scheduled'; backupType: 'full' | 'schema' | 'selective' }
+  // Full-database pg_restore from POST /api/superadmin/restore (database-restore.ts).
+  | { kind: 'database-restore'; backupId: string; adminId: string; adminEmail: string };
+
+/** Result of a full-database restore job (lib/backups/database-restore.ts). */
+export interface DatabaseRestoreResult {
+  kind: 'database-restore';
+  backupId: string;
+  durationMs: number;
+  /** The pre-restore dump of the data that was replaced. */
+  safetyBackup: { id: string; filename: string; storagePath: string; storageType: string };
+}
 
 export type BackupJobResult =
   | { kind: 'create'; backupId: string; filename: string; sizeBytes: number }
   | { kind: 'restore'; success: boolean; message: string }
-  | ({ kind: 'scheduled' } & Record<string, unknown>);
+  | ({ kind: 'scheduled' } & Record<string, unknown>)
+  | DatabaseRestoreResult;
 
 /**
  * A dump or restore is never retried automatically. A second pg_dump after a

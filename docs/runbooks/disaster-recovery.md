@@ -92,11 +92,20 @@ If you must start despite a failure (emergency only): `PREFLIGHT_SKIP=true`.
    curl -H "Authorization: Bearer $ADMIN_TOKEN" \
      https://your-app.com/api/system/backup-status
 
-   # Restore from backup (superadmin only, rate-limited to 1/hr)
+   # Restore from backup (superadmin only, rate-limited to 1/hr). Answers 202
+   # with a job id; the worker verifies the checksum, decrypts .enc, takes a
+   # safety dump, then runs one pg_restore --single-transaction as
+   # RESTORE_DATABASE_URL (the schema owner). Only `full` backups are accepted.
    curl -X POST https://your-app.com/api/superadmin/restore \
      -H "Content-Type: application/json" \
      -d '{"backup_id": "BACKUP_UUID", "confirm_restore": true}'
+
+   # Poll until state is completed or failed. The result names the safety dump.
+   curl https://your-app.com/api/superadmin/backups?job=JOB_ID
    ```
+
+   Stop web traffic first: the restore takes exclusive locks on every table
+   for its whole run, and live requests either wait or make it fail and roll back.
 
 5. **If Point-in-Time Recovery needed:**
    - Neon: Use branch restore to specific timestamp

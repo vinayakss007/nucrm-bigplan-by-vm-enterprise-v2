@@ -45,6 +45,33 @@ export async function runBackupJob(payload: BackupJobPayload): Promise<BackupJob
   return await withPinnedConnection(async () => {
     await setSuperAdminContext();
 
+    if (payload.kind === 'database-restore') {
+      const { restoreDatabaseFromBackup } = await import('@/lib/backups/database-restore');
+      try {
+        const result = await restoreDatabaseFromBackup({ backupId: payload.backupId, adminId: payload.adminId });
+        // Written after the restore, so it lands in the restored audit table.
+        await logSuperAdminAction({
+          adminId: payload.adminId,
+          adminEmail: payload.adminEmail,
+          action: 'restore.executed',
+          targetType: 'backup',
+          targetId: payload.backupId,
+          metadata: { via: 'backup-job', durationMs: result.durationMs, safetyBackup: result.safetyBackup },
+        });
+        return result;
+      } catch (err) {
+        await logSuperAdminAction({
+          adminId: payload.adminId,
+          adminEmail: payload.adminEmail,
+          action: 'restore.failed',
+          targetType: 'backup',
+          targetId: payload.backupId,
+          metadata: { via: 'backup-job', error: err instanceof Error ? err.message : String(err) },
+        });
+        throw err;
+      }
+    }
+
     if (payload.kind === 'restore') {
       const { CriticalDataCapture } = await import('@/lib/critical-data-capture');
       const result = await new CriticalDataCapture().restoreFromBackup(payload.backupId);

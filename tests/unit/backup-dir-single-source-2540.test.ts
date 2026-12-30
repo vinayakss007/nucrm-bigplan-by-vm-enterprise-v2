@@ -60,7 +60,8 @@ describe("#2540 every reader goes through the resolver", () => {
     "lib/backups/backup-service.ts",
     // The nightly job body moved out of app/api/cron/backup (audit H1).
     "lib/backups/scheduled-backup.ts",
-    "app/api/superadmin/restore/route.ts",
+    // The restore route only enqueues now; the worker-side restore reads the dir.
+    "lib/backups/database-restore.ts",
     "app/api/system/health/route.ts",
   ];
 

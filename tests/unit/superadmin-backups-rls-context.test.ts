@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import { readFileSync } from 'node:fs';
 
 /**
  * PP-031. The backups console queried through the plain `db` handle, which sets
@@ -283,36 +284,37 @@ describe('POST /api/superadmin/restore', () => {
     await expect(res.json()).resolves.toMatchObject({ error: expect.stringContaining('confirm_restore') });
   });
 
-  it('proceeds to the lookup once confirmed', async () => {
+  it('proceeds to the lookup once confirmed, then queues the restore for the worker', async () => {
     // restoreSchema used to accept confirm_restore: false and the handler
     // discarded the value, so repairing the RLS-blind read alone would have
     // turned this into an unconfirmed pg_restore --clean over live data.
+    rows = [{ id: 'b1', status: 'completed', backupType: 'full', storagePath: 'backups/d.dump', storageType: 'local' }];
     const res = await restoreRoute.POST(req('/api/superadmin/restore', body(true)));
     expect(mockSetSuperAdminContext).toHaveBeenCalledTimes(1);
-    expect(res.status).toBe(404); // checkFileExists mocked false
+    expect(res.status).toBe(202);
+    expect(mockEnqueueJob).toHaveBeenCalledWith('backup', expect.objectContaining({ kind: 'database-restore', backupId: 'b1' }), { attempts: 1 });
+    expect(mockAudit).toHaveBeenCalledWith(expect.objectContaining({ action: 'restore.requested', targetId: 'b1' }));
+    await expect(res.json()).resolves.toMatchObject({ data: { jobId: 'job-42', status: 'queued' } });
   });
 
-  it('downloads through the resolved S3 config, not the raw AWS_* env vars', async () => {
-    vi.stubEnv('S3_BUCKET', 'nucrm-files');
-    vi.stubEnv('BACKUP_BUCKET', '');
-    vi.stubEnv('S3_ACCESS_KEY', 'AKIAEXAMPLE');
-    vi.stubEnv('S3_SECRET_KEY', 'secretexample');
-    vi.stubEnv('S3_ENDPOINT', 'http://minio:9000');
-    vi.stubEnv('S3_REGION', 'auto');
-    rows = [{ id: 'b1', status: 'completed', storagePath: 'backups/d.sql', storageType: 's3' }];
-    mockDownloadFromS3.mockResolvedValue('/tmp/restore_b1.dump');
+  it('never runs the restore inside the request', () => {
+    const source = readFileSync('app/api/superadmin/restore/route.ts', 'utf8');
+    expect(source).not.toMatch(/pg_restore'|spawn\(/);
+  });
 
-    await restoreRoute.POST(req('/api/superadmin/restore', body(true)));
+  it('refuses a schema-only backup, which --clean would turn into an empty database', async () => {
+    rows = [{ id: 'b1', status: 'completed', backupType: 'schema', storagePath: 'backups/s.dump', storageType: 'local' }];
+    const res = await restoreRoute.POST(req('/api/superadmin/restore', body(true)));
+    expect(res.status).toBe(409);
+    expect(mockEnqueueJob).not.toHaveBeenCalled();
+  });
 
-    expect(mockDownloadFromS3).toHaveBeenCalledWith(
-      { storagePath: 'backups/d.sql', id: 'b1' },
-      {
-        bucket: 'nucrm-files',
-        region: 'auto',
-        endpoint: 'http://minio:9000',
-        credentials: { accessKeyId: 'AKIAEXAMPLE', secretAccessKey: 'secretexample' },
-      },
-    );
+  it('refuses with 503 when no worker drains the backup queue', async () => {
+    rows = [{ id: 'b1', status: 'completed', backupType: 'full', storagePath: 'backups/d.dump', storageType: 'local' }];
+    mockGetWorkerHeartbeat.mockResolvedValue({ workers: { backup: false } });
+    const res = await restoreRoute.POST(req('/api/superadmin/restore', body(true)));
+    expect(res.status).toBe(503);
+    expect(mockEnqueueJob).not.toHaveBeenCalled();
   });
 
   it('rejects a malformed body before any privileged read', async () => {

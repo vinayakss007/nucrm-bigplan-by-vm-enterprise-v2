@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   restore: vi.fn(),
   audit: vi.fn(async () => true),
   updateSet: vi.fn(),
+  dbRestore: vi.fn(),
 }));
 
 vi.mock('@/lib/db/request-connection', () => ({
@@ -33,6 +34,9 @@ vi.mock('@/lib/backups/backup-service', () => ({
 }));
 vi.mock('@/lib/critical-data-capture', () => ({
   CriticalDataCapture: class { restoreFromBackup(...a: unknown[]) { h.order.push('restore'); return h.restore(...a); } },
+}));
+vi.mock('@/lib/backups/database-restore', () => ({
+  restoreDatabaseFromBackup: async (...a: unknown[]) => { h.order.push(h.pinned ? 'db-restore(pinned)' : 'db-restore(UNPINNED)'); return h.dbRestore(...a); },
 }));
 vi.mock('@/lib/audit/super-admin', () => ({ logSuperAdminAction: h.audit }));
 vi.mock('@/drizzle/schema', () => ({ backupRecords: { id: 'id' } }));
@@ -83,6 +87,22 @@ describe('runBackupJob (#4993)', () => {
     expect(h.order).toEqual(['pin', 'context(pinned)', 'restore']);
     expect(result).toEqual({ kind: 'restore', success: false, message: 'No rows restored' });
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'restore.failed' }));
+  });
+
+  it('runs a full database restore on the pinned super-admin connection and audits it', async () => {
+    const restored = { kind: 'database-restore', backupId: 'b9', durationMs: 5, safetyBackup: { id: 's1', filename: 'f', storagePath: 'p', storageType: 'local' } };
+    h.dbRestore.mockResolvedValueOnce(restored);
+    const result = await runBackupJob({ kind: 'database-restore', backupId: 'b9', ...admin });
+    expect(h.order).toEqual(['pin', 'context(pinned)', 'db-restore(pinned)']);
+    expect(h.dbRestore).toHaveBeenCalledWith({ backupId: 'b9', adminId: 'admin-1' });
+    expect(result).toEqual(restored);
+    expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'restore.executed', targetId: 'b9' }));
+  });
+
+  it('audits a failed database restore and rethrows so the job carries the reason', async () => {
+    h.dbRestore.mockRejectedValueOnce(new Error('Restore refused: checksum mismatch'));
+    await expect(runBackupJob({ kind: 'database-restore', backupId: 'b9', ...admin })).rejects.toThrow('checksum mismatch');
+    expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'restore.failed', targetId: 'b9' }));
   });
 
   it('is never retried automatically', () => {
