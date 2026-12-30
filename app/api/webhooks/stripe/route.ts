@@ -29,14 +29,13 @@ import {
   type CheckoutSessionLike,
 } from '@/lib/stripe-plan-resolution';
 import { apiFail } from '@/lib/api/api-envelope';
+import { addonModuleFromMetadata, applyAddonSubscriptionEvent, recordAddonCheckout } from '@/lib/billing/addon-subscriptions';
 
 const IDEMPOTENCY_TTL = 3600 * 24; // 24 hours
 
 // Structural shapes for Stripe objects read out of the verified webhook JSON.
 // Only the fields these handlers actually consume are declared (Issue #1341).
-interface StripeMetadata {
-  tenant_id?: string;
-}
+interface StripeMetadata { tenant_id?: string; type?: string; module_id?: string }
 
 interface StripeSubscriptionLike {
   id?: string;
@@ -167,8 +166,6 @@ export async function POST(request: NextRequest) {
 
     await completeWebhookEvent('stripe', eventId);
     return NextResponse.json({ received: true });
-
-
   } catch (err) {
     void logError({ error: err, context: 'webhooks/stripe event processing', metadata: { eventType } });
     // Release both the Redis lock and the DB claim so Stripe's retry of THIS
@@ -196,6 +193,8 @@ const billing = createBillingWebhookReporter({ provider: '[Stripe]', source: 'we
 async function handleCheckoutCompleted(session: StripeSessionLike) {
   const tenantId = billing.eventTenant(session.metadata?.tenant_id, 'Checkout completed');
   if (!tenantId) return;
+  // A module add-on purchase is not a plan checkout; see lib/billing/addon-subscriptions.ts.
+  if (addonModuleFromMetadata(session.metadata)) return recordAddonCheckout(tenantId, session);
 
   const customerId = session.customer;
   const subscriptionId = typeof session.subscription === 'string'
@@ -267,6 +266,7 @@ async function handleSubscriptionUpdated(subscription: StripeSubscriptionLike) {
     void logError({ error: new Error(`[Stripe] subscription.updated: could not resolve tenant from metadata or customer — skipping`), context: 'webhooks/stripe subscription.updated tenant resolution', level: 'warning' });
     return;
   }
+  if (await applyAddonSubscriptionEvent(tenantId, subscription, false)) return;
 
   const status = subscription.status;
   const cancelAtPeriodEnd = subscription.cancel_at_period_end;
@@ -365,6 +365,7 @@ async function handleSubscriptionDeleted(subscription: StripeSubscriptionLike) {
     void logError({ error: new Error(`[Stripe] subscription.deleted: could not resolve tenant from metadata or customer — skipping`), context: 'webhooks/stripe subscription.deleted tenant resolution', level: 'warning' });
     return;
   }
+  if (await applyAddonSubscriptionEvent(tenantId, subscription, true)) return;
 
   // #2530: the downgrade and the row retirement commit together, or a throw
   // between them leaves the tenant on 'free' with a `subscriptions` row still

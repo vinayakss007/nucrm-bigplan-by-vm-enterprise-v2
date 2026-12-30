@@ -21,7 +21,7 @@ import { modules, tenantModules } from '@/drizzle/schema/modules';
 import type { RlsTransaction } from '@/lib/db/rls';
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-import { BUILTIN_MODULES } from '@/lib/modules/registry';
+import { BUILTIN_MODULES, ModuleRegistry } from '@/lib/modules/registry';
 import { resolveTemplate } from '@/lib/templates/resolve';
 import { logger } from '@/lib/logger';
 
@@ -128,7 +128,10 @@ export async function getTemplateModules(templateId: string): Promise<string[]> 
  */
 export async function installTemplateModules(
   tenantId: string,
-  templateId: string
+  templateId: string,
+  // A tenant applying a template must not get paid add-ons it has not bought; the super-admin
+  // assign route omits this, because assigning a template is a grant.
+  opts: { requireAddonEntitlement?: boolean } = {},
 ): Promise<{ installed: number; failed: string[] }> {
   const moduleIds = await getTemplateModules(templateId);
 
@@ -140,6 +143,10 @@ export async function installTemplateModules(
     try {
       const manifest = BUILTIN_MODULES.find(m => m.id === moduleId);
       if (!manifest) { failed.push(moduleId); continue; }
+      if (opts.requireAddonEntitlement && !(await db.transaction((tx) => ModuleRegistry.checkAddonEntitlement(tenantId, moduleId, tx))).ok) {
+        failed.push(moduleId);
+        continue;
+      }
 
       // The `modules` registry is a global, super-admin-managed catalogue: its RLS INSERT
       // policy rejects tenant roles (even with ON CONFLICT DO NOTHING), which made every

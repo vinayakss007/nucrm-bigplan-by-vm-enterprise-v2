@@ -39,6 +39,7 @@ describe('ModuleRegistry.install under tenant RLS', () => {
   it('writes only tenant_modules, never the global modules registry', async () => {
     const { ModuleRegistry } = await import('@/lib/modules/registry');
     vi.spyOn(ModuleRegistry, 'checkPlanGate').mockResolvedValue({ ok: true });
+    vi.spyOn(ModuleRegistry, 'checkAddonEntitlement').mockResolvedValue({ ok: true });
     const { modules, tenantModules } = await import('@/drizzle/schema/modules');
     const res = await ModuleRegistry.install('tenant-1', 'sales-quotes', 'user-1');
     expect(res.ok).toBe(true);
@@ -50,6 +51,7 @@ describe('ModuleRegistry.install under tenant RLS', () => {
     registryRows = [];
     const { ModuleRegistry } = await import('@/lib/modules/registry');
     vi.spyOn(ModuleRegistry, 'checkPlanGate').mockResolvedValue({ ok: true });
+    vi.spyOn(ModuleRegistry, 'checkAddonEntitlement').mockResolvedValue({ ok: true });
     const res = await ModuleRegistry.install('tenant-1', 'sales-quotes', 'user-1');
     expect(res.ok).toBe(false);
     expect(res.error).toMatch(/not in the registry/);

@@ -119,7 +119,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // Install modules for the tenant based on the selected template.
     // Best-effort per module; report ACTUAL counts (never the template size).
     const { installed: modulesInstalled, failed: modulesFailed } =
-      await installTemplateModules(ctx.tenantId, v.templateId);
+      await installTemplateModules(ctx.tenantId, v.templateId, { requireAddonEntitlement: true });
 
     // Create the primary pipeline with stages from the template
     const pipelineStages = template?.pipelines?.[0]?.stages ?? [

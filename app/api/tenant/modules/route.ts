@@ -10,6 +10,16 @@ import { ModuleRegistry } from '@/lib/modules/registry';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
+import { ADDON_NOT_PURCHASED } from '@/lib/modules/addon-entitlement';
+
+/** A paid add-on the tenant has not bought is a 402 in the standard envelope; anything else stays 400. */
+function installFailure(result: { error?: string; code?: string }) {
+  if (result.code === ADDON_NOT_PURCHASED) {
+    return NextResponse.json(apiFail(ADDON_NOT_PURCHASED, result.error ?? 'Add-on not purchased'), { status: 402 });
+  }
+  return NextResponse.json({ error: result.error }, { status: 400 });
+}
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -38,7 +48,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const { module_id, settings = {} } = await readJsonBody(req);
     if (!module_id) return NextResponse.json({ error: 'module_id required' }, { status: 400 });
     const result = await ModuleRegistry.install(ctx.tenantId, module_id, ctx.userId, settings);
-    if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
+    if (!result.ok) return installFailure(result);
     return NextResponse.json({ ok: true });
  
  
@@ -56,7 +66,11 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (!module_id) return NextResponse.json({ error: 'module_id required' }, { status: 400 });
     if (action === 'disable') await ModuleRegistry.disable(ctx.tenantId, module_id);
     else if (action === 'update_settings' && settings) await ModuleRegistry.updateSettings(ctx.tenantId, module_id, settings);
-    else if (action === 'enable') await ModuleRegistry.install(ctx.tenantId, module_id, ctx.userId, settings ?? {});
+    else if (action === 'enable') {
+      // The result used to be dropped, so a refused enable still answered { ok: true }.
+      const result = await ModuleRegistry.install(ctx.tenantId, module_id, ctx.userId, settings ?? {});
+      if (!result.ok) return installFailure(result);
+    }
     else return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
     return NextResponse.json({ ok: true });
  
