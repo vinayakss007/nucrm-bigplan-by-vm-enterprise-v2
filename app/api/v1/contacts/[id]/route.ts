@@ -24,6 +24,9 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1UpdateContactSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields } from '@/lib/rbac/enforce';
 
 /**
  * GET /api/v1/contacts/[id]
@@ -97,21 +100,26 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     const scopeDenied = requireApiKeyScope(ctx, 'contacts:write');
     if (scopeDenied) return scopeDenied;
     const { id } = await params;
-    const body = await readJsonBody(request);
+    const rawBody = await readJsonBody(request);
+    // H1: Zod plus field-level write permissions, as PATCH /api/tenant/contacts/[id].
+    const parsed = await parseV1Write(ctx, 'contacts', rawBody, v1UpdateContactSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
 
     // Map allowed fields from snake_case to camelCase
-    const updateData: Record<string, unknown> = {};
+    const updateData: Partial<typeof contacts.$inferInsert> = {};
     if (body.first_name !== undefined) updateData.firstName = body.first_name;
     if (body.last_name !== undefined) updateData.lastName = body.last_name;
     if (body.email !== undefined) updateData.email = body.email;
     if (body.phone !== undefined) updateData.phone = body.phone;
-    if (body.company_id !== undefined) updateData.companyId = body.company_id;
-    if (body.title !== undefined) updateData.jobTitle = body.title;
-    if (body.owner_id !== undefined) updateData.assignedTo = body.owner_id;
+    if (body.company_id !== undefined) updateData.companyId = refOrNull(body.company_id);
+    if (body.job_title !== undefined) updateData.jobTitle = body.job_title;
+    else if (body.title !== undefined) updateData.jobTitle = body.title;
+    if (body.assigned_to !== undefined) updateData.assignedTo = refOrNull(body.assigned_to);
     if (body.lead_status !== undefined) updateData.leadStatus = body.lead_status;
     if (body.lead_source !== undefined) updateData.leadSource = body.lead_source;
 
-    const rawExpectedUpdatedAt = body.expectedUpdatedAt ?? body.expected_updated_at;
+    const rawExpectedUpdatedAt = rawBody?.expectedUpdatedAt ?? rawBody?.expected_updated_at;
     if (rawExpectedUpdatedAt !== undefined && rawExpectedUpdatedAt !== null && typeof rawExpectedUpdatedAt !== 'string') {
       throw new InvalidExpectedUpdatedAtError();
     }
@@ -162,7 +170,7 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
       updated_at: result.updatedAt,
     };
 
-    return NextResponse.json({ data: responseData });
+    return attachStrippedFields(NextResponse.json({ data: responseData }), stripped);
   } catch (error) {
     const { id } = await params;
     devLogger.error(error as Error, `PUT /api/v1/contacts/${id}`);

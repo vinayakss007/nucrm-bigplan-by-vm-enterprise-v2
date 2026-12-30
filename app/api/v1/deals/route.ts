@@ -23,6 +23,9 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { checkLimit } from '@/lib/usage/middleware';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1CreateDealSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields } from '@/lib/rbac/enforce';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -128,14 +131,13 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const overLimit = await checkLimit(ctx, 'deals');
     if (overLimit) return overLimit;
 
-    const body = await readJsonBody(request);
-
-    if (!body.title) {
-      throw new ValidationError('title is required');
-    }
+    // H1: Zod plus field-level write permissions, as POST /api/tenant/deals.
+    const parsed = await parseV1Write(ctx, 'deals', await readJsonBody(request), v1CreateDealSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
 
     // Default stage resolution
-    let stageId = body.stage_id || body.stage;
+    let stageId: string | undefined = body.stage_id || body.stage || undefined;
     if (!stageId || !stageId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
       // If no valid UUID stage provided, find the first stage of the default pipeline
       const [firstStage] = await db.select({ id: dealStages.id })
@@ -157,8 +159,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         amount: String(body.value || body.amount || 0),
         stageId: stageId,
         closeDate: body.close_date ? new Date(body.close_date) : null,
-        contactId: body.contact_id || null,
-        companyId: body.company_id || null,
+        contactId: refOrNull(body.contact_id),
+        companyId: refOrNull(body.company_id),
         assignedTo: body.assigned_to || ctx.userId,
       }).returning();
 
@@ -197,7 +199,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       value: result.amount,
     };
 
-    return NextResponse.json({ data: responseData }, { status: 201 });
+    return attachStrippedFields(NextResponse.json({ data: responseData }, { status: 201 }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/deals');
     return handleError(error);

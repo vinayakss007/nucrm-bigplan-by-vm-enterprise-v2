@@ -16,9 +16,12 @@ import { eq, and, sql, desc, count, asc } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
 import { limiters } from '@/lib/rate-limit';
-import { handleError, ValidationError } from '@/lib/errors';
+import { handleError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1CreateTaskSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields } from '@/lib/rbac/enforce';
 import { parseLimitOffset } from '@/lib/api/query-params';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
@@ -120,11 +123,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       );
     }
 
-    const body = await readJsonBody(request);
-
-    if (!body.title) {
-      throw new ValidationError('title is required');
-    }
+    // H1: Zod plus field-level write permissions, as POST /api/tenant/tasks.
+    const parsed = await parseV1Write(ctx, 'tasks', await readJsonBody(request), v1CreateTaskSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
 
     const [result] = await db.insert(tasks)
       .values({
@@ -134,8 +136,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         description: body.description || null,
         priority: body.priority || 'medium',
         dueDate: body.due_date ? new Date(body.due_date) : null,
-        contactId: body.contact_id || null,
-        dealId: body.deal_id || null,
+        contactId: refOrNull(body.contact_id),
+        dealId: refOrNull(body.deal_id),
         assignedTo: body.assigned_to || ctx.userId,
         completed: body.completed || false,
         completedAt: body.completed ? new Date() : null,
@@ -161,7 +163,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     devLogger.request('POST', '/api/v1/tasks', 201, 0, undefined, ctx.userId);
 
-    return NextResponse.json({ data: responseData }, { status: 201 });
+    return attachStrippedFields(NextResponse.json({ data: responseData }, { status: 201 }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/tasks');
     return handleError(error);

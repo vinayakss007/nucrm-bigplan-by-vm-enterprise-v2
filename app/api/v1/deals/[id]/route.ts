@@ -21,6 +21,10 @@ import { devLogger } from '@/lib/dev-logger';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1UpdateDealSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields } from '@/lib/rbac/enforce';
+import { isEntityId } from '@/lib/id';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -83,29 +87,34 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
-    const body = await readJsonBody(request);
-    const updateFields: Record<string, unknown> = {};
+    const rawBody = await readJsonBody(request);
+    // H1: Zod plus field-level write permissions, as PATCH /api/tenant/deals/[id].
+    const parsed = await parseV1Write(ctx, 'deals', rawBody, v1UpdateDealSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
+    const updateFields: Partial<typeof deals.$inferInsert> = {};
 
     if (body.title !== undefined) updateFields.title = body.title;
-    if (body.value !== undefined || body.amount !== undefined) {
-      const v = Number(body.value !== undefined ? body.value : body.amount);
-      if (isNaN(v) || v < 0) throw new ValidationError('value must be non-negative');
-      updateFields.amount = v.toString();
-    }
+    const amount = body.value !== undefined ? body.value : body.amount;
+    if (amount !== undefined) updateFields.amount = amount.toString();
     if (body.stage_id !== undefined || body.stage !== undefined) {
-       updateFields.stageId = body.stage_id || body.stage;
+      const stageId = body.stage_id || body.stage;
+      // The column is a UUID FK; a stage name used to reach Postgres as a 500.
+      if (!stageId || !isEntityId(stageId)) throw new ValidationError('stage_id must be a stage UUID');
+      updateFields.stageId = stageId;
     }
     if (body.close_date !== undefined) updateFields.closeDate = body.close_date ? new Date(body.close_date) : null;
-    if (body.contact_id !== undefined) updateFields.contactId = body.contact_id;
-    if (body.company_id !== undefined) updateFields.companyId = body.company_id;
-    if (body.assigned_to !== undefined) updateFields.assignedTo = body.assigned_to;
-    if (body.description !== undefined) updateFields.notes = body.description;
+    if (body.contact_id !== undefined) updateFields.contactId = refOrNull(body.contact_id);
+    if (body.company_id !== undefined) updateFields.companyId = refOrNull(body.company_id);
+    if (body.assigned_to !== undefined) updateFields.assignedTo = refOrNull(body.assigned_to);
+    // deals has no description/notes column: the old `notes` write was dropped by
+    // Drizzle without a word, so `description` is accepted and ignored as before.
 
     if (Object.keys(updateFields).length === 0) {
       throw new ValidationError('No valid fields to update');
     }
 
-    const rawExpectedUpdatedAt = body.expectedUpdatedAt ?? body.expected_updated_at;
+    const rawExpectedUpdatedAt = rawBody?.expectedUpdatedAt ?? rawBody?.expected_updated_at;
     if (rawExpectedUpdatedAt !== undefined && rawExpectedUpdatedAt !== null && typeof rawExpectedUpdatedAt !== 'string') {
       throw new InvalidExpectedUpdatedAtError();
     }
@@ -154,7 +163,7 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
 
     devLogger.request('PUT', '/api/v1/deals/[id]', 200, 0, undefined, ctx.userId);
 
-    return NextResponse.json({ data: responseData });
+    return attachStrippedFields(NextResponse.json({ data: responseData }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'PUT /api/v1/deals/[id]');
     return handleError(error);
