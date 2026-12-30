@@ -7,7 +7,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/middleware';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { getAllFlags, isEnabled, setOverride, deleteOverride, DEFINED_FLAGS } from '@/lib/flags';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { flagOverrideBodySchema } from '@/lib/api/schemas/api-a-1';
 import { apiFail } from '@/lib/api/api-envelope';
 
 // #1615: withApiRoute pins ONE connection for the whole handler body so the
@@ -31,8 +32,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     return NextResponse.json(apiFail('SUPER_ADMIN_ONLY', 'Super admin only'), { status: 403 });
   }
 
-  const body = await readJsonBody(request);
-  const { key, enabled, tenantIds, userIds, percentage } = body;
+  const parsed = validateBody(flagOverrideBodySchema, await readJsonBody(request));
+  if (parsed instanceof NextResponse) return parsed;
+  const { key, enabled, tenantIds, userIds, percentage } = parsed.data;
 
   const def = DEFINED_FLAGS.find(f => f.key === key);
   if (!def) {
