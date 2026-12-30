@@ -11,6 +11,8 @@ import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { ShieldX } from 'lucide-react';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 interface SSOProvider {
   id: string;
@@ -49,6 +51,9 @@ export default function SSOSettingsPage() {
 
   // #1328: load SSO providers via TanStack Query (was raw fetch + useEffect).
   // retry:false — the endpoint may 404 for tenants without SSO configured.
+  // #5021: GET, POST, PUT and DELETE on /api/tenant/sso all require an admin (the GET returns IdP
+  // configuration), so a member only ever got a 403 behind a full form. Don't fetch, show the gate.
+  const { isAdmin, ready: identityReady } = useSettingsIdentity();
   const {
     data,
     isLoading: loading,
@@ -57,7 +62,7 @@ export default function SSOSettingsPage() {
   } = useApiQuery<{ data?: SSOProvider[] }>(
     ['tenant', 'sso'],
     '/api/tenant/sso',
-    { retry: false },
+    { retry: false, enabled: identityReady && isAdmin },
   );
   const providers: SSOProvider[] = data?.data ?? [];
   // #2872: only `data` and `isLoading` were read off the hook, so a failed load looked
@@ -223,6 +228,18 @@ export default function SSOSettingsPage() {
     saveMutation.mutate();
   }
 
+  if (!identityReady) {
+    return <div className="p-6">Loading SSO settings...</div>;
+  }
+  if (!isAdmin) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
+        <ShieldX className="w-10 h-10 text-muted-foreground/40" />
+        <p className="font-medium">Admin access required</p>
+        <p className="text-sm text-muted-foreground">Only workspace admins can configure single sign-on.</p>
+      </div>
+    );
+  }
   if (loading) {
     return <div className="p-6">Loading SSO settings...</div>;
   }

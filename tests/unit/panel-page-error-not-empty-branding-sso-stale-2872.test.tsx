@@ -92,6 +92,7 @@ vi.mock('@/lib/query/client', () => ({
 
 import BrandingPage from '@/app/tenant/settings/branding/page';
 import SSOPage from '@/app/tenant/settings/sso/page';
+import { SettingsIdentityProvider } from '@/components/tenant/settings/settings-identity';
 
 const BRANDING = '/api/tenant/branding';
 const SSO = '/api/tenant/sso';
@@ -170,7 +171,7 @@ const offered = (name: RegExp) => {
 };
 
 let client: QueryClient;
-const tree = (node: ReactNode) => <QueryClientProvider client={client}>{node}</QueryClientProvider>;
+const tree = (node: ReactNode) => <QueryClientProvider client={client}><SettingsIdentityProvider>{node}</SettingsIdentityProvider></QueryClientProvider>;
 const wrapped = (node: ReactNode) => {
   cleanup();
   return render(tree(node));
@@ -500,7 +501,7 @@ describe('the ratchet these two slices are measured by (#2872)', () => {
     const sso = srcOf(SSO_FILE);
     expect(sso, 'the save stopped reloading the read the split is about')
       .toMatch(/queryKey: \['tenant', 'sso'\]/);
-    expect(sso).toMatch(/\['tenant', 'sso'\],\n\s*'\/api\/tenant\/sso',\n\s*\{ retry: false \}/);
+    expect(sso).toMatch(/\['tenant', 'sso'\],\n\s*'\/api\/tenant\/sso',\n\s*\{ retry: false(, enabled: [^}]+)? \}/);
   });
 
   it('is a class the guard cannot see, before or after the split is rewound', async () => {
