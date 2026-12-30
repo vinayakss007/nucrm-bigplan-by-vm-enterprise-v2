@@ -180,7 +180,7 @@ export default function DpaPage() {
         <li>Subject access request workflow with structured export</li>
         <li>Right-to-erasure handling that resolves dependent records</li>
         <li>Portable data export in a machine-readable format</li>
-        <li>Retention policies that expire data automatically on your schedule</li>
+        <li>Retention policies that record how long each kind of data should be kept; data is not yet deleted automatically under them</li>
       </ul>
       <p>
         If a data subject contacts us directly, we will not respond on your behalf. We will refer them to you and let you

@@ -47,6 +47,7 @@ describe('legal pages promise only shipped measures', () => {
       expect(text).not.toMatch(/field-level encryption/i);
       expect(text).not.toMatch(/point-in-time/i);
       expect(text).not.toMatch(/selective restore/i);
+      expect(text).not.toMatch(/expire data automatically/i);
     });
   }
 
