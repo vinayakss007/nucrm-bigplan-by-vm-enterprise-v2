@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Logo } from '@/components/marketing/logo';
@@ -45,8 +45,8 @@ const strengthLabels = {
 
 const validationRules = {
   workspace_name: {
-    required: true,
-    minLength: 2,
+    // Optional: left blank, the server names it "<First name>'s Workspace".
+    custom: (v: string) => (v.trim() && v.trim().length < 2 ? 'Must be at least 2 characters' : null),
   },
   full_name: {
     required: true,
@@ -65,6 +65,10 @@ const validationRules = {
 export default function SignupPage() {
   const router = useRouter();
   const [workspaceName, setWorkspaceName] = useState('');
+  // '' = General (default Sales Pipeline). Marketing pages deep-link with
+  // ?template=<slug> (or ?industry=), e.g. /auth/signup?template=real-estate.
+  const [template, setTemplate] = useState('');
+  const [templateOptions, setTemplateOptions] = useState<Array<{ slug: string; name: string }>>([]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -75,6 +79,21 @@ export default function SignupPage() {
   const { errors, touched, validate, touch, validateAll } = useFormValidation(validationRules);
 
   const passwordStrength = getPasswordStrength(password);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = (params.get('template') ?? params.get('industry') ?? '').toLowerCase().replace(/-/g, '_');
+    void fetch('/api/public/templates', { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then((body: { data?: Array<{ slug: string; name: string }> }) => {
+        const list = body.data ?? [];
+        setTemplateOptions(list);
+        if (fromUrl && list.some((t) => t.slug === fromUrl)) setTemplate(fromUrl);
+      })
+      .catch(() => { /* dropdown stays General-only; signup still works */ });
+    return () => controller.abort();
+  }, []);
 
   // #1328: signup POST via useMutation (was raw fetch + useState loading).
   const signupMutation = useMutation({
@@ -90,7 +109,8 @@ export default function SignupPage() {
           email,
           password,
           full_name: name,
-          workspace_name: workspaceName,
+          workspace_name: workspaceName.trim() || undefined,
+          template: template || undefined,
         }),
       }).catch((err: unknown) => {
         if (err instanceof Error && /Network error/.test(err.message)) {
@@ -211,7 +231,9 @@ export default function SignupPage() {
             <form method="post" onSubmit={handleSubmit} className="space-y-5">
               {/* Workspace name */}
               <div>
-                <label htmlFor="signup-workspace-name" className="block text-sm font-semibold text-slate-700 mb-2">Workspace name</label>
+                <label htmlFor="signup-workspace-name" className="block text-sm font-semibold text-slate-700 mb-2">
+                  Workspace name <span className="font-normal text-slate-400">(optional)</span>
+                </label>
                 <div className="relative">
                   <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
@@ -219,8 +241,7 @@ export default function SignupPage() {
                     value={workspaceName}
                     onChange={(e) => setWorkspaceName(e.target.value)}
                     onBlur={() => touch('workspace_name') && validate('workspace_name', workspaceName)}
-                    required
-                    placeholder="Acme Corp"
+                    placeholder="Acme Corp (we'll name it for you if blank)"
                     aria-invalid={!!errors.workspace_name}
                     aria-describedby={errors.workspace_name ? 'workspace-error' : undefined}
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
@@ -233,6 +254,24 @@ export default function SignupPage() {
                 {errors.workspace_name && touched.workspace_name && (
                   <p id="workspace-error" className="mt-1.5 text-xs text-red-600" role="alert">{errors.workspace_name}</p>
                 )}
+              </div>
+
+              {/* Template */}
+              <div>
+                <label htmlFor="signup-template" className="block text-sm font-semibold text-slate-700 mb-2">
+                  Start from a template <span className="font-normal text-slate-400">(optional)</span>
+                </label>
+                <select
+                  id="signup-template"
+                  value={template}
+                  onChange={(e) => setTemplate(e.target.value)}
+                  className="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:border-violet-500 focus:ring-violet-500/20 min-h-[44px]"
+                >
+                  <option value="">General (default sales pipeline)</option>
+                  {templateOptions.map((t) => (
+                    <option key={t.slug} value={t.slug}>{t.name}</option>
+                  ))}
+                </select>
               </div>
 
               {/* Full name */}

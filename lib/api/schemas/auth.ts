@@ -23,7 +23,11 @@ export const signupSchema = z.object({
   email: z.string().email().max(255).transform((v) => v.trim().toLowerCase()),
   password: newPasswordSchema,
   full_name: z.string().trim().min(1).max(255),
-  workspace_name: z.string().trim().min(1).max(255),
+  // Optional: a blank name is replaced with "<First name>'s Workspace" server-side.
+  workspace_name: z.string().trim().max(255).optional(),
+  // Optional industry template slug (e.g. "real_estate"). Unknown/blank means
+  // the general workspace (default Sales Pipeline), never a signup failure.
+  template: z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{1,64}$/).optional().catch(undefined),
 });
 
 export const loginSchema = z.object({

@@ -19,6 +19,7 @@ import { logger } from '@/lib/logger';
 import { randomBytes, createHash } from 'crypto';
 import { verifyTOTP } from '@/lib/auth/totp';
 import { installDefaultModules } from '@/lib/modules/auto-install';
+import { resolveSignupTemplate, applySignupTemplate } from '@/lib/templates/signup';
 import { withSecurityContext, withTenantContext, withUserContext, withAuthLookupContext, setTenantContext } from '@/lib/db/rls';
 import { findLoginBlocks, recordFailedAttempt, recordSuccessfulLogin } from '@/lib/security/brute-force';
 import { getClientIp } from '@/lib/client-ip';
@@ -228,7 +229,6 @@ export async function POST_login(request: NextRequest) {
     response.headers.append('Set-Cookie', setCsrfCookie(csrfToken, cookieSecureForRequest(request)));
     return response;
   
-  
   } catch (err) {
     if (err instanceof InvalidJsonBodyError) {
       return loginRespond(request, isForm, { error: 'Invalid JSON body' }, 400);
@@ -272,7 +272,9 @@ export async function POST_signup(request: NextRequest) {
     const body = await readJsonBody(request);
     const parsed = validateBody(signupSchema, body);
     if (parsed instanceof NextResponse) return parsed;
-    const { email, password, full_name: fullName, workspace_name: workspaceName } = parsed.data;
+    const { email, password, full_name: fullName } = parsed.data;
+    const workspaceName = parsed.data.workspace_name?.trim() || `${fullName.trim().split(/\s+/)[0]}'s Workspace`;
+    const template = await resolveSignupTemplate(parsed.data.template);
 
     const passwordError = validatePassword(password);
     if (passwordError) return NextResponse.json({ error: passwordError }, { status: 400 });
@@ -301,7 +303,7 @@ export async function POST_signup(request: NextRequest) {
 
       if (!u) throw new Error('Failed to create user');
 
-      const base = workspaceName.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'').slice(0,40);
+      const base = workspaceName.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'').slice(0,40) || 'workspace';
       const slug = `${base}-${Date.now().toString(36)}`;
       
       const [t] = await tx.insert(tenants).values({
@@ -405,14 +407,13 @@ export async function POST_signup(request: NextRequest) {
       // 4. Install plan-based default modules (covers core-crm, automation-basic, etc.)
       // Must share this transaction: on a separate pooled connection it would
       // carry no tenant context, and tenant_modules is RLS-protected.
-      await installDefaultModules(t.id, 'free', undefined, tx);
-      
-      // Onboarding wizard removed: signup already provisions the pipeline +
-      // default modules, so both progress rows are written here and new
-      // users land straight on the dashboard (no post-signup setup page).
+      await installDefaultModules(t.id, 'free', template?.slug ?? undefined, tx);
+      const appliedTemplate = await applySignupTemplate(tx, t.id, u.id, template); // optional industry template (#5257)
+      // No onboarding UI: users land on the dashboard, so onboarding_complete is written now.
       await tx.insert(onboardingProgress).values([
         { tenantId: t.id, userId: u.id, stepName: 'account_created', isCompleted: true, completedAt: new Date() },
         { tenantId: t.id, userId: u.id, stepName: 'onboarding_complete', isCompleted: true, completedAt: new Date() },
+        ...(appliedTemplate ? [{ tenantId: t.id, userId: u.id, stepName: `product_selected:${appliedTemplate}`, isCompleted: true, completedAt: new Date() }] : []),
       ]).onConflictDoNothing();
 
       return { user: u, tenant: t };
