@@ -83,3 +83,32 @@ export function brandingUrlProblem(url: string, tenantId: string): string | null
   if (parsed.username || parsed.password) return 'Image URL must not contain credentials';
   return null;
 }
+
+/** The unique indexes that make a host belong to one live workspace (0144, 0164 / #5306). */
+export const TENANT_SUBDOMAIN_UNIQUE_INDEX = 'uq_tenants_subdomain_lower_live';
+export const TENANT_CUSTOM_DOMAIN_UNIQUE_INDEXES: readonly string[] = [
+  'uq_tenants_custom_domain_lower_live',
+  'tenants_custom_domain_unique_live',
+];
+
+/**
+ * Which host field a write lost a race on, or null when `err` is not a unique
+ * violation on one of the host indexes. The routes' "taken" read runs before
+ * the write, so two concurrent saves of the same host can both pass it; the
+ * index refuses the second with 23505 and this lets the route answer with the
+ * same 409 the read check gives. drizzle wraps the pg error, so the cause chain
+ * is walked.
+ */
+export function tenantHostConflict(err: unknown): 'subdomain' | 'custom_domain' | null {
+  let current: unknown = err;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    const e = current as { code?: unknown; constraint?: unknown; cause?: unknown };
+    if (e.code === '23505' && typeof e.constraint === 'string') {
+      if (e.constraint === TENANT_SUBDOMAIN_UNIQUE_INDEX) return 'subdomain';
+      if (TENANT_CUSTOM_DOMAIN_UNIQUE_INDEXES.includes(e.constraint)) return 'custom_domain';
+      return null;
+    }
+    current = e.cause;
+  }
+  return null;
+}

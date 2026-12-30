@@ -48,7 +48,7 @@ describe('journal', () => {
     const entries = readJournalEntries();
     expect(entries.length).toBeGreaterThan(126);
     expect(entries[0].tag).toBe('0000_init');
-    expect(entries[entries.length - 1].tag).toMatch(/^0163_/); // appended 0163_scheduled_workflow_occurrences
+    expect(entries[entries.length - 1].tag).toMatch(/^0164_/); // #5306 appended 0164_unique_tenant_domains
   });
 });
 

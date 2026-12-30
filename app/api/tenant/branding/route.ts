@@ -10,14 +10,14 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { getBrandingForTenant, BrandingConfig } from '@/lib/branding';
 import { db } from '@/drizzle/db';
 import { tenants } from '@/drizzle/schema';
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
-import { brandingUrlProblem, customDomainProblem } from '@/lib/security/workspace-domains';
+import { brandingUrlProblem, customDomainProblem, tenantHostConflict } from '@/lib/security/workspace-domains';
 
 const brandingUpdateSchema = z.object({
   logoUrl: z.string().trim().max(500).nullable().optional(),
@@ -40,6 +40,8 @@ const brandingUpdateSchema = z.object({
 
 const invalid = (field: string, message: string) =>
   NextResponse.json(apiFail('VALIDATION_ERROR', message, [{ field, message }]), { status: 400 });
+const customDomainTaken = () =>
+  NextResponse.json(apiFail('CONFLICT', 'Domain is already used by another workspace'), { status: 409 });
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -102,13 +104,13 @@ export const PUT = withApiRoute(async (request: NextRequest) => {
       if (customDomain && customDomain !== current?.customDomain) {
         const problem = customDomainProblem(customDomain);
         if (problem) return invalid('customDomain', problem);
-        // tenants_custom_domain_unique_live also refuses a racing duplicate (23505 → 409 in apiError).
+        // uq_tenants_custom_domain_lower_live (0164, #5306) refuses a racing duplicate; the catch maps it to this 409.
         const [taken] = await db
           .select({ id: tenants.id })
           .from(tenants)
-          .where(and(eq(tenants.customDomain, customDomain), ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
+          .where(and(sql`lower(${tenants.customDomain}) = ${customDomain}`, ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
           .limit(1);
-        if (taken) return NextResponse.json(apiFail('CONFLICT', 'Domain is already used by another workspace'), { status: 409 });
+        if (taken) return customDomainTaken();
       }
     }
 
@@ -188,6 +190,8 @@ export const PUT = withApiRoute(async (request: NextRequest) => {
       if (error.message === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 });
       if (error.message === 'CONFLICT') return NextResponse.json({ error: 'Conflicts with another update' }, { status: 409 });
     }
+    // #5306: another workspace saved the same domain between the read check and the write.
+    if (tenantHostConflict(error) === 'custom_domain') return customDomainTaken();
     await logError({ error, context: 'Branding PUT', requestMethod: 'PUT' });
     return safeApiError(error);
   }
