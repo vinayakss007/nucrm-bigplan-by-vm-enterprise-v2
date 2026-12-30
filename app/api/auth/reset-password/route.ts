@@ -73,15 +73,12 @@ export async function POST(request: NextRequest) {
       // link gets. Without this read, deletedAt was a flag on users and not a
       // revocation.
       const [live] = await tx
-        .select({ id: users.id })
+        .select({ id: users.id, totpEnabled: users.totpEnabled })
         .from(users)
         .where(and(eq(users.id, reset.userId), isNull(users.deletedAt)))
         .limit(1);
 
       if (!live) return null;
-
-      const sessionToken = await createToken(reset.userId);
-      const sessionTokenHash = await hashToken(sessionToken);
 
       // Update password
       await tx.update(users)
@@ -92,7 +89,14 @@ export async function POST(request: NextRequest) {
       await tx.delete(sessions)
         .where(eq(sessions.userId, reset.userId));
 
+      // #5302: a reset link proves control of the mailbox, not the second
+      // factor. A TOTP user gets no session here and signs in again with
+      // password + code; minting one would let a stolen inbox bypass 2FA.
+      if (live.totpEnabled) return { userId: reset.userId, sessionToken: null };
+
       // Create new session
+      const sessionToken = await createToken(reset.userId);
+      const sessionTokenHash = await hashToken(sessionToken);
       await tx.insert(sessions).values({
         userId: reset.userId,
         tokenHash: sessionTokenHash,
@@ -104,7 +108,7 @@ export async function POST(request: NextRequest) {
 
     if (!claimed) return NextResponse.json({ error: 'Invalid or expired reset link' }, { status: 400 });
 
-    await setSessionCookie(claimed.sessionToken);
+    if (claimed.sessionToken) await setSessionCookie(claimed.sessionToken);
 
     // Send Telegram password change alert
     sendTelegramToUser({
@@ -114,7 +118,7 @@ export async function POST(request: NextRequest) {
       icon: '⚠️',
     }).catch((err) => logError({ error: err, context: 'auth/reset-password async side-effect' }));
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(claimed.sessionToken ? { ok: true } : { ok: true, requires_login: true });
  
  
   } catch (err) {

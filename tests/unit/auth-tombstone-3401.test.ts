@@ -49,12 +49,14 @@ const H = vi.hoisted(() => ({
   hash: '$2b$10$stored',
   live: { id: '11111111-1111-1111-1111-111111111111', email: 'live@acme.test' },
   dead: { id: '22222222-2222-2222-2222-222222222222', email: 'dead@acme.test' },
+  totp: { id: '55555555-5555-5555-5555-555555555555', email: 'totp@acme.test' },
   provider: '33333333-3333-3333-3333-333333333333',
   tenant: '44444444-4444-4444-4444-444444444444',
 }));
 
 const rows = () => [
   { ...H.live, fullName: 'Live Person', passwordHash: H.hash, isSuperAdmin: false, emailVerified: true, totpEnabled: false, totpSecret: null, totpBackupCodes: null, lastTenantId: null, deletedAt: null },
+  { ...H.totp, fullName: 'Totp Person', passwordHash: H.hash, isSuperAdmin: false, emailVerified: true, totpEnabled: true, totpSecret: 'secret', totpBackupCodes: null, lastTenantId: null, deletedAt: null },
   { ...H.dead, fullName: 'Dead Person', passwordHash: H.hash, isSuperAdmin: false, emailVerified: true, totpEnabled: false, totpSecret: null, totpBackupCodes: null, lastTenantId: null, deletedAt: new Date('2026-01-01T00:00:00.000Z') },
 ];
 
@@ -306,6 +308,24 @@ describe('a deleted account cannot redeem a token issued while it was live', () 
     const res = await reset(H.live.email);
     expect(res.status).toBe(200);    expect(H.ops).toContain('update:users');
     expect(H.ops).toContain('insert:sessions');
+  });
+
+  it('#5302: resets a TOTP account but mints no session, so 2FA is not bypassed', async () => {
+    H.owner = H.totp.id;
+    const res = await reset(H.totp.email);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, requires_login: true });
+    expect(H.ops).toContain('update:users');
+    expect(H.ops, 'old sessions are still revoked').toContain('delete:sessions');
+    expect(H.ops.filter((o) => o === 'insert:sessions')).toEqual([]);
+    expect(H.cookies).toEqual([]);
+  });
+
+  it('#5302: a non-TOTP account is still signed in after the reset', async () => {
+    H.owner = H.live.id;
+    const res = await reset(H.live.email);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(H.cookies).toEqual([`jwt.${H.live.id}`]);
   });
 
   it('leaves an expired token on the answer it already gave', async () => {
