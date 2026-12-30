@@ -18,6 +18,7 @@ import toast from 'react-hot-toast';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { invoicePayload } from '@/lib/billing/create-payloads';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useOpenCreateParam } from '@/hooks/use-open-create-param';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Invoice {
@@ -58,6 +59,8 @@ function InvoicesPageInner() {
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');
   const [page, setPage] = useState(0);
   const [showModal, setShowModal] = useState(false);
+  // "+ New → Invoice" in the header links to ?action=create.
+  useOpenCreateParam(() => setShowModal(true));
   const pageSize = 25;
   const [form, setForm] = useState({
     title: '',

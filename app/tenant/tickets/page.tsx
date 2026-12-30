@@ -27,6 +27,7 @@ import { BulkActionBar } from '@/components/ui/bulk-action-bar';
 import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { RecordPicker } from '@/components/tenant/record-picker';
+import { useOpenCreateParam } from '@/hooks/use-open-create-param';
 
 interface Ticket {
   id: string;
@@ -42,7 +43,6 @@ interface Ticket {
 }
 
 const limit = 50;
-
 export default function TicketsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -50,6 +50,7 @@ export default function TicketsPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
   const [showCreate, setShowCreate] = useState(false);
+  useOpenCreateParam(() => setShowCreate(true)); // header "+ New → Ticket" (?action=create)
   const [offset, setOffset] = useState(0);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showPriorityDialog, setShowPriorityDialog] = useState(false);
