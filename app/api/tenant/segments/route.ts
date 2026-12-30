@@ -9,7 +9,8 @@ import { db } from '@/drizzle/db';
 import { segments } from '@/drizzle/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { createSegmentSchema } from '@/lib/api/schemas/api-c-1';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
@@ -105,25 +106,13 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const deny = requirePerm(ctx, 'segments.manage');
     if (deny) return deny;
 
-    const body = await readJsonBody(req);
-    const name = typeof body.name === 'string' ? body.name.trim() : '';
-    if (!name) {
-      return NextResponse.json({ error: 'Segment name is required' }, { status: 400 });
-    }
-
-    const rawEntity = typeof body.entity_type === 'string' ? body.entity_type : 'contacts';
-    const entityType = ENTITY_TYPES[rawEntity];
-    if (!entityType) {
-      return NextResponse.json(
-        { error: `Invalid entity_type '${rawEntity}'. Must be one of: contact, company, lead, deal.` },
-        { status: 400 },
-      );
-    }
-
-    const filters = (body.filters && typeof body.filters === 'object' && !Array.isArray(body.filters))
-      ? (body.filters as Record<string, unknown>)
-      : {};
-    const description = typeof body.description === 'string' ? body.description : null;
+    const validated = validateBody(createSegmentSchema, await readJsonBody(req));
+    if (validated instanceof NextResponse) return validated;
+    const { name, entity_type: rawEntity } = validated.data;
+    // The schema admits only keys of ENTITY_TYPES, so this always resolves.
+    const entityType = ENTITY_TYPES[rawEntity] ?? 'contact';
+    const filters = validated.data.filters ?? {};
+    const description = validated.data.description ?? null;
 
     const [row] = await db
       .insert(segments)

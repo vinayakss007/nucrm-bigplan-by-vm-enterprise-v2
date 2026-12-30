@@ -11,7 +11,8 @@ import { db } from '@/drizzle/db';
 import { contacts, companies, deals, tasks, leads } from '@/drizzle/schema';
 import { eq, and, desc, sql, gt, lt, inArray, getTableColumns, type Column, type SQL } from 'drizzle-orm';
 import type { AnyPgTable } from 'drizzle-orm/pg-core';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { runReportSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { REPORT_COLUMNS } from '@/lib/reports/report-columns';
@@ -374,7 +375,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'reports.view');
     if (deny) return deny;
 
-    const result = await runReportForTenant(ctx.tenantId, await readJsonBody(request));
+    const validated = validateBody(runReportSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
+    const result = await runReportForTenant(ctx.tenantId, validated.data);
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

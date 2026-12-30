@@ -142,7 +142,8 @@ vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <H>(handler: H): H => handler,
 }));
 
-vi.mock('@/lib/api/validate', () => ({
+vi.mock('@/lib/api/validate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/validate')>()),
   readJsonBody: async (req: { json(): Promise<unknown> }) => req.json(),
 }));
 
