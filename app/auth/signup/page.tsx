@@ -232,7 +232,7 @@ export default function SignupPage() {
               {/* Workspace name */}
               <div>
                 <label htmlFor="signup-workspace-name" className="block text-sm font-semibold text-slate-700 mb-2">
-                  Workspace name <span className="font-normal text-slate-400">(optional)</span>
+                  Workspace name <span className="font-normal text-slate-600">(optional)</span>
                 </label>
                 <div className="relative">
                   <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -241,7 +241,7 @@ export default function SignupPage() {
                     value={workspaceName}
                     onChange={(e) => setWorkspaceName(e.target.value)}
                     onBlur={() => touch('workspace_name') && validate('workspace_name', workspaceName)}
-                    placeholder="Acme Corp (we'll name it for you if blank)"
+                    placeholder="Acme Corp"
                     aria-invalid={!!errors.workspace_name}
                     aria-describedby={errors.workspace_name ? 'workspace-error' : undefined}
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
@@ -259,7 +259,7 @@ export default function SignupPage() {
               {/* Template */}
               <div>
                 <label htmlFor="signup-template" className="block text-sm font-semibold text-slate-700 mb-2">
-                  Start from a template <span className="font-normal text-slate-400">(optional)</span>
+                  Start from a template <span className="font-normal text-slate-600">(optional)</span>
                 </label>
                 <select
                   id="signup-template"
