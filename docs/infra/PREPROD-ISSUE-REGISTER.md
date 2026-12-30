@@ -3914,7 +3914,7 @@ connection refused/timeout`, run `curl -s ifconfig.me`, then `gh secret set DEPL
   in the tree, `scripts/deploy-vm.sh`, is a VM bootstrap that no workflow calls — its only references left
   are three lines in `docs/archived/ISSUES.md`. (Its `:16` `postgresql-15` / `:27` wrong-repository-path
   pointers were measured against the 65-line script and re-pinned 2026-11-03 by #3278, which rewrote it:
-  `scripts/deploy-vm.sh:30` defaults `REPO_URL` to this repository and `scripts/deploy-vm.sh:263`
+  `scripts/deploy-vm.sh:30` defaults `REPO_URL` to this repository and `scripts/deploy-vm.sh:275`
   installs the distribution's own `postgresql`, not a pinned major. Before that rewrite the
   bootstrap could not produce a running install and printed `=== Done ===` anyway.) This host's
   automation is one line — `crontab -l` =
