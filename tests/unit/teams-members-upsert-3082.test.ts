@@ -58,14 +58,14 @@ describe('POST /api/tenant/teams/[id]/members upsert (#3082)', () => {
   it('is a single upsert keyed on (teamId, userId) — no pre-read, no 23505 path', async () => {
     insertState.values = undefined;
     insertState.conflict = undefined;
-    insertState.returningRows = [{ id: 'm1', teamId: 'team-1', userId: 'u9', role: 'manager', deletedAt: null }];
+    insertState.returningRows = [{ id: 'm1', teamId: 'team-1', userId: '99999999-9999-4999-8999-999999999999', role: 'manager', deletedAt: null }];
     dbMock.select.mockClear();
 
-    const res = await post({ userId: 'u9', role: 'manager' });
+    const res = await post({ userId: '99999999-9999-4999-8999-999999999999', role: 'manager' });
     expect(res.status).toBe(201);
 
     expect(dbMock.select).toHaveBeenCalledTimes(1); // only loadTeam
-    expect(insertState.values).toMatchObject({ teamId: 'team-1', userId: 'u9', role: 'manager' });
+    expect(insertState.values).toMatchObject({ teamId: 'team-1', userId: '99999999-9999-4999-8999-999999999999', role: 'manager' });
     expect(insertState.conflict).toBeDefined();
     expect(insertState.conflict!.set).toMatchObject({ role: 'manager', deletedAt: null });
   });
@@ -74,7 +74,7 @@ describe('POST /api/tenant/teams/[id]/members upsert (#3082)', () => {
     insertState.conflict = undefined;
     insertState.returningRows = [{ id: 'm1', deletedAt: null }];
 
-    const res = await post({ userId: 'u9' });
+    const res = await post({ userId: '99999999-9999-4999-8999-999999999999' });
     expect(res.status).toBe(201);
     const set = insertState.conflict!.set as Record<string, unknown>;
     expect(set.deletedAt).toBeNull();
@@ -86,7 +86,7 @@ describe('POST /api/tenant/teams/[id]/members upsert (#3082)', () => {
     (requireAuth as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       (await import('next/server')).NextResponse.json({ error: 'nope' }, { status: 401 }),
     );
-    const res = await post({ userId: 'u9' });
+    const res = await post({ userId: '99999999-9999-4999-8999-999999999999' });
     expect(res.status).toBe(401);
   });
 });

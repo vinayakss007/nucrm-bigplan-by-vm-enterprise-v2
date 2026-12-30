@@ -10,7 +10,8 @@ import { db } from '@/drizzle/db';
 import { savedViews } from '@/drizzle/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { savedViewUpdateBodySchema } from '@/lib/api/schemas/rest-4';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -69,7 +70,9 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: Params) =
       return forbidden('Only the view owner or admin can update');
     }
 
-    const body = await readJsonBody(req);
+    const parsed = validateBody(savedViewUpdateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Optimistic concurrency: reject if another update happened since client read
     const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;

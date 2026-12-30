@@ -19,7 +19,8 @@ import { tasks, tenantMembers, segments, segmentMembers } from '@/drizzle/schema
 import { eq, ne, and, inArray, sql, or, ilike, isNull } from 'drizzle-orm';
 import { logAudit, bulkIdsAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { tasksBulkBodySchema } from '@/lib/api/schemas/rest-4';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
@@ -40,12 +41,14 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (auth instanceof NextResponse) return auth;
     ctx = auth;
 
-    const body = await readJsonBody(req);
-    const { action, payload = {} } = body;
+    const parsed = validateBody(tasksBulkBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+    const { action, payload } = body;
     const selectAll = body.selectAll === true;
-    const filters = body.filters as { q?: string; status?: string; assigned_to?: string; priority?: string } | undefined;
+    const filters = body.filters;
 
-    let task_ids: string[] = body.task_ids ?? [];
+    let task_ids: string[] = body.task_ids;
 
     // #2674 — into every id set this route writes, ahead of the caller's filters
     // (`and()` skips the undefined a `view_all` holder gets). See lib/api/owner-scope.ts.

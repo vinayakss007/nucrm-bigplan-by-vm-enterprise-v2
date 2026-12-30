@@ -22,6 +22,11 @@ import { getTableName } from 'drizzle-orm';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
+// #5308: ticket ids are validated as UUIDs before the handler runs.
+const TA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const TB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const TC = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const TR = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const dialect = new PgDialect({} as never);
 
 type UpdateRec = {
@@ -90,7 +95,8 @@ vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <T>(handler: T): T => handler,
 }));
 
-vi.mock('@/lib/api/validate', () => ({
+vi.mock('@/lib/api/validate', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')),
   readJsonBody: async (req: { json(): Promise<unknown> }) => req.json(),
 }));
 
@@ -141,13 +147,13 @@ beforeEach(() => {
 describe('#3407 bulk ticket status — registry and claim', () => {
   it('skips a closed ticket and claims each eligible from-state', async () => {
     H.selectRows = [[
-      { id: 'a', status: 'open' },
-      { id: 'b', status: 'in_progress' },
-      { id: 'c', status: 'closed' },
+      { id: TA, status: 'open' },
+      { id: TB, status: 'in_progress' },
+      { id: TC, status: 'closed' },
     ]];
-    H.updateReturns = [[{ id: 'a' }], [{ id: 'b' }]];
+    H.updateReturns = [[{ id: TA }], [{ id: TB }]];
 
-    const res = await bulk(statusBody(['a', 'b', 'c'], 'resolved'));
+    const res = await bulk(statusBody([TA, TB, TC], 'resolved'));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -168,9 +174,9 @@ describe('#3407 bulk ticket status — registry and claim', () => {
   });
 
   it('writes nothing when every selected ticket is ineligible', async () => {
-    H.selectRows = [[{ id: 'c', status: 'closed' }]];
+    H.selectRows = [[{ id: TC, status: 'closed' }]];
 
-    const res = await bulk(statusBody(['c'], 'resolved'));
+    const res = await bulk(statusBody([TC], 'resolved'));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -179,10 +185,10 @@ describe('#3407 bulk ticket status — registry and claim', () => {
   });
 
   it('counts a ticket moved concurrently as skipped, not stomped', async () => {
-    H.selectRows = [[{ id: 'a', status: 'open' }, { id: 'b', status: 'open' }]];
-    H.updateReturns = [[{ id: 'a' }]];
+    H.selectRows = [[{ id: TA, status: 'open' }, { id: TB, status: 'open' }]];
+    H.updateReturns = [[{ id: TA }]];
 
-    const res = await bulk(statusBody(['a', 'b'], 'in_progress'));
+    const res = await bulk(statusBody([TA, TB], 'in_progress'));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -192,10 +198,10 @@ describe('#3407 bulk ticket status — registry and claim', () => {
   });
 
   it('allows resolved → closed', async () => {
-    H.selectRows = [[{ id: 'r', status: 'resolved' }]];
-    H.updateReturns = [[{ id: 'r' }]];
+    H.selectRows = [[{ id: TR, status: 'resolved' }]];
+    H.updateReturns = [[{ id: TR }]];
 
-    const res = await bulk(statusBody(['r'], 'closed'));
+    const res = await bulk(statusBody([TR], 'closed'));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -204,9 +210,9 @@ describe('#3407 bulk ticket status — registry and claim', () => {
   });
 
   it('still rejects a status outside the bulk vocabulary', async () => {
-    H.selectRows = [[{ id: 'a', status: 'open' }]];
+    H.selectRows = [[{ id: TA, status: 'open' }]];
 
-    const res = await bulk(statusBody(['a'], 'pending'));
+    const res = await bulk(statusBody([TA], 'pending'));
 
     expect(res.status).toBe(400);
     expect(H.updates).toHaveLength(0);
@@ -224,10 +230,10 @@ describe('#3408 bulk ticket assign/priority/delete — honest affected count', (
     it(`${action}: affected is the rows actually written, not the ids requested`, async () => {
       // Two ids passed ownership validation, but one was deleted in the gap —
       // the guarded UPDATE touches only one row.
-      H.selectRows = [[{ id: 'a', status: 'open' }, { id: 'b', status: 'open' }]];
-      H.updateReturns = [[{ id: 'a' }]];
+      H.selectRows = [[{ id: TA, status: 'open' }, { id: TB, status: 'open' }]];
+      H.updateReturns = [[{ id: TA }]];
 
-      const res = await bulk({ action, ticket_ids: ['a', 'b'], payload });
+      const res = await bulk({ action, ticket_ids: [TA, TB], payload });
       const body = await res.json();
 
       expect(res.status).toBe(200);
