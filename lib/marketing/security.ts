@@ -71,8 +71,8 @@ export const COMPLIANCE_ITEMS = [
   {
     title: 'GDPR',
     icon: 'Scale',
-    body: 'Data subject access requests, right to erasure and data portability are handled as product features, not support tickets. Retention policies expire data on a schedule you define.',
-    points: ['Subject access request workflow', 'Right to deletion with dependency handling', 'Structured data export for portability', 'Configurable retention and auto-cleanup', 'Processing records and audit evidence'],
+    body: 'Data subject access requests, right to erasure and data portability are handled as product features, not support tickets. Retention policies record how long each kind of data should be kept.',
+    points: ['Subject access request workflow', 'Right to deletion with dependency handling', 'Structured data export for portability', 'Configurable retention policies', 'Processing records and audit evidence'],
   },
   {
     title: 'SOC 2 aligned controls',

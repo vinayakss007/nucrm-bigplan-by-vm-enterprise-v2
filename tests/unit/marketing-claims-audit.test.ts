@@ -113,6 +113,8 @@ describe('marketing claims match shipped behaviour', () => {
       /colours and (custom )?domain/i,
       /visible to your administrators/i,
       /Payment tracking against invoices/i,
+      // Retention rows are metadata; no job deletes data under them (register reg:2117).
+      /auto-cleanup|expire data (automatically|on a schedule)|Retention policies applied/i,
     ]) {
       expect(MARKETING_TEXT, String(claim)).not.toMatch(claim);
     }
