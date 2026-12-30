@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// #2119: a published form belonging to a non-active (e.g. trialing) tenant
+// #2119: a published form belonging to a non-active (e.g. suspended) tenant
 // used to answer visitors with a bare 404 — misleading UX, no support
 // signal. Now: 404 only for missing/unpublished, 403 + TENANT_NOT_ACTIVE
 // for tenant status, and a structured 404 before any uuid cast.
@@ -52,7 +52,9 @@ describe('GET /api/tenant/forms/public/[id] (#2119)', () => {
   });
 
   it('403 + TENANT_NOT_ACTIVE for a non-active tenant', async () => {
-    row.tenantStatus = 'trialing';
+    // Was 'trialing', which encoded finder finding 8: trial workspaces are
+    // served now (tests/unit/public-forms-during-trial-audit.test.ts).
+    row.tenantStatus = 'suspended';
     const res = await call('0f9d0000-0000-4000-8000-000000000001');
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: 'TENANT_NOT_ACTIVE' });
