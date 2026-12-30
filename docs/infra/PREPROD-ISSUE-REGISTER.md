@@ -4055,11 +4055,11 @@ not wired in).
   which wrapped this route's read and both of its deletes) are the same pair. `app/api/webhooks/razorpay/route.ts:59` (re-pinned 2026-12-17 from :58) returns 503 unless the provider is
   configured and `:71` HMACs the **raw** body before parsing it — with no
   `RAZORPAY_WEBHOOK_SECRET` set, `lib/razorpay.ts:131` throws inside that call and the route's own
-  catch turns it into a 400, so it fails **closed**. `app/api/webhooks/payu/route.ts:72` (re-pinned 2026-12-17 from :71) is the same
+  catch turns it into a 400, so it fails **closed**. `app/api/webhooks/payu/route.ts:73` (re-pinned 2026-12-30 from :72, #5308; 2026-12-17 from :71) is the same
   503 gate for `PAYU_MERCHANT_KEY`/`_SALT` (its 503 return a line down at `:71`) and `:95` verifies the posted hash **before** any
   invoice/payment query, with `lib/payu.ts:116` throwing if the salt is absent. Both re-pinned from `:52`/`:77` on 2026-10-11
   (**#2527**, `5ef259f1`, one line inserted above each) and again from `:53`/`:78` on 2026-11-12 (**#3246**, `15c8c926e`, which put this callback's reads in their own transaction).
-  `app/api/webhooks/telegram/bot/route.ts:79` (re-pinned 2026-12-17 from :78; prior re-pin 2026-10-27 from `:77`: **#3316** imported
+  `app/api/webhooks/telegram/bot/route.ts:72` (re-pinned 2026-12-30 from :79, #5308; 2026-12-17 from :78; prior re-pin 2026-10-27 from `:77`: **#3316** imported
   `withAuthLookupContext` above it so the sender resolves through the privilege that can see `users`)
   answers 403 with no `TELEGRAM_WEBHOOK_SECRET`, and `:88` (from `:87`, same edit) timing-safe-compares the
   `secret_token` header *before* reading the body. `app/api/tenant/plugins/webhook/[id]/route.ts:100` (re-pinned 2026-10-25 from `:101`) rejects in production when that plugin has no `webhookSecret`, and `:104` (from `:106`) verifies the HMAC over
@@ -4087,7 +4087,7 @@ not wired in).
   would exfiltrate it. Now projected to the 4 it uses (`id`, `tenantId`, `status`, `webhookSecret`).
   Measured totals for the guard: **28 → 30** public write sites, **68 → 85** `.select()` read sites,
   **54 → 59** route files, same single waiver. PayU contributed 3 of those read sites and needed no
-  change — `app/api/webhooks/payu/route.ts:165`, `:182` and `:215` (re-pinned 2026-12-17 from :164,181,214) already name their columns (re-pinned from
+  change — `app/api/webhooks/payu/route.ts:180`, `:197` and `:230` (re-pinned 2026-12-30 from :165,182,215, #5308; 2026-12-17 from :164,181,214) already name their columns (re-pinned from
   `:122`/`:139`/`:172` on 2026-11-12 — **#3246** moved all three by 41 lines (40 the third) when it gave the quote lookup its own claim; before that 121/138/171 on 2026-10-11, **#2527**'s same +1 shift, the bare `:139`/`:172` rotted silently, because
   `guard:register-drift` only resolves a citation that carries its path), which
   is the pattern the projection guard exists to enforce and, on this route, had already been followed.
@@ -5674,10 +5674,10 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   `app/api/webhooks/inbound/route.ts:827` (re-pinned 2026-12-18 from :829; earlier 2026-12-17 from :828)/`:1103` (re-pinned 2026-12-18 from :1105) — re-pinned 2026-11-13 by **#3516**; earlier re-pinned 2026-11-11 by **#3246**, whose tenant-bound
   transaction and stage-module split moved both; was `:876`/`:1145` — `setTenantContext(row.tenantId, row.userId ?? NO_USER_SENTINEL)`
   at `lib/webhooks/inbound-auth.ts:71`), `payu` already runs **every** write inside
-  `withTenantContext(owner.tenantId, NO_USER_SENTINEL, …)` (`app/api/webhooks/payu/route.ts:159` (re-pinned 2026-12-17 from :158; prior re-pin from `:157` on 2026-11-12 — **#3246**) — the
+  `withTenantContext(owner.tenantId, NO_USER_SENTINEL, …)` (`app/api/webhooks/payu/route.ts:174` (re-pinned 2026-12-30 from :159, #5308; 2026-12-17 from :158; prior re-pin from `:157` on 2026-11-12 — **#3246**) — the
   exact pattern this entry adopts, reached independently by the quote-callback work — `resend` wraps the
   handler in `withTenantScope` (`app/api/webhooks/resend/route.ts:85`), `telegram/bot` only reads and does
-  it inside `withAuthLookupContext` (`app/api/webhooks/telegram/bot/route.ts:119` (re-pinned 2026-12-17 from :118), `:142`), and `whatsapp`
+  it inside `withAuthLookupContext` (`app/api/webhooks/telegram/bot/route.ts:127` (re-pinned 2026-12-30 from :119, #5308; 2026-12-17 from :118), `:150` (from :142)), and `whatsapp`
   contains no `db.` write at all in **90** lines: it hands the payload to
   `lib/whatsapp/webhook-processor.ts`, which is **#3312**'s `lib/` walk, not this rule's surface. That
   leaves **two** live files, and the part of the report that needed the guard half is that nothing read
