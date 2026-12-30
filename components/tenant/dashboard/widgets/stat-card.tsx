@@ -10,7 +10,7 @@ import type { LucideIcon } from 'lucide-react';
 import { ArrowRight } from 'lucide-react';
 
 export function StatCard({
-  icon: Icon, label, value, sub, color, href,
+  icon: Icon, label, value, sub, color, href, createHref,
 }: {
   icon: LucideIcon
   label: string
@@ -18,6 +18,8 @@ export function StatCard({
   sub?: string
   color: string
   href?: string
+  /** Where the empty ("Add your first …") card goes: the create flow, not the list. */
+  createHref?: string
 }) {
   const isEmpty = value === undefined || value === null || value === '';
   const content = (
@@ -46,5 +48,6 @@ export function StatCard({
       )}
     </div>
   );
-  return href ? <Link href={href}>{content}</Link> : content;
+  const target = isEmpty && createHref ? createHref : href;
+  return target ? <Link href={target}>{content}</Link> : content;
 }

@@ -31,7 +31,7 @@ export default function TasksWidget({ data }: WidgetProps) {
             const task = t as { id: string; title: string; priority: string; due_date: string | undefined };
             const overdue = task.due_date && task.due_date < today;
             return (
-              <Link key={task.id} href="/tenant/tasks" className="flex items-center gap-2 py-2 first:pt-0 last:pb-0 hover:bg-accent/20 transition-colors -mx-3 px-3 rounded">
+              <Link key={task.id} href={`/tenant/tasks/${task.id}`} className="flex items-center gap-2 py-2 first:pt-0 last:pb-0 hover:bg-accent/20 transition-colors -mx-3 px-3 rounded">
                 <div className={cn('w-2 h-2 rounded-full shrink-0', task.priority === 'high' ? 'bg-red-500' : task.priority === 'medium' ? 'bg-amber-500' : 'bg-slate-300')} />
                 <p className="text-sm font-medium flex-1 truncate">{task.title}</p>
                 {task.due_date && (

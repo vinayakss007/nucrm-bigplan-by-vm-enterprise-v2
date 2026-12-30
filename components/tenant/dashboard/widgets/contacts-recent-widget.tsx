@@ -32,7 +32,7 @@ export default function ContactsRecentWidget({ data }: WidgetProps) {
       {items.length === 0 ? (
         <div className="py-5 text-center">
           <p className="text-xs font-medium text-muted-foreground/70">No contacts yet</p>
-          <Link href="/tenant/contacts" className="text-xs font-bold text-violet-600 hover:underline mt-1 inline-block">
+          <Link href="/tenant/contacts?action=create" className="text-xs font-bold text-violet-600 hover:underline mt-1 inline-block">
             Add your first contact &rarr;
           </Link>
         </div>

@@ -14,11 +14,12 @@ import { Users, Handshake, FileText, Zap, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
 function DashboardEmptyState() {
+  // UX audit (flow ★1): each button opens its create flow, not the bare list.
   const quickActions = [
-    { label: 'Add your first contact', href: '/tenant/contacts', icon: Users, color: 'bg-violet-50 dark:bg-violet-950/30 text-violet-600' },
-    { label: 'Create a deal', href: '/tenant/deals', icon: Handshake, color: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600' },
-    { label: 'Draft a quote', href: '/tenant/quotes', icon: FileText, color: 'bg-amber-50 dark:bg-amber-950/30 text-amber-600' },
-    { label: 'Set up an automation', href: '/tenant/automation', icon: Zap, color: 'bg-blue-50 dark:bg-blue-950/30 text-blue-600' },
+    { label: 'Add your first contact', href: '/tenant/contacts?action=create', icon: Users, color: 'bg-violet-50 dark:bg-violet-950/30 text-violet-600' },
+    { label: 'Create a deal', href: '/tenant/deals?action=create', icon: Handshake, color: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600' },
+    { label: 'Draft a quote', href: '/tenant/quotes?new=1', icon: FileText, color: 'bg-amber-50 dark:bg-amber-950/30 text-amber-600' },
+    { label: 'Set up an automation', href: '/tenant/automation/builder', icon: Zap, color: 'bg-blue-50 dark:bg-blue-950/30 text-blue-600' },
   ];
   return (
     <div className="admin-card p-8 flex flex-col items-center justify-center gap-4 text-center">
