@@ -45,7 +45,16 @@ interface BackupHealthResult {
   lastBackupTime: string | null;
   ageMinutes: number | null;
   status: 'healthy' | 'degraded' | 'unhealthy';
+  /** Why the status is not healthy: no live completed backup, too old, or the read failed. */
+  reason?: 'none' | 'stale' | 'query_failed';
 }
+
+/**
+ * A backup older than this is stale. The nightly dump runs every 24 h, so a
+ * 24 h cut-off flagged every night whose run finished a little later than the
+ * one before. 25 h is the threshold /api/cron/backup-health alerts on.
+ */
+const BACKUP_STALE_AFTER_MINUTES = 25 * 60;
 
 interface MigrationHealthResult {
   currentVersion: string | null;
@@ -206,31 +215,39 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
   // 4. Last backup time
   try {
-    const { getPool } = await import('@/lib/db/pool');
-    const pool = getPool();
+    const { withSecurityContext } = await import('@/lib/db/rls');
+    const { sql } = await import('drizzle-orm');
     // #3569: the catalog is `backup_records`, not `backups` (no such table or
     // view exists), and completion is stamped in `completed_at` — `created_at`
     // is not a column on it. Querying the old names threw on every request, so
     // this section was permanently `unhealthy` for a reason unrelated to
     // backups and a genuinely stale backup could never be reported.
-    const backupResult = await pool.query(
-      `SELECT MAX(completed_at) AS last_backup FROM backup_records WHERE status = 'completed'`
-    );
-    const lastBackup = backupResult.rows[0]?.last_backup;
+    //
+    // Read under the platform context, like every other backup_records
+    // reader and writer, instead of the bare pool. Today the
+    // `backup_records_read_all` policy (0054) admits the bare read too; the
+    // context keeps this check correct if that policy is ever narrowed.
+    // A soft-deleted backup (superadmin DELETE stamps deleted_at) is not a
+    // backup anyone can restore, so it must not make the check look fresh.
+    const backupResult = await withSecurityContext((tx) => tx.execute<{ last_backup: string | Date | null }>(
+      sql`SELECT MAX(completed_at) AS last_backup FROM backup_records WHERE status = 'completed' AND deleted_at IS NULL`
+    ));
+    const lastBackup = backupResult.rows?.[0]?.last_backup;
     if (lastBackup) {
       const ageMs = Date.now() - new Date(lastBackup).getTime();
       const ageMinutes = Math.round(ageMs / 60_000);
+      const stale = ageMinutes > BACKUP_STALE_AFTER_MINUTES;
       health.backup = {
         lastBackupTime: new Date(lastBackup).toISOString(),
         ageMinutes,
-        // Alert if backup is older than 24 hours
-        status: ageMinutes > 1440 ? 'degraded' : 'healthy',
+        status: stale ? 'degraded' : 'healthy',
+        ...(stale ? { reason: 'stale' as const } : {}),
       };
     } else {
-      health.backup = { lastBackupTime: null, ageMinutes: null, status: 'degraded' };
+      health.backup = { lastBackupTime: null, ageMinutes: null, status: 'degraded', reason: 'none' };
     }
   } catch {
-    health.backup = { lastBackupTime: null, ageMinutes: null, status: 'unhealthy' };
+    health.backup = { lastBackupTime: null, ageMinutes: null, status: 'unhealthy', reason: 'query_failed' };
   }
 
   // 5. Migration version
