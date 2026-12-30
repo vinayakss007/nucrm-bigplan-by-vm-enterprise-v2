@@ -115,3 +115,13 @@ describe('FreeAI provider', () => {
     expect(sentBody()).not.toHaveProperty('reasoning');
   });
 });
+
+describe('FreeAI in the model picker', () => {
+  it('lists models from the FreeAI /models URL without duplicating /v1', async () => {
+    const { openAIModelsUrl } = await import('@/lib/ai/openai-url');
+    expect(openAIModelsUrl('https://www.freeai.com/api/v1')).toBe('https://www.freeai.com/api/v1/models');
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('app/api/tenant/ai/models/route.ts', 'utf8');
+    expect(src).toContain("freeai: 'https://www.freeai.com/api/v1'");
+  });
+});

@@ -38,6 +38,7 @@ const DEFAULT_BASE_URLS: Record<string, string> = {
   opencode: 'https://opencode.ai/zen',
   deepseek: 'https://api.deepseek.com',
   subq: 'https://api.subq.ai',
+  freeai: 'https://www.freeai.com/api/v1',
 };
 
 export const GET = withApiRoute(async (req: NextRequest) => {
