@@ -28,6 +28,7 @@ deterministic-first AI. There are ~215 database tables.
 | Add a new feature or module end-to-end                         | [`FEATURE_ADDITION_PLAN.md`](./FEATURE_ADDITION_PLAN.md)                                |
 | Know the mandatory rules (PR policy, branch names, deploy)     | [`../../AGENTS.md`](../../AGENTS.md)                                                    |
 | Stop re-breaking fixes (pre-push gates, dedupe, doctrines)     | [`AGENT_GUARDRAILS.md`](./AGENT_GUARDRAILS.md)                                          |
+| 2026-12-30 audit: fixes, owner checklist, CI tips              | [`AUDIT-2026-12-30.md`](./AUDIT-2026-12-30.md)                                          |
 | Know the engineering standards (isolation, perf, AI policy)    | [`../../.kiro/steering/global-standards.md`](../../.kiro/steering/global-standards.md)  |
 | Understand the architecture in depth                           | [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md)                                        |
 | Run/fix a production incident                                  | [`../runbooks/`](../runbooks/) and [`../DISASTER-RECOVERY.md`](../DISASTER-RECOVERY.md) |
@@ -51,7 +52,7 @@ These are enforced across the whole project. Violating them will get a PR reject
 
 ```bash
 # One-time / per-session (this sandbox uses nvm)
-export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use 22
+export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh"; nvm use # reads .nvmrc (Node 26)
 
 npm ci                 # install deps (clean)
 npm run dev            # local dev server (localhost:3000) — NOT for CI/agents
