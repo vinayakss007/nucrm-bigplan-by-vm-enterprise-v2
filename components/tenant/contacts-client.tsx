@@ -500,8 +500,8 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                         </div>
                         <div className="min-w-0">
                           <Link href={`/tenant/contacts/${c['id']}`} prefetch={false} onClick={e=>e.stopPropagation()} className="block text-sm font-semibold hover:text-violet-600 transition-colors truncate">{c['first_name']} {c['last_name']}</Link>
-                          {c['title']&&<p className="text-xs text-muted-foreground/80 truncate">{c['title']}</p>}
-                          {c['assigned_name']&&!c['title']&&<p className="text-xs text-muted-foreground/80">→ {c['assigned_name']}</p>}
+                          {c['title']&&<p className="text-xs text-muted-foreground truncate">{c['title']}</p>}
+                          {c['assigned_name']&&!c['title']&&<p className="text-xs text-muted-foreground">→ {c['assigned_name']}</p>}
                         </div>
                       </div>
                     </td>
@@ -511,7 +511,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                         ?<div className="flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5 text-muted-foreground shrink-0"/><span className="text-sm truncate max-w-[140px]">{c['company_name']}</span></div>
                         :<span className="text-sm text-muted-foreground">—</span>
                       }
-                      {c['lead_source']&&<div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground/80"><Globe className="w-3 h-3"/>{SOURCE_LABELS[c['lead_source']]||c['lead_source']}</div>}
+                      {c['lead_source']&&<div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground"><Globe className="w-3 h-3"/>{SOURCE_LABELS[c['lead_source']]||c['lead_source']}</div>}
                     </td>
                     {/* Contact info */}
                     <td className="px-4 py-3">
@@ -607,13 +607,13 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                         <div className={cn('w-1.5 h-1.5 rounded-full',status!.dot)}/>{status!.label}
                       </span>
                     </div>
-                    {c['title']&&<p className="text-xs text-muted-foreground/80 truncate mt-0.5">{c['title']}</p>}
+                    {c['title']&&<p className="text-xs text-muted-foreground truncate mt-0.5">{c['title']}</p>}
                     <div className="flex items-center gap-3 mt-2">
-                      {c['email']&&<div className="flex items-center gap-1 text-xs text-muted-foreground/80"><Mail className="w-3.5 h-3.5 shrink-0"/><span className="truncate">{c['email']}</span></div>}
-                      {c['phone']&&<div className="flex items-center gap-1 text-xs text-muted-foreground/80"><Phone className="w-3.5 h-3.5 shrink-0"/><span>{c['phone']}</span></div>}
+                      {c['email']&&<div className="flex items-center gap-1 text-xs text-muted-foreground"><Mail className="w-3.5 h-3.5 shrink-0"/><span className="truncate">{c['email']}</span></div>}
+                      {c['phone']&&<div className="flex items-center gap-1 text-xs text-muted-foreground"><Phone className="w-3.5 h-3.5 shrink-0"/><span>{c['phone']}</span></div>}
                     </div>
                     <div className="flex items-center gap-3 mt-1">
-                      {c['company_name']&&<div className="flex items-center gap-1 text-xs text-muted-foreground/80"><Building2 className="w-3.5 h-3.5 shrink-0"/><span className="truncate">{c['company_name']}</span></div>}
+                      {c['company_name']&&<div className="flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="w-3.5 h-3.5 shrink-0"/><span className="truncate">{c['company_name']}</span></div>}
                       {c['lifecycle_stage']&&<span className={cn('inline-flex px-1.5 py-0.5 rounded-full text-xs font-bold capitalize',LIFECYCLE_COLORS[c['lifecycle_stage'] ?? '']||'bg-slate-100 text-slate-600')}>{c['lifecycle_stage']?.replace(/_/g,' ')}</span>}
                       {(c['score'] ?? 0) > 0 && (() => {
                         const tier = getScoreTier(c['score'] ?? 0);
@@ -656,19 +656,19 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                     })()}
                   </div>
                   <p className="text-sm font-semibold truncate group-hover:text-violet-600 transition-colors">{c['first_name']} {c['last_name']}</p>
-                  {c['title']&&<p className="text-xs text-muted-foreground/80 truncate mt-0.5">{c['title']}</p>}
+                  {c['title']&&<p className="text-xs text-muted-foreground truncate mt-0.5">{c['title']}</p>}
                   {c['company_name']&&(
-                    <div className="flex items-center gap-1 mt-1.5 text-xs text-muted-foreground/80">
+                    <div className="flex items-center gap-1 mt-1.5 text-xs text-muted-foreground">
                       <Building2 className="w-3 h-3 shrink-0"/><span className="truncate">{c['company_name']}</span>
                     </div>
                   )}
                   {c['email']&&(
-                    <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground/80">
+                    <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
                       <Mail className="w-3 h-3 shrink-0"/><span className="truncate">{c['email']}</span>
                     </div>
                   )}
                   {c['last_activity_at']&&(
-                    <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground/80 border-t border-border/50 pt-2">
+                    <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground border-t border-border/50 pt-2">
                       <Activity className="w-3 h-3"/>{formatDate(c['last_activity_at'])}
                     </div>
                   )}
@@ -767,7 +767,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (bulkBusy) return; void submitBulkPrompt(); } }}
                 />
               )}
-              <p className="text-xs text-muted-foreground/80">
+              <p className="text-xs text-muted-foreground">
                 Affects {selectedIds.size} selected contact{selectedIds.size === 1 ? '' : 's'}.
               </p>
               <div className="flex gap-2 justify-end pt-1">

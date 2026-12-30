@@ -28,7 +28,7 @@ function DashboardEmptyState() {
       </div>
       <div>
         <h2 className="text-lg font-bold">Welcome to your CRM</h2>
-        <p className="text-sm text-muted-foreground/70 mt-1 max-w-md">
+        <p className="text-sm text-muted-foreground mt-1 max-w-md">
           Your dashboard is empty. Get started by adding contacts, creating deals, or setting up automations.
         </p>
       </div>

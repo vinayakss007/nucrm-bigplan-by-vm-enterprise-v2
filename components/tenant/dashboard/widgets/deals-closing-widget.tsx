@@ -23,11 +23,11 @@ export default function DealsClosingWidget({ data }: WidgetProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Closing Soon</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Closing Soon</p>
         <Link href="/tenant/deals" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
       </div>
       {items.length === 0 ? (
-        <p className="text-xs font-medium text-muted-foreground/70 text-center py-5">No deals closing soon</p>
+        <p className="text-xs font-medium text-muted-foreground text-center py-5">No deals closing soon</p>
       ) : (
         <div className="divide-y divide-border">
           {items.map((d: Record<string, unknown>) => {

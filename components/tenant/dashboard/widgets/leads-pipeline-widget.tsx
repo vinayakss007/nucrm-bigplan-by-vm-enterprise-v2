@@ -20,25 +20,25 @@ export default function LeadsPipelineWidget({ data }: WidgetProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Leads Pipeline</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Leads Pipeline</p>
         <Link href="/tenant/leads" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
       </div>
       <div className="flex items-center gap-3 mb-3">
         <div className="flex items-center gap-1.5">
           <Target className="w-3.5 h-3.5 text-muted-foreground/60" />
           <span className="text-lg font-black tabular-nums">{d.total ?? 0}</span>
-          <span className="text-xs text-muted-foreground/70">total</span>
+          <span className="text-xs text-muted-foreground">total</span>
         </div>
         <div className="flex items-center gap-1.5">
           <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
           <span className="text-lg font-black tabular-nums">{d.newThisMonth ?? 0}</span>
-          <span className="text-xs text-muted-foreground/70">this month</span>
+          <span className="text-xs text-muted-foreground">this month</span>
         </div>
       </div>
       <div className="space-y-1.5">
         {stages.map((s) => (
           <div key={s.label} className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-muted-foreground/80">{s.label}</span>
+            <span className="text-xs font-semibold text-muted-foreground">{s.label}</span>
             <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${s.color}`}>{s.count}</span>
           </div>
         ))}

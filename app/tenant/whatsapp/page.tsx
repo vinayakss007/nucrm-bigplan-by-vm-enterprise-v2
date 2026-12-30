@@ -160,7 +160,7 @@ export default function WhatsAppPage() {
                     {c.lastMessage?.content || 'No messages'}
                   </p>
                   {c.lastMessageAt && (
-                    <p className="text-[11px] text-muted-foreground/60 mt-0.5">{new Date(c.lastMessageAt).toLocaleString()}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">{new Date(c.lastMessageAt).toLocaleString()}</p>
                   )}
                 </button>
               ))}
@@ -193,7 +193,7 @@ export default function WhatsAppPage() {
                   )}
                 >
                   {m.content}
-                  <div className={cn('text-[11px] mt-1', m.direction === 'inbound' ? 'text-muted-foreground/60' : 'text-white/70')}>
+                  <div className={cn('text-[11px] mt-1', m.direction === 'inbound' ? 'text-muted-foreground' : 'text-white/70')}>
                     {new Date(m.createdAt).toLocaleString()} · {m.status}
                   </div>
                 </div>

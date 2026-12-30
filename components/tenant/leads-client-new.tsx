@@ -96,7 +96,7 @@ function KanbanColumn({ status, leads, onNavigate }: { status: string; leads: Le
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold truncate">{lead.first_name} {lead.last_name}</p>
-                {lead.company_name&&<p className="text-xs text-muted-foreground/80 truncate">{lead.company_name}</p>}
+                {lead.company_name&&<p className="text-xs text-muted-foreground truncate">{lead.company_name}</p>}
               </div>
             </div>
             {lead.budget&&<div className="mt-2 flex items-center gap-1 text-xs text-emerald-600 font-bold"><DollarSign className="w-3.5 h-3.5"/>{formatCurrency(lead.budget)}</div>}
@@ -752,7 +752,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                         <div className="min-w-0">
                           <p className="text-sm font-semibold hover:text-violet-600 transition-colors truncate">{lead.first_name} {lead.last_name}</p>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                            {lead.title&&<span className="text-xs text-muted-foreground/80 truncate max-w-[120px]">{lead.title}</span>}
+                            {lead.title&&<span className="text-xs text-muted-foreground truncate max-w-[120px]">{lead.title}</span>}
                             {lifecycle&&<Badge variant="secondary" className="text-xs h-5 px-1.5 gap-0.5"><lifecycle.icon className="w-2.5 h-2.5"/>{lifecycle.label}</Badge>}
                             {Array.isArray(lead.tags) && lead.tags.slice(0, 2).map((tag: string) => (
                               <span key={tag} className="text-xs bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-1.5 py-0 rounded font-medium border border-blue-100 dark:border-blue-800">
@@ -760,7 +760,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                               </span>
                             ))}
                             {Array.isArray(lead.tags) && lead.tags.length > 2 && (
-                              <span className="text-xs text-muted-foreground/80">+{lead.tags.length - 2}</span>
+                              <span className="text-xs text-muted-foreground">+{lead.tags.length - 2}</span>
                             )}
                           </div>
                         </div>
@@ -768,7 +768,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                     </td>
                     <td className="px-4 py-3">
                       {lead.company_name?<div className="flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5 text-muted-foreground shrink-0"/><span className="text-sm truncate max-w-[140px]">{lead.company_name}</span></div>:<span className="text-sm text-muted-foreground">—</span>}
-                      {lead.assigned_name&&<div className="flex items-center gap-1 mt-0.5"><User className="w-3 h-3 text-muted-foreground"/><span className="text-xs text-muted-foreground/80">{lead.assigned_name}</span></div>}
+                      {lead.assigned_name&&<div className="flex items-center gap-1 mt-0.5"><User className="w-3 h-3 text-muted-foreground"/><span className="text-xs text-muted-foreground">{lead.assigned_name}</span></div>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="space-y-0.5">
@@ -799,12 +799,12 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                       <div className="space-y-1">
                         {lead.budget&&<div className="flex items-center gap-1 text-xs font-semibold text-emerald-600"><DollarSign className="w-3 h-3"/>{formatCurrency(lead.budget)}</div>}
                         {authority&&lead.authority_level!=='unknown'&&<span className={cn('text-xs font-bold px-1.5 py-0.5 rounded',authority.bg,authority.color)}>{authority.label}</span>}
-                        {lead.timeline&&<div className="flex items-center gap-1 text-xs text-muted-foreground/80"><Clock className="w-3 h-3"/>{lead.timeline}</div>}
+                        {lead.timeline&&<div className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="w-3 h-3"/>{lead.timeline}</div>}
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Activity className="w-3 h-3 shrink-0"/>{lead.last_activity_at?<span>{formatDate(lead.last_activity_at)}</span>:<span className="italic">No activity</span>}</div>
-                      {lead.lead_source&&<div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground/80"><Globe className="w-3 h-3"/>{SOURCE_LABELS[lead.lead_source]||lead.lead_source}</div>}
+                      {lead.lead_source&&<div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground"><Globe className="w-3 h-3"/>{SOURCE_LABELS[lead.lead_source]||lead.lead_source}</div>}
                     </td>
                     <td className="px-4 py-3">
                       <DropdownMenu>

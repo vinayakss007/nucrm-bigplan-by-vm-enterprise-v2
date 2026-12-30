@@ -170,7 +170,7 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
                   </div>
                   {message.subject && message.body && <p className="text-xs text-muted-foreground truncate mt-0.5">{message.body}</p>}
                   {message.aiSummary && <p className="text-xs text-muted-foreground mt-0.5">{message.aiSummary}</p>}
-                  <p className="text-[11px] text-muted-foreground/60 mt-0.5">
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     {new Date(message.occurredAt).toLocaleString()} · {message.channel}
                     {message.status ? ` · ${message.status}` : ''}
                   </p>
@@ -194,7 +194,7 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
                 <span className="text-[11px] px-1.5 py-0.5 bg-muted rounded capitalize text-muted-foreground">{entry.type}</span>
               </div>
               {entry.description && <p className="text-xs text-muted-foreground truncate mt-0.5">{entry.description}</p>}
-              <p className="text-[11px] text-muted-foreground/60 mt-0.5">{new Date(entry.created_at).toLocaleString()}</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">{new Date(entry.created_at).toLocaleString()}</p>
             </div>
           </div>
         );

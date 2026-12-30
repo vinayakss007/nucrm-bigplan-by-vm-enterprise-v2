@@ -19,11 +19,10 @@
     /* Secondary text: a visible grey, kept well above WCAG AA (4.5:1) because
        the 125% root (7160b95de) was chosen for legibility. Was 215 10% 20%
        (11-13:1, near-black, no hierarchy against the 0% foreground).
-       215 16% 23% is as light as it can go while the opacity variants pages
-       use stay AA: /80 6.1:1 and /70 4.6:1 on a hovered accent/30 row (the
-       old near-black gave /70 4.87:1). 36% failed axe at /80 in the #4393 E2E.
-       Going lighter needs the /70 and /80 usages moved to the solid token first. */
-    --muted-foreground: 215 16% 23%;
+       215 16% 36%: text uses the solid token (#5343 moved the /70 and /80
+       text usages over; 36% at /80 failed axe in the #4393 E2E), so it is
+       AA on every surface and on a hovered accent/30 row. */
+    --muted-foreground: 215 16% 36%;
     --destructive: 0 72% 48%; /* white text 5.01:1 (was 0 80% 56%, 4.01:1) */
     --destructive-foreground: 0 0% 98%;
     --border: 220 11% 86%;
@@ -58,8 +57,9 @@
     --secondary-foreground: 0 0% 100%;
     --muted: 222 20% 14%;
     /* Was 215 14% 88% (12-14:1, almost as bright as the white foreground).
-       215 16% 72%: AA at /80 on a hovered row (5.68:1) as well as solid. */
-    --muted-foreground: 215 16% 72%;
+       215 16% 68%: AA solid on every surface and on a hovered row; text no
+       longer uses the /70 and /80 variants (#5343). */
+    --muted-foreground: 215 16% 68%;
     --destructive: 0 70% 52%;
     --destructive-foreground: 0 0% 98%;
     --border: 222 16% 18%;

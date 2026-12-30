@@ -21,7 +21,7 @@ export default function FollowUpsWidget({ data }: WidgetProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Follow Ups</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Follow Ups</p>
         <Link href="/tenant/follow-ups/missed" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
       </div>
 
@@ -42,7 +42,7 @@ export default function FollowUpsWidget({ data }: WidgetProps) {
       )}
 
       {items.length === 0 ? (
-        <p className="text-xs font-medium text-muted-foreground/70 text-center py-5">No follow-ups due</p>
+        <p className="text-xs font-medium text-muted-foreground text-center py-5">No follow-ups due</p>
       ) : (
         <div className="divide-y divide-border">
           {items.slice(0, 5).map((f: Record<string, unknown>) => {

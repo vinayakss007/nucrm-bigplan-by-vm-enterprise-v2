@@ -79,7 +79,7 @@ export function ErrorFallback({
 
         {/* The only error detail shown to the user. Correlates with Sentry. */}
         {error.digest && (
-          <p className="text-xs text-muted-foreground/50 mb-4 font-mono">
+          <p className="text-xs text-muted-foreground mb-4 font-mono">
             Error ID: {error.digest}
           </p>
         )}

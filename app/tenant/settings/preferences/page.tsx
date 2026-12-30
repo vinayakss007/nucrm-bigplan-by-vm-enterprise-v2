@@ -456,7 +456,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div>
       <label htmlFor={id} className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
       {labelFieldControl(id, label, children)}
-      {hint && <p className="text-[11px] text-muted-foreground/70 mt-1">{hint}</p>}
+      {hint && <p className="text-[11px] text-muted-foreground mt-1">{hint}</p>}
     </div>
   );
 }
