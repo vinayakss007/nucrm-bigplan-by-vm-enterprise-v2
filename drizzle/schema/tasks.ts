@@ -63,5 +63,8 @@ export const tasks = pgTable('tasks', {
   drz2255_idx_tasks_custom_fields_g: index('idx_tasks_custom_fields_g').using('gin', table.customFields),
   drz2255_idx_tasks_company_id: index('idx_tasks_company_id').on(table.companyId),
   drz2255_idx_tasks_lead_id: index('idx_tasks_lead_id').on(table.leadId),
-  drz2255_idx_tasks_ticket_id: index('idx_tasks_ticket_id').on(table.ticketId),};
+  drz2255_idx_tasks_ticket_id: index('idx_tasks_ticket_id').on(table.ticketId),
+  // 0155 (#4774)
+  drz2255_idx_tasks_title_trgm: index('idx_tasks_title_trgm').using('gin', sql`title gin_trgm_ops`),
+  drz2255_idx_tasks_description_trgm: index('idx_tasks_description_trgm').using('gin', sql`description gin_trgm_ops`),};
 });
