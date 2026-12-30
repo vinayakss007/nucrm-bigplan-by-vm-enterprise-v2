@@ -62,8 +62,7 @@ export interface Lead {
   lead_source?: string; score?: number; assigned_name?: string; assigned_to?: string; linkedin_url?: string;
   country?: string; city?: string; tags?: string[]; notes?: string; created_at?: string; last_activity_at?: string;
   requested_product_name?: string; requested_service_name?: string; team_name?: string;
-  /** Optimistic-lock token sent back on save (H3 audit). */
-  updated_at?: string | Date;
+  updated_at?: string | Date; // optimistic-lock token sent back on save (H3 audit)
 }
 
 export interface Activity { id: string; description?: string; performed_at?: string; performed_by_name?: string }
@@ -164,16 +163,13 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
     setEditSaving(true);
     try {
       await fetchJsonOrThrow(`/api/tenant/leads/${lead.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...editForm, ...expectedVersion(lead.updated_at) }),
       });
       toast.success('Lead updated');
       setShowEdit(false);
       router.refresh();
-    } catch (err) {
-      showSaveError(err, 'Failed to update lead');
-    } finally {
+    } catch (err) { showSaveError(err, 'Failed to update lead'); } finally {
       setEditSaving(false);
     }
   };

@@ -66,8 +66,7 @@ interface DealDetail {
   description?: string | null;
   notes?: string | null;
   created_at?: Date | string | null;
-  /** Optimistic-lock token sent back on save (H3 audit). */
-  updatedAt?: Date | string | null;
+  updatedAt?: Date | string | null; // optimistic-lock token sent back on save (H3 audit)
   contact_id?: string | null;
   first_name?: string | null;
   last_name?: string | null;
@@ -202,8 +201,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
       const stageIsId = stages.some(s => s.id === stageValue);
       // #3408: a refused edit throws with the server's reason and keeps the dialog open.
       await fetchJsonOrThrow(`/api/tenant/deals/${deal.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...rest,
           ...(stageIsId ? { stage_id: stageValue } : { stage: stageValue }),
@@ -215,9 +213,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
       toast.success('Deal updated');
       setShowEdit(false);
       router.refresh();
-    } catch (err) {
-      showSaveError(err, 'Failed to update deal');
-    } finally {
+    } catch (err) { showSaveError(err, 'Failed to update deal'); } finally {
       setSaving(false);
     }
   };

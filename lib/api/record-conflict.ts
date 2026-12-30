@@ -22,6 +22,7 @@ import { NextResponse } from 'next/server';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { db } from '@/drizzle/db';
+import { ConcurrencyError } from '@/lib/concurrency';
 import { apiFail } from '@/lib/api/api-envelope';
 import { enforceFieldRead } from '@/lib/rbac/enforce';
 import type { AuthContext } from '@/lib/auth/middleware';
@@ -92,4 +93,18 @@ export async function recordConflictResponse(
     apiFail(RECORD_CONFLICT_CODE, RECORD_CONFLICT_MESSAGE, { current }),
     { status: 409 },
   );
+}
+
+/**
+ * Run a guarded write. When the client sent a version, a ConcurrencyError
+ * (the guarded UPDATE matched no row because the record moved on) becomes
+ * `null` so the caller answers the 409; otherwise it propagates unchanged.
+ */
+export async function unlessStale<T>(expected: Date | null | undefined, write: () => Promise<T>): Promise<T | null> {
+  try {
+    return await write();
+  } catch (err) {
+    if (expected && err instanceof ConcurrencyError) return null;
+    throw err;
+  }
 }

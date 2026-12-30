@@ -18,9 +18,9 @@ import { fireWebhooks } from '@/lib/webhooks';
 import { notifyTenantMembers } from '@/lib/notifications';
 import { logError } from '@/lib/errors-server';
 import { cache } from '@/lib/cache';
-import { withConcurrencyGuard, ConcurrencyError } from '@/lib/concurrency';
+import { withConcurrencyGuard } from '@/lib/concurrency';
 import { updatedAtMs } from '@/lib/api/concurrency';
-import { readExpectedUpdatedAt, isSameUpdatedAt, recordConflictResponse } from '@/lib/api/record-conflict';
+import { readExpectedUpdatedAt, isSameUpdatedAt, recordConflictResponse, unlessStale } from '@/lib/api/record-conflict';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
@@ -107,9 +107,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
 
     const dealId = (await params).id;
     const rawBody = await readJsonBody(req);
-    // H3 audit: the `updated_at` the client loaded. `_version` / `updated_at`
-    // are the keys this route accepted before; `expectedUpdatedAt` is the one
-    // the other tenant routes use. Absent = old behaviour.
+    // H3 audit: client's loaded version (legacy keys `_version`/`updated_at` still accepted). Absent = old behaviour.
     const precondition = readExpectedUpdatedAt(rawBody, ['expectedUpdatedAt', '_version', 'updated_at']);
     if (!precondition.ok) return precondition.response;
     const expectedUpdatedAt = precondition.value;
@@ -176,25 +174,17 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }
     }
 
-    // Optimistic concurrency check: reject early if the client version is stale
-    if (expectedUpdatedAt && !isSameUpdatedAt(expectedUpdatedAt, prev.updatedAt)) {
-      return recordConflictResponse(ctx, 'deals', deals, dealId);
-    }
-    // The UPDATE compares against the client's version when it sent one, so a
-    // write that lands between the read above and the UPDATE still loses.
+    // Optimistic concurrency: reject a stale client version early; the UPDATE re-checks it (lockBase).
+    if (expectedUpdatedAt && !isSameUpdatedAt(expectedUpdatedAt, prev.updatedAt)) return recordConflictResponse(ctx, 'deals', deals, dealId);
     const lockBase = expectedUpdatedAt ?? prev.updatedAt!;
 
     // #2597 A3 producer: a rule-matched edit is staged on an approval request
     // and the deal stays untouched until the final step approves it. Without
     // this the approval inbox had no producer at all.
-    const staged = await stageDealPatchResponse(
-      ctx, dealId, { ...prev, ...v, amount: normalizedAmount }, v, prev.updatedAt!,
-    );
+    const staged = await stageDealPatchResponse(ctx, dealId, { ...prev, ...v, amount: normalizedAmount }, v, prev.updatedAt!);
     if (staged) return staged;
 
-    const updateData: Partial<typeof deals.$inferInsert> = {
-      updatedAt: new Date(),
-    };
+    const updateData: Partial<typeof deals.$inferInsert> = { updatedAt: new Date() };
 
     // Map request fields to columns explicitly. Spreading the validated body
     // would put snake_case keys (`stage_id`, `contact_id`, …) and request-only
@@ -218,40 +208,34 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       updateData.stageEnteredAt = new Date();
     }
 
-    let row: typeof deals.$inferSelect | undefined;
-    try {
-      [row] = await db.transaction(async (tx) => {
-        const whereConditions = [eq(deals.id, dealId), eq(deals.tenantId, ctx.tenantId), sql`${deals.deletedAt} IS NULL`];
-        const [r] = await withConcurrencyGuard(
-          () => tx
-            .update(deals)
-            .set(updateData)
-            .where(and(...whereConditions, updatedAtMs(deals, lockBase)))
-            .returning(),
-          'Deal',
-          lockBase,
-        );
+    const written = await unlessStale(expectedUpdatedAt, () => db.transaction(async (tx) => {
+      const whereConditions = [eq(deals.id, dealId), eq(deals.tenantId, ctx.tenantId), sql`${deals.deletedAt} IS NULL`];
+      const [r] = await withConcurrencyGuard(
+        () => tx
+          .update(deals)
+          .set(updateData)
+          .where(and(...whereConditions, updatedAtMs(deals, lockBase)))
+          .returning(),
+        'Deal',
+        lockBase,
+      );
 
-        if (updateData.stageId && prev.stageId !== updateData.stageId) {
-          await tx.insert(activities).values({
-            tenantId: ctx.tenantId,
-            userId: ctx.userId,
-            entityId: dealId,
-            entityType: 'deal',
-            eventType: 'deal_update',
-            description: `Deal stage: ${prev.stageId} → ${updateData.stageId}`,
-            metadata: { stage_from: prev.stageId, stage_to: updateData.stageId, action: 'stage_change' },
-          });
-        }
-
-        return [r];
-      });
-    } catch (err) {
-      if (expectedUpdatedAt && err instanceof ConcurrencyError) {
-        return recordConflictResponse(ctx, 'deals', deals, dealId);
+      if (updateData.stageId && prev.stageId !== updateData.stageId) {
+        await tx.insert(activities).values({
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          entityId: dealId,
+          entityType: 'deal',
+          eventType: 'deal_update',
+          description: `Deal stage: ${prev.stageId} → ${updateData.stageId}`,
+          metadata: { stage_from: prev.stageId, stage_to: updateData.stageId, action: 'stage_change' },
+        });
       }
-      throw err;
-    }
+
+      return [r];
+    }));
+    if (!written) return recordConflictResponse(ctx, 'deals', deals, dealId);
+    const [row] = written;
 
     if (updateData.stageId && prev.stageId !== updateData.stageId) {
       // The resolver always returns the destination stage NAME whenever a stage

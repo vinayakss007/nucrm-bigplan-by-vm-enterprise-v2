@@ -225,8 +225,7 @@ export default function ContactDetailClient({
   const [leadsFailed, setLeadsFailed] = useState(false);
   const [callsFailed, setCallsFailed] = useState(false);
   const [editing, setEditing]       = useState(false);
-  // H3 audit: the contact version this page last loaded or wrote itself. Sent
-  // as expectedUpdatedAt so a save never silently overwrites someone else's.
+  // H3 audit: version last loaded/written here, sent as expectedUpdatedAt.
   const [version, setVersion]       = useState<string | null>(initialContact.updated_at || null);
   const [editForm, setEditForm]     = useState<ContactFormState>({ ...initialContact, tags: Array.isArray(initialContact.tags) ? initialContact.tags.join(', ') : '' });
   const [noteText, setNoteText]     = useState('');
@@ -307,14 +306,8 @@ export default function ContactDetailClient({
       const data = await fetchJsonOrThrow<{ data: ActivityRow; contact_updated_at?: string }>(`/api/tenant/contacts/${contact.id}/notes`, {
         method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ type: noteType, description: noteText.trim(), ...expectedVersion(version) }),
       });
-      // The note bumps the contact's updated_at; adopt it only when the server
-      // confirms nobody else changed the contact in between.
       if (data.contact_updated_at) setVersion(data.contact_updated_at);
-      setActivities((prev) => [{
-        ...data.data,
-        full_name: 'You',
-        created_at: new Date().toISOString(),
-      }, ...prev]);
+      setActivities((prev) => [{ ...data.data, full_name: 'You', created_at: new Date().toISOString() }, ...prev]);
       setNoteText('');
       toast.success(`${noteType === 'note' ? 'Note' : noteType.charAt(0).toUpperCase() + noteType.slice(1)} logged`);
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to log activity'); }
@@ -356,9 +349,7 @@ export default function ContactDetailClient({
   // ── Save edit ────────────────────────────────────────────────
   const saveEdit = async () => {
     setSavingEdit(true);
-    const tagsArray = editForm.tags
-      ? editForm.tags.split(',').map((t: string) => t.trim()).filter(Boolean)
-      : [];
+    const tagsArray = editForm.tags ? editForm.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [];
 
     let data: { data: ContactDetailData };
     try {
@@ -366,8 +357,7 @@ export default function ContactDetailClient({
         method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...editForm, tags: tagsArray, ...expectedVersion(version) }),
       });
     } catch (err) { showSaveError(err, 'Failed to update contact'); setSavingEdit(false); return; }
-    const saved = data.data as ContactDetailData & { updatedAt?: string };
-    setVersion(saved.updatedAt ?? saved.updated_at ?? version);
+    setVersion((data.data as ContactDetailData & { updatedAt?: string }).updatedAt ?? data.data.updated_at ?? version);
     setContact(data.data);
     setEditing(false); setSavingEdit(false);
     toast.success('Contact updated');
