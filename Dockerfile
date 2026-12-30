@@ -8,6 +8,9 @@
 # drifting. `.github/dependabot.yml` enables the `docker` ecosystem, so the pin
 # is refreshed by a PR rather than by memory — bump it on every Node security
 # release. See docs/runbooks/dependency-upgrades.md.
+#
+# The major must match `.nvmrc`, which every GitHub workflow reads through
+# `actions/setup-node` `node-version-file`, so CI tests the runtime that ships.
 
 # Stage 1: Dependencies
 FROM node:26.15.1-alpine AS deps
