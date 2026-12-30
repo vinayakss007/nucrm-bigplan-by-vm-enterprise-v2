@@ -30,6 +30,7 @@ import QuickAddCatalogueFields from '@/components/tenant/quick-add-catalogue-fie
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { useDeleteWithUndo } from '@/lib/use-delete-with-undo';
 import LeadImportModal from '@/components/tenant/lead-import-modal';
+import { useOpenCreateParam } from '@/hooks/use-open-create-param';
 
 const PIPELINE_CONFIG = {
   new:         { label: 'New',          color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',        ring: 'ring-slate-300',  dot: 'bg-slate-400',   icon: Star,        hex: '#94a3b8' },
@@ -50,14 +51,12 @@ const LIFECYCLE_STAGES = {
   customer:                 { label: 'Customer',    icon: Zap },
   evangelist:               { label: 'Evangelist',  icon: Users },
 };
-
 const AUTHORITY_LEVELS = {
   decision_maker: { label: 'Decision Maker', color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-900/20' },
   influencer:     { label: 'Influencer',     color: 'text-sky-600 dark:text-sky-400',         bg: 'bg-sky-50 dark:bg-sky-900/20' },
   user:           { label: 'End User',       color: 'text-gray-600 dark:text-gray-400',       bg: 'bg-gray-50 dark:bg-gray-900/20' },
   unknown:        { label: 'Unknown',        color: 'text-muted-foreground',                  bg: '' },
 };
-
 const SOURCE_LABELS: Record<string,string> = {
   website:'Website', referral:'Referral', cold_outreach:'Cold Outreach',
   social_media:'Social', event:'Event', inbound:'Inbound', advertisement:'Ad', other:'Other',
@@ -362,6 +361,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
   const [sortBy, setSortBy] = useState('created_at');
   const [sortOrder, setSortOrder] = useState('DESC');
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  useOpenCreateParam(() => setShowQuickAdd(true)); // header "+ New → Lead" (?action=create)
   const [showImport, setShowImport] = useState(false);
   const [viewMode, setViewMode] = useState<'table'|'kanban'>(defaultView === 'kanban' || defaultView === 'card' ? 'kanban' : 'table');
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set());

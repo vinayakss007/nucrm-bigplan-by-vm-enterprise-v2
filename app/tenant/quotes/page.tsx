@@ -19,6 +19,7 @@ import { quotePayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RecordPicker } from '@/components/tenant/record-picker';
+import { useOpenCreateParam } from '@/hooks/use-open-create-param';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Quote {
@@ -67,6 +68,8 @@ function QuotesPageInner() {
   const [showModal, setShowModal] = useState(
     searchParams.get('new') === '1' || (searchParams.get('action') === 'create' && !!initialDealId),
   );
+  // "+ New → Quote" in the header links to ?action=create (no deal_id).
+  useOpenCreateParam(() => setShowModal(true));
   const [contactFilter, setContactFilter] = useState(initialContactId);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');

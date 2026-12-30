@@ -21,12 +21,16 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import BugReportButton from '@/components/shared/bug-report-button';
 import LocaleSwitcher from '@/components/shared/locale-switcher';
 import { useTranslation } from '@/lib/i18n/provider';
+import QuickCreateMenu from './quick-create-menu';
 import type {
   TenantInfo, ProfileInfo, HeaderNotification, HeaderSearchResults,
 } from './types';
 
-export default function TenantHeader({ tenant, profile, roleSlug, onToggleSidebar }: {
-  tenant: TenantInfo; profile: ProfileInfo; roleSlug: string; onToggleSidebar?: () => void;
+export default function TenantHeader({ tenant, profile, roleSlug, permissions, isAdmin, onToggleSidebar }: {
+  tenant: TenantInfo; profile: ProfileInfo; roleSlug: string;
+  /** Same permission map and admin flag the sidebar receives; gate the "+ New" menu. */
+  permissions?: Record<string, boolean>; isAdmin?: boolean;
+  onToggleSidebar?: () => void;
 }) {
   const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
   const { unreadCount }           = useNotifications();
@@ -295,6 +299,9 @@ export default function TenantHeader({ tenant, profile, roleSlug, onToggleSideba
 
       {/* Right side */}
       <div className="flex items-center gap-1 ml-auto shrink-0">
+        {/* "+ New" quick-create menu: only the record types this user can create. */}
+        <QuickCreateMenu permissions={permissions} isAdmin={isAdmin} />
+
         {/* Beta bug-report button — files straight to the operator's inbox (#beta).
             Hidden on phones: with refresh/theme also present it squeezed the
             search field to a sliver at 360px. */}

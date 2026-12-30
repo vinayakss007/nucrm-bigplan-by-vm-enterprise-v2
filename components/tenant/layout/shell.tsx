@@ -202,6 +202,7 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
           <PlanLimitBanner/>
           <TenantHeader
             tenant={tenant} profile={profile} roleSlug={roleSlug}
+            permissions={permissions} isAdmin={isAdmin}
             onToggleSidebar={() => { if (window.innerWidth < 768) setMobileOpen(o=>!o); else toggle(); }}
           />
           <main ref={mainRef} id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto scrollbar-thin p-4 sm:p-5 page-enter focus:outline-none" role="main">
