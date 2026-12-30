@@ -2114,7 +2114,7 @@ NOW() - interval '30 days'`, each followed by `v_count := v_count + 1`, and `RET
   already inside the accepted set.
 - **Left alone on purpose — the far bigger half: nothing enforces a retention policy.** A retention row is
   metadata today. Grepping for readers of the table across `app/api/cron/`, `lib/`, `scripts/`, `worker.ts` and
-  `deploy/cron/crontab` returns exactly one hit, and it is not enforcement: `lib/compliance/soc2.ts:306` (re-pinned 2026-12-11 from :303 — **#4055**) runs
+  `deploy/cron/crontab` returns exactly one hit, and it is not enforcement: `lib/compliance/soc2.ts:325` (re-pinned 2026-12-30 from :306 by the marketing-claims audit, which also made P1.1 report `warning` because nothing applies the policies; earlier re-pinned 2026-12-11 from :303 — **#4055**) runs
   `SELECT COUNT(*) … WHERE tenant_id = … AND is_active = true` purely to score SOC 2 control P1.1, which then
   reports `pass` on the words "Data retention policies are configured **and enforced**" (`:312-313`).
   `last_executed_at` (`drizzle/schema/compliance.ts:45`) has no writer anywhere — only the migration that created

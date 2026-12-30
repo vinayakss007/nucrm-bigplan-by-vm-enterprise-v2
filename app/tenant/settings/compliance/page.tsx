@@ -13,6 +13,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { GdprErasureButton } from '@/components/tenant/settings/gdpr-erasure-button';
 import { ShieldX } from 'lucide-react';
+import { SOC2_DISCLAIMER } from '@/lib/compliance/soc2-disclaimer';
 
 /** Hand the payload the API already produced to the operator as a file. */
 function downloadJson(filename: string, value: unknown) {
@@ -145,7 +146,7 @@ export default function ComplianceSettingsPage() {
         body: JSON.stringify({ periodDays: 90 }),
       });
     },
-    onSuccess: () => { setMessage({ type: 'success', text: 'SOC 2 report generated successfully.' }); invalidate('soc2'); },
+    onSuccess: () => { setMessage({ type: 'success', text: 'SOC 2 self-assessment generated.' }); invalidate('soc2'); },
     onError: (e: Error) => setMessage({ type: 'error', text: e.message || 'Network error' }),
   });
 
@@ -183,7 +184,7 @@ export default function ComplianceSettingsPage() {
       <div>
         <h1 className="text-2xl font-bold text-foreground">Compliance</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Manage data retention policies, GDPR requests, and SOC 2 compliance reports.
+          Manage data retention policies, GDPR requests, and SOC 2 self-assessment reports.
         </p>
       </div>
 
@@ -426,8 +427,9 @@ export default function ComplianceSettingsPage() {
             disabled={saving}
             className="rounded-md bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50"
           >
-            {saving ? 'Generating...' : 'Generate SOC 2 Report'}
+            {saving ? 'Generating...' : 'Generate SOC 2 Self-Assessment'}
           </button>
+          <p className="text-sm text-muted-foreground">{SOC2_DISCLAIMER}</p>
 
           {soc2Reports.length > 0 && (
             <div className="space-y-4">
@@ -452,7 +454,7 @@ export default function ComplianceSettingsPage() {
                       {soc2Reports.map((r) => (
                         <tr key={r.id}>
                           <td className="px-4 py-3 text-sm text-foreground">
-                            SOC 2 Compliance Report
+                            SOC 2 self-assessment (not an attestation)
                           </td>
                           <td className="px-4 py-3 text-sm">
                             <span

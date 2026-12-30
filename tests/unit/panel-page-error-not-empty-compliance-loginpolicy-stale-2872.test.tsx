@@ -313,7 +313,7 @@ describe('compliance · the operator’s own write is the trigger (#2872)', () =
     expect(offered(/request data export/i)).toBe(true);
     expect(offered(/request data deletion/i)).toBe(true);
     openTab('SOC 2');
-    expect(offered(/generate soc 2 report/i)).toBe(true);
+    expect(offered(/generate soc 2 self-assessment/i)).toBe(true);
   });
 
   it('keeps a refused refresh off the tab the operator is not standing in', () => {
@@ -353,10 +353,11 @@ describe('compliance · the operator’s own write is the trigger (#2872)', () =
   it('a refused SOC 2 refresh keeps the reports and names the reaping it hides', () => {
     mountCompliance({ [SOC2]: refusedRefresh(SOC2_REPORTS) });
     openTab('SOC 2');
-    expect(screen.getByText('SOC 2 Compliance Report')).toBeTruthy();
+    // Marketing-claims audit: the report is labelled a self-assessment, not an attestation.
+    expect(screen.getByText('SOC 2 self-assessment (not an attestation)')).toBeTruthy();
     expect(alerts()).toContain('the reports below are the last read');
     expect(alerts()).toContain('reap as failed');
-    expect(screen.getByRole('button', { name: /generate soc 2 report/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /generate soc 2 self-assessment/i })).toBeTruthy();
   });
 
   it('the SOC 2 and GDPR outages retry their own read, never the retention one', () => {
