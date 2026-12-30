@@ -136,6 +136,27 @@ describe('ModuleRegistry.install enforces paid add-ons', () => {
   });
 });
 
+describe('grandfathered unpaid add-ons', () => {
+  it('an active paid add-on with no purchase keeps working and is logged', async () => {
+    const { logger } = await import('@/lib/logger');
+    const { GRANDFATHERED_ADDON_LOG } = await import('@/lib/modules/registry');
+    vi.mocked(logger.warn).mockClear();
+    registryAndLedger([]);
+    s.tenantModuleRow = { forceEnabled: false, status: 'active' };
+    expect((await ModuleRegistry.install('t1', 'lead-warming', 'u1')).ok).toBe(true);
+    expect(logger.warn).toHaveBeenCalledWith(GRANDFATHERED_ADDON_LOG, expect.objectContaining({ tenantId: 't1', moduleId: 'lead-warming', plan: 'pro' }));
+  });
+
+  it('a paid-for active add-on is not logged as grandfathered', async () => {
+    const { logger } = await import('@/lib/logger');
+    vi.mocked(logger.warn).mockClear();
+    registryAndLedger([{ eventType: ADDON_PURCHASED_EVENT }]);
+    s.tenantModuleRow = { forceEnabled: false, status: 'active' };
+    expect((await ModuleRegistry.install('t1', 'lead-warming', 'u1')).ok).toBe(true);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
 describe('/api/tenant/modules answers 402 ADDON_NOT_PURCHASED', () => {
   function req(method: string, body: unknown) {
     return new NextRequest('http://localhost/api/tenant/modules', {
@@ -160,17 +181,55 @@ describe('/api/tenant/modules answers 402 ADDON_NOT_PURCHASED', () => {
   });
 });
 
-describe('tenant template installs skip unpurchased add-ons', () => {
-  it('requireAddonEntitlement reports the add-on as failed instead of installing it', async () => {
+// #5305 (c): a tenant applying a template gets only what its plan allows, and is told what was
+// left out; the super-admin assign route (no options) is a grant and installs everything.
+describe('tenant template installs respect the plan and report skipped modules', () => {
+  async function setup() {
     const autoInstall = await import('@/lib/modules/auto-install');
-    vi.spyOn(ModuleRegistry, 'checkAddonEntitlement').mockImplementation(async (_t, id) =>
-      id === 'lead-warming' ? { ok: false, code: ADDON_NOT_PURCHASED } : { ok: true });
+    const plan = vi.spyOn(ModuleRegistry, 'checkPlanGate').mockImplementation(async (_t, id) =>
+      id === 'whatsapp-bot' ? { ok: false, error: 'Not available on your plan' } : { ok: true });
+    const paid = vi.spyOn(ModuleRegistry, 'checkAddonEntitlement').mockImplementation(async (_t, id) =>
+      id === 'lead-warming' ? { ok: false, code: ADDON_NOT_PURCHASED, error: 'paid add-on' } : { ok: true });
     const resolve = await import('@/lib/templates/resolve');
-    vi.spyOn(resolve, 'resolveTemplate').mockResolvedValue({ modules: ['core-crm', 'lead-warming'] } as never);
+    const tpl = vi.spyOn(resolve, 'resolveTemplate').mockResolvedValue({ modules: ['core-crm', 'lead-warming', 'whatsapp-bot'] } as never);
     registryAndLedger([]);
-    const r = await autoInstall.installTemplateModules('t1', 'x', { requireAddonEntitlement: true });
-    expect(r.failed).toEqual(['lead-warming']);
-    expect(r.installed).toBe(1);
+    return { autoInstall, restore: () => { plan.mockRestore(); paid.mockRestore(); tpl.mockRestore(); } };
+  }
+
+  it('asTenant skips modules off the plan and unpurchased add-ons, and says why', async () => {
+    const { autoInstall, restore } = await setup();
+    try {
+      const r = await autoInstall.installTemplateModules('t1', 'x', { asTenant: true });
+      expect(r.installed).toBe(1);
+      expect(r.failed).toEqual([]);
+      expect(r.skipped).toEqual([
+        { moduleId: 'lead-warming', reason: 'addon_not_purchased', message: 'paid add-on' },
+        { moduleId: 'whatsapp-bot', reason: 'not_on_plan', message: 'Not available on your plan' },
+      ]);
+    } finally { restore(); }
+  });
+
+  it('without asTenant (super-admin assign) no gate runs and nothing is skipped', async () => {
+    const { autoInstall, restore } = await setup();
+    try {
+      const r = await autoInstall.installTemplateModules('t1', 'x');
+      expect(r.skipped).toEqual([]);
+      expect(r.installed).toBe(3);
+      expect(ModuleRegistry.checkPlanGate).not.toHaveBeenCalled();
+      expect(ModuleRegistry.checkAddonEntitlement).not.toHaveBeenCalled();
+    } finally { restore(); }
+  });
+
+  it('onboarding installs as the tenant and returns modulesSkipped; the super-admin assign route does not opt in', async () => {
+    const { readFileSync } = await import('node:fs');
+    const onboarding = readFileSync('app/api/tenant/onboarding/route.ts', 'utf8');
+    expect(onboarding).toContain("installTemplateModules(ctx.tenantId, v.templateId, { asTenant: true })");
+    expect(onboarding).toContain('modulesSkipped');
+    const { execSync } = await import('node:child_process');
+    const callers = execSync("grep -rl 'installTemplateModules(' app lib --include=*.ts", { encoding: 'utf8' }).trim().split('\n');
+    for (const file of callers.filter(f => !f.endsWith('onboarding/route.ts') && !f.endsWith('auto-install.ts'))) {
+      expect(readFileSync(file, 'utf8'), file).not.toContain('asTenant');
+    }
   });
 });
 

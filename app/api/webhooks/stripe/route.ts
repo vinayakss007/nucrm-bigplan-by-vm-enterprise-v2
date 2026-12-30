@@ -29,7 +29,7 @@ import {
   type CheckoutSessionLike,
 } from '@/lib/stripe-plan-resolution';
 import { apiFail } from '@/lib/api/api-envelope';
-import { addonModuleFromMetadata, applyAddonSubscriptionEvent, recordAddonCheckout } from '@/lib/billing/addon-subscriptions';
+import { addonModuleFromMetadata, handleAddonInvoice, applyAddonSubscriptionEvent, recordAddonCheckout, type AddonInvoiceLike } from '@/lib/billing/addon-subscriptions';
 
 const IDEMPOTENCY_TTL = 3600 * 24; // 24 hours
 
@@ -57,7 +57,7 @@ interface StripeSessionLike {
   line_items?: { data?: Array<{ price?: { id?: string } } | null> } | null;
 }
 
-interface StripeInvoiceLike {
+interface StripeInvoiceLike extends AddonInvoiceLike {
   id?: string;
   customer?: string | null;
   amount_paid?: number | null;
@@ -75,7 +75,7 @@ interface StripeInvoiceLike {
  * - customer.subscription.updated → Sync plan changes
  * - customer.subscription.deleted → Downgrade to free
  * - invoice.payment_succeeded → Record payment
- * - invoice.payment_failed → Flag tenant as past_due
+ * - invoice.payment_failed → Flag tenant as past_due (plan invoices only; add-on invoices leave the status)
  */
 export async function POST(request: NextRequest) {
   if (!isStripeConfigured()) {
@@ -193,8 +193,7 @@ const billing = createBillingWebhookReporter({ provider: '[Stripe]', source: 'we
 async function handleCheckoutCompleted(session: StripeSessionLike) {
   const tenantId = billing.eventTenant(session.metadata?.tenant_id, 'Checkout completed');
   if (!tenantId) return;
-  // A module add-on purchase is not a plan checkout; see lib/billing/addon-subscriptions.ts.
-  if (addonModuleFromMetadata(session.metadata)) return recordAddonCheckout(tenantId, session);
+  if (addonModuleFromMetadata(session.metadata)) return recordAddonCheckout(tenantId, session); // add-on, not a plan
 
   const customerId = session.customer;
   const subscriptionId = typeof session.subscription === 'string'
@@ -410,9 +409,9 @@ async function handlePaymentSucceeded(invoice: StripeInvoiceLike) {
   });
 
   if (tenant) {
-    // Ensure status is active after successful payment. The lookup above is a
-    // context-free read (`tenants_read_all` is USING(true)); the write is not.
-    await billing.patchTenant(tenant.id, { status: 'active', updatedAt: new Date() }, 'invoice.payment_succeeded');
+    // Ensure status is active after successful payment (the lookup above is a context-free
+    // read; the write is not). #5305: an add-on invoice says nothing about the plan.
+    if (!(await handleAddonInvoice(tenant.id, invoice, 'payment_succeeded'))) await billing.patchTenant(tenant.id, { status: 'active', updatedAt: new Date() }, 'invoice.payment_succeeded');
 
     // #1909: normalize Stripe's smallest-unit amount to decimal before
     // emitting to webhooks/automations, and include the real currency.
@@ -456,6 +455,7 @@ async function handlePaymentFailed(invoice: StripeInvoiceLike) {
   });
 
   if (tenant) {
+    if (await handleAddonInvoice(tenant.id, invoice, 'payment_failed')) return; // #5305: add-on, status unchanged
     await billing.patchTenant(tenant.id, { status: 'past_due', updatedAt: new Date() }, 'invoice.payment_failed');
 
     logger.warn(`[Stripe] Payment failed for tenant ${tenant.id} — marked as past_due`);

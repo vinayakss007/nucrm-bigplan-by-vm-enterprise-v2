@@ -243,9 +243,33 @@ export const BUILTIN_MODULES: ModuleManifest[] = [
 ];
 
 /**
+ * Whether `moduleId` costs extra on the tenant's current plan (see isPaidAddon). Reads the
+ * super-admin pricing in `modules.manifest` before the built-in manifest, as checkPlanGate does.
+ */
+export async function paidAddonOnPlan(planTx: RlsTransaction, tenantId: string, moduleId: string): Promise<{ paid: boolean; plan: string }> {
+  const manifest = BUILTIN_MODULES.find(m => m.id === moduleId);
+  const plan = await ModuleRegistry.getTenantPlan(tenantId);
+  if (!manifest) return { paid: false, plan };
+  const dbModule = await planTx.query.modules.findFirst({
+    where: eq(modules.id, moduleId),
+    columns: { manifest: true }
+  });
+  const savedPricing = (dbModule?.manifest as { pricing?: Record<string, { enabled?: boolean; price?: number }> } | undefined)?.pricing;
+  // Dynamic: auto-install imports BUILTIN_MODULES from this file at load time.
+  const { getDefaultModulesForPlan } = await import('@/lib/modules/auto-install');
+  return { paid: isPaidAddon(savedPricing || manifest.pricing, plan, moduleId, getDefaultModulesForPlan(plan)), plan };
+}
+
+/** Log line the owner greps for (and `scripts/backfill-addon-purchases.ts` reports in bulk). */
+export const GRANDFATHERED_ADDON_LOG = '[modules] grandfathered paid add-on: active without a purchase record';
+
+/**
  * Allowed without a purchase: a super-admin override (forceEnabled), a row that is already
  * active (re-saving settings changes nothing), a module that is free on the plan or one of the
  * plan's default modules, or a live `module_addon.purchased` ledger entry.
+ *
+ * Grandfathering: add-ons installed before the purchase ledger existed are active with no
+ * record. They keep working; the active-row case logs them so they can be found and backfilled.
  */
 async function readAddonGate(gateTx: RlsTransaction, tenantId: string, moduleId: string): Promise<{ok:boolean; error?:string; code?:string}> {
   const manifest = BUILTIN_MODULES.find(m => m.id === moduleId);
@@ -255,19 +279,16 @@ async function readAddonGate(gateTx: RlsTransaction, tenantId: string, moduleId:
     where: and(eq(tenantModules.tenantId, tenantId), eq(tenantModules.moduleId, moduleId), isNull(tenantModules.deletedAt)),
     columns: { forceEnabled: true, status: true }
   });
-  if (existing?.forceEnabled || existing?.status === 'active') return { ok: true };
+  if (existing?.forceEnabled) return { ok: true };
 
-  const dbModule = await gateTx.query.modules.findFirst({
-    where: eq(modules.id, moduleId),
-    columns: { manifest: true }
-  });
-  const savedPricing = (dbModule?.manifest as { pricing?: Record<string, { enabled?: boolean; price?: number }> } | undefined)?.pricing;
-  const plan = await ModuleRegistry.getTenantPlan(tenantId);
-  // Dynamic: auto-install imports BUILTIN_MODULES from this file at load time.
-  const { getDefaultModulesForPlan } = await import('@/lib/modules/auto-install');
-  if (!isPaidAddon(savedPricing || manifest.pricing, plan, moduleId, getDefaultModulesForPlan(plan))) return { ok: true };
-
-  if (await hasAddonEntitlement(gateTx, tenantId, moduleId)) return { ok: true };
+  const { paid, plan } = await paidAddonOnPlan(gateTx, tenantId, moduleId);
+  if (!paid) return { ok: true };
+  const entitled = await hasAddonEntitlement(gateTx, tenantId, moduleId);
+  if (existing?.status === 'active') {
+    if (!entitled) logger.warn(GRANDFATHERED_ADDON_LOG, { tenantId, moduleId, plan });
+    return { ok: true };
+  }
+  if (entitled) return { ok: true };
   return {
     ok: false,
     code: ADDON_NOT_PURCHASED,

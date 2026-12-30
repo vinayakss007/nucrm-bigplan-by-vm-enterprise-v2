@@ -121,31 +121,44 @@ export async function getTemplateModules(templateId: string): Promise<string[]> 
   return template.modules.filter(id => validModuleIds.has(id));
 }
 
+/** A template module that a tenant-initiated install left out, and why. */
+export interface SkippedTemplateModule {
+  moduleId: string;
+  reason: 'not_on_plan' | 'addon_not_purchased';
+  message?: string;
+}
+
 /**
  * Install template-specific modules for a tenant.
  * This installs only the modules defined in the industry template,
  * skipping any that are already installed.
+ *
+ * `asTenant` (#5305): a tenant applying a template gets only what its plan allows. Modules the
+ * plan does not offer (checkPlanGate) and paid add-ons it has not bought (checkAddonEntitlement)
+ * are skipped and returned in `skipped`, not `failed`, so the caller can tell the tenant why.
+ * The super-admin assign route omits it, because assigning a template is a grant.
  */
 export async function installTemplateModules(
   tenantId: string,
   templateId: string,
-  // A tenant applying a template must not get paid add-ons it has not bought; the super-admin
-  // assign route omits this, because assigning a template is a grant.
-  opts: { requireAddonEntitlement?: boolean } = {},
-): Promise<{ installed: number; failed: string[] }> {
+  opts: { asTenant?: boolean } = {},
+): Promise<{ installed: number; failed: string[]; skipped: SkippedTemplateModule[] }> {
   const moduleIds = await getTemplateModules(templateId);
 
-  if (moduleIds.length === 0) return { installed: 0, failed: [] };
+  if (moduleIds.length === 0) return { installed: 0, failed: [], skipped: [] };
 
   let installed = 0;
   const failed: string[] = [];
+  const skipped: SkippedTemplateModule[] = [];
   for (const moduleId of moduleIds) {
     try {
       const manifest = BUILTIN_MODULES.find(m => m.id === moduleId);
       if (!manifest) { failed.push(moduleId); continue; }
-      if (opts.requireAddonEntitlement && !(await db.transaction((tx) => ModuleRegistry.checkAddonEntitlement(tenantId, moduleId, tx))).ok) {
-        failed.push(moduleId);
-        continue;
+      if (opts.asTenant) {
+        const plan = await ModuleRegistry.checkPlanGate(tenantId, moduleId);
+        if (!plan.ok) { skipped.push({ moduleId, reason: 'not_on_plan', message: plan.error }); continue; }
+        const paid = await db.transaction((tx) => ModuleRegistry.checkAddonEntitlement(tenantId, moduleId, tx));
+        if (!paid.ok) { skipped.push({ moduleId, reason: 'addon_not_purchased', message: paid.error }); continue; }
       }
 
       // The `modules` registry is a global, super-admin-managed catalogue: its RLS INSERT
@@ -175,7 +188,7 @@ export async function installTemplateModules(
       failed.push(moduleId);
     }
   }
-  return { installed, failed };
+  return { installed, failed, skipped };
 }
 
 /**

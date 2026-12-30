@@ -223,3 +223,52 @@ This harness covers the **Stripe** path fully. NuCRM also has a Razorpay webhook
 path (`app/api/webhooks/razorpay/route.ts`). A matching Razorpay lifecycle
 harness is tracked as a **follow-up** and is intentionally out of scope for
 #1477.
+
+---
+
+## 10. Module add-ons: purchase records and backfill (#5293, #5305)
+
+Paid module add-ons are gated on `module_addon.purchased` / `module_addon.ended` rows in
+`billing_events` (latest row per Stripe subscription wins). The Stripe webhook writes them.
+Add-on events never change the tenant's plan, status or `stripe_subscription_id`:
+
+- `invoice.payment_failed` / `invoice.payment_succeeded` for an add-on subscription leave
+  `tenants.status` as it is (#5305). A failed add-on payment sends an admin Telegram note.
+- `module_addon.ended` (subscription cancelled, unpaid or incomplete_expired) sets the
+  `tenant_modules` row to `disabled` (soft: settings and data stay). It stays active when a
+  super-admin forced it on (`force_enabled`), when the plan now includes the module, or when
+  another live add-on subscription pays for it.
+- Applying an industry template at onboarding installs only what the plan allows; the
+  response lists the rest in `modulesSkipped` (`not_on_plan` or `addon_not_purchased`).
+
+### Backfill for add-ons bought before #5293
+
+Older add-on purchases have a live Stripe subscription but no purchase row, and their
+subscriptions lack the `type`/`module_id` metadata. Run on the production host:
+
+```bash
+export STRIPE_SECRET_KEY="sk_live_..."   # required; the script refuses to run without it
+npx tsx scripts/backfill-addon-purchases.ts            # dry run (default): writes nothing
+npx tsx scripts/backfill-addon-purchases.ts --apply    # write missing rows + copy metadata
+# add --json for machine-readable output
+```
+
+The dry run lists each live add-on subscription with its tenant, module, how it was matched
+(subscription metadata, Checkout Session metadata, or the `<module name> add-on` product name),
+the `tenant_modules` row it covers, and whether the purchase row or the metadata is missing.
+Subscriptions on a `STRIPE_PRICE_*` plan price are never treated as add-ons. A
+`note: tenants.stripe_subscription_id points at this add-on` line means the pre-#5293 checkout
+overwrote the tenant's plan subscription id; fix that tenant by hand.
+
+`--apply` writes one `module_addon.purchased` row per missing purchase (re-checked inside the
+write transaction, so re-runs and concurrent webhooks add nothing) and then sets
+`tenant_id`, `type: module_addon` and `module_id` on the Stripe subscription. Run the dry run
+again afterwards: every line should read `record present, metadata present`.
+
+### Grandfathered add-ons
+
+Paid add-ons that are active with no purchase record keep working; each install/enable check
+logs `[modules] grandfathered paid add-on: active without a purchase record`. Both script modes
+end with a "Grandfathered add-ons" list that says, per tenant and module, whether a Stripe
+subscription covers it (`--apply` fixes those) or nobody pays for it (charge the tenant, or
+disable the module from the super-admin console).

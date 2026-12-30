@@ -118,8 +118,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // Install modules for the tenant based on the selected template.
     // Best-effort per module; report ACTUAL counts (never the template size).
-    const { installed: modulesInstalled, failed: modulesFailed } =
-      await installTemplateModules(ctx.tenantId, v.templateId, { requireAddonEntitlement: true });
+    // #5305: modules the plan does not include, or paid add-ons not bought, are skipped and
+    // reported as modulesSkipped.
+    const { installed: modulesInstalled, failed: modulesFailed, skipped: modulesSkipped } =
+      await installTemplateModules(ctx.tenantId, v.templateId, { asTenant: true });
 
     // Create the primary pipeline with stages from the template
     const pipelineStages = template?.pipelines?.[0]?.stages ?? [
@@ -276,6 +278,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       pipelineId: newPipeline?.id ?? null,
       modulesInstalled,
       ...(modulesFailed.length > 0 ? { modulesFailed } : {}),
+      ...(modulesSkipped.length > 0 ? { modulesSkipped } : {}),
     }, { status: 201 });
   } catch (err: unknown) {
     await logError({ error: err, context: 'onboarding POST', requestMethod: 'POST' });

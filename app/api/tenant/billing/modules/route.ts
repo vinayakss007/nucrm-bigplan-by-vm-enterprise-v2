@@ -15,6 +15,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { addonProductName } from '@/lib/billing/addon-backfill';
 
 const moduleCheckoutSchema = z.object({
   module_id: z.string().min(1),
@@ -84,7 +85,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       priceData: {
         currency: 'usd',
         unitAmount: priceInCents,
-        productName: `${manifest.name} add-on`,
+        productName: addonProductName(manifest.name), // scripts/backfill-addon-purchases.ts matches legacy add-ons on it
         recurringInterval: 'month',
       },
       mode: 'subscription',

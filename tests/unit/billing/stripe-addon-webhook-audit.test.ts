@@ -19,12 +19,15 @@ const m = vi.hoisted(() => {
   const billingEventsTable = { id: 'be.id', tenantId: 'be.tenant_id', eventType: 'be.event_type', stripeSubscriptionId: 'be.sub', metadata: 'be.metadata', createdAt: 'be.created_at' };
   const subscriptionsTable = { stripeSubscriptionId: 'subs.sub' };
   const tenantUpdates: Array<Record<string, unknown>> = [];
+  const moduleUpdates: Array<Record<string, unknown>> = [];
   const ledgerInserts: Array<Record<string, unknown>> = [];
-  const state = { ledger: [] as Array<Record<string, unknown>> };
+  const state = { ledger: [] as Array<Record<string, unknown>>, planId: 'pro', moduleRowsMoved: 1 };
   const chain = () => {
     const c: Record<string, unknown> = {};
     for (const k of ['from', 'where', 'orderBy']) c[k] = () => c;
     c['limit'] = async () => state.ledger;
+    // liveAddonSubscriptions awaits the query without .limit()
+    c['then'] = (r: (x: unknown) => unknown) => Promise.resolve(state.ledger).then(r);
     return c;
   };
   const db: Record<string, unknown> = {
@@ -40,15 +43,19 @@ const m = vi.hoisted(() => {
     update: vi.fn((table: unknown) => ({
       set: (values: Record<string, unknown>) => ({
         where: () => {
-          if (table === tenantTable) tenantUpdates.push(values);
-          return Promise.resolve({ rowCount: 1 });
+          if (table === tenantTable) { tenantUpdates.push(values); return Promise.resolve({ rowCount: 1 }); }
+          if (table !== webhookEventsTable) moduleUpdates.push(values);
+          return Promise.resolve({ rowCount: state.moduleRowsMoved });
         },
       }),
     })),
-    query: { tenants: { findFirst: vi.fn(async () => ({ id: 'x', status: 'active' })) } },
+    query: {
+      tenants: { findFirst: vi.fn(async () => ({ id: '10000000-0000-4000-8000-000000000001', status: 'active', planId: state.planId })) },
+      modules: { findFirst: vi.fn(async () => undefined) },
+    },
   };
   db['transaction'] = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(db));
-  return { db, tenantTable, webhookEventsTable, billingEventsTable, subscriptionsTable, tenantUpdates, ledgerInserts, state };
+  return { db, tenantTable, webhookEventsTable, billingEventsTable, subscriptionsTable, tenantUpdates, moduleUpdates, ledgerInserts, state };
 });
 
 vi.mock('@/drizzle/db', () => ({ db: m.db }));
@@ -95,8 +102,11 @@ function send(type: string, object: Record<string, unknown>) {
 
 beforeEach(() => {
   m.tenantUpdates.length = 0;
+  m.moduleUpdates.length = 0;
   m.ledgerInserts.length = 0;
   m.state.ledger = [];
+  m.state.planId = 'pro';
+  m.state.moduleRowsMoved = 1;
 });
 
 describe('Stripe add-on checkout', () => {
@@ -125,7 +135,7 @@ describe('Stripe add-on checkout', () => {
 
 describe('Stripe add-on subscription lifecycle', () => {
   it('a deleted add-on subscription ends the entitlement and does not downgrade the tenant', async () => {
-    m.state.ledger = [{ eventType: 'module_addon.purchased' }];
+    m.state.ledger = [{ eventType: 'module_addon.purchased', subscriptionId: 'sub_addon' }];
     const res = await send('customer.subscription.deleted', { id: 'sub_addon', status: 'canceled', metadata: ADDON_META });
     expect(res.status).toBe(200);
     expect(m.tenantUpdates).toEqual([]);
@@ -133,7 +143,7 @@ describe('Stripe add-on subscription lifecycle', () => {
   });
 
   it('an updated add-on subscription does not move the tenant status', async () => {
-    m.state.ledger = [{ eventType: 'module_addon.purchased' }];
+    m.state.ledger = [{ eventType: 'module_addon.purchased', subscriptionId: 'sub_addon' }];
     await send('customer.subscription.updated', { id: 'sub_addon', status: 'unpaid', metadata: ADDON_META });
     expect(m.tenantUpdates).toEqual([]);
     expect(m.ledgerInserts).toEqual([expect.objectContaining({ eventType: 'module_addon.ended' })]);
@@ -143,5 +153,74 @@ describe('Stripe add-on subscription lifecycle', () => {
     await send('customer.subscription.deleted', { id: 'sub_plan', status: 'canceled', metadata: { tenant_id: TENANT } });
     expect(m.tenantUpdates).toEqual([expect.objectContaining({ planId: 'free' })]);
     expect(m.ledgerInserts).toEqual([]);
+  });
+});
+
+// #5305 (b): a module_addon.ended event switches the module off (soft), unless a super-admin
+// override exists. The UPDATE's WHERE excludes force_enabled rows, so rowCount 0 stands for one.
+describe('#5305 ended add-on disables the module', () => {
+  it('disables the tenant_modules row (status only, data kept) when the add-on ends', async () => {
+    m.state.ledger = [{ eventType: 'module_addon.purchased', subscriptionId: 'sub_addon' }];
+    await send('customer.subscription.deleted', { id: 'sub_addon', status: 'canceled', metadata: ADDON_META });
+    expect(m.moduleUpdates).toEqual([{ status: 'disabled', updatedAt: expect.any(Date) }]);
+    expect(m.tenantUpdates).toEqual([]);
+  });
+
+  it('keeps the module when another live add-on subscription still pays for it', async () => {
+    m.state.ledger = [
+      { eventType: 'module_addon.purchased', subscriptionId: 'sub_addon' },
+      { eventType: 'module_addon.purchased', subscriptionId: 'sub_addon_2' },
+    ];
+    await send('customer.subscription.deleted', { id: 'sub_addon', status: 'canceled', metadata: ADDON_META });
+    expect(m.moduleUpdates).toEqual([]);
+    expect(m.ledgerInserts).toEqual([expect.objectContaining({ eventType: 'module_addon.ended' })]);
+  });
+
+  it('keeps the module when the plan now includes it (enterprise prices lead-warming at 0)', async () => {
+    m.state.planId = 'enterprise';
+    m.state.ledger = [{ eventType: 'module_addon.purchased', subscriptionId: 'sub_addon' }];
+    await send('customer.subscription.deleted', { id: 'sub_addon', status: 'canceled', metadata: ADDON_META });
+    expect(m.moduleUpdates).toEqual([]);
+  });
+
+  it('the disable excludes force_enabled rows (super-admin override)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('lib/billing/addon-subscriptions.ts', 'utf8');
+    const fn = src.slice(src.indexOf('export async function disableEndedAddon'), src.indexOf('export interface AddonInvoiceLike'));
+    expect(fn).toContain(".set({ status: 'disabled', updatedAt: new Date() })");
+    expect(fn).toContain('or(isNull(tenantModules.forceEnabled), eq(tenantModules.forceEnabled, false))');
+    expect(fn).not.toMatch(/Tx\s*\.delete\(/);
+  });
+});
+
+// #5305 (a): add-on invoices never move the tenant's status; plan invoices still do.
+describe('#5305 add-on invoices leave the tenant status alone', () => {
+  it('a failed add-on invoice does not mark the tenant past_due', async () => {
+    await send('invoice.payment_failed', { id: 'in_1', customer: 'cus_1', subscription: 'sub_addon', subscription_details: { metadata: ADDON_META } });
+    expect(m.tenantUpdates).toEqual([]);
+  });
+
+  it('a paid add-on invoice (basil parent shape) does not touch the status', async () => {
+    await send('invoice.payment_succeeded', {
+      id: 'in_2', customer: 'cus_1', amount_paid: 3500,
+      parent: { subscription_details: { subscription: 'sub_addon', metadata: ADDON_META } },
+    });
+    expect(m.tenantUpdates).toEqual([]);
+  });
+
+  it('an invoice for a subscription the ledger knows as an add-on (backfilled, no metadata) counts', async () => {
+    m.state.ledger = [{ metadata: { module_id: 'lead-warming' } }];
+    await send('invoice.payment_failed', { id: 'in_3', customer: 'cus_1', subscription: 'sub_legacy' });
+    expect(m.tenantUpdates).toEqual([]);
+  });
+
+  it('a failed plan invoice still marks the tenant past_due', async () => {
+    await send('invoice.payment_failed', { id: 'in_4', customer: 'cus_1', subscription: 'sub_plan', subscription_details: { metadata: { tenant_id: TENANT } } });
+    expect(m.tenantUpdates).toEqual([expect.objectContaining({ status: 'past_due' })]);
+  });
+
+  it('a paid plan invoice still sets the tenant active', async () => {
+    await send('invoice.payment_succeeded', { id: 'in_5', customer: 'cus_1', amount_paid: 2900, subscription: 'sub_plan' });
+    expect(m.tenantUpdates).toEqual([expect.objectContaining({ status: 'active' })]);
   });
 });
