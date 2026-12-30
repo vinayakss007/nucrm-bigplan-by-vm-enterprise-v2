@@ -61,6 +61,15 @@ let nextConfig = {
   productionBrowserSourceMaps: false,
   serverExternalPackages: ['pg', 'pg-boss', 'nodemailer'],
   transpilePackages: ['@xyflow/react'],
+  // #5242: conventional URLs that are not public pages must not hit the login
+  // wall. Redirects run before proxy.ts, so no auth gate is involved.
+  async redirects() {
+    return [
+      { source: '/privacy', destination: '/legal/privacy', permanent: true },
+      { source: '/terms', destination: '/legal/terms', permanent: true },
+      { source: '/about', destination: '/abetworks', permanent: true },
+    ];
+  },
   async headers() {
     return [{
       source: '/:path*',
