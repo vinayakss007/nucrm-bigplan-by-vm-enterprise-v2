@@ -25,11 +25,12 @@ import { readJsonBody } from '@/lib/api/validate';
 import { users, sessions } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { verifyPassword, createToken, hashToken, setSessionCookie, getCurrentUser } from '@/lib/auth/session';
-import { verifyLoginSecondFactor } from '@/lib/auth/totp-login';
+import { verifyTOTP } from '@/lib/auth/totp';
 import { limiters } from '@/lib/rate-limit';
 import { handleError, ValidationError, AuthError, ErrorCode } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { getClientIp } from '@/lib/client-ip';
+import { createHash } from 'crypto';
 import { withAuthLookupContext, withUserContext } from '@/lib/db/rls';
 import { findLoginBlocks, recordFailedAttempt, recordSuccessfulLogin } from '@/lib/security/brute-force';
 import { checkLoginIpAllowed } from '@/lib/ip-whitelist';
@@ -160,6 +161,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    await recordSuccessfulLogin(email, ip, userAgent);
+
     // Check email verification
     if (!user.emailVerified) {
       throw new AuthError('Please verify your email', ErrorCode.AUTH_EMAIL_NOT_VERIFIED);
@@ -173,19 +176,24 @@ export async function POST(request: NextRequest) {
       if (!totpToken) {
         return NextResponse.json({ requires_2fa: true, email: user.email });
       }
-      // Finding 4: a wrong, replayed or unconsumable code is a failed attempt
-      // (per-email and per-IP lockout, applied by findLoginBlocks above), and the
-      // backup-code consume is the atomic one POST_login uses (#3075).
-      const second = await verifyLoginSecondFactor(user, totpToken);
-      if (!second.ok) {
-        await recordFailedAttempt(email, ip, userAgent, second.reason === 'replayed' ? 'Replayed 2FA code' : 'Invalid 2FA code');
+      let valid = verifyTOTP(user.totpSecret ?? '', String(totpToken));
+      if (!valid && user.totpBackupCodes) {
+        const incoming = createHash('sha256').update(String(totpToken).toUpperCase()).digest('hex');
+        const codes: string[] = typeof user.totpBackupCodes === 'string' ? JSON.parse(user.totpBackupCodes) : (user.totpBackupCodes as string[]);
+        if (codes.includes(incoming)) {
+          valid = true;
+          await withUserContext(user.id, async (tx) =>
+            await tx.update(users)
+              .set({ totpBackupCodes: codes.filter((x: string) => x !== incoming) })
+              .where(eq(users.id, user.id))
+          ).catch((e) => devLogger.warn('[v1 auth] Failed to update backup codes', e));
+        }
+      }
+      if (!valid) {
         devLogger.auth('Login', false, email);
         return NextResponse.json({ error: 'Invalid 2FA code', requires_2fa: true }, { status: 401 });
       }
     }
-
-    // Recorded only once both factors are proven, as in POST_login.
-    await recordSuccessfulLogin(email, ip, userAgent);
 
     // #5303: the tenant "2FA required" policy, same decision as POST_login. A
     // user without TOTP past the grace period gets an enrollment-only session.

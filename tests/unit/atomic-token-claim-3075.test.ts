@@ -144,9 +144,7 @@ vi.mock('@/lib/auth/csrf', () => ({
   setCsrfCookie: vi.fn().mockReturnValue('nucrm_csrf=stub; Path=/'),
 }));
 vi.mock('@/lib/auth/totp', () => ({
-  TOTP_STEP_SECONDS: 30,
   verifyTOTP: vi.fn().mockReturnValue(false),
-  matchTOTPStep: vi.fn().mockReturnValue(null),
 }));
 
 import { PgDialect } from 'drizzle-orm/pg-core';
