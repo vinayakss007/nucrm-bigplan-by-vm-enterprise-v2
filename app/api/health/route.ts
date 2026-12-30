@@ -28,10 +28,17 @@ const PROBE_TIMEOUT_MS = 3_000;
 
 type ProbeResult = { dbStatus: 'connected' | 'error'; schemaReady: boolean };
 
-function timeout(ms: number): Promise<never> {
-  return new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('db timeout')), ms)
-  );
+/**
+ * A rejecting timer the caller can cancel. The previous version left its timer
+ * armed after the query won the race, so every probe kept a 3s timer alive.
+ */
+function timeout(ms: number): { promise: Promise<never>; cancel: () => void } {
+  let handle: ReturnType<typeof setTimeout> | undefined;
+  const promise = new Promise<never>((_, reject) => {
+    handle = setTimeout(() => reject(new Error('db timeout')), ms);
+    handle.unref?.();
+  });
+  return { promise, cancel: () => clearTimeout(handle) };
 }
 
 let cachedProbe: { at: number; result: ProbeResult } | null = null;
@@ -44,14 +51,17 @@ async function probeDatabase(): Promise<ProbeResult> {
   if (!pendingProbe) {
     pendingProbe = (async (): Promise<ProbeResult> => {
       let result: ProbeResult = { dbStatus: 'error', schemaReady: false };
+      const deadline = timeout(PROBE_TIMEOUT_MS);
       try {
         const res = await Promise.race([
           db.execute(sql`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename='users'`),
-          timeout(PROBE_TIMEOUT_MS),
+          deadline.promise,
         ]);
         result = { dbStatus: 'connected', schemaReady: (res.rowCount ?? 0) > 0 };
       } catch (err) {
         void logError({ error: err, context: 'health:db-check-failed' });
+      } finally {
+        deadline.cancel();
       }
       cachedProbe = { at: Date.now(), result };
       return result;
