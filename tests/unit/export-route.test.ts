@@ -38,7 +38,7 @@ describe('POST /api/tenant/export route - F6 ergonomics & streaming', () => {
       };
     });
 
-    vi.doMock('@/lib/api/validate', () => ({
+    vi.doMock('@/lib/api/validate', async () => ({ ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')),
       readJsonBody: vi.fn().mockResolvedValue({ entity: 'contacts', format: 'csv' }),
       // apiError() instanceof-checks this export on every error path.
       InvalidJsonBodyError: class InvalidJsonBodyError extends Error {},
@@ -123,7 +123,7 @@ describe('POST /api/tenant/export route - F6 ergonomics & streaming', () => {
   // to the previous NextResponse.json({ data, meta }) shape.
   describe('POST json export (streamed, #1987)', () => {
     beforeEach(() => {
-      vi.doMock('@/lib/api/validate', () => ({
+      vi.doMock('@/lib/api/validate', async () => ({ ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')),
         readJsonBody: vi.fn().mockResolvedValue({ entity: 'contacts', format: 'json' }),
       }));
 

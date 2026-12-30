@@ -27,6 +27,8 @@ import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } fro
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { validateBody } from '@/lib/api/validate';
+import { fileUploadFieldsSchema, FILE_RESOURCE_TYPES } from '@/lib/api/schemas/api-b-1';
 
 function getS3Client() {
   const cfg = getS3Config();
@@ -105,7 +107,7 @@ function detectMimeFromBuffer(buf: Buffer): string | null {
 }
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
-const RESOURCE_TYPES = ['contact','deal','company','task','note'];
+const RESOURCE_TYPES: readonly string[] = FILE_RESOURCE_TYPES;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const GET = withApiRoute(async (req: NextRequest) => {
@@ -174,17 +176,26 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json(apiFail('SERVICE_UNAVAILABLE', 'S3 storage not configured'), { status: 503 });
     }
 
-    const formData = await req.formData();
-    const file         = formData.get('file') as File | null;
-    const resource_type = formData.get('resource_type') as string | null;
-    const resource_id   = formData.get('resource_id') as string | null;
+    let formData: FormData;
+    try {
+      formData = await req.formData();
+    } catch {
+      return NextResponse.json(apiFail('BAD_REQUEST', 'Expected a multipart/form-data body'), { status: 400 });
+    }
+    const fileEntry = formData.get('file');
+    const file = fileEntry instanceof File ? fileEntry : null;
 
     if (!file) return NextResponse.json(apiFail('BAD_REQUEST', 'No file provided'), { status: 400 });
-    if (!resource_type || !RESOURCE_TYPES.includes(resource_type)) {
+    const rawType = formData.get('resource_type');
+    if (typeof rawType !== 'string' || !RESOURCE_TYPES.includes(rawType)) {
       return NextResponse.json(apiFail('BAD_REQUEST', `resource_type must be one of: ${RESOURCE_TYPES.join(', ')}`), { status: 400 });
     }
-    if (!resource_id) return NextResponse.json(apiFail('BAD_REQUEST', 'resource_id required'), { status: 400 });
-    if (!UUID_RE.test(resource_id)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid resource_id format'), { status: 400 });
+    const rawId = formData.get('resource_id');
+    if (typeof rawId !== 'string' || !rawId) return NextResponse.json(apiFail('BAD_REQUEST', 'resource_id required'), { status: 400 });
+    // #5308: the text fields go through the shared schema too (enum + UUID).
+    const fields = validateBody(fileUploadFieldsSchema, { resource_type: rawType, resource_id: rawId });
+    if (fields instanceof NextResponse) return fields;
+    const { resource_type, resource_id } = fields.data;
     if (file.size > MAX_FILE_SIZE) return NextResponse.json(apiFail('PAYLOAD_TOO_LARGE', 'File too large (max 25 MB)'), { status: 413 });
 
     // #2432: MAX_FILE_SIZE is a per-file cap shared by every workspace; the

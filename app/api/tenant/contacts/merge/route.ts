@@ -10,7 +10,8 @@ import { db } from '@/drizzle/db';
 import { contacts, deals, activities, leads, tasks, tenants, contactTags, followUps, recordLinks, contactScores, contactMergeHistory } from '@/drizzle/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { contactMergeBodySchema } from '@/lib/api/schemas/api-b-1';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { cancelOpenEnrollments } from '@/lib/cron/sequence-steps';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -36,12 +37,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'contacts.merge');
     if (deny) return deny;
 
-    const body = await readJsonBody(request);
-    const { primary_id, duplicate_id } = body as { primary_id?: string; duplicate_id?: string };
-
-    if (!primary_id || !duplicate_id) {
-      return NextResponse.json({ error: 'primary_id and duplicate_id required' }, { status: 400 });
-    }
+    const parsed = validateBody(contactMergeBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { primary_id, duplicate_id } = parsed.data;
 
     if (primary_id === duplicate_id) {
       return NextResponse.json({ error: 'Cannot merge a contact with itself' }, { status: 400 });

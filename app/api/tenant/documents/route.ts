@@ -15,7 +15,8 @@ import { eq, and, desc, isNull, sql, type SQL } from 'drizzle-orm';
 import { getSignedPutUrl } from '@/lib/storage/s3';
 import { getS3Config } from '@/lib/storage/s3-config';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { documentCreateBodySchema } from '@/lib/api/schemas/api-b-1';
 import { randomUUID } from 'crypto';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -130,8 +131,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'core-crm', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const body = await readJsonBody(req);
-    const { name, mimeType, sizeBytes, folderId, entityType, entityId, createFolder } = body;
+    const parsed = validateBody(documentCreateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { name, mimeType, sizeBytes, folderId, entityType, entityId, createFolder } = parsed.data;
 
     // Handle folder creation
     if (createFolder) {
