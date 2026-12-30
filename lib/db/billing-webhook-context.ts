@@ -44,6 +44,7 @@ import { eq } from 'drizzle-orm';
 import { logError } from '@/lib/errors-server';
 import { NO_USER_SENTINEL, withTenantContext } from '@/lib/db/rls';
 import type { RlsTransaction } from '@/lib/db/rls';
+import { installPlanDefaultModules } from '@/lib/modules/auto-install';
 
 /** What a callback may set on its own tenant row. */
 export type TenantBillingPatch = Partial<typeof tenants.$inferInsert>;
@@ -108,7 +109,10 @@ export async function applyTenantBillingPatch(
     .where(eq(tenants.id, tenantId));
 
   const moved = (result as { rowCount?: number | null }).rowCount ?? 0;
-  if (moved > 0) return 'applied';
+  if (moved > 0) {
+    if (typeof patch.planId === 'string' && patch.planId) await installPlanDefaults(tx, tenantId, patch.planId);
+    return 'applied';
+  }
 
   const existing = await db.query.tenants.findFirst({
     where: eq(tenants.id, tenantId),
@@ -120,6 +124,26 @@ export async function applyTenantBillingPatch(
     `[RLS] billing webhook patch matched 0 rows for tenant ${tenantId} although the row is visible — ` +
     `the transaction's context does not satisfy tenants' UPDATE policy (0054:151)`,
   );
+}
+
+/**
+ * A plan change also installs the new plan's default modules, as signup does. It runs in a
+ * savepoint on the same transaction: committed together with the plan when it works, and when it
+ * fails (a module missing from the registry, a policy refusing the row) the savepoint is rolled
+ * back, the failure is logged, and the payment still lands. A plan that was paid for must not be
+ * lost, or retried forever, because a module row could not be written. Nothing is uninstalled.
+ */
+async function installPlanDefaults(tx: RlsTransaction, tenantId: string, planId: string): Promise<void> {
+  try {
+    await tx.transaction((sp) => installPlanDefaultModules(sp as RlsTransaction, tenantId, planId));
+  } catch (err) {
+    void logError({
+      error: err,
+      context: 'billing webhook plan default modules',
+      level: 'error',
+      metadata: { tenantId, planId },
+    });
+  }
 }
 
 /** What {@link createBillingWebhookReporter} returns: the payload-side decisions, pre-named. */
