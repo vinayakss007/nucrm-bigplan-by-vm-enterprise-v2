@@ -24,6 +24,7 @@ import {
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { InlineContactCreate, InlineCompanyCreate } from '@/components/tenant/inline-create-dialog'
 import toast from 'react-hot-toast'
+import { useDealClosePrompt } from '@/components/tenant/use-deal-close-prompt'
 
 // Stage color mapping
 const STAGE_COLORS: Record<string, { border: string; bg: string; text: string }> = {
@@ -80,6 +81,7 @@ interface Props {
 
 export default function DealsKanban({ initialDeals, stages, contacts: initialContacts, companies: initialCompanies, teamMembers, permissions }: Props) {
   const router = useRouter()
+  const { promptStageMove, dialog: closePromptDialog } = useDealClosePrompt((href) => router.push(href))
   const [deals, setDeals] = useState(initialDeals)
   const [loadError, setLoadError] = useState(false)
   const [contactList, setContactList] = useState(initialContacts)
@@ -154,10 +156,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
 
   const updateDealStage = useCallback(async (dealId: string, newStageId: string) => {
     const newStage = stages.find(s => s.id === newStageId)
-    if (!newStage) {
-      toast.error('Unknown stage')
-      return
-    }
+    if (!newStage) { toast.error('Unknown stage'); return }
     type StageSnapshot = { stageId: string; stage_name: string | null }
     const rollback = (prev: StageSnapshot) =>
       setDeals((cur) => cur.map((d) => d.id === dealId ? { ...d, stageId: prev.stageId, stage_name: prev.stage_name } : d))
@@ -179,12 +178,12 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ stage_id: newStageId }),
       })
-      toast.success(`Deal moved to ${newStage.name}`)
+      if (!promptStageMove({ id: dealId, title: current.title, contactId: current.contact_id }, current.stage_name, newStage.name)) toast.success(`Deal moved to ${newStage.name}`)
     } catch (err) {
       rollback(prevStage)
       toast.error(err instanceof Error ? err.message : 'Failed to update deal stage')
     }
-  }, [stages, deals])
+  }, [stages, deals, promptStageMove])
 
   const deleteDeal = useCallback(async (dealId: string, title: string) => {
     await confirmThen(`Delete "${title}"?`, async () => {
@@ -266,6 +265,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
 
   return (
     <div className="space-y-4 animate-fade-in">
+      {closePromptDialog}
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>

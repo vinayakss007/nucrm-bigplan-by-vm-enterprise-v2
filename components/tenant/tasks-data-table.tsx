@@ -8,6 +8,7 @@
 import { useState, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { useOpenCreateParam } from '@/hooks/use-open-create-param'
+import { taskPrefillFromSearch } from '@/components/tenant/next-step-prompts'
 import { useEntityBulkOptions } from '@/hooks/use-entity-bulk-options'
 import { Plus, MoreHorizontal, Edit, Trash2, CheckCircle, AlertTriangle, Columns, UserPlus, Flag, Calendar as CalendarIcon, RotateCcw, Archive } from 'lucide-react'
 import { cn, formatDate, formatRelativeTime } from '@/lib/utils'
@@ -68,19 +69,14 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
-  // Open the create form when arriving via ⌘K "New Task" (?action=create).
+  // ?action=create (⌘K, "+ New", next-step prompts) opens the form; the form state below reads ?deal_id=&contact_id=.
   useOpenCreateParam(() => setShowAdd(true))
   const [globalFilter, setGlobalFilter] = useState('')
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 })
-  const [form, setForm] = useState({
-    title: '',
-    description: '',
-    priority: 'medium',
-    due_date: '',
-    contact_id: '',
-    deal_id: '',
-    assigned_to: '',
-  })
+  const [form, setForm] = useState(() => ({
+    title: '', description: '', priority: 'medium', due_date: '', contact_id: '', deal_id: '', assigned_to: '',
+    ...taskPrefillFromSearch(typeof window === 'undefined' ? '' : window.location.search, { contactIds: contacts.map(c => c.id), dealIds: deals.map(d => d.id) }),
+  }))
   const [saving, setSaving] = useState(false)
   const [selectAllMatching, setSelectAllMatching] = useState(false)
 
@@ -102,10 +98,7 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
 
   const { deleteEntity } = useDeleteWithUndo('task', loadData)
 
-  const handlePaginationChange = useCallback((page: number) => {
-    setPagination(prev => ({ ...prev, pageIndex: page }))
-    loadData(page)
-  }, [loadData])
+  const handlePaginationChange = useCallback((page: number) => { setPagination(prev => ({ ...prev, pageIndex: page })); loadData(page) }, [loadData])
 
   const handlePageSizeChange = useCallback((size: number) => { setPagination(prev => ({ ...prev, pageSize: size, pageIndex: 0 })); loadData(0, undefined, size) }, [loadData])
 
