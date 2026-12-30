@@ -46,7 +46,7 @@ interface TemplateData {
   automations: AutomationRule[];
 }
 
-const FIELD_TYPES = ['text', 'number', 'select', 'checkbox', 'date', 'email', 'url'];
+const FIELD_TYPES = ['text', 'number', 'select', 'boolean', 'date', 'email', 'url'];
 const ENTITIES = ['contact', 'deal', 'company'];
 const TRIGGERS = ['contact.created', 'contact.updated', 'deal.created', 'deal.stage_changed', 'deal.won', 'task.completed'];
 const ACTIONS = ['send_email', 'send_notification', 'create_task', 'update_field', 'webhook'];
