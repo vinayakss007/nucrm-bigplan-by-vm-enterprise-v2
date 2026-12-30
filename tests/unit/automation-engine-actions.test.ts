@@ -57,6 +57,11 @@ vi.mock('@/drizzle/schema', () => ({
   sequenceSteps: { tenantId: 'ss.tenantId', sequenceId: 'ss.sequenceId', stepNumber: 'ss.stepNumber', isActive: 'ss.isActive', deletedAt: 'ss.deletedAt', delayDays: 'ss.delayDays', delayHours: 'ss.delayHours', delayMinutes: 'ss.delayMinutes' },
 }));
 vi.mock('@/drizzle/relations', () => ({}));
+// The run's post-commit outcome is written in its own withTenantContext; route it to the outer db.
+vi.mock('@/lib/db/rls', async (orig) => ({
+  ...(await orig<typeof import('@/lib/db/rls')>()),
+  withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn((await import('@/drizzle/db')).db),
+}));
 vi.mock('drizzle-orm', () => {
   const sqlFn = (strings: TemplateStringsArray, ...v: unknown[]) => ({ __sql: strings.join('?'), values: v });
   // `activeStepWhere` in lib/cron/sequence-steps.ts composes its id list with
@@ -82,6 +87,8 @@ interface Harness {
   selects: unknown[];
   /** Rows written to `automation_runs` by the outer db (success/failed log). */
   runLog: Record<string, unknown>[];
+  /** The run's final status, written by the outer db after the sends (post-commit). */
+  runOutcomes: Record<string, unknown>[];
   failInsert: boolean;
 }
 let h: Harness;
@@ -143,6 +150,13 @@ vi.mock('@/drizzle/db', () => ({
         return { catch: () => Promise.resolve() };
       },
     }),
+    // Post-commit outcome of a run whose sends went out after the transaction.
+    update: () => ({
+      set: (set: Record<string, unknown>) => {
+        h.runOutcomes.push(set);
+        return { where: () => Promise.resolve() };
+      },
+    }),
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(makeTx()),
   },
 }));
@@ -162,11 +176,17 @@ async function fire(
 }
 
 const inserted = () => h.inserts;
+/**
+ * What the run row says: its in-transaction insert plus the outcome written
+ * after the sends. A run with sends commits as 'running' and gets its final
+ * status only once they have gone out (sends run after the commit).
+ */
+const runRecords = () => [...h.inserts.map((i) => i.values), ...h.runOutcomes];
 const updated = () => h.updates;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h = { selectQueue: [], inserts: [], updates: [], executes: [], selects: [], runLog: [], failInsert: false };
+  h = { selectQueue: [], inserts: [], updates: [], executes: [], selects: [], runLog: [], runOutcomes: [], failInsert: false };
   integrationsFindFirst.mockResolvedValue(undefined);
   sendSMS.mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
 });
@@ -404,14 +424,14 @@ describe('send_whatsapp', () => {
   it('records a failed run when WhatsApp is not configured', async () => {
     integrationsFindFirst.mockResolvedValue(undefined);
     await fire({ type: 'send_whatsapp', config: { template_name: 'welcome' } }, { phone: '+15550000000' });
-    expect(inserted().some((i) => i.values.status === 'failed' && /WhatsApp integration is not configured/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /WhatsApp integration is not configured/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('records a failed run when Meta returns a non-2xx response', async () => {
     integrationsFindFirst.mockResolvedValue({ config: { phone_number_id: 'pn-1', access_token: 'tok-1' } });
     safeFetch.mockResolvedValueOnce({ ok: false, status: 400, text: async () => 'unknown template' });
     await fire({ type: 'send_whatsapp', config: { template_name: 'nope' } }, { phone: '+15550000000' });
-    expect(inserted().some((i) => i.values.status === 'failed' && /send_whatsapp: Meta returned HTTP 400/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /send_whatsapp: Meta returned HTTP 400/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('skips when there is no recipient phone', async () => {
@@ -429,26 +449,26 @@ describe('send_sms', () => {
     });
     // The old bespoke Twilio call is gone — no direct safeFetch to Twilio.
     expect(safeFetch).not.toHaveBeenCalled();
-    expect(inserted().some((i) => i.values.status === 'success')).toBe(true);
+    expect(runRecords().some((r) => r.status === 'success')).toBe(true);
   });
 
   it('records a failed run when the provider rejects the send', async () => {
     sendSMS.mockResolvedValueOnce({ success: false, messageId: 'sms-2', error: 'No route to number' });
     await fire({ type: 'send_sms', config: { body: 'x' } }, { phone: '+15550000000' });
-    expect(inserted().some((i) => i.values.status === 'failed' && /send_sms: No route to number/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /send_sms: No route to number/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('records a failed run when the send throws', async () => {
     sendSMS.mockRejectedValueOnce(new Error('network down'));
     await fire({ type: 'send_sms', config: { body: 'x' } }, { phone: '+15550000000' });
     expect(captureError).toHaveBeenCalled();
-    expect(inserted().some((i) => i.values.status === 'failed' && /send_sms: network down/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /send_sms: network down/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('skips (success) when there is no recipient phone', async () => {
     await fire({ type: 'send_sms', config: { body: 'x' } }, {});
     expect(sendSMS).not.toHaveBeenCalled();
-    expect(inserted().some((i) => i.values.status === 'success')).toBe(true);
+    expect(runRecords().some((r) => r.status === 'success')).toBe(true);
   });
 });
 
@@ -456,24 +476,24 @@ describe('action honesty: misconfigured/failed actions fail the run (not fake su
   it('fire_webhook records a failed run on a non-2xx endpoint', async () => {
     safeFetch.mockResolvedValueOnce({ ok: false, status: 500, text: async () => 'boom' });
     await fire({ type: 'fire_webhook', config: { url: 'https://hook.example/x' } }, { foo: 'bar' });
-    expect(inserted().some((i) => i.values.status === 'failed' && /fire_webhook: endpoint returned HTTP 500/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /fire_webhook: endpoint returned HTTP 500/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('fire_webhook records a failed run when delivery throws', async () => {
     safeFetch.mockRejectedValueOnce(new Error('ECONNREFUSED'));
     await fire({ type: 'fire_webhook', config: { url: 'https://hook.example/x' } }, {});
-    expect(inserted().some((i) => i.values.status === 'failed' && /fire_webhook: ECONNREFUSED/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /fire_webhook: ECONNREFUSED/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('fire_webhook without a url records a failed run', async () => {
     await fire({ type: 'fire_webhook', config: {} }, {});
     expect(safeFetch).not.toHaveBeenCalled();
-    expect(inserted().some((i) => i.values.status === 'failed' && /fire_webhook: no url configured/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /fire_webhook: no url configured/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('create_deal without a stage records a failed run and inserts nothing', async () => {
     await fire({ type: 'create_deal', config: { title: 'X' } }, { contact_id: 'c-1' });
-    expect(inserted().some((i) => i.values.status === 'failed' && /create_deal: no pipeline stage configured/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /create_deal: no pipeline stage configured/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('update_field on a non-allowlisted field records a failed run', async () => {
@@ -481,17 +501,17 @@ describe('action honesty: misconfigured/failed actions fail the run (not fake su
       { type: 'update_field', config: { resource: 'contacts', id_field: 'contact_id', field: 'passwordHash', value: 'x' } },
       { contact_id: 'c-1' },
     );
-    expect(inserted().some((i) => i.values.status === 'failed' && /update_field: field "passwordHash" is not updatable on contacts/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /update_field: field "passwordHash" is not updatable on contacts/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('ai_draft without a prompt records a failed run', async () => {
     await fire({ type: 'ai_draft', config: {} }, { assigned_to: 'u-1' });
-    expect(inserted().some((i) => i.values.status === 'failed' && /ai_draft: no prompt configured/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /ai_draft: no prompt configured/.test(String(r.errorMessage)))).toBe(true);
   });
 
   it('an unknown/legacy action type records a failed run instead of fake success', async () => {
     await fire({ type: 'wait', config: {} }, {});
-    expect(inserted().some((i) => i.values.status === 'failed' && /Unknown action type: wait/.test(String(i.values.errorMessage)))).toBe(true);
+    expect(runRecords().some((r) => r.status === 'failed' && /Unknown action type: wait/.test(String(r.errorMessage)))).toBe(true);
   });
 });
 
