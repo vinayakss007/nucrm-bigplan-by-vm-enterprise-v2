@@ -9,6 +9,7 @@ import {
   PanelLeftClose, Eye, EyeOff, Briefcase, UserCheck, Users, Crown, Wrench,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { NAV_SECTIONS } from '@/components/tenant/layout/sidebar-nav';
 
 /**
  * Sidebar customization — let each user hide nav items they don't use.
@@ -19,65 +20,11 @@ import { cn } from '@/lib/utils';
  * <UserPreferencesApplier /> populates.
  */
 
-// Catalog of every nav item the tenant sidebar exposes. Mirrors NAV_SECTIONS
-// in components/tenant/layout/sidebar.tsx — keep in sync. We accept the
-// short-term duplication because settings is a server component while the
-// sidebar is client-only and we want this list usable from both.
-const CATALOG = [
-  { section: 'Work', items: [
-    ['/tenant/dashboard',  'Dashboard'],
-    ['/tenant/leads',      'Leads'],
-    ['/tenant/contacts',   'Contacts'],
-    ['/tenant/companies',  'Companies'],
-    ['/tenant/deals',      'Deals'],
-    ['/tenant/tasks',      'Tasks'],
-    ['/tenant/calendar',   'Calendar'],
-  ]},
-  { section: 'Intelligence', items: [
-    // #4707: the AI Hub is the only AI nav entry; its cards reach the subpages.
-    ['/tenant/ai',                'AI Hub'],
-  ]},
-  { section: 'Sales', items: [
-    ['/tenant/quotes',        'Quotes'],
-    ['/tenant/orders',        'Orders'],
-    ['/tenant/contracts',     'Contracts'],
-    ['/tenant/invoices',      'Invoices'],
-    ['/tenant/subscriptions', 'Subscriptions'],
-    ['/tenant/products',      'Products'],
-    ['/tenant/services',      'Services'],
-  ]},
-  { section: 'Support & Knowledge', items: [
-    ['/tenant/tickets', 'Helpdesk'],
-    ['/tenant/kb',      'Knowledge'],
-    ['/tenant/chat',    'Live Chat'],
-    ['/tenant/sms',     'SMS'],
-  ]},
-  { section: 'Automate', items: [
-    ['/tenant/sequences',       'Sequences'],
-    ['/tenant/automation',      'Workflows'],
-    ['/tenant/forms',           'Forms'],
-    ['/tenant/email-templates', 'Email Templates'],
-  ]},
-  { section: 'Analyze', items: [
-    ['/tenant/reports',      'Reports'],
-    ['/tenant/analytics',    'Analytics'],
-    ['/tenant/leaderboards', 'Leaderboards'],
-  ]},
-  { section: 'Data & Trash', items: [
-    ['/tenant/settings/import-export', 'Import / Export'],
-    ['/tenant/settings/bulk-transfer', 'Bulk Transfer'],
-    ['/tenant/settings/tags-manager',  'Tags Manager'],
-    ['/tenant/trash',                  'Trash'],
-  ]},
-  { section: 'Developer', items: [
-    ['/tenant/modules',               'Modules'],
-    ['/tenant/plugins',               'Plugins'],
-    ['/tenant/settings/webhooks',     'Webhooks'],
-    ['/tenant/settings/api-keys',     'API Keys'],
-    ['/tenant/settings/oauth-clients', 'OAuth Clients'],
-    ['/docs',                         'Documentation'],
-  ]},
-] as const;
+// Catalog of every sidebar row, derived from the registry so it cannot drift.
+// Merged pages (`via`) are not rows: they open from their door or Settings.
+const CATALOG = NAV_SECTIONS
+  .map(sec => ({ section: sec.label, items: sec.items.filter(i => !i.via).map(i => [i.href, i.label] as const) }))
+  .filter(sec => sec.items.length > 0);
 
 // Role presets — flip many toggles at once to match a persona.
 const PRESETS = [
@@ -87,7 +34,7 @@ const PRESETS = [
     icon: UserCheck,
     desc: 'Hide developer + analyze + data ops; keep core CRM + AI.',
     keep: [
-      'Dashboard','Leads','Contacts','Companies','Deals','Tasks','Calendar',
+      'Dashboard','Inbox','Leads','Contacts','Companies','Deals','Tasks','Calendar',
       'AI Hub',
       'Quotes','Orders','Invoices',
       'Sequences','Forms','Email Templates',
@@ -99,7 +46,7 @@ const PRESETS = [
     icon: UserCheck,
     desc: 'Pure outbound — leads, sequences, AI drafting, calendar.',
     keep: [
-      'Dashboard','Leads','Contacts','Tasks','Calendar',
+      'Dashboard','Inbox','Leads','Contacts','Tasks','Calendar',
       'AI Hub',
       'Sequences','Forms','Email Templates',
     ],
@@ -110,7 +57,7 @@ const PRESETS = [
     icon: Users,
     desc: 'Renewal-side: contacts, helpdesk, tickets, KB, AI summaries.',
     keep: [
-      'Dashboard','Contacts','Companies','Tasks','Calendar',
+      'Dashboard','Inbox','Contacts','Companies','Tasks','Calendar',
       'AI Hub',
       'Helpdesk','Knowledge','Live Chat','SMS',
       'Subscriptions','Contracts','Invoices',
@@ -122,7 +69,7 @@ const PRESETS = [
     icon: Briefcase,
     desc: 'Reps + analytics + leaderboards + automate + data ops.',
     keep: [
-      'Dashboard','Leads','Contacts','Companies','Deals','Tasks','Calendar',
+      'Dashboard','Inbox','Leads','Contacts','Companies','Deals','Tasks','Calendar',
       'AI Hub',
       'Quotes','Orders','Contracts','Invoices','Subscriptions',
       'Reports','Analytics','Leaderboards',
@@ -163,7 +110,8 @@ export default function SidebarCustomizeSection({
 
   if (hidden) return null;
 
-  const visibleCount = ALL_HREFS.length - hiddenSet.size;
+  const hiddenCount = ALL_HREFS.filter(h => hiddenSet.has(h)).length;
+  const visibleCount = ALL_HREFS.length - hiddenCount;
 
   const toggle = (href: string) => {
     const next = new Set(hiddenSet);
@@ -187,7 +135,7 @@ export default function SidebarCustomizeSection({
             <PanelLeftClose className="w-4 h-4 text-muted-foreground" /> Sidebar customization
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Hide what you don't use. {visibleCount} of {ALL_HREFS.length} visible · {hiddenSet.size} hidden.
+            Hide what you don't use. {visibleCount} of {ALL_HREFS.length} visible · {hiddenCount} hidden.
           </p>
         </div>
         <div className="flex items-center gap-1.5">

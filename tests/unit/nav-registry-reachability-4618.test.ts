@@ -83,11 +83,12 @@ describe('navigation registry reachability (#4618)', () => {
     }
   });
 
-  it('opens only Work by default so the sidebar stays short (#4709)', () => {
+  it('opens only Home and Sales by default so the sidebar stays short (#4709)', () => {
     const open = NAV_SECTIONS.filter((s) => s.defaultOpen).map((s) => s.id);
-    expect(open).toEqual(['work']);
+    expect(open).toEqual(['home', 'sell']);
     // Everything else is one click away under its counted section header.
-    expect(NAV_SECTIONS.reduce((n, s) => n + (s.defaultOpen ? s.items.length : 0), 0)).toBeLessThanOrEqual(20);
+    // Merged pages (`via`) are links under their door, not rows.
+    expect(NAV_SECTIONS.reduce((n, s) => n + (s.defaultOpen ? s.items.filter((i) => !i.via).length : 0), 0)).toBeLessThanOrEqual(20);
   });
 
   // #4707: one home per concept. A label may not name two different
