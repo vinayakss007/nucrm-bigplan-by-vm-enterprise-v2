@@ -228,7 +228,7 @@ export default function AuditLogClient() {
       <div className="admin-card overflow-hidden">
         {loadError && (
           <div role="alert" className="m-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-            Could not load audit events — an empty list here would be a lie.
+            Could not load audit events, so recent changes may be missing. Reload the page to try again.
           </div>
         )}
         {loading ? (

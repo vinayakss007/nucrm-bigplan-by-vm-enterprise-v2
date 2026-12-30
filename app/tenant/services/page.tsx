@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { Plus, Search, Trash2, DollarSign, Clock, Package, Building2, User, Users } from 'lucide-react';
@@ -321,12 +322,11 @@ export default function ServicesPage() {
                 className="w-full pl-10 pr-4 py-2 border border-border rounded-lg bg-card text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/40" />
             </div>
 
-            {loading ? (
-              <ListSkeleton />
-            ) : filteredServices.length === 0 ? (
+            {loading ? <ListSkeleton /> : filteredServices.length === 0 ? (
               servicesError
                 ? <InlineErrorState message={`Failed to load services: ${servicesError.message}`} onRetry={reloadServices} />
-                : <div className="text-center py-12 text-muted-foreground"><Package className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" /><p className="text-sm font-medium">No services found. Create your first service!</p></div>
+                : search ? <EmptyState type="search" title="No services match your search" description="Try a different name." actionLabel="Clear search" onAction={() => setSearch('')} />
+                : <EmptyState icon={Package} title="No services found" description="Create your first service to sell it or link it to contacts." actionLabel="Create service" onAction={() => { resetForm(); setShowModal(true); }} />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {filteredServices.map((service) => (

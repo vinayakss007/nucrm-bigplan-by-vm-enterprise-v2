@@ -437,7 +437,7 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
         {loadError && <InlineErrorState message={`Failed to load deals — showing previous results. ${loadError}`} onRetry={() => void loadData(pagination.pageIndex)} />}
         {(stagesError || Object.keys(optionErrors).length > 0) && (
           <InlineErrorState
-            message={`Bulk action options could not be loaded (${[stagesError ? 'pipeline stages' : '', ...Object.keys(optionErrors)].filter(Boolean).join(', ')}). An empty picker here would be a lie.`}
+            message={`Bulk action options could not be loaded (${[stagesError ? 'pipeline stages' : '', ...Object.keys(optionErrors)].filter(Boolean).join(', ')}), so those pickers are unavailable.`}
             onRetry={() => { setStagesRetry(n => n + 1); retryOptions() }}
           />
         )}

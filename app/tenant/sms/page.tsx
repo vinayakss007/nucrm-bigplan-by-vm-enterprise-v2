@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -224,14 +225,7 @@ export default function SmsPage() {
           onRetry={refetchMessages}
         />
       ) : messages.length === 0 ? (
-        <div className="text-center py-12 border border-dashed border-border rounded-2xl">
-          <MessageSquare className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
-          <p className="font-medium">No messages found</p>
-          <p className="text-sm text-muted-foreground mt-1">Send your first SMS to get started</p>
-          <button onClick={openCompose} className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold mx-auto">
-            <Plus className="w-4 h-4" />Compose SMS
-          </button>
-        </div>
+        <EmptyState compact icon={MessageSquare} title="No messages found" description="Send your first SMS to get started" actionLabel="Compose SMS" onAction={openCompose} className="border border-dashed border-border rounded-2xl" />
       ) : (
         <div className="admin-card overflow-hidden">
           <div className="overflow-x-auto">

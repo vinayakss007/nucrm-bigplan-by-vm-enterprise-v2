@@ -916,7 +916,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
           </span>}
         </h3>
         {followUpsLoadFailed ? (
-          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">Follow-ups could not be loaded — an empty list here would be a lie.</p>
+          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">Follow-ups could not be loaded, so they are not shown here. Reload the page to try again.</p>
         ) : followUps.length === 0 ? (
           <p className="text-sm text-muted-foreground">No follow-ups scheduled for this lead.</p>
         ) : (

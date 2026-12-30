@@ -6,6 +6,7 @@
 'use client';
 import { useState, useMemo, useEffect, type ComponentType } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import InlineErrorState from '@/components/shared/inline-error-state';
 import { useQueryClient, useQueries } from '@tanstack/react-query';
 import { apiFetcher } from '@/lib/query/client';
 import Link from 'next/link';
@@ -162,7 +163,7 @@ function CalendarInner() {
       </div>
 
       {/* Main layout: Calendar + Sidebar */}
-      {loadError && <div role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Calendar data could not be loaded — an empty calendar here would be a lie.</div>}
+      {loadError && <InlineErrorState className="mb-3" message="Calendar data could not be loaded, so meetings and tasks may be missing from the calendar." onRetry={() => results.forEach(r => { if (r.isError) void r.refetch(); })} />}
       <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
         {/* Calendar */}
         <div className="xl:col-span-3">

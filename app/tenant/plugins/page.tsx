@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -187,12 +188,7 @@ export default function PluginsPage() {
               <InlineErrorState message={`Failed to load your plugins: ${reason}`} onRetry={refetchPlugins} />
             ) : plugins.length === 0 ? (
               stale ? null : (
-                <div className="text-center py-12 border border-dashed border-border rounded-2xl">
-                  <Puzzle className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
-                  <p className="font-medium">No plugins yet</p>
-                  <p className="text-sm text-muted-foreground mt-1">Create your first plugin or start from a template</p>
-                  <button onClick={() => setTab('create')} className="mt-4 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold">Create Plugin</button>
-                </div>
+                <EmptyState compact icon={Puzzle} title="No plugins yet" description="Create your first plugin or start from a template." actionLabel="Create plugin" onAction={() => setTab('create')} className="border border-dashed border-border rounded-2xl" />
               )
             ) : (
               <div className="space-y-3">

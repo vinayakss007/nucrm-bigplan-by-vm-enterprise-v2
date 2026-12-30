@@ -217,7 +217,7 @@ export default function SequencesClient({ sequences, permissions, _tenantId, _us
       <div className="space-y-3">
         {loadError && (
           <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-            Could not load sequences — an empty list here would be a lie.
+            Could not load sequences, so the list below may be incomplete. Reload the page to try again.
           </div>
         )}
         {sequencesList.length === 0 ? (

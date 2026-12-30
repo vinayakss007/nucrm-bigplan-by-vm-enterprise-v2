@@ -177,7 +177,7 @@ export function RecordPicker({
           <div className="max-h-56 overflow-y-auto">
             {options.length === 0 ? (
               <p className={`px-3 py-3 text-xs text-center ${fetchError && !loading ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`} role={fetchError && !loading ? 'alert' : undefined}>
-                {loading ? 'Searching…' : fetchError ? 'Search could not be completed — an empty list here would be a lie.' : 'No matches'}
+                {loading ? 'Searching…' : fetchError ? 'Search could not be completed. Type again to retry.' : 'No matches'}
               </p>
             ) : (
               options.map(opt => (

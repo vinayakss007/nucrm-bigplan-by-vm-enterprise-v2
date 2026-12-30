@@ -11,6 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { EmptyState } from '@/components/shared/empty-state';
 import { LifeBuoy, Plus, Search, Clock, CheckCircle2, AlertCircle, User, MessageSquare, ChevronRight, Inbox, Columns, Trash2, ArrowUpCircle } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
@@ -258,17 +259,11 @@ export default function TicketsPage() {
             <InlineErrorState message={`Failed to load tickets: ${reason}`} onRetry={refetchTickets} />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-16 text-center">
-            <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
-              <LifeBuoy className="w-8 h-8 text-muted-foreground" />
-            </div>
-            <h3 className="text-lg font-bold">No tickets found</h3>
-            <p className="text-muted-foreground max-w-xs mx-auto mt-1">
-              {search || filter !== 'all'
-                ? "Try adjusting your filters or search terms."
-                : "When customers have issues, they'll appear here as support tickets."}
-            </p>
-          </div>
+          search || filter !== 'all' ? (
+            <EmptyState type="search" title="No tickets found" description="No ticket matches this search or status." actionLabel="Clear filters" onAction={() => { setSearch(''); setFilter('all'); }} />
+          ) : (
+            <EmptyState icon={LifeBuoy} title="No tickets found" description="When a customer reports an issue, log it here so it gets an owner and a deadline." actionLabel="Create ticket" onAction={() => setShowCreate(true)} />
+          )
         ) : (
           <>
             {/* Select all bar */}

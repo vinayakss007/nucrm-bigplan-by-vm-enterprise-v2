@@ -14,6 +14,7 @@
  * through /whatsapp/send.
  */
 import { useEffect, useRef, useState } from 'react';
+import { EmptyState } from '@/components/shared/empty-state';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -127,11 +128,7 @@ export default function WhatsAppPage() {
           onRetry={conversationsQuery.refetch}
         />
       ) : conversations.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <MessageCircle className="w-12 h-12 mx-auto mb-4 opacity-50" />
-          <p>No WhatsApp conversations yet.</p>
-          <p className="text-xs mt-1">Inbound messages appear here once the WhatsApp integration is connected; you can also start one from a contact.</p>
-        </div>
+        <EmptyState icon={MessageCircle} title="No WhatsApp conversations yet" description="Inbound messages appear here once the WhatsApp integration is connected; you can also start one from a contact." actionLabel="Start one from a contact" actionHref="/tenant/contacts" />
       ) : (
         <div className="grid md:grid-cols-[280px_1fr] gap-3 min-h-[60vh]">
           {/* Conversation list */}

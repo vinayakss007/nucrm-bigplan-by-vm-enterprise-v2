@@ -200,7 +200,7 @@ export default function SlaPage() {
       {/* Create/Edit-driven refresh caveat, then the list itself */}
       {stale && (
         <InlineErrorState
-          message={`Could not refresh, so the policies below are the last read: ${reason}. A policy you just created, edited, toggled or removed is not reflected here, and the breach counts are the ones this read returned.`}
+          message={`Could not refresh, so the policies below are the last read: ${reason}. A policy you just created, edited, toggled or removed is not reflected here, and the breach counts may be out of date.`}
           onRetry={() => void refetch()}
         />
       )}
