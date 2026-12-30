@@ -61,23 +61,33 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
 }
 
 // ── JWT tokens ────────────────────────────────────────────────
-export async function createToken(userId: string, expiresInDays?: number): Promise<string> {
+/**
+ * `scope` marks a restricted session (lib/auth/two-factor-enrollment.ts). An
+ * unscoped token is a full session, exactly as before.
+ */
+export async function createToken(userId: string, expiresInDays?: number, scope?: string): Promise<string> {
   const expiry = expiresInDays ?? SESSION_EXPIRES_DAYS;
-  return new SignJWT({ sub: userId })
+  return new SignJWT(scope ? { sub: userId, scope } : { sub: userId })
     .setProtectedHeader({ alg: 'HS256' })
     // #4811: iat/exp have one-second granularity, so without a random jti two
     // tokens for the same user minted in the same second were byte-identical —
     // same hash, so the second sessions insert died on
     // sessions_token_hash_unique (seen on superadmin impersonation, which mints
     // two tokens per request). The jti makes every token unique; verifyToken
-    // only reads `sub`, so nothing downstream changes.
+    // ignores the jti, so nothing downstream changes.
     .setJti(randomUUID())
     .setExpirationTime(`${expiry}d`)
     .setIssuedAt()
     .sign(getJwtSecret());
 }
 
-export async function verifyToken(token: string): Promise<{ userId: string } | null> {
+/**
+ * `scope` is set only on a restricted session (lib/auth/two-factor-enrollment.ts).
+ * Every caller must refuse a scoped payload or enforce its scope: requireAuth
+ * and proxy.ts enforce it, getCurrentUserForToken and lib/api/gateway.ts
+ * refuse it, logout revokes it.
+ */
+export async function verifyToken(token: string): Promise<{ userId: string; scope?: string } | null> {
   try {
     const { payload } = await jwtVerify(token, getJwtSecret());
     // A signed token with a valid signature+expiry but no `sub` claim must NOT
@@ -88,6 +98,7 @@ export async function verifyToken(token: string): Promise<{ userId: string } | n
     if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
       return null;
     }
+    if (payload['scope'] !== undefined) return { userId: payload.sub, scope: String(payload['scope']) };
     return { userId: payload.sub };
   } catch (e) {
     console.error('[Session] Token verification failed', e);
@@ -194,7 +205,8 @@ export interface CurrentUser {
  */
 export const getCurrentUserForToken = cache(async (token: string): Promise<CurrentUser | null> => {
   const payload = await verifyToken(token);
-  if (!payload) return null;
+  // A restricted (2FA-enrollment) session is not a signed-in user for pages.
+  if (!payload || payload.scope !== undefined) return null;
 
   const tokenHash = await hashToken(token);
 

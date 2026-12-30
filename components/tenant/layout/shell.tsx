@@ -11,6 +11,7 @@ import TenantSidebar from './sidebar';
 import TenantHeader from './header';
 import PlanLimitBanner from '@/components/tenant/plan-limit-banner';
 import EmailVerifyBanner from '@/components/tenant/email-verify-banner';
+import TwoFactorRequiredBanner from '@/components/tenant/two-factor-required-banner';
 import ImpersonationBanner from '@/components/shared/impersonation-banner';
 import { useHotkeys } from '@/components/shared/use-hotkeys';
 import { setupCmdSSave } from '@/components/shared/save-shortcut';
@@ -199,6 +200,7 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
 
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           {!emailVerified && <EmailVerifyBanner email={email} emailVerified={emailVerified}/>}
+          <TwoFactorRequiredBanner/>
           <PlanLimitBanner/>
           <TenantHeader
             tenant={tenant} profile={profile} roleSlug={roleSlug}

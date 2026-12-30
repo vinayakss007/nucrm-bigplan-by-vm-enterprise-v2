@@ -18,6 +18,8 @@ import { devLogger } from '@/lib/dev-logger';
 import { logger } from '@/lib/logger';
 import { randomBytes, createHash } from 'crypto';
 import { verifyTOTP } from '@/lib/auth/totp';
+import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
+import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 import { installDefaultModules } from '@/lib/modules/auto-install';
 import { resolveSignupTemplate, applySignupTemplate } from '@/lib/templates/signup';
 import { withSecurityContext, withTenantContext, withUserContext, withAuthLookupContext, setTenantContext } from '@/lib/db/rls';
@@ -188,9 +190,10 @@ export async function POST_login(request: NextRequest) {
       if (!valid) return loginRespond(request, isForm, { error:'Invalid 2FA code', requires_2fa:true }, 401);
     }
 
-    // Create session
-    const sessionDays = remember_me ? 30 : 1; // 30 days if remember me, 1 day otherwise
-    const token = await createToken(user.id, sessionDays);
+    // Tenant policy "2FA required" + no TOTP yet: an enrollment-only session (see two-factor-enrollment.ts).
+    const enroll = await loginRequiresTwoFactorEnrollment(user);
+    const sessionDays = enroll ? TWO_FACTOR_ENROLLMENT_SESSION_DAYS : remember_me ? 30 : 1; // 30 days if remember me, 1 day otherwise
+    const token = await createToken(user.id, sessionDays, enroll ? TWO_FACTOR_ENROLLMENT_SCOPE : undefined);
     const tokenHash = await hashToken(token);
     // `sessions_user_own` is FOR ALL with no WITH CHECK, so Postgres reuses its
     // USING clause (user_id = app.current_user) to validate new rows: with no
@@ -215,20 +218,19 @@ export async function POST_login(request: NextRequest) {
     const sessionCookieStr = makeSessionCookieString(token, sessionDays, requestIsHttps(request));
     const csrfToken = generateCsrfToken();
     if (isForm) {
-      const dest = new URL('/tenant/dashboard', request.url);
+      const dest = new URL(enroll ? TWO_FACTOR_SETUP_PATH : '/tenant/dashboard', request.url);
       const redirectRes = NextResponse.redirect(dest);
       redirectRes.headers.set('Set-Cookie', sessionCookieStr);
       redirectRes.headers.append('Set-Cookie', setCsrfCookie(csrfToken, cookieSecureForRequest(request)));
       return redirectRes;
     }
     const response = NextResponse.json({ 
-      ok:true,
+      ok:true, ...(enroll ? { requires_2fa_enrollment: true, redirect: TWO_FACTOR_SETUP_PATH } : {}),
       user:{ id:user.id, email:user.email, full_name:user.fullName, is_super_admin:user.isSuperAdmin } 
     });
     response.headers.append('Set-Cookie', sessionCookieStr);
     response.headers.append('Set-Cookie', setCsrfCookie(csrfToken, cookieSecureForRequest(request)));
     return response;
-  
   } catch (err) {
     if (err instanceof InvalidJsonBodyError) {
       return loginRespond(request, isForm, { error: 'Invalid JSON body' }, 400);
@@ -488,8 +490,6 @@ export async function POST_signup(request: NextRequest) {
     }).catch((e) => { logger.error('[auth/signup] Telegram notification failed', { error: e instanceof Error ? e.message : String(e) }); });
 
     return signupResponse;
- 
- 
   } catch (err) {
     if (err instanceof InvalidJsonBodyError) {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });

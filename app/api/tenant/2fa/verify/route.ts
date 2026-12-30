@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
+import { twoFactorEnableRefusal } from '@/lib/auth/two-factor-policy';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { verify2faSchema } from '@/lib/api/schemas/auth';
 import { db } from '@/drizzle/db';
@@ -20,6 +21,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
+    // #5303: workspace login policy "Off: users cannot enable 2FA".
+    const policyRefusal = await twoFactorEnableRefusal(ctx);
+    if (policyRefusal) return policyRefusal;
 
     const limited = await rateLimitMutating(request, 'twoFactor', 'post');
     if (limited) return limited;

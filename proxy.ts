@@ -17,10 +17,10 @@ import { jwtVerify } from 'jose';
 import { getCsrfTokenFromCookie, getCsrfTokenFromHeader, needsCsrfValidation, validateCsrfToken } from '@/lib/auth/csrf';
 import { edgeLimiter, getRateLimitHeaders, shouldBypassRateLimit } from '@/lib/rate-limit-edge';
 import { getClientIp as gatedClientIp } from '@/lib/client-ip';
+import { TWO_FACTOR_SETUP_PATH, twoFactorEnrollmentGate } from '@/lib/auth/two-factor-enrollment';
 
 const JWT_SECRET_ENV = process.env['JWT_SECRET'];
 const JWT_SECRET = JWT_SECRET_ENV ? new TextEncoder().encode(JWT_SECRET_ENV) : null;
-
 /**
  * Advertised on every /api/ response so clients can detect the API generation
  * they are talking to (#52). Bump this when the API contract changes shape.
@@ -51,7 +51,7 @@ function generateRequestId(): string {
  */
 const JWT_CACHE_TTL_MS = 10_000;
 const JWT_CACHE_MAX = 1_000;
-interface JwtCacheEntry { sub: string; exp: number; cachedAt: number }
+interface JwtCacheEntry { sub: string; scope?: string; exp: number; cachedAt: number }
 const jwtCache = new Map<string, JwtCacheEntry>();
 
 function jwtCacheGet(token: string): JwtCacheEntry | null {
@@ -570,18 +570,37 @@ export async function proxy(request: NextRequest) {
 
   try {
     let sub: string;
+    let scope: string | undefined;
     const cachedJwt = jwtCacheGet(token);
     if (cachedJwt) {
       sub = cachedJwt.sub;
+      scope = cachedJwt.scope;
     } else {
       const { payload } = await jwtVerify(token, JWT_SECRET);
       if (!payload.sub) throw new Error('Invalid token');
       sub = payload.sub;
+      scope = payload['scope'] === undefined ? undefined : String(payload['scope']);
       jwtCacheSet(token, {
         sub,
+        scope,
         exp: typeof payload.exp === 'number' ? payload.exp : Math.floor(Date.now() / 1000) + 60,
         cachedAt: Date.now(),
       });
+    }
+
+    // Tenant "2FA required" policy: POST_login gave a user without TOTP a
+    // session scoped to enrollment. It reaches only the setup page and the
+    // enrollment APIs; pages redirect to setup, APIs answer 403. requireAuth
+    // repeats the API check for routes this proxy treats as public.
+    const enrollmentBlock = twoFactorEnrollmentGate(scope, pathname);
+    if (enrollmentBlock) {
+      if (isApiRequest(pathname)) {
+        for (const [k, v] of Object.entries(apiErrorHeaders(requestId))) enrollmentBlock.headers.set(k, v);
+        return enrollmentBlock;
+      }
+      const redirect = NextResponse.redirect(new URL(TWO_FACTOR_SETUP_PATH, request.url));
+      redirect.headers.set('x-request-id', requestId);
+      return redirect;
     }
 
     // CSRF protection for state-changing API requests
