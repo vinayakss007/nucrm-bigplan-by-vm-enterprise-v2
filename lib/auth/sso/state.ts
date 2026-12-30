@@ -15,6 +15,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { logError } from '@/lib/errors-server';
 import { cookies } from 'next/headers';
 import { resolveCookieSecureFromHeaders } from '@/lib/auth/cookie-security';
+import { safeRelativePath } from '@/lib/security/safe-relative-path';
 
 export interface SsoStatePayload {
   providerId: string;
@@ -83,14 +84,12 @@ export async function clearSsoState(): Promise<void> {
 /**
  * Sanitize a post-login redirect target (#1213, CWE-601).
  *
- * Only same-origin relative paths are allowed. Protocol-relative URLs
- * ("//evil.com" — browsers resolve them against the current scheme) and
- * backslash variants ("//\evil.com", "/\evil.com" — treated as
- * protocol-relative by some browsers) fall back to the default.
+ * Only same-origin relative paths are allowed, through the shared
+ * safeRelativePath check: protocol-relative URLs ("//evil.com"), backslash
+ * variants ("/\evil.com"), control characters ("/\t/evil.com", which the
+ * URL parser turns into "https://evil.com/", finder2 #6) and their
+ * percent-encoded forms all fall back to the default.
  */
 export function sanitizeRedirectTo(raw: string | undefined | null, fallback = '/tenant'): string {
-  if (!raw) return fallback;
-  if (!raw.startsWith('/')) return fallback;
-  if (raw.startsWith('//') || raw.includes('\\') || raw.startsWith('/\\')) return fallback;
-  return raw;
+  return safeRelativePath(raw, fallback);
 }
