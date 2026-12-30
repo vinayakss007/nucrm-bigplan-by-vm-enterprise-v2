@@ -124,6 +124,8 @@ vi.mock('@/drizzle/schema', () => ({
   },
   invoiceLineItems: { id: 'invoice_line_items.id' },
   activities: { id: 'activities.id' },
+  // read for the workspace currency (finder2 #9)
+  tenants: { id: 'tenants.id', settings: 'tenants.settings' },
 }));
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((a: unknown, b: unknown) => ({ eq: [a, b] })),
