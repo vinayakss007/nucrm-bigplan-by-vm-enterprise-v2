@@ -14,6 +14,7 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { webhookSignature } from '@/lib/webhooks';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { outboundErrorMessage } from '@/lib/security/outbound-error';
 
 export const POST = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> | { id: string } }) => {
   try {
@@ -100,7 +101,9 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       });
       status = res.ok ? 'delivered' : 'failed';
     } catch (err: unknown) {
-      errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      // M1: the raw text names internal hosts and addresses; keep it in the log.
+      void logError({ error: err, context: 'webhooks/test delivery', level: 'warning', captureToSentry: false });
+      errorMessage = outboundErrorMessage(err);
       status = 'failed';
     }
 

@@ -94,7 +94,9 @@ describe('POST /api/tenant/integrations/test', () => {
     const body = await res.json();
 
     expect(res.status).toBe(502);
-    expect(body).toMatchObject({ ok: false, error: { code: 'DELIVERY_FAILED', message: 'Blocked: private address' } });
+    // M1 (API audit): the raw error text is logged, never returned.
+    expect(body).toMatchObject({ ok: false, error: { code: 'DELIVERY_FAILED', message: 'Could not connect to the endpoint' } });
+    expect(JSON.stringify(body)).not.toContain('private address');
   });
 
   it('reports a non-2xx endpoint answer as a refusal', async () => {

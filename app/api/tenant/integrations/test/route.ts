@@ -23,6 +23,8 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { safeFetch } from '@/lib/security/ssrf';
 import { apiFail, apiOk } from '@/lib/api/api-envelope';
+import { outboundErrorMessage } from '@/lib/security/outbound-error';
+import { logError } from '@/lib/errors-server';
 
 const testSchema = z.object({
   url: z.string().url().max(2048),
@@ -74,8 +76,10 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     return NextResponse.json(apiOk({ statusCode: res.status, duration: Date.now() - started }));
   } catch (err) {
     // A blocked SSRF target, DNS failure or timeout: no delivery happened.
+    // M1: the raw text names internal hosts and addresses; keep it in the log.
+    void logError({ error: err, context: 'tenant/integrations/test delivery', level: 'warning', captureToSentry: false });
     return NextResponse.json(
-      apiFail('DELIVERY_FAILED', err instanceof Error ? err.message : 'Delivery failed', { duration: Date.now() - started }),
+      apiFail('DELIVERY_FAILED', outboundErrorMessage(err), { duration: Date.now() - started }),
       { status: 502 },
     );
   }
