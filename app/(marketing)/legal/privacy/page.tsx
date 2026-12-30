@@ -179,9 +179,9 @@ export default function PrivacyPage() {
 
       <h2 id="security">Security</h2>
       <p>
-        Encryption in transit and at rest, field-level encryption for sensitive attributes, workspace isolation enforced
-        beneath the application, role-based access with record and field-level rules, two-factor authentication, immutable
-        audit logging, and tested backup and restore. The{' '}
+        Encryption in transit and at rest, application-level encryption of stored credentials and keys, workspace isolation
+        enforced beneath the application, role-based access with record and field-level rules, two-factor authentication,
+        immutable audit logging, and automated backups. The{' '}
         <a href="/security">security overview</a> describes all of this in detail.
       </p>
       <p>
