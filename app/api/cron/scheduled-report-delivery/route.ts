@@ -19,6 +19,18 @@ import { instrumentCronRun, cronLockRefusalResponse } from '@/lib/cron/cron-lock
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { addMonthsClamped } from '@/lib/billing/recurrence-date';
 import { apiFail } from '@/lib/api/api-envelope';
+import { logAudit } from '@/lib/audit';
+import {
+  SCHEDULED_REPORT_EXPORT_PERMISSION,
+  MAX_SCHEDULED_REPORT_RECIPIENTS,
+  partitionRecipients,
+} from '@/lib/reports/scheduled-report-recipients';
+import {
+  canExportReportType,
+  exportAccessFor,
+  loadMemberContext,
+  activeMemberEmails,
+} from '@/lib/reports/scheduled-report-access';
 
 const REPORT_LOCK_KEY = 'cron:scheduled-report-delivery';
 const REPORT_LOCK_TTL = 120; // 2 minutes
@@ -37,6 +49,17 @@ const REPORT_LOCK_TTL = 120; // 2 minutes
  */
 
 type ExportEntityType = 'contacts' | 'deals' | 'tasks' | 'companies';
+
+/**
+ * Finder2 #1: why a report was not delivered and was paused instead. Stored in
+ * config._disabledReason so the schedule list can show it.
+ */
+class CreatorAccessError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CreatorAccessError';
+  }
+}
 
 /**
  * Map a scheduled report's type to an entity supported by generateExportData.
@@ -188,6 +211,7 @@ async function cronRouteHandler(req: NextRequest) {
         recipients: unknown;
         config: unknown;
         format: string | null;
+        createdBy: string | null;
       }
       const dueRows: DueReportRow[] = [];
       let lastId: string | null = null;
@@ -211,6 +235,7 @@ async function cronRouteHandler(req: NextRequest) {
             recipients: scheduledReports.recipients,
             format: scheduledReports.format,
             config: scheduledReports.config,
+            createdBy: scheduledReports.createdBy,
           })
           .from(scheduledReports)
           .where(and(...dueConditions))
@@ -232,21 +257,36 @@ async function cronRouteHandler(req: NextRequest) {
       for (let i = 0; i < dueRows.length; i += REPORT_CONCURRENCY) {
         await Promise.all(dueRows.slice(i, i + REPORT_CONCURRENCY).map(async (report) => {
         try {
-          // #1276: A scheduled report is tenant-scoped and already authorized at
-          // scheduling time, so it runs with a system/cron identity rather than an
-          // empty userId. generateExportData scopes every query by tenantId only
-          // (it does not filter or gate by userId), so passing a stable system
-          // marker keeps behaviour identical while avoiding the empty-string that
-          // could trip user-level access checks if the export layer adds them.
-          const csv = await generateExportData({
-            tenantId: report.tenantId,
-            userId: 'system:cron',
-            entityType: exportEntityFor(report.type),
-          });
+          // Finder2 #1: the report runs as its creator. The old 'system:cron'
+          // identity read the whole tenant with no field projection, so a role
+          // without the export permission, view_all or read access to a field
+          // got all of it by email, and kept getting it after leaving.
+          const entityType = exportEntityFor(report.type);
+          const creator = await loadMemberContext(report.tenantId, report.createdBy);
+          if (!creator) {
+            throw new CreatorAccessError('The report creator is no longer an active member of this workspace');
+          }
+          if (!canExportReportType(creator, entityType)) {
+            throw new CreatorAccessError(`The report creator no longer has the ${SCHEDULED_REPORT_EXPORT_PERMISSION[entityType]} permission`);
+          }
 
-          const recipients = (Array.isArray(report.recipients) ? report.recipients : [])
+          // Only active members receive the file. Re-checked at every delivery,
+          // so a recipient who left the workspace stops getting it.
+          const configured = (Array.isArray(report.recipients) ? report.recipients : [])
             .map(r => String(r))
-            .filter(r => typeof r === 'string' && r.includes('@'));
+            .filter(r => r.includes('@'));
+          const { allowed, rejected } = partitionRecipients(configured, await activeMemberEmails(report.tenantId));
+          if (rejected.length > 0) {
+            void logError({ error: new Error(`[scheduled-report] ${report.id}: dropped ${rejected.length} recipient(s) that are not active members`), context: 'cron/scheduled-report-delivery recipients', level: 'warning' });
+          }
+          const recipients = allowed.slice(0, MAX_SCHEDULED_REPORT_RECIPIENTS);
+
+          const csv = recipients.length === 0 ? '' : await generateExportData({
+            tenantId: report.tenantId,
+            userId: creator.userId,
+            entityType,
+            ...exportAccessFor(creator, entityType),
+          });
 
           if (recipients.length === 0) {
             void logError({ error: new Error(`[scheduled-report] ${report.id}: no recipients, skipping send`), context: 'cron/scheduled-report-delivery no recipients', level: 'warning' });
@@ -290,14 +330,22 @@ async function cronRouteHandler(req: NextRequest) {
             if (!sendResult.success) {
               throw new Error(sendResult.error ?? 'Report email rejected by provider');
             }
+            void logAudit({
+              tenantId: report.tenantId,
+              userId: creator.userId,
+              action: 'export',
+              entityType,
+              entityId: report.id,
+              metadata: { source: 'scheduled_report', report_name: report.name, format, recipients },
+            });
           }
 
           // Success: reset the failure counter and advance to the next run.
           const baseConfig = (report.config && typeof report.config === 'object')
             ? report.config as Record<string, unknown>
             : {};
-          const { _failureCount: _fc, _lastError: _le, ...cleanConfig } = baseConfig;
-          void _fc; void _le;
+          const { _failureCount: _fc, _lastError: _le, _disabledReason: _dr, ...cleanConfig } = baseConfig;
+          void _fc; void _le; void _dr;
           await db.update(scheduledReports).set({
             lastRunAt: new Date(),
             nextRunAt: computeNextRunAt(report.frequency),
@@ -314,14 +362,35 @@ async function cronRouteHandler(req: NextRequest) {
           // was never retried and silently died. Instead, keep it active and
           // advance nextRunAt so it retries next cycle, tracking consecutive
           // failures; only give up (status='error') after MAX_CONSECUTIVE_FAILURES.
-          await logError({ error: err, context: 'scheduled-report-delivery' });
-          const MAX_CONSECUTIVE_FAILURES = 5;
           const baseConfig = (report.config && typeof report.config === 'object')
             ? report.config as Record<string, unknown>
             : {};
+          // Finder2 #1: a creator who left or lost the export permission is not
+          // a transient failure, so no retry: pause the schedule and record why.
+          // An editor holding the permission can re-activate it; nextRunAt is
+          // left as it was, so a re-activated schedule is due at once.
+          const accessLost = err instanceof CreatorAccessError;
+          if (accessLost) {
+            await logError({ error: new Error(`[scheduled-report] ${report.id} paused: ${err.message}`), context: 'cron/scheduled-report-delivery creator access', level: 'warning' });
+            void logAudit({
+              tenantId: report.tenantId,
+              userId: report.createdBy ?? undefined,
+              action: 'scheduled_report_paused',
+              entityType: 'scheduled_report',
+              entityId: report.id,
+              metadata: { reason: err.message },
+            });
+          } else {
+            await logError({ error: err, context: 'scheduled-report-delivery' });
+          }
+          const MAX_CONSECUTIVE_FAILURES = 5;
           const failureCount = (Number(baseConfig['_failureCount']) || 0) + 1;
           const giveUp = failureCount >= MAX_CONSECUTIVE_FAILURES;
-          await db.update(scheduledReports).set({
+          await db.update(scheduledReports).set(accessLost ? {
+            status: 'paused',
+            config: { ...baseConfig, _disabledReason: (err as Error).message },
+            updatedAt: new Date(),
+          } : {
             status: giveUp ? 'error' : 'active',
             nextRunAt: giveUp ? null : computeNextRunAt(report.frequency),
             config: {
