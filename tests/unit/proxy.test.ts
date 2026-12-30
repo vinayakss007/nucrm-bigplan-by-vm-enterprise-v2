@@ -519,4 +519,49 @@ describe('proxy middleware', () => {
       expect(res.status).toBe(401);
     });
   });
+
+  // Tenant "2FA required" policy (fix/require-2fa-policy-audit): a session
+  // whose JWT carries scope=two_factor_enrollment reaches only the setup page
+  // and the enrollment APIs. Unique tokens: the 10s JWT cache is module-wide.
+  describe('2FA enrollment-only sessions', () => {
+    beforeEach(() => {
+      mockJwtVerify.mockResolvedValue({ payload: { sub: 'user-123', scope: 'two_factor_enrollment' } });
+    });
+
+    it('answers 403 TWO_FACTOR_ENROLLMENT_REQUIRED on a data API', async () => {
+      const { proxy } = await import('@/proxy');
+      const res = await proxy(makeReq('/api/tenant/contacts', { cookies: { nucrm_session: 'enroll-token-api' } }));
+      expect(res.status).toBe(403);
+      expect((res.body as { error: { code: string } }).error.code).toBe('TWO_FACTOR_ENROLLMENT_REQUIRED');
+    });
+
+    it('lets the enrollment API through', async () => {
+      const { proxy } = await import('@/proxy');
+      const res = await proxy(makeReq('/api/tenant/2fa/setup', { method: 'POST', cookies: { nucrm_session: 'enroll-token-setup' } }));
+      expect(res._isNext).toBe(true);
+    });
+
+    it('redirects a tenant page to the setup page and serves the setup page', async () => {
+      const { proxy } = await import('@/proxy');
+      const page = await proxy(makeReq('/tenant/dashboard', { cookies: { nucrm_session: 'enroll-token-page' } }));
+      expect(page._isRedirect).toBe(true);
+      expect(String(page.url)).toBe('http://localhost:3000/auth/two-factor-setup');
+      const setup = await proxy(makeReq('/auth/two-factor-setup', { cookies: { nucrm_session: 'enroll-token-page' } }));
+      expect(setup._isNext).toBe(true);
+    });
+
+    it('treats an unknown scope as restricted too', async () => {
+      mockJwtVerify.mockResolvedValue({ payload: { sub: 'user-123', scope: 'something-else' } });
+      const { proxy } = await import('@/proxy');
+      const res = await proxy(makeReq('/api/tenant/2fa/setup', { method: 'POST', cookies: { nucrm_session: 'odd-scope-token' } }));
+      expect(res.status).toBe(403);
+    });
+
+    it('leaves an unscoped session alone', async () => {
+      mockJwtVerify.mockResolvedValue({ payload: { sub: 'user-123' } });
+      const { proxy } = await import('@/proxy');
+      const res = await proxy(makeReq('/tenant/contacts', { cookies: { nucrm_session: 'full-token-2fa-suite' } }));
+      expect(res._isNext).toBe(true);
+    });
+  });
 });

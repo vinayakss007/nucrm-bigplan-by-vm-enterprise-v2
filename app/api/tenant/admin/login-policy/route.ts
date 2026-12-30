@@ -146,9 +146,23 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       const grace = Number(t.grace_period_days ?? DEFAULTS.two_factor.grace_period_days);
       if (!Number.isInteger(grace) || grace < 0 || grace > 90)
         return NextResponse.json(apiFail('BAD_REQUEST', 'two_factor.grace_period_days must be 0-90'), { status: 400 });
+      const enforcement = t.enforcement ?? DEFAULTS.two_factor.enforcement;
+      // Sign-in enforcement (lib/auth/two-factor-enrollment.ts) counts the grace
+      // period from the moment 'required' was switched on, so keep that stamp
+      // across re-saves and set it only on the transition.
+      let requiredSince: string | undefined;
+      if (enforcement === 'required') {
+        const [cur] = await db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+        const lp = ((cur?.settings ?? {}) as { login_policy?: { two_factor?: Record<string, unknown> } }).login_policy;
+        const prev = lp?.two_factor ?? {};
+        requiredSince = prev['enforcement'] === 'required' && typeof prev['required_since'] === 'string'
+          ? prev['required_since']
+          : new Date().toISOString();
+      }
       safe['two_factor'] = {
-        enforcement: t.enforcement ?? DEFAULTS.two_factor.enforcement,
+        enforcement,
         grace_period_days: grace,
+        ...(requiredSince ? { required_since: requiredSince } : {}),
       };
     }
 

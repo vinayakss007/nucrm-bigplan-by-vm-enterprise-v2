@@ -46,6 +46,7 @@ export default function LoginForm() {
   useEffect(() => {
     const errMsg = searchParams.get('error');
     if (errMsg) setError(errMsg);
+    if (searchParams.get('notice') === '2fa_enrolled') toast.success('Two-factor authentication is on. Sign in with your password and a code.');
   }, [searchParams]);
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export default function LoginForm() {
 
     // #3408: the canonical client distinguishes a refused login (server's
     // message) from a network failure, so neither is reported as a success.
-    const result = await fetchJsonSafe<{ requires_2fa?: boolean; email?: string; error?: string }>('/api/auth/login', {
+    const result = await fetchJsonSafe<{ requires_2fa?: boolean; requires_2fa_enrollment?: boolean; email?: string; error?: string }>('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -95,6 +96,12 @@ export default function LoginForm() {
         localStorage.removeItem('nucrm_remember');
       }
       track('login', { method: 'password' });
+      // The workspace requires 2FA and this account has none: the session
+      // only reaches the setup page until TOTP is enrolled.
+      if (result.data?.requires_2fa_enrollment) {
+        window.location.href = '/auth/two-factor-setup';
+        return;
+      }
       toast.success('Welcome back!');
       setTimeout(() => {
         // #1267: intentional full reload after login — the session cookie was
