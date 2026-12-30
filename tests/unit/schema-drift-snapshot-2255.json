@@ -4782,6 +4782,8 @@
     "uq_invoices_quote_id",
     "uq_scheduled_workflow_occurrences",
     "uq_segment_members_segment_entity",
+    "uq_tenants_custom_domain_lower_live",
+    "uq_tenants_subdomain_lower_live",
     "uq_webhook_events_provider_event",
     "uq_whatsapp_msg_tenant_external",
     "user_departures_deleted_by_fk_idx",

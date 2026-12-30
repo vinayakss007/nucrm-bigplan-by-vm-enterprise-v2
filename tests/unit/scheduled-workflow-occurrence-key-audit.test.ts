@@ -150,7 +150,7 @@ describe('scheduled workflow occurrence claim (audit)', () => {
     expect(down).toContain('DROP TABLE IF EXISTS "scheduled_workflow_occurrences";');
 
     const journal = JSON.parse(read('drizzle/migrations/meta/_journal.json')) as { entries: Array<{ tag: string }> };
-    expect(journal.entries.at(-1)?.tag).toBe('0163_scheduled_workflow_occurrences');
+    expect(journal.entries.map((e) => e.tag)).toContain('0163_scheduled_workflow_occurrences');
 
     const schema = read('drizzle/schema/automation.ts');
     expect(schema).toContain("uniqueIndex('uq_scheduled_workflow_occurrences').on(table.workflowId, table.scheduledFor)");

@@ -15,7 +15,7 @@ import { dbCache, invalidateCache } from '@/lib/db/cache';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { apiFail } from '@/lib/api/api-envelope';
-import { brandingUrlProblem, customDomainProblem, subdomainProblem } from '@/lib/security/workspace-domains';
+import { brandingUrlProblem, customDomainProblem, subdomainProblem, tenantHostConflict } from '@/lib/security/workspace-domains';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -215,6 +215,9 @@ const updateWorkspaceSchema = z.object({
 
 const invalid = (field: string, message: string) =>
   NextResponse.json(apiFail('VALIDATION_ERROR', message, [{ field, message }]), { status: 400 });
+const subdomainTaken = () => NextResponse.json(apiFail('CONFLICT', 'Subdomain is already taken'), { status: 409 });
+const customDomainTaken = () =>
+  NextResponse.json(apiFail('CONFLICT', 'Domain is already used by another workspace'), { status: 409 });
 
 export const PATCH = withApiRoute(async (request: NextRequest) => {
   try {
@@ -248,27 +251,28 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     if (subdomain && subdomain !== current?.subdomain) {
       const problem = subdomainProblem(subdomain);
       if (problem) return invalid('subdomain', problem);
-      // tenants_read_all (0054) lets this see every workspace. There is no
-      // unique index on subdomain, so this check is the uniqueness rule.
+      // tenants_read_all (0054) lets this see every workspace. This read gives
+      // the friendly answer; uq_tenants_subdomain_lower_live (0164, #5306)
+      // refuses a racing duplicate and the catch below maps it to this 409.
       const [taken] = await db
         .select({ id: tenants.id })
         .from(tenants)
-        .where(and(eq(tenants.subdomain, subdomain), ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
+        .where(and(sql`lower(${tenants.subdomain}) = ${subdomain}`, ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
         .limit(1);
-      if (taken) return NextResponse.json(apiFail('CONFLICT', 'Subdomain is already taken'), { status: 409 });
+      if (taken) return subdomainTaken();
     }
 
     const customDomain = body.custom_domain === undefined ? undefined : body.custom_domain || null;
     if (customDomain && customDomain !== current?.customDomain) {
       const problem = customDomainProblem(customDomain);
       if (problem) return invalid('custom_domain', problem);
-      // tenants_custom_domain_unique_live also refuses a racing duplicate (23505 → 409 in apiError).
+      // uq_tenants_custom_domain_lower_live (0164) refuses a racing duplicate; the catch maps it to this 409.
       const [taken] = await db
         .select({ id: tenants.id })
         .from(tenants)
-        .where(and(eq(tenants.customDomain, customDomain), ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
+        .where(and(sql`lower(${tenants.customDomain}) = ${customDomain}`, ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
         .limit(1);
-      if (taken) return NextResponse.json(apiFail('CONFLICT', 'Domain is already used by another workspace'), { status: 409 });
+      if (taken) return customDomainTaken();
     }
 
     for (const [field, value, stored] of [
@@ -341,6 +345,10 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
  
  
   } catch (err) {
+    // #5306: lost the race the read check above cannot close.
+    const host = tenantHostConflict(err);
+    if (host === 'subdomain') return subdomainTaken();
+    if (host === 'custom_domain') return customDomainTaken();
     return apiError(err);
   }
 });
