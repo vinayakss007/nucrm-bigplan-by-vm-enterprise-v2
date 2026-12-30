@@ -10,8 +10,10 @@ import { tenants } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { RESERVED_SUBDOMAINS } from '@/lib/security/workspace-domains';
 
-const RESERVED = ['www','app','api','admin','mail','smtp','ftp','ns1','ns2','help','support','billing','dashboard','login','signup','auth','static','cdn','assets'];
+// One list for the availability check and the PATCH /api/tenant/workspace write (H3).
+const RESERVED = RESERVED_SUBDOMAINS;
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
