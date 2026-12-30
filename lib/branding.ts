@@ -142,38 +142,22 @@ export function sanitizeCssValue(value: string): string {
  * Strips any content that could break out of a <style> tag or inject scripts.
  */
 export function sanitizeCustomCss(css: string): string {
-  // Remove any HTML tags (e.g., </style><script>)
-  let sanitized = css.replace(/<\/?[a-z][^>]*>/gi, '');
-  // Remove any remaining < or > that could form tags
-  sanitized = sanitized.replace(/</g, '').replace(/>/g, '');
-  // Remove javascript: URLs (anywhere, not just at start)
-  sanitized = sanitized.replace(/javascript\s*:/gi, '');
-  // Remove expression() (IE CSS expression attack)
-  sanitized = sanitized.replace(/expression\s*\(/gi, '');
-  // Remove @import anywhere in the CSS (not just start of string)
-  // Matches @import with any leading whitespace, quotes, or url() wrapper
-  sanitized = sanitized.replace(/(?:^|[\s;])@import\b/gi, '$1');
-  // Remove @import that appears after other CSS (e.g., in a rule block)
-  sanitized = sanitized.replace(/@import\b/gi, '/* blocked @import */');
-  // Block url() with any non-http/https scheme (data:, javascript:, file:, ftp:, etc.)
-  // Only allow http/https URLs in url()
-  sanitized = sanitized.replace(/url\s*\(\s*['"]?\s*([^'")\s]+)\s*['"]?\s*\)/gi, (match, url) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return match; // Allow http/https
-      }
-      return 'url(blocked)';
-    } catch {
-      // Not a valid URL - could be a relative path or malformed
-      // Block anything that looks like a scheme (e.g., data:, file:)
-      if (/^[a-zA-Z]+:/.test(url)) {
-        return 'url(blocked)';
-      }
-      return match; // Allow relative paths
-    }
-  });
-  return sanitized;
+  // #5310: custom CSS is rendered inside `:root { }`, so only `--brand-*`
+  // declarations may survive. Selectors, braces, at-rules and url() are dropped:
+  // braces let a tenant close `:root` and restyle the page, and an http(s) url()
+  // loads a remote resource (a tracking pixel) on every page view.
+  if (typeof css !== 'string') return '';
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  if (/[{}]/.test(withoutComments)) return '';
+  const out: string[] = [];
+  for (const raw of withoutComments.split(';')) {
+    const m = /^\s*(--brand-[a-z0-9-]{1,48})\s*:\s*([\s\S]+?)\s*$/i.exec(raw);
+    if (!m) continue;
+    if (/url\s*\(|@|\bimage-set\s*\(/i.test(m[2]!)) continue;
+    const value = sanitizeCssValue(m[2]!).trim();
+    if (value) out.push(`${m[1]!.toLowerCase()}: ${value};`);
+  }
+  return out.join('\n  ');
 }
 
 /**
