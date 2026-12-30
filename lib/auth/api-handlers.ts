@@ -17,7 +17,7 @@ import { sendAdminTelegram } from '@/lib/telegram-admin';
 import { devLogger } from '@/lib/dev-logger';
 import { logger } from '@/lib/logger';
 import { randomBytes, createHash } from 'crypto';
-import { verifyTOTP } from '@/lib/auth/totp';
+import { verifyLoginSecondFactor } from '@/lib/auth/totp-login';
 import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
 import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 import { installDefaultModules } from '@/lib/modules/auto-install';
@@ -144,9 +144,6 @@ export async function POST_login(request: NextRequest) {
       }
     }
 
-    // Record successful login
-    await recordSuccessfulLogin(email, ip, userAgent);
-
     // Email verification check (soft — warn but don't block, unless platform requires it)
     const requireVerify = process.env['REQUIRE_EMAIL_VERIFY'] === 'true';
     if (requireVerify && !user.emailVerified && !user.isSuperAdmin) {
@@ -163,32 +160,20 @@ export async function POST_login(request: NextRequest) {
         return loginRespond(request, isForm, { requires_2fa: true, email: user.email }, 200);
       }
 
-      let valid = verifyTOTP(user.totpSecret ?? '', String(totpToken));
-      if (!valid && user.totpBackupCodes) {
-        const hash = createHash('sha256').update(String(totpToken).toUpperCase()).digest('hex');
-        const codes: string[] = typeof user.totpBackupCodes === 'string' ? JSON.parse(user.totpBackupCodes) : (user.totpBackupCodes as string[]);
-        if (codes.includes(hash)) {
-          // #3075: fail closed — the code counts as used only once the conditional
-          // consume write wins; a lost claim or failed write denies, never reuses.
-          try {
-            const consumed = await withUserContext(user.id, async (tx) =>
-              await tx.update(users)
-                .set({ totpBackupCodes: codes.filter((x:string)=>x!==hash) })
-                .where(and(
-                  eq(users.id, user.id),
-                  sql`${users.totpBackupCodes} @> jsonb_build_array(${hash})`,
-                ))
-                .returning({ id: users.id })
-            );
-            if (consumed.length > 0) valid = true;
-            else devLogger.warn('[Auth] Backup code already consumed by a concurrent login — denying');
-          } catch (e) {
-            devLogger.error(e as Error, '[Auth] Failed to consume backup code — denying login');
-          }
-        }
+      // A wrong, replayed or unconsumable code is a failed attempt like a wrong
+      // password: it counts toward the per-email and per-IP lockout, which
+      // findLoginBlocks above then applies to the next try at this step.
+      const second = await verifyLoginSecondFactor(user, totpToken);
+      if (!second.ok) {
+        await recordFailedAttempt(email, ip, userAgent, second.reason === 'replayed' ? 'Replayed 2FA code' : 'Invalid 2FA code');
+        logger.warn('Login failed: invalid 2FA code', { email, ip, reason: second.reason });
+        return loginRespond(request, isForm, { error:'Invalid 2FA code', requires_2fa:true }, 401);
       }
-      if (!valid) return loginRespond(request, isForm, { error:'Invalid 2FA code', requires_2fa:true }, 401);
     }
+
+    // Only now are both factors proven; recording earlier logged a "successful
+    // login" for every password-correct attempt that then failed 2FA.
+    await recordSuccessfulLogin(email, ip, userAgent);
 
     // Tenant policy "2FA required" + no TOTP yet: an enrollment-only session (see two-factor-enrollment.ts).
     const enroll = await loginRequiresTwoFactorEnrollment(user);
