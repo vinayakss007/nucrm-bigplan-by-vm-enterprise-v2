@@ -5,9 +5,6 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 
-/** Length of one TOTP time step (RFC 6238 default). */
-export const TOTP_STEP_SECONDS = 30;
-
 /**
  * Verify a 6-digit TOTP code against a base32 secret.
  * @param secret - The base32 encoded TOTP secret.
@@ -16,18 +13,8 @@ export const TOTP_STEP_SECONDS = 30;
  * @returns boolean - True if the code is valid.
  */
 export function verifyTOTP(secret: string, token: string, window = 1): boolean {
-  return matchTOTPStep(secret, token, window) !== null;
-}
-
-/**
- * Like verifyTOTP, but returns the time step (unix seconds / 30) the code
- * matched, or null. Sign-in uses the step to refuse a replayed code: a code
- * stays valid for up to ~90 s (±1 step), so verifyTOTP alone lets an observed
- * code be used again inside that window (see lib/auth/totp-login.ts).
- */
-export function matchTOTPStep(secret: string, token: string, window = 1): number | null {
-  if (!secret || !token) return null;
-  if (!/^\d{6}$/.test(token)) return null;
+  if (!secret || !token) return false;
+  if (!/^\d{6}$/.test(token)) return false;
 
   const b32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = 0, val = 0;
@@ -44,9 +31,9 @@ export function matchTOTPStep(secret: string, token: string, window = 1): number
     }
   }
 
-  if (kb.length === 0) return null;
+  if (kb.length === 0) return false;
   const key = Buffer.from(kb);
-  const counter = Math.floor(Date.now() / (TOTP_STEP_SECONDS * 1000));
+  const counter = Math.floor(Date.now() / 30000);
 
   // Check current and adjacent time windows
   for (let i = -window; i <= window; i++) {
@@ -71,11 +58,11 @@ export function matchTOTPStep(secret: string, token: string, window = 1): number
     const codeBuf = Buffer.from(code.toString().padStart(6, '0'), 'utf8');
     const tokenBuf = Buffer.from(token, 'utf8');
     if (codeBuf.length === tokenBuf.length && timingSafeEqual(codeBuf, tokenBuf)) {
-      return counter + i;
+      return true;
     }
   }
 
-  return null;
+  return false;
 }
 
 /**
