@@ -58,6 +58,18 @@ export interface ApplyReport {
   existing: ApplyCounters;
 }
 
+/**
+ * Field types allowed by chk_custom_field_defs_field_type (migration 0050).
+ * A blueprint type outside this set (the builtin SaaS template used
+ * 'checkbox') made the whole apply fail with a constraint error (#5255).
+ */
+const FIELD_TYPES = new Set(['text', 'number', 'date', 'select', 'multiselect', 'boolean', 'url', 'email', 'phone', 'currency', 'json']);
+const FIELD_TYPE_ALIASES: Record<string, string> = { checkbox: 'boolean' };
+export function normalizeFieldType(type: string): string {
+  const t = FIELD_TYPE_ALIASES[type] ?? type;
+  return FIELD_TYPES.has(t) ? t : 'text';
+}
+
 const zero = (): ApplyCounters => ({ pipelines: 0, stages: 0, fields: 0, automations: 0 });
 
 export async function applyTemplate(opts: {
@@ -84,7 +96,7 @@ export async function applyTemplate(opts: {
         entityType: f.entity,
         fieldKey: f.key,
         fieldLabel: f.label,
-        fieldType: f.type,
+        fieldType: normalizeFieldType(f.type),
       })))
       .onConflictDoNothing()
       .returning({ id: customFieldDefs.id });

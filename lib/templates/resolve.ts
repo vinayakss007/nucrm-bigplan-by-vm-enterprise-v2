@@ -42,7 +42,8 @@ export async function resolveTemplate(idOrSlug: string, client: typeof db = db):
       eq(productTemplates.status, 'active'),
       isUuid(idOrSlug)
         ? eq(productTemplates.id, idOrSlug)
-        : eq(productTemplates.slug, idOrSlug),
+        // Marketing links use hyphens (real-estate); slugs use underscores (#5255).
+        : eq(productTemplates.slug, idOrSlug.toLowerCase().replace(/-/g, '_')),
     ))
     .limit(1);
   if (!row) return null;

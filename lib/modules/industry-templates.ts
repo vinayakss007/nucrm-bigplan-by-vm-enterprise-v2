@@ -87,7 +87,7 @@ export const INDUSTRY_TEMPLATES: Record<string, IndustryTemplate> = {
     modules: ['core-crm', 'automation-pro', 'ai-assistant', 'analytics-pro', 'email-sync'],
     custom_fields: [
       { entity: 'company', label: 'Subscription Plan', key: 'sub_plan', type: 'select' },
-      { entity: 'contact', label: 'Technical Contact', key: 'is_tech_lead', type: 'checkbox' },
+      { entity: 'contact', label: 'Technical Contact', key: 'is_tech_lead', type: 'boolean' },
     ],
     pipelines: [
       { name: 'Self-Serve Funnel', stages: ['Signed Up', 'Trial Active', 'Converted', 'Churned'] }
