@@ -42,13 +42,13 @@ handler via `requireAuth` + `can()` + `enforceField*`. A rebuild can keep this
 thin — correctness does not depend on it, cost (rejecting unauthed junk early)
 does.
 
-### Request auth — `requireAuth()` in `lib/auth/middleware.ts:201`
+### Request auth — `requireAuth()` in `lib/auth/middleware.ts:202` (re-pinned 2026-12-30 from `:201`, one import added above)
 
 The single gate a handler calls to learn _who_ is making the request:
 
 - Reads the `nucrm_session` cookie, verifies the JWT, loads the user, and loads
   the role's permissions: `COALESCE(roles.permissions,'{}'::jsonb)`
-  (`lib/auth/middleware.ts:333`).
+  (`lib/auth/middleware.ts:338`, re-pinned 2026-12-30 from `:333`).
 - Returns an **`AuthContext`** (`lib/auth/middleware.ts:400-419`):
   `{ tenantId, userId, roleSlug, permissions: Record<string,boolean>, isAdmin }`.
   This object is threaded into every downstream check (`can(ctx, …)`,

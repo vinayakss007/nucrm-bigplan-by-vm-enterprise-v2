@@ -517,6 +517,25 @@ describe('requireAuth — API key authentication', () => {
     expect(m.rc.set).toHaveBeenCalled();
   });
 
+  it('refuses a key on an /api/tenant route outside its scopes (audit finding 2)', async () => {
+    m.tryApiKeyAuth.mockResolvedValue({
+      userId: 'api-user',
+      tenantId: 'api-tenant',
+      roleSlug: 'api',
+      permissions: { 'leads:read': true },
+      isAdmin: false,
+      isSuperAdmin: false,
+    });
+
+    const result = await requireAuth(makeRequest({ token: 'ak_live_x', method: 'POST', path: '/api/tenant/2fa/backup-codes' }));
+
+    expect(result).toBeInstanceOf(NextResponse);
+    expect((result as NextResponse).status).toBe(403);
+    expect(((await (result as NextResponse).json()) as { code?: string }).code).toBe('API_KEY_SCOPE_DENIED');
+    expect(m.setTenantContext).not.toHaveBeenCalled();
+    expect(m.verifyToken).not.toHaveBeenCalled();
+  });
+
   it('falls through to the JWT path when tryApiKeyAuth returns null', async () => {
     m.tryApiKeyAuth.mockResolvedValue(null);
     m.verifyToken.mockResolvedValue(null);
