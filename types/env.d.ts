@@ -25,6 +25,10 @@ declare namespace NodeJS {
     BACKUP_RETENTION_DAYS?: string;
     PGBOUNCER_ENABLED?: string;
     DATABASE_POOL_SIZE?: string;
+    DATABASE_POOL_BUDGET?: string;
+    DATABASE_POOL_PROCESSES?: string;
+    DATABASE_POOL_MAX?: string;
+    DATABASE_POOL_IDLE_TIMEOUT_MS?: string;
     DATABASE_STATEMENT_TIMEOUT?: string;
     SETUP_KEY?: string;
     SUPER_ADMIN_EMAIL?: string;

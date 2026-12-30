@@ -50,11 +50,15 @@
  *   pm2 logs / pm2 monit
  *
  * Tunables (shell env when invoking pm2, else read from .env.local):
- *   NUCRM_INSTANCES         frontend instances        (default: "max")
+ *   NUCRM_INSTANCES         frontend instances        (default: "max", which
+ *                           this file resolves to min(CPUs, 4); a number is
+ *                           taken as is, a negative one means CPUs + n)
  *   NUCRM_HOST              frontend bind address      (default: 127.0.0.1)
  *   NUCRM_PORT              frontend base port         (default: 3000)
  *   NUCRM_MAX_MEMORY        MB before frontend restart (default: 512)
  *   NUCRM_WORKER_INSTANCES  worker processes           (default: 2)
+ *   DATABASE_POOL_BUDGET    total app DB connections   (default: 40; see the
+ *                           connection budget note below)
  *   NUCRM_LOG_DIR           log directory              (default: ./logs)
  *   NUCRM_REDIS_URL         Redis URL as seen FROM THE HOST
  *   NUCRM_S3_ENDPOINT       S3 URL as seen FROM THE HOST
@@ -86,6 +90,39 @@ const setting = (name) => process.env[name] ?? FILE_ENV[name];
 
 const LOG_DIR = setting('NUCRM_LOG_DIR') || `${__dirname}/logs`;
 
+// ── Connection budget (#5214, #5215, #5216) ─────────────────────────────────
+// Every process below opens its own pg pool. Sized independently at 20 each,
+// web 'max' (one per CPU) + 2 workers + realtime asked for 20 × (CPUs + 3)
+// connections against max_connections = 60 (deploy/postgres/postgresql.conf,
+// 3 reserved). So this file resolves the instance counts to numbers and tells
+// every process how many share the budget; lib/db/pool-budget.ts turns that
+// into a per-process pool max of floor(budget / processes), still capped by
+// DATABASE_POOL_SIZE. cron and realtime get a fixed 2-connection pool
+// (DATABASE_POOL_MAX) taken off the top. With the default budget of 40, total
+// app demand stays at or below 40, which leaves 17 of the 57 usable slots for
+// migrations, pg_dump/pg_restore, psql and the backup role.
+// Raise DATABASE_POOL_BUDGET only together with Postgres max_connections.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- .cjs has no import syntax; require is the only option
+const CPU_COUNT = Math.max(1, require('node:os').cpus().length);
+const WEB_INSTANCES_CAP = 4;
+function resolveInstances(raw, fallback) {
+  if (raw === undefined || raw === null || raw === '' || raw === 'max') return fallback;
+  const n = parseInt(String(raw), 10);
+  if (!Number.isFinite(n) || n === 0) return fallback;
+  return n < 0 ? Math.max(1, CPU_COUNT + n) : n;
+}
+const WEB_INSTANCES = resolveInstances(setting('NUCRM_INSTANCES'), Math.min(CPU_COUNT, WEB_INSTANCES_CAP));
+const WORKER_INSTANCES = resolveInstances(process.env.NUCRM_WORKER_INSTANCES, 2);
+const SIDECAR_POOL_MAX = 2; // cron + realtime, each
+const DB_POOL_BUDGET = parseInt(setting('DATABASE_POOL_BUDGET') || '40', 10) || 40;
+const POOLED_PROCESSES = WEB_INSTANCES + WORKER_INSTANCES;
+// The share web and worker split: the budget minus the two sidecar pools.
+const POOLED_BUDGET = Math.max(POOLED_PROCESSES, DB_POOL_BUDGET - 2 * SIDECAR_POOL_MAX);
+const POOL_ENV = {
+  DATABASE_POOL_BUDGET: String(POOLED_BUDGET),
+  DATABASE_POOL_PROCESSES: String(POOLED_PROCESSES),
+};
+
 module.exports = {
   apps: [
     // ── Frontend (Next.js) ────────────────────────────────────────────────
@@ -99,7 +136,7 @@ module.exports = {
       args: `start -H ${setting('NUCRM_HOST') || '127.0.0.1'}`,
       cwd: __dirname,
 
-      instances: setting('NUCRM_INSTANCES') || 'max',
+      instances: WEB_INSTANCES,
       exec_mode: 'cluster',
 
       // Secrets stay out of this file (they come from .env.local); runtime
@@ -118,6 +155,7 @@ module.exports = {
         // above), so the app may trust the header. The Docker path pins the
         // same value in deploy/docker-compose.production.yml.
         TRUST_PROXY: setting('NUCRM_TRUST_PROXY') || 'true',
+        ...POOL_ENV,
       },
 
       max_memory_restart: `${process.env.NUCRM_MAX_MEMORY || 512}M`,
@@ -145,7 +183,7 @@ module.exports = {
       args: '--import ./scripts/load-env.mjs worker.ts',
       cwd: __dirname,
 
-      instances: process.env.NUCRM_WORKER_INSTANCES || 2,
+      instances: WORKER_INSTANCES,
       exec_mode: 'cluster',
 
       env: {
@@ -158,6 +196,7 @@ module.exports = {
         // resolvable (#3251).
         REDIS_URL: setting('NUCRM_REDIS_URL') || 'redis://127.0.0.1:6379',
         S3_ENDPOINT: setting('NUCRM_S3_ENDPOINT') || 'http://127.0.0.1:9000',
+        ...POOL_ENV,
       },
 
       // Workers hold more in memory (job payloads).
@@ -195,6 +234,7 @@ module.exports = {
         // Same host pair as worker: the preload reaches .env.local here too.
         REDIS_URL: setting('NUCRM_REDIS_URL') || 'redis://127.0.0.1:6379',
         S3_ENDPOINT: setting('NUCRM_S3_ENDPOINT') || 'http://127.0.0.1:9000',
+        DATABASE_POOL_MAX: String(SIDECAR_POOL_MAX),
       },
 
       max_memory_restart: '256M',
@@ -243,6 +283,7 @@ module.exports = {
         REALTIME_PORT: 4001,
         REDIS_URL: setting('NUCRM_REDIS_URL') || 'redis://127.0.0.1:6379',
         S3_ENDPOINT: setting('NUCRM_S3_ENDPOINT') || 'http://127.0.0.1:9000',
+        DATABASE_POOL_MAX: String(SIDECAR_POOL_MAX),
       },
 
       max_memory_restart: '512M',

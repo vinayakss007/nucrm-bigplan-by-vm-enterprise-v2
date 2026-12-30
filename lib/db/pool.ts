@@ -6,7 +6,7 @@
 import { Pool } from 'pg';
 import type { PoolConfig, PoolClient } from 'pg';
 import { pgSslConfig } from './ssl-config';
-
+import { resolveIdleTimeoutMs, resolvePoolSizing } from './pool-budget';
 declare global { var __pgPool: Pool | undefined; var __pgPoolCreating: boolean | undefined; }
 
 /**
@@ -165,10 +165,10 @@ export function getPool(): Pool {
       );
     }
 
-    const poolSize = parseIntEnv(process.env['DATABASE_POOL_SIZE'], 20);
-    if (poolSize < 1 || poolSize > 100) {
-      throw new Error('DATABASE_POOL_SIZE must be between 1 and 100');
-    }
+    const poolSize = resolvePoolSizing(process.env).size; // #5214: budget share, capped by DATABASE_POOL_SIZE
+    // #5214/#5215/#5216: floor(DATABASE_POOL_BUDGET / DATABASE_POOL_PROCESSES), at most
+    // DATABASE_POOL_SIZE (1-100, throws otherwise); DATABASE_POOL_MAX overrides both.
+    // See lib/db/pool-budget.ts for why a fixed 20 per process overflowed max_connections.
 
     // Append pgbouncer=true to connection string when PgBouncer is active
     const stripSslMode = process.env['DATABASE_SSL_REJECT_UNAUTHORIZED'] === 'false';
@@ -181,7 +181,7 @@ export function getPool(): Pool {
       connectionString,
       ssl: pgSslConfig(),
       max: poolSize,
-      idleTimeoutMillis: pgBouncer ? 10_000 : 60_000,
+      idleTimeoutMillis: resolveIdleTimeoutMs(pgBouncer, process.env), // #5215: 10 min default, outlives the 5-min cron tick
       // #2122: was 30_000. Under saturation requests queued a full 30s and
       // then died anyway (28% 5xx at ~100 concurrent DB requests in the
       // 2026-09-25 stress pass). Fail the checkout in 5s instead: withApiRoute
