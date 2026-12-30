@@ -61,6 +61,21 @@ export function twoFactorEnrollmentGate(scope: string | undefined, pathname: str
   );
 }
 
+/** Error code of the 403 the TOTP setup/enable endpoints answer under enforcement 'off'. */
+export const TWO_FACTOR_DISABLED_BY_POLICY = 'TWO_FACTOR_DISABLED_BY_POLICY';
+
+/**
+ * The workspace login policy "Off: users cannot enable 2FA". Only setting up
+ * and enabling TOTP is refused; a user who already has TOTP keeps signing in
+ * with it and may still disable it (that moves them toward the policy).
+ */
+export function twoFactorDisabledByPolicyResponse(): NextResponse {
+  return NextResponse.json(
+    { ok: false, error: { code: TWO_FACTOR_DISABLED_BY_POLICY, message: 'Your workspace administrator has turned off two-factor authentication for this workspace.' } },
+    { status: 403 },
+  );
+}
+
 export interface TwoFactorPolicyInput {
   /** tenants.settings of the tenant the user signs into. */
   tenantSettings: unknown;

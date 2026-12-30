@@ -9,8 +9,12 @@
  */
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { tenantMembers, tenants, users } from '@/drizzle/schema';
-import { isMockClient, withUserContext, type RlsTransaction } from '@/lib/db/rls';
-import { needsRequiredSinceStamp, twoFactorPolicyStatus, type TwoFactorPolicyStatus } from '@/lib/auth/two-factor-enrollment';
+import type { NextResponse } from 'next/server';
+import { isMockClient, withTenantContext, withUserContext, type RlsTransaction } from '@/lib/db/rls';
+import {
+  needsRequiredSinceStamp, twoFactorDisabledByPolicyResponse, twoFactorEnforcement, twoFactorPolicyStatus,
+  type TwoFactorPolicyStatus,
+} from '@/lib/auth/two-factor-enrollment';
 
 export interface TwoFactorPolicyUser {
   id: string;
@@ -94,4 +98,34 @@ export async function signInTwoFactorStatus(user: TwoFactorPolicyUser, tx?: RlsT
 /** Whether this password sign-in must get an enrollment-only session. */
 export async function loginRequiresTwoFactorEnrollment(user: TwoFactorPolicyUser, tx?: RlsTransaction): Promise<boolean> {
   return (await signInTwoFactorStatus(user, tx)).enroll;
+}
+
+/**
+ * The policy status of a signed-in user in the workspace requireAuth resolved
+ * (`tenantId`, of which requireAuth proved an active membership). Stamps a
+ * legacy policy's required_since the same way sign-in does. Used by
+ * /api/tenant/me for the grace-period banner.
+ */
+export async function tenantTwoFactorStatus(tenantId: string, user: TwoFactorPolicyUser): Promise<TwoFactorPolicyStatus> {
+  if (user.totpEnabled === true || user.isSuperAdmin === true) return NOT_APPLICABLE;
+  const settings = await withTenantContext(tenantId, user.id, async (tx) => {
+    const [row] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+    return row ? await stampTwoFactorRequiredSince(tx, tenantId, row.settings) : undefined;
+  });
+  return twoFactorPolicyStatus({ tenantSettings: settings, totpEnabled: user.totpEnabled, isSuperAdmin: user.isSuperAdmin });
+}
+
+/**
+ * The 403 for a TOTP setup/enable request in a workspace whose policy is
+ * 'off' ("users cannot enable 2FA"), or null to proceed. Super admins are
+ * outside tenant policy, as at sign-in. Read in the workspace requireAuth
+ * resolved (it proved the membership).
+ */
+export async function twoFactorEnableRefusal(ctx: { tenantId: string; userId: string; isSuperAdmin?: boolean }): Promise<NextResponse | null> {
+  if (ctx.isSuperAdmin === true) return null;
+  const settings = await withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
+    const [row] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+    return row?.settings;
+  });
+  return twoFactorEnforcement(settings) === 'off' ? twoFactorDisabledByPolicyResponse() : null;
 }
