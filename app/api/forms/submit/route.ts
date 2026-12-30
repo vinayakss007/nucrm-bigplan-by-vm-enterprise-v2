@@ -21,6 +21,7 @@ import { clientDbErrorResponse } from '@/lib/api/db-client-error';
 import { captureLead } from '@/lib/leads/capture';
 import { triageFormSubmission } from '@/lib/forms/triage';
 import { lockTenantRow } from '@/lib/db/tenant-lock';
+import { isTenantServingPublicForms } from '@/lib/forms/public-tenant-status';
 
 const formSubmitSchema = z.object({
   form_id: z.string().min(1, 'Form ID is required'),
@@ -122,7 +123,9 @@ export async function POST(req: NextRequest) {
       fields: forms.fields,
       settings: forms.settings,
       owner_id: tenants.ownerId,
-      tenant_status: tenants.status
+      tenant_status: tenants.status,
+      trial_ends_at: tenants.trialEndsAt,
+      tenant_deleted_at: tenants.deletedAt,
     })
     .from(forms)
     .innerJoin(tenants, eq(tenants.id, forms.tenantId))
@@ -133,6 +136,20 @@ export async function POST(req: NextRequest) {
 
     if (!form) {
       return NextResponse.json({ error: 'Form not found or inactive' }, { status: 404 });
+    }
+
+    // A suspended, cancelled, soft-deleted or expired-trial workspace takes no
+    // submissions: same rule and same answer as the public form GET
+    // (lib/forms/public-tenant-status.ts). The check runs before triage and the
+    // capture transaction, so a refused workspace gets no AI call, no writes,
+    // no webhooks and no automations.
+    if (!isTenantServingPublicForms({
+      status: form.tenant_status, trialEndsAt: form.trial_ends_at, deletedAt: form.tenant_deleted_at,
+    })) {
+      return NextResponse.json(
+        { error: 'This form is temporarily unavailable', code: 'TENANT_NOT_ACTIVE' },
+        { status: 403 }
+      );
     }
 
     // #1160: validate the form's own required fields and return 400 (with the
