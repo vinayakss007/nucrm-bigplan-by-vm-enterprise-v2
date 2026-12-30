@@ -16,15 +16,26 @@
  * Why the sweep pins a tenant per iteration: `workflows` and
  * `workflow_executions` are FORCE-RLS with a plain tenant_isolation policy, so
  * an unscoped cron read sees nothing and reports a clean run over zero work
- * (see lib/cron/tenant-scope.ts). Dedupe is a read of `workflow_executions` at
- * or after the occurrence minute, which also makes a late or overlapping tick
- * harmless without a new unique index.
+ * (see lib/cron/tenant-scope.ts).
+ *
+ * Dedupe is a claim, not a read. Reading `workflow_executions` and then running
+ * was two steps, so two sweeps that both read before either wrote ran the same
+ * occurrence twice. Each occurrence is now claimed with
+ * INSERT ... ON CONFLICT DO NOTHING RETURNING on
+ * `scheduled_workflow_occurrences (workflow_id, scheduled_for)` (0163) before
+ * executing, and only the sweep that got a row back runs it. `scheduled_for` is
+ * the cron tick from latestCronMatch (UTC minute, seconds zero), so every sweep
+ * that sees the occurrence computes the same key. The `workflow_executions`
+ * read stays as a cheap pre-check and covers occurrences that ran before 0163.
+ * A claimed occurrence whose run throws is not retried: the claim records that
+ * the tick was taken, and the executor records the failed run.
  */
 import { and, eq, gte, isNull } from 'drizzle-orm';
 import { db } from '@/drizzle/db';
-import { workflowExecutions, workflows } from '@/drizzle/schema';
+import { scheduledWorkflowOccurrences, workflowExecutions, workflows } from '@/drizzle/schema';
 import { logError } from '@/lib/errors-server';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
+import { withTenantContext } from '@/lib/db/rls';
 import { latestCronMatch, readScheduleCron } from './cron-match';
 import { executeWorkflow } from './workflow-executor';
 
@@ -39,6 +50,28 @@ export interface ScheduledWorkflowRunResult {
   ran: number;
   alreadyRan: number;
   failed: number;
+}
+
+/**
+ * Claim one occurrence. True only for the single caller whose insert won; a
+ * concurrent or repeated sweep for the same (workflow, tick) gets false. The
+ * insert binds its own tenant context so the claim does not depend on the
+ * sweep's session pin.
+ */
+export async function claimOccurrence(
+  tenantId: string,
+  userId: string,
+  workflowId: string,
+  scheduledFor: Date,
+): Promise<boolean> {
+  const rows = await withTenantContext(tenantId, userId, (tx) => tx
+    .insert(scheduledWorkflowOccurrences)
+    .values({ tenantId, workflowId, scheduledFor })
+    .onConflictDoNothing({
+      target: [scheduledWorkflowOccurrences.workflowId, scheduledWorkflowOccurrences.scheduledFor],
+    })
+    .returning({ id: scheduledWorkflowOccurrences.id }));
+  return rows.length > 0;
 }
 
 export async function runDueScheduledWorkflows(now = new Date()): Promise<ScheduledWorkflowRunResult> {
@@ -81,6 +114,12 @@ export async function runDueScheduledWorkflows(now = new Date()): Promise<Schedu
         ))
         .limit(1);
       if (previous) {
+        result.alreadyRan++;
+        continue;
+      }
+
+      const claimed = await claimOccurrence(tenantId, userId, workflow.id, dueAt);
+      if (!claimed) {
         result.alreadyRan++;
         continue;
       }

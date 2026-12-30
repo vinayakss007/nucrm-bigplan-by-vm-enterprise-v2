@@ -65,9 +65,11 @@ describe('Schema Migration Coverage (Issue #219)', () => {
   // 228 -> 230: main's 0156_email_sync_storage mailbox tables.
   // 230 -> 232: booking_links + bookings (0157_booking_links, #4628) — public
   //             booking pages built on the existing calendar sync.
-  it('should have exactly 232 tables defined in schema', () => {
+  // 232 -> 233: scheduled_workflow_occurrences (0163) — the per-occurrence
+  //             claim that makes a scheduled workflow run once per cron tick.
+  it('should have exactly 233 tables defined in schema', () => {
     const schemaTables = extractPgTables(schemaDir);
-    expect(schemaTables.size).toBe(232);
+    expect(schemaTables.size).toBe(233);
   });
 
   it('migration 0036 should create all 4 missing tables', () => {

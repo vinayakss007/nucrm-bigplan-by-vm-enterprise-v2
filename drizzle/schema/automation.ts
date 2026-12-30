@@ -133,6 +133,23 @@ export const workflowExecutions = pgTable('workflow_executions', {
   drz2255_idx_workflow_executions_lead_id: index('idx_workflow_executions_lead_id').on(table.leadId),};
 });
 
+/**
+ * One row per scheduled-workflow occurrence that a sweep claimed (0163).
+ * The runner inserts (workflow_id, scheduled_for) with ON CONFLICT DO NOTHING
+ * RETURNING before executing; only the claimer runs. `scheduled_for` is the
+ * cron tick (UTC minute). No soft delete: the unique index is absolute.
+ */
+export const scheduledWorkflowOccurrences = pgTable('scheduled_workflow_occurrences', {
+  id: utils.pk(),
+  tenantId: utils.tenantId(),
+  workflowId: uuid('workflow_id').notNull().references(() => workflows.id, { onDelete: 'cascade' }),
+  scheduledFor: timestamp('scheduled_for', { withTimezone: true }).notNull(),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  occurrenceUnique: uniqueIndex('uq_scheduled_workflow_occurrences').on(table.workflowId, table.scheduledFor),
+  tenantIdx: index('idx_scheduled_workflow_occurrences_tenant').on(table.tenantId),
+}));
+
 export const workflowActionLogs = pgTable('workflow_action_logs', {
   id: utils.pk(),
   executionId: uuid('execution_id').notNull().references(() => workflowExecutions.id, { onDelete: 'cascade' }),

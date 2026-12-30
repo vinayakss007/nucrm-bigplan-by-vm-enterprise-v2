@@ -3733,6 +3733,13 @@
       "updated_at",
       "updated_by"
     ],
+    "scheduled_workflow_occurrences": [
+      "claimed_at",
+      "id",
+      "scheduled_for",
+      "tenant_id",
+      "workflow_id"
+    ],
     "email_threads": [
       "contact_id",
       "created_at",
@@ -4431,6 +4438,7 @@
     "idx_scheduled_reports_next_run",
     "idx_scheduled_reports_status",
     "idx_scheduled_reports_tenant",
+    "idx_scheduled_workflow_occurrences_tenant",
     "idx_security_events_tenant",
     "idx_security_events_time",
     "idx_security_events_type",
@@ -4766,6 +4774,7 @@
     "uniq_tenant_ai_credential_active",
     "uq_invoice_payments_tenant_reference",
     "uq_invoices_quote_id",
+    "uq_scheduled_workflow_occurrences",
     "uq_segment_members_segment_entity",
     "uq_webhook_events_provider_event",
     "uq_whatsapp_msg_tenant_external",
