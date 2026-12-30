@@ -10,10 +10,12 @@ import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { cookies } from 'next/headers';
-import { getCurrentUserForToken } from '@/lib/auth/session';
-import { invitations, tenants, users, roles, tenantMembers } from '@/drizzle/schema';
+import { clearSessionCookie, createToken, getCurrentUserForToken, hashToken, setSessionCookie } from '@/lib/auth/session';
+import { invitations, tenants, users, roles, tenantMembers, sessions } from '@/drizzle/schema';
 import { eq, and, gt, isNull, sql } from 'drizzle-orm';
-import { withTenantContext } from '@/lib/db/rls';
+import { withTenantContext, withUserContext } from '@/lib/db/rls';
+import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
+import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 import { withPortalLookupContext } from '@/lib/db/portal-lookup-context';
 
 const schema = z.object({ token: z.string().min(1) });
@@ -78,10 +80,11 @@ export async function POST(request: NextRequest) {
     // `NO_USER_SENTINEL`. The email check returns as data and is answered outside,
     // the #2446 rule that no branch may reply while the transaction still holds a
     // half-done join.
-    const outcome = await withTenantContext(inv.tenantId, userId, async (tx): Promise<'email_mismatch' | 'accepted'> => {
+    type Outcome = 'email_mismatch' | { totpEnabled: boolean | null; isSuperAdmin: boolean | null };
+    const outcome = await withTenantContext(inv.tenantId, userId, async (tx): Promise<Outcome> => {
       const user = await tx.query.users.findFirst({
         where: eq(users.id, userId),
-        columns: { email: true }
+        columns: { email: true, totpEnabled: true, isSuperAdmin: true }
       });
 
       if (!user || user.email.toLowerCase() !== inv.email.toLowerCase()) return 'email_mismatch';
@@ -142,11 +145,43 @@ export async function POST(request: NextRequest) {
         .set({ currentUsers: memberCount })
         .where(eq(tenants.id, inv.tenantId));
 
-      return 'accepted';
+      return { totpEnabled: user.totpEnabled, isSuperAdmin: user.isSuperAdmin };
     });
 
     if (outcome === 'email_mismatch') {
       return NextResponse.json({ error: 'This invitation is for a different email address' }, { status: 403 });
+    }
+
+    // #5303: accepting moved users.last_tenant_id to this workspace, so the
+    // session now works in it (requireAuth picks last_tenant_id). If its login
+    // policy requires 2FA, the user has none and the grace period is over, a
+    // full session here would skip the policy POST_login enforces. Swap this
+    // session for an enrollment-only one, the one sign-in would have issued.
+    const oldHash = await hashToken(token);
+    let enroll: boolean;
+    try {
+      enroll = await loginRequiresTwoFactorEnrollment({ id: userId, ...outcome });
+    } catch (err) {
+      // The membership is committed, so a failed policy read must not leave a
+      // full session in a workspace whose policy may forbid it (fail closed):
+      // end this session; the next sign-in applies the policy.
+      await withUserContext(userId, (tx) => tx.delete(sessions).where(and(eq(sessions.userId, userId), eq(sessions.tokenHash, oldHash))));
+      await clearSessionCookie();
+      throw err;
+    }
+    if (enroll) {
+      const scoped = await createToken(userId, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_ENROLLMENT_SCOPE);
+      const newHash = await hashToken(scoped);
+      await withUserContext(userId, async (tx) => {
+        await tx.delete(sessions).where(and(eq(sessions.userId, userId), eq(sessions.tokenHash, oldHash)));
+        await tx.insert(sessions).values({
+          userId,
+          tokenHash: newHash,
+          expiresAt: new Date(Date.now() + TWO_FACTOR_ENROLLMENT_SESSION_DAYS * 24 * 60 * 60 * 1000),
+        });
+      });
+      await setSessionCookie(scoped, TWO_FACTOR_ENROLLMENT_SESSION_DAYS);
+      return NextResponse.json({ ok: true, tenant_name: inv.tenantName, requires_2fa_enrollment: true, redirect: TWO_FACTOR_SETUP_PATH });
     }
 
     return NextResponse.json({ ok: true, tenant_name: inv.tenantName });
