@@ -40,15 +40,10 @@ import {
   readOfferMetadata,
   canTransition,
 } from '@/lib/offers';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { offerSendBodySchema } from '@/lib/api/schemas/rest-3';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
-
-interface SendBody {
-  to_email?: string;
-  expires_at?: string;
-  message?: string;
-}
 
 export const POST = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ quoteId: string }> }) => {
   try {
@@ -72,8 +67,11 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       return NextResponse.json(apiFail('CONFLICT', `Cannot send offer in '${quote.status}' state`), { status: 409 });
     }
 
-    let body: SendBody;
-    try { body = await readJsonBody(req) as SendBody; } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    const parsedBody = validateBody(offerSendBodySchema, raw);
+    if (parsedBody instanceof NextResponse) return parsedBody;
+    const body = parsedBody.data;
     const meta = readOfferMetadata(quote);
     const publicToken = meta.public_token || generatePublicToken();
 

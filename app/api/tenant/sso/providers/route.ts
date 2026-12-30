@@ -18,7 +18,8 @@ import { db } from '@/drizzle/db';
 import { ssoProviders } from '@/drizzle/schema';
 import { eq, and, isNull, desc } from 'drizzle-orm';
 import { encrypt } from '@/lib/crypto';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { ssoProviderBodySchema } from '@/lib/api/schemas/rest-3';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -72,6 +73,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
   let body: OidcProviderInput | null;
   try { body = await readJsonBody(request) as OidcProviderInput; } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+  if (body !== null) {
+    // Types first; validateInput below keeps the required-field messages.
+    const parsed = validateBody(ssoProviderBodySchema, body);
+    if (parsed instanceof NextResponse) return parsed;
+    body = parsed.data as OidcProviderInput;
+  }
   const validationError = validateInput(body, { secretRequired: true });
   if (validationError) return validationError;
   const v = body!;

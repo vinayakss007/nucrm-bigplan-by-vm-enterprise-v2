@@ -24,7 +24,8 @@ import {
 } from '../route';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { apiError } from '@/lib/api-error';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { ssoProviderBodySchema } from '@/lib/api/schemas/rest-3';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const PATCH = withApiRoute(async (request: NextRequest,
@@ -51,6 +52,12 @@ export const PATCH = withApiRoute(async (request: NextRequest,
   try { body = await readJsonBody(request) as Parameters<typeof validateInput>[0] & { is_active?: boolean }; } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
   const limited = await rateLimitMutating(request, 'ssoProviders', 'patch');
   if (limited) return limited;
+  if (body !== null) {
+    // Types first; validateInput keeps the required-field messages.
+    const parsed = validateBody(ssoProviderBodySchema, body);
+    if (parsed instanceof NextResponse) return parsed;
+    body = parsed.data as typeof body;
+  }
   const validationError = validateInput(body, { secretRequired: false });
   if (validationError) return validationError;
   const v = body!;

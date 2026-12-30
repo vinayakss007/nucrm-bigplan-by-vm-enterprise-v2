@@ -12,7 +12,8 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { getAllProviders, getProviderDef } from '@/lib/integrations/registry';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { pluginEngineCreateBodySchema, pluginEngineUpdateBodySchema } from '@/lib/api/schemas/rest-3';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 import { splitConfigCredentials, mergeKeepingSecretKeys } from '@/lib/integrations/config-credentials';
@@ -105,10 +106,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       if (csrf) return csrf;
     }
 
-    const body = await readJsonBody(request);
-    if (!body.provider_id || !body.name) {
-      return NextResponse.json({ error: 'provider_id and name are required' }, { status: 400 });
-    }
+    const parsed = validateBody(pluginEngineCreateBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Test the connection before saving
     const provider = getProviderDef(body.provider_id);
@@ -179,8 +179,9 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       if (csrf) return csrf;
     }
 
-    const body = await readJsonBody(request);
-    if (!body.id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
+    const parsed = validateBody(pluginEngineUpdateBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
  
  

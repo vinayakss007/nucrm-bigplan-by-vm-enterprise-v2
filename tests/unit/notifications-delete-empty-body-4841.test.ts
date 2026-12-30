@@ -69,14 +69,14 @@ describe('#4841 DELETE /api/tenant/notifications', () => {
   });
 
   it('deletes one notification when an id is sent', async () => {
-    const res = await DELETE(request(JSON.stringify({ id: 'n1' })));
+    const res = await DELETE(request(JSON.stringify({ id: '33333333-3333-4333-8333-333333333333' })));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
   });
 
   it('answers 404 when the notification was not deleted', async () => {
     updateResult = [];
-    const res = await DELETE(request(JSON.stringify({ id: 'gone' })));
+    const res = await DELETE(request(JSON.stringify({ id: '44444444-4444-4444-8444-444444444444' })));
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
   });
