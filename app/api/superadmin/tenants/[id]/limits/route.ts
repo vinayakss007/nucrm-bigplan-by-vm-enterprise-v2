@@ -9,7 +9,8 @@ import { db } from '@/drizzle/db';
 import { tenants, planLimits, plans } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { tenantLimitsPatchBodySchema } from '@/lib/api/schemas/api-a-1';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
@@ -123,7 +124,9 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     const { id } = await params;
     // #2781 — the handler's own catch would turn this segment's uuid cast into a 500.
     if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
-    const body = await readJsonBody(request);
+    const parsed = validateBody(tenantLimitsPatchBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     const tenant = await db.query.tenants.findFirst({
       where: eq(tenants.id, id),
