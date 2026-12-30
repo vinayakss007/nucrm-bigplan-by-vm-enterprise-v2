@@ -147,6 +147,9 @@ function apiKeyCtx(over: Partial<AuthContext> = {}): AuthContext {
   };
 }
 
+/** requireAuth reads the key owner's membership and workspace state (audit 2026-12-30, findings 3 and 9). */
+const LIVE_KEY_OWNER = [{ status: 'active', roleSlug: 'member', roleId: null, tenantStatus: 'active', tenantDeletedAt: null, trialEndsAt: null, twoFactor: null, totpEnabled: false }];
+
 function makeKeyRequest(): NextRequest {
   return new NextRequest('http://localhost:3000/api/v1/leads', {
     method: 'GET',
@@ -182,6 +185,7 @@ beforeEach(() => {
 
 describe('requireAuth — apiCallsDay enforcement on the ak_ branch (#2432)', () => {
   it('returns the 402 from checkLimit and never populates the request context', async () => {
+    m.selectResults.push(LIVE_KEY_OWNER);
     const denied = NextResponse.json(
       { error: 'Plan limit reached for apiCallsDay', kind: 'apiCallsDay', limit: 1000, actual: 1000, upgradeUrl: '/tenant/settings/billing' },
       { status: 402 }
@@ -202,6 +206,7 @@ describe('requireAuth — apiCallsDay enforcement on the ak_ branch (#2432)', ()
   });
 
   it('lets an under-quota key through, asking for exactly the apiCallsDay kind', async () => {
+    m.selectResults.push(LIVE_KEY_OWNER);
     const result = await requireAuth(makeKeyRequest());
 
     expect(result).not.toBeInstanceOf(Response);
@@ -213,12 +218,14 @@ describe('requireAuth — apiCallsDay enforcement on the ak_ branch (#2432)', ()
   });
 
   it('runs the quota read AFTER setTenantContext, so the count is RLS-visible', async () => {
+    m.selectResults.push(LIVE_KEY_OWNER);
     await requireAuth(makeKeyRequest());
 
     expect(m.calls).toEqual(['setTenantContext', 'checkLimit', 'requestContext.set']);
   });
 
   it('fails OPEN when the measurement throws — a billing control must not become an outage', async () => {
+    m.selectResults.push(LIVE_KEY_OWNER);
     m.checkLimit.mockImplementation(async () => {
       m.calls.push('checkLimit');
       throw new Error('connection reset');
