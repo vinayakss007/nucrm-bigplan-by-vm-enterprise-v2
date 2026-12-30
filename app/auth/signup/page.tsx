@@ -16,7 +16,7 @@ import { Loader2, Eye, EyeOff, Mail, Lock, User, Building2,
 import toast from 'react-hot-toast';
 import { useFormValidation } from '@/lib/hooks/use-form-validation';
 import { track } from '@/lib/analytics/client';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
 
 function getPasswordStrength(password: string): { level: 'weak' | 'medium' | 'strong'; score: number } {
   let score = 0;
@@ -84,14 +84,14 @@ export default function SignupPage() {
     const controller = new AbortController();
     const params = new URLSearchParams(window.location.search);
     const fromUrl = (params.get('template') ?? params.get('industry') ?? '').toLowerCase().replace(/-/g, '_');
-    void fetch('/api/public/templates', { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : { data: [] }))
-      .then((body: { data?: Array<{ slug: string; name: string }> }) => {
-        const list = body.data ?? [];
+    // A failed or refused read leaves the dropdown at General only; signup still works.
+    void fetchJsonSafe<{ data?: Array<{ slug: string; name: string }> }>('/api/public/templates', { signal: controller.signal })
+      .then((res) => {
+        if (res.status !== 'ok') return;
+        const list = res.data.data ?? [];
         setTemplateOptions(list);
         if (fromUrl && list.some((t) => t.slug === fromUrl)) setTemplate(fromUrl);
-      })
-      .catch(() => { /* dropdown stays General-only; signup still works */ });
+      });
     return () => controller.abort();
   }, []);
 

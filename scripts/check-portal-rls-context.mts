@@ -91,7 +91,7 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * 149 after the public branding file route and its local-storage helper were
  * added to the portal/public surface.
  */
-export const MIN_SCANNED_FILES = 149;
+export const MIN_SCANNED_FILES = 151;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this
