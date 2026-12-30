@@ -435,7 +435,10 @@
       "tenant_id",
       "updated_at"
     ],
-    "contact_tags": ["contact_id", "tag_id"],
+    "contact_tags": [
+      "contact_id",
+      "tag_id"
+    ],
     "conversation_keywords": [
       "category",
       "count",
@@ -1852,7 +1855,10 @@
       "updated_at",
       "updated_by"
     ],
-    "lead_tags": ["lead_id", "tag_id"],
+    "lead_tags": [
+      "lead_id",
+      "tag_id"
+    ],
     "meetings": [
       "contact_id",
       "created_at",
@@ -4789,6 +4795,19 @@
     "idx_email_threads_contact",
     "idx_email_messages_tenant",
     "uq_email_messages_tenant_provider",
-    "idx_email_messages_thread"
+    "idx_email_messages_thread",
+    "approval_rules_created_by_fk_idx",
+    "field_snapshots_created_by_fk_idx",
+    "idx_companies_industry_trgm",
+    "idx_companies_phone_trgm",
+    "idx_companies_website_trgm",
+    "idx_contacts_full_name_trgm",
+    "idx_cron_runs_job_started",
+    "idx_cron_runs_started",
+    "idx_leads_company_name_trgm",
+    "idx_leads_full_name_trgm",
+    "idx_tasks_description_trgm",
+    "idx_tasks_title_trgm",
+    "uq_audit_logs_chain"
   ]
 }
