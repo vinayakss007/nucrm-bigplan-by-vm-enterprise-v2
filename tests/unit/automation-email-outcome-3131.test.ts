@@ -63,6 +63,11 @@ vi.mock('@/drizzle/schema', () => ({
   workflowExecutionLogs: {},
 }));
 vi.mock('@/drizzle/relations', () => ({}));
+// The run's post-commit outcome is written in its own withTenantContext; route it to the outer db.
+vi.mock('@/lib/db/rls', async (orig) => ({
+  ...(await orig<typeof import('@/lib/db/rls')>()),
+  withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn((await import('@/drizzle/db')).db),
+}));
 vi.mock('drizzle-orm', () => {
   const sqlFn = (strings: TemplateStringsArray, ...v: unknown[]) => ({ __sql: strings.join('?'), values: v });
   Object.assign(sqlFn, { join: (parts: unknown[], sep: unknown) => ({ __join: parts, __sep: sep }) });
@@ -83,6 +88,8 @@ interface Harness {
   updates: Array<{ table: unknown; set: Record<string, unknown> }>;
   /** Rows written by the OUTERMOST db.insert — the rule engine's failed-run log. */
   runLog: Row[];
+  /** Sets written by the OUTERMOST db.update — a rule run's post-commit outcome. */
+  runOutcomes: Array<Record<string, unknown>>;
   failInsert: boolean;
   /** How many times the transaction callback started. */
   txStarted: number;
@@ -90,7 +97,7 @@ interface Harness {
 let h: Harness;
 
 function makeHarness(): Harness {
-  return { selectQueue: [], inserts: [], updates: [], runLog: [], failInsert: false, txStarted: 0 };
+  return { selectQueue: [], inserts: [], updates: [], runLog: [], runOutcomes: [], failInsert: false, txStarted: 0 };
 }
 
 const makeTables = (outer = false) => ({
@@ -110,6 +117,7 @@ const makeTables = (outer = false) => ({
   }),
   update: (table: unknown) => ({
     set: (set: Record<string, unknown>) => {
+      if (outer) h.runOutcomes.push(set);
       h.updates.push({ table, set });
       return { where: () => Promise.resolve() };
     },
@@ -159,6 +167,17 @@ function txRunRow(): Row | undefined {
   return h.inserts.find((i) => i.values['automationId'] !== undefined);
 }
 
+/**
+ * The run row as it ends: the in-transaction insert with the outcome written
+ * after the commit laid over it. A run with sends commits as 'running' and gets
+ * its status once the sends (performed after the commit) have reported.
+ */
+function finalRunRow(): Row | undefined {
+  const row = txRunRow();
+  if (!row) return undefined;
+  return { table: row.table, values: Object.assign({}, row.values, ...h.runOutcomes) };
+}
+
 type Node = { id: string; type: string; data?: Record<string, unknown> };
 type Edge = { id: string; source: string; target: string; sourceHandle?: string };
 const trigger: Node = { id: 'trg', type: 'trigger', data: {} };
@@ -199,7 +218,7 @@ describe('evaluateAutomations — the run row tells the truth about the send (#3
     sendEmail.mockResolvedValue({ success: false, error: '550 message rejected: suppressed address' });
     await fireRule([{ type: 'send_email', config: { to: 'a@b.com', subject: 'Hi', body: 'x' } }]);
 
-    const run = txRunRow();
+    const run = finalRunRow();
     expect(run).toBeTruthy();
     expect(run!.values.status).not.toBe('success');
     expect(String(run!.values.errorMessage)).toContain('550 message rejected');
@@ -209,14 +228,14 @@ describe('evaluateAutomations — the run row tells the truth about the send (#3
     sendEmail.mockResolvedValue({ success: false, error: '429 too many' });
     await fireRule([{ type: 'send_email', config: { to: 'a@b.com', subject: 'Hi', body: 'x' } }]);
 
-    expect(String(txRunRow()!.values.errorMessage)).toContain('send_email');
+    expect(String(finalRunRow()!.values.errorMessage)).toContain('send_email');
   });
 
   it('still reports a failure when the provider gives no reason', async () => {
     sendEmail.mockResolvedValue({ success: false });
     await fireRule([{ type: 'send_email', config: { to: 'a@b.com', subject: 'Hi', body: 'x' } }]);
 
-    const run = txRunRow()!;
+    const run = finalRunRow()!;
     expect(run.values.status).not.toBe('success');
     expect(String(run.values.errorMessage).length).toBeGreaterThan(0);
   });
@@ -224,7 +243,7 @@ describe('evaluateAutomations — the run row tells the truth about the send (#3
   it('an accepted send is still logged as a success with no error message', async () => {
     await fireRule([{ type: 'send_email', config: { to: 'a@b.com', subject: 'Hi', body: 'x' } }]);
 
-    const run = txRunRow()!;
+    const run = finalRunRow()!;
     expect(run.values.status).toBe('success');
     expect(run.values.errorMessage ?? null).toBeNull();
   });
@@ -244,7 +263,7 @@ describe('evaluateAutomations — the run row tells the truth about the send (#3
     expect(sendEmail).toHaveBeenCalledTimes(1);
     // the failure is recorded by the in-transaction row, not by the catch path
     expect(h.runLog).toHaveLength(0);
-    expect(txRunRow()!.values.status).not.toBe('success');
+    expect(finalRunRow()!.values.status).not.toBe('success');
   });
 
   it('an email action rejected after another action succeeds still fails the run', async () => {
@@ -256,7 +275,7 @@ describe('evaluateAutomations — the run row tells the truth about the send (#3
     ]);
 
     expect(sendEmail).toHaveBeenCalledTimes(2);
-    const run = txRunRow()!;
+    const run = finalRunRow()!;
     expect(run.values.status).not.toBe('success');
     expect(String(run.values.errorMessage)).toContain('first refused');
   });
@@ -265,7 +284,7 @@ describe('evaluateAutomations — the run row tells the truth about the send (#3
     await fireRule([{ type: 'send_email', config: { subject: 'Hi', body: 'x' } }]);
 
     expect(sendEmail).not.toHaveBeenCalled();
-    expect(txRunRow()!.values.status).toBe('success');
+    expect(finalRunRow()!.values.status).toBe('success');
   });
 
   it('a write that explodes is still logged through the outer failed-run path', async () => {
