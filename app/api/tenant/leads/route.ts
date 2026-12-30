@@ -58,7 +58,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       offset: searchParams.get('offset') ?? undefined,
       limit: searchParams.get('limit') ?? undefined,
       q: searchParams.get('q') ?? undefined,
-      lead_status: searchParams.get('lead_status') ?? undefined,
+      // #5248: `status` is an alias of `lead_status` (the schema accepted it but it was never read).
+      lead_status: searchParams.get('lead_status') ?? searchParams.get('status') ?? undefined,
       source: searchParams.get('source') ?? undefined,
       assigned_to: searchParams.get('assigned_to') ?? undefined,
       lifecycle_stage: searchParams.get('lifecycle_stage') ?? undefined,
