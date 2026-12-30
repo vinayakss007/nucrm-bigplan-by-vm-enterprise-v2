@@ -44,7 +44,7 @@ test.describe.serial('Authentication', () => {
 
   test('navigate from login to signup and back', async ({ page }) => {
     await page.goto('/auth/login', { waitUntil: 'domcontentloaded' });
-    await page.click('text=Sign up free');
+    await page.click('text=Start a free trial');
     await expect(page).toHaveURL(/\/auth\/signup/);
 
     await page.click('a:has-text("Sign in")');
@@ -94,6 +94,6 @@ test.describe.serial('Authentication', () => {
     await page.goto('/auth/login', { waitUntil: 'domcontentloaded' });
     
     await expect(page.locator('text=Forgot password?')).toBeVisible();
-    await expect(page.locator('a:has-text("Sign up free")')).toBeVisible();
+    await expect(page.locator('a:has-text("Start a free trial")')).toBeVisible();
   });
 });
