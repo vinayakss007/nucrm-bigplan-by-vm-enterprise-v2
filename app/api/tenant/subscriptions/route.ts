@@ -10,6 +10,7 @@ import { db } from '@/drizzle/db';
 import { serviceSubscriptions } from '@/drizzle/schema';
 import { eq, and, desc, sql, type SQL } from 'drizzle-orm';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -45,7 +46,9 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     }
 
     const offset = (page - 1) * limit;
-    const results = await db.select().from(serviceSubscriptions).where(and(...conditions)).orderBy(desc(serviceSubscriptions.startDate)).limit(limit).offset(offset);
+    const fullRows = await db.select().from(serviceSubscriptions).where(and(...conditions)).orderBy(desc(serviceSubscriptions.startDate)).limit(limit).offset(offset);
+    // #5061: full-row read; the tenant key never leaves the API.
+    const results = stripTenantIdMany(fullRows);
     const totalRes = await db.select({ count: sql<number>`count(*)::int` }).from(serviceSubscriptions).where(and(...conditions));
     const total = totalRes[0]?.count ?? 0;
 
@@ -103,7 +106,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       createdBy: userId,
     }).returning();
 
-    return NextResponse.json({ data: subscription }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(subscription) }, { status: 201 });
   } catch (error) {
     await logError({ error, context: 'tenant/subscriptions POST', requestMethod: 'POST' });
     return NextResponse.json({ error: 'Failed to create subscription' }, { status: 500 });
