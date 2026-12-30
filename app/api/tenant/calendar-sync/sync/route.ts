@@ -7,7 +7,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { syncCalendarEvents } from '@/lib/calendar-sync/service';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { calendarSyncRunBodySchema } from '@/lib/api/schemas/rest-2';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -22,12 +23,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'calendar.manage');
     if (deny) return deny;
 
-    const body = await readJsonBody(request);
-    const { provider: providerType, from, to } = body;
-
-    if (!['google', 'outlook'].includes(providerType)) {
-      return NextResponse.json({ error: 'Invalid provider' }, { status: 400 });
-    }
+    const parsed = validateBody(calendarSyncRunBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { provider: providerType, from, to } = parsed.data;
 
     const fromDate = from ? new Date(from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const toDate = to ? new Date(to) : new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
