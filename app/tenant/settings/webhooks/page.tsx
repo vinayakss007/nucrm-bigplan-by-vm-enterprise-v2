@@ -16,6 +16,7 @@ import { cn, formatRelativeTime } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { webhookFormSchema, validateForm } from '@/lib/validation/forms';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 type TestDelivery = { status: string; statusCode: number | null; duration: number; errorMessage?: string | null };
 
 const WEBHOOK_EVENT_GROUPS = [
@@ -51,6 +52,9 @@ const WEBHOOKS_QUERY = ['tenant', 'webhooks'] as const;
 
 export default function WebhooksPage() {
   const queryClient = useQueryClient();
+  // #5021: create/edit/pause/test/delete are admin-only (the list read is not); hide them, don't 403 after the click.
+  const { isAdmin, ready: identityReady } = useSettingsIdentity();
+  const canManage = !identityReady || isAdmin;
   const [showCreate, setShowCreate] = useState(false);
   const [showEdit, setShowEdit]   = useState(false);
   const [editingWebhook, setEditingWebhook] = useState<Webhook|null>(null);
@@ -228,10 +232,9 @@ export default function WebhooksPage() {
           <Link href="/tenant/settings/webhooks/dlq" className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm font-medium hover:bg-accent hover:border-violet-300 transition-colors">
             <AlertTriangle className="w-3.5 h-3.5" />DLQ
           </Link>
-          <button onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
+          {canManage && <button onClick={() => setShowCreate(true)} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
             <Plus className="w-4 h-4"/>Add Webhook
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -354,9 +357,9 @@ export default function WebhooksPage() {
           <Globe className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
           <p className="font-medium">No webhooks</p>
           <p className="text-sm text-muted-foreground mt-1">Connect NuCRM to Zapier, Make, or any external service</p>
-          <button onClick={() => setShowCreate(true)} className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold mx-auto">
+          {canManage && <button onClick={() => setShowCreate(true)} className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold mx-auto">
             <Plus className="w-4 h-4"/>Add Webhook
-          </button>
+          </button>}
         </div>
       ) : (
         <div className="space-y-3">
@@ -398,25 +401,25 @@ export default function WebhooksPage() {
                   </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
-                    <button onClick={() => startEdit(wh)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">Edit</button>
-                    <button onClick={() => toggleActive(wh.id, wh.is_active)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">{wh.is_active ? 'Pause' : 'Enable'}</button>
-                    <button
+                    {canManage && <button onClick={() => startEdit(wh)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">Edit</button>}
+                    {canManage && <button onClick={() => toggleActive(wh.id, wh.is_active)} className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2.5 py-1 hover:border-violet-300 transition-colors">{wh.is_active ? 'Pause' : 'Enable'}</button>}
+                    {canManage && <button
                       onClick={() => testWebhook(wh.id)}
                       disabled={testing === wh.id || !wh.is_active}
                       title="Send test event"
                       className="text-xs font-medium text-muted-foreground hover:text-emerald-600 border border-border rounded-lg px-2 py-1 hover:border-emerald-300 transition-colors disabled:opacity-50"
                     >
                       {testing === wh.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
-                    </button>
+                    </button>}
                     <Link href="/tenant/settings/webhooks/logs" aria-label="View webhook delivery logs" className="text-xs font-medium text-muted-foreground hover:text-violet-600 border border-border rounded-lg px-2 py-1 hover:border-violet-300 transition-colors">
                       <ExternalLink className="w-3 h-3" />
                     </Link>
                     <button onClick={() => toggleExpand(wh.id)} aria-label="Toggle recent deliveries" className="text-muted-foreground hover:text-foreground">
                       <ChevronDown className={cn('w-4 h-4 transition-transform', expanded === wh.id && 'rotate-180')} />
                     </button>
-                    <button onClick={() => del(wh.id)} aria-label={`Delete webhook ${wh.name}`} className="text-muted-foreground hover:text-red-500">
+                    {canManage && <button onClick={() => del(wh.id)} aria-label={`Delete webhook ${wh.name}`} className="text-muted-foreground hover:text-red-500">
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
 
