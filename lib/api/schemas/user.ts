@@ -47,7 +47,7 @@ export const preferencesPatchSchema = z.object({
   theme: z.enum(['light', 'dark', 'system']).optional(),
   font_size: z.enum(['small', 'normal', 'large', 'xl']).optional(),
   ui_density: z.enum(['compact', 'cozy', 'comfy']).optional(),
-  accent_color: z.enum(['violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate']).optional(),
+  accent_color: z.enum(['brand', 'violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate']).optional(),
   sidebar_default: z.enum(['expanded', 'collapsed']).optional(),
   date_format: z.enum(['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD']).optional(),
   time_format: z.enum(['12h', '24h']).optional(),

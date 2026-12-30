@@ -22,7 +22,7 @@
        215 16% 36% on background 6.46:1, card 6.94:1, muted/secondary 6.19:1,
        white 7.11:1. */
     --muted-foreground: 215 16% 36%;
-    --destructive: 0 80% 56%;
+    --destructive: 0 72% 48%; /* white text 5.01:1 (was 0 80% 56%, 4.01:1) */
     --destructive-foreground: 0 0% 98%;
     --border: 220 11% 86%;
     --input: 220 11% 86%;

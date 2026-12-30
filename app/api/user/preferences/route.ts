@@ -34,7 +34,7 @@ const VALID = {
   theme:           ['light', 'dark', 'system'],
   font_size:       ['small', 'normal', 'large', 'xl'],
   ui_density:      ['compact', 'cozy', 'comfy'],
-  accent_color:    ['violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate'],
+  accent_color:    ['brand', 'violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate'],
   sidebar_default: ['expanded', 'collapsed'],
 
   // Date / time / numbers
@@ -68,7 +68,8 @@ const DEFAULTS = {
   theme: 'system',
   font_size: 'normal',
   ui_density: 'cozy',
-  accent_color: 'violet',
+  // 'brand' = the product colour from tailwind.config.ts BRAND (no data-accent).
+  accent_color: 'brand',
   sidebar_default: 'expanded',
   reduce_motion: false,
   high_contrast: false,
