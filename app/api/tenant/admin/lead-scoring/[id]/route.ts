@@ -18,7 +18,8 @@ import { eq, and, isNull } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { leadScoringRuleUpdateBodySchema } from '@/lib/api/schemas/rest-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
@@ -32,8 +33,11 @@ export const PATCH = withApiRoute(async (req: NextRequest,
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
 
     const { id } = await params;
-    let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    const parsed = validateBody(leadScoringRuleUpdateBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const { factor, weight, condition, active } = body;
 
     // Optimistic concurrency: reject if another update happened since client read

@@ -13,7 +13,8 @@ import { contacts } from '@/drizzle/schema';
 import { tenantModules } from '@/drizzle/schema/modules';
 import { eq, and, desc } from 'drizzle-orm';
 import { can } from '@/lib/auth/middleware';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { aiEmailDraftBodySchema } from '@/lib/api/schemas/rest-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -73,7 +74,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'AI Assistant module not installed' }, { status: 403 });
     }
 
-    const body = await readJsonBody(request);
+    const parsed = validateBody(aiEmailDraftBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
     const {
       contact_id,
       deal_id,
@@ -81,21 +83,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       tone = 'professional',
       length = 'medium',
       custom_instructions,
-    } = body as {
-      contact_id?: string;
-      deal_id?: string;
-      purpose?: string;
-      tone?: string;
-      length?: string;
-      custom_instructions?: string;
-    };
-
-    if (!purpose) {
-      return NextResponse.json({ error: 'purpose is required' }, { status: 400 });
-    }
-    if (!contact_id && !deal_id) {
-      return NextResponse.json({ error: 'contact_id or deal_id is required' }, { status: 400 });
-    }
+    } = parsed.data;
 
     // Hydrate real record context via the shared draft helper. Prefer the deal
     // as the context anchor when provided, else the contact.

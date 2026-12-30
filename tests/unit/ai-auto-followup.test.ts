@@ -241,8 +241,10 @@ describe('PATCH /api/tenant/admin/ai-auto-followup', () => {
       body: JSON.stringify({ autoAiEnabled: 'yes' }),
     }));
     expect(res.status).toBe(400);
+    // #5308: the standard validation 400 carries the field message in details.
     const body = await res.json();
-    expect(body.error).toBe('autoAiEnabled boolean required');
+    expect(body.error).toBe('Validation failed');
+    expect(body.details).toContainEqual({ field: 'autoAiEnabled', message: 'autoAiEnabled boolean required' });
   });
 
   it('toggles autoAiEnabled to true and returns ok', async () => {
