@@ -64,16 +64,26 @@ export async function warmPool(count?: number, timeoutMs = 10_000): Promise<numb
       if (Date.now() > deadline) return false;
       try {
         const client = await pool.connect();
-        // #3506: when PgBouncer is in use, assert SHOW pool_mode = 'session'
-        // on the warm-up connection so an unsafe transaction pooler fails fast.
-        if (isPgBouncerInUse()) {
-          await assertPoolMode(async (sql) => client.query(sql));
-        } else {
-          // Run a trivial query to ensure the connection is fully established
-          // (not just TCP-connected but also authenticated and ready).
-          await client.query('SELECT 1');
+        // Release on every path: before, a throwing SELECT 1 or pool_mode
+        // assertion skipped release() and leaked the client for the life of
+        // the process. A client that failed its check is destroyed, not reused.
+        let failure: Error | undefined;
+        try {
+          // #3506: when PgBouncer is in use, assert SHOW pool_mode = 'session'
+          // on the warm-up connection so an unsafe transaction pooler fails fast.
+          if (isPgBouncerInUse()) {
+            await assertPoolMode(async (sql) => client.query(sql));
+          } else {
+            // Run a trivial query to ensure the connection is fully established
+            // (not just TCP-connected but also authenticated and ready).
+            await client.query('SELECT 1');
+          }
+        } catch (err) {
+          failure = err instanceof Error ? err : new Error(String(err));
+          throw err;
+        } finally {
+          client.release(failure);
         }
-        client.release();
         warmed++;
         return true;
       } catch (err) {

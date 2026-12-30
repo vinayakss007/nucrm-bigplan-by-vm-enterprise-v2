@@ -163,9 +163,19 @@ export async function verifyAuditChainIntegrity(
     };
   } finally {
     if (dedicated) {
-      await dedicated.query(`RESET app.current_tenant`);
-      await dedicated.query(`RESET app.is_super_admin`);
-      dedicated.release();
+      // Release even when a RESET throws (it used to skip release() and leak
+      // the client). A client whose GUCs could not be cleared is destroyed
+      // rather than returned to the pool with a tenant/super-admin GUC armed.
+      let resetFailure: Error | undefined;
+      try {
+        await dedicated.query(`RESET app.current_tenant`);
+        await dedicated.query(`RESET app.is_super_admin`);
+      } catch (err) {
+        resetFailure = err instanceof Error ? err : new Error(String(err));
+        console.error('[audit-chain] GUC reset failed; destroying the client:', resetFailure.message);
+      } finally {
+        dedicated.release(resetFailure);
+      }
     }
   }
 
