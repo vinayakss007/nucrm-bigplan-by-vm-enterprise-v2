@@ -9,7 +9,7 @@ import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { backupRecords, backupSchedules, criticalDataBackups, tenants, users } from '@/drizzle/schema';
 import { eq, sql, desc } from 'drizzle-orm';
-import { createBackup, BackupConfigurationError } from '@/lib/backups/backup-service';
+import { BACKUP_JOB_OPTIONS, type BackupJobPayload } from '@/lib/backups/backup-job';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createBackupSchema } from '@/lib/api/schemas';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
@@ -17,6 +17,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { setSuperAdminContext } from '@/lib/db/rls';
+import { apiFail } from '@/lib/api/api-envelope';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -26,6 +27,17 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const { searchParams } = new URL(request.url);
     const list = searchParams.get('list');
     const critical = searchParams.get('critical');
+    const jobId = searchParams.get('job');
+
+    // #4993: status of a queued backup/restore, polled by the console.
+    if (jobId !== null) {
+      if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
+      if (!/^[A-Za-z0-9:_-]{1,64}$/.test(jobId)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid job id'), { status: 400 });
+      const { getJobStatus } = await import('@/lib/queue/index');
+      const status = await getJobStatus('backup', jobId);
+      if (!status) return NextResponse.json(apiFail('NOT_FOUND', 'Job not found or expired'), { status: 404 });
+      return NextResponse.json({ data: status });
+    }
 
     if (critical === 'true') {
       if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -174,65 +186,51 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const parsed = validateBody(createBackupSchema, body);
     if (parsed instanceof NextResponse) return parsed;
 
-    // Handle restore action from frontend
-    if (parsed.data.action === 'restore' && parsed.data.backupId) {
-      const { CriticalDataCapture } = await import('@/lib/critical-data-capture');
-      const capture = new CriticalDataCapture();
-      const result = await capture.restoreFromBackup(parsed.data.backupId);
+    // #4993: the dump and the restore run in the worker (lib/backups/backup-job.ts),
+    // not in this request. The route checks a worker is alive, enqueues, audits
+    // the request, and answers 202 with a job id the console polls via ?job=.
+    const adminEmail = ctx.user?.email || '';
+    const payload: BackupJobPayload = parsed.data.action === 'restore' && parsed.data.backupId
+      ? { kind: 'restore', backupId: parsed.data.backupId, adminId: ctx.userId, adminEmail }
+      : { kind: 'create', backupType: parsed.data.backup_type, tenantId: parsed.data.tenant_id, adminId: ctx.userId, adminEmail };
 
-      // A zero-row INSERT is a failed restore, not a completed one. Record the
-      // real outcome and answer with a failing status so no caller mistakes it
-      // for a successful recovery of their data.
-      await logSuperAdminAction({
-        adminId: ctx.userId,
-        adminEmail: ctx.user?.email || "",
-        action: result.success ? 'restore.executed' : 'restore.failed',
-        metadata: {
-          backupId: parsed.data.backupId,
-          via: 'backup-route',
-          success: result.success,
-          message: result.message,
-        },
-      });
-
-      return NextResponse.json(result, { status: result.success ? 200 : 502 });
+    const { enqueueJob, getWorkerHeartbeat } = await import('@/lib/queue/index');
+    let jobId: string;
+    try {
+      // A job nobody drains is worse than a refusal: the console would poll
+      // "waiting" forever. Refuse unless a worker reports the backup queue running.
+      const heartbeat = await getWorkerHeartbeat();
+      if (heartbeat?.workers?.['backup'] !== true) {
+        return NextResponse.json(
+          apiFail('WORKER_UNAVAILABLE', 'The background worker is not running, so the backup was not started. Start the worker process and try again.'),
+          { status: 503 },
+        );
+      }
+      jobId = await enqueueJob('backup', payload, BACKUP_JOB_OPTIONS);
+    } catch (err) {
+      void logError({ error: err, context: 'superadmin/backups POST enqueue', level: 'warning' });
+      return NextResponse.json(
+        apiFail('QUEUE_UNAVAILABLE', 'The job queue is unavailable, so the backup was not started. Check REDIS_URL and that Redis is running.'),
+        { status: 503 },
+      );
     }
-
-    const backup = await createBackup({
-      backupType: parsed.data.backup_type,
-      initiatedBy: ctx.userId,
-      initiatedAuto: false,
-    });
 
     await logSuperAdminAction({
       adminId: ctx.userId,
-      adminEmail: ctx.user?.email || "",
-      action: 'backup.created',
-      metadata: { backupType: parsed.data.backup_type, tenantId: parsed.data.tenant_id },
+      adminEmail,
+      action: payload.kind === 'restore' ? 'restore.requested' : 'backup.requested',
+      metadata: payload.kind === 'restore'
+        ? { backupId: payload.backupId, jobId }
+        : { backupType: payload.backupType, tenantId: payload.tenantId, jobId },
     });
 
-    // If tenant_id was provided, update the record
-    if (parsed.data.tenant_id) {
-      await db
-        .update(backupRecords)
-        .set({ 
-          metadata: { ...((backup as { metadata?: Record<string, unknown> }).metadata || {}), tenant_id: parsed.data.tenant_id } 
-        })
-        .where(eq(backupRecords.id, backup.id));
-    }
-
-    return NextResponse.json({ data: backup }, { status: 201 });
+    return NextResponse.json({ data: { jobId, kind: payload.kind, status: 'queued' } }, { status: 202 });
  
  
   } catch (err) { 
     await logError({ error: err, context: 'superadmin/backups POST', requestMethod: 'POST' });
-    // "Internal server error" sent the operator to the server logs for a
-    // refusal whose whole message is a config fix (no BYPASSRLS dump role, no
-    // DATABASE_URL). This route is super-admin-only, so naming it is safe and
-    // 503 says "retrying is pointless until the deployment changes".
-    if (err instanceof BackupConfigurationError) {
-      return NextResponse.json({ error: err.message }, { status: err.statusCode });
-    }
+    // A BackupConfigurationError (no BYPASSRLS dump role, no DATABASE_URL) is now
+    // raised in the worker; it reaches the console as the job's failedReason.
     return apiError(err); 
   }
 });

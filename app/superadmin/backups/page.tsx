@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { runBackupJob } from '@/lib/backups/job-client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { clientLogError } from '@/lib/client-logger';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -139,11 +140,8 @@ export default function SuperAdminBackups() {
       // into the browser console in production. Surface a status instead. The
       // canonical client throws with the server's message, so a deployment-level
       // refusal (no BYPASSRLS dump role, off-site storage rejected) stays actionable.
-      await fetchJsonOrThrow('/api/superadmin/backups', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ backup_type: 'full' }),
-      });
+      // #4993: the dump runs in the worker; this waits for it by polling.
+      await runBackupJob({ backup_type: 'full' });
     },
     onSuccess: () => { setBackupError(null); loadBackups(); },
     onError: (e: Error) => { setBackupError(e.message || 'Manual backup failed. Check your connection and try again.'); },
@@ -168,12 +166,8 @@ export default function SuperAdminBackups() {
 
   const restoreMutation = useMutation({
     mutationFn: async (backupId: string) => {
-      const data = await fetchJsonOrThrow<{ success?: boolean }>('/api/superadmin/backups', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'restore', backupId }),
-      });
-      if (!data.success) throw new Error('Restore failed');
+      const data = await runBackupJob<{ success?: boolean; message?: string }>({ action: 'restore', backupId });
+      if (!data.success) throw new Error(data.message || 'Restore failed');
       return data;
     },
     onSuccess: () => {

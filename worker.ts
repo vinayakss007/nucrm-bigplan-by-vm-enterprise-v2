@@ -666,6 +666,22 @@ const exportWorker = new Worker(
   { connection: createRedisConnection(), concurrency: 2, ...JOB_RETENTION }
 );
 
+// Backup / restore worker (#4993) — moved out of the HTTP request so a long
+// pg_dump no longer holds a web slot and a pooled connection, and a proxy
+// timeout can no longer report a failure for a backup that finished.
+// concurrency 1: dumps never overlap. maxStalledCount 0: if the worker dies
+// mid-job the job FAILS instead of being silently re-run, because re-running a
+// restore could apply the same rows twice (runBackupJob also sets attempts: 1).
+const backupWorker = new Worker(
+  'backup',
+  async (job) => {
+    const { runBackupJob } = await import('@/lib/backups/backup-job');
+    logger.info(`[Backup Worker] Processing job ${job.id} (${job.data?.kind})`);
+    return await runBackupJob(job.data);
+  },
+  { connection: createRedisConnection(), concurrency: 1, maxStalledCount: 0, ...JOB_RETENTION }
+);
+
 // Contact import worker (#H1) — previously enqueued by enqueueContactImport()
 // with NO consumer. Runs the SAME shared, tenant-scoped, plan-limit-aware
 // import path as the synchronous endpoint (lib/import/contacts).
@@ -747,6 +763,7 @@ const heartbeatInterval = setInterval(async () => {
         tenantCleanup: tenantCleanupWorker.isRunning(),
         export: exportWorker.isRunning(),
         contactImport: contactImportWorker.isRunning(),
+        backup: backupWorker.isRunning(),
       },
       timestamp: new Date().toISOString(),
     };
@@ -786,6 +803,7 @@ async function shutdown(signal: 'SIGTERM' | 'SIGINT') {
     tenantCleanupWorker.close(),
     exportWorker.close(),
     contactImportWorker.close(),
+    backupWorker.close(),
     ...queueEventsList.map((qe) => qe.close()),
   ]);
   await Promise.allSettled(
