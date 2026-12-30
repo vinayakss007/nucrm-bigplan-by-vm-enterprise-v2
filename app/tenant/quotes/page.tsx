@@ -20,6 +20,7 @@ import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RecordPicker } from '@/components/tenant/record-picker';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
+import { useCompanyFilter, CompanyFilterChip } from '@/components/tenant/company-filter';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Quote {
@@ -95,11 +96,16 @@ function QuotesPageInner() {
     discount: '0', tax: '0',
   });
 
-  // #1328: reads via TanStack Query (were raw fetch + useEffect).
-  const { data: quotesData, isLoading: loading, error: quotesError, refetch: refetchQuotes } = useApiQuery<{ quotes?: Quote[] }>(
-    QUOTES_QUERY,
-    '/api/tenant/quotes',
+  // ?company_id= (company page "View all"): the API narrows to the company's and its contacts' quotes.
+  const companyFilter = useCompanyFilter();
+  const companyQs = companyFilter.companyId ? `?company_id=${encodeURIComponent(companyFilter.companyId)}` : '';
+  // #1328: reads via TanStack Query (were raw fetch + useEffect). The key extends QUOTES_QUERY, so its invalidation still matches.
+  const { data: quotesData, isLoading: queryLoading, error: quotesError, refetch: refetchQuotes } = useApiQuery<{ quotes?: Quote[] }>(
+    [...QUOTES_QUERY, { company: companyFilter.companyId }],
+    `/api/tenant/quotes${companyQs}`,
+    { enabled: companyFilter.ready }, // no unfiltered read before the URL is known
   );
+  const loading = queryLoading || !companyFilter.ready;
   const quotes: Quote[] = useMemo(() => quotesData?.quotes ?? [], [quotesData]);
   useEffect(() => { if (quotesError) toast.error('Failed to load quotes'); }, [quotesError]);
 
@@ -207,6 +213,8 @@ function QuotesPageInner() {
           <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Create Quote</span><span className="sm:hidden">New</span>
         </button>
       </div>
+
+      <CompanyFilterChip filter={companyFilter} />
 
       {/* Stats (#2829, #2872) — these four numbers are computed from the list, and until now
           they carried no guard at all: under a failed read `quotes` is `[]`, so the page

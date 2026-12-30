@@ -72,7 +72,8 @@ describe('<CompanyRelatedRecords>', () => {
     expect(screen.queryByRole('link', { name: /Add quote/ })).toBeNull();
 
     const viewAll = screen.getAllByRole('link', { name: 'View all' }).map((a) => a.getAttribute('href'));
-    expect(viewAll).toEqual(['/tenant/tasks', '/tenant/quotes']);
+    // The list pages read ?company_id= and show a removable chip (list company filter audit).
+    expect(viewAll).toEqual([`/tenant/tasks?company_id=${CO}`, `/tenant/quotes?company_id=${CO}`]);
     expect(fetchSpy.mock.calls.map(([u]) => String(u))).toEqual([relatedUrl('tasks', CO), relatedUrl('quotes', CO)]);
   });
 

@@ -11,12 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import {
-  LifeBuoy, Plus, Search,
-  Clock, CheckCircle2, AlertCircle,
-  User, MessageSquare, ChevronRight, Inbox, Columns,
-  Trash2, ArrowUpCircle,
-} from 'lucide-react';
+import { LifeBuoy, Plus, Search, Clock, CheckCircle2, AlertCircle, User, MessageSquare, ChevronRight, Inbox, Columns, Trash2, ArrowUpCircle } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
@@ -28,6 +23,7 @@ import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { RecordPicker } from '@/components/tenant/record-picker';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
+import { useCompanyFilter, CompanyFilterChip } from '@/components/tenant/company-filter';
 
 interface Ticket {
   id: string;
@@ -52,6 +48,7 @@ export default function TicketsPage() {
   const [showCreate, setShowCreate] = useState(false);
   useOpenCreateParam(() => setShowCreate(true)); // header "+ New → Ticket" (?action=create)
   const [offset, setOffset] = useState(0);
+  const companyFilter = useCompanyFilter(); // ?company_id= from the company page; the API narrows by it
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showPriorityDialog, setShowPriorityDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -61,11 +58,14 @@ export default function TicketsPage() {
   const ticketsParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (filter !== 'all') ticketsParams.set('status', filter);
   if (debouncedSearch) ticketsParams.set('q', debouncedSearch);
-  const TICKETS_QUERY = ['tenant', 'tickets', { filter, search: debouncedSearch, offset }] as const;
-  const { data: ticketsResp, isLoading: loading, error: ticketsError, refetch: refetchTickets } = useApiQuery<{ data?: Ticket[]; total?: number }>(
+  if (companyFilter.companyId) ticketsParams.set('company_id', companyFilter.companyId);
+  const TICKETS_QUERY = ['tenant', 'tickets', { filter, search: debouncedSearch, offset, company: companyFilter.companyId }] as const;
+  const { data: ticketsResp, isLoading: queryLoading, error: ticketsError, refetch: refetchTickets } = useApiQuery<{ data?: Ticket[]; total?: number }>(
     TICKETS_QUERY,
     `/api/tenant/tickets?${ticketsParams}`,
+    { enabled: companyFilter.ready }, // no unfiltered read before the URL is known
   );
+  const loading = queryLoading || !companyFilter.ready;
   const tickets: Ticket[] = useMemo(() => ticketsResp?.data ?? [], [ticketsResp]);
   const total = ticketsResp?.total ?? 0;
 
@@ -87,6 +87,7 @@ export default function TicketsPage() {
   );
 
   useEffect(() => { setSelectedIds(new Set()); }, [filter, search, offset]);
+  useEffect(() => { setSelectedIds(new Set()); }, [companyFilter.companyId]); // the chip's remove changes the view too
 
   const toggleOne = useCallback((id: string) => {
     setSelectedIds(prev => {
@@ -170,10 +171,7 @@ export default function TicketsPage() {
           <p className="text-muted-foreground text-sm mt-0.5">Manage customer support requests and issues.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            href="/tenant/tickets/kanban"
-            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent transition-all"
-          >
+          <Link href="/tenant/tickets/kanban" className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent transition-all">
             <Columns className="w-4 h-4" />
             <span className="hidden sm:inline">Kanban</span>
           </Link>
@@ -186,6 +184,8 @@ export default function TicketsPage() {
           </button>
         </div>
       </div>
+
+      <CompanyFilterChip filter={companyFilter} />
 
       {/* Stats summary — all four reduce the page's rows, so an unread list dashes them
           rather than reporting the tenant as having no open or no urgent tickets. */}
