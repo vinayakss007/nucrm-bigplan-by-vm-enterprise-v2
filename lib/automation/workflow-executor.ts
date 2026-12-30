@@ -326,8 +326,8 @@ export type WaitResumeOutcome = 'resumed' | 'resuspended' | 'skipped' | 'failed'
  * crash rolls everything back, leaving the wait pending for the next tick. The
  * run's external sends are delivered only after that transaction commits, so a
  * rolled-back resume sends nothing and the retry does not send twice. A crash
- * between the commit and a send loses that send (at most once); the run then
- * stays 'running' as the visible trace.
+ * between the commit and a send leaves it in the outbox (#5304): the
+ * resume-workflow-waits sweep sends it once and finishes the run.
  *
  * A time wait is due at its `resumeAt`; an approval wait is due when its
  * request is decided (approved continues, rejected fails the run with the

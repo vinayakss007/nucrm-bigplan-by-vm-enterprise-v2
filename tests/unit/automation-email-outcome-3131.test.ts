@@ -23,6 +23,7 @@
  * rows, so nothing here touches it.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 
 // ── Shared captured side effects ─────────────────────────────────────────────
 const sendEmail = vi.fn();
@@ -123,6 +124,9 @@ const makeTables = (outer = false) => ({
 const automationsFindMany = vi.fn().mockResolvedValue([]);
 const integrationsFindFirst = vi.fn().mockResolvedValue(undefined);
 
+// #5304: outbox rows live in memory; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 vi.mock('@/drizzle/db', () => ({
   get db() {
     return {
@@ -179,6 +183,7 @@ const actionLogs = () => workflowRows().filter((i) => typeof i.values['execution
 const executionLogs = () => workflowRows().filter((i) => i.values['workflowExecutionId'] !== undefined);
 
 beforeEach(() => {
+  fakeOutbox.reset();
   vi.clearAllMocks();
   h = makeHarness();
   createNotification.mockResolvedValue(undefined);
