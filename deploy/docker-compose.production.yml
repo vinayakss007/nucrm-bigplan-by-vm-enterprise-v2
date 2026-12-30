@@ -302,6 +302,10 @@ services:
       target: runner
     container_name: nucrm-realtime
     command: ["node", "--import", "tsx", "realtime.ts"]
+    # #5289: DATABASE_URL may point at the host (host.docker.internal), as it does
+    # for app and worker; without this the socket handshake cannot reach Postgres.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - NODE_ENV=production
       - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
