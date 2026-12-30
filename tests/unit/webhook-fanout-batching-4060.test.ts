@@ -21,7 +21,7 @@ describe('webhook fan-out batching (#4060)', () => {
     expect(fire).toContain("addJob('webhooks'");
     expect(fire).toContain('webhookQueueId: delivery.id');
     expect(fire).toContain('serializedPayload: targets[index]?.serialized ?? payload');
-    expect(fire).toContain('{ attempts: 1 }');
+    expect(fire).toContain("{ attempts: 1, jobId: jobIdFor('webhooks', delivery.id) }");
     expect(fire).not.toContain('safeFetch');
     expect(fire).not.toContain('db.transaction');
     expect(fire).not.toContain('Promise.allSettled(batch.map');

@@ -25,6 +25,9 @@
  */
 
 import type { Queue as QueueType } from 'bullmq';
+import { assertValidJobId } from './job-id';
+
+export { jobIdFor } from './job-id';
 
 /**
  * The single job registry (#3411). One list, read by the producer side here, by
@@ -68,6 +71,14 @@ export interface JobOptions {
   delay?: number;
   priority?: number;
   attempts?: number;
+  /**
+   * Deterministic id for a job that must not be enqueued twice. BullMQ refuses
+   * a second add with an id it still holds (waiting, active, delayed, or kept
+   * by the worker's retention: 1 h after completion, 24 h after failure) and
+   * hands back the existing job instead. Build it with `jobIdFor()`. Leave it
+   * unset where a second job is intended.
+   */
+  jobId?: string;
 }
 
 /** What a caller polling a job can learn about it (#4993). */
@@ -153,12 +164,14 @@ async function createRedisAdapter(redisUrl: string): Promise<QueueAdapter> {
   const add = async (jobType: JobType, data: unknown, options?: JobOptions) => {
     const queue = queues.get(jobType);
     if (!queue) throw new Error(`Unknown job type: ${jobType}`);
+    if (options?.jobId !== undefined) assertValidJobId(options.jobId);
 
     return await queue.add(jobType, data, {
       delay: options?.delay,
       priority: options?.priority,
       attempts: options?.attempts || 3,
       backoff: { type: 'exponential', delay: 1000 },
+      ...(options?.jobId ? { jobId: options.jobId } : {}),
     });
   };
 

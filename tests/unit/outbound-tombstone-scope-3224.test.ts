@@ -165,7 +165,11 @@ describe('#3224 — lead-warming picks its audience out of live contacts', () =>
       lead_warming_schedule: [[], []],
     });
     await processLeadWarming();
-    expect(addJob).toHaveBeenCalledWith('send-email', expect.objectContaining({ to: 'asha@example.test', tenantId: TENANT }));
+    expect(addJob).toHaveBeenCalledWith(
+      'send-email',
+      expect.objectContaining({ to: 'asha@example.test', tenantId: TENANT }),
+      { jobId: 'send-email-lead-warming-warming-message-1' },
+    );
   });
 
   it('keeps the audience scoped to the campaign tenant', async () => {
