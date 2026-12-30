@@ -23,6 +23,7 @@ import { cancelOpenEnrollments } from '@/lib/cron/sequence-steps';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 /**
  * GET /api/v1/contacts/[id]
@@ -40,7 +41,6 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     // Use Drizzle to fetch contact with joined fields
     const [contact] = await db.select({
       id: contacts.id,
-      tenant_id: contacts.tenantId,
       company_id: contacts.companyId,
       first_name: contacts.firstName,
       last_name: contacts.lastName,
@@ -151,8 +151,7 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
 
     // Map result back to snake_case for response
     const responseData = {
-      ...result,
-      tenant_id: result.tenantId,
+      ...stripTenantId(result), // #5061: no tenant key in the public API
       company_id: result.companyId,
       first_name: result.firstName,
       last_name: result.lastName,

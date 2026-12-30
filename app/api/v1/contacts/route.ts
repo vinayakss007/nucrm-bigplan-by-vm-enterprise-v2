@@ -24,6 +24,7 @@ import { SUNSET_DATE, MIGRATION_GUIDE_URL } from '@/lib/api/deprecation';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { lockTenantRow } from '@/lib/db/tenant-lock';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 
 function addDeprecationHeaders(response: NextResponse) {
   response.headers.set('Deprecation', 'true');
@@ -79,7 +80,6 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // Execute query with explicit snake_case aliases for backward compatibility
     const results = await db.select({
       id: contacts.id,
-      tenant_id: contacts.tenantId,
       company_id: contacts.companyId,
       first_name: contacts.firstName,
       last_name: contacts.lastName,
@@ -206,8 +206,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     // Map result back to snake_case for response
     const responseData = {
-      ...result,
-      tenant_id: result.tenantId,
+      ...stripTenantId(result), // #5061: no tenant key in the public API
       company_id: result.companyId,
       first_name: result.firstName,
       last_name: result.lastName,
