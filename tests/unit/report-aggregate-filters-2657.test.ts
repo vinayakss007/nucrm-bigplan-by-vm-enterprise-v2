@@ -48,7 +48,7 @@ async function run(reportType: string, filters?: unknown) {
   h.wheres = [];
   h.table = null;
   const mod = await import('@/app/api/tenant/reports/run/route');
-  const out = await mod.runReportForTenant('11111111-1111-4111-8111-111111111111', {
+  const out = await mod.runReportForTenant(tenantWideCtx('11111111-1111-4111-8111-111111111111'), {
     report_type: reportType,
     ...(filters === undefined ? {} : { filters }),
   });
@@ -56,6 +56,15 @@ async function run(reportType: string, filters?: unknown) {
 }
 
 beforeEach(() => { vi.clearAllMocks(); h.wheres = []; h.table = null; });
+
+// Finder2 #3: the executor takes the caller's AuthContext. A tenant-wide
+// platform context keeps these SQL-shape tests free of owner scope and field
+// rules (super-admins are exempt from both); report-builder-scope-audit.test.ts
+// covers a restricted caller.
+const tenantWideCtx = (tenantId: string) => ({
+  userId: '00000000-0000-4000-8000-000000000001', tenantId, roleSlug: 'superadmin',
+  permissions: { all: true }, isAdmin: true, isSuperAdmin: true,
+});
 
 describe('aggregate reports apply the request filters (#2657)', () => {
   it.each(['pipeline', 'revenue'])('%s filters on a plain column', async (reportType) => {
