@@ -15,9 +15,10 @@
  * Tenants can later selectively add more modules (lead scoring, WhatsApp,
  * email automation, campaigns) through the marketplace.
  */
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { db } from '@/drizzle/db';
 import { modules, tenantModules } from '@/drizzle/schema/modules';
+import type { RlsTransaction } from '@/lib/db/rls';
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 import { BUILTIN_MODULES } from '@/lib/modules/registry';
@@ -227,4 +228,41 @@ export async function installDefaultModules(
     logger.error('[auto-install] Failed to install default modules', { error: error instanceof Error ? error.message : String(error) });
     // Non-fatal: tenant can still use the platform, modules can be installed later
   }
+}
+
+/**
+ * Install a plan's default modules after a plan change, on the caller's tenant-bound transaction.
+ *
+ * Signup runs installDefaultModules; a plan change through the billing webhooks did not run
+ * anything, so an upgrade from starter to pro left the tenant without pro's modules. This variant
+ * differs from installDefaultModules in two ways the webhook context needs: it never writes the
+ * global `modules` registry (its INSERT policy is super-admin only, and the webhook context is a
+ * tenant one), and it does not swallow errors, because a caught error inside a Postgres
+ * transaction leaves it aborted. Callers that must not fail wrap it in a savepoint.
+ *
+ * Additive and idempotent: ON CONFLICT DO NOTHING keeps existing rows (including disabled ones)
+ * as they are, and nothing is removed, so a downgrade keeps every installed module.
+ * Returns the number of default modules found in the registry.
+ */
+export async function installPlanDefaultModules(
+  planTx: RlsTransaction,
+  tenantId: string,
+  planId: string,
+): Promise<number> {
+  const wanted = getDefaultModulesForPlan(planId);
+  if (wanted.length === 0) return 0;
+
+  const registered = await planTx.select({ id: modules.id }).from(modules).where(inArray(modules.id, wanted));
+  const ids = registered.map(r => r.id);
+  const missing = wanted.filter(id => !ids.includes(id));
+  if (missing.length > 0) {
+    logger.error('[auto-install] Plan default modules missing from the registry (seed the modules table)', { planId, missing });
+  }
+  if (ids.length === 0) return 0;
+
+  await planTx
+    .insert(tenantModules)
+    .values(ids.map(moduleId => ({ tenantId, moduleId, status: 'active', enabledFeatures: [], settings: {} })))
+    .onConflictDoNothing();
+  return ids.length;
 }
