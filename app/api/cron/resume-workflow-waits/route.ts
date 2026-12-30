@@ -23,6 +23,9 @@ import { deliverStaleWorkflowOutbox } from '@/lib/automation/workflow-outbox-swe
  * claiming each row so nothing is sent twice, and finalises runs whose last
  * send that was. It runs before the resumes so a resumed run's final status
  * already counts those sends.
+ *
+ * #5341: at most once an hour the same pass deletes 'sent' and 'failed'
+ * outbox rows older than WORKFLOW_OUTBOX_RETENTION_DAYS (default 30).
  */
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'resume-workflow-waits' })) {
@@ -50,6 +53,8 @@ async function cronRouteHandler(request: NextRequest) {
         lost_claims: outbox.lostClaims,
         stuck: outbox.stuck,
         finalised: outbox.finalised,
+        purged: outbox.purged,
+        purge_ran: outbox.purgeRan,
         tenants_failed: outbox.tenantsFailed,
       },
     });
