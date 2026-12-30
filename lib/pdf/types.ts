@@ -58,6 +58,11 @@ export interface PdfTotals {
 
 /** Input for {@link renderInvoicePdf}. */
 export interface InvoicePdfData extends PdfBranding {
+  /**
+   * ISO 4217 code the amounts are denominated in (the document's own
+   * currency). Absent or unknown codes render as USD.
+   */
+  currency?: string | null;
   invoiceNumber?: string | null;
   title?: string | null;
   status?: string | null;
@@ -73,6 +78,11 @@ export interface InvoicePdfData extends PdfBranding {
 
 /** Input for {@link renderQuotePdf}. */
 export interface QuotePdfData extends PdfBranding {
+  /**
+   * ISO 4217 code the amounts are denominated in (the document's own
+   * currency). Absent or unknown codes render as USD.
+   */
+  currency?: string | null;
   quoteNumber?: string | null;
   title?: string | null;
   status?: string | null;
@@ -89,6 +99,11 @@ export interface QuotePdfData extends PdfBranding {
 
 /** Input for {@link renderContractPdf}. Summary-level: no line-items table exists. */
 export interface ContractPdfData extends PdfBranding {
+  /**
+   * ISO 4217 code the amounts are denominated in (the document's own
+   * currency). Absent or unknown codes render as USD.
+   */
+  currency?: string | null;
   contractNumber?: string | null;
   title?: string | null;
   status?: string | null;

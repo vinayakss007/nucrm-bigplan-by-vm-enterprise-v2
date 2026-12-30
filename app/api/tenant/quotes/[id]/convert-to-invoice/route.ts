@@ -14,7 +14,8 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { quotes, quoteLineItems, invoices, invoiceLineItems, activities } from '@/drizzle/schema';
+import { quotes, quoteLineItems, invoices, invoiceLineItems, activities, tenants } from '@/drizzle/schema';
+import { quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
@@ -128,6 +129,11 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
           const seq = ((maxRow?.maxNum as number) ?? 0) + 1;
           const invoiceNumber = `INV-${String(seq).padStart(5, '0')}`;
 
+          // finder2 #9: the invoice keeps the quote's currency (metadata.currency),
+          // or the workspace currency for a quote created before it was recorded.
+          const [tenantRow] = await tx.select({ settings: tenants.settings })
+            .from(tenants).where(eq(tenants.id, ctx.tenantId)); // primary key: one row
+
           const invoiceValues = {
             tenantId: ctx.tenantId,
             createdBy: ctx.userId,
@@ -139,6 +145,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
             companyId: quote.companyId ?? undefined,
             dealId: quote.dealId ?? undefined,
             invoiceNumber,
+            currency: quoteCurrencyFromMetadata(quote.metadata, workspaceCurrencyFromSettings(tenantRow?.settings)),
             title: quote.title,
             status: 'draft',
             issueDate: new Date().toISOString().slice(0, 10),

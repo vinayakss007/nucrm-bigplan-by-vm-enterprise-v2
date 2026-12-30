@@ -19,15 +19,14 @@ import { invoices, invoiceLineItems, contacts, tenants } from '@/drizzle/schema'
 import { eq, and, sql, asc, isNull } from 'drizzle-orm';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { formatMoney } from '@/lib/currency';
 import { renderInvoicePdf } from '@/lib/pdf/render';
 import { mapInvoiceToPdfData, type InvoiceRow, type LineItemRow } from '@/lib/pdf/mappers';
 
-function formatCurrency(amount: number | string | null): string {
-  const num = typeof amount === 'string' ? parseFloat(amount) : (amount ?? 0);
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(num);
-}
-
 function renderHTML(invoice: Record<string, unknown>, lineItems: Record<string, unknown>[], contactName: string): string {
+  // Amounts are shown in the invoice's own currency (finder2 #9), not USD.
+  const currency = typeof invoice.currency === 'string' ? invoice.currency : null;
+  const formatCurrency = (amount: number | string | null): string => escapeHtml(formatMoney(amount, currency));
   const subtotal = invoice.subtotal as string | number | null;
   const discountAmount = invoice.discountAmount as string | number | null;
   const taxAmount = invoice.taxAmount as string | number | null;
