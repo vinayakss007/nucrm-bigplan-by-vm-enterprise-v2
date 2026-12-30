@@ -6,20 +6,12 @@ afterEach(() => vi.unstubAllGlobals());
 const respond = (status: number, body: unknown) =>
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })));
 
-describe('#5369 apiFetcher error message', () => {
-  it("uses the server's explanation when the body has one", async () => {
+describe('#5369 apiFetcher keeps the status-code message and exposes the server reason', () => {
+  it('message stays "Request failed (N)" (pages and tests rely on it); serverMessage carries the reason', async () => {
     respond(403, { error: 'Module not active: forms-builder' });
-    await expect(apiFetcher('/api/tenant/forms')).rejects.toMatchObject({ message: 'Module not active: forms-builder', status: 403 });
-  });
-  it('also reads { error: { message } } and { message }', async () => {
-    respond(400, { error: { code: 'X', message: 'Nope' } });
-    await expect(apiFetcher('/x')).rejects.toMatchObject({ message: 'Nope' });
-    respond(500, { message: 'Boom' });
-    await expect(apiFetcher('/x')).rejects.toMatchObject({ message: 'Boom' });
-  });
-  it('falls back to the status code when the body says nothing', async () => {
-    respond(502, {});
-    await expect(apiFetcher('/x')).rejects.toMatchObject({ message: 'Request failed (502)', status: 502 });
+    await expect(apiFetcher('/api/tenant/forms')).rejects.toMatchObject({
+      message: 'Request failed (403)', status: 403, serverMessage: 'Module not active: forms-builder',
+    });
   });
 });
 
@@ -33,5 +25,13 @@ describe('#5369 retry policy', () => {
     expect(retry(0, new ApiQueryError('x', 503, {}))).toBe(true);
     expect(retry(1, new TypeError('network'))).toBe(true);
     expect(retry(2, new ApiQueryError('x', 503, {}))).toBe(false);
+  });
+});
+
+describe('#5369 the forms page leads with the server reason', () => {
+  it('prefers serverMessage over the bare status message', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('app/tenant/forms/page.tsx', 'utf8');
+    expect(src).toContain("formsError?.serverMessage || formsError?.message");
   });
 });

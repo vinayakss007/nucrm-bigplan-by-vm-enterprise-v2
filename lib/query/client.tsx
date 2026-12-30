@@ -121,10 +121,7 @@ export async function apiFetcher<T = unknown>(url: string, headers?: Record<stri
   if (!res.ok) {
     // `body` was already consumed above; reading res.json() again always
     // rejected, so callers lost the server's message and info.
-    const failed = new ApiQueryError(`Request failed (${res.status})`, res.status, body);
-    // #5369: say why when the server did ("Module not active: forms-builder"), not just the code.
-    if (failed.serverMessage) failed.message = failed.serverMessage;
-    throw failed;
+    throw new ApiQueryError(`Request failed (${res.status})`, res.status, body);
   }
   // A 200 is not proof of success: see failureFromBody above.
   const failure = failureFromBody(body, res.status);

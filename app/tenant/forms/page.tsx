@@ -104,7 +104,8 @@ export default function FormsPage() {
   // page that has never answered is `failed`, not a last read of the page before it.
   const formsFailed = Boolean(formsError) && !data;
   const formsStale = Boolean(formsError) && Boolean(data);
-  const formsReason = formsError?.message || 'no response from the server';
+  // #5369: lead with the server's own reason ("Module not active: forms-builder") when it gave one.
+  const formsReason = formsError?.serverMessage || formsError?.message || 'no response from the server';
 
   const createMutation = useMutation({
     mutationFn: async () => {
