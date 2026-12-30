@@ -169,9 +169,14 @@ async function runWorkflow(nodes: Node[], edges: Edge[]) {
   return executeWorkflow({ tenantId: 't-1', workflowId: 'wf-1' } as never);
 }
 
-/** The `workflow_action_logs` row for the action that ran. */
-const actionLogs = () => h.inserts.filter((i) => typeof i.values['executionId'] === 'string' && i.values['actionId'] === null);
-const executionLogs = () => h.inserts.filter((i) => i.values['workflowExecutionId'] !== undefined);
+/**
+ * The `workflow_action_logs` row for the action that ran. A send's outcome is
+ * written after the run's transaction commits (database audit C1), so its rows
+ * land on the outer db as well as on the transaction.
+ */
+const workflowRows = () => [...h.inserts, ...h.runLog];
+const actionLogs = () => workflowRows().filter((i) => typeof i.values['executionId'] === 'string' && i.values['actionId'] === null);
+const executionLogs = () => workflowRows().filter((i) => i.values['workflowExecutionId'] !== undefined);
 
 beforeEach(() => {
   vi.clearAllMocks();

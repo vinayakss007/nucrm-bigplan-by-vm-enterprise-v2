@@ -7,6 +7,7 @@
 
 import { waitDelayMs } from './wait-delay';
 import { executeActionNode } from './workflow-action-node';
+import { runSegment, runAfterCommit, type WalkState, type SegmentEnd, type WorkflowNode } from './workflow-segment';
 import { WorkflowSuspended, INLINE_WAIT_MAX_MS, readWaitState } from './workflow-wait';
 import { db } from '@/drizzle/db';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -35,12 +36,6 @@ import {
 } from './workflow-approval';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 
-interface WorkflowNode {
-  id: string;
-  type: string;
-  data: Record<string, unknown>;
-}
-
 interface WorkflowEdge {
   id: string;
   source: string;
@@ -63,7 +58,8 @@ interface ExecuteWorkflowOptions {
 
 /**
  * Execute a workflow by ID, walking its node graph and running actions.
- * All mutations are wrapped in a single transaction for atomicity.
+ * DB mutations run in transactions (one per segment between inline waits);
+ * external sends are delivered after the transaction that queued them commits.
  */
 export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<string> {
   const { tenantId, userId, workflowId, contactId, dealId, inputData = {}, dryRun = false, useDraft = false } = options;
@@ -145,13 +141,15 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
 
   if (!execution) throw new Error('Failed to create execution record');
 
-  try {
-    // Per-node failures are caught in executeActionNode; collect them for status (#3139).
-    const actionFailures: string[] = [];
+  // Per-node failures are caught in executeActionNode; collect them for status (#3139).
+  const walk: WalkState = {
+    nodes, children, executionId: execution.id, tenantId, userId, ctx,
+    visited: new Set(), actionFailures: [], dryRun, stack: [], outbox: [], delayMs: 0,
+  };
 
-    // Wrap node execution + status update in a transaction for atomicity
-    // A parked wait unwinds the walk with a sentinel; the holder lets TS see
-    // the value assigned inside the transaction callback.
+  try {
+    // The holder survives a transaction() that does not pass the callback's value through.
+    const first: { end: SegmentEnd } = { end: 'finished' };
     await db.transaction(async (tx) => {
       // Find trigger node (entry point) — builder nodes name their kind in
       // `data.nodeType`, API-created ones in `type` (see nodeKind).
@@ -162,34 +160,10 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
       }
 
       // Execute starting from trigger
-      try {
-        await executeNode(tx, triggerNode.id, nodes, children, execution.id, tenantId, userId, ctx, new Set(), actionFailures, dryRun);
-      } catch (err) {
-        if (err instanceof WorkflowSuspended) {
-          // #4755: commit the suspended run; the resume cron continues it once
-          // resumeAt is due. Status stays 'running' (the CHECK has no 'waiting')
-          // and the wait lives in metadata, so a crashed resume simply retries.
-          await tx.update(workflowExecutions)
-            .set({ metadata: { wait: err.state } })
-            .where(eq(workflowExecutions.id, execution.id));
-          return;
-        }
-        throw err;
-      }
-
-      // Any failed action => 'failed' run (chk allows it; no migration needed).
-      if (actionFailures.length > 0) {
-        await updateExecution(
-          tx,
-          execution.id,
-          'failed',
-          ctx,
-          `${actionFailures.length} action(s) failed: ${actionFailures.join('; ')}`.slice(0, 500),
-        );
-      } else {
-        await updateExecution(tx, execution.id, 'completed', ctx);
-      }
+      walk.stack.push(triggerNode.id);
+      first.end = await runSegment(tx, walk, false, walkGraph);
     });
+    await runAfterCommit(walk, first.end, false, walkGraph);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     captureError(err, `workflow:${workflow.name}`);
@@ -203,26 +177,36 @@ export async function executeWorkflow(options: ExecuteWorkflowOptions): Promise<
   return execution.id;
 }
 
+/**
+ * Visit nodes depth-first, in the order the recursive walk used to, until the
+ * stack is empty or an inline wait ends the segment. Returns that wait's delay
+ * in ms, or 0 when the graph is done.
+ */
+async function walkGraph(dbOrTx: NodePgDatabase | typeof db, walk: WalkState): Promise<number> {
+  for (let nodeId = walk.stack.pop(); nodeId !== undefined; nodeId = walk.stack.pop()) {
+    const delayMs = await executeNode(dbOrTx, nodeId, walk);
+    if (delayMs > 0) return delayMs;
+  }
+  return 0;
+}
+
+/**
+ * Run one node and push the children to visit next. Returns the delay of an
+ * inline wait (the caller ends the segment and sleeps outside it), else 0.
+ */
 async function executeNode(
   dbOrTx: NodePgDatabase | typeof db,
   nodeId: string,
-  nodes: WorkflowNode[],
-  children: Map<string, { target: string; handle?: string }[]>,
-  executionId: string,
-  tenantId: string,
-  userId: string | undefined,
-  ctx: Record<string, unknown>,
-  visited: Set<string>,
-  actionFailures: string[],
-  dryRun = false
-): Promise<void> {
+  walk: WalkState,
+): Promise<number> {
+  const { nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures, dryRun } = walk;
   // Cycle prevention + dedupe: visited nodes never re-run in one execution
   // (fan-in convergence fires once — no duplicate side-effects like double sends).
-  if (visited.has(nodeId)) return;
+  if (visited.has(nodeId)) return 0;
   visited.add(nodeId);
 
   const node = nodes.find(n => n.id === nodeId);
-  if (!node) return;
+  if (!node) return 0;
 
   const kind = nodeKind(node);
   const data = nodeData(node);
@@ -238,6 +222,8 @@ async function executeNode(
 
   // The outcome a condition node selected, when its edges carry handles.
   let branchHandle: 'true' | 'false' | null = null;
+  // An inline wait's delay, slept by the caller after this segment commits.
+  let inlineDelayMs = 0;
 
   // Handle different node types
   switch (kind) {
@@ -259,7 +245,7 @@ async function executeNode(
       if (hasLabelledOutputs) {
         branchHandle = conditionMet ? 'true' : 'false';
       } else if (!conditionMet) {
-        return;
+        return 0;
       }
       break;
     }
@@ -293,7 +279,8 @@ async function executeNode(
             nodeId, resumeAt, userId, visited: [...visited], ctx, actionFailures,
           });
         }
-        if (!dryRun) await new Promise(r => setTimeout(r, effectiveDelayMs));
+        // Never sleep here: the caller commits the segment first.
+        if (!dryRun) inlineDelayMs = effectiveDelayMs;
       }
       break;
     }
@@ -309,7 +296,7 @@ async function executeNode(
       // Action nodes: action_send_email, action_create_task, etc.
       if (kind.startsWith('action_')) {
         const actionType = kind.replace('action_', '');
-        await executeActionNode(dbOrTx, actionType, data, executionId, tenantId, userId, ctx, actionFailures, dryRun);
+        await executeActionNode(dbOrTx, actionType, data, executionId, tenantId, userId, ctx, actionFailures, dryRun, walk.outbox);
       } else {
         // Was skipped silently and the run still said "completed"; report it so the execution is marked failed.
         actionFailures.push(`node ${nodeId}: unknown type "${kind}"`);
@@ -318,14 +305,14 @@ async function executeNode(
     }
   }
 
-  // Proceed to children
-  const childEdges = children.get(nodeId) || [];
-  for (const edge of childEdges) {
-    // On a branching condition, an edge labelled for the other outcome is not
-    // taken. Unlabelled edges stay the default path of existing graphs.
-    if (branchHandle && edge.handle && edge.handle !== branchHandle) continue;
-    await executeNode(dbOrTx, edge.target, nodes, children, executionId, tenantId, userId, ctx, visited, actionFailures, dryRun);
-  }
+  // Proceed to children. On a branching condition, an edge labelled for the
+  // other outcome is not taken; unlabelled edges stay the default path of
+  // existing graphs. Pushed in reverse so the first child is visited first.
+  const next = (children.get(nodeId) || [])
+    .filter((edge) => !(branchHandle && edge.handle && edge.handle !== branchHandle))
+    .map((edge) => edge.target);
+  for (let i = next.length - 1; i >= 0; i--) walk.stack.push(next[i]!);
+  return inlineDelayMs;
 }
 
 /** What happened when a suspended run was offered to the resume path. */
@@ -337,7 +324,10 @@ export type WaitResumeOutcome = 'resumed' | 'resuspended' | 'skipped' | 'failed'
  * The execution row is locked with FOR UPDATE SKIP LOCKED for the whole resume
  * transaction: overlapping cron ticks cannot resume the same wait twice, and a
  * crash rolls everything back, leaving the wait pending for the next tick. The
- * actions themselves are at-least-once, like every run in this executor.
+ * run's external sends are delivered only after that transaction commits, so a
+ * rolled-back resume sends nothing and the retry does not send twice. A crash
+ * between the commit and a send loses that send (at most once); the run then
+ * stays 'running' as the visible trace.
  *
  * A time wait is due at its `resumeAt`; an approval wait is due when its
  * request is decided (approved continues, rejected fails the run with the
@@ -351,7 +341,8 @@ export async function resumeWaitingWorkflow(
   executionId: string,
   now = new Date(),
 ): Promise<WaitResumeOutcome> {
-  return db.transaction(async (tx) => {
+  const resumed: { walk?: WalkState } = {};
+  const outcome = await db.transaction(async (tx): Promise<WaitResumeOutcome | SegmentEnd> => {
     const [row] = await tx
       .select()
       .from(workflowExecutions)
@@ -401,41 +392,35 @@ export async function resumeWaitingWorkflow(
       return 'failed';
     }
 
-    const nodes = (workflow.nodes as WorkflowNode[]) || [];
     const children = buildChildren((workflow.edges as WorkflowEdge[]) || []);
-
-    const visited = new Set(state.visited);
-    const actionFailures = [...state.actionFailures];
-
-    try {
-      for (const edge of children.get(state.nodeId) || []) {
-        await executeNode(tx, edge.target, nodes, children, row.id, row.tenantId, state.userId, state.ctx, visited, actionFailures);
-      }
-    } catch (err) {
-      if (err instanceof WorkflowSuspended) {
-        await tx.update(workflowExecutions)
-          .set({ metadata: { wait: err.state } })
-          .where(eq(workflowExecutions.id, row.id));
-        return 'resuspended';
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      await updateExecution(tx, row.id, 'failed', null, message);
-      return 'failed';
-    }
-
-    if (actionFailures.length > 0) {
-      await updateExecution(
-        tx,
-        row.id,
-        'failed',
-        state.ctx,
-        `${actionFailures.length} action(s) failed: ${actionFailures.join('; ')}`.slice(0, 500),
-      );
-    } else {
-      await updateExecution(tx, row.id, 'completed', state.ctx);
-    }
-    return 'resumed';
+    const walk: WalkState = {
+      nodes: (workflow.nodes as WorkflowNode[]) || [],
+      children,
+      executionId: row.id,
+      tenantId: row.tenantId,
+      userId: state.userId,
+      ctx: state.ctx,
+      visited: new Set(state.visited),
+      actionFailures: [...state.actionFailures],
+      dryRun: false,
+      // Continue from the suspended node's children, first child on top.
+      stack: (children.get(state.nodeId) || []).map((edge) => edge.target).reverse(),
+      outbox: [],
+      delayMs: 0,
+    };
+    resumed.walk = walk;
+    return runSegment(tx, walk, true, walkGraph);
   });
+
+  if (!resumed.walk || outcome === 'skipped' || outcome === 'resumed' || outcome === 'resuspended') {
+    return outcome as WaitResumeOutcome;
+  }
+  // The locked transaction has committed: deliver its sends, then run any
+  // segments after inline waits.
+  const end = await runAfterCommit(resumed.walk, outcome, true, walkGraph);
+  if (end === 'suspended') return 'resuspended';
+  if (end === 'failed') return 'failed';
+  return 'resumed';
 }
 
 export interface WaitResumeSweep {
