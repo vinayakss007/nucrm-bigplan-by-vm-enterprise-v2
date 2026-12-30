@@ -28,7 +28,8 @@ describe('accent colour defaults to the brand', () => {
     expect(preferencesPatchSchema.safeParse({ accent_color: 'brand' }).success).toBe(true);
     expect(preferencesPatchSchema.safeParse({ accent_color: 'violet' }).success).toBe(true);
     expect(preferencesPatchSchema.safeParse({ accent_color: 'copper' }).success).toBe(false);
-    for (const rel of ['app/api/user/preferences/route.ts', 'app/api/tenant/admin/user-defaults/route.ts']) {
+    // #5308: the user route's vocabulary moved into lib/api/schemas/user.ts.
+    for (const rel of ['lib/api/schemas/user.ts', 'app/api/tenant/admin/user-defaults/route.ts']) {
       expect(read(rel), rel).toMatch(/accent_color:\s+\['brand', 'violet'/);
     }
   });
