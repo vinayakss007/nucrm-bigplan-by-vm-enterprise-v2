@@ -203,6 +203,11 @@ function queueSelects(...results: unknown[][]): void {
   m.selectResults.push(...results);
 }
 
+/** requireAuth reads the key owner's membership and workspace state (audit 2026-12-30, findings 3 and 9). */
+function queueLiveKeyOwner(): void {
+  queueSelects([{ status: 'active', roleSlug: 'member', roleId: null, tenantStatus: 'active', tenantDeletedAt: null, trialEndsAt: null, twoFactor: null, totpEnabled: false }]);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   m.selectResults.length = 0;
@@ -238,6 +243,7 @@ describe('requireAuth — X-Tenant-ID guard on API-key requests (#2215)', () => 
 
   it('accepts the key when X-Tenant-ID equals the key tenant (no false positives)', async () => {
     m.tryApiKeyAuth.mockResolvedValue(apiKeyCtx());
+    queueLiveKeyOwner();
 
     const result = await requireAuth(
       makeRequest({ authorization: 'Bearer ak_live_deadbeef', 'x-tenant-id': 'tenant-A' })
@@ -251,6 +257,7 @@ describe('requireAuth — X-Tenant-ID guard on API-key requests (#2215)', () => 
 
   it('keeps the original behaviour when no X-Tenant-ID is sent', async () => {
     m.tryApiKeyAuth.mockResolvedValue(apiKeyCtx());
+    queueLiveKeyOwner();
 
     const result = await requireAuth(makeRequest({ authorization: 'Bearer ak_live_deadbeef' }));
 
@@ -298,6 +305,7 @@ describe('requireApiKeyScope (#2215)', () => {
 describe('GET /api/v1/leads — scope enforcement end to end (#2215)', () => {
   it('403s a scopeless ak_ key BEFORE running any query', async () => {
     m.tryApiKeyAuth.mockResolvedValue(apiKeyCtx({ permissions: {} }));
+    queueLiveKeyOwner();
 
     const { GET } = await import('@/app/api/v1/leads/route');
     const res = await GET(makeRequest({ authorization: 'Bearer ak_live_deadbeef' }), undefined as never);
@@ -305,11 +313,13 @@ describe('GET /api/v1/leads — scope enforcement end to end (#2215)', () => {
     expect(res.status).toBe(403);
     const body = (await res.json()) as { code: string };
     expect(body.code).toBe('API_KEY_SCOPE_DENIED');
-    expect(m.db.select).not.toHaveBeenCalled();
+    // Only the auth layer's membership/workspace read ran, no leads query.
+    expect(m.db.select).toHaveBeenCalledTimes(1);
   });
 
   it('403s a read-only ak_ key on the write scope check (POST)', async () => {
     m.tryApiKeyAuth.mockResolvedValue(apiKeyCtx({ permissions: { 'leads:read': true } }));
+    queueLiveKeyOwner();
 
     const { POST } = await import('@/app/api/v1/leads/route');
     const req = new NextRequest('http://localhost:3000/api/v1/leads', {
@@ -325,7 +335,8 @@ describe('GET /api/v1/leads — scope enforcement end to end (#2215)', () => {
     expect(res.status).toBe(403);
     const body = (await res.json()) as { code: string };
     expect(body.code).toBe('API_KEY_SCOPE_DENIED');
-    expect(m.db.select).not.toHaveBeenCalled();
+    // Only the auth layer's membership/workspace read ran, no leads query.
+    expect(m.db.select).toHaveBeenCalledTimes(1);
   });
 
   it('lets a leads:read ak_ key through and returns the list', async () => {

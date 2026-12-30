@@ -12,6 +12,8 @@ import { eq, and, or, sql, desc } from 'drizzle-orm';
 import { setTenantContext, withUserContext } from '@/lib/db/rls';
 import { withPinnedConnection } from '@/lib/db/request-connection';
 import type { TenantContext, TenantStatus, TenantSettings } from '@/types';
+import { isTrialLapsed } from '@/lib/auth/tenant-access';
+import { TWO_FACTOR_SETUP_PATH, twoFactorPolicyStatus } from '@/lib/auth/two-factor-enrollment';
 
 /**
  * #1615: pin ONE PoolClient for the whole server-component context resolution
@@ -109,6 +111,7 @@ async function requireTenantCtxInner(): Promise<TenantContext> {
     .select({
       user_id: users.id,
       is_super_admin: users.isSuperAdmin,
+      totp_enabled: users.totpEnabled,
       tenant_id: tenantMembers.tenantId,
       role_slug: tenantMembers.roleSlug,
       permissions: roles.permissions,
@@ -158,8 +161,14 @@ async function requireTenantCtxInner(): Promise<TenantContext> {
   const perms: Record<string, boolean> = (row.permissions as Record<string, boolean>) ?? {};
   const isAdmin = row.role_slug === 'admin' || row.is_super_admin === true;
 
-  if (row.tenant_status === 'trial_expired' ||
-      (row.tenant_status === 'trialing' && row.trial_ends_at && new Date(row.trial_ends_at).getTime() < Date.now())) {
+  // Audit 2026-12-30 finding 9: past the "2FA required" deadline a user without
+  // TOTP only reaches the setup page; requireAuth refuses the APIs the same way.
+  if (twoFactorPolicyStatus({ tenantSettings: row.tenant_settings, totpEnabled: row.totp_enabled, isSuperAdmin: row.is_super_admin }).enroll) {
+    redirect(TWO_FACTOR_SETUP_PATH);
+  }
+
+  // The same rule requireAuth applies to the API (lib/auth/tenant-access.ts).
+  if (isTrialLapsed(row.tenant_status, row.trial_ends_at)) {
     const { headers } = await import('next/headers');
     try {
       const headersList = await headers();
