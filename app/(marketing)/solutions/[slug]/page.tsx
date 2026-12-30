@@ -65,7 +65,7 @@ export default async function SolutionPage({ params }: { params: Promise<{ slug:
         ]}
       >
         <div className="mt-8 flex flex-wrap gap-3">
-          <PrimaryCta>Start free with this blueprint</PrimaryCta>
+          <PrimaryCta href={`/auth/signup?template=${s.slug}`}>Start free with this blueprint</PrimaryCta>
           <GhostCta href="/contact">Talk to someone who knows the sector</GhostCta>
         </div>
       </PageHero>
@@ -276,6 +276,7 @@ export default async function SolutionPage({ params }: { params: Promise<{ slug:
       <CtaBand
         title={`Set up your ${softLower(s.name)} workspace today`}
         sub="Start free, install the blueprint, import your contacts. If it does not fit, every part of it is yours to change."
+        primary={{ label: 'Start free', href: `/auth/signup?template=${s.slug}` }}
       />
     </>
   );

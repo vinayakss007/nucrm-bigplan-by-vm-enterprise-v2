@@ -247,7 +247,7 @@ const PUBLIC_PATHS = [
   '/api/flags', '/api/openapi',
   '/api/setup/check', '/api/setup/create-admin', '/api/setup/status',
   '/api/public/tickets', '/api/public/invoices', '/api/public/kb', '/api/public/offers',
-  '/api/public/quotes',
+  '/api/public/quotes', '/api/public/templates',
   // Uploaded logo/favicon images are referenced by public portal/form/sign pages.
   '/api/public/branding',
   // Public booking pages (#4628): the slug is the only credential, same class

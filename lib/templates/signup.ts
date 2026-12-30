@@ -1,0 +1,39 @@
+/*!
+ * NuCRM Enterprise — Property of abetworks.in
+ * Copyright (c) 2026 abetworks.in. All Rights Reserved.
+ * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
+ */
+/**
+ * Optional industry template chosen at signup. Kept out of
+ * lib/auth/api-handlers.ts (500-line file-size guard). Nothing here may ever
+ * fail a signup: an unknown slug or a failed apply just means the general
+ * workspace with the default Sales Pipeline.
+ */
+import { resolveTemplate, type ResolvedTemplate } from '@/lib/templates/resolve';
+import { applyTemplate } from '@/lib/templates/apply-template';
+import type { RlsTransaction } from '@/lib/db/rls';
+import { devLogger } from '@/lib/dev-logger';
+
+/** Marketing links use hyphens (fitness-wellness); resolveTemplate maps them to the slug. */
+export async function resolveSignupTemplate(raw: string | undefined): Promise<ResolvedTemplate | null> {
+  const slug = raw?.trim();
+  if (!slug || slug === 'general') return null;
+  return resolveTemplate(slug).catch(() => null);
+}
+
+/** Applies inside a savepoint; returns the applied slug or null. */
+export async function applySignupTemplate(
+  tx: { transaction: <T>(fn: (sp: unknown) => Promise<T>) => Promise<T> },
+  tenantId: string,
+  userId: string,
+  template: ResolvedTemplate | null,
+): Promise<string | null> {
+  if (!template) return null;
+  try {
+    await tx.transaction((sp) => applyTemplate({ tenantId, actorUserId: userId, blueprint: template, tx: sp as RlsTransaction }));
+    return template.slug;
+  } catch (err) {
+    devLogger.error(err as Error, '[auth/signup] Template apply failed; continuing with general workspace');
+    return null;
+  }
+}

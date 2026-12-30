@@ -46,7 +46,7 @@ describe('auth landmark and labels', () => {
         <SignupPage />
       </QueryClientProvider>,
     );
-    expect(screen.getByLabelText('Workspace name').tagName).toBe('INPUT');
+    expect(screen.getByLabelText(/^Workspace name/).tagName).toBe('INPUT');
     expect(screen.getByLabelText('Full name').tagName).toBe('INPUT');
     expect(screen.getByLabelText('Work email').tagName).toBe('INPUT');
     expect(screen.getByLabelText('Password').tagName).toBe('INPUT');

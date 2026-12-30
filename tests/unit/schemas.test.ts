@@ -20,6 +20,16 @@ describe('api/schemas', () => {
     expect(result.email).toBe('user@test.com');
   });
 
+  it('signupSchema allows a blank workspace name and an optional template', async () => {
+    const { signupSchema } = await import('@/lib/api/schemas');
+    const base = { email: 'a@b.co', password: 'Ab1!Ab1!Ab1!', full_name: 'Jane Smith' };
+    expect(signupSchema.parse(base).workspace_name).toBeUndefined();
+    expect(signupSchema.parse({ ...base, workspace_name: '' }).workspace_name).toBe('');
+    expect(signupSchema.parse({ ...base, template: 'Real-Estate' }).template).toBe('real-estate');
+    // A malformed template never fails signup; it falls back to the general workspace.
+    expect(signupSchema.parse({ ...base, template: 'bad slug!' }).template).toBeUndefined();
+  });
+
   it('createContactSchema validates URL fields', async () => {
     const { createContactSchema } = await import('@/lib/api/schemas');
     const result = createContactSchema.parse({
