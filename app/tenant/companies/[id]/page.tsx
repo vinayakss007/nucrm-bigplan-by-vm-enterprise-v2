@@ -15,6 +15,8 @@ import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
 import CompanyDetailActions from '@/components/tenant/company-detail-actions';
 import { can } from '@/lib/auth/middleware';
+import { ModuleRegistry } from '@/lib/modules/registry';
+import CompanyRelatedRecords from '@/components/tenant/company-related-records';
 
 export default async function CompanyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return withTenantScope(async () => {
@@ -112,6 +114,19 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
     .orderBy(desc(dealsTable.createdAt))
   ]);
 
+  // Related tasks / tickets / quotes: shown only when the list page itself
+  // would be usable — the same module and view permission its API requires.
+  // A failed module read hides the section (fail closed).
+  const [helpdeskOn, quotesOn] = await runParallelReads([
+    async () => can(ctx, 'tickets.view') && await ModuleRegistry.hasModule(tid, 'service-helpdesk').catch(() => false),
+    async () => can(ctx, 'quotes.view') && await ModuleRegistry.hasModule(tid, 'sales-quotes').catch(() => false),
+  ]);
+  const relatedSections = {
+    tasks: { canAdd: can(ctx, 'tasks.create') },
+    ...(helpdeskOn ? { tickets: { canAdd: can(ctx, 'tickets.manage') } } : {}),
+    ...(quotesOn ? { quotes: { canAdd: can(ctx, 'quotes.manage') } } : {}),
+  };
+
   const STAGE_COLOR: Record<string, string> = {
     lead: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
     qualified: 'bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400',
@@ -205,6 +220,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">{company.notes}</p>
             </div>
           )}
+          <CompanyRelatedRecords companyId={company.id} sections={relatedSections} />
         </div>
 
         {/* Leads, Contacts & Deals */}
