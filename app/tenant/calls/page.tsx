@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useMemo, useRef, useCallback, useId } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -126,16 +127,14 @@ export default function CallsPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold flex items-center gap-2"><Phone className="w-5 h-5" />Call Logs</h1>
-          <p className="text-sm text-muted-foreground">Track inbound and outbound calls</p>
-        </div>
-        <button onClick={() => setShowForm(true)}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition-colors">
-          <Plus className="w-3.5 h-3.5" />Log Call
-        </button>
-      </div>
+      <PageHeader icon={Phone} title="Call Logs" description="Track inbound and outbound calls"
+        actions={<>
+          <button onClick={() => setShowForm(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition-colors">
+            <Plus className="w-3.5 h-3.5" />Log Call
+          </button>
+        </>}
+      />
 
       <div className="flex items-center gap-3">
         <div className="relative flex-1">

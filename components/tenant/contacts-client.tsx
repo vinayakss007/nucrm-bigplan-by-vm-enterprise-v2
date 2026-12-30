@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
@@ -369,21 +370,8 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center shrink-0 shadow-sm">
-            <Users className="w-5 h-5 text-sky-600"/>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">Contacts</h1>
-              <span className="text-xs font-extrabold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30 px-2 py-0.5 rounded-full uppercase tracking-wider">{total.toLocaleString()}</span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">Your contact database</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-thin">
+      <PageHeader icon={Users} title="Contacts" badge={total.toLocaleString()} description="Your contact database"
+        actions={<>
           {/* View toggle - hidden on mobile since we use card view */}
           <div className="hidden md:flex items-center border border-border rounded-lg overflow-hidden text-xs bg-card shrink-0">
             <button onClick={()=>setView('list')} className={cn('px-2.5 py-1.5 font-medium transition-colors flex items-center gap-1.5',view==='list'?'bg-accent text-foreground':'text-muted-foreground hover:bg-accent/50')}>
@@ -399,12 +387,12 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
             </Button>
           )}
           {permissions.canCreate&&(
-            <Button size="sm" className="gap-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs shrink-0 shadow-md min-h-[44px]" onClick={()=>setShowAdd(true)}>
+            <Button size="sm" className="gap-1.5 text-xs shrink-0 shadow-md min-h-[44px]" onClick={()=>setShowAdd(true)}>
               <Plus className="w-3.5 h-3.5"/>New Contact
             </Button>
           )}
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Status filter pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">

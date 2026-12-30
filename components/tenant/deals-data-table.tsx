@@ -6,10 +6,11 @@
 "use client"
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
+import { PageHeader } from '@/components/shared/page-header'
 import { useEntityBulkOptions } from '@/hooks/use-entity-bulk-options'
 import { useRouter } from 'next/navigation'
 import { useOpenCreateParam } from '@/hooks/use-open-create-param'
-import { Plus, MoreHorizontal, Edit, Trash2, DollarSign, Tag, UserPlus, ArrowRightLeft, Trophy, Layers, Archive, RotateCcw } from 'lucide-react'
+import { Plus, MoreHorizontal, Edit, Trash2, DollarSign, Tag, UserPlus, ArrowRightLeft, Trophy, Layers, Archive, RotateCcw, TrendingUp } from 'lucide-react'
 import { cn, formatCurrency, formatDate, toSnakeCase } from '@/lib/utils'
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json'
 import InlineErrorState from '@/components/shared/inline-error-state'
@@ -425,27 +426,22 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
 
   return (
     <div className="space-y-4 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold">Deals</h1>
-          <p className="text-sm text-muted-foreground">{total.toLocaleString()} total</p>
-          {loadError && <InlineErrorState className="mt-1" message={`Failed to load deals — showing previous results. ${loadError}`} onRetry={() => void loadData(pagination.pageIndex)} />}
-          {(stagesError || Object.keys(optionErrors).length > 0) && (
-            <InlineErrorState
-              className="mt-1"
-              message={`Bulk action options could not be loaded (${[stagesError ? 'pipeline stages' : '', ...Object.keys(optionErrors)].filter(Boolean).join(', ')}). An empty picker here would be a lie.`}
-              onRetry={() => { setStagesRetry(n => n + 1); retryOptions() }}
-            />
-          )}
-        </div>
-        {permissions.canCreate && (
+      <PageHeader icon={TrendingUp} title="Deals" description={`${total.toLocaleString()} total`}
+        actions={permissions.canCreate && (
           <Button onClick={() => setShowAdd(!showAdd)}>
             <Plus className="w-4 h-4 mr-2" />
             Add Deal
           </Button>
         )}
-      </div>
+      >
+        {loadError && <InlineErrorState message={`Failed to load deals — showing previous results. ${loadError}`} onRetry={() => void loadData(pagination.pageIndex)} />}
+        {(stagesError || Object.keys(optionErrors).length > 0) && (
+          <InlineErrorState
+            message={`Bulk action options could not be loaded (${[stagesError ? 'pipeline stages' : '', ...Object.keys(optionErrors)].filter(Boolean).join(', ')}). An empty picker here would be a lie.`}
+            onRetry={() => { setStagesRetry(n => n + 1); retryOptions() }}
+          />
+        )}
+      </PageHeader>
 
       {/* Add Deal Form */}
       {showAdd && (

@@ -5,6 +5,7 @@
  */
 'use client';
 import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -101,16 +102,13 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold">Subscriptions</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">Manage recurring subscriptions</p>
-        </div>
-        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
-          <Plus className="w-4 h-4" /> <span className="hidden sm:inline">New Subscription</span><span className="sm:hidden">New</span>
-        </button>
-      </div>
+      <PageHeader icon={RefreshCw} title="Subscriptions" description="Manage recurring subscriptions"
+        actions={<>
+          <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">New Subscription</span><span className="sm:hidden">New</span>
+          </button>
+        </>}
+      />
 
       {/* Stats — every number here is computed from the list, so a failed read would report
           this tenant's MRR and ARR as zero (#2829). Unread renders unavailable, not 0.

@@ -6,6 +6,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -153,9 +154,8 @@ export default function MeetingsPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Meetings</h1>
-        <div className="flex items-center gap-2">
+      <PageHeader icon={Video} title="Meetings"
+        actions={<>
           <Button variant="outline" onClick={() => syncCalendar.mutate()} disabled={syncCalendar.isPending}>
             <RefreshCw className={syncCalendar.isPending ? 'w-4 h-4 mr-2 animate-spin' : 'w-4 h-4 mr-2'} />
             {syncCalendar.isPending ? 'Syncing…' : 'Sync calendar'}
@@ -163,8 +163,8 @@ export default function MeetingsPage() {
           <Button onClick={() => { if (showForm) closeForm(); else { setEditingMeeting(null); setShowForm(true); } }}>
             <Plus className="w-4 h-4 mr-2" />{showForm ? 'Close' : 'New Meeting'}
           </Button>
-        </div>
-      </div>
+        </>}
+      />
 
       {showForm && (
         <MeetingFormDialog

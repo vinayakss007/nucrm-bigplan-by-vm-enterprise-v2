@@ -6,6 +6,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import { useRouter } from 'next/navigation';
 import { clientLogWarn } from '@/lib/client-logger';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
@@ -489,21 +490,8 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center shrink-0 shadow-sm">
-            <Target className="w-5 h-5 text-violet-600"/>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">Leads</h1>
-              <span className="text-xs font-extrabold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/30 px-2 py-0.5 rounded-full uppercase tracking-wider">{total.toLocaleString()}</span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">Sales pipeline management</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-thin">
+      <PageHeader icon={Target} title="Leads" badge={total.toLocaleString()} description="Sales pipeline management"
+        actions={<>
           <div className="flex items-center border border-border rounded-lg overflow-hidden text-xs shrink-0 bg-card">
             <button onClick={()=>setViewMode('table')} className={cn('px-2.5 py-1.5 font-medium transition-colors flex items-center gap-1.5',viewMode==='table'?'bg-accent text-foreground':'text-muted-foreground hover:bg-accent/50')}>
               <List className="w-3.5 h-3.5"/><span>List</span>
@@ -513,13 +501,13 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
             </button>
           </div>
           {permissions['canCreate']&&(
-            <Button size="sm" className="gap-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs shrink-0 shadow-md" onClick={()=>setShowQuickAdd(true)}>
+            <Button size="sm" className="gap-1.5 text-xs shrink-0 shadow-md" onClick={()=>setShowQuickAdd(true)}>
               <Plus className="w-3.5 h-3.5"/>New Lead
             </Button>
           )}
           {permissions['canImport']&&<Button variant="outline" size="sm" className="gap-1.5 text-xs shrink-0" onClick={()=>setShowImport(true)}><Upload className="w-3.5 h-3.5"/><span className="hidden sm:inline">Import</span></Button>}
-        </div>
-      </div>
+        </>}
+      />
 
       {/* KPI Strip */}
       <div className="flex sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-2 overflow-x-auto sm:overflow-x-hidden pb-2 sm:pb-0 scrollbar-thin">

@@ -6,6 +6,7 @@
 "use client"
 
 import { useState, useCallback, useMemo } from 'react'
+import { PageHeader } from '@/components/shared/page-header'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useOpenCreateParam } from '@/hooks/use-open-create-param'
@@ -353,19 +354,14 @@ export default function CompaniesDataTable({ initialCompanies, initialTotal, per
 
   return (
     <div className="space-y-4 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold">Companies</h1>
-          <p className="text-sm text-muted-foreground">{total.toLocaleString()} total</p>
-        </div>
-        {permissions.canCreate && (
+      <PageHeader icon={Building2} title="Companies" description={`${total.toLocaleString()} total`}
+        actions={permissions.canCreate && (
           <Button onClick={() => setShowForm(!showForm)}>
             <Plus className="w-4 h-4 mr-2" />
             Add Company
           </Button>
         )}
-      </div>
+      />
 
       {/* Add Company Form */}
       {showForm && (
