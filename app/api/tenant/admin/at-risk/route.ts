@@ -20,7 +20,7 @@ import { logAudit } from '@/lib/audit';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { atRiskRuleSchema } from '@/lib/api/schemas';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -36,7 +36,8 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       ))
       .orderBy(desc(atRiskRules.createdAt));
 
-    return NextResponse.json(rules);
+    // #5061: full-row select; the tenant key never leaves the API. Same bare-array shape.
+    return NextResponse.json(stripTenantIdMany(rules));
   } catch (error) {
     return apiError(error);
   }
