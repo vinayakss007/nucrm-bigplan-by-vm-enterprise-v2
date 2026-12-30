@@ -22,8 +22,13 @@
 
 import type { LookupAddress, LookupOptions } from 'node:dns';
 
-/** Symbol under which undici (including Node's bundled copy) stores its global dispatcher. */
-const GLOBAL_DISPATCHER = Symbol.for('undici.globalDispatcher.1');
+/**
+ * Symbols under which undici (including Node's bundled copy) stores its global
+ * dispatcher. undici 8 (Node 26) keeps the real Agent under `.2` and puts a
+ * compatibility wrapper under `.1`; undici 7 (Node 24) uses `.1` (and mirrors
+ * it under `.2`). Check the newer one first.
+ */
+const GLOBAL_DISPATCHERS = [Symbol.for('undici.globalDispatcher.2'), Symbol.for('undici.globalDispatcher.1')];
 
 /** The subset of undici's `Dispatcher` that `safeFetch` relies on. */
 export interface PinnedDispatcher {
@@ -80,11 +85,10 @@ function resolveAgentCtor(): AgentCtor {
   // Touching a fetch global makes Node load its bundled undici, which installs
   // the default global dispatcher (an Agent) if none exists yet.
   void globalThis.Headers;
-  const current = (globalThis as Record<symbol, unknown>)[GLOBAL_DISPATCHER] as
-    | { constructor?: unknown }
-    | undefined;
-  const ctor = current?.constructor as (AgentCtor & { name?: string }) | undefined;
-  if (typeof ctor !== 'function' || ctor.name !== 'Agent') {
+  const ctor = GLOBAL_DISPATCHERS
+    .map((sym) => ((globalThis as Record<symbol, unknown>)[sym] as { constructor?: unknown } | undefined)?.constructor)
+    .find((c): c is AgentCtor & { name?: string } => typeof c === 'function' && (c as { name?: string }).name === 'Agent');
+  if (!ctor) {
     // Fail closed: without pinning the request would be open to DNS rebinding.
     throw new Error('SSRF guard: cannot build a pinned undici dispatcher for outbound fetch');
   }
