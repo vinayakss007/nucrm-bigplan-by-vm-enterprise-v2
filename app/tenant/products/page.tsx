@@ -6,6 +6,7 @@
 'use client';
 import { useState } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { formatDate } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -180,12 +181,9 @@ export default function ProductsPage() {
       ) : filtered.length === 0 ? (
         productsFailed
           ? <InlineErrorState message={`Failed to load products: ${productsReason}`} onRetry={refetchProducts} />
-          : <div className="text-center py-12 text-muted-foreground">
-          <Package className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          <p className="text-sm font-medium">
-            {search ? 'No products match your search' : 'No products yet. Add your first product!'}
-          </p>
-        </div>
+          : search
+            ? <EmptyState type="search" title="No products match your search" description="Try a different name, SKU or description." actionLabel="Clear search" onAction={() => setSearch('')} />
+            : <EmptyState icon={Package} title="No products yet. Add your first product!" description="Products you add can be used on quotes, orders and invoices." actionLabel="Add product" onAction={() => { resetForm(); setShowModal(true); }} />
       ) : (
         <div className="admin-card overflow-hidden">
           <div className="overflow-x-auto -mx-4 px-4 sm:-mx-0 sm:px-0">

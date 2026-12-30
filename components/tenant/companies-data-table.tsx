@@ -423,11 +423,11 @@ export default function CompaniesDataTable({ initialCompanies, initialTotal, per
       )}
 
       {/* DataTable */}
-      {loadError && <div className="p-3"><InlineErrorState message={`Could not load companies — an empty list here would be a lie. (${loadError})`} onRetry={() => void loadData(pagination.pageIndex)} /></div>}
+      {loadError && <div className="p-3"><InlineErrorState message={`Could not load companies: ${loadError}`} onRetry={() => void loadData(pagination.pageIndex)} /></div>}
       {Object.keys(optionErrors).length > 0 && (
         <div className="p-3">
           <InlineErrorState
-            message={`Bulk action options could not be loaded (${Object.keys(optionErrors).join(', ')}). An empty picker here would be a lie.`}
+            message={`Bulk action options could not be loaded (${Object.keys(optionErrors).join(', ')}), so those pickers are unavailable.`}
             onRetry={retryOptions}
           />
         </div>

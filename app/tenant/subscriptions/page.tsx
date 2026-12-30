@@ -11,6 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { Plus, Search, RefreshCw, Calendar, Loader2 } from 'lucide-react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { subscriptionPayload } from '@/lib/billing/create-payloads';
@@ -148,16 +149,12 @@ export default function SubscriptionsPage() {
       ) : failed ? (
         <InlineErrorState message={`Failed to load subscriptions: ${reason}`} onRetry={refetchSubscriptions} />
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <RefreshCw className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          {subscriptions.length > 0 ? (
-            // #2872: the read returned rows and the search dropped them; "No subscriptions
-            // found" over a live list describes a tenant that does not exist.
-            <p className="text-sm font-medium">No subscription matches “{search}” — the read returned {subscriptions.length}</p>
-          ) : (
-            <p className="text-sm font-medium">No subscriptions found</p>
-          )}
-        </div>
+        // #2872: rows exist but the search or filters hide them, so this is not the "none yet" state.
+        subscriptions.length > 0 ? (
+          <EmptyState type="search" title={`No subscription matches “${search}”`} description={`${subscriptions.length} ${subscriptions.length === 1 ? 'subscription is' : 'subscriptions are'} hidden by your search or filters.`} actionLabel="Clear search" onAction={() => { setSearch(''); }} />
+        ) : (
+          <EmptyState icon={RefreshCw} title="No subscriptions found" description="Add a subscription to track recurring revenue." actionLabel="New subscription" onAction={() => setShowModal(true)} />
+        )
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((sub) => (

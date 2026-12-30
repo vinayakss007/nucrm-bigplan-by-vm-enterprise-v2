@@ -134,7 +134,7 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
   if (entries.length === 0 && conversation.length === 0) return (
     <div className="space-y-1">
       <p className={`text-sm py-4 ${loadError ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`} role={loadError ? 'alert' : undefined}>
-        {loadError ? 'Interactions could not be loaded — an empty timeline here would be a lie.' : 'No interactions recorded yet.'}
+        {loadError ? 'Interactions could not be loaded, so this timeline may be incomplete. Reload the page to try again.' : 'No interactions recorded yet.'}
       </p>
       {conversationError && (
         <p className="text-xs py-1 text-amber-700 dark:text-amber-300" role="alert">Conversations could not be loaded.</p>

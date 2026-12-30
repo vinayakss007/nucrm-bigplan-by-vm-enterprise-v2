@@ -6,6 +6,7 @@
 'use client';
 import { useState, useMemo, useRef, useCallback, useId } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useFocusTrap, useFocusRestore, useEscapeKey } from '@/lib/a11y';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -238,14 +239,11 @@ export default function CallsPage() {
                 <tr>
                   <td
                     colSpan={6}
-                    className="px-4 py-12 text-center text-muted-foreground"
+                    className="px-4 py-2"
                   >
-                    <Phone className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                    <p className="text-sm">
-                      {calls.length === 0
-                        ? "No calls logged yet"
-                        : "No calls match your search"}
-                    </p>
+                    {calls.length === 0
+                      ? <EmptyState compact icon={Phone} title="No calls logged yet" description="Log inbound and outbound calls to keep a record on the contact." actionLabel="Log your first call" onAction={() => setShowForm(true)} />
+                      : <EmptyState compact type="search" title="No calls match your search" description="Try a different name, number or note." actionLabel="Clear search" onAction={() => setSearchQuery('')} />}
                   </td>
                 </tr>
               ) : (

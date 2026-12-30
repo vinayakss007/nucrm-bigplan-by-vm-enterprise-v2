@@ -6,6 +6,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -202,13 +203,9 @@ export default function FollowUpsPage() {
       )}
 
       {!loading && !error && data.length === 0 && (
-        <div className="admin-card p-6 sm:p-8 text-center">
-          <ListChecks className="w-8 h-8 text-muted-foreground/40 mx-auto mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">No follow-ups found</p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {statusFilter ? 'Try changing the status filter' : 'Create a follow-up from a contact or deal'}
-          </p>
-        </div>
+        <div className="admin-card p-6 sm:p-8">{statusFilter
+          ? <EmptyState compact type="search" title="No follow-ups match this status" description="Try a different status, or show them all." actionLabel="Show all follow-ups" onAction={() => setStatusFilter('')} />
+          : <EmptyState compact icon={ListChecks} title="No follow-ups found" description="Schedule a follow-up so nothing slips." actionLabel="New follow-up" onAction={() => setShowCreate(true)} />}</div>
       )}
 
       {!loading && !error && data.length > 0 && (

@@ -6,6 +6,7 @@
 'use client';
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import InlineErrorState from '@/components/shared/inline-error-state';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
@@ -430,7 +431,7 @@ export default function TenantContactsClient({ initialContacts, companies, teamM
       </div>
 
       {/* List view */}
-      {loadError&&<div role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Could not load contacts — an empty list here would be a lie.</div>}
+      {loadError&&<InlineErrorState className="mb-3" message="Could not load contacts, so the list below may be out of date." onRetry={()=>void load(offset)}/>}
       {view==='list'&&(
         <div className="admin-card overflow-hidden hidden md:block">
           <div className="table-responsive">
