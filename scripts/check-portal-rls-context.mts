@@ -959,7 +959,7 @@ export const SCOPE_DEFERRALS: ScopeDeferral[] = [
       + 'the static walk. The recurring-invoice generator added one more: it re-reads the template '
       + 'schedule FOR UPDATE inside the same sweepTenants transaction so an overlapping run cannot '
       + 'bill a period twice, context-bound at runtime like the MAX(number) read beside it.',
-    maxFindings: 57,
+    maxFindings: 49, // 57 -> 49 (2026-12-30): backup-verify and auto-backup moved their reads into the backup worker (#5338)
   },
 ];
 

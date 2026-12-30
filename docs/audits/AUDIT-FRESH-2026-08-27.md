@@ -46,7 +46,7 @@ tracking docs.
 
 - **Evidence:**
   - `app/api/cron/auto-backup/route.ts:45` → `new Pool({ connectionString: process.env.DATABASE_URL })`
-  - `app/api/cron/backup-verify/route.ts:116` and `:208` → `new Pool({ connectionString: ... })`
+  - `lib/backups/backup-verify-job.ts:144` and `:283` (in `app/api/cron/backup-verify/route.ts` when audited; moved by #5307, now `createPgPool`) → `new Pool({ connectionString: ... })`
   - None of these pass an `ssl` option, so they **bypass `lib/db/ssl-config.ts` (`pgSslConfig`)**
     which `lib/db/pool.ts` and `lib/db/read-replica.ts` correctly use.
 - **Impact:** The recently-added "SSL on by default / verify cert in production" behavior does

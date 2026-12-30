@@ -1297,7 +1297,7 @@ running=120s` with exit 1 and the `--force-recreate app` command to fix it.
 - `drizzle/schema/infra.ts:159` binds `backupRecords` to **`backup_records`**, which is what every
   panel route (list, `[id]`, download, restore) reads and what `lib/backups/backup-service.ts:243 (re-pinned 2026-11-17 from `:245` — two lines shed above the backup insert; guard:register-drift)`
   (re-pinned 2026-11-12: **#2540** centralized backup dir resolution)
-  inserts into. `app/api/cron/auto-backup/route.ts:282` (re-pinned 2026-12-17 from :275; prior re-pin 2026-11-01: **#3408** bound the
+  inserts into. `lib/backups/auto-backup-job.ts:273` (re-pinned for **#5307**, which moved the body out of `app/api/cron/auto-backup/route.ts` into the worker job; re-pinned 2026-12-17 from :275; prior re-pin 2026-11-01: **#3408** bound the
   skip-alert result 9 lines above it, which moved this INSERT off `:261`; re-pinned again 2026-11-05 by
   **#3410**, whose `instrumentCronRun` export reshuffle grew five lines above it) writes
   **`tenant_backup_records`** with raw
@@ -2287,7 +2287,7 @@ from pg_policies where schemaname='public' and (qual like '%app.is_super_admin%'
   lists extended by **#2446** with the three `app.portal_lookup_*` GUCs, so a portal-credential read cannot
   outlive its transaction either). No route splices
   request data into SQL: the template-literal sinks in `app/` are compile-time identifiers or regex-gated numerics
-  (`app/api/cron/backup-verify/route.ts:312-314 (re-pinned 2026-12-17 from :311-313; prior re-pin 2026-11-17 from `:312-314` — a validation comment was added above the scratch-DB name; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first moved off :267-269 by **#2600** on 2026-10-13)` gates `nucrm_verify_${Date.now()}` through `^[a-z0-9_]+$` before
+  (`lib/backups/backup-verify-job.ts:259-261 (re-pinned for **#5307**, which moved the body out of `app/api/cron/backup-verify/route.ts` into the worker job; re-pinned 2026-12-17 from :311-313; prior re-pin 2026-11-17 from `:312-314` — a validation comment was added above the scratch-DB name; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first moved off :267-269 by **#2600** on 2026-10-13)` gates `nucrm_verify_${Date.now()}` through `^[a-z0-9_]+$` before
   `CREATE DATABASE`; `app/api/tenant/sla/route.ts:36` is drizzle identifiers — the coordinate did not move but the text under it did: **#2482** rewrote that line on 2026-10-10 from `sql.raw('"sla_policies"."id"')`, a compile-time constant, to the `slaPolicies.id` identifier it is now, so the claim this sentence makes became literally true only with that PR). Library-level splices are not reachable from
   `app/` (`lib/data-integrity.ts:314`, re-pinned from `:290`/`:294` on 2026-10-11 — both halves of **#2528**
   edited that file; `lib/db/query-timeout.ts:70`, re-pinned from `:63` on 2026-10-11, is clamped — `Math.round`ed
@@ -2325,7 +2325,7 @@ from pg_policies where schemaname='public' and (qual like '%app.is_super_admin%'
   `lib/db/request-connection.ts:103-109` (re-pinned 2026-12-17 from :89-95; prior re-pin 2026-12-11 from :88-94 — **#4055**) (both reset lists gained the `app.portal_lookup_*` names with
   **#2446**, which is why their text moved while the cited construct did not), `lib/auth/middleware.ts:287,383 (re-pinned 2026-12-17 from :281,375)`,
   `drizzle/migrations/0088_rls_bootstrap_and_isolation.sql:344-360`, `drizzle/migrations/0099_api_keys_auth_lookup.sql`,
-  `drizzle/migrations/0105_email_tracking_pixel_lookup.sql`, `app/api/cron/backup-verify/route.ts:312-314 (re-pinned 2026-12-17 from :311-313; prior re-pin 2026-11-17 from `:312-314` — a validation comment was added above the scratch-DB name; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first moved off :267-269 by **#2600** on 2026-10-13)`,
+  `drizzle/migrations/0105_email_tracking_pixel_lookup.sql`, `lib/backups/backup-verify-job.ts:259-261 (re-pinned for **#5307**, which moved the body out of `app/api/cron/backup-verify/route.ts` into the worker job; re-pinned 2026-12-17 from :311-313; prior re-pin 2026-11-17 from `:312-314` — a validation comment was added above the scratch-DB name; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first moved off :267-269 by **#2600** on 2026-10-13)`,
   `deploy/docker-compose.preprod.yml`, `deploy/docker-compose.production.yml`.
 
 ## PP-049 — 🔧 PP-030's honest 503 has no central place to live: 22 of 22 cron routes hand-roll their own skip, so the fix is a 23-file design batch, not a narrow change _(S3 · Cron + observability · #2539)_
@@ -2355,8 +2355,8 @@ destructive-cleanup schedule, both owner decisions; (c) `registerCronRun` still 
 - **Blast radius, measured not inherited.** `app/api/cron/` holds **22** route dirs and **22 of 22** took their
   dedup lock with `acquireLock('cron:<name>', …)` and hand-rolled the skip. What each answered when the lock was
   already held, at the coordinates this entry still names: **20** returned HTTP 200
-  `{ok:true,skipped:true,reason:'lock-held'}` (the three coordinates are read at `2d037d6a`: `auto-backup/route.ts:53-55 (re-pinned 2026-12-17 from :52-54)`,
-  `cleanup/route.ts:89-91 (re-pinned 2026-12-17 from :88-90; the cited 401 statement was rewritten to apiFail and shifted one line)`, `backup-verify/route.ts:180-181` (re-pinned 2026-12-17 from :179-180; prior re-pin 2026-11-17 from `:180-181` — a dedup-guard comment was added above the lock check; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first re-pinned 2026-10-15 for **#2539**/**#2575**) — each the acquire line plus its `if (!lock.acquired)` block, and **#2539** later replaced all three with one shared-module call on the same lines) and **2** told the
+  `{ok:true,skipped:true,reason:'lock-held'}` (the three coordinates are read at `2d037d6a`: `auto-backup/route.ts:33-35 (re-pinned for **#5307**, which shrank the route to validate-and-enqueue; re-pinned 2026-12-17 from :52-54)`,
+  `cleanup/route.ts:89-91 (re-pinned 2026-12-17 from :88-90; the cited 401 statement was rewritten to apiFail and shifted one line)`, `backup-verify/route.ts:38-39` (re-pinned for **#5307**, which shrank the route to validate-and-enqueue; re-pinned 2026-12-17 from :179-180; prior re-pin 2026-11-17 from `:180-181` — a dedup-guard comment was added above the lock check; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first re-pinned 2026-10-15 for **#2539**/**#2575**) — each the acquire line plus its `if (!lock.acquired)` block, and **#2539** later replaced all three with one shared-module call on the same lines) and **2** told the
   same lie with a different string, `reason:'Another instance running'`
   (`process-sequences/route.ts:45-47` (re-pinned 2026-12-21 from :44-46: **#4887**'s raw-timestamp import; re-pinned 2026-12-17 from :41-43; prior re-pin 2026-12-12 from `:40-42` — #4511 logger import above it; re-pinned 2026-10-18 from `:39-41`: **#2795**/**#2810** added one import line above `POST`), `scheduled-report-delivery/route.ts:161-164` (re-pinned 2026-12-16 from `:159-161`: **#3408**'s envelope import)).
   PP-030's "20 of 22" is right about the string and short by two about the behaviour: **all 22 misreported
@@ -2571,7 +2571,7 @@ connection setup (~400–600 ms) and bounds the 50-statement loop rather than pr
   `lib/errors-server.ts:321 (re-pinned 2026-12-23 from :312)` (re-pinned 2026-11-13 from `:231` for **#3516**; earlier re-pinned 2026-10-22 from `:228`: **#3016** moved that insert one line up by deleting the module-scope `errorLogs` import, then four lines down by putting it behind the dynamic `@/drizzle/schema/support` import and its three-line WHY). **Neither can fire on the measured sweeps**: both sit behind a non-empty `dueEnrollments`
   (`route.ts:126`) or a throw, and every run is `processed:0 / tenants_failed:0`. Sibling detached DB calls on other sweep
   paths: `app/api/cron/subscription-renewal-check/route.ts:172` (re-pinned 2026-11-27 from `:167`: **#3980** rewrote the two-line "withhold the marker" comment in place, so the quoted retry line moved :167 → :172; earlier re-pin 2026-11-25 from `:165`: **#3847** added an `emailsRejected` counter declaration and increment above the insert; earlier re-pin 2026-10-28 from `:157`: **#3315** put the empty-recipient guard above the send loop; earlier re-pin 2026-10-22 from `:145`: **#3045** put the `emailResult` check and the `emailRejected` guard above the insert), `contract-renewal-check/route.ts:210 (re-pinned 2026-12-29 from :209 for the escapeHtml import; re-pinned 2026-12-22 from :189)` (re-pinned 2026-12-17 from :188; prior re-pin 2026-11-27 from `:183`: **#3980** rewrote the two-line "withhold the marker" comment in place, so the quoted retry line moved :183 → :188; earlier re-pin 2026-11-25 from `:181`: **#3847** added the same counter above the insert; earlier re-pin 2026-10-28 from `:161`: **#3315** added the `recipientWarningLogged` guard above it; earlier re-pin 2026-10-22 from `:159`: `ed340144` (#2997) added the UTC-window comment above it),
-  `backup-verify/route.ts:350,384,417 (re-pinned 2026-12-17 from :349,383,416; prior re-pin 2026-11-17 from `:350` — **#3521** rewrote the catch body in place so the `.catch((err: unknown) => {` anchor moved up one line; guard:register-drift; re-pinned 2026-11-14: **#3521** rewrote the 350 body in place into a logError catch; re-pinned 2026-10-28: **#3348** shifted them; first shifted by **#2599/#2603** on 2026-10-15. **#216** rewrote the 383 and 416 bodies in place into logError catches, so none of the three reads as a silent catch anymore)`. So this is a **latent multiplier** on the pin — it bites the first time a tenant has
+  `lib/backups/backup-verify-job.ts:297 (re-pinned for **#5307**, which moved the verify body and these catches out of the route into the worker job; re-pinned 2026-12-17 from :349,383,416; prior re-pin 2026-11-17 from `:350` — **#3521** rewrote the catch body in place so the `.catch((err: unknown) => {` anchor moved up one line; guard:register-drift; re-pinned 2026-11-14: **#3521** rewrote the 350 body in place into a logError catch; re-pinned 2026-10-28: **#3348** shifted them; first shifted by **#2599/#2603** on 2026-10-15. **#216** rewrote the 383 and 416 bodies in place into logError catches, so none of the three reads as a silent catch anymore)`. So this is a **latent multiplier** on the pin — it bites the first time a tenant has
   real work — not part of the 75.3 s.
 - **Config-drift footnote for the owner.** The repo's `deploy/pgbouncer/pgbouncer.ini` is not what runs: the repo file says
   `* = host=host.docker.internal port=5432` (`:2`), `pool_mode = transaction` (`:10`) and `query_timeout = 30` (`:20`), while
@@ -2911,7 +2911,7 @@ tenant-data-export|tenant-data-import|sql-allowlist" tests/`, 16 files → **476
 - **Files:** `lib/tenant-restore-wipe.ts`, `lib/tenant-data-export.ts`,
   `lib/restore/restore-executor.ts`, `lib/sql-allowlist.ts`, `tests/unit/tenant-junction-scoping.test.ts`
   (new). Evidence read: `lib/tenant-data-import.ts:86,138` (the two `failFast` modes),
-  `app/api/cron/auto-backup/route.ts:56,148,244,257-258,298` (re-pinned 2026-12-16 from `:55,147,243,256-257,297`: **#3408**'s envelope import added one line above),
+  `lib/backups/auto-backup-job.ts:50,139,235,248-249,289` (re-pinned for **#5307**, which moved the body out of the cron route into the worker job; re-pinned 2026-12-16 from `:55,147,243,256-257,297`: **#3408**'s envelope import added one line above),
   `app/api/superadmin/selective-restore/{scope:102,execute:128}`, `lib/restore/backup-parser.ts` (its own
   allowlist already contained all six, which is why the SQL-text path never showed the bug).
   Related: **#92**, **PP-044**, **#7**, **#78**, **#79**, **PP-042** (isolation checks that filter on the
@@ -3914,7 +3914,7 @@ connection refused/timeout`, run `curl -s ifconfig.me`, then `gh secret set DEPL
   in the tree, `scripts/deploy-vm.sh`, is a VM bootstrap that no workflow calls — its only references left
   are three lines in `docs/archived/ISSUES.md`. (Its `:16` `postgresql-15` / `:27` wrong-repository-path
   pointers were measured against the 65-line script and re-pinned 2026-11-03 by #3278, which rewrote it:
-  `scripts/deploy-vm.sh:30` defaults `REPO_URL` to this repository and `scripts/deploy-vm.sh:263`
+  `scripts/deploy-vm.sh:30` defaults `REPO_URL` to this repository and `scripts/deploy-vm.sh:275`
   installs the distribution's own `postgresql`, not a pinned major. Before that rewrite the
   bootstrap could not produce a running install and printed `=== Done ===` anyway.) This host's
   automation is one line — `crontab -l` =
@@ -5070,7 +5070,7 @@ no space, no semicolon, no dash, no `-`-comment, and a length under Postgres's o
   request-shaped key like `x" = '1' OR 1=1 --` reaching the planner as a 17-character column named
   `x = '1' OR 1=1 --`. Reaching the planner is not the failure the register records: silently
   addressing a different column is. Shape rejection also matches what the sibling sinks already do
-  (`validateTableName`, the `^[a-z0-9_]+$` guard at `app/api/cron/backup-verify/route.ts:321 (re-pinned 2026-12-16 from `:320` for **#3408**'s envelope import; re-pinned 2026-11-17 from `:321` — a validation-comment line above shifted it up one; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first pinned 2026-10-13 off :276 by **#2600**)`), so
+  (`validateTableName`, the `^[a-z0-9_]+$` guard at `lib/backups/backup-verify-job.ts:260 (re-pinned for **#5307**, which moved the body out of the route into the worker job; re-pinned 2026-12-16 from `:320` for **#3408**'s envelope import; re-pinned 2026-11-17 from `:321` — a validation-comment line above shifted it up one; guard:register-drift; re-pinned 2026-10-28: **#3348** shifted it; first pinned 2026-10-13 off :276 by **#2600**)`), so
   the codebase has one rule for "a name in a string" instead of two.
 - **Three sinks, one rule.** `buildInsert` (`lib/db/client.ts:142`), `buildUpdate` — which has two
   separate key lists, `dk` mapped at `:156` and `wk` at `:158`, and both interpolate — and
