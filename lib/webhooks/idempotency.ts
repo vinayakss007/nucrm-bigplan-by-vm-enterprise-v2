@@ -28,7 +28,8 @@ import { logger } from '@/lib/logger';
 /** Age after which a 'claimed' row is assumed orphaned (worker crashed). */
 const STALE_CLAIM_MS = 30 * 60 * 1000;
 
-export type WebhookProvider = 'stripe' | 'razorpay' | 'payu';
+// resend: keyed on the Svix delivery id (svix-id), stable across Svix retries.
+export type WebhookProvider = 'stripe' | 'razorpay' | 'payu' | 'resend';
 
 /**
  * Attempt to claim a provider delivery. Returns true when this caller won
