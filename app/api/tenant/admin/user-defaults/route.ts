@@ -30,7 +30,7 @@ const VALID = {
   theme:           ['light', 'dark', 'system'],
   font_size:       ['small', 'normal', 'large', 'xl'],
   ui_density:      ['compact', 'cozy', 'comfy'],
-  accent_color:    ['violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate'],
+  accent_color:    ['brand', 'violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate'],
   sidebar_default: ['expanded', 'collapsed'],
   date_format:     ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'],
   time_format:     ['12h', '24h'],

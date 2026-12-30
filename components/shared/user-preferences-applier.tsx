@@ -35,7 +35,10 @@ function applyToHtml(prefs: UserPrefs, setTheme?: (theme: string) => void) {
 
   if (prefs.font_size)     html.setAttribute('data-font-size', String(prefs.font_size));
   if (prefs.ui_density)    html.setAttribute('data-density',   String(prefs.ui_density));
-  if (prefs.accent_color)  html.setAttribute('data-accent',    String(prefs.accent_color));
+  // 'brand' (the default) clears the attribute so the BRAND tokens in
+  // tailwind.config.ts apply; any other value is an explicit preset.
+  if (prefs.accent_color === 'brand') html.removeAttribute('data-accent');
+  else if (prefs.accent_color) html.setAttribute('data-accent', String(prefs.accent_color));
 
   // Boolean prefs always written so toggling off clears them
   html.setAttribute('data-reduce-motion', prefs.reduce_motion === true ? 'true' : 'false');
