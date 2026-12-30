@@ -2628,7 +2628,7 @@ entry ships nothing.
   "kept in sync with vercel.json crons" and states the #1422 policy: exactly ONE source active per environment. It is not in
   sync: `vercel.json` lists **18** paths, the crontab's 17 plus `recurring-invoice-generator`. (2) `vercel.json` `crons` —
   inert here (nothing runs on Vercel). (3) `scripts/cron-scheduler.ts` — **18** jobs (`:39-56`), described in its own header as
-  "a single PM2 process" and wired only to `ecosystem.config.cjs:185` (re-pinned 2026-10-29 from `:157`: **#3271** put `TRUST_PROXY` in the `web` env block and its header note above this app; and from `:175` on 2026-11-02, when **#3253**'s `load-env.mjs` preload and its note grew the cron app itself). PM2's God daemon is alive (PID 1892010) but manages
+  "a single PM2 process" and wired only to `ecosystem.config.cjs:224` (re-pinned 2026-10-29 from `:157`: **#3271** put `TRUST_PROXY` in the `web` env block and its header note above this app; and from `:175` on 2026-11-02, when **#3253**'s `load-env.mjs` preload and its note grew the cron app itself; and from `:185` on 2026-12-30, when the #5214 connection-budget block and pool env lines grew above it). PM2's God daemon is alive (PID 1892010) but manages
   **nothing**: `/root/.pm2/pids/` and `/root/.pm2/logs/` are empty, `dump.pm2` was last written 2026-09-22, and no
   `cron-scheduler` process exists. Its last attempted run is recorded in-repo at `logs/cron-error-5.log`:
   `[cron-scheduler] FATAL: CRON_SECRET is required` ×12 on 2026-09-20. The host's own crontab holds nothing nucrm-related
@@ -2704,14 +2704,14 @@ which Postgres ignores for such a role` at 07:13, 09:58 and again 2026-10-03 05:
   `docker inspect nucrm-cron` → `["crond","-f","-l","2"]`, started 2026-09-14T16:05:29Z; `pgrep -af cron-scheduler` → none,
   `/root/.pm2/{pids,logs}` empty, `dump.pm2` dated 2026-09-22; `vercel.json` 18 `crons` paths, `lib/cron/jobs.ts:67-94` (re-pinned 2026-10-31 from `:39-56` when **#3298** inserted `const JOBS: CronJob[] = [` above the scheduler's list;
   re-minted 2026-11-05 by **#3410** — the literals moved out of `scripts/cron-scheduler.ts` into this manifest, and the 18 are the `sources.scheduler: true` subset)
-  18 jobs, `ecosystem.config.cjs:185` (re-pinned 2026-10-29 from `:157`, same **#3271** growth, and 2026-11-02 from `:175` by **#3253**'s preload lines inside this app); the `pg_stat_user_tables` counts (`backup_records=4, tenant_backup_records=144,
+  18 jobs, `ecosystem.config.cjs:224` (re-pinned 2026-10-29 from `:157`, same **#3271** growth, 2026-11-02 from `:175` by **#3253**'s preload lines inside this app, and 2026-12-30 from `:185` by the #5214 connection-budget block above it); the `pg_stat_user_tables` counts (`backup_records=4, tenant_backup_records=144,
 backup_schedules=0, invoices=12, sla_breaches=0, contact_scores=0, lead_warming_events=0, tenants=183`); the four
   `backup_records` rows' `status`/`storage_type`/`initiated_auto`/error text; the rolled-back per-tenant invoice loop
   (`LOOP DONE tenants_scanned=183`, twelve `1|0|0` lines); `61|0|0|183` re-probe; and each `route.ts` docstring quoted above.
 - **Files:** none changed. Evidence read: `deploy/cron/crontab` (incl. its #1422 header), `deploy/cron/run-cron.sh`
   (`APP_URL=${APP_URL:-http://app:3000}` — cron reaches the app directly, so no nginx access log records it, and Next.js logs
   no request line: 0 `api/cron` mentions in 72 h of app logs, which is why the evidence here is cadence and side effects, not
-  request logs), `vercel.json`, `scripts/cron-scheduler.ts`, `ecosystem.config.cjs:178-217` (both ends re-pinned 2026-10-29 from `:150-175`: the **#3271** `web` env block and header note grew above this app; again on 2026-11-02 to these, which is where **#3253**'s `merge_logs`/`watch` keys and the `load-env.mjs` preload leave the cron app),
+  request logs), `vercel.json`, `scripts/cron-scheduler.ts`, `ecosystem.config.cjs:217-257` (both ends re-pinned 2026-10-29 from `:150-175`: the **#3271** `web` env block and header note grew above this app; again on 2026-11-02 to `:178-217`, which is where **#3253**'s `merge_logs`/`watch` keys and the `load-env.mjs` preload leave the cron app; and on 2026-12-30 to these, after the #5214 connection-budget block and the cron app's `DATABASE_POOL_MAX` line),
   `app/api/cron/{backup,auto-backup,sla-check,lead-warming,process-lead-scoring,recurring-invoice-generator}/route.ts`,
   `lib/lead-warming/{engine.ts:154,index.ts:29}`, `lib/ai/score-write.ts:35-80` (re-pinned 2026-12-17 from `:127-147` of lib/ai/scoring.ts, where #4738 moved the contact-score write into the shared writer the policy boundary and the approval replay both call), `lib/sla.ts`,
   `lib/backups/backup-service.ts:120,234-248` (re-pinned 2026-11-17 from `:122` — later edits shifted the refusal string up two lines; guard:register-drift; re-pinned 2026-11-13 from `:121` for **#3516**), `lib/backups/script-backup-record.ts:61`, `tests/unit/contract-renewal.test.ts`,
