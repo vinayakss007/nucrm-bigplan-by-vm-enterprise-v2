@@ -18,15 +18,15 @@ import { apiError } from '@/lib/api-error';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { aliasPrice } from '@/lib/api/alias-price';
 
-const createProductSchema = z.object({
+const createProductSchema = z.preprocess(aliasPrice, z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).nullable().optional(),
   sku: z.string().trim().max(100).nullable().optional(),
   base_price: z.coerce.number().min(0).optional().default(0),
-});
+}));
 
-const _updateProductSchema = createProductSchema.partial();
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
