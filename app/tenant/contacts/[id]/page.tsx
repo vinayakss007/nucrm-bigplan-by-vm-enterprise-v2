@@ -25,6 +25,7 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { isUuid } from '@/lib/id';
 import ContactDetailClient from '@/components/tenant/contact-detail-client';
 import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import RecordNextAction from '@/components/tenant/records/record-next-action';
@@ -37,6 +38,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   return withTenantScope(async () => {
   const ctx = await requireTenantCtx();
   const { id: contactId } = await params;
+  if (!isUuid(contactId)) notFound(); // #5361: a non-UUID id (e.g. /import, /new) is a 404, not a failed DB cast
 
   let followUpsFailed = false;
   let ticketsFailed = false;

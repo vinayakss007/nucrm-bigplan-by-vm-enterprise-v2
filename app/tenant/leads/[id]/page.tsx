@@ -8,6 +8,7 @@ import { db } from '@/drizzle/db';
 import { leads, users, contacts, tenantMembers, products, services, teams, followUps } from '@/drizzle/schema';
 import { eq, and, sql, desc, or, ilike } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { isUuid } from '@/lib/id';
 import LeadDetailClient from '@/components/tenant/lead-detail-client';
 import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import RecordNextAction from '@/components/tenant/records/record-next-action';
@@ -27,6 +28,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
   return withTenantScope(async () => {
   const ctx = await requireTenantCtx();
   const { id } = await params;
+  if (!isUuid(id)) notFound(); // #5361: a non-UUID id (e.g. /import, /new) is a 404, not a failed DB cast
   
   // Get lead details
   const [lead] = await db.select({
