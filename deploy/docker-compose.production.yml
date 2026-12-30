@@ -143,6 +143,7 @@ services:
         DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy"
         SENTRY_DSN: "${SENTRY_DSN:-}"
         NEXT_PUBLIC_SENTRY_DSN: "${NEXT_PUBLIC_SENTRY_DSN:-}"
+        NEXT_PUBLIC_MARKETING_TENANT_ID: "${NEXT_PUBLIC_MARKETING_TENANT_ID:-}"
         SENTRY_ORG: "${SENTRY_ORG:-}"
         SENTRY_PROJECT: "${SENTRY_PROJECT:-}"
         SENTRY_ENVIRONMENT: "${SENTRY_ENVIRONMENT:-production}"

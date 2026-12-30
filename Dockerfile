@@ -40,6 +40,11 @@ ARG SENTRY_PROJECT=""
 #     Node's ~2GB default heap on this codebase and dies with
 #     "Ineffective mark-compacts near heap limit". Raise max-old-space-size here.
 ARG NEXT_PUBLIC_APP_URL="http://localhost:3000"
+#   NEXT_PUBLIC_MARKETING_TENANT_ID — the workspace /contact enquiries file into
+#     (#5243). Inlined into the bundle at build time, so a runtime-only env var
+#     never reaches it and /contact silently falls back to email-only. Empty keeps
+#     that fallback.
+ARG NEXT_PUBLIC_MARKETING_TENANT_ID=""
 ARG NODE_OPTIONS="--max-old-space-size=8192"
 # Sensitive values passed via BuildKit secret mounts (not in image history)
 # --mount=type=secret requires: DOCKER_BUILDKIT=1 or docker buildx build
@@ -64,6 +69,7 @@ RUN --mount=type=secret,id=jwt_secret \
     SENTRY_PROJECT=$SENTRY_PROJECT \
     SENTRY_AUTH_TOKEN=$(cat /run/secrets/sentry_auth_token 2>/dev/null) \
     NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL \
+    NEXT_PUBLIC_MARKETING_TENANT_ID=$NEXT_PUBLIC_MARKETING_TENANT_ID \
     NODE_OPTIONS="$NODE_OPTIONS" \
     npm run build && \
     echo "$RELEASE" > /app/.next/BUILD_ID
