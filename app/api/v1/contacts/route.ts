@@ -17,7 +17,7 @@ import { eq, and, or, ilike, sql, desc, count } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
 import { limiters } from '@/lib/rate-limit';
-import { handleError, ValidationError } from '@/lib/errors';
+import { handleError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { syncCalculatedFields } from '@/lib/formula/sync';
 import { SUNSET_DATE, MIGRATION_GUIDE_URL } from '@/lib/api/deprecation';
@@ -25,6 +25,9 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { lockTenantRow } from '@/lib/db/tenant-lock';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1CreateContactSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields } from '@/lib/rbac/enforce';
 
 function addDeprecationHeaders(response: NextResponse) {
   response.headers.set('Deprecation', 'true');
@@ -154,16 +157,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       );
     }
 
-    const body = await readJsonBody(request);
-
-    // Validate required fields
-    if (!body.first_name || !body.last_name) {
-      throw new ValidationError('first_name and last_name are required');
-    }
-
-    if (!body.email) {
-      throw new ValidationError('email is required');
-    }
+    // H1: Zod plus field-level write permissions, as POST /api/tenant/contacts.
+    const parsed = await parseV1Write(ctx, 'contacts', await readJsonBody(request), v1CreateContactSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
 
     // Insert contact using Drizzle.
     //
@@ -181,12 +178,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         lastName: body.last_name,
         email: body.email,
         phone: body.phone,
-        companyId: body.company_id,
+        companyId: refOrNull(body.company_id),
         jobTitle: body.title || body.job_title,
-        assignedTo: body.owner_id || ctx.userId,
-        originalOwnerId: body.owner_id || ctx.userId,
-        leadSource: body.lead_source || body.source || 'manual',
-        leadStatus: body.lead_status || body.status || 'new',
+        assignedTo: body.assigned_to || ctx.userId,
+        originalOwnerId: body.assigned_to || ctx.userId,
+        leadSource: body.lead_source || 'manual',
+        leadStatus: body.lead_status || 'new',
       }).returning();
 
       if (!created) throw new Error('Failed to create contact');
@@ -218,7 +215,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     };
 
     const response = NextResponse.json({ data: responseData }, { status: 201 });
-    return addDeprecationHeaders(response);
+    return addDeprecationHeaders(attachStrippedFields(response, stripped));
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/contacts');
     return handleError(error);

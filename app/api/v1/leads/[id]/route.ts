@@ -21,6 +21,9 @@ import { devLogger } from '@/lib/dev-logger';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1UpdateLeadSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields } from '@/lib/rbac/enforce';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -87,8 +90,12 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
-    const body = await readJsonBody(request);
-    const updateFields: Record<string, unknown> = {};
+    const rawBody = await readJsonBody(request);
+    // H1: Zod plus field-level write permissions, as PATCH /api/tenant/leads/[id].
+    const parsed = await parseV1Write(ctx, 'leads', rawBody, v1UpdateLeadSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
+    const updateFields: Partial<typeof leads.$inferInsert> = {};
 
     if (body.first_name !== undefined) updateFields.firstName = body.first_name;
     if (body.last_name !== undefined) updateFields.lastName = body.last_name;
@@ -98,14 +105,14 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     if (body.status !== undefined) updateFields.leadStatus = body.status;
     if (body.source !== undefined) updateFields.source = body.source;
     if (body.score !== undefined) updateFields.score = body.score;
-    if (body.assigned_to !== undefined) updateFields.assignedTo = body.assigned_to;
+    if (body.assigned_to !== undefined) updateFields.assignedTo = refOrNull(body.assigned_to);
     if (body.notes !== undefined) updateFields.notes = body.notes;
 
     if (Object.keys(updateFields).length === 0) {
       throw new ValidationError('No valid fields to update');
     }
 
-    const rawExpectedUpdatedAt = body.expectedUpdatedAt ?? body.expected_updated_at;
+    const rawExpectedUpdatedAt = rawBody?.expectedUpdatedAt ?? rawBody?.expected_updated_at;
     if (rawExpectedUpdatedAt !== undefined && rawExpectedUpdatedAt !== null && typeof rawExpectedUpdatedAt !== 'string') {
       throw new InvalidExpectedUpdatedAtError();
     }
@@ -157,7 +164,7 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
 
     devLogger.request('PUT', '/api/v1/leads/[id]', 200, 0, undefined, ctx.userId);
 
-    return NextResponse.json({ data: responseData });
+    return attachStrippedFields(NextResponse.json({ data: responseData }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'PUT /api/v1/leads/[id]');
     return handleError(error);

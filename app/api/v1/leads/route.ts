@@ -16,12 +16,15 @@ import { eq, and, sql, desc, count } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
 import { limiters } from '@/lib/rate-limit';
-import { handleError, ValidationError } from '@/lib/errors';
+import { handleError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { syncCalculatedFields } from '@/lib/formula/sync';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { checkLimit } from '@/lib/usage/middleware';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1CreateLeadSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields } from '@/lib/rbac/enforce';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -131,11 +134,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const overLimit = await checkLimit(ctx, 'leads');
     if (overLimit) return overLimit;
 
-    const body = await readJsonBody(request);
-
-    if (!body.first_name || !body.last_name) {
-      throw new ValidationError('first_name and last_name are required');
-    }
+    // H1: Zod plus field-level write permissions, as POST /api/tenant/leads.
+    const parsed = await parseV1Write(ctx, 'leads', await readJsonBody(request), v1CreateLeadSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
 
     const [result] = await db.insert(leads)
       .values({
@@ -146,10 +148,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         email: body.email || null,
         phone: body.phone || null,
         companyName: body.company_name || null,
-        companyId: body.company_id || null,
-        convertedContactId: body.contact_id || null,
-        source: body.lead_source || body.source || 'manual',
-        leadStatus: body.lead_status || body.status || 'new',
+        companyId: refOrNull(body.company_id),
+        convertedContactId: refOrNull(body.contact_id),
+        source: body.source || 'manual',
+        leadStatus: body.status || 'new',
         score: body.score || 0,
         assignedTo: body.assigned_to || ctx.userId,
         notes: body.notes || null,
@@ -180,7 +182,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     devLogger.request('POST', '/api/v1/leads', 201, 0, undefined, ctx.userId);
 
-    return NextResponse.json({ data: responseData }, { status: 201 });
+    return attachStrippedFields(NextResponse.json({ data: responseData }, { status: 201 }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/leads');
     return handleError(error);
