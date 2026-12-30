@@ -60,7 +60,7 @@ describe('v1 catch-all API key scope enforcement', () => {
   });
 
   it('allows wildcard keys to write', async () => {
-    m.resolution = { tenantId: 't1', authContext: keyCtx({ all: true }), source: 'api_key' };
+    m.resolution = { tenantId: 't1', authContext: keyCtx({ 'scope:all': true }), source: 'api_key' };
     const res = await call(POST, 'POST');
     expect(res.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
