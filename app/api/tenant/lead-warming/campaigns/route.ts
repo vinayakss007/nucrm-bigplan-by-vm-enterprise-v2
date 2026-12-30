@@ -15,9 +15,10 @@ import { requireAiFeature } from '@/lib/ai/plan-gate';
 import { db } from '@/drizzle/db';
 import { leadWarmingCampaigns } from '@/drizzle/schema/lead-warming';
 import { eq, and, desc, isNull } from 'drizzle-orm';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { leadWarmingCampaignCreateBodySchema } from '@/lib/api/schemas/api-b-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
-import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -69,7 +70,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     }
 
-    const body = await readJsonBody(req);
+    const parsed = validateBody(leadWarmingCampaignCreateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
     const {
       name, description, target_filter, event_ids,
       include_birthdays, include_anniversaries,
@@ -77,11 +79,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       ai_generate_messages, ai_tone, ai_language,
       ai_analyze_replies, auto_respond_to_positive, notify_on_positive_intent,
       max_messages_per_contact_per_month, cooldown_days,
-    } = body;
-
-    if (!name?.trim()) {
-      return NextResponse.json({ error: 'Campaign name is required' }, { status: 400 });
-    }
+    } = parsed.data;
 
     const [campaign] = await db.insert(leadWarmingCampaigns)
       .values({
@@ -108,7 +106,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       })
       .returning();
 
-    return NextResponse.json({ ok: true, data: campaign }, { status: 201 });
+    return NextResponse.json({ ok: true, data: stripTenantId(campaign) }, { status: 201 });
  
  
   } catch (err) {

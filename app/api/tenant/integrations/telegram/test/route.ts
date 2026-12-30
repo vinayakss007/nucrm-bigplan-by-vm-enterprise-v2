@@ -12,7 +12,8 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { requireAuth } from '@/lib/auth/middleware';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { telegramTestBodySchema } from '@/lib/api/schemas/api-b-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const POST = withApiRoute(async (req: NextRequest) => {
@@ -26,12 +27,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     // the integrations POST twin (integrations/route.ts:76).
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
 
-    const body = await readJsonBody(req);
-    const { bot_token, chat_id } = body;
-
-    if (!bot_token || !chat_id) {
-      return NextResponse.json({ error: 'bot_token and chat_id are required' }, { status: 400 });
-    }
+    const parsed = validateBody(telegramTestBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { bot_token, chat_id } = parsed.data;
 
     const response = await fetch(`https://api.telegram.org/bot${bot_token}/sendMessage`, {
       method: 'POST',
