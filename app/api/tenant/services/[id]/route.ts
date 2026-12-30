@@ -9,7 +9,8 @@ import { services } from '@/drizzle/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { updateServiceByIdSchema } from '@/lib/api/schemas/api-c-1';
 import { apiError } from '@/lib/api-error';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
@@ -60,7 +61,9 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     const { tenantId, userId } = ctx;
     const { id } = await params;
 
-    const body = await readJsonBody(request);
+    const validated = validateBody(updateServiceByIdSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
     const { 
       name, description, category, pricingType, 
       unitPrice, hourlyRate, monthlyPrice, yearlyPrice, 

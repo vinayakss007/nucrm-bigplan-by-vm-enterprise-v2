@@ -9,7 +9,8 @@ import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { sql } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { reportBuilderSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 /**
@@ -48,16 +49,17 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const limited = await checkRateLimit(request, { action: 'report-builder', max: 20, windowMinutes: 1 });
     if (limited) return limited;
 
-    const body = await readJsonBody(request);
+    const validated = validateBody(reportBuilderSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
     const {
       entity,
-      metric = 'count',
+      metric,
       metricField,
       groupBy,
       dateRange,
-      filters = {},
-      limit: maxGroups = 20,
-    } = body;
+      filters,
+      limit: maxGroups,
+    } = validated.data;
 
     // Validate inputs
     const validEntities = ['contacts', 'deals', 'tasks', 'companies', 'activities', 'quotes', 'invoices', 'tickets', 'leads'];
@@ -125,10 +127,10 @@ interface ReportParams {
   metric: string;
   metricField?: string;
   groupBy: string;
-  dateRange?: { from: string; to: string };
+  dateRange?: { from?: string; to?: string };
  
  
-  filters: Record<string, string | string[]>;
+  filters: Record<string, unknown>;
   tenantId: string;
   limit: number;
 }

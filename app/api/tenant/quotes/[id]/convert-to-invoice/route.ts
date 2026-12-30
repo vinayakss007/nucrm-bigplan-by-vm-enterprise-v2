@@ -24,7 +24,8 @@ import { canTransition } from '@/lib/offers';
 import { transitionStatus } from '@/lib/state/transition';
 import { allowedFromStatus as transitionFrom } from '@/lib/state/transitions';
 import { money, round2 } from '@/lib/money';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { convertQuoteToInvoiceSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 /**
@@ -85,12 +86,17 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       return NextResponse.json({ error: 'Quote already converted to invoice', invoiceId: existing.id }, { status: 409 });
     }
 
-    let body: { due_date?: string } = {};
+    // The body is optional (the quote page posts none), so an unreadable one
+    // still means "no options"; a readable one must match the schema.
+    let rawBody: unknown = {};
     try {
-      body = await readJsonBody(req) as { due_date?: string };
+      rawBody = await readJsonBody(req);
     } catch (err) {
       void logError({ error: err, context: 'quotes/[id]/convert-to-invoice POST body parse' });
     }
+    const validated = validateBody(convertQuoteToInvoiceSchema, rawBody ?? {});
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
 
     const dueDate = body.due_date ? body.due_date : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
