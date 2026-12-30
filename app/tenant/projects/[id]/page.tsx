@@ -8,6 +8,7 @@ import { db } from '@/drizzle/db';
 import { projects, milestones, projectTasks, tasks, users, tenantMembers } from '@/drizzle/schema';
 import { eq, and, isNull, desc } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { isUuid } from '@/lib/id';
 import ProjectDetailClient from '@/components/tenant/project-detail-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
@@ -20,6 +21,7 @@ export default async function ProjectDetailPage({ params }: PageProps) {
   return withTenantScope(async () => {
   const ctx = await requireTenantCtx();
   const { id } = await params;
+  if (!isUuid(id)) notFound(); // #5361: a non-UUID id (e.g. /import, /new) is a 404, not a failed DB cast
 
   const [project] = await db.select({
     id: projects.id,

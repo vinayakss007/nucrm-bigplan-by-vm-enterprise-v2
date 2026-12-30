@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { notFound } from 'next/navigation';
+import { isUuid } from '@/lib/id';
 import Link from 'next/link';
 import { requireTenantCtx } from '@/lib/tenant/context';
 import { db } from '@/drizzle/db';
@@ -22,6 +23,7 @@ import CompanyRelatedRecords from '@/components/tenant/company-related-records';
 export default async function CompanyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return withTenantScope(async () => {
   const { id: companyId } = await params;
+  if (!isUuid(companyId)) notFound(); // #5361: a non-UUID id (e.g. /import, /new) is a 404, not a failed DB cast
   const ctx = await requireTenantCtx();
   const tid = ctx.tenantId;
 
