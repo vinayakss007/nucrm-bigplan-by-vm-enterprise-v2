@@ -5,7 +5,8 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyCronSecret } from '@/lib/auth/cron';
-import { instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
+import { cronLockRefusalResponse, instrumentCronRun, refuseIfCronLockHeld } from '@/lib/cron/cron-lock';
+import { runSweepExclusively } from '@/lib/cron/sweep-claim';
 import { apiFail } from '@/lib/api/api-envelope';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
@@ -15,7 +16,11 @@ import { logError } from '@/lib/errors-server';
  *
  * Runs every five minutes; the runner resolves the latest cron occurrence in
  * that window per workflow and skips an occurrence that already has an
- * execution row, so overlapping or late ticks cannot double-run a flow.
+ * execution row. That skip is a check-then-act read, so it only holds while
+ * sweeps never overlap: the Redis lock below is a TTL key that can lapse
+ * under a long sweep (or fail open), so the sweep itself runs under an
+ * atomic Postgres advisory claim (database audit H5) and a second,
+ * overlapping sweep answers 423 instead of double-running a flow.
  */
 async function cronRouteHandler(request: NextRequest) {
   if (!await verifyCronSecret(request, { job: 'run-scheduled-workflows' })) {
@@ -29,7 +34,9 @@ async function cronRouteHandler(request: NextRequest) {
     // Lazy: the executor graph is large and this route is on the public cron
     // surface, so it must not join the route's static import graph.
     const { runDueScheduledWorkflows } = await import('@/lib/automation/scheduled-workflows');
-    const result = await runDueScheduledWorkflows();
+    const claim = await runSweepExclusively('run-scheduled-workflows', () => runDueScheduledWorkflows());
+    if (!claim.acquired) return cronLockRefusalResponse('cron:run-scheduled-workflows');
+    const result = claim.value;
     return NextResponse.json({
       ok: result.failed === 0 && result.tenantsFailed === 0,
       ...result,
