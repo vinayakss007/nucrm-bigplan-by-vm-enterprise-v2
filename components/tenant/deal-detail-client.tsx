@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { cn, formatDate, formatCurrency, formatRelativeTime } from '@/lib/utils';
 import { clientLogError } from '@/lib/client-logger';
-import { fetchJsonSafe } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import DocumentsPanel from '@/components/documents/documents-panel';
 import DealRelatedPanel from '@/components/tenant/deal-related-panel';
@@ -26,7 +25,8 @@ import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
-import { fetchJsonOrThrow, expectedVersion } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, fetchJsonSafe, expectedVersion } from '@/lib/fetch-json';
+import { useDealClosePrompt } from '@/components/tenant/use-deal-close-prompt';
 import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { orderRecordTabs } from '@/components/tenant/records/record-tab-order';
 
@@ -121,6 +121,7 @@ interface Props {
 
 export default function DealDetailClient({ deal, tasks, activities, followUps = [], followUpsLoadFailed = false, sourceLead = null, permissions, _tenantId, _userId }: Props) {
   const router = useRouter();
+  const { promptStageMove, dialog: closePromptDialog } = useDealClosePrompt((href) => router.push(href));
   const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'activities' | 'documents' | 'related' | 'timeline' | 'forecast'>('overview');
   const [showEdit, setShowEdit] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
@@ -210,7 +211,8 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
           ...expectedVersion(deal.updatedAt),
         }),
       });
-      toast.success('Deal updated');
+      const toName = stages.find(s => s.id === stageValue)?.label ?? stageValue;
+      if (!promptStageMove({ id: deal.id, title: deal.title, contactId: deal.contact_id }, stageLabel, toName)) toast.success('Deal updated');
       setShowEdit(false);
       router.refresh();
     } catch (err) { showSaveError(err, 'Failed to update deal'); } finally {
@@ -269,10 +271,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
   };
 
   const handleLogCall = async () => {
-    if (!deal.contact_id) {
-      toast.error('No contact linked to this deal');
-      return;
-    }
+    if (!deal.contact_id) { toast.error('No contact linked to this deal'); return; }
     setCallSaving(true);
     try {
       // #3408: a refused call write can no longer clear the form as success.
@@ -303,6 +302,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
 
   return (
     <div className="max-w-[1600px] mx-auto space-y-5 animate-fade-in">
+      {closePromptDialog}
       {stagesError && (
         <InlineErrorState
           message={`Pipeline stages could not be loaded — ${stagesError}. The stage picker may be showing built-in defaults, not your pipeline.`}
