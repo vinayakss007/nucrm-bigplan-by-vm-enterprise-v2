@@ -14,8 +14,9 @@ import { validateBody, readJsonBody, uuidField } from '@/lib/api/validate';
 import { updateLeadSchema, LEAD_STATUS_VALUES } from '@/lib/api/schemas';
 import { fireWebhooks } from '@/lib/webhooks';
 import { logError } from '@/lib/errors-server';
-import { withConcurrencyGuard } from '@/lib/concurrency';
+import { withConcurrencyGuard, ConcurrencyError } from '@/lib/concurrency';
 import { updatedAtMs } from '@/lib/api/concurrency';
+import { readExpectedUpdatedAt, isSameUpdatedAt, recordConflictResponse } from '@/lib/api/record-conflict';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -181,6 +182,11 @@ export const PATCH = withApiRoute(async (request: NextRequest,
 
     const { id } = await params;
     const rawBody = await readJsonBody(request);
+    // H3 audit: the `updated_at` the client loaded. Read off the raw body (it is
+    // not a column, so field stripping never touches it). Absent = old behaviour.
+    const precondition = readExpectedUpdatedAt(rawBody);
+    if (!precondition.ok) return precondition.response;
+    const expectedUpdatedAt = precondition.value;
 
     // #2597 A2: drop keys the role may not write (STRIP, not 403) before the column map.
     const { body: writeBody, stripped } = await enforceFieldWrite(ctx, 'leads', rawBody);
@@ -219,6 +225,14 @@ export const PATCH = withApiRoute(async (request: NextRequest,
         return NextResponse.json(apiFail('NOT_FOUND', 'Lead not found'), { status: 404 });
       }
     }
+
+    // H3 audit: a stale token is refused before anything is staged or written.
+    if (expectedUpdatedAt && !isSameUpdatedAt(expectedUpdatedAt, existing.updatedAt)) {
+      return recordConflictResponse(ctx, 'leads', leads, id);
+    }
+    // The UPDATE compares against the client's version when it sent one, so a
+    // write that lands between the read above and the UPDATE still loses.
+    const lockBase = expectedUpdatedAt ?? existing.updatedAt!;
 
     // #2597 A3 producer: a rule-matched edit is staged, not applied.
     const staged = await stageLeadPatchResponse(
@@ -270,34 +284,42 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     if (v.custom_fields !== undefined) updateData.customFields = v.custom_fields;
     if (v.score !== undefined) updateData.score = v.score;
 
-    const [updatedLead] = await db.transaction(async (tx) => {
-      const [lead] = await withConcurrencyGuard(
-        () => tx.update(leads)
-          .set(updateData)
-          .where(and(
-            eq(leads.id, id),
-            eq(leads.tenantId, ctx.tenantId),
-            updatedAtMs(leads, existing.updatedAt!),
-            isNull(leads.deletedAt)
-          ))
-          .returning(),
-        'Lead',
-        existing.updatedAt!,
-      );
+    let updatedLead: typeof leads.$inferSelect | undefined;
+    try {
+      [updatedLead] = await db.transaction(async (tx) => {
+        const [lead] = await withConcurrencyGuard(
+          () => tx.update(leads)
+            .set(updateData)
+            .where(and(
+              eq(leads.id, id),
+              eq(leads.tenantId, ctx.tenantId),
+              updatedAtMs(leads, lockBase),
+              isNull(leads.deletedAt)
+            ))
+            .returning(),
+          'Lead',
+          lockBase,
+        );
 
-      if (v.lead_status) {
-        await tx.insert(leadActivities).values({
-          tenantId: ctx.tenantId,
-          leadId: id,
-          performedBy: ctx.userId,
-          activityType: 'status_change',
-          description: `Lead status changed to ${v.lead_status}`,
-          activityData: { new_status: v.lead_status },
-        });
+        if (v.lead_status) {
+          await tx.insert(leadActivities).values({
+            tenantId: ctx.tenantId,
+            leadId: id,
+            performedBy: ctx.userId,
+            activityType: 'status_change',
+            description: `Lead status changed to ${v.lead_status}`,
+            activityData: { new_status: v.lead_status },
+          });
+        }
+
+        return [lead];
+      });
+    } catch (err) {
+      if (expectedUpdatedAt && err instanceof ConcurrencyError) {
+        return recordConflictResponse(ctx, 'leads', leads, id);
       }
-
-      return [lead];
-    });
+      throw err;
+    }
 
     fireWebhooks(ctx.tenantId, 'lead.updated', { id }).catch((err) => logError({ error: err, context: 'tenant/leads/:id fireWebhooks lead.updated' }));
     

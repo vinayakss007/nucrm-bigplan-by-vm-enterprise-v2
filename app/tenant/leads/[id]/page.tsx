@@ -52,6 +52,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
     contact_id: leads.contactId,
     created_by: leads.createdBy,
     created_at: leads.createdAt,
+    updated_at: leads.updatedAt,
     // What the lead is a request for, and its owning team (WF-02/WF-04)
     requested_product_id: leads.requestedProductId,
     requested_service_id: leads.requestedServiceId,

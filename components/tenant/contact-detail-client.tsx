@@ -20,7 +20,8 @@ import { getScoreTier, getScoreTierConfig } from '@/lib/scoring';
 import ContactTimeline from '@/components/tenant/contact-timeline';
 import { CallLogger, CallLogList } from '@/components/tenant/call-logger';
 import toast from 'react-hot-toast';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, expectedVersion } from '@/lib/fetch-json';
+import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import type { Company } from '@/types';
 import type { LucideIcon } from 'lucide-react';
@@ -224,6 +225,9 @@ export default function ContactDetailClient({
   const [leadsFailed, setLeadsFailed] = useState(false);
   const [callsFailed, setCallsFailed] = useState(false);
   const [editing, setEditing]       = useState(false);
+  // H3 audit: the contact version this page last loaded or wrote itself. Sent
+  // as expectedUpdatedAt so a save never silently overwrites someone else's.
+  const [version, setVersion]       = useState<string | null>(initialContact.updated_at || null);
   const [editForm, setEditForm]     = useState<ContactFormState>({ ...initialContact, tags: Array.isArray(initialContact.tags) ? initialContact.tags.join(', ') : '' });
   const [noteText, setNoteText]     = useState('');
   const [noteType, setNoteType]     = useState('note');
@@ -300,9 +304,12 @@ export default function ContactDetailClient({
     if (!noteText.trim()) return;
     setAddingNote(true);
     try {
-      const data = await fetchJsonOrThrow<{ data: ActivityRow }>(`/api/tenant/contacts/${contact.id}/notes`, {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ type: noteType, description: noteText.trim() }),
+      const data = await fetchJsonOrThrow<{ data: ActivityRow; contact_updated_at?: string }>(`/api/tenant/contacts/${contact.id}/notes`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ type: noteType, description: noteText.trim(), ...expectedVersion(version) }),
       });
+      // The note bumps the contact's updated_at; adopt it only when the server
+      // confirms nobody else changed the contact in between.
+      if (data.contact_updated_at) setVersion(data.contact_updated_at);
       setActivities((prev) => [{
         ...data.data,
         full_name: 'You',
@@ -330,10 +337,11 @@ export default function ContactDetailClient({
   // ── Change lead status ───────────────────────────────────────
   const changeStatus = async (newStatus: string) => {
     try {
-      await fetchJsonOrThrow(`/api/tenant/contacts/${contact.id}/status`, {
-        method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ lead_status: newStatus, reason: statusReason }),
+      const res = await fetchJsonOrThrow<{ data?: { updatedAt?: string } }>(`/api/tenant/contacts/${contact.id}/status`, {
+        method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ lead_status: newStatus, reason: statusReason, ...expectedVersion(version) }),
       });
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to update status'); return; }
+      if (res?.data?.updatedAt) setVersion(res.data.updatedAt);
+    } catch (err) { showSaveError(err, 'Failed to update status'); return; }
     setContact((c) => ({ ...c, lead_status: newStatus }));
     const desc = `Status changed: ${contact.lead_status} → ${newStatus}${statusReason ? ` — ${statusReason}` : ''}`;
     setActivities((prev) => [{
@@ -355,9 +363,11 @@ export default function ContactDetailClient({
     let data: { data: ContactDetailData };
     try {
       data = await fetchJsonOrThrow(`/api/tenant/contacts/${contact.id}`, {
-        method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...editForm, tags: tagsArray }),
+        method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...editForm, tags: tagsArray, ...expectedVersion(version) }),
       });
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to update contact'); setSavingEdit(false); return; }
+    } catch (err) { showSaveError(err, 'Failed to update contact'); setSavingEdit(false); return; }
+    const saved = data.data as ContactDetailData & { updatedAt?: string };
+    setVersion(saved.updatedAt ?? saved.updated_at ?? version);
     setContact(data.data);
     setEditing(false); setSavingEdit(false);
     toast.success('Contact updated');

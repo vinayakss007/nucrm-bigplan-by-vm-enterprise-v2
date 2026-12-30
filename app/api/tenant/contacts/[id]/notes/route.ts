@@ -18,6 +18,8 @@ import { ownerScope } from '@/lib/api/owner-scope';
 import { isEntityId } from '@/lib/id';
 import type { AuthContext } from '@/lib/auth/middleware';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { updatedAtMs } from '@/lib/api/concurrency';
+import { readExpectedUpdatedAt } from '@/lib/api/record-conflict';
 
 /**
  * The trail of a record is read with the record's own rule: `contacts/[id]:82-87`
@@ -115,6 +117,13 @@ export const POST = withApiRoute(async (request: NextRequest,
       }
     }
     const rawBody = await readJsonBody(request);
+    // H3 audit: the contact page sends the version its edit form holds. A note
+    // never fails on it, but when nothing else changed the contact we hand the
+    // new version back, so this user's own note does not turn their next edit
+    // into a false "changed by someone else" conflict.
+    const precondition = readExpectedUpdatedAt(rawBody);
+    if (!precondition.ok) return precondition.response;
+    const expectedUpdatedAt = precondition.value;
     const validated = validateBody(createNoteSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
@@ -131,6 +140,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       return NextResponse.json({ error: `type must be one of: ${VALID.join(', ')}` }, { status: 400 });
     }
 
+    let contactUpdatedAt: Date | null = null;
     const [row] = await db.transaction(async (tx) => {
       const [r] = await tx.insert(activities)
         .values({
@@ -145,9 +155,19 @@ export const POST = withApiRoute(async (request: NextRequest,
         })
         .returning();
 
-      await tx.update(contacts)
-        .set({ updatedAt: new Date() })
-        .where(and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)));
+      const contactScope = and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt));
+      if (expectedUpdatedAt) {
+        const [touched] = await tx.update(contacts)
+          .set({ updatedAt: new Date() })
+          .where(and(contactScope, updatedAtMs(contacts, expectedUpdatedAt)))
+          .returning({ updatedAt: contacts.updatedAt });
+        contactUpdatedAt = touched?.updatedAt ?? null;
+      }
+      if (!contactUpdatedAt) {
+        await tx.update(contacts)
+          .set({ updatedAt: new Date() })
+          .where(contactScope);
+      }
 
       return [r];
     });
@@ -155,7 +175,10 @@ export const POST = withApiRoute(async (request: NextRequest,
     // Process mentions for notifications
     await processMentions(description.trim(), ctx.tenantId, ctx.userId, `/tenant/contacts/${id}`);
 
-    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
+    return NextResponse.json(
+      { data: stripTenantId(row), ...(contactUpdatedAt ? { contact_updated_at: contactUpdatedAt } : {}) },
+      { status: 201 },
+    );
  
  
   } catch (err) { 

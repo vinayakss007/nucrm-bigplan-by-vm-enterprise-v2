@@ -18,9 +18,9 @@ import { fireWebhooks } from '@/lib/webhooks';
 import { notifyTenantMembers } from '@/lib/notifications';
 import { logError } from '@/lib/errors-server';
 import { cache } from '@/lib/cache';
-import { withConcurrencyGuard } from '@/lib/concurrency';
+import { withConcurrencyGuard, ConcurrencyError } from '@/lib/concurrency';
 import { updatedAtMs } from '@/lib/api/concurrency';
-import { checkConcurrency } from '@/lib/api/optimistic-lock';
+import { readExpectedUpdatedAt, isSameUpdatedAt, recordConflictResponse } from '@/lib/api/record-conflict';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
@@ -107,6 +107,12 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
 
     const dealId = (await params).id;
     const rawBody = await readJsonBody(req);
+    // H3 audit: the `updated_at` the client loaded. `_version` / `updated_at`
+    // are the keys this route accepted before; `expectedUpdatedAt` is the one
+    // the other tenant routes use. Absent = old behaviour.
+    const precondition = readExpectedUpdatedAt(rawBody, ['expectedUpdatedAt', '_version', 'updated_at']);
+    if (!precondition.ok) return precondition.response;
+    const expectedUpdatedAt = precondition.value;
     // #2597 A1: drop keys the role may not write (STRIP, not 403) before they
     // reach the column map. A `value` alias for amount is stripped by the
     // amount restriction too, since normalize + alias both resolve to amount.
@@ -171,9 +177,12 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     }
 
     // Optimistic concurrency check: reject early if the client version is stale
-    const clientVersion = rawBody?._version ?? rawBody?.updated_at;
-    const conflict = checkConcurrency(prev.updatedAt!, clientVersion);
-    if (conflict) return conflict;
+    if (expectedUpdatedAt && !isSameUpdatedAt(expectedUpdatedAt, prev.updatedAt)) {
+      return recordConflictResponse(ctx, 'deals', deals, dealId);
+    }
+    // The UPDATE compares against the client's version when it sent one, so a
+    // write that lands between the read above and the UPDATE still loses.
+    const lockBase = expectedUpdatedAt ?? prev.updatedAt!;
 
     // #2597 A3 producer: a rule-matched edit is staged on an approval request
     // and the deal stays untouched until the final step approves it. Without
@@ -209,32 +218,40 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       updateData.stageEnteredAt = new Date();
     }
 
-    const [row] = await db.transaction(async (tx) => {
-      const whereConditions = [eq(deals.id, dealId), eq(deals.tenantId, ctx.tenantId), sql`${deals.deletedAt} IS NULL`];
-      const [r] = await withConcurrencyGuard(
-        () => tx
-          .update(deals)
-          .set(updateData)
-          .where(and(...whereConditions, updatedAtMs(deals, prev.updatedAt!)))
-          .returning(),
-        'Deal',
-        prev.updatedAt!,
-      );
+    let row: typeof deals.$inferSelect | undefined;
+    try {
+      [row] = await db.transaction(async (tx) => {
+        const whereConditions = [eq(deals.id, dealId), eq(deals.tenantId, ctx.tenantId), sql`${deals.deletedAt} IS NULL`];
+        const [r] = await withConcurrencyGuard(
+          () => tx
+            .update(deals)
+            .set(updateData)
+            .where(and(...whereConditions, updatedAtMs(deals, lockBase)))
+            .returning(),
+          'Deal',
+          lockBase,
+        );
 
-      if (updateData.stageId && prev.stageId !== updateData.stageId) {
-        await tx.insert(activities).values({
-          tenantId: ctx.tenantId,
-          userId: ctx.userId,
-          entityId: dealId,
-          entityType: 'deal',
-          eventType: 'deal_update',
-          description: `Deal stage: ${prev.stageId} → ${updateData.stageId}`,
-          metadata: { stage_from: prev.stageId, stage_to: updateData.stageId, action: 'stage_change' },
-        });
+        if (updateData.stageId && prev.stageId !== updateData.stageId) {
+          await tx.insert(activities).values({
+            tenantId: ctx.tenantId,
+            userId: ctx.userId,
+            entityId: dealId,
+            entityType: 'deal',
+            eventType: 'deal_update',
+            description: `Deal stage: ${prev.stageId} → ${updateData.stageId}`,
+            metadata: { stage_from: prev.stageId, stage_to: updateData.stageId, action: 'stage_change' },
+          });
+        }
+
+        return [r];
+      });
+    } catch (err) {
+      if (expectedUpdatedAt && err instanceof ConcurrencyError) {
+        return recordConflictResponse(ctx, 'deals', deals, dealId);
       }
-
-      return [r];
-    });
+      throw err;
+    }
 
     if (updateData.stageId && prev.stageId !== updateData.stageId) {
       // The resolver always returns the destination stage NAME whenever a stage

@@ -26,7 +26,8 @@ import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, expectedVersion } from '@/lib/fetch-json';
+import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { orderRecordTabs } from '@/components/tenant/records/record-tab-order';
 
 const DEFAULT_STAGES = [
@@ -65,6 +66,8 @@ interface DealDetail {
   description?: string | null;
   notes?: string | null;
   created_at?: Date | string | null;
+  /** Optimistic-lock token sent back on save (H3 audit). */
+  updatedAt?: Date | string | null;
   contact_id?: string | null;
   first_name?: string | null;
   last_name?: string | null;
@@ -206,13 +209,14 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
           ...(stageIsId ? { stage_id: stageValue } : { stage: stageValue }),
           value: Number(editForm.value) || 0,
           probability: Number(editForm.probability) || 10,
+          ...expectedVersion(deal.updatedAt),
         }),
       });
       toast.success('Deal updated');
       setShowEdit(false);
       router.refresh();
-    } catch {
-      toast.error('Failed to update deal');
+    } catch (err) {
+      showSaveError(err, 'Failed to update deal');
     } finally {
       setSaving(false);
     }
