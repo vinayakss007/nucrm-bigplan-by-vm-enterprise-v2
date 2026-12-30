@@ -18,6 +18,14 @@ name: Auto-merge
 # no PR code is ever fetched or executed here. Hold a PR with a draft or
 # the `no-auto-merge` label.
 #
+# Dependency PRs (dependabot/**, renovate/**): green is necessary but not
+# sufficient. A fresh release can be malicious and still pass CI, so without
+# an approving review only patch updates and development-dependency minors
+# merge here. Production minors, majors and anything whose update type
+# cannot be read from Dependabot's `updated-dependencies` commit metadata are
+# held for a human (an APPROVED review lifts the hold). Renovate branches carry
+# no such metadata and are always held.
+#
 # Fallback (observed 2026-12-12): GitHub rejects enablePullRequestAutoMerge
 # while main has no protection/ruleset ("Protected branch rules not
 # configured"), which left this workflow red on every green PR and merging
@@ -130,6 +138,35 @@ jobs:
             fi
           }
 
+          # >>> classify_updates
+          # Reads a Dependabot commit message on stdin and prints `allow` when
+          # every entry of its `updated-dependencies:` block is a semver-patch,
+          # or a semver-minor of a direct:development dependency. Anything else,
+          # including a missing or empty block, prints `hold: <reason>`.
+          classify_updates() {
+            awk '
+              function judge() {
+                seen++
+                if (u == "version-update:semver-patch") return
+                if (u == "version-update:semver-minor" && t == "direct:development") return
+                if (!bad) bad = n " (" (t == "" ? "unknown-type" : t) ", " (u == "" ? "unknown-update" : u) ")"
+              }
+              /^updated-dependencies:[[:space:]]*$/ { inblock = 1; next }
+              inblock && /^(\.\.\.|---)[[:space:]]*$/ { if (n != "") judge(); n = ""; inblock = 0; next }
+              !inblock { next }
+              /^- dependency-name:/ { if (n != "") judge(); n = $3; t = ""; u = ""; next }
+              /^  dependency-type:/ { t = $2; next }
+              /^  update-type:/ { u = $2; next }
+              END {
+                if (inblock && n != "") judge()
+                if (!seen) { print "hold: no updated-dependencies metadata"; exit }
+                if (bad) { print "hold: " bad " needs an approving review"; exit }
+                print "allow"
+              }
+            '
+          }
+          # <<< classify_updates
+
           PR=""
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             PR="$INPUT_PR"
@@ -149,7 +186,7 @@ jobs:
           # expired while a slow CI/Codacy tail was still pending, warn-skipped,
           # and nothing retriggered — green PRs sat open until someone pushed.
           for ((attempt = 1; attempt <= 55; attempt++)); do
-            META="$(gh pr view "$PR" --json state,isDraft,baseRefName,headRefOid,isCrossRepository,labels,autoMergeRequest)"
+            META="$(gh pr view "$PR" --json state,isDraft,baseRefName,headRefName,headRefOid,isCrossRepository,labels,autoMergeRequest,reviewDecision)"
             STATE="$(jq -r .state <<<"$META")"
             if [ "$STATE" != "OPEN" ]; then
               abort "PR #$PR is $STATE - nothing to enable"
@@ -169,6 +206,21 @@ jobs:
             SHA="$(jq -r .headRefOid <<<"$META")"
             if [ -z "$FIRST_SHA" ]; then
               FIRST_SHA="$SHA"
+              HEAD_REF="$(jq -r .headRefName <<<"$META")"
+              case "$HEAD_REF" in
+                dependabot/*|renovate/*)
+                  if [ "$(jq -r '.reviewDecision // ""' <<<"$META")" = "APPROVED" ]; then
+                    echo "Dependency PR #$PR is approved - green gate alone decides."
+                  else
+                    VERDICT="$(gh api "repos/$GH_REPO/commits/$SHA" --jq .commit.message | classify_updates)" \
+                      || VERDICT="hold: could not read the head commit message"
+                    case "$VERDICT" in
+                      allow) echo "Dependency PR #$PR: patch / dev-minor updates only - eligible for auto-merge." ;;
+                      *) abort "Dependency PR #$PR held from auto-merge - $VERDICT" ;;
+                    esac
+                  fi
+                  ;;
+              esac
             elif [ "$SHA" != "$FIRST_SHA" ]; then
               abort "PR #$PR head moved ($FIRST_SHA -> $SHA) during verification - fresh CI will retrigger"
             fi

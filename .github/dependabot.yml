@@ -6,10 +6,20 @@
 # proposed automatically. Dependabot opens grouped PRs that flow through the same
 # CI gates (lint/typecheck/tests/audit/gitleaks) as any other change.
 #
-# Noise control: minor/patch updates are grouped per ecosystem so reviewers get
-# a small number of batched PRs instead of one-per-dependency. Major upgrades are
-# left individual (they need human judgement). Security updates are always raised
+# Noise control: packages that must move together (next + react +
+# eslint-config-next, @sentry/*, @aws-sdk/*, drizzle-*, @radix-ui/*, the test
+# tooling) get one group each, so a family never lands half-bumped and a red PR
+# points at one family instead of "everything". Remaining minor/patch updates
+# fall through to one production and one development catch-all group (a
+# dependency joins the FIRST group it matches, so the family groups must come
+# first). Other majors stay individual PRs. Security updates are always raised
 # regardless of the schedule.
+#
+# Supply chain: `cooldown` holds a version update until the release is a few
+# days old, so a hijacked publish that npm pulls within hours never reaches a
+# PR. Security updates ignore cooldown. auto-merge.yml merges a green
+# Dependabot PR on its own only for patch updates and development-dependency
+# minors; production minors and every major wait for one approving review.
 version: 2
 updates:
   # ── Application dependencies (npm) ──────────────────────────────────────────
@@ -27,8 +37,45 @@ updates:
     commit-message:
       prefix: "chore(deps)"
       prefix-development: "chore(deps-dev)"
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
     groups:
-      # Batch all non-major runtime updates into one PR.
+      # Families first (first match wins). No update-types filter: a major of a
+      # coupled family should also arrive as one PR. The ignore list below still
+      # drops framework majors before grouping.
+      next-react:
+        patterns:
+          - "next"
+          - "@next/*"
+          - "eslint-config-next"
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      sentry:
+        patterns:
+          - "@sentry/*"
+      aws-sdk:
+        patterns:
+          - "@aws-sdk/*"
+      drizzle:
+        patterns:
+          - "drizzle-*"
+      radix-ui:
+        patterns:
+          - "@radix-ui/*"
+      testing:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+          - "@vitejs/plugin-react"
+          - "@testing-library/*"
+          - "jsdom"
+          - "playwright"
+          - "@playwright/*"
+          - "@axe-core/playwright"
+      # Batch all other non-major runtime updates into one PR.
       production-minor-patch:
         dependency-type: "production"
         update-types:
@@ -69,6 +116,8 @@ updates:
       - "dependencies"
     commit-message:
       prefix: "chore(ci)"
+    cooldown:
+      default-days: 3
     ignore:
       # #3459 / b9ead0608: CLI versions > 1.1.0 download ~31 docker images (~20GB),
       # exhausting runner disk space and hitting the 20m timeout. Kept pinned.
@@ -92,3 +141,5 @@ updates:
       - "docker"
     commit-message:
       prefix: "chore(docker)"
+    cooldown:
+      default-days: 3
