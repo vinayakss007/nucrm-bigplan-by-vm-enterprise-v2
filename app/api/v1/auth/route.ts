@@ -32,6 +32,9 @@ import { devLogger } from '@/lib/dev-logger';
 import { getClientIp } from '@/lib/client-ip';
 import { createHash } from 'crypto';
 import { withAuthLookupContext, withUserContext } from '@/lib/db/rls';
+import { findLoginBlocks, recordFailedAttempt, recordSuccessfulLogin } from '@/lib/security/brute-force';
+import { checkLoginIpAllowed } from '@/lib/ip-whitelist';
+import { apiFail } from '@/lib/api/api-envelope';
 
 // Mirrors the private SESSION_EXPIRES_DAYS in lib/auth/session.ts (the default
 // createToken() lifetime); the sessions row must expire with the JWT it hashes
@@ -64,8 +67,33 @@ export async function POST(request: NextRequest) {
 
     const body = await readJsonBody(request);
 
-    if (!body.email || !body.password) {
+    if (!body.email || !body.password || typeof body.email !== 'string' || typeof body.password !== 'string') {
       throw new ValidationError('email and password are required');
+    }
+    // Normalise once so the lockout keys match the canonical login, which
+    // lowercases through loginSchema; "Admin@x.com" must share its lockout.
+    const email = body.email.trim().toLowerCase();
+    const userAgent = request.headers.get('user-agent') ?? undefined;
+
+    // Per-IP and per-account brute-force lockout, same order as POST_login in
+    // lib/auth/api-handlers.ts (IP first, then email). Before this, the only
+    // throttle here was the 200/min per-IP limiter, so any signed-up user could
+    // guess another account's password with no lockout.
+    const blocks = await findLoginBlocks(ip, email);
+    const block = blocks.ip.blocked ? blocks.ip : blocks.email.blocked ? blocks.email : null;
+    if (block) {
+      const retryAfter = Math.max(0, Math.ceil(((block.blockedUntil?.getTime() ?? Date.now()) - Date.now()) / 1000));
+      return NextResponse.json(
+        {
+          error: blocks.ip.blocked
+            ? 'Too many login attempts. Please try again later.'
+            : 'Too many login attempts for this account. Please try again later.',
+          code: 'RATE_LIMIT_EXCEEDED',
+          blocked_until: block.blockedUntil?.toISOString(),
+          retry_after: retryAfter,
+        },
+        { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+      );
     }
 
     // Find user by email
@@ -91,26 +119,47 @@ export async function POST(request: NextRequest) {
         totpEnabled: users.totpEnabled,
         totpSecret: users.totpSecret,
         totpBackupCodes: users.totpBackupCodes,
+        lastTenantId: users.lastTenantId,
       })
       .from(users)
       .where(and(
-        eq(sql`lower(${users.email})`, body.email.toLowerCase()),
+        eq(sql`lower(${users.email})`, email),
         sql`${users.deletedAt} IS NULL`
       ))
       .limit(1)
     );
 
     if (!user) {
-      devLogger.auth('Login', false, body.email);
+      await recordFailedAttempt(email, ip, userAgent, 'Invalid credentials');
+      devLogger.auth('Login', false, email);
       throw new AuthError('Invalid credentials', ErrorCode.AUTH_INVALID_CREDENTIALS);
     }
 
     // Verify password
     const valid = await verifyPassword(body.password, user.passwordHash || '');
     if (!valid) {
-      devLogger.auth('Login', false, body.email);
+      await recordFailedAttempt(email, ip, userAgent, 'Invalid credentials');
+      devLogger.auth('Login', false, email);
       throw new AuthError('Invalid credentials', ErrorCode.AUTH_INVALID_CREDENTIALS);
     }
+
+    // #15: the tenant's sign-in IP allow-list, checked before a session exists,
+    // exactly as the canonical login does. This route used to skip it, so a
+    // known password worked from any address.
+    if (user.lastTenantId) {
+      const gate = await checkLoginIpAllowed(user.lastTenantId, user.id, ip);
+      if (!gate.allowed) {
+        await recordFailedAttempt(email, ip, userAgent, 'IP not in tenant allow list');
+        devLogger.auth('Login', false, email);
+        // New error bodies use the {ok:false, error:{code,message}} envelope (#3408).
+        return NextResponse.json(
+          apiFail('ERR_IP_NOT_ALLOWED', "Your IP address isn't on this workspace's allow list. Contact your administrator."),
+          { status: 403 }
+        );
+      }
+    }
+
+    await recordSuccessfulLogin(email, ip, userAgent);
 
     // Check email verification
     if (!user.emailVerified) {
@@ -139,7 +188,7 @@ export async function POST(request: NextRequest) {
         }
       }
       if (!valid) {
-        devLogger.auth('Login', false, body.email);
+        devLogger.auth('Login', false, email);
         return NextResponse.json({ error: 'Invalid 2FA code', requires_2fa: true }, { status: 401 });
       }
     }
@@ -160,7 +209,7 @@ export async function POST(request: NextRequest) {
         tokenHash,
         expiresAt: new Date(Date.now() + V1_SESSION_EXPIRES_DAYS * 24 * 60 * 60 * 1000),
         ipAddress: ip,
-        userAgent: request.headers.get('user-agent')?.slice(0, 255),
+        userAgent: userAgent?.slice(0, 255),
       });
     });
 
@@ -168,7 +217,7 @@ export async function POST(request: NextRequest) {
     await setSessionCookie(token);
 
     // Log successful login
-    devLogger.auth('Login', true, body.email, user.id);
+    devLogger.auth('Login', true, email, user.id);
 
     return NextResponse.json({
       data: {
