@@ -150,6 +150,34 @@ export const scheduledWorkflowOccurrences = pgTable('scheduled_workflow_occurren
   tenantIdx: index('idx_scheduled_workflow_occurrences_tenant').on(table.tenantId),
 }));
 
+/**
+ * Durable outbox for a run's external sends (0165, #5304). Each send queued by
+ * the graph walk is inserted on the transaction that queues it and delivered
+ * after commit; a delivery claims the row (pending -> sending) first, so the
+ * in-process path and the resume-workflow-waits sweep never both send it.
+ * `payload` is the resolved send. No soft delete: a row is a delivery record.
+ */
+export const workflowActionOutbox = pgTable('workflow_action_outbox', {
+  id: utils.pk(),
+  tenantId: utils.tenantId(),
+  executionId: uuid('execution_id').notNull().references(() => workflowExecutions.id, { onDelete: 'cascade' }),
+  actionType: text('action_type').notNull(),
+  payload: jsonb('payload').notNull(),
+  data: jsonb('data').notNull().default({}),
+  undo: jsonb('undo'),
+  status: text('status').notNull().default('pending'), // 'pending', 'sending', 'sent', 'failed'
+  claimedBy: text('claimed_by'), // 'inline' | 'sweep'
+  error: text('error'),
+  // clock_timestamp(): rows queued by one transaction keep the graph's order.
+  createdAt: timestamp('created_at', { withTimezone: true }).default(sql`clock_timestamp()`).notNull(),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+}, (table) => ({
+  executionIdx: index('idx_workflow_action_outbox_execution').on(table.executionId),
+  statusCreatedIdx: index('idx_workflow_action_outbox_status_created').on(table.status, table.createdAt),
+  tenantIdx: index('idx_workflow_action_outbox_tenant').on(table.tenantId),
+}));
+
 export const workflowActionLogs = pgTable('workflow_action_logs', {
   id: utils.pk(),
   executionId: uuid('execution_id').notNull().references(() => workflowExecutions.id, { onDelete: 'cascade' }),

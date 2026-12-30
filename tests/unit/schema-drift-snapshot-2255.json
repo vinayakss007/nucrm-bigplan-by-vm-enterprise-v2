@@ -3746,6 +3746,21 @@
       "tenant_id",
       "workflow_id"
     ],
+    "workflow_action_outbox": [
+      "action_type",
+      "claimed_at",
+      "claimed_by",
+      "completed_at",
+      "created_at",
+      "data",
+      "error",
+      "execution_id",
+      "id",
+      "payload",
+      "status",
+      "tenant_id",
+      "undo"
+    ],
     "email_threads": [
       "contact_id",
       "created_at",
@@ -4682,6 +4697,9 @@
     "idx_workflow_action_logs_action_id",
     "idx_workflow_action_logs_execution",
     "idx_workflow_action_logs_tenant",
+    "idx_workflow_action_outbox_execution",
+    "idx_workflow_action_outbox_status_created",
+    "idx_workflow_action_outbox_tenant",
     "idx_workflow_actions_tenant",
     "idx_workflow_actions_workflow",
     "idx_workflow_execution_logs_execution",
