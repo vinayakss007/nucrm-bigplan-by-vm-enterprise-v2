@@ -35,6 +35,8 @@ import { withAuthLookupContext, withUserContext } from '@/lib/db/rls';
 import { findLoginBlocks, recordFailedAttempt, recordSuccessfulLogin } from '@/lib/security/brute-force';
 import { checkLoginIpAllowed } from '@/lib/ip-whitelist';
 import { apiFail } from '@/lib/api/api-envelope';
+import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
+import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 
 // Mirrors the private SESSION_EXPIRES_DAYS in lib/auth/session.ts (the default
 // createToken() lifetime); the sessions row must expire with the JWT it hashes
@@ -193,8 +195,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // #5303: the tenant "2FA required" policy, same decision as POST_login. A
+    // user without TOTP past the grace period gets an enrollment-only session.
+    const enroll = await loginRequiresTwoFactorEnrollment(user);
+    const sessionDays = enroll ? TWO_FACTOR_ENROLLMENT_SESSION_DAYS : V1_SESSION_EXPIRES_DAYS;
+
     // Create JWT token
-    const token = await createToken(user.id);
+    const token = await createToken(user.id, sessionDays, enroll ? TWO_FACTOR_ENROLLMENT_SCOPE : undefined);
 
     // #2215: persist the session row (token hash + expiry), which the old v1
     // handler never did. A JWT with no public.sessions row is invisible to
@@ -207,19 +214,20 @@ export async function POST(request: NextRequest) {
       await tx.insert(sessions).values({
         userId: user.id,
         tokenHash,
-        expiresAt: new Date(Date.now() + V1_SESSION_EXPIRES_DAYS * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + sessionDays * 24 * 60 * 60 * 1000),
         ipAddress: ip,
         userAgent: userAgent?.slice(0, 255),
       });
     });
 
     // Set session cookie
-    await setSessionCookie(token);
+    await setSessionCookie(token, sessionDays);
 
     // Log successful login
     devLogger.auth('Login', true, email, user.id);
 
     return NextResponse.json({
+      ...(enroll ? { requires_2fa_enrollment: true, redirect: TWO_FACTOR_SETUP_PATH } : {}),
       data: {
         user: {
           id: user.id,
