@@ -137,25 +137,71 @@ export function sanitizeCssValue(value: string): string {
   return v.trim();
 }
 
+/** Longest custom CSS accepted at all; matches the PUT /api/tenant/branding limit. */
+export const MAX_CUSTOM_CSS_LENGTH = 5000;
+/** Longest value one `--brand-*` declaration may carry. */
+export const MAX_CUSTOM_CSS_VALUE_LENGTH = 200;
+
 /**
- * Sanitize custom CSS to prevent XSS attacks.
- * Strips any content that could break out of a <style> tag or inject scripts.
+ * CSS functions a `--brand-*` value may call: colours, gradients and arithmetic.
+ * Anything else is refused, including the ones that fetch a resource
+ * (url, src, image-set, image, cross-fade, element) and IE's expression().
+ */
+const CUSTOM_CSS_FUNCTIONS = new Set([
+  'rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color', 'color-mix',
+  'var', 'calc', 'min', 'max', 'clamp',
+  'linear-gradient', 'radial-gradient', 'conic-gradient',
+  'repeating-linear-gradient', 'repeating-radial-gradient', 'repeating-conic-gradient',
+]);
+
+/**
+ * One `--brand-*` value is kept only when it is plainly safe. It is checked, not
+ * rewritten: the old code deleted characters (`\`, `<`, `expression(`) and then
+ * used what was left, so `u\rl(https://t.example/p.gif)` came out as a working
+ * `url(...)` and `expexpression(ression(` as `expression(` (#5310).
+ */
+function isSafeCustomCssValue(value: string): boolean {
+  if (value.length === 0 || value.length > MAX_CUSTOM_CSS_VALUE_LENGTH) return false;
+  // Letters, digits, spaces and the punctuation colours, lengths, font lists and
+  // calc() need. This excludes { } ; \ < > @ : & = ` and every control
+  // character, including newlines (an unterminated string ends at one).
+  if (!/^[a-z0-9 \t#%.,()'"+\-*/!_]+$/i.test(value)) return false;
+  if (value.includes('/*') || value.includes('*/')) return false;
+  if (/url\s*\(|expression|javascript/i.test(value)) return false;
+  if ((value.match(/"/g)?.length ?? 0) % 2 !== 0 || (value.match(/'/g)?.length ?? 0) % 2 !== 0) return false;
+  let depth = 0;
+  for (const ch of value) {
+    if (ch === '(') depth++;
+    else if (ch === ')' && --depth < 0) return false;
+  }
+  if (depth !== 0) return false;
+  for (const m of value.matchAll(/([a-z0-9_-]*)\s*\(/gi)) {
+    const fn = m[1]!.toLowerCase();
+    // A bare `(` groups inside calc(); a name must be on the list.
+    if (fn !== '' && !CUSTOM_CSS_FUNCTIONS.has(fn)) return false;
+  }
+  return true;
+}
+
+/**
+ * Sanitize tenant custom CSS for the `:root { }` block of generateCSSVariables.
+ *
+ * #5310: only `--brand-*` custom-property declarations survive, each parsed and
+ * checked on its own (isSafeCustomCssValue). A brace anywhere drops everything:
+ * it would close `:root` and let the tenant restyle the page. Input longer than
+ * MAX_CUSTOM_CSS_LENGTH is dropped whole.
  */
 export function sanitizeCustomCss(css: string): string {
-  // #5310: custom CSS is rendered inside `:root { }`, so only `--brand-*`
-  // declarations may survive. Selectors, braces, at-rules and url() are dropped:
-  // braces let a tenant close `:root` and restyle the page, and an http(s) url()
-  // loads a remote resource (a tracking pixel) on every page view.
-  if (typeof css !== 'string') return '';
-  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  if (typeof css !== 'string' || css.length > MAX_CUSTOM_CSS_LENGTH) return '';
+  // A comment becomes a space, so `ur/**/l(` cannot join into `url(`.
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, ' ');
   if (/[{}]/.test(withoutComments)) return '';
   const out: string[] = [];
   for (const raw of withoutComments.split(';')) {
-    const m = /^\s*(--brand-[a-z0-9-]{1,48})\s*:\s*([\s\S]+?)\s*$/i.exec(raw);
+    const m = /^\s*(--brand-[a-z0-9-]{1,48})\s*:([\s\S]*)$/i.exec(raw);
     if (!m) continue;
-    if (/url\s*\(|@|\bimage-set\s*\(/i.test(m[2]!)) continue;
-    const value = sanitizeCssValue(m[2]!).trim();
-    if (value) out.push(`${m[1]!.toLowerCase()}: ${value};`);
+    const value = m[2]!.trim();
+    if (isSafeCustomCssValue(value)) out.push(`${m[1]!.toLowerCase()}: ${value};`);
   }
   return out.join('\n  ');
 }
