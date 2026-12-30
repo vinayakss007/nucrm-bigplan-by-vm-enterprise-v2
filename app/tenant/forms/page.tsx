@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -208,16 +209,14 @@ export default function FormsPage() {
 
   return (
     <div className="max-w-[1600px] mx-auto space-y-6 animate-fade-in">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold">Forms</h1>
-          <p className="text-sm text-muted-foreground">Build lead capture forms — embed anywhere with one line of code</p>
-        </div>
-        <button onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
-          <Plus className="w-4 h-4"/>New Form
-        </button>
-      </div>
+      <PageHeader icon={FileText} title="Forms" description="Build lead capture forms — embed anywhere with one line of code"
+        actions={<>
+          <button onClick={() => setShowCreate(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
+            <Plus className="w-4 h-4"/>New Form
+          </button>
+        </>}
+      />
 
       {/* Create form builder */}
       {showCreate && (

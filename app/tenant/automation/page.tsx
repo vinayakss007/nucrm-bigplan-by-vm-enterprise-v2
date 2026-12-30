@@ -5,6 +5,7 @@
  */
 'use client';
 import Link from 'next/link';
+import { PageHeader } from '@/components/shared/page-header';
 import { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -245,15 +246,9 @@ export default function AutomationPage() {
 
   return (
     <div className="max-w-[1600px] mx-auto space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold flex items-center gap-2"><Zap className="w-5 h-5 text-violet-500"/>Automation</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            <span className="text-violet-600 font-semibold">{countersFailed ? '—' : totalEnabled}</span> active automation{!countersFailed && totalEnabled === 1 ? '' : 's'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader icon={Zap} title="Automation"
+        description={<><span className="font-semibold text-foreground">{countersFailed ? '—' : totalEnabled}</span> active automation{!countersFailed && totalEnabled === 1 ? '' : 's'}</>}
+        actions={<>
           <Link href="/tenant/automation/builder"
             className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border hover:bg-accent text-sm font-semibold transition-colors">
             <Workflow className="w-4 h-4"/>Open Builder
@@ -262,8 +257,8 @@ export default function AutomationPage() {
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
             <Plus className="w-4 h-4"/>New Automation
           </button>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Tabs */}
       <div className="flex gap-1 p-1 bg-muted rounded-xl w-fit max-w-full overflow-x-auto">

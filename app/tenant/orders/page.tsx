@@ -5,6 +5,7 @@
  */
 'use client';
 import { randomUUID } from '@/lib/uuid';
+import { PageHeader } from '@/components/shared/page-header';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
@@ -213,16 +214,13 @@ function OrdersPageInner() {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold">Orders</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">Track and manage orders</p>
-        </div>
-        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
-          <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Create Order</span><span className="sm:hidden">New</span>
-        </button>
-      </div>
+      <PageHeader icon={Package} title="Orders" description="Track and manage orders"
+        actions={<>
+          <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Create Order</span><span className="sm:hidden">New</span>
+          </button>
+        </>}
+      />
 
       {/* Stats — every number here is computed from the list, so a failed read would report
           this tenant's orders and revenue as zero (#2829). Unread renders unavailable, not 0.
