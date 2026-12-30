@@ -42,6 +42,32 @@ export async function runBackupJob(payload: BackupJobPayload): Promise<BackupJob
     return { kind: 'scheduled', ...outcome.body };
   }
 
+  if (payload.kind === 'verify') {
+    // Not pinned, like the route it came from: each write scopes its own
+    // super-admin context (withSecurityContext). The failure is already
+    // recorded (backup_alerts, log, email); failing the job keeps its state
+    // honest without repeating the whole report.
+    const { runBackupVerify } = await import('@/lib/backups/backup-verify-job');
+    const outcome = await runBackupVerify();
+    if (!outcome.ok) {
+      const cause = typeof outcome.body.cause === 'string' ? outcome.body.cause : 'verify_failed';
+      throw new Error(`Backup verification failed (${cause}); see backup_alerts and backup_records.verify_error`);
+    }
+    return { kind: 'verify', ...outcome.body };
+  }
+
+  if (payload.kind === 'auto-backup') {
+    // runAutoBackup pins its own connection and sets the super-admin GUC.
+    const { runAutoBackup } = await import('@/lib/backups/auto-backup-job');
+    const outcome = await runAutoBackup();
+    // Per-tenant failures are already recorded and emailed by the run.
+    if (!outcome.ok) {
+      const failed = (outcome.scheduled as { failedTenants?: string[]; errors?: number });
+      throw new Error(`Auto-backup finished with ${failed.errors ?? 0} error(s); failed tenants: ${(failed.failedTenants ?? []).join(', ') || 'none recorded'}`);
+    }
+    return { kind: 'auto-backup', ...outcome };
+  }
+
   return await withPinnedConnection(async () => {
     await setSuperAdminContext();
 

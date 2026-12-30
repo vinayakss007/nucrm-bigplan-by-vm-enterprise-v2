@@ -254,12 +254,16 @@ describe('#3408 the real tree', () => {
       'app/api/cron/backup-verify/route.ts',
       'app/api/cron/auto-backup/route.ts',
       'lib/backups/backup-service.ts',
+      // #5307: the verify and auto-backup bodies moved into the backup worker.
+      'lib/backups/backup-verify-job.ts',
+      'lib/backups/auto-backup-job.ts',
     ];
     const pattern = /(?:const|let)\s+\w+\s*=\s*await\s+(?:alertSuperAdmin|sendAlertEmail)\(/g;
     const seen = files
       .flatMap((rel) => (read(rel).match(pattern) ?? []).map((m) => `${rel}: ${m}`))
       .filter((s) => /alertSuperAdmin|sendAlertEmail/.test(s));
-    expect(seen.length).toBe(9);
+    // 9, plus the two #5307 not-started alerts in the verify and auto-backup routes.
+    expect(seen.length).toBe(11);
     for (const rel of files) {
       expect(read(rel), `${rel} still .catch()-es a send that cannot reject`).not.toMatch(/\)\s*\.catch\b[^;]*alert/i);
     }
