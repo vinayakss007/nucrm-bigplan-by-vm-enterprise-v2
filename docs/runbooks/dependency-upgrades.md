@@ -191,7 +191,7 @@ separate check, and it is the one with the RCE in it.
 ```bash
 node -v                                                    # local
 grep -n "FROM node" Dockerfile                             # image
-grep -rn "node-version" .github/workflows/*.yml            # CI
+cat .nvmrc                                                 # CI (node-version-file)
 ```
 
 Two different kinds of Node change:
@@ -199,20 +199,22 @@ Two different kinds of Node change:
 **Patch / security release** (22.23.3 -> 22.23.4). No API change, no rebuild of
 native modules. Just update the box, and confirm the base image tag resolves to
 at least the patched version. Floating major tags (`node:26-alpine`,
-`node-version: "22"`) pick the newest patch automatically on the next build,
+`.nvmrc` = `26`) pick the newest patch automatically on the next build,
 which is good for security and bad for reproducibility — pin `node:26.12.1-alpine`
 in `Dockerfile` once you want a build you can prove, and let Dependabot's
 `docker` ecosystem bump it.
 
-**Major** (24 -> 26). Treat as a project: update `engines`, `Dockerfile` (all
-three stages), every `node-version` in `.github/workflows/`, local `nvm`, then
+**Major** (26 -> 28). Treat as a project: update `engines`, `Dockerfile` (all
+three stages) and `.nvmrc` (every workflow reads it through
+`actions/setup-node` `node-version-file`, and `nvm use` reads it locally), then
 `rm -rf node_modules && npm install` because native/optional bindings rebuild
 (`@rolldown/binding-linux-x64-gnu` is an `optionalDependency` here), then full
 tests plus a staging deploy.
 
 Keep `@types/node` on the same major as the *lowest* runtime you support, or
-typecheck will accept APIs that throw at runtime. This repo currently types
-against Node 26 (`@types/node@26.6.5`) while CI runs 22 and dev runs 24.
+typecheck will accept APIs that throw at runtime. CI and the Docker image both
+run Node 26 (`.nvmrc`), matching `@types/node@26`; a VM deploy via
+`scripts/deploy-vm.sh` still installs Node 22.
 
 Watch `engines` closely: `">=22.0.0"` is a floor that permits every unpatched
 22.x. When a security release lands, raise floors to the patched version
