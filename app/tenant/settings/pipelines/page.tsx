@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 const _DEFAULT_STAGES = [
   { id:'lead',        label:'Lead',        order:0, probability:10  },
@@ -41,6 +42,10 @@ const PIPELINES_QUERY = ['tenant', 'pipelines'] as const;
 
 export default function PipelinesSettingsPage() {
   const queryClient = useQueryClient();
+  // #5021: POST, PATCH and DELETE on /api/tenant/pipelines all answer 403 unless the caller is an admin.
+  // Treat the user as able until /me has answered so an admin never sees the controls flash away.
+  const { isAdmin, ready: identityReady } = useSettingsIdentity();
+  const canManage = !identityReady || isAdmin;
   const [selected, setSelected] = useState<Pipeline|null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
@@ -176,12 +181,14 @@ export default function PipelinesSettingsPage() {
           <h1 className="text-xl font-bold">Deal Pipelines</h1>
           <p className="text-sm text-muted-foreground">Customise the stages deals move through in your organisation</p>
         </div>
-        <button onClick={() => setCreating(true)} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
-          <Plus className="w-4 h-4"/>New Pipeline
-        </button>
+        {canManage && (
+          <button onClick={() => setCreating(true)} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
+            <Plus className="w-4 h-4"/>New Pipeline
+          </button>
+        )}
       </div>
 
-      {creating && (
+      {canManage && creating && (
         <div className="rounded-xl border border-border bg-card p-4 flex gap-3">
           <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Pipeline name" className={inp + " flex-1"} autoFocus
             onKeyDown={e=>{ if(e.key==='Enter') createPipeline(); if(e.key==='Escape') setCreating(false); }} />
@@ -225,8 +232,8 @@ export default function PipelinesSettingsPage() {
           <div className="admin-card p-5 space-y-4">
             <div className="flex items-center gap-3">
               <input value={selected.name} onChange={e=>setSelected({...selected,name:e.target.value})}
-                className={inp + " flex-1 font-medium"} placeholder="Pipeline name" />
-              {!selected.is_default && (
+                className={inp + " flex-1 font-medium"} placeholder="Pipeline name" disabled={!canManage} />
+              {canManage && !selected.is_default && (
                 <button onClick={()=>deletePipeline(selected.id)} aria-label="Delete pipeline" className="p-2 rounded-lg hover:bg-red-50 hover:text-red-500 text-muted-foreground">
                   <Trash2 className="w-4 h-4"/>
                 </button>
@@ -236,41 +243,47 @@ export default function PipelinesSettingsPage() {
             <div>
               <div className="flex items-center justify-between mb-3">
                 <p className="text-sm font-semibold">Stages</p>
-                <button onClick={addStage} className="text-xs text-violet-600 font-medium flex items-center gap-1">
-                  <Plus className="w-3 h-3"/>Add stage
-                </button>
+                {canManage && (
+                  <button onClick={addStage} className="text-xs text-violet-600 font-medium flex items-center gap-1">
+                    <Plus className="w-3 h-3"/>Add stage
+                  </button>
+                )}
               </div>
               <div className="space-y-2">
                 {(selected.stages ?? []).map((stage: Stage, i: number) => (
                   <div key={stage.id} className="flex items-center gap-3">
-                    <div className="flex flex-col shrink-0">
+                    {canManage && <div className="flex flex-col shrink-0">
                       <button onClick={() => moveStage(i, -1)} disabled={i === 0} aria-label={`Move ${stage.label} up`}
                         className="text-muted-foreground hover:text-foreground disabled:opacity-20 text-[10px] leading-none">▲</button>
                       <button onClick={() => moveStage(i, 1)} disabled={i === (selected.stages ?? []).length - 1} aria-label={`Move ${stage.label} down`}
                         className="text-muted-foreground hover:text-foreground disabled:opacity-20 text-[10px] leading-none">▼</button>
-                    </div>
+                    </div>}
                     <input value={stage.label} onChange={e=>updateStage(i,'label',e.target.value)}
-                      className={inp + " flex-1"} placeholder="Stage name" />
+                      className={inp + " flex-1"} placeholder="Stage name" disabled={!canManage} />
                     <div className="flex items-center gap-1.5 shrink-0">
                       <input type="number" min="0" max="100" value={stage.probability}
-                        onChange={e=>updateStage(i,'probability',e.target.value)}
+                        onChange={e=>updateStage(i,'probability',e.target.value)} disabled={!canManage}
                         className="w-16 px-2 py-2 rounded-lg border border-border bg-transparent text-sm text-right focus:outline-none focus:ring-2 focus:ring-violet-500"/>
                       <span className="text-xs text-muted-foreground">%</span>
                     </div>
-                    <button onClick={()=>removeStage(i)} disabled={(selected.stages??[]).length<=2} aria-label="Remove stage"
-                      className="text-muted-foreground hover:text-red-500 disabled:opacity-30 shrink-0">
-                      <X className="w-4 h-4"/>
-                    </button>
+                    {canManage && (
+                      <button onClick={()=>removeStage(i)} disabled={(selected.stages??[]).length<=2} aria-label="Remove stage"
+                        className="text-muted-foreground hover:text-red-500 disabled:opacity-30 shrink-0">
+                        <X className="w-4 h-4"/>
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
             </div>
 
-            <button onClick={savePipeline} disabled={saving}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
-              {saving ? <Loader2 className="w-4 h-4 animate-spin"/> : <Save className="w-4 h-4"/>}
-              Save Pipeline
-            </button>
+            {canManage && (
+              <button onClick={savePipeline} disabled={saving}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold disabled:opacity-50">
+                {saving ? <Loader2 className="w-4 h-4 animate-spin"/> : <Save className="w-4 h-4"/>}
+                Save Pipeline
+              </button>
+            )}
           </div>
         )}
       </div>
