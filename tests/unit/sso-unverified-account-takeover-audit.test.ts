@@ -88,6 +88,12 @@ vi.mock('@/lib/auth/session', () => ({
   hashToken: async () => 'tok-hash',
   setSessionCookie: async () => { H.ops.push('cookie'); },
 }));
+// The sign-in checks after the assertion (IP allow-list, TOTP, 2FA policy) are
+// covered by sso-login-security-parity-audit.test.ts; here they pass.
+vi.mock('@/lib/auth/sso/login-security', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth/sso/login-security')>()),
+  resolveSsoLoginStep: async () => ({ step: 'session', enroll: false }),
+}));
 vi.mock('@/lib/errors-server', () => ({ logError: async () => undefined }));
 vi.mock('@/lib/crypto', () => ({ decrypt: () => 's' }));
 

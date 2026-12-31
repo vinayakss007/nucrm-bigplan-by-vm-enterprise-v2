@@ -169,6 +169,9 @@ export function needsCsrfValidation(method: string, path: string, authMethod?: s
   // ensure a CSRF cookie is set before POSTing (standard behavior for app forms).
   if (
     path === '/api/auth/login' ||
+    // The SSO sign-in TOTP step: pre-auth like login, proven by the httpOnly
+    // challenge cookie (SameSite=Strict) plus the code itself.
+    path === '/api/auth/sso/2fa' ||
     path === '/api/auth/signup' ||
     path === '/api/auth/resend-verification' ||
     path === '/api/auth/verify-email' || path === '/api/tenant/portal/logout' ||
