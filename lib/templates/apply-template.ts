@@ -38,10 +38,11 @@
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { automations, customFieldDefs, dealStages, pipelines } from '@/drizzle/schema';
 import type { RlsTransaction } from '@/lib/db/rls';
+import { templateFieldOptions } from '@/lib/templates/select-options';
 
 /** The blueprint as stored in product_templates JSONB (= the IndustryTemplate shape). */
 export interface TemplateBlueprint {
-  custom_fields?: Array<{ entity: string; key: string; label: string; type: string }>;
+  custom_fields?: Array<{ entity: string; key: string; label: string; type: string; options?: string[] }>;
   pipelines?: Array<{ name: string; stages: string[] }>;
   automations?: Array<{ name: string; trigger: string; action: string; config: Record<string, unknown> }>;
 }
@@ -97,6 +98,7 @@ export async function applyTemplate(opts: {
         fieldKey: f.key,
         fieldLabel: f.label,
         fieldType: normalizeFieldType(f.type),
+        fieldOptions: templateFieldOptions({ ...f, type: normalizeFieldType(f.type) }),
       })))
       .onConflictDoNothing()
       .returning({ id: customFieldDefs.id });
