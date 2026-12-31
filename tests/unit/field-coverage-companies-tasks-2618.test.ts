@@ -182,7 +182,7 @@ describe('companies bulk — field_permissions gate (#2618)', () => {
   it('assign 403s on a restricted assigned_to', async () => {
     restrict('assigned_to');
     await queueSelects([{ id: ID }]);
-    const res = await post('companies/bulk', companiesBody('assign', { assigned_to: 'u-2' }));
+    const res = await post('companies/bulk', companiesBody('assign', { assigned_to: 'd3333333-3333-4333-8333-333333333333' }));
     expect(res.status).toBe(403);
     expect((await res.json() as { error: string }).error).toContain('assigned_to');
     expect(mockUpdate).not.toHaveBeenCalled();

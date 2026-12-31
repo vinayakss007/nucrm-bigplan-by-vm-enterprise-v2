@@ -11,7 +11,8 @@ import { eq, and, sql } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { companiesImportBodySchema } from '@/lib/api/schemas/rest-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -48,9 +49,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'companies.import');
     if (deny) return deny;
 
-    const rawBody = await readJsonBody(request);
-    const { csv } = rawBody;
-    if (!csv) return NextResponse.json({ error: 'csv field required' }, { status: 400 });
+    const parsed = validateBody(companiesImportBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { csv } = parsed.data;
 
     const rows = parseCSV(csv);
     if (!rows.length) return NextResponse.json({ error: 'No data rows found in CSV' }, { status: 400 });

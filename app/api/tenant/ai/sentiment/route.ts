@@ -13,7 +13,8 @@ import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { apiError } from '@/lib/api-error';
 import { analyzeSentiment, updateDealSentiment } from '@/lib/ai/sentiment';
 import { requireAiFeature } from '@/lib/ai/plan-gate';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { aiSentimentBodySchema } from '@/lib/api/schemas/rest-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { checkRateLimit } from '@/lib/rate-limit';
 
@@ -31,12 +32,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const limited = await checkRateLimit(req, { action: 'ai_sentiment', max: 30, windowMinutes: 60 });
     if (limited) return limited;
 
-    const body = await readJsonBody(req);
-    const { text, deal_id } = body;
-
-    if (!text || typeof text !== 'string') {
-      return NextResponse.json({ error: 'text is required' }, { status: 400 });
-    }
+    const parsed = validateBody(aiSentimentBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { text, deal_id } = parsed.data;
 
     const result = await analyzeSentiment(text, ctx.tenantId, ctx.userId);
 

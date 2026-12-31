@@ -11,7 +11,8 @@ import { db } from '@/drizzle/db';
 import { scheduledReports } from '@/drizzle/schema';
 import { eq, desc, and, isNull } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { scheduledReportCreateBodySchema } from '@/lib/api/schemas/rest-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { rateLimitRead } from '@/lib/api/read-rate-limit';
 import { addMonthsClamped } from '@/lib/billing/recurrence-date';
@@ -54,12 +55,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'reports.create');
     if (deny) return deny;
 
-    const body = await readJsonBody(request);
-    const { name, type, frequency, recipients, config } = body;
-
-    if (!name || !type || !frequency) {
-      return NextResponse.json({ error: 'Name, type, and frequency are required' }, { status: 400 });
-    }
+    const parsed = validateBody(scheduledReportCreateBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { name, type, frequency, recipients, config } = parsed.data;
 
     const [report] = await db.insert(scheduledReports).values({
       id: uuid(),
