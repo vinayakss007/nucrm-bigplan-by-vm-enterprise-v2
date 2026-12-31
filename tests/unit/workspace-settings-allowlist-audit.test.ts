@@ -76,7 +76,8 @@ describe('PATCH /api/tenant/workspace settings allow-list (H3)', () => {
     const res = await patch({ settings: { timezone: 'Europe/Berlin', currency: 'EUR', autoInvoiceOnWon: true } });
     expect(res.status).toBe(200);
     expect(H.updates[0]!.settings).toEqual({
-      timezone: 'Europe/Berlin', currency: 'EUR', autoInvoiceOnWon: true, login_policy: { mode: 'sso' },
+      // #5402: the legacy `currency` key is stored as default_currency.
+      timezone: 'Europe/Berlin', default_currency: 'EUR', autoInvoiceOnWon: true, login_policy: { mode: 'sso' },
     });
   });
 

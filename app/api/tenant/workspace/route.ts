@@ -18,6 +18,7 @@ import { apiFail } from '@/lib/api/api-envelope';
 import { brandingUrlProblem, customDomainProblem, subdomainProblem, tenantHostConflict } from '@/lib/security/workspace-domains';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { normalizeCurrencyCode } from '@/lib/currency';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -172,6 +173,11 @@ export const POST = withApiRoute(async (request: NextRequest) => {
  * Unknown keys are refused with 400 rather than dropped, so a caller learns
  * that the write did not happen.
  */
+const currencyCode = z
+  .string()
+  .regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code')
+  .refine((c) => normalizeCurrencyCode(c) !== null, 'Unsupported currency');
+
 const workspaceSettingsSchema = z
   .object({
     timezone: z
@@ -185,7 +191,11 @@ const workspaceSettingsSchema = z
           return false;
         }
       }, 'Unknown time zone'),
-    currency: z.string().regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code'),
+    // #5402: the workspace currency is settings.default_currency (read by
+    // workspaceCurrencyFromSettings). `currency` is the pre-#5402 name; it is
+    // still accepted and stored as default_currency.
+    default_currency: currencyCode,
+    currency: currencyCode,
     autoInvoiceOnWon: z.boolean(),
   })
   .partial()
@@ -298,7 +308,17 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     // never clobber other keys like timezone/currency.
     if (body.settings !== undefined && body.settings !== null) {
       const existingSettings = (current?.settings as Record<string, unknown> | null) ?? {};
-      updateData.settings = { ...existingSettings, ...body.settings };
+      const { currency: legacyCurrency, ...incoming } = body.settings;
+      const merged: Record<string, unknown> = { ...existingSettings, ...incoming };
+      // #5402: one stored workspace currency. A legacy `currency` lands in
+      // default_currency. The old top-level key is dropped only when a currency
+      // is written, since until then it is the read fallback.
+      const nextCurrency = incoming.default_currency ?? legacyCurrency;
+      if (nextCurrency !== undefined) {
+        merged['default_currency'] = nextCurrency;
+        delete merged['currency'];
+      }
+      updateData.settings = merged;
     }
     if (body.logo_url !== undefined) updateData.logoUrl = body.logo_url || null;
     if (body.favicon_url !== undefined) updateData.faviconUrl = body.favicon_url || null;
