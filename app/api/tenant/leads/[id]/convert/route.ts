@@ -89,6 +89,7 @@ export const POST = withApiRoute(async (request: NextRequest,
         return NextResponse.json({
           error: 'Lead already converted',
           contact_id: result.contactId,
+          deal_id: result.dealId,
         }, { status: 409 });
       }
       if (result.reason === 'contact_limit_reached') {

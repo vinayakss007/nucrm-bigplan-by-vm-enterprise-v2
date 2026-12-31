@@ -107,6 +107,8 @@ function resultOf(rows: unknown) {
   p['values'] = () => p;
   p['onConflictDoNothing'] = () => p;
   p['getSQL'] = () => '';
+  // finder3 #11: convertLeadCore re-reads the lead `.limit(1).for('update')` in its transaction.
+  p['for'] = () => p;
   return p;
 }
 
