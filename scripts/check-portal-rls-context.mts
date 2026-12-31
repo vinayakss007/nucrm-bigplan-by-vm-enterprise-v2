@@ -91,9 +91,10 @@ export const MIN_TENANT_KEYED_TABLES = 100;
  * 149 after the public branding file route and its local-storage helper were
  * added to the portal/public surface; 153 (+2) when #5446 added
  * app/api/public/tickets/confirm/route.ts, walked once under app/api/public and
- * once under app/api/public/tickets (re-measured 2026-12-31).
+ * once under app/api/public/tickets (re-measured 2026-12-31); 154 with the SSO
+ * sign-in TOTP step route (POST /api/auth/sso/2fa).
  */
-export const MIN_SCANNED_FILES = 153;
+export const MIN_SCANNED_FILES = 154;
 /**
  * Tenant-keyed statements the same walk examines (measured 229 after #3195 took
  * the bare-pool CRM aggregate out of app/api/metrics; 230 before it). Below this

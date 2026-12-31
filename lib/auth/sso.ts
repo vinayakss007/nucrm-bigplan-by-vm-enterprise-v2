@@ -5,16 +5,16 @@
  */
 import { db } from '@/drizzle/db';
 import { ssoProviders, ssoSessions } from '@/drizzle/schema/infra';
-import { users, sessions } from '@/drizzle/schema/core';
+import { users } from '@/drizzle/schema/core';
 import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
-import { createToken, hashToken } from '@/lib/auth/session';
 import { logger } from '@/lib/logger';
 import { isUnverifiedPasswordAccount, SsoAccountLinkRefused, UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE } from '@/lib/auth/sso/account-link';
-import { withSecurityContext, withTenantContext, withAuthLookupContext } from '@/lib/db/rls';
+import { withSecurityContext, withAuthLookupContext } from '@/lib/db/rls';
 import { isDomainVerified } from '@/lib/auth/sso/domain-verification';
 import { decideSsoLogin, SsoLoginRefused, SSO_DENY } from '@/lib/auth/sso/login-policy';
 import { readSsoMembershipFacts } from '@/lib/auth/sso/membership-facts';
+import { completeLegacySsoLogin, type SSOCallbackResult } from '@/lib/auth/sso/login-security';
 
 export interface SSOProviderConfig {
   id: string;
@@ -129,8 +129,8 @@ export async function handleSSOCallback(
   tenantId: string,
   providerId: string,
   params: { code?: string; SAMLResponse?: string; state?: string },
-  options?: { expectedState?: string }
-): Promise<{ userId: string; sessionId: string; email: string; token: string }> {
+  options?: { expectedState?: string; ip?: string }
+): Promise<SSOCallbackResult> {
   // Validate state parameter to prevent CSRF attacks
   if (options?.expectedState && params.state !== options.expectedState) {
     throw new Error('Invalid SSO state parameter. Possible CSRF attack.');
@@ -274,34 +274,9 @@ export async function handleSSOCallback(
   if (isUnverifiedPasswordAccount(existing)) throw new SsoAccountLinkRefused(UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE);
   const userId = existing.id;
 
-  // Create SSO session + JWT token atomically
-  const sessionId = randomUUID();
-  const token = await createToken(userId);
-  const tokenHash = await hashToken(token);
-
-  // sso_sessions is tenant-scoped and sessions is user-scoped; both need the
-  // context on the connection that writes them.
-  await withTenantContext(tenantId, userId, async (tx) => {
-    const [session] = await tx.insert(ssoSessions).values({
-      userId,
-      tenantId,
-      providerId,
-      sessionId,
-      idToken: idToken || null,
-      samlAssertion: samlAssertion || null,
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    }).returning();
-
-    if (!session) throw new Error('Failed to create SSO session');
-
-    await tx.insert(sessions).values({
-      userId,
-      tokenHash,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    });
-  });
-
-  return { userId, sessionId, email, token };
+  // Password sign-in parity: the tenant IP allow-list, the TOTP step and the
+  // "2FA required" policy run before any session (lib/auth/sso/login-security.ts).
+  return completeLegacySsoLogin({ userId, tenantId, providerId, email, ip: options?.ip, idToken, samlAssertion });
 }
 
 /**

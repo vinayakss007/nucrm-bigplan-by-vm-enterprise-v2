@@ -316,12 +316,12 @@ describe('the walk is the portal surface, and it fails closed', () => {
     expect(res.unused).toEqual([]);
   }, 60_000);
 
-  it('walks the proxy-derived surface — 153 files, not the 22 the hand list reached (#3186)', async () => {
+  it('walks the proxy-derived surface — 154 files, not the 22 the hand list reached (#3186)', async () => {
     const res = await run(DEFAULT_TARGETS, ROOT, { tables: repoTables });
     // 120 after #3312 pinned the ten lib/ files an anonymous route calls; 121 once
     // #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`;
-    // 124 once #3409 added the reconcile-counters cron route; 126 once #4088 added the notification-digest cron route; 127 once #4116 added the portal logout route; 128 once #4060 added `lib/webhooks/queued-delivery.ts`; 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route; 134 once #4766 added the two SCIM Groups route files; 146 once #4628 added the public booking page, its two API routes and the booking library they reach (re-measured 2026-12-17); 147 once #4623 added lib/webhooks/inbound-capture.ts; 149 after the public branding file route and its local-storage helper were added; 151 once #5257 added the public templates route and lib/templates/resolve.ts; 153 once #5446 added the public ticket confirm route (app/api/public/tickets/confirm/route.ts, walked under both app/api/public and app/api/public/tickets; +2, re-measured 2026-12-31).
-    expect(res.files).toBe(153);
+    // 124 once #3409 added the reconcile-counters cron route; 126 once #4088 added the notification-digest cron route; 127 once #4116 added the portal logout route; 128 once #4060 added `lib/webhooks/queued-delivery.ts`; 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route; 134 once #4766 added the two SCIM Groups route files; 146 once #4628 added the public booking page, its two API routes and the booking library they reach (re-measured 2026-12-17); 147 once #4623 added lib/webhooks/inbound-capture.ts; 149 after the public branding file route and its local-storage helper were added; 151 once #5257 added the public templates route and lib/templates/resolve.ts; 153 once #5446 added the public ticket confirm route (app/api/public/tickets/confirm/route.ts, walked under both app/api/public and app/api/public/tickets; +2, re-measured 2026-12-31); 154 with the SSO sign-in TOTP step route (POST /api/auth/sso/2fa).
+    expect(res.files).toBe(154);
     // The floor IS the surface now. Left at 22 it would still say OK the day the
     // derivation stops matching `PUBLIC_PATHS` and the walk quietly falls back to
     // the hand list — which is how #2446's sweep never looked at the capture path,

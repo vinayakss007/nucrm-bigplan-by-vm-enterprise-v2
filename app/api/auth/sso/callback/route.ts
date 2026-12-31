@@ -12,22 +12,28 @@
  * to the provider's tenant, and create a session cookie.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { withSecurityContext, withTenantContext } from '@/lib/db/rls';
+import { withSecurityContext } from '@/lib/db/rls';
 import { withSsoProviderLookupContext } from '@/lib/db/sso-lookup-context';
 import {
   ssoProviders,
-  ssoSessions,
   users,
   tenantMembers,
   roles,
-  sessions,
 } from '@/drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
 import { transitionStatus } from '@/lib/state/transition';
 import { ConcurrencyError } from '@/lib/concurrency';
 import { exchangeAndVerify, loadProviderConfig } from '@/lib/auth/sso/oidc';
 import { readSsoState, clearSsoState, sanitizeRedirectTo } from '@/lib/auth/sso/state';
-import { createToken, hashToken, setSessionCookie } from '@/lib/auth/session';
+import { setSessionCookie } from '@/lib/auth/session';
+import { cookieSecureForRequest } from '@/lib/auth/cookie-security';
+import { getClientIp } from '@/lib/client-ip';
+import { logger } from '@/lib/logger';
+import { TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
+import {
+  issueSsoSession, resolveSsoLoginStep, setSsoTotpChallengeCookie, signSsoTotpChallenge,
+  SSO_IP_NOT_ALLOWED_MESSAGE, SSO_TOTP_LOGIN_PATH,
+} from '@/lib/auth/sso/login-security';
 import { selectLeastPrivilegeRole } from '@/lib/auth/default-role';
 import { decrypt } from '@/lib/crypto';
 import { isDomainVerified } from '@/lib/auth/sso/domain-verification';
@@ -35,8 +41,6 @@ import { decideSsoLogin, SsoLoginRefused } from '@/lib/auth/sso/login-policy';
 import { readSsoMembershipFacts } from '@/lib/auth/sso/membership-facts';
 import { isUnverifiedPasswordAccount, UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE } from '@/lib/auth/sso/account-link';
 import { logError } from '@/lib/errors-server';
-
-const SESSION_TTL_DAYS = 30;
 
 export function redactRequestUrl(requestUrl: string): string {
   try {
@@ -149,44 +153,42 @@ export async function GET(request: NextRequest) {
     throw err;
   }
 
-  // Mint our normal session cookie (same flow as password login), plus
-  // record an sso_sessions row so admins can audit / revoke.
-  const sessionToken = await createToken(userId);
-  const tokenHash = await hashToken(sessionToken);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
-
-  // Identity was just proven by the IdP assertion; scope the session writes to it.
-  // `sessions_user_own` validates the `sessions` row with its USING clause, and
-  // `sso_sessions` has only `tenant_isolation`, which keys on `app.current_tenant` —
-  // so the block needs both names, not just the user's. Measured on the dev database:
-  // a user-only context raises `new row violates row-level security policy` on the
-  // `sso_sessions` insert, and the same insert lands once the tenant is named.
-  await withTenantContext(provider.tenantId, userId, async (tx) => {
-    await tx.insert(sessions).values({
-      userId,
-      tokenHash,
-      expiresAt,
-      ipAddress: request.headers.get('x-forwarded-for')?.split(',')[0] ?? 'unknown',
-      userAgent: request.headers.get('user-agent')?.slice(0, 255),
-    });
-
-    await tx.insert(ssoSessions).values({
-      userId,
-      tenantId: provider.tenantId,
-      providerId: provider.id,
-      sessionId: tokenHash,
-      idToken: null,
-      samlAssertion: null,
-      expiresAt,
-    });
-  });
-
-  await setSessionCookie(sessionToken);
+  // Password sign-in parity (lib/auth/sso/login-security.ts): the tenant IP
+  // allow-list, the TOTP step and the "2FA required" policy run before any
+  // session exists. The trusted client IP, as POST_login reads it.
+  const ip = getClientIp(request);
+  const step = await resolveSsoLoginStep({ tenantId: provider.tenantId, userId, ip });
   await clearSsoState();
-
   // #1213 (CWE-601): only same-origin relative paths — protocol-relative
   // URLs ("//evil.com") must not become the redirect target.
   const dest = sanitizeRedirectTo(stateCookie.redirectTo, '/tenant');
+
+  if (step.step === 'ip_denied') {
+    logger.warn('SSO login denied by IP allow list', { userId, ip, tenantId: provider.tenantId });
+    return redirectToLogin(SSO_IP_NOT_ALLOWED_MESSAGE);
+  }
+  if (step.step === 'totp') {
+    // No session yet: the login page asks for the code (POST /api/auth/sso/2fa).
+    const challenge = await signSsoTotpChallenge({ userId, tenantId: provider.tenantId, providerId: provider.id, redirectTo: dest });
+    const res = NextResponse.redirect(new URL(SSO_TOTP_LOGIN_PATH, request.url), 302);
+    setSsoTotpChallengeCookie(res, challenge, cookieSecureForRequest(request));
+    return res;
+  }
+
+  // Mint our normal session cookie (same flow as password login), plus
+  // record an sso_sessions row so admins can audit / revoke.
+  const session = await issueSsoSession({
+    userId,
+    tenantId: provider.tenantId,
+    providerId: provider.id,
+    ip,
+    userAgent: request.headers.get('user-agent'),
+    enroll: step.enroll,
+  });
+  await setSessionCookie(session.token, session.days);
+
+  // Tenant policy "2FA required" + no TOTP yet: the session only reaches the setup page.
+  if (step.enroll) return NextResponse.redirect(new URL(TWO_FACTOR_SETUP_PATH, request.url), 302);
   return NextResponse.redirect(new URL(dest, request.url), 302);
 }
 

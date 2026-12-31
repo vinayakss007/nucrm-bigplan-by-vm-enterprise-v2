@@ -11,6 +11,9 @@ import { SsoLoginRefused } from '@/lib/auth/sso/login-policy';
 import { SsoAccountLinkRefused } from '@/lib/auth/sso/account-link';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { ssoCallbackBodySchema } from '@/lib/api/schemas/api-a-1';
+import { getClientIp } from '@/lib/client-ip';
+import { setSsoTotpChallengeCookie, SSO_TOTP_LOGIN_PATH } from '@/lib/auth/sso/login-security';
+import { TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 
 /**
  * GET /api/auth/sso/[provider] - Initiate SSO login
@@ -101,7 +104,19 @@ export async function POST(
       state: body.state,
     }, {
       expectedState,
+      // The trusted client IP, for the tenant IP allow-list (as POST_login reads it).
+      ip: getClientIp(req),
     });
+
+    // TOTP enabled: no session yet. The login page asks for the code and
+    // POST /api/auth/sso/2fa completes the sign-in (lib/auth/sso/login-security.ts).
+    if (result.kind === 'totp') {
+      const pending = NextResponse.json({ requires_2fa: true, redirect: SSO_TOTP_LOGIN_PATH });
+      pending.cookies.delete('sso_state');
+      pending.cookies.delete('sso_tenant_id');
+      setSsoTotpChallengeCookie(pending, result.challenge, cookieSecureForRequest(req));
+      return pending;
+    }
 
     // Clear SSO state cookies and set session cookie directly on the response.
     // NOTE: the bearer token is deliberately NOT echoed in the JSON body —
@@ -112,6 +127,8 @@ export async function POST(
         user_id: result.userId,
         session_id: result.sessionId,
         email: result.email,
+        // Tenant policy "2FA required" + no TOTP yet: an enrollment-only session.
+        ...(result.enroll ? { requires_2fa_enrollment: true, redirect: TWO_FACTOR_SETUP_PATH } : {}),
       },
     });
     response.cookies.delete('sso_state');
@@ -120,7 +137,7 @@ export async function POST(
       httpOnly: true,
       secure: cookieSecureForRequest(req),
       sameSite: 'lax',
-      maxAge: 30 * 24 * 60 * 60,
+      maxAge: result.days * 24 * 60 * 60,
       path: '/',
     });
 
