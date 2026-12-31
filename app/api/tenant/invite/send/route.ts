@@ -9,7 +9,8 @@ import { apiFail } from '@/lib/api/api-envelope';
 import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { requireAuth, can } from '@/lib/auth/middleware';
-import { checkLimit } from '@/lib/usage/middleware';
+import { checkLimit, limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
+import { admitSeat } from '@/lib/usage/seats';
 import { db } from '@/drizzle/db';
 import { tenants, invitations, users, tenantMembers, roles } from '@/drizzle/schema';
 import { eq, and, sql, or, isNull } from 'drizzle-orm';
@@ -21,6 +22,7 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { escapeHtml } from '@/lib/email/escape-html';
+import { inviteRoleCeilingDenial } from '@/lib/auth/invite-role-ceiling';
 
 const inviteSendSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -68,11 +70,16 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (overLimit) return overLimit;
 
     // Reject unknown/soft-deleted roles (mirrors member create/change_role).
-    const [role] = await db.select({ id: roles.id })
+    const [role] = await db.select({ id: roles.id, permissions: roles.permissions })
       .from(roles)
       .where(and(or(isNull(roles.tenantId), eq(roles.tenantId, ctx.tenantId)), eq(roles.slug, roleSlug), isNull(roles.deletedAt)))
       .limit(1);
     if (!role) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid role'), { status: 400 });
+
+    // finder3 #5: no inviting above your own role. Re-sending rewrites the pending
+    // invitation's role (the upsert below), so resend and role edits pass here too.
+    const ceiling = inviteRoleCeilingDenial(ctx, { slug: roleSlug, permissions: role.permissions });
+    if (ceiling) return NextResponse.json(apiFail('FORBIDDEN', ceiling), { status: 403 });
 
     // Tenant row used for branding/links in the invitation email
     const tenantRow = await db.query.tenants.findFirst({
@@ -84,26 +91,39 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const token = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-    const [inv] = await db.insert(invitations).values({
-      tenantId: ctx.tenantId,
-      email: emailLower,
-      roleSlug: roleSlug,
-      token,
-      expiresAt,
-      invitedBy: ctx.userId
-    })
-    .onConflictDoUpdate({
-      target: [invitations.tenantId, invitations.email],
-      targetWhere: sql`${invitations.deletedAt} IS NULL`,
-      set: {
+    // finder3 #9: the pre-flight above counts active members only and takes no
+    // lock. A pending invitation reserves a seat, so it is counted here, under the
+    // tenant row lock, in the same transaction as the write.
+    const enforceSeats = limitsEnforce(ctx);
+    const written = await db.transaction(async (tx) => {
+      if (enforceSeats) {
+        const seat = await admitSeat(tx, ctx.tenantId, { countPendingInvites: true, excludeInviteEmail: emailLower });
+        if (!seat.admitted) return seat;
+      }
+      const [inv] = await tx.insert(invitations).values({
+        tenantId: ctx.tenantId,
+        email: emailLower,
         roleSlug: roleSlug,
         token,
         expiresAt,
-        acceptedAt: null,
-        updatedAt: new Date()
-      }
-    })
-    .returning();
+        invitedBy: ctx.userId
+      })
+      .onConflictDoUpdate({
+        target: [invitations.tenantId, invitations.email],
+        targetWhere: sql`${invitations.deletedAt} IS NULL`,
+        set: {
+          roleSlug: roleSlug,
+          token,
+          expiresAt,
+          acceptedAt: null,
+          updatedAt: new Date()
+        }
+      })
+      .returning();
+      return { admitted: true as const, inv };
+    });
+    if (!written.admitted) return planLimitReachedResponse('users', written.limit, written.actual);
+    const inv = written.inv;
 
     if (!inv) throw new Error('Failed to create invitation');
 

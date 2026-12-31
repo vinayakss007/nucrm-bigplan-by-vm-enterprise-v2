@@ -92,6 +92,22 @@ const ROLE_PASSWORD = randomBytes(16).toString('hex');
 const TENANT_A = randomUUID();
 const TENANT_B = randomUUID();
 const USER_A = randomUUID();
+/**
+ * finder3 #5 (#5448): accept-invite re-checks the role ceiling against the
+ * inviter's live membership, and an invitation with no inviter grants nothing.
+ * Every real invitation is written by `/api/tenant/invite/send` with
+ * `invited_by = ctx.userId`, so the fixture names one: an active admin of
+ * TENANT_A, which is who sends invitations in production.
+ */
+const INVITER = randomUUID();
+const INVITER_EMAIL = `inviter.${RUN}@example.test`;
+/** A platform super admin, who sends invitations without being a member. */
+const SUPER_INVITER = randomUUID();
+const TENANT_C = randomUUID();
+const TOKEN_FROM_SUPER = randomBytes(24).toString('base64url');
+/** No inviter at all: accept refuses it (finder3 #5). */
+const TENANT_D = randomUUID();
+const TOKEN_NO_INVITER = randomBytes(24).toString('base64url');
 const INVITE_EMAIL = `invitee.${RUN}@example.test`;
 const OUTSIDER_EMAIL = `outsider.${RUN}@example.test`;
 const TOKEN_LIVE = randomBytes(24).toString('base64url');
@@ -185,14 +201,25 @@ d('team invitation acceptance works under enforced RLS (#3182)', () => {
     await adminDb.insert(appSchema.tenants).values([
       { id: TENANT_A, name: `3182 Workspace ${RUN}`, slug: `3182-a-${RUN}` },
       { id: TENANT_B, name: `3182 Other ${RUN}`, slug: `3182-b-${RUN}` },
+      { id: TENANT_C, name: `3182 Super ${RUN}`, slug: `3182-c-${RUN}` },
+      { id: TENANT_D, name: `3182 Orphan ${RUN}`, slug: `3182-d-${RUN}` },
     ]);
-    await adminDb.insert(appSchema.users).values({
-      id: USER_A,
-      email: INVITE_EMAIL,
-      fullName: 'Invited Person',
-      isSuperAdmin: false,
+    await adminDb.insert(appSchema.users).values([
+      { id: USER_A, email: INVITE_EMAIL, fullName: 'Invited Person', isSuperAdmin: false },
+      { id: INVITER, email: INVITER_EMAIL, fullName: 'Inviting Admin', isSuperAdmin: false },
+      { id: SUPER_INVITER, email: `super.${RUN}@example.test`, fullName: 'Platform Admin', isSuperAdmin: true },
+    ]);
+    await adminDb.insert(appSchema.roles).values([
+      { tenantId: TENANT_A, name: 'Member', slug: 'member' },
+      { tenantId: TENANT_C, name: 'Member', slug: 'member' },
+      { tenantId: TENANT_D, name: 'Member', slug: 'member' },
+    ]);
+    const [adminRole] = await adminDb.insert(appSchema.roles)
+      .values({ tenantId: TENANT_A, name: 'Admin', slug: 'admin', isSystem: true, permissions: { all: true } })
+      .returning({ id: appSchema.roles.id });
+    await adminDb.insert(appSchema.tenantMembers).values({
+      tenantId: TENANT_A, userId: INVITER, roleId: adminRole.id, roleSlug: 'admin', status: 'active', joinedAt: new Date(),
     });
-    await adminDb.insert(appSchema.roles).values({ tenantId: TENANT_A, name: 'Member', slug: 'member' });
 
     // Five invitations, four states. Only the live one may be opened, and the
     // other three are here to prove the policy's freshness arms are load-bearing
@@ -201,13 +228,15 @@ d('team invitation acceptance works under enforced RLS (#3182)', () => {
     // invites a given address once.
     const address = (kind: string) => `${kind}.${RUN}@example.test`;
     await adminDb.insert(appSchema.invitations).values([
-      { tenantId: TENANT_A, email: INVITE_EMAIL, roleSlug: 'member', token: TOKEN_LIVE, expiresAt: future },
-      { tenantId: TENANT_A, email: address('taken'), roleSlug: 'member', token: TOKEN_TAKEN, expiresAt: future, acceptedAt: new Date() },
-      { tenantId: TENANT_A, email: address('late'), roleSlug: 'member', token: TOKEN_EXPIRED, expiresAt: past },
-      { tenantId: TENANT_A, email: address('withdrawn'), roleSlug: 'member', token: TOKEN_WITHDRAWN, expiresAt: future, deletedAt: new Date() },
+      { tenantId: TENANT_A, email: INVITE_EMAIL, roleSlug: 'member', token: TOKEN_LIVE, expiresAt: future, invitedBy: INVITER },
+      { tenantId: TENANT_A, email: address('taken'), roleSlug: 'member', token: TOKEN_TAKEN, expiresAt: future, acceptedAt: new Date(), invitedBy: INVITER },
+      { tenantId: TENANT_A, email: address('late'), roleSlug: 'member', token: TOKEN_EXPIRED, expiresAt: past, invitedBy: INVITER },
+      { tenantId: TENANT_A, email: address('withdrawn'), roleSlug: 'member', token: TOKEN_WITHDRAWN, expiresAt: future, deletedAt: new Date(), invitedBy: INVITER },
       // Same role slug, different workspace and address: the token, never the
       // email, decides which row a caller opens.
       { tenantId: TENANT_B, email: OUTSIDER_EMAIL, roleSlug: 'member', token: TOKEN_IN_B, expiresAt: future },
+      { tenantId: TENANT_C, email: INVITE_EMAIL, roleSlug: 'member', token: TOKEN_FROM_SUPER, expiresAt: future, invitedBy: SUPER_INVITER },
+      { tenantId: TENANT_D, email: INVITE_EMAIL, roleSlug: 'member', token: TOKEN_NO_INVITER, expiresAt: future },
     ]);
 
     // A live session for the invitee, the way #2216 requires: a signed token AND
@@ -266,12 +295,12 @@ d('team invitation acceptance works under enforced RLS (#3182)', () => {
       } catch (err) { mark(`drop policy ${name}`, err); }
     }
     for (const [label, sqlText, params] of [
-      ['invitations', `DELETE FROM invitations WHERE tenant_id = ANY($1::uuid[])`, [[TENANT_A, TENANT_B]]],
-      ['tenant_members', `DELETE FROM tenant_members WHERE tenant_id = ANY($1::uuid[])`, [[TENANT_A, TENANT_B]]],
-      ['roles', `DELETE FROM roles WHERE tenant_id = ANY($1::uuid[])`, [[TENANT_A, TENANT_B]]],
+      ['invitations', `DELETE FROM invitations WHERE tenant_id = ANY($1::uuid[])`, [[TENANT_A, TENANT_B, TENANT_C, TENANT_D]]],
+      ['tenant_members', `DELETE FROM tenant_members WHERE tenant_id = ANY($1::uuid[])`, [[TENANT_A, TENANT_B, TENANT_C, TENANT_D]]],
+      ['roles', `DELETE FROM roles WHERE tenant_id = ANY($1::uuid[])`, [[TENANT_A, TENANT_B, TENANT_C, TENANT_D]]],
       ['sessions', `DELETE FROM sessions WHERE user_id = $1`, [USER_A]],
-      ['users', `DELETE FROM users WHERE id = $1`, [USER_A]],
-      ['tenants', `DELETE FROM tenants WHERE id = ANY($1::uuid[])`, [[TENANT_A, TENANT_B]]],
+      ['users', `DELETE FROM users WHERE id = ANY($1::uuid[])`, [[USER_A, INVITER, SUPER_INVITER]]],
+      ['tenants', `DELETE FROM tenants WHERE id = ANY($1::uuid[])`, [[TENANT_A, TENANT_B, TENANT_C, TENANT_D]]],
       ['role', `DROP ROLE IF EXISTS "${ROLE}"`, []],
     ] as [string, string, unknown[]][]) {
       try {
@@ -370,8 +399,9 @@ d('team invitation acceptance works under enforced RLS (#3182)', () => {
     }
     // …and none of the above wrote anything. Checked on the rows a refusal could
     // have touched, plus the membership table, which is where an over-eager
-    // accept would show up. (TENANT_A has exactly one member: the live accept in
-    // the test above, which ran before this one.)
+    // accept would show up. (TENANT_A has exactly two members: the inviting
+    // admin from the fixture, and the live accept in the test above, which ran
+    // before this one.)
     const untouched = await admin.query(
       `SELECT count(*)::int AS n FROM invitations
         WHERE token = ANY($1::text[]) AND accepted_at IS NOT NULL`,
@@ -381,7 +411,7 @@ d('team invitation acceptance works under enforced RLS (#3182)', () => {
     const members = await admin.query(
       `SELECT count(*)::int AS n FROM tenant_members WHERE tenant_id = $1`, [TENANT_A],
     );
-    expect(Number(members.rows[0].n)).toBe(1);
+    expect(Number(members.rows[0].n)).toBe(2);
   });
 
   it('the credential arm reads the one row the presented token names, never a tenant', async () => {
@@ -418,6 +448,36 @@ d('team invitation acceptance works under enforced RLS (#3182)', () => {
       [TENANT_B, USER_A],
     );
     expect(Number(joined.rows[0].n)).toBe(0);
+  });
+
+  it('an invitation with no inviter on record is refused and joins nothing (finder3 #5)', async () => {
+    cookieJar['nucrm_session'] = sessionToken;
+    const res = await H.accept.POST(req('/api/auth/accept-invite', {
+      method: 'POST',
+      body: JSON.stringify({ token: TOKEN_NO_INVITER }),
+    }));
+    expect(res.status).toBe(403);
+    const joined = await admin.query(
+      `SELECT count(*)::int AS n FROM tenant_members WHERE tenant_id = $1`, [TENANT_D],
+    );
+    expect(Number(joined.rows[0].n)).toBe(0);
+  });
+
+  it('a platform super admin\'s invitation is accepted although they are not a member', async () => {
+    // readInviterAuthority falls back to users.is_super_admin. That read runs in
+    // the invitee's tenant context, where the invitee is not a member yet, so it
+    // must go through a context RLS admits or every super-admin invitation 403s.
+    cookieJar['nucrm_session'] = sessionToken;
+    const res = await H.accept.POST(req('/api/auth/accept-invite', {
+      method: 'POST',
+      body: JSON.stringify({ token: TOKEN_FROM_SUPER }),
+    }));
+    const body = await jsonOf(res);
+    expect(res.status, `accept answered ${JSON.stringify(body)}`).toBe(200);
+    const member = await admin.query(
+      `SELECT status FROM tenant_members WHERE tenant_id = $1 AND user_id = $2`, [TENANT_C, USER_A],
+    );
+    expect(member.rows.map((r) => r.status)).toEqual(['active']);
   });
 
   it('without a session the route still refuses before it reads anything', async () => {

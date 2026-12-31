@@ -39,7 +39,7 @@ vi.mock('@/lib/rate-limit', () => ({
     deals: { check: vi.fn(async () => ({ allowed: true, reset: 0 })) },
   },
 }));
-vi.mock('@/lib/usage/middleware', () => ({ checkLimit: vi.fn(async () => null) }));
+vi.mock('@/lib/usage/middleware', () => ({ checkLimit: vi.fn(async () => null), limitsEnforce: () => false, planLimitReachedResponse: vi.fn() }));
 vi.mock('@/lib/api/validate', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/validate')>();
   return { ...actual, readJsonBody: async (req: Request) => req.json() };

@@ -12,7 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { readJsonBody } from '@/lib/api/validate';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { db } from '@/drizzle/db';
-import { contacts, companies, tenants } from '@/drizzle/schema';
+import { contacts, companies, tenants, plans } from '@/drizzle/schema';
 import { eq, and, or, ilike, sql, desc, count } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
@@ -28,6 +28,7 @@ import { stripTenantId } from '@/lib/api/strip-tenant-id';
 import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
 import { v1CreateContactSchema } from '@/lib/api/schemas/v1';
 import { attachStrippedFields } from '@/lib/rbac/enforce';
+import { checkLimit, limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
 
 function addDeprecationHeaders(response: NextResponse) {
   response.headers.set('Deprecation', 'true');
@@ -162,6 +163,15 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (parsed instanceof NextResponse) return parsed;
     const { data: body, stripped } = parsed;
 
+    // finder3 #9: this door never read maxContacts, so an API key could create
+    // contacts past the plan limit. Same two halves as POST /api/tenant/contacts:
+    // the pre-flight records the violation and alerts the owner, and the ceiling
+    // is re-read under the tenant row lock so two concurrent creates can't both
+    // take the last slot.
+    const overLimit = await checkLimit(ctx, 'contacts');
+    if (overLimit) return overLimit;
+    const enforceLimits = limitsEnforce(ctx);
+
     // Insert contact using Drizzle.
     //
     // #3409: this public door admitted the row and left `currentContacts` where
@@ -169,8 +179,21 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // count that had already fallen behind reality. The bump is now in the same
     // transaction as the insert (#1837's rule on the tenant door): if the bump
     // fails, the contact does not commit.
-    const result = await db.transaction(async (tx) => {
+    const admission = await db.transaction(async (tx) => {
       await lockTenantRow(tx, ctx.tenantId);
+      if (enforceLimits) {
+        const [locked] = await tx
+          .select({ currentContacts: tenants.currentContacts, maxContacts: plans.maxContacts })
+          .from(tenants)
+          .innerJoin(plans, eq(plans.id, tenants.planId))
+          .where(eq(tenants.id, ctx.tenantId))
+          .limit(1)
+          .for('update');
+        const projected = (locked?.currentContacts ?? 0) + 1;
+        if (locked?.maxContacts != null && projected > locked.maxContacts) {
+          return { admitted: false as const, limit: locked.maxContacts, actual: projected };
+        }
+      }
       const [created] = await tx.insert(contacts).values({
         tenantId: ctx.tenantId,
         createdBy: ctx.userId,
@@ -193,8 +216,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         .set({ currentContacts: sql`COALESCE(${tenants.currentContacts}, 0) + 1` })
         .where(eq(tenants.id, ctx.tenantId));
 
-      return created;
+      return { admitted: true as const, contact: created };
     });
+    if (!admission.admitted) {
+      return planLimitReachedResponse('contacts', admission.limit, admission.actual);
+    }
+    const result = admission.contact;
 
     // Trigger calculation of formula fields
     await syncCalculatedFields(ctx.tenantId, 'contact', result.id, result);
