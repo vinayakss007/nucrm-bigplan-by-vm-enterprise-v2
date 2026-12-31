@@ -329,9 +329,10 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // #5476's 0169 ((tenant_id, id) composite-FK targets on contacts, companies and
     // deals, absolute by design) makes it 172, uniqueOnSoft 68, absolute 28;
     // 0170 (sweep + VALIDATE of 0169's FKs, no index) makes it 173;
-    // 0171 (default role permissions, data only, no index) makes it 174.
+    // 0171 (default role permissions, data only, no index) makes it 174;
+    // #5476's 0172 (same-workspace link triggers, no index) makes it 175.
     expect(report.totals).toEqual({
-      migrations: 174,
+      migrations: 175,
       softTables: 209,
       uniqueOnSoft: 68,
       partial: 40,
