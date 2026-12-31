@@ -32,7 +32,7 @@ PostgreSQL data lives in a **Docker named volume** — it survives `docker compo
 ```yaml
 # docker-compose.yml — line 111
 volumes:
-  - pgdata:/var/lib/postgresql/data
+  - pgdata18:/var/lib/postgresql
 ```
 
 ### Safe Commands (data preserved)
