@@ -88,6 +88,7 @@ vi.mock('@/lib/auth/middleware', () => ({
   // #3001 added a settings.manage gate to the definition mutators; this suite pins
   // tombstone behaviour, not authorization, so the caller is treated as permitted.
   requirePerm: () => null,
+  can: () => true,
 }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: () => Promise.resolve(null) }));
 vi.mock('@/lib/api/concurrency', () => ({

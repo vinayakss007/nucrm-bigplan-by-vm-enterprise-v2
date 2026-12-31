@@ -45,6 +45,7 @@ vi.mock('@/lib/auth/middleware', () => ({
     isSuperAdmin: false,
   }),
   requirePerm: () => null,
+  can: () => true,
 }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: () => Promise.resolve(null) }));
 vi.mock('@/lib/api-error', () => ({
@@ -79,11 +80,12 @@ describe('set-bulk merge is computed in SQL, not from a read snapshot (#3078)', 
     expect(h.executes).toHaveLength(2);
 
     const update = sqlOf(h.executes[1]);
-    expect(update).toMatch(/SET metadata = COALESCE\(metadata, '\{\}'::jsonb\) \|\| \$\d+::jsonb/i);
+    // values live in custom_fields, the column the record APIs and bulk editors use (2026-12-31 sim)
+    expect(update).toMatch(/SET custom_fields = COALESCE\(custom_fields, '\{\}'::jsonb\) \|\| \$\d+::jsonb/i);
     expect(update).toMatch(/deleted_at\s+IS\s+NULL/i);
     expect(update).toContain('tenant_id');
     // The regression this pins: whole-column assignment from a JS snapshot.
-    expect(update).not.toMatch(/SET metadata = \$\d+(?!\s*::jsonb\s+WHERE id)/i);
+    expect(update).not.toMatch(/SET custom_fields = \$\d+(?!\s*::jsonb\s+WHERE id)/i);
   });
 
   it('binds only the new keys as the merge operand', async () => {
