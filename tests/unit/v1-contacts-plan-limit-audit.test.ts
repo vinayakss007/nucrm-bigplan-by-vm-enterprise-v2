@@ -30,6 +30,14 @@ vi.mock('@/lib/auth/require-auth', () => ({
   })),
 }));
 vi.mock('@/lib/auth/api-key', () => ({ requireApiKeyScope: vi.fn(() => null) }));
+// finder4 #1: an API key is also held to its creator's role; this key's creator is an admin.
+vi.mock('@/lib/auth/invite-role-ceiling', () => ({
+  readInviterAuthority: vi.fn(async () => ({ roleSlug: 'admin', isAdmin: true, permissions: {} })),
+}));
+vi.mock('@/lib/db/rls', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/db/rls')>()),
+  withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn({}),
+}));
 vi.mock('@/lib/rate-limit', () => ({ limiters: { contacts: { check: vi.fn(async () => ({ allowed: true, reset: 0 })) } } }));
 vi.mock('@/lib/usage/middleware', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/usage/middleware')>();
@@ -46,6 +54,7 @@ vi.mock('@/lib/api/validate', async (importOriginal) => {
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: (fn: unknown) => fn }));
 vi.mock('@/lib/rbac/enforce', () => ({
   enforceFieldWrite: (_ctx: unknown, _entity: string, body: unknown) => Promise.resolve({ body, stripped: [] }),
+  enforceFieldRead: (_ctx: unknown, _entity: string, rows: unknown) => Promise.resolve(rows),
   attachStrippedFields: (res: unknown) => res,
 }));
 vi.mock('@/lib/formula/sync', () => ({ syncCalculatedFields: vi.fn(async () => undefined) }));

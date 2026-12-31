@@ -198,9 +198,12 @@ describe('the vocabulary on this tree', () => {
     expect(result.filesScanned).toBeGreaterThan(1000);
     // 4: data-explorer's `${table}.edit` / `${table}.delete`, plus the reports owner
     // scope's two `${entity}.view_all` checks (ownerScope is a CHECK_FN); 6 with the
-    // import update gate's `${entity}.edit` / `${entity}.view_all` (finder4 #3).
-    expect(result.counts.dynamic).toBe(6);
-    expect(result.counts.suffixes).toEqual(['.edit', '.delete', '.view_all']);
+    // import update gate's `${entity}.edit` / `${entity}.view_all` (finder4 #3);
+    // 11 with lib/api/record-access.ts and the MCP/summarize gates, whose
+    // `${entity}.view_all` / `${entity}.view` checks follow the tenant routes (finder4 #1, #2).
+    expect(result.counts.dynamic).toBe(11);
+    // '.view' is new with the summarize and MCP gates (finder4 #2).
+    expect([...result.counts.suffixes].sort()).toEqual(['.delete', '.edit', '.view', '.view_all']);
   });
 
   it('declares every id the handlers already required before #3402 — the 21 ungrantable checks', () => {

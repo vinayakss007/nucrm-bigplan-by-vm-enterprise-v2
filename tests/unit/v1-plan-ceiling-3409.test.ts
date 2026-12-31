@@ -72,6 +72,7 @@ vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: (fn: unknown) => fn }
 // H1: the v1 writes now run field-level write permissions; no restrictions here.
 vi.mock('@/lib/rbac/enforce', () => ({
   enforceFieldWrite: (_ctx: unknown, _entity: string, body: unknown) => Promise.resolve({ body, stripped: [] }),
+  enforceFieldRead: (_ctx: unknown, _entity: string, rows: unknown) => Promise.resolve(rows),
   attachStrippedFields: (res: unknown) => res,
 }));
 vi.mock('@/lib/formula/sync', () => ({ syncCalculatedFields: vi.fn(async () => undefined) }));

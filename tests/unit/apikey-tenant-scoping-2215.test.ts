@@ -36,6 +36,7 @@ const m = vi.hoisted(() => {
   chain.offset = vi.fn(() => Promise.resolve(shift()));
   chain.then = (onOk?: (v: unknown) => unknown, onErr?: (reason: unknown) => unknown) =>
     Promise.resolve(shift()).then(onOk, onErr);
+  chain.transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(chain));
   chain.query = {
     sessions: { findFirst: vi.fn() },
     users: { findFirst: vi.fn() },
@@ -125,6 +126,7 @@ vi.mock('@/lib/db/rls', () => ({
   setSuperAdminContext: m.setSuperAdminContext,
   withUserContext: async (_userId: string, fn: (tx: unknown) => unknown) => fn(m.db),
   withAuthLookupContext: async (fn: (tx: unknown) => unknown) => fn(m.db),
+  withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn(m.db),
   NO_TENANT_SENTINEL: '00000000-0000-0000-0000-000000000000',
 }));
 
@@ -172,6 +174,20 @@ vi.mock('@/lib/rate-limit', () => ({
   limiters: { contacts: { check: (...args: unknown[]) => m.limitCheck(...args) } },
 }));
 vi.mock('@/lib/formula/sync', () => ({ syncCalculatedFields: vi.fn() }));
+// finder4 #1: v1 also applies the caller's role. This file is about key scopes, so
+// the key's creator is an admin, there are no record grants and no field rules
+// (role and owner rules are covered by tests/unit/v1-session-rbac-owner-scope-audit.test.ts).
+vi.mock('@/lib/auth/invite-role-ceiling', () => ({
+  readInviterAuthority: vi.fn(async () => ({ roleSlug: 'admin', isAdmin: true, permissions: {} })),
+}));
+vi.mock('@/lib/rbac/record-scope', () => ({
+  getRecordGrantCondition: vi.fn(async () => null),
+  hasRecordGrant: vi.fn(async () => false),
+}));
+vi.mock('@/lib/rbac/enforce', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/rbac/enforce')>()),
+  enforceFieldRead: async (_ctx: unknown, _entity: string, rows: unknown) => rows,
+}));
 vi.mock('@/lib/dev-logger', () => ({
   devLogger: { auth: vi.fn(), error: vi.fn(), request: vi.fn(), warn: vi.fn() },
 }));
