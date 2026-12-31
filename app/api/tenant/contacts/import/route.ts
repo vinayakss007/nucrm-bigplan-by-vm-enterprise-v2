@@ -19,6 +19,7 @@ import { apiFail } from '@/lib/api/api-envelope';
 // async contact-import queue worker run the exact same, tenant-scoped path.
 import { parseContactsCsv, processContactImport } from '@/lib/import/contacts';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
+import { importUpdateDenial } from '@/lib/import/update-existing-auth';
 
 // #2618 — CONTACT_COLUMN_MAP emits camelCase props; field_permissions speaks
 // snake_case column names. Normalize → enforceFieldWrite → normalize back.
@@ -66,6 +67,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       skipDuplicates,
       updateExisting,
       fieldGate: (mapped) => contactRowGate(ctx, mapped),
+      // finder4 #3: a matched contact this caller could not PATCH is skipped.
+      updateGate: (row) => importUpdateDenial(ctx, 'contacts', row),
     });
 
     // Audit log
