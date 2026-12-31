@@ -3,7 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { uniqueIndex, pgTable, uuid, text, timestamp, jsonb, boolean, integer, numeric, decimal, index, bigint } from 'drizzle-orm/pg-core';
+import { uniqueIndex, pgTable, uuid, text, timestamp, jsonb, boolean, integer, numeric, decimal, index, bigint, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { users } from './core';
 import { contacts, leads, deals } from './crm';
@@ -180,6 +180,8 @@ export const workflowActionOutbox = pgTable('workflow_action_outbox', {
   automationRunIdx: index('idx_workflow_action_outbox_automation_run').on(table.automationRunId).where(sql`${table.automationRunId} IS NOT NULL`),
   statusCreatedIdx: index('idx_workflow_action_outbox_status_created').on(table.status, table.createdAt),
   tenantIdx: index('idx_workflow_action_outbox_tenant').on(table.tenantId),
+  // Declared here too so schema-pushed test databases carry it (0167 adds it in production).
+  oneRun: check('chk_workflow_action_outbox_one_run', sql`num_nonnulls(${table.executionId}, ${table.automationRunId}) = 1`),
 }));
 
 export const workflowActionLogs = pgTable('workflow_action_logs', {
