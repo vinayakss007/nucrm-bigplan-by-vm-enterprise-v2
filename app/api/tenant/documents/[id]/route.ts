@@ -12,7 +12,8 @@ import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { documents } from '@/drizzle/schema';
 import { eq, and, isNull } from 'drizzle-orm';
-import { getSignedUrl, deleteObject } from '@/lib/storage/s3';
+import { getSignedUrl } from '@/lib/storage/s3';
+import { withStorageDeletePending, removeDocumentObject, retryPendingDocumentDeletes } from '@/lib/storage/document-delete';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -76,6 +77,8 @@ export const GET = withApiRoute(async (request: NextRequest,
 
 export const DELETE = withApiRoute(async (request: NextRequest,
   context: { params: Promise<{ id: string }> },) => {
+  const limited = await rateLimitMutating(request, 'documents', 'delete');
+  if (limited) return limited;
   const ctx = await requireAuth(request);
   if (ctx instanceof NextResponse) return ctx;
   // #3402 — role gate on the catalog/document surface, checked before any DB work.
@@ -84,36 +87,22 @@ export const DELETE = withApiRoute(async (request: NextRequest,
 
   const { id } = await context.params;
 
+  // finder2 #7: tombstone first, with the object marked pending, and delete the
+  // object only after that write has committed. The old order deleted the
+  // object first and never retried a failure. A failed delete now stays
+  // counted against the quota and is retried (lib/storage/document-delete.ts).
   const [row] = await db
-    .select({
-      id: documents.id,
-      tenantId: documents.tenantId,
-      s3Key: documents.s3Key,
-      s3Bucket: documents.s3Bucket,
-    })
-    .from(documents)
-    .where(and(eq(documents.id, id), isNull(documents.deletedAt)))
-    .limit(1);
+    .update(documents)
+    .set({ deletedAt: new Date(), updatedAt: new Date(), metadata: withStorageDeletePending() })
+    .where(and(eq(documents.id, id), eq(documents.tenantId, ctx.tenantId), isNull(documents.deletedAt)))
+    .returning({ id: documents.id, s3Key: documents.s3Key, s3Bucket: documents.s3Bucket });
 
-  if (!row || row.tenantId !== ctx.tenantId) {
+  if (!row) {
     return NextResponse.json(apiFail('DOCUMENT_NOT_FOUND', 'Not found'), { status: 404 });
   }
 
-  // Best-effort S3 delete. If it fails we still soft-delete the row so
-  // the user sees the document disappear from the UI; a future sweep
-  // can collect orphans via the `deleted_at IS NOT NULL` filter.
-  try {
-  const limited = await rateLimitMutating(request, 'documents', 'delete');
-  if (limited) return limited;
-    await deleteObject(row.s3Key, row.s3Bucket || undefined);
-  } catch (err) {
-    void logError({ error: err, context: 'documents DELETE s3', level: 'warning', tenantId: ctx.tenantId });
-  }
-
-  await db
-    .update(documents)
-    .set({ deletedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(documents.id, id), eq(documents.tenantId, ctx.tenantId), isNull(documents.deletedAt)));
+  await removeDocumentObject(db, ctx.tenantId, row);
+  await retryPendingDocumentDeletes(db, ctx.tenantId);
 
   return NextResponse.json({ ok: true });
 });

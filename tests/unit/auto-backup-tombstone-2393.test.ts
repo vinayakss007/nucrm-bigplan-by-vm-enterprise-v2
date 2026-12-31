@@ -127,6 +127,12 @@ vi.mock('@/drizzle/db', () => {
 });
 
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <T>(fn: T) => fn }));
+// #5307: the run moved from the route (withApiRoute held the pin) into the
+// backup worker's job, which pins its own connection.
+vi.mock('@/lib/db/request-connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/db/request-connection')>()),
+  withPinnedConnection: <T,>(fn: () => Promise<T>) => fn(),
+}));
 
 vi.mock('@/lib/auth/cron', () => ({ verifyCronSecret: async () => true }));
 vi.mock('@/lib/cache', () => ({
@@ -203,10 +209,10 @@ function schedule(tenantId: string | null) {
   };
 }
 
+// #5307: the run is the backup worker's `auto-backup` job, not the route body.
 async function runCron() {
-  const { POST } = await import('@/app/api/cron/auto-backup/route');
-  const res = await POST({ headers: new Map() } as unknown as NextRequest);
-  return { res, body: await res.json() };
+  const { runAutoBackup } = await import('@/lib/backups/auto-backup-job');
+  return { body: await runAutoBackup() };
 }
 
 function delReq(body: unknown) {

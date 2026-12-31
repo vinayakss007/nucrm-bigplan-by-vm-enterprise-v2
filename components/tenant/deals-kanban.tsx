@@ -282,7 +282,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
         )}
       </div>
 
-      {loadError && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Could not refresh deals — an empty board here would be a lie.</div>}
+      {loadError && <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Could not refresh deals, so the board shows the deals from before your change. Reload the page to see the latest.</div>}
 
       {/* Add Deal Form */}
       {showAdd && (

@@ -12,6 +12,7 @@ import { verifyToken, hashToken } from '@/lib/auth/session';
 import { twoFactorEnrollmentGate } from '@/lib/auth/two-factor-enrollment';
 import { setTenantContext, setSuperAdminContext, withUserContext, NO_TENANT_SENTINEL } from '@/lib/db/rls';
 import { tryApiKeyAuth } from '@/lib/auth/api-key';
+import { apiKeyRouteDenial } from '@/lib/auth/api-key-route-scope';
 import { checkApiKeyCallQuota } from '@/lib/usage/api-key-quota';
 import { requestContext, withRequestId } from '@/lib/tenant/request-context';
 import { shareInFlight } from '@/lib/in-flight';
@@ -235,6 +236,10 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
         );
       }
       apiKeyCtx.authMethod = 'api_key';
+      // Audit 2026-12-30 finding 2: on /api/tenant/* a key is checked against
+      // its scopes here, because many tenant routes call only requireAuth.
+      const scopeDenied = apiKeyRouteDenial(apiKeyCtx, request.nextUrl?.pathname ?? new URL(request.url).pathname, request.method);
+      if (scopeDenied) return scopeDenied;
       await setTenantContext(apiKeyCtx.tenantId, apiKeyCtx.userId);
       const overQuota = await checkApiKeyCallQuota(apiKeyCtx); // #2432: after setTenantContext (RLS); fails open
       if (overQuota) return overQuota;

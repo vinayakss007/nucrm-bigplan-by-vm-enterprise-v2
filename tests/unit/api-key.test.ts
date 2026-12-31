@@ -50,7 +50,7 @@ describe('hasScope', () => {
     expect(hasScope(ctx, 'contacts:read')).toBe(true);
   });
 
-  it('returns true when permissions contain "all"', () => {
+  it('returns true when a session context has the role-level "all" grant', () => {
     const ctx = mockCtx({ permissions: { all: true } });
     expect(hasScope(ctx, 'contacts:read')).toBe(true);
     expect(hasScope(ctx, 'deals:write')).toBe(true);
@@ -165,8 +165,11 @@ describe('tryApiKeyAuth', () => {
       method: 'GET',
     } as never;
     const result = await tryApiKeyAuth(req);
-    expect(result!.permissions['all']).toBe(true);
-    expect(result!.isAdmin).toBe(true);
+    // Audit 2026-12-30 finding 1: full access is an API-scope marker, never
+    // the role-level `all` grant or admin.
+    expect(result!.permissions['scope:all']).toBe(true);
+    expect(result!.permissions['all']).toBeUndefined();
+    expect(result!.isAdmin).toBe(false);
   });
 
   it('maps "*" scope to permissions.all', async () => {
@@ -192,8 +195,11 @@ describe('tryApiKeyAuth', () => {
       method: 'POST',
     } as never;
     const result = await tryApiKeyAuth(req);
-    expect(result!.permissions['all']).toBe(true);
-    expect(result!.isAdmin).toBe(true);
+    // Audit 2026-12-30 finding 1: full access is an API-scope marker, never
+    // the role-level `all` grant or admin.
+    expect(result!.permissions['scope:all']).toBe(true);
+    expect(result!.permissions['all']).toBeUndefined();
+    expect(result!.isAdmin).toBe(false);
   });
 
   it('NEVER inherits isSuperAdmin from the key owner (#1918)', async () => {
@@ -227,7 +233,7 @@ describe('tryApiKeyAuth', () => {
     expect(hasScope(result!, 'deals:write')).toBe(false);
   });
 
-  it('sets isAdmin when scope ends with :all', async () => {
+  it('never sets isAdmin, even for a :all scope (audit finding 1)', async () => {
     mockQueryResult = [{
       apiKey: {
         id: 'k5',
@@ -251,7 +257,7 @@ describe('tryApiKeyAuth', () => {
     } as never;
     const result = await tryApiKeyAuth(req);
     expect(result).not.toBeNull();
-    expect(result!.isAdmin).toBe(true);
+    expect(result!.isAdmin).toBe(false);
   });
 });
 

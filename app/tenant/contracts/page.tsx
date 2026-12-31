@@ -13,6 +13,7 @@ import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams } from 'next/navigation';
 import { Plus, Search, FileText, Calendar, DollarSign, User, Loader2, Clock } from 'lucide-react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
@@ -241,16 +242,12 @@ function ContractsPageInner() {
       ) : failed ? (
         <InlineErrorState message={`Failed to load contracts: ${reason}`} onRetry={refetchContracts} />
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <FileText className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          {contracts.length > 0 ? (
-            // #2872: the read returned rows and the search or filters dropped them. "No contracts
-            // found" describes a tenant with no contracts, which the read just disproved.
-            <p className="text-sm font-medium">No contract matches this search — the read returned {contracts.length}</p>
-          ) : (
-            <p className="text-sm font-medium">No contracts found</p>
-          )}
-        </div>
+        // #2872: rows exist but the search or filters hide them, so this is not the "none yet" state.
+        contracts.length > 0 ? (
+          <EmptyState type="search" title="No contract matches this search" description={`${contracts.length} ${contracts.length === 1 ? 'contract is' : 'contracts are'} hidden by your search or filters.`} actionLabel="Clear search" onAction={() => { setSearch(''); setStatusFilter(''); setContactFilter(''); }} />
+        ) : (
+          <EmptyState icon={FileText} title="No contracts found" description="Add a contract to track its value, dates and renewal." actionLabel="New contract" onAction={() => setShowModal(true)} />
+        )
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((contract) => (
@@ -297,7 +294,7 @@ function ContractsPageInner() {
                       ))}
                     </select>
                     {contacts.length === 0 && (
-                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet — the list read back empty.</p>
+                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet. <Link href="/tenant/contacts?action=create" className="text-primary hover:underline">Add your first contact</Link> to link it here.</p>
                     )}
                   </>
                 )}

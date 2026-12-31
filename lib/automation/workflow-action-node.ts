@@ -29,6 +29,7 @@ import type { ConfigValue } from './types';
 import type { UndoRecord } from './workflow-undo';
 import { captureError } from '@/lib/capture-error';
 import { claimOutboxRow, completeOutboxRow, queueOutboxRow } from './workflow-outbox';
+import { withConnectionReleased } from '@/lib/db/request-connection';
 
 /**
  * A resolved external send: everything delivery needs, as JSON, so it survives
@@ -384,7 +385,8 @@ export async function deliverClaimedAction(
   const startedAt = new Date();
   let error: string | null = null;
   try {
-    await sendDeferred(item.payload as DeferredPayload);
+    // No pooled client is held while the provider or endpoint answers (finding 5).
+    await withConnectionReleased(() => sendDeferred(item.payload as DeferredPayload));
   } catch (err: unknown) {
     error = err instanceof Error ? err.message : String(err);
   }

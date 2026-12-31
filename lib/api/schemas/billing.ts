@@ -3,6 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
+import { API_KEY_SCOPES } from '@/lib/auth/api-key-scopes';
 import { z } from 'zod';
 import { uuidIdSchema } from '@/lib/validation/uuid';
 import { uuid, requiredString } from './common';
@@ -298,7 +299,8 @@ export const updateProductSchema = createProductSchema.partial();
 // number of days. The route prefers `expires_at` when both are supplied.
 export const createApiKeySchema = z.object({
   name: requiredString.max(100),
-  scopes: z.array(z.string()).min(1, 'At least one scope required'),
+  // Audit 2026-12-30 finding 1: a fixed vocabulary, not any string.
+  scopes: z.array(z.enum(API_KEY_SCOPES as [string, ...string[]])).min(1, 'At least one scope required').max(32),
   expires_at: z.string().datetime().optional().nullable(),
   expires_in_days: z.number().int().positive().max(3650).optional().nullable(),
 });

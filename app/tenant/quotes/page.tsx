@@ -11,6 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery, ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, Search, FileText, X, Send, Loader2 } from 'lucide-react';
@@ -299,16 +300,12 @@ function QuotesPageInner() {
           )}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <FileText className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          {quotes.length > 0 ? (
-            // #2872: the read returned rows and the search or filters dropped them. "No quotes
-            // found" describes a tenant with no quotes, which the read just disproved.
-            <p className="text-sm font-medium">No quote matches this search — the read returned {quotes.length}</p>
-          ) : (
-            <p className="text-sm font-medium">No quotes found</p>
-          )}
-        </div>
+        // #2872: rows exist but the search or filters hide them, so this is not the "none yet" state.
+        quotes.length > 0 ? (
+          <EmptyState type="search" title="No quote matches this search" description={`${quotes.length} ${quotes.length === 1 ? 'quote is' : 'quotes are'} hidden by your search or filters.`} actionLabel="Clear search" onAction={() => { setSearch(''); setStatusFilter(''); setContactFilter(''); }} />
+        ) : (
+          <EmptyState icon={FileText} title="No quotes found" description="Create a quote to send pricing to a customer." actionLabel="Create quote" onAction={() => setShowModal(true)} />
+        )
       ) : (
         <div className="admin-card overflow-hidden">
           <div className="overflow-x-auto -mx-4 px-4 sm:-mx-0 sm:px-0">
@@ -397,7 +394,7 @@ function QuotesPageInner() {
                       ))}
                     </select>
                     {contacts.length === 0 && (
-                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet — the list read back empty.</p>
+                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet. <Link href="/tenant/contacts?action=create" className="text-primary hover:underline">Add your first contact</Link> to link it here.</p>
                     )}
                   </>
                 )}

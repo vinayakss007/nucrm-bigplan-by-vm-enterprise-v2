@@ -137,7 +137,9 @@ export function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        retry: 2,
+        // A 4xx cannot succeed on retry (408 and 429 can), so show it straight away (#5369).
+        retry: (failureCount: number, error: unknown) =>
+          failureCount < 2 && !(error instanceof ApiQueryError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429),
         staleTime: 30_000,
         gcTime: 5 * 60_000,
       },

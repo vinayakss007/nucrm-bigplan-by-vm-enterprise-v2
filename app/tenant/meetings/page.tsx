@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -187,10 +188,7 @@ export default function MeetingsPage() {
       {failed ? (
         <InlineErrorState message={`Failed to load the meetings: ${reason}`} onRetry={refetch} />
       ) : meetings.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <Video className="w-12 h-12 mx-auto mb-4 opacity-50" />
-          <p>No meetings yet. Create your first meeting above.</p>
-        </div>
+        <EmptyState icon={Video} title="No meetings yet. Create your first meeting above." description="Or sync your calendar to bring existing meetings in." actionLabel="New meeting" onAction={() => { setEditingMeeting(null); setShowForm(true); }} />
       ) : (
         <div className="space-y-2">
           {meetings.map(m => (

@@ -210,7 +210,7 @@ export default function AtRiskRulesPage() {
                         message={
                           pipelinesData
                             ? `Could not refresh stages for this picker — the list below is the last read: ${pipelinesReason}.`
-                            : `Could not load stages for this picker: ${pipelinesReason}. An empty picker here would be a lie.`
+                            : `Could not load stages for this picker: ${pipelinesReason}. Stages are unavailable until they load.`
                         }
                         onRetry={() => void refetchPipelines()}
                       />

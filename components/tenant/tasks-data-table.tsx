@@ -538,11 +538,11 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
       )}
 
       <CompanyFilterChip filter={companyFilter} />
-      {loadError&&<div role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Could not load tasks — an empty list here would be a lie.</div>}
+      {loadError&&<div role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Could not load tasks, so this list may be missing some. Reload the page to try again.</div>}
       {Object.keys(optionErrors).length > 0 && (
         <div className="mb-3">
           <InlineErrorState
-            message={`Bulk action options could not be loaded (${Object.keys(optionErrors).join(', ')}). An empty picker here would be a lie.`}
+            message={`Bulk action options could not be loaded (${Object.keys(optionErrors).join(', ')}), so those pickers are unavailable.`}
             onRetry={retryOptions}
           />
         </div>
