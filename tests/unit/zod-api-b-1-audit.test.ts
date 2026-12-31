@@ -95,7 +95,7 @@ vi.mock('@/lib/compliance/request-lifecycle', () => ({
 vi.mock('@/lib/compliance/stale-requests', () => ({ reapStaleProcessingRequests: vi.fn(async () => undefined) }));
 vi.mock('@/lib/esignature', () => ({
   createSigningRequest: vi.fn(async (input: Record<string, unknown>) => ({
-    id: ID_B, tenantId: TENANT, provider: input['provider'], signers: [],
+    id: ID_B, tenantId: TENANT, provider: input['provider'], signers: [], signerTokens: [],
   })),
 }));
 vi.mock('@/lib/esignature-invite-email', () => ({ emailSignerLinks: vi.fn(async () => []) }));

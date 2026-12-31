@@ -65,7 +65,7 @@ describe('verify-chain journal', () => {
   it('loads every journal entry the verifier must prove', () => {
     const entries = loadJournal();
     expect(entries[0]?.tag).toBe('0000_init');
-    expect(entries.length).toBe(170); // #5377 appended 0167_rule_sends_outbox
-    expect(entries.at(-1)?.tag).toBe('0167_rule_sends_outbox'); // #5377 appended 0167
+    expect(entries.length).toBe(171); // appended 0168_esignature_signer_token_hash
+    expect(entries.at(-1)?.tag).toBe('0168_esignature_signer_token_hash'); // appended 0168
   });
 });

@@ -64,7 +64,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { Pool, type PoolClient } from 'pg';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
@@ -124,6 +124,9 @@ const SIGNER_SOLO = randomBytes(32).toString('base64url');
 const SIGNER_WITHDRAWN = randomBytes(32).toString('base64url');
 const SIGNER_B = randomBytes(32).toString('base64url');
 const SIGNER_UNISSUED = randomBytes(32).toString('base64url');
+// 0168: signers store the SHA-256 hex digest of their token (`tokenHash`), and the
+// credential arm compares the digest the app puts in app.portal_lookup_token.
+const signerHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 const contactA = { id: randomUUID() };
 const contactB = { id: randomUUID() };
@@ -316,21 +319,21 @@ d('public bearer-token routes establish a tenant context from the credential (#2
       {
         id: signA.id, tenantId: TENANT_A, documentId: docA.id, provider: 'internal', status: 'sent',
         signers: [
-          { name: 'Signer One', email: 'one.a@example.test', token: SIGNER_A1 },
-          { name: 'Signer Two', email: 'two.a@example.test', token: SIGNER_A2 },
+          { name: 'Signer One', email: 'one.a@example.test', tokenHash: signerHash(SIGNER_A1) },
+          { name: 'Signer Two', email: 'two.a@example.test', tokenHash: signerHash(SIGNER_A2) },
         ],
       },
       {
         id: signA2.id, tenantId: TENANT_A, documentId: docA.id, provider: 'internal', status: 'sent',
-        signers: [{ name: 'Solo', email: 'solo.a@example.test', token: SIGNER_SOLO }],
+        signers: [{ name: 'Solo', email: 'solo.a@example.test', tokenHash: signerHash(SIGNER_SOLO) }],
       },
       {
         id: signAWithdrawn.id, tenantId: TENANT_A, documentId: docAWithdrawn.id, provider: 'internal', status: 'sent',
-        signers: [{ name: 'Withdrawn signer', email: 'wd.a@example.test', token: SIGNER_WITHDRAWN }],
+        signers: [{ name: 'Withdrawn signer', email: 'wd.a@example.test', tokenHash: signerHash(SIGNER_WITHDRAWN) }],
       },
       {
         id: signB.id, tenantId: TENANT_B, documentId: docB.id, provider: 'internal', status: 'sent',
-        signers: [{ name: 'Signer B', email: 'one.b@example.test', token: SIGNER_B }],
+        signers: [{ name: 'Signer B', email: 'one.b@example.test', tokenHash: signerHash(SIGNER_B) }],
       },
     ]);
 
@@ -543,14 +546,16 @@ d('public bearer-token routes establish a tenant context from the credential (#2
     expect(countOf(await asRole('SELECT count(*)::int AS n FROM quotes', { 'app.portal_lookup_token': CSAT_A }))).toBe(0);
     expect(countOf(await asRole('SELECT count(*)::int AS n FROM signing_requests', { 'app.portal_lookup_token': CSAT_A }))).toBe(0);
 
-    expect(countOf(await asRole('SELECT count(*)::int AS n FROM signing_requests', { 'app.portal_lookup_token': SIGNER_A1 }))).toBe(1);
-    expect(countOf(await asRole('SELECT count(*)::int AS n FROM quotes', { 'app.portal_lookup_token': SIGNER_A1 }))).toBe(0);
-    expect(countOf(await asRole('SELECT count(*)::int AS n FROM csat_surveys', { 'app.portal_lookup_token': SIGNER_A1 }))).toBe(0);
+    expect(countOf(await asRole('SELECT count(*)::int AS n FROM signing_requests', { 'app.portal_lookup_token': signerHash(SIGNER_A1) }))).toBe(1);
+    // 0168: the raw token is not stored, so presenting it to the policy arms nothing.
+    expect(countOf(await asRole('SELECT count(*)::int AS n FROM signing_requests', { 'app.portal_lookup_token': SIGNER_A1 }))).toBe(0);
+    expect(countOf(await asRole('SELECT count(*)::int AS n FROM quotes', { 'app.portal_lookup_token': signerHash(SIGNER_A1) }))).toBe(0);
+    expect(countOf(await asRole('SELECT count(*)::int AS n FROM csat_surveys', { 'app.portal_lookup_token': signerHash(SIGNER_A1) }))).toBe(0);
 
     // Measured, not assumed: RLS is row-granular, so a co-signer's token admits the
     // WHOLE request row — including the other signer's token. `0123` says so in
     // plain terms and the signing-page test below is what keeps that honest.
-    expect(countOf(await asRole('SELECT count(*)::int AS n FROM signing_requests', { 'app.portal_lookup_token': SIGNER_A2 }))).toBe(1);
+    expect(countOf(await asRole('SELECT count(*)::int AS n FROM signing_requests', { 'app.portal_lookup_token': signerHash(SIGNER_A2) }))).toBe(1);
 
     // Unissued credentials arm nothing on any table.
     for (const table of ['quotes', 'csat_surveys', 'signing_requests']) {
@@ -765,6 +770,8 @@ d('public bearer-token routes establish a tenant context from the credential (#2
     // turn that internal array into a response body.
     const raw = JSON.stringify(body);
     expect(raw, 'a co-signer token must never reach the signer page').not.toContain(SIGNER_A2);
+    expect(raw, 'no stored token digest reaches the signer page').not.toContain(signerHash(SIGNER_A1));
+    expect(raw).not.toContain(signerHash(SIGNER_A2));
     expect(raw).not.toMatch(/"signers"\s*:/);
     for (const value of TENANT_B_VALUES) expect(raw, `tenant B value ${value} leaked into the signing page`).not.toContain(value);
   });
@@ -777,8 +784,11 @@ d('public bearer-token routes establish a tenant context from the credential (#2
 
     const storedSolo = await rowIn(TENANT_A, `SELECT status, signers FROM signing_requests WHERE id = $1`, [signA2.id]);
     expect(storedSolo[0].status).toBe('signed');
-    const soloSigners = storedSolo[0].signers as { signedAt?: string }[];
+    const soloSigners = storedSolo[0].signers as { signedAt?: string; tokenHash?: string; token?: string }[];
     expect(soloSigners[0].signedAt, 'the per-signer stamp is written').toBeTruthy();
+    // 0168: the write keeps the digest and never stores the raw token.
+    expect(soloSigners[0].tokenHash).toBe(signerHash(SIGNER_SOLO));
+    expect(soloSigners[0]).not.toHaveProperty('token');
 
     const repeated = await signCall('POST', SIGNER_SOLO, { action: 'sign' });
     expect(repeated.status, 'a signer cannot answer twice').toBe(409);

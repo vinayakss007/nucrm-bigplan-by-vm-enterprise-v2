@@ -1191,6 +1191,13 @@
       "when": 1798178863736,
       "tag": "0167_rule_sends_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1798265263736,
+      "tag": "0168_esignature_signer_token_hash",
+      "breakpoints": true
     }
   ]
 }
