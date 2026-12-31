@@ -11,7 +11,7 @@ import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { customFieldDefs } from '@/drizzle/schema';
 import { featureRegistry } from '@/drizzle/schema';
-import { eq, and, asc, desc, sql, isNull } from 'drizzle-orm';
+import { eq, and, asc, desc, isNull } from 'drizzle-orm';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
