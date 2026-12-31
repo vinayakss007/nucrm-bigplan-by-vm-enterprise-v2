@@ -104,17 +104,18 @@ export const POST = withApiRoute(async (request: NextRequest,
 
     // #2698 — the activity insert below lands on a row the caller may not be
     // allowed to touch. Pre-read the owners as contacts/[id]:304-316 does.
-    if (!can(ctx, 'contacts.view_all')) {
-      const [row] = await db
-        .select({ assignedTo: contacts.assignedTo, createdBy: contacts.createdBy })
-        .from(contacts)
-        .where(and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
-        .limit(1);
+    // #5475: the existence check runs for everyone. It used to sit inside the
+    // view_all branch, so an admin could POST a note onto any id, including a
+    // contact in another workspace.
+    const [target] = await db
+      .select({ assignedTo: contacts.assignedTo, createdBy: contacts.createdBy })
+      .from(contacts)
+      .where(and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
+      .limit(1);
 
-      if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-      if (row.assignedTo !== ctx.userId && row.createdBy !== ctx.userId) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-      }
+    if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!can(ctx, 'contacts.view_all') && target.assignedTo !== ctx.userId && target.createdBy !== ctx.userId) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     const rawBody = await readJsonBody(request);
     // H3 audit: the contact page sends the version its edit form holds. A note
