@@ -37,10 +37,22 @@ const m = vi.hoisted(() => {
     createdAt: 'webhookEvents.created_at',
     processedAt: 'webhookEvents.processed_at',
   };
+  const subscriptionsTable = {
+    id: 'subscriptions.id',
+    tenantId: 'subscriptions.tenant_id',
+    stripeSubscriptionId: 'subscriptions.stripe_subscription_id',
+    metadata: 'subscriptions.metadata',
+    createdAt: 'subscriptions.created_at',
+  };
   const updateSet = vi.fn();
   const whereAfterUpdate = vi.fn();
+  // finder3 #2: the checkout handler locks the tenant row and reads its subscriptions row.
+  const selectChain: Record<string, unknown> = {};
+  for (const k of ['from', 'where', 'for', 'orderBy', 'limit']) selectChain[k] = () => selectChain;
+  selectChain['then'] = (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve);
   const db: Record<string, unknown> = {
     execute: vi.fn().mockResolvedValue({ rows: [] }),
+    select: vi.fn(() => selectChain),
     transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(db)),
     insert: vi.fn(() => ({
       values: () => ({
@@ -61,11 +73,12 @@ const m = vi.hoisted(() => {
     })),
     query: {
       tenants: {
-        findFirst: vi.fn(async () => null),
+        // The tenant exists, is not suspended, and has no subscription on record yet.
+        findFirst: vi.fn(async () => ({ id: '10000000-0000-4000-8000-000000000001', status: 'trialing', stripeSubscriptionId: null })),
       },
     },
   };
-  return { db, tenantTable, webhookEventsTable, updateSet, whereAfterUpdate };
+  return { db, tenantTable, webhookEventsTable, subscriptionsTable, updateSet, whereAfterUpdate };
 });
 
 const getCheckoutSession = vi.fn();
@@ -74,6 +87,8 @@ vi.mock('@/drizzle/db', () => ({ db: m.db }));
 vi.mock('@/drizzle/schema', () => ({
   tenants: m.tenantTable,
   webhookEvents: m.webhookEventsTable,
+  subscriptions: m.subscriptionsTable,
+  plans: { id: 'plans.id' },
 }));
 vi.mock('drizzle-orm', async (importOriginal) => ({
   ...await importOriginal<typeof import('drizzle-orm')>(),

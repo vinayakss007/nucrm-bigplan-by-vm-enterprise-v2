@@ -6,18 +6,24 @@
 /**
  * POST /api/tenant/billing/checkout
  *
- * Creates a Stripe Checkout Session for the requested plan and returns the
+ * A tenant with no live Stripe subscription gets a Checkout Session and the
  * hosted URL. The billing page redirects the browser to that URL; once the
  * user completes payment Stripe fires `checkout.session.completed` and the
  * webhook persists the customer + subscription IDs.
  *
- * Body: { plan_id: string }
- * Response: { url: string }
+ * A tenant that already has a live subscription is re-priced in place
+ * (prorated) and gets no checkout: a second Checkout Session would open a
+ * second subscription and bill both plans every month (finder3 #2). The
+ * `customer.subscription.updated` webhook then moves the tenant's plan.
+ *
+ * Body: { plan: string, interval?: 'month' | 'year' }
+ * Response: { url, sessionId } or { url: null, changed: true, plan, interval, status }
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { createCheckoutSession, createPortalSession, getPriceId, isStripeConfigured } from '@/lib/stripe';
+import { changeSubscriptionPlan, findLiveSubscription } from '@/lib/billing/stripe-plan-change';
 import { db } from '@/drizzle/db';
 import { tenants } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
@@ -25,6 +31,7 @@ import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
 
 const checkoutSchema = z.object({
   plan: z.enum(['starter', 'pro', 'enterprise'], { message: 'Invalid plan. Choose starter, pro, or enterprise.' }),
@@ -64,11 +71,37 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // Get tenant info for checkout
     const tenant = await db.query.tenants.findFirst({
       where: eq(tenants.id, ctx.tenantId),
-      columns: { id: true, stripeCustomerId: true, billingEmail: true, name: true },
+      columns: { id: true, stripeCustomerId: true, stripeSubscriptionId: true, billingEmail: true, name: true },
     });
 
     if (!tenant) {
       return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    }
+
+    const live = await findLiveSubscription(tenant.stripeSubscriptionId);
+    if (live.kind === 'pending') {
+      return NextResponse.json(apiFail('SUBSCRIPTION_INCOMPLETE',
+        'Your subscription is waiting for its first payment. Complete or cancel it before changing plan.'), { status: 409 });
+    }
+    if (live.kind === 'live') {
+      const changed = await changeSubscriptionPlan({
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        subscription: live.subscription,
+        plan,
+        interval,
+        priceId,
+      });
+      if (!changed.ok) {
+        return NextResponse.json(apiFail('ALREADY_ON_PLAN', 'You are already on this plan.'), { status: 409 });
+      }
+      return NextResponse.json({
+        url: null,
+        changed: true,
+        plan,
+        interval,
+        status: changed.subscription.status ?? null,
+      });
     }
 
     const session = await createCheckoutSession({
