@@ -188,12 +188,28 @@ export class PinnedSlot {
     this.raw = undefined;
     this.serialized = undefined;
     this.leakId = undefined;
-    try {
-      await raw.query(this.deps.resetSql);
-    } catch {
-      // The pool's own release handler re-resets; never mask the caller's error.
+    // A scope can end with its transaction still open or aborted (a handler
+    // that threw past its rollback, a cancelled statement). Returning that
+    // client poisoned the pool: every later request that drew it failed its
+    // BEGIN with 25P02 "current transaction is aborted" (live sim 2026-12-31:
+    // 1,475 of 4,345 calls were 500s, at 27 ms median latency). Roll it back;
+    // a client that still isn't idle, or whose tenant reset fails, is
+    // destroyed instead of being handed to the next request.
+    const txStatus = (c: PoolClient) => (c as { getTransactionStatus?: () => string | null }).getTransactionStatus?.();
+    let healthy = true;
+    if (txStatus(raw) === 'T' || txStatus(raw) === 'E') {
+      try { await raw.query('ROLLBACK'); } catch { healthy = false; }
     }
-    raw.release();
+    if (healthy) {
+      try {
+        await raw.query(this.deps.resetSql);
+      } catch {
+        healthy = false;
+      }
+    }
+    const status = txStatus(raw);
+    if (status !== undefined && status !== null && status !== 'I') healthy = false;
+    raw.release(healthy ? undefined : true);
     if (leakId !== undefined) releaseClient(leakId);
     return true;
   }
