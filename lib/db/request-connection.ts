@@ -61,7 +61,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { Client, type PoolClient } from 'pg';
 import { getPool } from './pool';
-import { trackClient, releaseClient } from './leak-detector';
+import { trackClient, releaseClient } from './leak-detector'; import { releaseClean } from './release-clean';
 import { getTenantCarrier } from './tenant-carrier';
 import { PinnedSlot } from './pinned-slot';
 
@@ -429,8 +429,7 @@ export async function runParallelReads<T extends readonly unknown[]>(
       });
     } finally {
       try { await drainClientQueries(raw); } catch { /* best-effort drain */ }
-      try { await raw.query(RESET_TENANT_GUCS_SQL); } catch { /* pool release re-resets */ }
-      raw.release();
+      await releaseClean(raw, RESET_TENANT_GUCS_SQL); // rolls back or destroys a dirty client
       releaseClient(leakId);
     }
   };

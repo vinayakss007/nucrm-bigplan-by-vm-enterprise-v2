@@ -32,6 +32,7 @@
 import type { PoolClient } from 'pg';
 import { getPool } from './pool';
 import { trackClient, releaseClient } from './leak-detector';
+import { releaseClean, inTransaction } from './release-clean';
 
 export interface PinnedSlotDeps {
   /** Wrap a raw client so its queries queue one at a time. */
@@ -48,6 +49,9 @@ interface GucSnapshot {
 }
 
 type QueryArgs = Parameters<PoolClient['query']>;
+
+/** How long a closing scope waits for a detached transaction on its client to end. */
+export const OPEN_TRANSACTION_WAIT_MS = 5_000;
 
 const SNAPSHOT_SQL =
   'SELECT g.name, current_setting(g.name, true) AS value FROM unnest($1::text[]) AS g(name)';
@@ -130,7 +134,15 @@ export class PinnedSlot {
   async query(...args: QueryArgs): Promise<unknown> {
     // Detached work that outlives the scope gets a one-shot checkout with no
     // tenant context (fail closed under RLS), never a client nobody releases.
-    if (this.closed) return this.queryAfterClose(args);
+    if (this.closed) {
+      // A detached transaction still open on the held client (BEGIN ran before the
+      // scope closed) finishes on that client: its INSERT and its COMMIT/ROLLBACK
+      // must not go to a fresh connection (2026-12-31 incident). close() waits
+      // for it below.
+      const held = this.serialized;
+      if (held && this.raw && inTransaction(this.raw)) return this.runOnHeld(held, args);
+      return this.queryAfterClose(args);
+    }
     const client = await this.acquire();
     this.inFlight++;
     try {
@@ -140,6 +152,15 @@ export class PinnedSlot {
       if (this.releasedDepth > 0 && this.inFlight === 0) {
         await this.release(true).catch(() => false);
       }
+    }
+  }
+
+  private async runOnHeld(held: PoolClient, args: QueryArgs): Promise<unknown> {
+    this.inFlight++;
+    try {
+      return await (held.query as (...a: QueryArgs) => Promise<unknown>)(...args);
+    } finally {
+      this.inFlight--;
     }
   }
 
@@ -171,6 +192,16 @@ export class PinnedSlot {
       await this.deps.drain(raw);
     } catch {
       // Best effort, as at scope exit.
+    }
+    if (!keepContext) {
+      // Scope exit with a detached transaction still open: give it a moment to
+      // COMMIT or ROLLBACK on this client before the reset. The rollback below (#5595) rolls
+      // back (or destroys the client) if it never does.
+      const deadline = Date.now() + OPEN_TRANSACTION_WAIT_MS;
+      while (inTransaction(raw) && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 20));
+        try { await this.deps.drain(raw); } catch { /* best effort */ }
+      }
     }
     if (keepContext) {
       const status = (raw as { getTransactionStatus?: () => string | null }).getTransactionStatus?.();
@@ -231,7 +262,7 @@ export class PinnedSlot {
       await raw.query(this.deps.resetSql);
       return await (raw.query as (...a: QueryArgs) => Promise<unknown>)(...args);
     } finally {
-      raw.release();
+      await releaseClean(raw, this.deps.resetSql);
     }
   }
 

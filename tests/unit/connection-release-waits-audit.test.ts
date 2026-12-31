@@ -117,6 +117,32 @@ describe('withConnectionReleased (request-connection + pinned-slot)', () => {
     expect(pool.checkedOut).toBe(0);
   });
 
+  it('a detached transaction that outlives the scope finishes on its own client, then the client is released idle (2026-12-31 incident)', async () => {
+    const { withPinnedConnection, getPinnedClient } = await import('@/lib/db/request-connection');
+    let detached: Promise<void> | undefined;
+    await withPinnedConnection(async () => {
+      const c = getPinnedClient()!;
+      // fire-and-forget work: BEGIN now, the rest after the handler returned
+      detached = (async () => {
+        await c.query('BEGIN');
+        await new Promise((r) => setTimeout(r, 50));
+        await c.query('INSERT INTO notifications VALUES (1)');
+        await c.query('COMMIT');
+      })();
+      await new Promise((r) => setTimeout(r, 5));
+    });
+    await detached;
+    const [only] = clients();
+    expect(clients()).toHaveLength(1); // no fresh connection for the INSERT/COMMIT
+    expect(only!.queries.indexOf('INSERT INTO notifications VALUES (1)')).toBeGreaterThan(only!.queries.indexOf('BEGIN'));
+    // the reset ran only after COMMIT, and the client went back idle
+    const reset = only!.queries.findIndex((q) => q.startsWith("SELECT set_config('app.current_tenant', ''"));
+    expect(reset).toBeGreaterThan(only!.queries.indexOf('COMMIT'));
+    expect(only!.status).toBe('I');
+    expect(only!.released).toBe(true);
+    expect(pool.checkedOut).toBe(0);
+  });
+
   it('keeps the client inside an open transaction', async () => {
     const { withConnectionReleased, withPinnedConnection, getPinnedClient } = await import('@/lib/db/request-connection');
     await withPinnedConnection(async () => {
