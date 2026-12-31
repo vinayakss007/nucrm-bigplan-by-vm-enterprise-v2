@@ -75,7 +75,8 @@ export async function handleHardBounce(scope: AttributedScope, email: string, ev
         // An exact scope already names the row the send went to; the address
         // check stays so a mismatched pair cannot flag a different contact.
         ...(scope.kind === 'exact' ? [eq(contacts.id, scope.contactId)] : []),
-        eq(contacts.email, email),
+        // finder3 #10: contacts keep the address as typed; the event's is lower-cased.
+        sql`lower(${contacts.email}) = ${email.toLowerCase()}`,
         eq(contacts.doNotContact, false),
         isNull(contacts.deletedAt)
       ))
@@ -147,7 +148,8 @@ export async function handleReply(scope: AttributedScope, email: string): Promis
         // for a reply that belonged to someone else's campaign.
         eq(contacts.tenantId, scope.tenantId),
         ...(scope.kind === 'exact' ? [eq(contacts.id, scope.contactId)] : []),
-        eq(contacts.email, email),
+        // finder3 #10: contacts keep the address as typed; the event's is lower-cased.
+        sql`lower(${contacts.email}) = ${email.toLowerCase()}`,
         isNull(contacts.deletedAt)
       ))
       .limit(1));
@@ -194,7 +196,8 @@ export async function handleSoftBounce(scope: AttributedScope, email: string): P
       .where(and(
         eq(contacts.tenantId, scope.tenantId),
         ...(scope.kind === 'exact' ? [eq(contacts.id, scope.contactId)] : []),
-        eq(contacts.email, email),
+        // finder3 #10: contacts keep the address as typed; the event's is lower-cased.
+        sql`lower(${contacts.email}) = ${email.toLowerCase()}`,
         eq(contacts.doNotContact, false),
         isNull(contacts.deletedAt)
       )));

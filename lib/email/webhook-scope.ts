@@ -3,7 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { emailTracking } from '@/drizzle/schema';
 import { NO_USER_SENTINEL, setTenantContext, withTrackingLookupContext } from '@/lib/db/rls';
 
@@ -20,22 +20,22 @@ import { NO_USER_SENTINEL, setTenantContext, withTrackingLookupContext } from '@
  * There is no per-tenant provider configuration to key on either: sending goes
  * through one platform Resend account and one `SMTP_FROM_EMAIL`, so the `from`
  * address identifies the platform, not a customer. The only fact that does
- * identify a workspace is our own send record — `email_tracking`, written per
- * sequence email with the tenant, the contact and the recipient.
+ * identify a workspace is our own send record — an `email_tracking` row with
+ * the tenant, the contact, the recipient and the provider message id. Sequence
+ * sends write one (lib/email/tracking.ts), and since finder3 #10 so does every
+ * sendEmail() call that names its tenant (lib/email/send-record.ts).
  *
- * So attribution is, in order:
- *  1. exact — the event's `email_id` matches the provider message id we stored
- *     when sending (#2406 partner change in lib/email/tracking.ts);
- *  2. unique mailer — exactly one workspace has ever been sent to this
- *     address, so the bounce can only belong to it;
- *  3. otherwise unattributed, and the caller DROPS the event.
+ * So attribution is by the event's `email_id` only: it must match the provider
+ * message id we stored for that send. Anything else is unattributed and the
+ * caller DROPS it.
  *
- * (3) is deliberate. Choosing "apply to every workspace holding this address"
- * keeps the leak; choosing "the most recent send" is a guess that writes a
- * compliance flag against a customer's data on a guess. A dropped event costs
- * one stale `do_not_contact` on the workspace we could not identify; a wrong
- * one silently suppresses another customer's mailing list with no audit trail.
- * Events we cannot attribute are logged for that reason.
+ * finder3 #10 removed the old second rule, "exactly one workspace has ever
+ * mailed this address": a bounce for a message tenant A sent (with no tracking
+ * row) was applied to tenant B whenever B alone had once sent a sequence email
+ * to that address, a cross-tenant `do_not_contact` write. A dropped event costs
+ * one stale flag on the workspace we could not identify; a wrong one silently
+ * suppresses another customer's contact with no audit trail. Events we cannot
+ * attribute are logged for that reason.
  */
 export type EventIdentity = {
   /** `event.data.email_id` — Resend's message id; null when absent. */
@@ -51,8 +51,9 @@ export type RecipientScope =
   | { kind: 'tenant'; tenantId: string }
   | {
       kind: 'unattributed';
-      reason: 'no-send-record' | 'ambiguous';
-      /** Workspaces that have mailed this address (empty for no-send-record). */
+      /** no-message-id: the event has no `email_id`; no-send-record: no send carries it. */
+      reason: 'no-send-record' | 'no-message-id';
+      /** Kept for the route's log line; always empty since attribution is by message id only. */
       candidates: string[];
     };
 
@@ -60,23 +61,19 @@ export type RecipientScope =
 export type AttributedScope = Extract<RecipientScope, { kind: 'exact' | 'tenant' }>;
 
 /**
- * The policy, split out from the queries so it can be tested without a
- * database. `exactMatch` is the message-id hit, `mailers` the distinct
- * tenant ids that have ever sent to this address.
+ * The policy, split out from the query so it can be tested without a
+ * database. `exactMatch` is the send record whose message id equals the
+ * event's `email_id` (null when the event had none, or no send matched).
  */
 export function chooseScope(
   exactMatch: { tenantId: string; contactId: string | null } | null,
-  mailers: string[],
+  hadMessageId = true,
 ): RecipientScope {
   if (exactMatch?.contactId) {
     return { kind: 'exact', tenantId: exactMatch.tenantId, contactId: exactMatch.contactId };
   }
   if (exactMatch) return { kind: 'tenant', tenantId: exactMatch.tenantId };
-
-  const tenants = [...new Set(mailers)].filter(Boolean);
-  if (tenants.length === 1) return { kind: 'tenant', tenantId: tenants[0]! };
-  if (tenants.length === 0) return { kind: 'unattributed', reason: 'no-send-record', candidates: [] };
-  return { kind: 'unattributed', reason: 'ambiguous', candidates: tenants.sort() };
+  return { kind: 'unattributed', reason: hadMessageId ? 'no-send-record' : 'no-message-id', candidates: [] };
 }
 
 /**
@@ -99,22 +96,9 @@ async function findByMessageId(emailId: string): Promise<{ tenantId: string; con
   return row ?? null;
 }
 
-/** Every workspace we have ever mailed this address to. */
-async function tenantsThatMailed(recipient: string): Promise<string[]> {
-  const rows = await withTrackingLookupContext((tx) =>
-    tx
-      .select({ tenantId: emailTracking.tenantId })
-      .from(emailTracking)
-      .where(sql`LOWER(${emailTracking.recipient}) = ${recipient.toLowerCase()}`)
-      .groupBy(emailTracking.tenantId));
-  return rows.map((r) => r.tenantId);
-}
-
 export async function resolveRecipientScope(ev: EventIdentity): Promise<RecipientScope> {
-  const exact = ev.emailId ? await findByMessageId(ev.emailId) : null;
-  if (exact) return chooseScope(exact, []);
-  const mailers = await tenantsThatMailed(ev.recipient);
-  return chooseScope(null, mailers);
+  if (!ev.emailId) return chooseScope(null, false);
+  return chooseScope(await findByMessageId(ev.emailId));
 }
 
 /**
