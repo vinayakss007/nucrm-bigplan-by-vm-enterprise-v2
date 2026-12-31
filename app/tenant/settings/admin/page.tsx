@@ -11,6 +11,7 @@ import { cn, formatDate, formatCurrency } from '@/lib/utils';
 import Link from 'next/link';
 import SettingsEmptyState from '@/components/shared/settings-empty-state';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 // GET /api/tenant/workspace answers `{ data: flatRow }`: tenant columns are
 // camelCase aliases, the joined plan columns are snake_case (see
@@ -46,15 +47,19 @@ interface Member {
 }
 
 export default function OrganizationAdminPage() {
+  // Admin-only (members needs team.view): a direct visit by anyone else showed a failed-read card.
+  const { isAdmin, ready } = useSettingsIdentity();
   // #1328: load org overview + members via TanStack Query (was raw fetch +
   // useEffect + manual client cache + interval refetch).
   const { data: orgData, isLoading: orgLoading, error: orgError, refetch: refetchOrg } = useApiQuery<{ data?: WorkspaceOverview }>(
     ['tenant', 'workspace'],
     '/api/tenant/workspace',
+    { enabled: isAdmin },
   );
   const { data: membersData, isLoading: membersLoading, error: membersError, refetch: refetchMembers } = useApiQuery<{ data?: Member[] }>(
     ['tenant', 'members'],
     '/api/tenant/members',
+    { enabled: isAdmin },
   );
 
   const loading = orgLoading || membersLoading;
@@ -76,7 +81,11 @@ export default function OrganizationAdminPage() {
   const membersStale = Boolean(membersError) && Boolean(membersData);
   const membersReason = membersError?.message || 'no response from the server';
 
-  if (loading) {
+  if (ready && !isAdmin) {
+    return <div className="flex flex-col items-center justify-center py-24 gap-2 text-center"><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only workspace administrators can view the organization overview.</p></div>;
+  }
+
+  if (!ready || loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="w-6 h-6 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />

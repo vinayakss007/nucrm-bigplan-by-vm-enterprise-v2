@@ -57,14 +57,23 @@ export default function PortalSettingsPage() {
 
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
+    ['tenant', 'me'],
+    '/api/tenant/me',
+  );
+  // Both portal reads are admin-only: skip them for everyone else, and gate before the
+  // failed-read branch (a non-admin used to see "Failed to load your portal settings").
+  const isAdmin = meData?.is_admin ?? false;
   // #1328: load config + clients via TanStack Query (was raw fetch + useEffect).
   const { data: configData, isLoading: configLoading, error: configError, refetch: refetchConfig } = useApiQuery<{ data?: PortalConfig }>(
     ['tenant', 'portal', 'config'],
     '/api/tenant/portal/config',
+    { enabled: isAdmin },
   );
   const { data: clientsData, isLoading: clientsLoading, error: clientsError, refetch: refetchClients } = useApiQuery<{ data?: PortalClient[] }>(
     ['tenant', 'portal', 'clients'],
     '/api/tenant/portal/clients',
+    { enabled: isAdmin },
   );
   const loading = configLoading || clientsLoading;
   const clients: PortalClient[] = clientsData?.data ?? [];
@@ -81,11 +90,6 @@ export default function PortalSettingsPage() {
   const clientsStale = Boolean(clientsError) && Boolean(clientsData);
   const configReason = configError?.message || 'no response from the server';
   const clientsReason = clientsError?.message || 'no response from the server';
-  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
-    ['tenant', 'me'],
-    '/api/tenant/me',
-  );
-  const isAdmin = meData?.is_admin ?? false;
 
   // Seed the editable config once from the query.
   useEffect(() => {
@@ -163,6 +167,9 @@ export default function PortalSettingsPage() {
     });
   };
 
+  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage portal settings.</p></div>;
+
   if (loading) {
     return <div className="flex items-center justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
   }
@@ -181,8 +188,6 @@ export default function PortalSettingsPage() {
     );
   }
 
-  if (meLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
-  if (!isAdmin) return <div className="flex flex-col items-center justify-center py-24 gap-3 text-center"><ShieldX className="w-10 h-10 text-muted-foreground/40" /><p className="font-medium">Admin access required</p><p className="text-sm text-muted-foreground">Only administrators can manage portal settings.</p></div>;
 
   return (
     <div className="space-y-6 animate-fade-in">

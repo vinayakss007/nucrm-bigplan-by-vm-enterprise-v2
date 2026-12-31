@@ -13,7 +13,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 import InlineErrorState from '@/components/shared/inline-error-state';
 
-type MemberApiRow = { userId: string; fullName?: string | null; email: string };
+type MemberApiRow = { userId: string; fullName?: string | null; email?: string };
 
 type OOO = {
   enabled: boolean;
@@ -49,7 +49,8 @@ export default function OutOfOfficePage() {
   );
   const { data: membersData, isLoading: membersLoading, error: membersError, refetch: refetchMembers } = useApiQuery<{ data?: MemberApiRow[] }>(
     ['tenant', 'members', 'for-ooo'],
-    '/api/tenant/members',
+    // Assignee view: any member can pick a delegate (the full roster needs team.view).
+    '/api/tenant/members?view=assignees',
   );
   const { data: meData, isLoading: meLoading, error: meError, refetch: refetchMe } = useApiQuery<{ user?: { id?: string | null } }>(
     ['tenant', 'me'],
@@ -67,7 +68,7 @@ export default function OutOfOfficePage() {
   const meReason = meError?.message || 'no response from the server';
   const meId = meData?.user?.id ?? null;
   const members = useMemo(
-    () => (membersData?.data ?? []).map((m) => ({ user_id: m.userId, full_name: m.fullName ?? m.email, email: m.email })),
+    () => (membersData?.data ?? []).map((m) => ({ user_id: m.userId, full_name: m.fullName ?? m.email ?? 'Teammate', email: m.email })),
     [membersData],
   );
 
