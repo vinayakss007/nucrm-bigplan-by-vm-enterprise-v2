@@ -10,6 +10,7 @@ import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { createToken, hashToken } from '@/lib/auth/session';
 import { logger } from '@/lib/logger';
+import { isUnverifiedPasswordAccount, SsoAccountLinkRefused, UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE } from '@/lib/auth/sso/account-link';
 import { withSecurityContext, withTenantContext, withAuthLookupContext } from '@/lib/db/rls';
 import { isDomainVerified } from '@/lib/auth/sso/domain-verification';
 import { decideSsoLogin, SsoLoginRefused, SSO_DENY } from '@/lib/auth/sso/login-policy';
@@ -251,13 +252,11 @@ export async function handleSSOCallback(
   // #3401: refuse, do not filter. A filtered read would hide a deleted account
   // and the sign-in would be judged as a brand-new address.
   if (existing?.deletedAt) throw new Error('This account is no longer active');
-
-  // finder3 #1: the same account rules as the OIDC callback
-  // (lib/auth/sso/login-policy.ts). This legacy path has no domain proof (the
-  // settings form cannot store one), so it signs in only an existing, active,
-  // single-workspace member of this tenant, never a super admin, and never
-  // creates or links an account. Memberships are read under the security
-  // context: nothing is authenticated yet.
+  // finder3 #1: the same account rules as the OIDC callback (lib/auth/sso/login-policy.ts).
+  // This legacy path has no domain proof (the settings form cannot store one), so it
+  // signs in only an existing, active, single-workspace member of this tenant, never a
+  // super admin, and never creates or links an account. Memberships are read under
+  // the security context: nothing is authenticated yet.
   const domainVerified = isDomainVerified(config, email.split('@')[1] || '');
   const facts = existing
     ? await withSecurityContext((tx) => readSsoMembershipFacts(tx, existing.id, tenantId))
@@ -269,8 +268,10 @@ export async function handleSSOCallback(
     otherActiveMemberships: facts.otherActiveMemberships,
   });
   if (!decision.allow) throw new SsoLoginRefused(decision.reason);
-  // This path never provisions: only a plain active member gets through.
+  // This path never provisions: only a plain active member gets through, and never
+  // an unverified password account (finder3 #7, lib/auth/sso/account-link.ts).
   if (decision.action !== 'member' || !existing) throw new SsoLoginRefused(SSO_DENY.notMember);
+  if (isUnverifiedPasswordAccount(existing)) throw new SsoAccountLinkRefused(UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE);
   const userId = existing.id;
 
   // Create SSO session + JWT token atomically
