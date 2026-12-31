@@ -15,6 +15,8 @@ import { cn, formatDate } from '@/lib/utils';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Order {
   id: string;
@@ -81,6 +83,9 @@ export default function OrderDetailPage() {
     { enabled: !!id },
   );
   const order = data?.data;
+  // Orders carry no currency column: amounts are in the workspace currency (was a literal `$`).
+  const workspaceCurrency = useWorkspaceCurrency();
+  const money = (v: string | number | null | undefined) => formatMoney(v ?? 0, workspaceCurrency);
 
   // #2872: saving the edit form and every status move (Move to…, Cancel Order) end in
   // `invalidate()`, which targets ORDER_QUERY(id) — this exact key — so the normal state right
@@ -382,29 +387,29 @@ export default function OrderDetailPage() {
               <div className="space-y-2 max-w-xs ml-auto">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span>${parseFloat(order.subtotal).toFixed(2)}</span>
+                  <span>{money(order.subtotal)}</span>
                 </div>
                 {order.discountAmount && parseFloat(order.discountAmount) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Discount</span>
-                    <span className="text-red-600">-${parseFloat(order.discountAmount).toFixed(2)}</span>
+                    <span className="text-red-600">-{money(order.discountAmount)}</span>
                   </div>
                 )}
                 {order.taxAmount && parseFloat(order.taxAmount) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Tax</span>
-                    <span>${parseFloat(order.taxAmount).toFixed(2)}</span>
+                    <span>{money(order.taxAmount)}</span>
                   </div>
                 )}
                 {order.shippingAmount && parseFloat(order.shippingAmount) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Shipping</span>
-                    <span>${parseFloat(order.shippingAmount).toFixed(2)}</span>
+                    <span>{money(order.shippingAmount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm font-bold border-t border-border pt-2">
                   <span>Total</span>
-                  <span className="text-violet-600">${parseFloat(order.totalAmount).toFixed(2)}</span>
+                  <span className="text-violet-600">{money(order.totalAmount)}</span>
                 </div>
               </div>
             </div>
