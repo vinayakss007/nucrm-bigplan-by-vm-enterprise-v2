@@ -8,8 +8,10 @@ import type { WidgetProps } from '@/types/dashboard';
 import { Receipt, Clock, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import Link from 'next/link';
 import { formatCurrency } from '@/lib/utils';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 export default function InvoicesWidget({ data }: WidgetProps) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const d = data ?? {};
   const statuses = [
     { label: 'Draft', count: d.draft ?? 0, icon: Receipt, color: 'text-slate-500' },
@@ -26,7 +28,7 @@ export default function InvoicesWidget({ data }: WidgetProps) {
       </div>
       <div className="flex items-center gap-3 mb-3">
         <span className="text-2xl font-black tabular-nums">
-          {formatCurrency(Number(d.totalOutstanding ?? 0))}
+          {formatCurrency(Number(d.totalOutstanding ?? 0), workspaceCurrency)}
         </span>
         <span className="text-xs font-semibold text-muted-foreground">outstanding</span>
       </div>

@@ -33,6 +33,7 @@ import toast from 'react-hot-toast'
 import { useDeleteWithUndo } from '@/lib/use-delete-with-undo'
 import { InlineContactCreate, InlineCompanyCreate } from '@/components/tenant/inline-create-dialog'
 import { track } from '@/lib/analytics/client'
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const STAGES = [
   { id: 'lead', label: 'Lead', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
@@ -72,6 +73,7 @@ interface Props {
 }
 
 export default function DealsDataTable({ initialDeals, contacts: initialContacts, companies: initialCompanies, teamMembers, permissions }: Props) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const router = useRouter()
   const [deals, setDeals] = useState(() => initialDeals.slice(0, 20)) // #4988: one server-backed page, not the whole payload
   const [contactList, setContactList] = useState(initialContacts)
@@ -211,7 +213,7 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
       accessorKey: 'amount',
       header: ({ column }) => createSortableHeader('Value', 'amount').header({ column }),
       cell: ({ row }) => (
-        <div className="font-semibold text-violet-600">{formatCurrency(row.original.amount)}</div>
+        <div className="font-semibold text-violet-600">{formatCurrency(row.original.amount, workspaceCurrency)}</div>
       ),
     },
     {
@@ -278,7 +280,7 @@ export default function DealsDataTable({ initialDeals, contacts: initialContacts
         )
       },
     },
-  ], [deleteEntity, router])
+  ], [deleteEntity, router, workspaceCurrency])
 
   // ── Bulk actions ──────────────────────────────────────────
   const { customFields, segments, optionErrors, retry: retryOptions } = useEntityBulkOptions('deal')

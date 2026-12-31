@@ -25,6 +25,7 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
 import { promptLeadConverted } from '@/components/tenant/next-step-prompts';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const PIPELINE_CONFIG = {
   new: { label: 'New Lead', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: Star },
@@ -91,6 +92,7 @@ interface Props {
 }
 
 export default function LeadDetailClient({ lead, activities, relatedContacts, teamMembers, followUps = [], followUpsLoadFailed = false }: Props) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'overview' | 'activities' | 'notes'>('overview');
   const [showEdit, setShowEdit] = useState(false);
@@ -464,7 +466,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Budget</p>
-              <p className="text-lg font-bold">{lead.budget ? formatCurrency(lead.budget) : 'Not set'}</p>
+              <p className="text-lg font-bold">{lead.budget ? formatCurrency(lead.budget, lead.budget_currency ?? workspaceCurrency) : 'Not set'}</p>
             </div>
           </div>
         </div>
@@ -691,7 +693,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                 {lead.budget && (
                   <div>
                     <p className="text-xs text-muted-foreground">Budget</p>
-                    <p className="text-sm font-medium">{formatCurrency(lead.budget)}</p>
+                    <p className="text-sm font-medium">{formatCurrency(lead.budget, lead.budget_currency ?? workspaceCurrency)}</p>
                   </div>
                 )}
                 <div>

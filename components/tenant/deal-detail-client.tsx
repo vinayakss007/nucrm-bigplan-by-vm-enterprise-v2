@@ -30,6 +30,7 @@ import { fetchJsonOrThrow, fetchJsonSafe, expectedVersion } from '@/lib/fetch-js
 import { useDealClosePrompt } from '@/components/tenant/use-deal-close-prompt';
 import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { orderRecordTabs } from '@/components/tenant/records/record-tab-order';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const DEFAULT_STAGES = [
   { id: 'lead', label: 'Lead', color: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400' },
@@ -121,6 +122,7 @@ interface Props {
 }
 
 export default function DealDetailClient({ deal, tasks, activities, followUps = [], followUpsLoadFailed = false, sourceLead = null, permissions, _tenantId, _userId }: Props) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const router = useRouter();
   const { promptStageMove, dialog: closePromptDialog } = useDealClosePrompt((href) => router.push(href));
   const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'activities' | 'documents' | 'related' | 'timeline' | 'forecast'>('overview');
@@ -327,7 +329,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                 {stageLabel}
               </Badge>
               {permissions.canViewValue && (
-                <span className="text-sm font-bold text-violet-600">{formatCurrency(Number(deal.value))}</span>
+                <span className="text-sm font-bold text-violet-600">{formatCurrency(Number(deal.value), workspaceCurrency)}</span>
               )}
               {sourceLead && (
                 <Link
@@ -385,7 +387,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="admin-card p-4 text-center">
           <DollarSign className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
-          <p className="text-xl font-bold">{permissions.canViewValue ? formatCurrency(Number(deal.value)) : '—'}</p>
+          <p className="text-xl font-bold">{permissions.canViewValue ? formatCurrency(Number(deal.value), workspaceCurrency) : '—'}</p>
           <p className="text-xs text-muted-foreground">Value</p>
         </div>
         <div className="admin-card p-4 text-center">

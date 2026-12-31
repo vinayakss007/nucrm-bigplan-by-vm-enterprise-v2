@@ -5,17 +5,24 @@
  */
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
+import { DEFAULT_CURRENCY, normalizeCurrencyCode } from '@/lib/currency'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatCurrency(amount: number | string): string {
-  const num = typeof amount === 'string' ? parseFloat(amount) : amount
-  if (isNaN(num)) return '$0'
+/**
+ * Whole-unit money display. `currency` defaults to USD, which is right for
+ * NuCRM's own plan billing (superadmin and the tenant's subscription pages);
+ * CRM data (deals, pipeline, forecasts) passes the workspace currency from
+ * useWorkspaceCurrency() so a EUR workspace does not see dollars.
+ */
+export function formatCurrency(amount: number | string, currency: string = DEFAULT_CURRENCY): string {
+  const parsed = typeof amount === 'string' ? parseFloat(amount) : amount
+  const num = Number.isNaN(parsed) ? 0 : parsed
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: 'USD',
+    currency: normalizeCurrencyCode(currency) ?? DEFAULT_CURRENCY,
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(num)

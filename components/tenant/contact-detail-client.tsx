@@ -32,6 +32,7 @@ import type {
 import { QuickAddDeal } from './quick-add-deal';
 import { QuickAddTask, type TeamMemberOption } from './quick-add-task';
 import { orderRecordTabs } from './records/record-tab-order';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 // ── Types ─────────────────────────────────────────────────────
 interface ContactFormState {
   [key: string]: unknown;
@@ -157,6 +158,7 @@ export default function ContactDetailClient({
   tickets?: TicketRow[]; ticketsLoadFailed?: boolean; followUps?: FollowUpRow[]; followUpsLoadFailed?: boolean;
   sourceLead?: { id: string; name: string } | null;
 }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [contact, setContact]       = useState(initialContact);
   const [activities, setActivities] = useState(initialActivities);
   const [deals, setDeals]           = useState(initialDeals);
@@ -725,14 +727,14 @@ export default function ContactDetailClient({
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-base font-bold text-violet-600">{formatCurrency(Number(d.value))}</p>
+                        <p className="text-base font-bold text-violet-600">{formatCurrency(Number(d.value), workspaceCurrency)}</p>
                         <p className="text-xs text-muted-foreground">{formatRelativeTime(d.created_at)}</p>
                       </div>
                     </Link>
                   ))}
                   <div className="px-5 py-3 bg-muted/20 flex items-center justify-between">
                     <span className="text-xs font-semibold text-muted-foreground">Total pipeline</span>
-                    <span className="text-sm font-bold">{formatCurrency(deals.filter((d)=>!['lost'].includes(d.stage ?? '')).reduce((s, d)=>s+Number(d.value),0))}</span>
+                    <span className="text-sm font-bold">{formatCurrency(deals.filter((d)=>!['lost'].includes(d.stage ?? '')).reduce((s, d)=>s+Number(d.value),0), workspaceCurrency)}</span>
                   </div>
                 </div>
               )}
@@ -1104,7 +1106,7 @@ export default function ContactDetailClient({
                               <p className="text-sm font-medium mt-0.5">{entry.label}</p>
                               <div className="flex items-center gap-3 mt-1">
                                 <span className="text-xs text-muted-foreground flex items-center gap-1"><Calendar className="w-3 h-3" />{formatDate(entry.date)}</span>
-                                <span className="text-sm font-bold text-violet-600">{formatCurrency(entry.amount)}</span>
+                                <span className="text-sm font-bold text-violet-600">{formatCurrency(entry.amount, workspaceCurrency)}</span>
                               </div>
                             </div>
                             <div className="flex gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity shrink-0">

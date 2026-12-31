@@ -24,6 +24,7 @@ import { isWonStageName } from '@/lib/deals/won-stage';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { useDealClosePrompt } from '@/components/tenant/use-deal-close-prompt';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Deal {
   id: string;
@@ -63,6 +64,7 @@ interface DealCardProps {
 }
 
 const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: deal.id });
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -100,7 +102,7 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
       
       <div className="flex items-center justify-between text-xs">
         {deal.amount && (
-          <span className="font-semibold text-violet-600">{formatCurrency(parseFloat(deal.amount))}</span>
+          <span className="font-semibold text-violet-600">{formatCurrency(parseFloat(deal.amount), workspaceCurrency)}</span>
         )}
         {deal.closeDate && (
           <span className={cn('text-muted-foreground flex items-center gap-1', 
@@ -130,6 +132,7 @@ const DealCard = memo(function DealCard({ deal, isDragging }: DealCardProps) {
 });
 
 const StageColumn = memo(function StageColumn({ stage, deals, _onDealMove }: { stage: Stage; deals: Deal[]; _onDealMove: (dealId: string, newStageId: string) => void }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const total = deals.reduce((sum, d) => sum + (parseFloat(d.amount || '0') || 0), 0);
 
   return (
@@ -158,13 +161,14 @@ const StageColumn = memo(function StageColumn({ stage, deals, _onDealMove }: { s
 
       <div className="mt-3 p-2 bg-muted/50 rounded-lg">
         <div className="text-xs text-muted-foreground">Total Value</div>
-        <div className="text-lg font-bold">{formatCurrency(total)}</div>
+        <div className="text-lg font-bold">{formatCurrency(total, workspaceCurrency)}</div>
       </div>
     </div>
   );
 });
 
 export default function DealsKanbanPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const { promptStageMove, dialog: closePromptDialog } = useDealClosePrompt();
   // #4227 hydration: defer clock-derived `new Date()` to post-mount in list view.
   const [listNow, setListNow] = useState<number | null>(null);
@@ -385,9 +389,9 @@ export default function DealsKanbanPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: 'Total Deals', value: dealsFailed ? '—' : deals.length, color: '' },
-          { label: 'Pipeline Value', value: dealsFailed ? '—' : formatCurrency(totalValue), color: 'text-violet-600' },
+          { label: 'Pipeline Value', value: dealsFailed ? '—' : formatCurrency(totalValue, workspaceCurrency), color: 'text-violet-600' },
           { label: 'Won Deals', value: dealsFailed ? '—' : wonDeals.length, color: 'text-emerald-600' },
-          { label: 'Won Value', value: dealsFailed ? '—' : formatCurrency(wonValue), color: 'text-emerald-600' },
+          { label: 'Won Value', value: dealsFailed ? '—' : formatCurrency(wonValue, workspaceCurrency), color: 'text-emerald-600' },
         ].map(s => (
           <div key={s.label} className="admin-card p-3">
             <p className="text-xs text-muted-foreground">{s.label}</p>
@@ -437,7 +441,7 @@ export default function DealsKanbanPage() {
                   <div className={cn('w-3 h-3 rounded-full', stage.color)} />
                   <span className="text-sm font-semibold">{stage.name}</span>
                   <span className="text-xs text-muted-foreground">({stageDeals.length})</span>
-                  <span className="ml-auto text-xs font-semibold text-violet-600">{formatCurrency(total)}</span>
+                  <span className="ml-auto text-xs font-semibold text-violet-600">{formatCurrency(total, workspaceCurrency)}</span>
                 </div>
                 <div className="divide-y divide-border">
                   {stageDeals.map(deal => (
@@ -447,7 +451,7 @@ export default function DealsKanbanPage() {
                         {deal.contactName && <p className="text-xs text-muted-foreground">{deal.contactName}</p>}
                       </div>
                       <div className="text-right shrink-0">
-                        {deal.amount && <p className="text-sm font-semibold text-violet-600">{formatCurrency(parseFloat(deal.amount))}</p>}
+                        {deal.amount && <p className="text-sm font-semibold text-violet-600">{formatCurrency(parseFloat(deal.amount), workspaceCurrency)}</p>}
                         {deal.closeDate && <p className={cn('text-xs', listNow !== null && new Date(deal.closeDate).getTime() < listNow ? 'text-red-500' : 'text-muted-foreground')}>{listNow !== null ? formatRelativeTime(deal.closeDate) : '—'}</p>}
                       </div>
                     </div>
