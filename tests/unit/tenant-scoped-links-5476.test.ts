@@ -75,3 +75,30 @@ describe('migration 0169 tenant-scoped links (#5476)', () => {
     for (const t of ['contacts', 'companies', 'deals']) expect(absolute[`${t}_tenant_id_id_key`]).toMatch(/#5476/);
   });
 });
+
+describe('migration 0170 validates the 0169 link FKs (#5476)', () => {
+  const up = code(read('drizzle/migrations/0170_validate_tenant_scoped_links.sql'));
+
+  it('follows 0169 in the journal', () => {
+    const journal = JSON.parse(read('drizzle/migrations/meta/_journal.json')) as { entries: { idx: number; tag: string }[] };
+    const at = journal.entries.findIndex((e) => e.tag === '0170_validate_tenant_scoped_links');
+    expect(journal.entries[at - 1]?.tag).toBe('0169_tenant_scoped_links');
+    expect(journal.entries[at]!.idx).toBe(journal.entries[at - 1]!.idx + 1);
+  });
+
+  it.each(LINKS)('clears then validates %s.%s -> %s', (table, col, target) => {
+    const sweep = up.indexOf(`UPDATE "${table}" x SET "${col}" = NULL`);
+    const validate = up.indexOf(`ALTER TABLE "${table}" VALIDATE CONSTRAINT "${table}_tenant_${col}_fk";`);
+    expect(sweep).toBeGreaterThan(-1);
+    expect(validate).toBeGreaterThan(sweep);
+    // the sweep clears only links whose target is not in the row's own tenant
+    expect(up).toMatch(new RegExp(
+      `UPDATE "${table}" x SET "${col}" = NULL\\s+WHERE x\\."${col}" IS NOT NULL\\s+AND NOT EXISTS \\(SELECT 1 FROM "${target}" g WHERE g\\."id" = x\\."${col}" AND g\\."tenant_id" = x\\."tenant_id"\\);`,
+    ));
+  });
+
+  it('keeps rows: it never deletes, and sees every tenant via the super-admin policy arm', () => {
+    expect(up).not.toMatch(/\bDELETE\b/i);
+    expect(up).toContain("set_config('app.is_super_admin', 'true', true)");
+  });
+});
