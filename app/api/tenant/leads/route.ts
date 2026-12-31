@@ -267,8 +267,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       }
     }
 
-    // #3409: When intake will create a new contact, preflight checkLimit on contacts
-    // records the violation and alerts the owner before opening the write transaction.
+    // #3409: a new contact at intake preflights checkLimit (records + alerts) before the write tx.
     if (!v.contact_id) {
       let isExistingContact = false;
       if (v.email) {
@@ -288,9 +287,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       }
     }
 
-    // #2597 POST staging: a rule-matched create is held for approval. Dedup and
-    // contact/lead quota preflights above have already run. Core replay only:
-    // the staged lead keeps an explicit contact_id when one was supplied.
+    // #2597 POST staging: a rule-matched create is held for approval (dedup and quota
+    // preflights already ran); the staged lead keeps an explicit contact_id if supplied.
     const staged = await stageLeadCreateResponse(ctx, v, v);
     if (staged) return staged;
 
@@ -470,8 +468,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       newData: { email: v.email, name: `${v.first_name} ${v.last_name ?? ''}`.trim() },
     });
 
-    // Notify whoever ended up with the lead — whether the caller named them or
-    // the assignment engine routed it — as long as it is not the creator.
+    // Notify whoever ended up with the lead (named or routed), unless it is the creator.
     if (newLead.assignedTo && newLead.assignedTo !== ctx.userId) {
       createNotification({
         userId: newLead.assignedTo,
@@ -495,11 +492,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     return attachStrippedFields(NextResponse.json({ data: stripTenantId(created as Record<string, unknown>) }, { status: 201 }), stripped);
   } catch (error) {
     if (error instanceof InvalidJsonBodyError) return NextResponse.json(apiFail('INVALID_JSON_BODY', 'Invalid JSON body'), { status: 400 });
-    // #5476: a contact/company id from another workspace (or one that doesn't
-    // exist) is refused by the tenant-scoped FK as 23503. That is the caller's
-    // input, so answer 400 like the other link routes instead of a paged 500.
-    const clientErr = clientDbErrorResponse(error, 'POST');
-    if (clientErr) return clientErr;
+    // #5476: a refused link (23503) or duplicate is the caller's input: 400/409, not a paged 500.
+    const clientErr = clientDbErrorResponse(error, 'POST'); if (clientErr) return clientErr;
     await logError({ error, context: 'tenant/leads POST', requestMethod: 'POST' });
     return NextResponse.json({ error: 'Failed to create lead' }, { status: 500 });
   }
