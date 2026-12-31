@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
 
       // The quote's own currency (metadata.currency), else the workspace's, so
       // the customer sees the amounts in the currency they were quoted in.
-      const [tenant] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, contact.tenantId)).limit(1);
+      const [tenant] = await tx.select({ settings: tenants.settings }).from(tenants).where(and(eq(tenants.id, contact.tenantId), isNull(tenants.deletedAt))).limit(1);
       const workspaceCurrency = workspaceCurrencyFromSettings(tenant?.settings);
       const rows = await tx
         .select({
