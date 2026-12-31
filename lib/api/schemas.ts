@@ -233,7 +233,7 @@ export const createDealSchema = z.object({
   company_id: uuid,
   assigned_to: uuid,
   description: z.string().trim().max(2000).nullable().optional(),
-  metadata: z.record(z.string(), z.unknown()).optional().default({}),
+  metadata: z.record(z.string(), z.unknown()).optional().default({}), custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
 // #2627: `.partial()` inherits `.default()`, so a PATCH body that omitted
