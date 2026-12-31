@@ -16,6 +16,8 @@ import { contacts, companies, tenants, plans } from '@/drizzle/schema';
 import { eq, and, or, ilike, sql, desc, count } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownerListScope, resolveRecordActor } from '@/lib/api/record-access';
 import { limiters } from '@/lib/rate-limit';
 import { handleError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
@@ -27,7 +29,7 @@ import { lockTenantRow } from '@/lib/db/tenant-lock';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
 import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
 import { v1CreateContactSchema } from '@/lib/api/schemas/v1';
-import { attachStrippedFields } from '@/lib/rbac/enforce';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
 import { checkLimit, limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
 
 function addDeprecationHeaders(response: NextResponse) {
@@ -52,6 +54,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // #2215: an `ak_` key must actually carry the contacts:read scope.
     const scopeDenied = requireApiKeyScope(ctx, 'contacts:read');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: the role and owner rules of GET /api/tenant/contacts.
+    // Like that route, no `contacts.view` gate: everyone lists their own rows.
+    const actor = await resolveRecordActor(ctx);
+    const scope = await ownerListScope(actor, 'contacts', contacts);
     
     // Rate limiting
     const rateCheck = await limiters.contacts.check(`contacts:${ctx.tenantId}`);
@@ -70,7 +76,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // Build where clause
     let whereClause = and(
       eq(contacts.tenantId, ctx.tenantId),
-      sql`${contacts.deletedAt} IS NULL`
+      sql`${contacts.deletedAt} IS NULL`,
+      scope,
     );
 
     if (search) {
@@ -113,7 +120,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     .from(contacts)
     .where(and(
       eq(contacts.tenantId, ctx.tenantId),
-      sql`deleted_at IS NULL`
+      sql`deleted_at IS NULL`,
+      scope,
     ));
 
     const total = countResult?.total || 0;
@@ -121,7 +129,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     devLogger.request('GET', '/api/v1/contacts', 200, 0, undefined, ctx.userId);
 
     const response = NextResponse.json({
-      data: results,
+      data: await enforceFieldRead(actor, 'contacts', results),
       pagination: {
         total,
         limit,
@@ -148,6 +156,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // #2215: writes through an `ak_` key require the contacts:write scope.
     const scopeDenied = requireApiKeyScope(ctx, 'contacts:write');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: same role check as POST /api/tenant/contacts.
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'contacts.create');
+    if (denied) return denied;
     
     // Rate limiting
     const rateCheck = await limiters.contacts.check(`contacts:${ctx.tenantId}`);
@@ -159,7 +171,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     // H1: Zod plus field-level write permissions, as POST /api/tenant/contacts.
-    const parsed = await parseV1Write(ctx, 'contacts', await readJsonBody(request), v1CreateContactSchema);
+    const parsed = await parseV1Write(actor, 'contacts', await readJsonBody(request), v1CreateContactSchema);
     if (parsed instanceof NextResponse) return parsed;
     const { data: body, stripped } = parsed;
 
@@ -241,7 +253,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       updated_at: result.updatedAt,
     };
 
-    const response = NextResponse.json({ data: responseData }, { status: 201 });
+    const [projected] = await enforceFieldRead(actor, 'contacts', [responseData]);
+    const response = NextResponse.json({ data: projected }, { status: 201 });
     return addDeprecationHeaders(attachStrippedFields(response, stripped));
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/contacts');

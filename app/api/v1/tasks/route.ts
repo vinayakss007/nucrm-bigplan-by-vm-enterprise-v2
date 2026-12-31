@@ -15,13 +15,15 @@ import { tasks, contacts, users } from '@/drizzle/schema';
 import { eq, and, sql, desc, count, asc } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownerListScope, resolveRecordActor } from '@/lib/api/record-access';
 import { limiters } from '@/lib/rate-limit';
 import { handleError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
 import { v1CreateTaskSchema } from '@/lib/api/schemas/v1';
-import { attachStrippedFields } from '@/lib/rbac/enforce';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
 import { parseLimitOffset } from '@/lib/api/query-params';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
@@ -32,6 +34,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // #2215: an `ak_` key must actually carry the deals:read scope.
     const scopeDenied = requireApiKeyScope(ctx, 'tasks:read');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: the role and owner rules of GET /api/tenant/tasks.
+    // Like that route, no `tasks.view` gate: everyone lists their own rows.
+    const actor = await resolveRecordActor(ctx);
+    const scope = await ownerListScope(actor, 'tasks', tasks);
 
     const rateCheck = await limiters.contacts.check(`tasks:${ctx.tenantId}`);
     if (!rateCheck.allowed) {
@@ -50,6 +56,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       eq(tasks.tenantId, ctx.tenantId),
       sql`${tasks.deletedAt} IS NULL`
     ];
+    if (scope) whereClauses.push(scope);
 
     if (status) {
       whereClauses.push(eq(tasks.completed, status === 'completed'));
@@ -85,14 +92,14 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
       db.select({ total: count() })
         .from(tasks)
-        .where(and(eq(tasks.tenantId, ctx.tenantId), sql`${tasks.deletedAt} IS NULL`))
+        .where(and(eq(tasks.tenantId, ctx.tenantId), sql`${tasks.deletedAt} IS NULL`, scope))
         .then(rows => rows?.[0]?.total ?? 0)
     ]);
 
     devLogger.request('GET', '/api/v1/tasks', 200, 0, undefined, ctx.userId);
 
     return NextResponse.json({
-      data: results,
+      data: await enforceFieldRead(actor, 'tasks', results),
       pagination: {
         total: totalCount,
         limit,
@@ -114,6 +121,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // #2215: writes through an `ak_` key require the deals:write scope.
     const scopeDenied = requireApiKeyScope(ctx, 'tasks:write');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: the role and owner rules of POST /api/tenant/tasks.
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'tasks.create');
+    if (denied) return denied;
 
     const rateCheck = await limiters.contacts.check(`tasks:${ctx.tenantId}`);
     if (!rateCheck.allowed) {
@@ -124,7 +135,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     // H1: Zod plus field-level write permissions, as POST /api/tenant/tasks.
-    const parsed = await parseV1Write(ctx, 'tasks', await readJsonBody(request), v1CreateTaskSchema);
+    const parsed = await parseV1Write(actor, 'tasks', await readJsonBody(request), v1CreateTaskSchema);
     if (parsed instanceof NextResponse) return parsed;
     const { data: body, stripped } = parsed;
 
@@ -163,7 +174,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     devLogger.request('POST', '/api/v1/tasks', 201, 0, undefined, ctx.userId);
 
-    return attachStrippedFields(NextResponse.json({ data: responseData }, { status: 201 }), stripped);
+    const [projected] = await enforceFieldRead(actor, 'tasks', [responseData]);
+    return attachStrippedFields(NextResponse.json({ data: projected }, { status: 201 }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/tasks');
     return handleError(error);

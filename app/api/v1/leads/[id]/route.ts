@@ -16,6 +16,8 @@ import { leads } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownedRecordAccessible, resolveRecordActor } from '@/lib/api/record-access';
 import { handleError, NotFoundError, ValidationError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -23,7 +25,7 @@ import { updatedAtMs } from '@/lib/api/concurrency';
 import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
 import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
 import { v1UpdateLeadSchema } from '@/lib/api/schemas/v1';
-import { attachStrippedFields } from '@/lib/rbac/enforce';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -35,6 +37,13 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
+    // finder4 #1: the role and owner rules of GET /api/tenant/leads/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'leads.view');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'leads', leads, id, 'read'))) {
+      throw new NotFoundError('Lead');
+    }
 
     const [lead] = await db.select({
       id: leads.id,
@@ -73,7 +82,8 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
       throw new NotFoundError('Lead not found');
     }
 
-    return NextResponse.json({ data: lead });
+    const [projected] = await enforceFieldRead(actor, 'leads', [lead]);
+    return NextResponse.json({ data: projected });
   } catch (error) {
     devLogger.error(error as Error, 'GET /api/v1/leads/[id]');
     return handleError(error);
@@ -90,9 +100,16 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
+    // finder4 #1: the role and owner rules of PATCH /api/tenant/leads/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'leads.edit');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'leads', leads, id, 'write'))) {
+      throw new NotFoundError('Lead');
+    }
     const rawBody = await readJsonBody(request);
     // H1: Zod plus field-level write permissions, as PATCH /api/tenant/leads/[id].
-    const parsed = await parseV1Write(ctx, 'leads', rawBody, v1UpdateLeadSchema);
+    const parsed = await parseV1Write(actor, 'leads', rawBody, v1UpdateLeadSchema);
     if (parsed instanceof NextResponse) return parsed;
     const { data: body, stripped } = parsed;
     const updateFields: Partial<typeof leads.$inferInsert> = {};
@@ -164,7 +181,8 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
 
     devLogger.request('PUT', '/api/v1/leads/[id]', 200, 0, undefined, ctx.userId);
 
-    return attachStrippedFields(NextResponse.json({ data: responseData }), stripped);
+    const [projected] = await enforceFieldRead(actor, 'leads', [responseData]);
+    return attachStrippedFields(NextResponse.json({ data: projected }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'PUT /api/v1/leads/[id]');
     return handleError(error);
@@ -181,6 +199,13 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
+    // finder4 #1: the role and owner rules of DELETE /api/tenant/leads/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'leads.delete');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'leads', leads, id, null))) {
+      throw new NotFoundError('Lead');
+    }
 
     const [deleted] = await db.update(leads)
       .set({ 

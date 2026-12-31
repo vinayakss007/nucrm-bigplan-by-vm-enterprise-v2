@@ -6,9 +6,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 
-const { mockRequireAuth, mockRequireModule, mockTx } = vi.hoisted(() => ({
+const { mockRequireAuth, mockRequireModule, mockTx, mockCreatorAuthority } = vi.hoisted(() => ({
   mockRequireAuth: vi.fn(),
   mockRequireModule: vi.fn(),
+  // finder4 #2: an API key is held to its creator's role (lib/api/record-access.ts).
+  mockCreatorAuthority: vi.fn(),
   mockTx: {
     select: vi.fn(),
     insert: vi.fn(),
@@ -22,6 +24,17 @@ vi.mock('@/lib/auth/middleware', async (importOriginal) => {
     requireAuth: (...args: unknown[]) => mockRequireAuth(...args),
   };
 });
+
+vi.mock('@/lib/auth/invite-role-ceiling', () => ({
+  readInviterAuthority: (...args: unknown[]) => mockCreatorAuthority(...args),
+}));
+vi.mock('@/drizzle/db', () => ({
+  db: { transaction: async (fn: (tx: unknown) => unknown) => fn({}) },
+}));
+// Field rules are not under test here (see v1-session-rbac-owner-scope-audit).
+vi.mock('@/lib/rbac/enforce', () => ({
+  enforceFieldRead: async (_ctx: unknown, _entity: string, rows: unknown) => rows,
+}));
 
 vi.mock('@/lib/modules/gate', () => ({
   requireModule: (...args: unknown[]) => mockRequireModule(...args),
@@ -74,6 +87,7 @@ describe('Built-in MCP Server & mcp-server module', () => {
     vi.clearAllMocks();
     mockRequireAuth.mockResolvedValue(makeAuthCtx());
     mockRequireModule.mockResolvedValue(null);
+    mockCreatorAuthority.mockResolvedValue({ roleSlug: 'admin', isAdmin: true, permissions: { all: true } });
   });
 
   it('registers mcp-server in ModuleRegistry with free+enterprise access', () => {
@@ -176,6 +190,7 @@ describe('Built-in MCP Server & mcp-server module', () => {
     mockRequireAuth.mockResolvedValue(
       makeAuthCtx({ isAdmin: false, roleSlug: 'viewer', permissions: { 'contacts.view': true } }),
     );
+    mockCreatorAuthority.mockResolvedValue({ roleSlug: 'viewer', isAdmin: false, permissions: { 'contacts.view': true } });
     const req = new NextRequest('http://localhost/api/v1/mcp', {
       method: 'POST',
       headers: { 'content-type': 'application/json', Accept: 'application/json, text/event-stream' },
@@ -259,6 +274,7 @@ describe('Built-in MCP Server & mcp-server module', () => {
 
   it('refuses the AI tools without ai.use', async () => {
     mockRequireAuth.mockResolvedValue(makeAuthCtx({ isAdmin: false, roleSlug: 'viewer', permissions: {} }));
+    mockCreatorAuthority.mockResolvedValue({ roleSlug: 'viewer', isAdmin: false, permissions: {} });
     const result = await callTool('crm_ai_summarize', { entity_type: 'contact', entity_id: CONTACT });
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain('ai.use');

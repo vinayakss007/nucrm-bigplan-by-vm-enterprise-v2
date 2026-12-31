@@ -8,6 +8,7 @@ import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { tenantModules } from '@/drizzle/schema/modules';
+import { companies, contacts, deals } from '@/drizzle/schema/crm';
 import { eq, and } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -18,6 +19,18 @@ import { summarizeEntity } from '@/lib/ai/summarize';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { z } from 'zod';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { apiFail } from '@/lib/api/api-envelope';
+import { ownedRecordVisibility } from '@/lib/api/record-access';
+import { isEntityId } from '@/lib/id';
+
+// finder4 #2: the record is summarized only if the caller may open it through
+// GET /api/tenant/<entity>/[id]: the entity's `.view` permission, then owner,
+// `view_all` or a read grant. Anything else answers that route's 404.
+const TARGETS = {
+  contact: { entity: 'contacts', table: contacts },
+  deal: { entity: 'deals', table: deals },
+  company: { entity: 'companies', table: companies },
+} as const;
 
 export const POST = withApiRoute(async (req: NextRequest) => {
   try {
@@ -54,6 +67,14 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (parsed instanceof NextResponse) return parsed;
     const { entity_type, entity_id, custom_instructions } = parsed.data;
 
+    const target = TARGETS[entity_type];
+    const viewDenied = requirePerm(ctx, `${target.entity}.view`);
+    if (viewDenied) return viewDenied;
+    if (!isEntityId(entity_id)
+      || (await ownedRecordVisibility(ctx, target.entity, target.table, entity_id, 'read')) !== 'ok') {
+      return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+    }
+
     let result;
     try {
       result = await summarizeEntity(
@@ -62,6 +83,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         entity_type,
         entity_id,
         custom_instructions,
+        ctx,
       );
     } catch (err) {
       if (err instanceof GatewayError) {

@@ -12,7 +12,11 @@ const syncCalculatedFieldsMock = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('@/drizzle/db', () => ({ db: { update: updateMock } }));
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <T,>(handler: T) => handler }));
 vi.mock('@/lib/auth/require-auth', () => ({
-  requireAuth: vi.fn(async () => ({ tenantId: 'tenant-1', userId: 'user-1' })),
+  // finder4 #1: the v1 PUT runs the tenant route's role check. view_all skips the
+  // owner pre-read, so the only statement is still the UPDATE under test.
+  requireAuth: vi.fn(async () => ({
+    tenantId: 'tenant-1', userId: 'user-1', permissions: { 'contacts.edit': true, 'contacts.view_all': true },
+  })),
 }));
 vi.mock('@/lib/auth/api-key', () => ({ requireApiKeyScope: vi.fn(() => null) }));
 vi.mock('@/lib/formula/sync', () => ({ syncCalculatedFields: syncCalculatedFieldsMock }));
