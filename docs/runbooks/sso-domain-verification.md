@@ -35,18 +35,31 @@ domains are unverified, and email-based SSO start returns 404 for them. Existing
 members who belong only to that workspace can still sign in through the legacy
 `/api/auth/sso/[provider]` route.
 
-To restore email-based SSO, a workspace admin:
+To restore email-based SSO, a workspace admin uses **Settings → Single Sign-On**
+(`/tenant/settings/sso`). The page lists every provider that has email domains under
+"Domain verification", with a warning banner while any domain is unverified:
 
-1. Re-saves the provider (`PATCH /api/tenant/sso/providers/:id` with the same body).
-   This creates a token for each listed domain.
-2. Reads `domain_verification[].txt_host` / `txt_value` from the response and adds
-   the record, for example:
+1. For a provider saved before this change (no TXT record shown), select
+   **Generate TXT records**. This re-saves the provider unchanged
+   (`PATCH /api/tenant/sso/providers/:id`) so the server creates a token per domain.
+2. Copy the TXT record name and value shown for each domain (copy buttons) and add the
+   record at the DNS provider, for example:
    `_nucrm-sso-challenge.acme.com  TXT  "nucrm-sso-verification=<token>"`
-3. Calls `POST /api/tenant/sso/providers/:id/verify-domain` with `{ "domain": "acme.com" }`
-   for each domain. A 400 means the record is not visible yet (DNS propagation).
+3. Select **Check DNS** next to the domain. It calls
+   `POST /api/tenant/sso/providers/:id/verify-domain` and shows the result:
+   - verified: the domain shows "Verified" and email-based SSO start works for it;
+   - "TXT record not found yet" (400): the record is not visible yet (DNS propagation),
+     try again later;
+   - "Another workspace has already verified this domain" (409): another workspace owns the domain, and it cannot be verified here.
 
-The settings page (`app/tenant/settings/sso`) uses the legacy `/api/tenant/sso` route,
-which stores no domains, so it has no verification UI yet.
+The same steps work over the API: re-save with `PATCH /api/tenant/sso/providers/:id`,
+read `domain_verification[].txt_host` / `txt_value` from the response, then call
+`POST /api/tenant/sso/providers/:id/verify-domain` with `{ "domain": "acme.com" }`.
+
+The panel reads `GET /api/tenant/sso/providers`. The provider form further down the
+page still saves through the legacy `/api/tenant/sso` route, which replaces the
+provider's stored `config`: saving a provider there drops its `email_domains` and
+`domain_verification`. The panel says so next to each provider.
 
 ## Not covered yet
 
