@@ -795,7 +795,7 @@ export default function ContactDetailClient({
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
                 <p className="text-sm font-semibold">Support Tickets</p>
-                <span className="text-xs text-muted-foreground">This customer&apos;s support history</span>
+                <Link href={`/tenant/tickets?action=create&contact_id=${contact.id}`} className="text-xs font-semibold text-violet-600 hover:underline">+ New ticket</Link>
               </div>
               {ticketsLoadFailed ? (
                 <div role="alert" className="px-5 py-10 text-center text-sm text-amber-700 dark:text-amber-300">Support tickets could not be loaded — an empty list here would be a lie.</div>

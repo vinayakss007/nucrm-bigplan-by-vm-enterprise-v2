@@ -18,6 +18,7 @@ import { cn, formatDate, formatRelativeTime } from '@/lib/utils';
 import { canTransitionTicket } from '@/lib/tickets';
 import toast from 'react-hot-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
+import { RecordPicker } from '@/components/tenant/record-picker';
 
 interface CustomerDeal {
   id: string;
@@ -94,6 +95,13 @@ export default function TicketDetailPage() {
   const reason = error?.message || 'no response from the server';
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: TICKET_QUERY });
+  const linkContact = useMutation({
+    mutationFn: (contactId: string) => fetchJsonOrThrow(`/api/tenant/tickets/${ticketId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contact_id: contactId }),
+    }),
+    onSuccess: () => { toast.success('Ticket linked to the contact'); invalidate(); },
+    onError: (e: Error) => toast.error(e.message || 'Could not link the contact'),
+  });
 
   const replyMutation = useMutation({
     mutationFn: async (body: string) => {
@@ -330,8 +338,12 @@ export default function TicketDetailPage() {
           </div>
 
           {!hasCustomer ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">
-              This ticket isn&apos;t linked to a contact or company.
+            <div className="p-6 text-center text-xs text-muted-foreground space-y-3">
+              <p>This ticket isn&apos;t linked to a contact or company.</p>
+              {/* Flow review: link it here so it shows on the customer's page. */}
+              <RecordPicker kind="contact" value="" placeholder="Link a contact…" onChange={(contactId) => {
+                if (contactId) linkContact.mutate(contactId);
+              }} />
             </div>
           ) : (
             <div className="divide-y divide-border">
