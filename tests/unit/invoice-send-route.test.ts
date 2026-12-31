@@ -131,7 +131,8 @@ vi.mock('@/lib/auth/middleware', () => ({
 vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <H>(handler: H): H => handler,
 }));
-vi.mock('@/lib/api/validate', () => ({
+vi.mock('@/lib/api/validate', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')),
   readJsonBody: vi.fn(async (req: { json(): Promise<unknown> }) => req.json()),
 }));
 vi.mock('@/lib/email/service', () => ({

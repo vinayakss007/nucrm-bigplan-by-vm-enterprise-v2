@@ -17,7 +17,8 @@ import { leads, tenantMembers, sequences, sequenceEnrollments, segments, segment
 import { eq, and, inArray, sql, isNull } from 'drizzle-orm';
 import { logAudit, bulkIdsAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { leadsBulkBodySchema } from '@/lib/api/schemas/api-b-2';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { convertLeadCore } from '@/lib/leads/convert';
 import { limitsEnforce } from '@/lib/usage/middleware';
@@ -37,11 +38,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
 
-    const body = await readJsonBody(req);
-    const { action, lead_ids, payload = {} } = body;
-
-    if (!Array.isArray(lead_ids) || !lead_ids.length)
-      return NextResponse.json(apiFail('BAD_REQUEST', 'lead_ids array required'), { status: 400 });
+    const parsed = validateBody(leadsBulkBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { action, lead_ids, payload } = parsed.data;
     if (lead_ids.length > MAX_BULK)
       return NextResponse.json(apiFail('BAD_REQUEST', `Max ${MAX_BULK} leads per bulk operation`), { status: 400 });
 
@@ -80,7 +79,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       status: ['lead_status'],
       assign: ['assigned_to'],
     };
-    const watched = BULK_WATCHED_FIELDS[action as string];
+    const watched = BULK_WATCHED_FIELDS[action];
     if (watched) {
       const { stripped } = await enforceFieldWrite(
         ctx, 'leads', Object.fromEntries(watched.map((f) => [f, true])),
@@ -105,7 +104,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'leads.edit');
         if (deny) return deny;
         const STATUSES = ['new','contacted','qualified','unqualified','converted','lost'];
-        if (!STATUSES.includes(payload.lead_status))
+        if (!payload.lead_status || !STATUSES.includes(payload.lead_status))
           return NextResponse.json(apiFail('BAD_REQUEST', `lead_status must be one of: ${STATUSES.join(', ')}`), { status: 400 });
 
         // Converted leads must go through the full lead→contact conversion

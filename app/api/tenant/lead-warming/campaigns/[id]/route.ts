@@ -17,10 +17,11 @@ import { leadWarmingCampaigns, leadWarmingMessages, leadWarmingReplies } from '@
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { leadWarmingCampaignUpdateBodySchema } from '@/lib/api/schemas/api-b-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
  
  
@@ -71,7 +72,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     return NextResponse.json({
       data: stripTenantId(campaign),
-      recentMessages,
+      recentMessages: stripTenantIdMany(recentMessages),
       intentBreakdown,
     });
  
@@ -98,7 +99,9 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     }
 
     const { id } = await params;
-    const body = await readJsonBody(req);
+    const parsed = validateBody(leadWarmingCampaignUpdateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body: Record<string, unknown> & typeof parsed.data = parsed.data;
 
     // #3340: PATCH used to read nothing at all — `status` is freely mutable and
     // the only check was the opt-in `concurrencyGuard` below. Read the row under

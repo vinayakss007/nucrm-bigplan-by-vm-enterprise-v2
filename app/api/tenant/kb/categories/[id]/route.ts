@@ -11,7 +11,8 @@ import { kbCategories } from '@/drizzle/schema';
 import { eq, and } from 'drizzle-orm';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { kbCategoryUpdateBodySchema } from '@/lib/api/schemas/api-b-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const PATCH = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
@@ -25,7 +26,9 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
     if (deny) return deny;
 
     const { id } = await params;
-    const body = await readJsonBody(request);
+    const parsed = validateBody(kbCategoryUpdateBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Optimistic concurrency: reject if another update happened since client read
     const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;

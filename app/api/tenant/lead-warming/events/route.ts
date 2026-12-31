@@ -15,7 +15,8 @@ import { requireAiFeature } from '@/lib/ai/plan-gate';
 import { db } from '@/drizzle/db';
 import { leadWarmingEvents } from '@/drizzle/schema/lead-warming';
 import { eq, and, or, isNull } from 'drizzle-orm';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { leadWarmingEventCreateBodySchema } from '@/lib/api/schemas/api-b-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
@@ -65,21 +66,15 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     }
 
-    const body = await readJsonBody(req);
+    const parsed = validateBody(leadWarmingEventCreateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
     const {
       name, description, event_type, recurrence,
       event_month, event_day, event_date,
       send_days_before, send_hour, channels,
       default_email_subject, default_email_body,
       default_whatsapp_template, ai_prompt_hint, region,
-    } = body;
-
-    if (!name?.trim()) {
-      return NextResponse.json({ error: 'Event name is required' }, { status: 400 });
-    }
-    if (!event_month || !event_day) {
-      return NextResponse.json({ error: 'event_month and event_day are required' }, { status: 400 });
-    }
+    } = parsed.data;
 
     const [event] = await db.insert(leadWarmingEvents)
       .values({
