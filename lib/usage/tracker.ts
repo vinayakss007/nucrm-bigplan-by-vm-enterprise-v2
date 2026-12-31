@@ -20,6 +20,7 @@
  */
 import { withTenantDb } from '@/lib/db';
 import { NO_USER_SENTINEL } from '@/lib/db/rls';
+import { storageDeletePending } from '@/lib/storage/document-delete-flag';
 import {
   tenants,
   plans,
@@ -176,14 +177,16 @@ export async function getCount(tenantId: string, kind: LimitKind): Promise<numbe
       // `documents`; the barrel re-exports that one as `storageDocuments`, so
       // the `documents` imported above is the live table.
       //
-      // Soft-deleted rows are excluded because the object is deleted eagerly on
-      // delete (drizzle/schema/files.ts header) and the same predicate is what
-      // counts every other resource here.
+      // Soft-deleted rows are excluded once their object is gone. A document
+      // whose object delete has not succeeded yet keeps
+      // `metadata.storage_delete_pending` and still counts (finder2 #7,
+      // lib/storage/document-delete.ts), so a failed or pending delete cannot
+      // free quota while the bytes are still in the bucket.
       const result = await withTenantDb(tenantId, NO_USER_SENTINEL, async (db) =>
         db.execute<{ bytes: string | number | null }>(sql`
           SELECT coalesce(sum(bytes), 0) AS bytes FROM (
             SELECT ${documents.sizeBytes} AS bytes FROM ${documents}
-              WHERE ${documents.tenantId} = ${tenantId} AND ${documents.deletedAt} IS NULL
+              WHERE ${documents.tenantId} = ${tenantId} AND (${documents.deletedAt} IS NULL OR ${storageDeletePending()})
             UNION ALL
             SELECT ${fileAttachments.fileSize} FROM ${fileAttachments}
               WHERE ${fileAttachments.tenantId} = ${tenantId} AND ${fileAttachments.deletedAt} IS NULL

@@ -182,6 +182,55 @@ export function formatCurrency(
   }
 }
 
+/** Currency used when neither the document nor the workspace names one. */
+export const DEFAULT_CURRENCY = 'USD';
+
+/**
+ * Upper-cases a stored or submitted currency code and returns it only when it
+ * is one of SUPPORTED_CURRENCIES; anything else (null, '', 'usd ', 'XYZ')
+ * gives null so callers fall back instead of rendering a bad code.
+ */
+export function normalizeCurrencyCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const code = raw.trim().toUpperCase();
+  return SUPPORTED_CURRENCIES.some(c => c.code === code) ? code : null;
+}
+
+/**
+ * The workspace currency: `tenants.settings.default_currency`, written by
+ * POST /api/tenant/currency. New invoices and quotes are denominated in it
+ * (finder2 #9). Falls back to USD when unset or invalid.
+ */
+export function workspaceCurrencyFromSettings(settings: unknown): string {
+  const stored = settings && typeof settings === 'object'
+    ? (settings as Record<string, unknown>)['default_currency']
+    : undefined;
+  return normalizeCurrencyCode(stored) ?? DEFAULT_CURRENCY;
+}
+
+/**
+ * A quote's currency. The quotes table has no currency column, so a quote
+ * records it in `metadata.currency` when it is created. Older quotes without
+ * one use the workspace currency (`fallback`).
+ */
+export function quoteCurrencyFromMetadata(metadata: unknown, fallback: string): string {
+  const stored = metadata && typeof metadata === 'object'
+    ? (metadata as Record<string, unknown>)['currency']
+    : undefined;
+  return normalizeCurrencyCode(stored) ?? normalizeCurrencyCode(fallback) ?? DEFAULT_CURRENCY;
+}
+
+/**
+ * Formats a document amount in the document's own currency. Accepts the
+ * string form Postgres decimals arrive in; null or unparseable amounts render
+ * as 0. An unknown code falls back to USD rather than throwing.
+ */
+export function formatMoney(amount: unknown, currency: string | null | undefined, locale = 'en-US'): string {
+  const num = typeof amount === 'number' ? amount : parseFloat(String(amount ?? '0'));
+  const safe = Number.isFinite(num) ? num : 0;
+  return formatCurrency(safe, normalizeCurrencyCode(currency) ?? DEFAULT_CURRENCY, locale);
+}
+
 /**
  * Clear the rate cache (useful for testing)
  */

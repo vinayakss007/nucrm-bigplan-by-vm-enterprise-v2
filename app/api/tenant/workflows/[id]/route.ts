@@ -11,7 +11,8 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { workflows, workflowActions, workflowExecutions } from '@/drizzle/schema';
 import { eq, and, desc, sql, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { workflowPatchBodySchema } from '@/lib/api/schemas/zod-last';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { unknownNodeKinds } from '@/lib/automation/workflow-node-shape';
@@ -29,12 +30,6 @@ import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
  * GET /api/tenant/workflows/[id]
  * Get workflow details with actions
  */
-
-interface WorkflowActionInput {
-  action_type?: string | null;
-  action_config?: Record<string, unknown> | null;
-  condition_config?: Record<string, unknown> | null;
-}
 export const GET = withApiRoute(async (request: NextRequest,
   { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -96,7 +91,11 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     }
     const { id } = await params;
 
-    const body = await readJsonBody(request);
+    // #5308: the schema pins the shapes this handler reads; status and
+    // trigger_type keep their vocabulary checks (and messages) below.
+    const validated = validateBody(workflowPatchBodySchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
 
     // Optimistic concurrency: reject stale writes
     const expectedUpdatedAt = body?.expectedUpdatedAt ?? body?._updated_at;
@@ -142,9 +141,6 @@ export const PATCH = withApiRoute(async (request: NextRequest,
         apiFail('VALIDATION_ERROR', `status must be one of: ${WORKFLOW_STATUSES.join(', ')}`),
         { status: 400 },
       );
-    }
-    if (is_active !== undefined && typeof is_active !== 'boolean') {
-      return NextResponse.json(apiFail('VALIDATION_ERROR', 'is_active must be a boolean'), { status: 400 });
     }
     const lifecycle = resolveWorkflowLifecycle({
       status,
@@ -226,7 +222,7 @@ export const PATCH = withApiRoute(async (request: NextRequest,
         if (actions.length > 0) {
  
  
-          const actionValues = (actions as WorkflowActionInput[]).map((action, index) => ({
+          const actionValues = actions.map((action, index) => ({
             workflowId: id,
             tenantId: ctx.tenantId,
             orderIndex: index + 1,

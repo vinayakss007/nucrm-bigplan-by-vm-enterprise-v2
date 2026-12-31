@@ -9,6 +9,7 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
 describe('automation AI draft action (# no migration)', () => {
   const engine = read('lib/automation/engine.ts');
   const helper = read('lib/automation/ai-draft-action.ts');
+  const ruleSends = read('lib/automation/rule-sends.ts');
 
   it('adds an ai_draft action that reuses the allowed draft action string', () => {
     expect(engine).toContain("case 'ai_draft':");
@@ -24,7 +25,11 @@ describe('automation AI draft action (# no migration)', () => {
 
   it('reports provider outages as action failures without throwing', () => {
     expect(helper).toContain('instanceof GatewayError');
-    expect(engine).toContain('actionFailures.push(...await runAiDraft(');
+    // The AI call runs after the rule's transaction commits, and its failures still reach the run row.
+    expect(engine).toContain('sends.push(aiDraftSend({');
+    expect(ruleSends).toContain('perform: () => runAiDraft(draft)');
+    expect(ruleSends).toContain('actionFailures.push(...await withConnectionReleased(() => send.perform()));');
+    expect(engine).not.toContain('runAiDraft(');
   });
 });
 
