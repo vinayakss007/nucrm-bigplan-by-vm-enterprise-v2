@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { confirmThen } from '@/components/ui/confirm-dialog';
 
 interface PendingDeletion { contacts?: number; companies?: number; deals?: number; tasks?: number; leads?: number; total?: number }
-interface MeResponse { user?: { totp_enabled?: boolean } & Record<string, unknown> }
+interface MeResponse { user?: { totp_enabled?: boolean } & Record<string, unknown>; is_admin?: boolean }
 interface TrashSettingsResponse { data?: { retention_days?: number } }
 // #2826: the counts are `pending_deletion` and the date is its sibling — typing this as
 // `{ data }` is why the banner below never rendered.
@@ -73,20 +73,21 @@ export default function SecuritySettingsPage() {
     ME_QUERY,
     '/api/tenant/me',
   );
+  const isAdmin = meData?.is_admin ?? false; // trash + IP reads below are admin-only
   const { data: trashSettingsData, error: trashError, refetch: refetchTrash } = useApiQuery<TrashSettingsResponse>(
     TRASH_SETTINGS_QUERY,
     '/api/tenant/trash/settings',
-    { retry: false },
+    { retry: false, enabled: isAdmin },
   );
   const { data: cleanupData, error: cleanupError, refetch: refetchCleanup } = useApiQuery<AutoCleanupResponse>(
     TRASH_CLEANUP_QUERY,
     '/api/tenant/trash/auto-cleanup',
-    { retry: false },
+    { retry: false, enabled: isAdmin },
   );
   const { data: ipData, error: ipError, refetch: refetchIp } = useApiQuery<IpWhitelistResponse>(
     IP_WHITELIST_QUERY,
     '/api/tenant/security/ip-whitelist',
-    { retry: false },
+    { retry: false, enabled: isAdmin },
   );
 
   const loading = meLoading;
@@ -532,6 +533,7 @@ export default function SecuritySettingsPage() {
         </DialogContent>
       </Dialog>
 
+      {isAdmin && <>
       {/* Trash Retention Section */}
       <div className="border-t pt-8 mt-8">
         <div className="flex items-center gap-3 mb-6">
@@ -681,6 +683,7 @@ export default function SecuritySettingsPage() {
           )}
         </div>
       </div>
+      </>}
     </div>
   );
 }

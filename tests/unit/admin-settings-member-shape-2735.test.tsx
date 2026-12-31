@@ -25,6 +25,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 const mockUseApiQuery = vi.fn();
+// The settings layout supplies this identity; the Org Admin page gates on it.
+vi.mock('@/components/tenant/settings/settings-identity', async (orig) => ({
+  ...(await orig<typeof import('@/components/tenant/settings/settings-identity')>()),
+  useSettingsIdentity: () => ({ isAdmin: true, failed: false, ready: true, can: () => true }),
+  useSettingsPermission: () => true,
+}));
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (key: readonly unknown[]) => mockUseApiQuery(key),
 }));

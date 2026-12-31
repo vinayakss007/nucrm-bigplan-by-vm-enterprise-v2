@@ -151,6 +151,18 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
 
+    // ?view=assignees: active teammates' id and name only, for delegate and owner
+    // pickers. Any member may see this (the contact and deal pages already render
+    // the same list server-side); the full roster below still needs team.view.
+    if (new URL(request.url).searchParams.get('view') === 'assignees') {
+      const assignees = await db.select({ userId: tenantMembers.userId, fullName: users.fullName })
+        .from(tenantMembers)
+        .innerJoin(users, eq(users.id, tenantMembers.userId))
+        .where(and(eq(tenantMembers.tenantId, ctx.tenantId), eq(tenantMembers.status, 'active')))
+        .orderBy(asc(users.fullName));
+      return NextResponse.json({ data: assignees });
+    }
+
     const deny = requirePerm(ctx, 'team.view');
     if (deny) return deny;
 

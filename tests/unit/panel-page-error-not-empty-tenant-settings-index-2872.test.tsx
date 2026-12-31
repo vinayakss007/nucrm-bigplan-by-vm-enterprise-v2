@@ -45,6 +45,12 @@ type QueryResult = {
 
 const registry = vi.hoisted(() => ({ byUrl: {} as Record<string, QueryResult> }));
 
+// The settings layout supplies this identity; the summary waits for it (settings.view).
+vi.mock('@/components/tenant/settings/settings-identity', async (orig) => ({
+  ...(await orig<typeof import('@/components/tenant/settings/settings-identity')>()),
+  useSettingsIdentity: () => ({ isAdmin: true, failed: false, ready: true, can: () => true }),
+  useSettingsPermission: () => true,
+}));
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) =>
     registry.byUrl[url] ?? { data: undefined, error: null, isLoading: false, isFetching: false, refetch: vi.fn() },
