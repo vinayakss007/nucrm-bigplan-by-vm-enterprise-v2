@@ -30,7 +30,7 @@ conversation stream is its landing tab).
 
 | Page    | Rendered tab ids, left to right                                                                                          | Notes                                                                                     |
 | ------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Contact | `activity` (Conversation), `tasks`, `followups`, `leads`, `deals`, `tickets`, `calls`, `billing`, `history`                | Related records share the `related` slot and keep their relative order; `billing` is there too, so `history` stays last. |
+| Contact | `activity` (Conversation), `emails` (synced mail, Conversation slot), `tasks`, `followups`, `leads`, `deals`, `tickets`, `calls`, `billing`, `history`                | Related records share the `related` slot and keep their relative order; `billing` is there too, so `history` stays last. |
 | Lead    | `overview`, `activities` (Conversation), `notes`                                                                          | Already canonical; only the Conversation label was normalised.                             |
 | Deal    | `overview`, `activities` (Conversation), `tasks`, `related`, `timeline` (History), `forecast`, `documents`                 | Forecast and documents are entity-specific, so they follow the standard slots.            |
 

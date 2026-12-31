@@ -5,11 +5,14 @@
  */
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
 import { formatDateTimeShort } from '@/lib/utils';
+import { isEntityId } from '@/lib/id';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { Button } from '@/components/ui/button';
 import toast from 'react-hot-toast';
@@ -46,13 +49,28 @@ function displayName(thread: ThreadRow): string {
 }
 
 export default function InboxPage() {
+  return (
+    <Suspense fallback={<div className="flex justify-center py-8"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>}>
+      <InboxView />
+    </Suspense>
+  );
+}
+
+function InboxView() {
   const { data, isLoading, error, refetch } = useApiQuery<{ data?: ThreadRow[]; scope?: 'workspace' | 'own' }>(
     THREADS_QUERY,
     '/api/tenant/inbox',
   );
   const threads = data?.data ?? [];
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = threads.find((t) => t.id === selectedId) ?? threads[0] ?? null;
+  // `?thread=<id>` (the contact page's Emails tab) opens that thread even when
+  // it is not among the newest listed; its API answers 404 outside the scope.
+  // null outside the app router (pages-router compat, tests). Only an id is
+  // accepted, since it becomes part of the API path.
+  const linkedParam = useSearchParams()?.get('thread') ?? null;
+  const linkedThread = linkedParam && isEntityId(linkedParam) ? linkedParam : null;
+  const [selectedId, setSelectedId] = useState<string | null>(linkedThread);
+  const selectedThreadId = selectedId ?? threads[0]?.id ?? null;
+  const selected = threads.find((t) => t.id === selectedThreadId) ?? null;
 
   return (
     <div className="flex h-[calc(100vh-140px)] gap-3">
@@ -81,7 +99,7 @@ export default function InboxPage() {
             type="button"
             onClick={() => setSelectedId(thread.id)}
             className={`w-full rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent ${
-              selected?.id === thread.id ? 'bg-accent' : ''
+              selectedThreadId === thread.id ? 'bg-accent' : ''
             }`}
           >
             <div className="flex items-center justify-between gap-2">
@@ -101,8 +119,8 @@ export default function InboxPage() {
       </aside>
 
       <section className="flex-1 min-w-0 admin-card flex flex-col">
-        {selected
-          ? <ThreadView key={selected.id} threadId={selected.id} />
+        {selectedThreadId
+          ? <ThreadView key={selectedThreadId} threadId={selectedThreadId} listed={selected} />
           : (
             <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
               Select a conversation
@@ -113,7 +131,7 @@ export default function InboxPage() {
   );
 }
 
-function ThreadView({ threadId }: { threadId: string }) {
+function ThreadView({ threadId, listed }: { threadId: string; listed: ThreadRow | null }) {
   const queryClient = useQueryClient();
   const [reply, setReply] = useState('');
   const { data, isLoading, error } = useApiQuery<{ data?: { thread: ThreadRow; messages: MessageRow[]; canReply?: boolean } }>(
@@ -121,6 +139,10 @@ function ThreadView({ threadId }: { threadId: string }) {
     `/api/tenant/inbox/${threadId}`,
   );
   const messages = data?.data?.messages ?? [];
+  // The API returns the whole email_threads row; a deep-linked thread may not
+  // be in the list, so its contact and subject come from here.
+  const loaded: Partial<ThreadRow> | undefined = data?.data?.thread;
+  const contactId = loaded?.contactId ?? listed?.contactId ?? null;
   // Older API responses carry no flag; the POST still enforces contacts.email.
   const canReply = data?.data?.canReply !== false;
 
@@ -155,6 +177,14 @@ function ThreadView({ threadId }: { threadId: string }) {
 
   return (
     <>
+      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
+        <p className="truncate text-sm font-semibold">{loaded?.subject || listed?.subject || '(no subject)'}</p>
+        {contactId && (
+          <Link href={`/tenant/contacts/${contactId}`} className="shrink-0 text-xs font-medium text-violet-600 hover:underline">
+            {listed ? displayName(listed) : 'Open contact'}
+          </Link>
+        )}
+      </header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {messages.length === 0 && <p className="text-sm text-muted-foreground">No messages in this thread.</p>}
         {messages.map((message) => (
