@@ -79,6 +79,8 @@ export const ticketQuerySchema = z.object({
   status: z.string().optional(),
   priority: z.string().optional(),
   category: z.string().optional(),
+  // Anonymous tickets awaiting email confirmation (lib/tickets/unconfirmed.ts).
+  confirmation: z.enum(['unconfirmed', 'confirmed']).optional(),
 });
 
 // ── Ticket Reply schemas ──
