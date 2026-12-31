@@ -25,6 +25,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { RecordPicker } from '@/components/tenant/record-picker';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
 import { useCompanyFilter, CompanyFilterChip } from '@/components/tenant/company-filter';
+import { UnconfirmedTicketBadge } from '@/components/tenant/tickets/unconfirmed-badge';
 
 interface Ticket {
   id: string;
@@ -34,6 +35,7 @@ interface Ticket {
   priority: 'low' | 'medium' | 'high' | 'urgent';
   category: string;
   createdAt: string;
+  unconfirmed?: boolean; // anonymous public ticket awaiting email confirmation (#5446)
   firstName: string | null;
   lastName: string | null;
   assignedName: string | null;
@@ -57,7 +59,8 @@ export default function TicketsPage() {
   // #1328: list via TanStack Query (was raw fetch + useEffect + AbortController).
   // filter/search/offset are part of the key so each view caches independently.
   const ticketsParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  if (filter !== 'all') ticketsParams.set('status', filter);
+  if (filter === 'unconfirmed') ticketsParams.set('confirmation', 'unconfirmed');
+  else if (filter !== 'all') ticketsParams.set('status', filter);
   if (debouncedSearch) ticketsParams.set('q', debouncedSearch);
   if (companyFilter.companyId) ticketsParams.set('company_id', companyFilter.companyId);
   const TICKETS_QUERY = ['tenant', 'tickets', { filter, search: debouncedSearch, offset, company: companyFilter.companyId }] as const;
@@ -224,7 +227,7 @@ export default function TicketsPage() {
           />
         </div>
         <div className="flex flex-wrap gap-2">
-          {['all', 'open', 'in_progress', 'resolved'].map(f => (
+          {['all', 'open', 'in_progress', 'resolved', 'unconfirmed'].map(f => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -314,6 +317,7 @@ export default function TicketsPage() {
                         <span className={cn("text-[11px] font-bold uppercase tracking-wider", getPriorityColor(ticket.priority))}>
                           {ticket.priority}
                         </span>
+                        {ticket.unconfirmed && <UnconfirmedTicketBadge />}
                         <span className="text-xs text-muted-foreground">• {ticket.category}</span>
                       </div>
                       <h3 className="font-semibold text-sm truncate group-hover:text-violet-600 transition-colors">

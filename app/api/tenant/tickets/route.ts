@@ -18,6 +18,7 @@ import { fireWebhooks } from '@/lib/webhooks';
 import { resolveAssignee } from '@/lib/assignment-resolver';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { confirmationFilterSql, parseConfirmationFilter, unconfirmedTicketSql } from '@/lib/tickets/unconfirmed';
 
 /**
  * Tenant Ticket Management
@@ -49,6 +50,8 @@ async function _GET(request: NextRequest) {
     const contactId = searchParams.get('contact_id');
     const companyId = searchParams.get('company_id');
     if (companyId && !isUuid(companyId)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid company_id'), { status: 400 });
+    // #5446: anonymous tickets awaiting email confirmation (lib/tickets/unconfirmed.ts).
+    const confirmation = parseConfirmationFilter(searchParams.get('confirmation'));
     const limit = Math.min(100, q.limit);
     const offset = q.offset;
 
@@ -57,6 +60,7 @@ async function _GET(request: NextRequest) {
       isNull(supportTickets.deletedAt),
       status ? eq(supportTickets.status, status) : null,
       contactId ? eq(supportTickets.contactId, contactId) : null,
+      confirmation ? confirmationFilterSql(supportTickets.metadata, confirmation) : null,
       // UX audit (company related records): the company's own tickets plus
       // those of its contacts, same tenant only.
       companyId ? or(
@@ -80,6 +84,8 @@ async function _GET(request: NextRequest) {
       category: supportTickets.category,
       assignedTo: supportTickets.assignedTo,
       createdAt: supportTickets.createdAt,
+      // The flag only, never the submission's token hash.
+      unconfirmed: sql<boolean>`${unconfirmedTicketSql(supportTickets.metadata)}`,
       firstName: contacts.firstName,
       lastName: contacts.lastName,
       assignedName: users.fullName,
