@@ -21,6 +21,7 @@ import { verifyLoginSecondFactor } from '@/lib/auth/totp-login';
 import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
 import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 import { installDefaultModules } from '@/lib/modules/auto-install';
+import { ensureDefaultTenantRoles } from '@/lib/tenants/default-roles';
 import { resolveSignupTemplate, applySignupTemplate } from '@/lib/templates/signup';
 import { withSecurityContext, withTenantContext, withUserContext, withAuthLookupContext, setTenantContext } from '@/lib/db/rls';
 import { findLoginBlocks, recordFailedAttempt, recordSuccessfulLogin } from '@/lib/security/brute-force';
@@ -370,26 +371,8 @@ export async function POST_signup(request: NextRequest) {
         }))
       );
 
-      // 3. Create Default Roles (beyond admin) - with conflict handling
-      const [existingSalesRep] = await tx.select({ id: roles.id })
-        .from(roles)
-        .where(and(eq(roles.tenantId, t.id), eq(roles.slug, 'sales_rep'), isNull(roles.deletedAt)))
-        .limit(1);
-
-      if (!existingSalesRep) {
-        await tx.insert(roles).values({
-          tenantId: t.id,
-          slug: 'sales_rep',
-          name: 'Sales Representative',
-          isSystem: false,
-          sortOrder: 2,
-          permissions: {
-            'contacts.view': true, 'contacts.create': true, 'contacts.edit': true,
-            'deals.view': true, 'deals.create': true, 'deals.edit': true,
-            'tasks.view': true, 'tasks.create': true, 'tasks.manage': true,
-          },
-        });
-      }
+      // 3. Create Default Roles (beyond admin), from lib/permissions/definitions.ts
+      await ensureDefaultTenantRoles(tx, t.id);
 
       // 4. Install plan-based default modules (covers core-crm, automation-basic, etc.)
       // Must share this transaction: on a separate pooled connection it would
