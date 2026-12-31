@@ -30,6 +30,7 @@ import type {
   ContactLeadRow, ContactTask, FollowUpRow, HistoryEntry, TicketRow,
 } from './contact-detail-types';
 import { QuickAddDeal } from './quick-add-deal';
+import { QuickAddTask, type TeamMemberOption } from './quick-add-task';
 import { orderRecordTabs } from './records/record-tab-order';
 // ── Types ─────────────────────────────────────────────────────
 interface ContactFormState {
@@ -61,11 +62,6 @@ interface ContactFormState {
   company_name?: string | null;
   assigned_name?: string | null;
   created_by_name?: string | null;
-}
-
-interface TeamMemberOption {
-  user_id: string;
-  full_name: string | null;
 }
 
 // ── Constants ─────────────────────────────────────────────────
@@ -102,55 +98,6 @@ const ACTIVITY_ICONS: Record<string, LucideIcon> = {
   note:MessageSquare, call:PhoneCall, email:AtSign, meeting:Calendar,
   task:CheckCircle, deal_update:Briefcase, contact_created:Star,
 };
-
-// ── QuickAdd: Task inline ──────────────────────────────────────
-function QuickAddTask({ contactId, _contactName, teamMembers, onAdded }: {
-  contactId: string;
-  _contactName: string;
-  teamMembers: TeamMemberOption[];
-  onAdded: (task: ContactTask) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ title:'', priority:'medium', due_date:'', assigned_to:'' });
-  const [saving, setSaving] = useState(false);
-  const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault(); setSaving(true);
-    try {
-      const data = await fetchJsonOrThrow<{ data: ContactTask }>('/api/tenant/tasks', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, contact_id: contactId }),
-      });
-      toast.success('Task created'); setOpen(false); setForm({ title:'', priority:'medium', due_date:'', assigned_to:'' }); onAdded(data.data);
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to create task'); }
-    setSaving(false);
-  };
-  return (
-    <div>
-      <button onClick={() => setOpen(o => !o)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-violet-600 transition-colors py-1">
-        <Plus className="w-3.5 h-3.5" />Add Task
-      </button>
-      {open && (
-        <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
-          <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Task title..." className={inp} autoFocus />
-          <div className="grid grid-cols-2 gap-2">
-            <select value={form.priority} onChange={e=>setForm(f=>({...f,priority:e.target.value}))} className={inp}>
-              <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
-            </select>
-            <input type="date" value={form.due_date} onChange={e=>setForm(f=>({...f,due_date:e.target.value}))} className={inp} />
-          </div>
-          <select value={form.assigned_to} onChange={e=>setForm(f=>({...f,assigned_to:e.target.value}))} className={inp}>
-            <option value="">Assign to...</option>
-                  {teamMembers.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
-          </select>
-          <div className="flex gap-2">
-            <button type="submit" disabled={saving} className="flex-1 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50 transition-colors">{saving?'Saving...':'Create Task'}</button>
-            <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 rounded-lg border border-border hover:bg-accent text-xs transition-colors">Cancel</button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
 
 // ── QuickAdd: Meeting inline ───────────────────────────────────
 function QuickAddMeeting({ contactId, onAdded }: {
@@ -561,8 +508,8 @@ export default function ContactDetailClient({
           {/* Quick actions */}
           <div className="admin-card p-4 space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Quick Add</p>
-            <QuickAddTask contactId={contact.id} _contactName={`${contact.first_name} ${contact.last_name}`} teamMembers={teamMembers} onAdded={(t) => setTasks((prev) => [t, ...prev])} />
-            <QuickAddDeal contactId={contact.id} _companies={companies} onAdded={(d) => setDeals((prev) => [d, ...prev])} />
+            <QuickAddTask relation={{ contact_id: contact.id }} teamMembers={teamMembers} onAdded={(t) => setTasks((prev) => [t, ...prev])} />
+            <QuickAddDeal contactId={contact.id} companyId={contact.company_id} _companies={companies} onAdded={(d) => setDeals((prev) => [d, ...prev])} />
             <QuickAddMeeting contactId={contact.id} onAdded={(m) => {
               setActivities((prev) => [{ id:`tmp_${Date.now()}`, type:'meeting', description:`Meeting scheduled: ${m.title}`, created_at:new Date().toISOString(), full_name:'You' }, ...prev]);
             }} />
@@ -706,7 +653,7 @@ export default function ContactDetailClient({
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
                 <p className="text-sm font-semibold">Tasks</p>
-                <QuickAddTask contactId={contact.id} _contactName={`${contact.first_name} ${contact.last_name}`} teamMembers={teamMembers} onAdded={(t) => {  setTasks((prev) => [t, ...prev])}} />
+                <QuickAddTask relation={{ contact_id: contact.id }} teamMembers={teamMembers} onAdded={(t) => setTasks((prev) => [t, ...prev])} />
               </div>
               {!tasks.length ? (
                 <div className="px-5 py-10 text-center text-sm text-muted-foreground">No tasks yet — create one above</div>
@@ -762,7 +709,7 @@ export default function ContactDetailClient({
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
                 <p className="text-sm font-semibold">Deals</p>
-                <QuickAddDeal contactId={contact.id} _companies={companies} onAdded={(d) => {  setDeals((prev) => [d, ...prev])}} />
+                <QuickAddDeal contactId={contact.id} companyId={contact.company_id} _companies={companies} onAdded={(d) => {  setDeals((prev) => [d, ...prev])}} />
               </div>
               {!deals.length ? (
                 <div className="px-5 py-10 text-center text-sm text-muted-foreground">No deals yet — create one above</div>

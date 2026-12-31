@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft, DollarSign, Calendar, User, Building2, TrendingUp,
   Edit, Trash2, Activity, Phone, StickyNote,
-  FileText, Plus, MoreHorizontal, CheckCircle, Target
+  FileText, MoreHorizontal, CheckCircle, Target
 } from 'lucide-react';
 import { cn, formatDate, formatCurrency, formatRelativeTime } from '@/lib/utils';
 import { clientLogError } from '@/lib/client-logger';
@@ -20,6 +20,7 @@ import DocumentsPanel from '@/components/documents/documents-panel';
 import DealRelatedPanel from '@/components/tenant/deal-related-panel';
 import DealTimeline from '@/components/tenant/deal-timeline';
 import DealForecast from '@/components/tenant/deal-forecast';
+import { QuickAddTask } from '@/components/tenant/quick-add-task';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -469,9 +470,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
                 <h2 className="text-sm font-semibold">Tasks</h2>
-                <Link href={`/tenant/tasks?deal=${deal.id}`} className="text-xs text-violet-600 hover:underline">
-                  <Plus className="w-3 h-3 inline mr-1" /> Add task
-                </Link>
+                <QuickAddTask label="Add task" relation={{ deal_id: deal.id, contact_id: deal.contact_id }} onAdded={() => router.refresh()} />
               </div>
               {!tasks.length ? (
                 <p className="px-5 py-6 text-sm text-muted-foreground text-center">No tasks yet</p>
@@ -554,9 +553,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
         <div className="admin-card overflow-hidden">
           <div className="px-5 py-3 border-b border-border flex items-center justify-between">
             <h2 className="text-sm font-semibold">All Tasks ({tasks.length})</h2>
-            <Link href={`/tenant/tasks?deal=${deal.id}`} className="text-xs text-violet-600 hover:underline">
-              <Plus className="w-3 h-3 inline mr-1" /> Add task
-            </Link>
+            <QuickAddTask label="Add task" relation={{ deal_id: deal.id, contact_id: deal.contact_id }} onAdded={() => router.refresh()} />
           </div>
           {!tasks.length ? (
             <p className="px-5 py-6 text-sm text-muted-foreground text-center">No tasks</p>

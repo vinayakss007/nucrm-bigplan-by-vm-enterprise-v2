@@ -15,6 +15,7 @@ import { ArrowLeft, Globe, Phone, Building2, Users, TrendingUp } from 'lucide-re
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
 import CompanyDetailActions from '@/components/tenant/company-detail-actions';
+import { CompanyQuickAddPerson, CompanyQuickAddDeal } from '@/components/tenant/company-quick-add';
 import RecordVisit from '@/components/shared/record-visit';
 import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import { can } from '@/lib/auth/middleware';
@@ -235,9 +236,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           <div className="admin-card overflow-hidden">
             <div className="px-5 py-3 border-b border-border flex items-center justify-between">
               <h2 className="text-sm font-semibold">Leads ({leads.length})</h2>
-              <Link href={`/tenant/leads`} className="text-xs text-violet-600 hover:underline">
-                Add lead
-              </Link>
+              {can(ctx, 'leads.create') && <CompanyQuickAddPerson kind="lead" companyId={company.id} companyName={company.name ?? ''} />}
             </div>
             {!leads.length ? (
               <p className="px-5 py-6 text-sm text-muted-foreground text-center">No leads for this company</p>
@@ -271,9 +270,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           <div className="admin-card overflow-hidden">
             <div className="px-5 py-3 border-b border-border flex items-center justify-between">
               <h2 className="text-sm font-semibold">Contacts ({contacts.length})</h2>
-              <Link href={`/tenant/contacts?company=${company.id}`} className="text-xs text-violet-600 hover:underline">
-                Add contact
-              </Link>
+              {can(ctx, 'contacts.create') && <CompanyQuickAddPerson kind="contact" companyId={company.id} companyName={company.name ?? ''} />}
             </div>
             {!contacts.length ? (
               <p className="px-5 py-6 text-sm text-muted-foreground text-center">No contacts yet</p>
@@ -299,11 +296,14 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           </div>
 
           {/* Deals */}
-          {deals.length > 0 && (
-            <div className="admin-card overflow-hidden">
-              <div className="px-5 py-3 border-b border-border">
-                <h2 className="text-sm font-semibold">Deals ({deals.length})</h2>
-              </div>
+          <div className="admin-card overflow-hidden">
+            <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Deals ({deals.length})</h2>
+              {can(ctx, 'deals.create') && <CompanyQuickAddDeal companyId={company.id} />}
+            </div>
+            {!deals.length ? (
+              <p className="px-5 py-6 text-sm text-muted-foreground text-center">No deals for this company</p>
+            ) : (
               <div className="divide-y divide-border">
                 {deals.map(d => (
                   <Link key={d.id} href={`/tenant/deals/${d.id}`}
@@ -321,8 +321,8 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
                   </Link>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>
