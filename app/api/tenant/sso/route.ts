@@ -91,7 +91,9 @@ const PROVIDER_COLUMNS = {
  * settings form has to display it.
  */
 export function maskProvider(row: SsoProviderRow) {
-  const { clientSecret, ...publicConfig } = (row.config ?? {}) as Record<string, unknown>;
+  // `client_secret_enc` is the /providers route's encrypted copy; it is no use
+  // to the form and stays out of responses as well.
+  const { clientSecret, client_secret_enc: _enc, ...publicConfig } = (row.config ?? {}) as Record<string, unknown>;
   return {
     id: row.id,
     providerType: row.providerType,
@@ -169,6 +171,26 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   } catch (err) { return apiError(err); }
 });
 
+/** The config keys the legacy form edits; PUT replaces these and nothing else. */
+const FORM_CONFIG_KEYS: ReadonlySet<string> = new Set(Object.keys(ssoConfigSchema.shape.config.shape));
+
+/**
+ * The stored config with the form's keys replaced by `incoming`. Providers set up
+ * through /api/tenant/sso/providers keep other keys in the same column
+ * (`email_domains`, the server-owned `domain_verification`, `issuer`,
+ * `client_id`, `client_secret_enc`, endpoints). Replacing the whole object used
+ * to erase them on any save from the form, which turned the provider's domains
+ * unverified again (finder3 #1) and dropped its encrypted secret. A form key
+ * missing from `incoming` (a blanked field) is still cleared.
+ */
+export function mergeFormConfig(
+  incoming: Record<string, unknown>,
+  stored: Record<string, unknown>,
+): Record<string, unknown> {
+  const kept = Object.fromEntries(Object.entries(stored).filter(([k]) => !FORM_CONFIG_KEYS.has(k)));
+  return { ...kept, ...keepStoredSecret(incoming, stored) };
+}
+
 export const PUT = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
@@ -202,7 +224,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
           isNull(ssoProviders.deletedAt),
         ))
         .limit(1);
-      updateData['config'] = keepStoredSecret(
+      updateData['config'] = mergeFormConfig(
         updateFields.config as Record<string, unknown>,
         (existing?.config ?? {}) as Record<string, unknown>,
       );
