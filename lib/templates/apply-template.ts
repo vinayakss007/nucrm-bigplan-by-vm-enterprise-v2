@@ -35,7 +35,7 @@
  *      connection; taking `db` here would silently escape the request's RLS
  *      GUCs on cache-miss code paths (the #1615 class).
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { automations, customFieldDefs, dealStages, pipelines } from '@/drizzle/schema';
 import type { RlsTransaction } from '@/lib/db/rls';
 
@@ -199,4 +199,18 @@ export async function applyTemplate(opts: {
   }
 
   return { created, existing };
+}
+
+/**
+ * Make the named pipeline the workspace default (signup with a template: the
+ * industry pipeline is the point of picking one). No-op when that pipeline is
+ * missing, so a workspace is never left without a default.
+ */
+export async function makeTemplatePipelineDefault(tx: RlsTransaction, tenantId: string, name: string): Promise<boolean> {
+  const live = and(eq(pipelines.tenantId, tenantId), isNull(pipelines.deletedAt));
+  const [target] = await tx.select({ id: pipelines.id }).from(pipelines)
+    .where(and(live, sql`lower(${pipelines.name}) = lower(${name})`)).limit(1);
+  if (!target) return false;
+  await tx.update(pipelines).set({ isDefault: sql`${pipelines.id} = ${target.id}` }).where(live);
+  return true;
 }

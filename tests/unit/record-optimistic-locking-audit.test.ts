@@ -117,7 +117,9 @@ vi.mock('@/lib/formula/sync', () => ({ syncCalculatedFields: vi.fn().mockResolve
 vi.mock('@/lib/history', () => ({ trackFieldChange: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/lib/dashboard/widget-cache', () => ({ invalidateWidgetCache: vi.fn() }));
 vi.mock('@/lib/cache', () => ({ cache: { delByPattern: vi.fn().mockResolvedValue(undefined) } }));
+const mockCreateNotification = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('@/lib/notifications', () => ({
+  createNotification: mockCreateNotification,
   notifyTenantMembers: vi.fn().mockResolvedValue(undefined),
   processMentions: vi.fn().mockResolvedValue(undefined),
 }));
@@ -309,5 +311,31 @@ describe('POST /api/tenant/contacts/[id]/notes hands back the version it bumped 
     expect(json.data.id).toBe('note-1');
     expect(json).not.toHaveProperty('contact_updated_at');
     expect(writes).toHaveLength(1); // the unconditional touch
+  });
+});
+
+// Live multi-user sim 2026-12-31: a rep handed a deal to a colleague and the
+// colleague was never told. Create sent deal_assigned; reassignment did not.
+describe('PATCH /api/tenant/deals/[id] reassignment notifies the new owner', () => {
+  const OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const deal = ENTITIES.find((e) => e.name === 'deals')!;
+  beforeEach(() => {
+    mockCreateNotification.mockClear();
+    row = { id: RECORD, tenantId: TENANT, assignedTo: USER, createdBy: USER, deletedAt: null, updatedAt: T0, ...deal.row };
+  });
+
+  it('sends deal_assigned to the colleague the deal moved to', async () => {
+    const res = await patch(deal, { assigned_to: OTHER });
+    expect(res.status).toBe(200);
+    expect(mockCreateNotification).toHaveBeenCalledTimes(1);
+    expect(mockCreateNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: OTHER, tenantId: TENANT, type: 'deal_assigned', entity_id: RECORD,
+    }));
+  });
+
+  it('stays quiet when the owner does not change or the caller takes it themselves', async () => {
+    expect((await patch(deal, { title: 'Renamed' })).status).toBe(200);
+    expect((await patch(deal, { assigned_to: USER })).status).toBe(200);
+    expect(mockCreateNotification).not.toHaveBeenCalled();
   });
 });

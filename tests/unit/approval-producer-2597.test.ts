@@ -114,9 +114,19 @@ describe('stageDealChange (#2597 A3)', () => {
     expect(h.inserts).toHaveLength(0);
   });
 
-  it('rejects a stage transition instead of staging it silently', async () => {
-    expect(await stageDealChange(ctx(), DEAL, {}, { stage_id: 'x' }, BASE))
+  it('rejects a rule-matched stage transition instead of staging it silently', async () => {
+    h.ruleRows = [rule]; h.pendingRows = [[]];
+    expect(await stageDealChange(ctx(), DEAL, { amount: 20000 }, { stage_id: 'x' }, BASE))
       .toEqual({ kind: 'unsupported', reason: 'stage_id changes cannot go through approval yet' });
+    expect(h.inserts).toHaveLength(0);
+  });
+
+  it('lets a rep move a deal stage when no approval rule gates it (live sim: every new workspace)', async () => {
+    expect(await stageDealChange(ctx(), DEAL, { amount: 500 }, { stage_id: 'x' }, BASE))
+      .toEqual({ kind: 'none' });
+    h.ruleRows = [rule];
+    expect(await stageDealChange(ctx(), DEAL, { amount: 100 }, { stage_id: 'x' }, BASE))
+      .toEqual({ kind: 'none' });
   });
 
   it('stages a rule-matched PATCH with the chain and the base timestamp', async () => {

@@ -181,13 +181,16 @@ async function stageEntityChange(
   baseUpdatedAt: Date | string,
 ): Promise<StageResult> {
   if (ctx.isAdmin || ctx.isSuperAdmin) return { kind: 'none' };
+  // Only an edit a rule actually gates needs approval. The unsupported-key
+  // refusal used to run first, so with no rules at all (every new workspace)
+  // a non-admin could never move a deal's stage, including by kanban drag.
+  const rule = await findMatchingApprovalRule(ctx.tenantId, entityType, entityData);
+  if (!rule) return { kind: 'none' };
+
   const unsupported = UNSUPPORTED_KEYS[entityType].find((key) => body[key] !== undefined);
   if (unsupported) {
     return { kind: 'unsupported', reason: `${unsupported} changes cannot go through approval yet` };
   }
-
-  const rule = await findMatchingApprovalRule(ctx.tenantId, entityType, entityData);
-  if (!rule) return { kind: 'none' };
 
   const canonical = ENTITY_NAMES[entityType][0]!;
   const [pending] = await db

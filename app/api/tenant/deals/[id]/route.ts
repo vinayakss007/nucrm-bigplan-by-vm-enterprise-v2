@@ -16,6 +16,7 @@ import { eq, and, isNull, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { fireWebhooks } from '@/lib/webhooks';
 import { notifyTenantMembers } from '@/lib/notifications';
+import { notifyDealReassigned } from '@/lib/deals/notify-reassigned';
 import { logError } from '@/lib/errors-server';
 import { cache } from '@/lib/cache';
 import { withConcurrencyGuard } from '@/lib/concurrency';
@@ -236,13 +237,13 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     }));
     if (!written) return recordConflictResponse(ctx, 'deals', deals, dealId);
     const [row] = written;
+    notifyDealReassigned({ tenantId: ctx.tenantId, actorId: ctx.userId, dealId, title: row?.title ?? null, before: prev.assignedTo, after: row?.assignedTo });
 
     if (updateData.stageId && prev.stageId !== updateData.stageId) {
       // The resolver always returns the destination stage NAME whenever a stage
       // was supplied (by id or by name), so it is guaranteed set here.
       const stageLabel = resolvedStageName ?? 'a new stage';
 
-      // Logic for stage change
       await notifyTenantMembers({
         tenantId: ctx.tenantId,
         excludeUserId: ctx.userId,
@@ -297,8 +298,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }
     }
 
-    // Awaited: a dropped invalidation serves stale deal data until TTL.
-    // Failures are logged (not thrown) so a Redis blip never 500s the write.
+    // Awaited (a dropped invalidation serves stale data); failures logged, never 500.
     // #4760: recompute calculated custom fields from the updated row.
     if (row) await syncCalculatedFields(ctx.tenantId, 'deal', dealId, row);
     await cache.delByPattern(`tenant:${ctx.tenantId}:deals:*`).catch((e: unknown) =>
