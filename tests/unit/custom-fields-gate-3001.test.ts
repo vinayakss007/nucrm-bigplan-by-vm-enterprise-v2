@@ -6,9 +6,10 @@
 /**
  * #3001 — custom-field DEFINITION create/update/delete were open to any
  * authenticated member. Definitions are tenant-wide schema config, so the
- * three mutators now require settings.manage, while reads, set-value and
- * set-bulk (per-record values) stay member-open and register-feature keeps
- * its stricter super-admin check.
+ * three mutators now require settings.manage, while reads stay member-open,
+ * set-value / set-bulk need the record's own edit permission (a value is
+ * record data, not schema: 2026-12-31 sim found them open to any member,
+ * viewers included) and register-feature keeps its super-admin check.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NextRequest } from 'next/server';
@@ -25,11 +26,16 @@ vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <T,>(h: T) => h,
 }));
 
+// lib/custom-fields/values.ts reads through lib/db (#3405); scope is pinned in custom-field-values-scope.
+vi.mock('@/lib/db/rls', async () => ({ withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn((await import('@/drizzle/db')).db) }));
+vi.mock('@/lib/api/record-access', () => ({ ownedRecordVisibility: async () => 'ok' }));
 vi.mock('@/lib/auth/middleware', async () => {
   const { NextResponse } = await import('next/server');
   return {
     requireAuth: (request: NextRequest) => mockRequireAuth(request),
     // Mirrors the real can()/requirePerm semantics in lib/auth/middleware.ts.
+    can: (ctx: { isAdmin?: boolean; isSuperAdmin?: boolean; permissions?: Record<string, boolean> }, perm: string) =>
+      !!(ctx.isSuperAdmin || ctx.isAdmin || ctx.permissions?.['all'] === true || ctx.permissions?.[perm] === true),
     requirePerm: (ctx: { isAdmin?: boolean; isSuperAdmin?: boolean; permissions?: Record<string, boolean> }, perm: string) =>
       (ctx.isSuperAdmin || ctx.isAdmin || ctx.permissions?.['all'] === true || ctx.permissions?.[perm] === true)
         ? null
@@ -54,7 +60,7 @@ vi.mock('@/drizzle/db', () => ({
         findFirst: vi.fn(async () => null),
       },
     },
-    execute: vi.fn(async () => ({ rows: [{ id: 'lead-1', metadata: {} }] })),
+    execute: vi.fn(async () => ({ rows: [{ id: 'lead-1', metadata: {}, custom_fields: {}, assigned_to: 'user-1', created_by: 'user-1' }] })),
     insert: vi.fn(() => ({
       values: vi.fn(() => ({
         returning: vi.fn(async () => [{ id: 'field-1' }]),
@@ -100,13 +106,14 @@ describe('custom-field definition mutators require settings.manage (#3001)', () 
     expect(adminRes.status).toBe(201);
   });
 
-  it('POST set-value stays member-open (record value, not schema)', async () => {
+  it('POST set-value needs the record edit permission, not settings.manage', async () => {
     const { POST } = await import('@/app/api/tenant/custom-fields/route');
-    const res = await POST(request(
-      '/api/tenant/custom-fields?action=set-value',
-      { entityType: 'lead', entityId: 'lead-1', fieldKey: 'promo_source', value: 'instagram' },
-    ));
-    expect(res.status).toBe(200);
+    const body = { entityType: 'lead', entityId: 'lead-1', fieldKey: 'promo_source', value: 'instagram' };
+    // a member with no lead permissions (e.g. a viewer) is refused
+    expect((await POST(request('/api/tenant/custom-fields?action=set-value', body))).status).toBe(403);
+    // a rep who can edit leads sets a value on their own lead
+    mockRequireAuth.mockResolvedValueOnce({ tenantId: 'tenant-1', userId: 'user-1', isAdmin: false, isSuperAdmin: false, permissions: { 'leads.edit': true } });
+    expect((await POST(request('/api/tenant/custom-fields?action=set-value', body))).status).toBe(200);
   });
 
   it('POST register-feature keeps its super-admin-only check for admins', async () => {

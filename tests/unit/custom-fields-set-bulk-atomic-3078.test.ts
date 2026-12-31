@@ -37,6 +37,9 @@ vi.mock('@/drizzle/db', () => {
   return { db };
 });
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <T>(fn: T) => fn }));
+// lib/custom-fields/values.ts reads through lib/db (#3405); scope is pinned in custom-field-values-scope.
+vi.mock('@/lib/db/rls', async () => ({ withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn((await import('@/drizzle/db')).db) }));
+vi.mock('@/lib/api/record-access', () => ({ ownedRecordVisibility: async () => 'ok' }));
 vi.mock('@/lib/auth/middleware', () => ({
   requireAuth: () => Promise.resolve({
     userId: '22222222-2222-4222-8222-222222222222',
@@ -45,6 +48,7 @@ vi.mock('@/lib/auth/middleware', () => ({
     isSuperAdmin: false,
   }),
   requirePerm: () => null,
+  can: () => true,
 }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: () => Promise.resolve(null) }));
 vi.mock('@/lib/api-error', () => ({
@@ -79,11 +83,12 @@ describe('set-bulk merge is computed in SQL, not from a read snapshot (#3078)', 
     expect(h.executes).toHaveLength(2);
 
     const update = sqlOf(h.executes[1]);
-    expect(update).toMatch(/SET metadata = COALESCE\(metadata, '\{\}'::jsonb\) \|\| \$\d+::jsonb/i);
+    // values live in custom_fields, the column the record APIs and bulk editors use (2026-12-31 sim)
+    expect(update).toMatch(/SET custom_fields = COALESCE\(custom_fields, '\{\}'::jsonb\) \|\| \$\d+::jsonb/i);
     expect(update).toMatch(/deleted_at\s+IS\s+NULL/i);
     expect(update).toContain('tenant_id');
     // The regression this pins: whole-column assignment from a JS snapshot.
-    expect(update).not.toMatch(/SET metadata = \$\d+(?!\s*::jsonb\s+WHERE id)/i);
+    expect(update).not.toMatch(/SET custom_fields = \$\d+(?!\s*::jsonb\s+WHERE id)/i);
   });
 
   it('binds only the new keys as the merge operand', async () => {
