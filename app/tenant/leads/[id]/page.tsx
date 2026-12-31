@@ -10,6 +10,7 @@ import { eq, and, sql, desc, or, ilike } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import { isUuid } from '@/lib/id';
 import LeadDetailClient from '@/components/tenant/lead-detail-client';
+import RecordVisit from '@/components/shared/record-visit';
 import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import RecordNextAction from '@/components/tenant/records/record-next-action';
 import type { Lead, Activity, RelatedContact } from '@/components/tenant/lead-detail-client';
@@ -164,6 +165,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
 
   return (
     <>
+    <RecordVisit type="lead" id={id} label={`${lead.first_name ?? ''} ${lead.last_name ?? ''}`.trim() || lead.company_name} />
     <BreadcrumbLabel label={`${lead.first_name ?? ''} ${lead.last_name ?? ''}`.trim() || lead.company_name} />
     <RecordNextAction entityType="lead" entityId={id} contactId={lead.contact_id ?? null} contactEmail={lead.email ?? null} />
     <LeadDetailClient key={id}
