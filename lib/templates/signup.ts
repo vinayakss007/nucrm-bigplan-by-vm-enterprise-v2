@@ -10,11 +10,9 @@
  * workspace with the default Sales Pipeline.
  */
 import { resolveTemplate, type ResolvedTemplate } from '@/lib/templates/resolve';
-import { applyTemplate } from '@/lib/templates/apply-template';
+import { applyTemplate, makeTemplatePipelineDefault } from '@/lib/templates/apply-template';
 import type { RlsTransaction } from '@/lib/db/rls';
 import { devLogger } from '@/lib/dev-logger';
-import { and, eq, isNull, sql } from 'drizzle-orm';
-import { pipelines } from '@/drizzle/schema';
 
 /** Marketing links use hyphens (fitness-wellness); resolveTemplate maps them to the slug. */
 export async function resolveSignupTemplate(raw: string | undefined): Promise<ResolvedTemplate | null> {
@@ -40,13 +38,7 @@ export async function applySignupTemplate(
       // real-estate workspace opened on the generic "Sales Pipeline". This is a
       // brand-new workspace with no deals, so flipping the default moves nothing.
       const primary = template.pipelines?.[0]?.name;
-      if (primary) {
-        const live = and(eq(pipelines.tenantId, tenantId), isNull(pipelines.deletedAt));
-        const [target] = await rtx.select({ id: pipelines.id }).from(pipelines)
-          .where(and(live, sql`lower(${pipelines.name}) = lower(${primary})`)).limit(1);
-        // never leave the workspace without a default
-        if (target) await rtx.update(pipelines).set({ isDefault: sql`${pipelines.id} = ${target.id}` }).where(live);
-      }
+      if (primary) await makeTemplatePipelineDefault(rtx, tenantId, primary);
     });
     return template.slug;
   } catch (err) {
