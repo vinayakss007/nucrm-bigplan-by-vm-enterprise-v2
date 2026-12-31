@@ -369,18 +369,19 @@ describe('a deleted account cannot walk out of an SSO assertion', () => {
     expect(H.ops.filter((o) => o.startsWith('insert:sessions'))).toEqual([]);
   });
 
-  it('still resolves a live account to its session', async () => {
+  // finder3 #1: the legacy provider has no domain proof, so a live account that is
+  // not a member of the provider's tenant, and an address that never signed up,
+  // are both refused (they used to get a session / a new account).
+  it('refuses a live account that is not a member of the provider tenant', async () => {
     H.ssoEmail = H.live.email;
-    const result = await sso();
-    expect(result.userId).toBe(H.live.id);
-    expect(H.ops).toContain('insert:sessions');
+    await expect(sso()).rejects.toThrow(/only sign in existing members/);
+    expect(H.ops.filter((o) => o.startsWith('insert:sessions'))).toEqual([]);
   });
 
-  it('still creates the account that has never signed up', async () => {
+  it('no longer creates the account that has never signed up', async () => {
     H.ssoEmail = 'brand-new@acme.test';
-    const result = await sso();
-    expect(H.ops).toContain('insert:users');
-    expect(result.userId).not.toBe(H.live.id);
+    await expect(sso()).rejects.toThrow(/only sign in existing members/);
+    expect(H.ops).not.toContain('insert:users');
   });
 });
 

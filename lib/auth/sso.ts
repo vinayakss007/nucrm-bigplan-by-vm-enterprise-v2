@@ -11,6 +11,9 @@ import { randomUUID } from 'crypto';
 import { createToken, hashToken } from '@/lib/auth/session';
 import { logger } from '@/lib/logger';
 import { withSecurityContext, withTenantContext, withAuthLookupContext } from '@/lib/db/rls';
+import { isDomainVerified } from '@/lib/auth/sso/domain-verification';
+import { decideSsoLogin, SsoLoginRefused, SSO_DENY } from '@/lib/auth/sso/login-policy';
+import { readSsoMembershipFacts } from '@/lib/auth/sso/membership-facts';
 
 export interface SSOProviderConfig {
   id: string;
@@ -238,30 +241,37 @@ export async function handleSSOCallback(
   }
   email = normalizedEmail;
 
-  // Find or create user by email
+  // Find the account by email.
   // RLS admits no unauthenticated SELECT on `users` (see 0088), so without the
-  // lookup context SSO would never match an existing account and would mint a
-  // duplicate user on every assertion.
+  // lookup context SSO would never match an existing account.
   const existingUsers = await withAuthLookupContext(async (tx) =>
     await tx.select().from(users).where(eq(users.email, email))
   );
+  const existing = existingUsers[0];
+  // #3401: refuse, do not filter. A filtered read would hide a deleted account
+  // and the sign-in would be judged as a brand-new address.
+  if (existing?.deletedAt) throw new Error('This account is no longer active');
 
-  let userId: string;
-  if (existingUsers[0]) {
-    // #3401: refuse, do not filter. A filtered read would route a deleted account's
-    // email into the INSERT below, and `users.email` is UNIQUE across a soft delete,
-    // so the sign-in would surface as a 23505 rather than a denial.
-    if (existingUsers[0].deletedAt) throw new Error('This account is no longer active');
-    userId = existingUsers[0].id;
-  } else {
-    const [newUser] = await withSecurityContext(async (tx) =>
-      await tx.insert(users).values({
-        email,
-        emailVerified: true,
-      }).returning()
-    );
-    userId = newUser!.id;
-  }
+  // finder3 #1: the same account rules as the OIDC callback
+  // (lib/auth/sso/login-policy.ts). This legacy path has no domain proof (the
+  // settings form cannot store one), so it signs in only an existing, active,
+  // single-workspace member of this tenant, never a super admin, and never
+  // creates or links an account. Memberships are read under the security
+  // context: nothing is authenticated yet.
+  const domainVerified = isDomainVerified(config, email.split('@')[1] || '');
+  const facts = existing
+    ? await withSecurityContext((tx) => readSsoMembershipFacts(tx, existing.id, tenantId))
+    : { member: null, otherActiveMemberships: 0 };
+  const decision = decideSsoLogin({
+    domainVerified,
+    user: existing ? { isSuperAdmin: existing.isSuperAdmin, deletedAt: existing.deletedAt } : null,
+    membershipStatus: facts.member?.status ?? null,
+    otherActiveMemberships: facts.otherActiveMemberships,
+  });
+  if (!decision.allow) throw new SsoLoginRefused(decision.reason);
+  // This path never provisions: only a plain active member gets through.
+  if (decision.action !== 'member' || !existing) throw new SsoLoginRefused(SSO_DENY.notMember);
+  const userId = existing.id;
 
   // Create SSO session + JWT token atomically
   const sessionId = randomUUID();

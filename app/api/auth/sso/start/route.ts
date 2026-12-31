@@ -15,7 +15,8 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { ssoProviders } from '@/drizzle/schema';
-import { eq, and, sql, isNull } from 'drizzle-orm';
+import { eq, and, sql, isNull, asc } from 'drizzle-orm';
+import { isDomainVerified, verificationEntry } from '@/lib/auth/sso/domain-verification';
 import { withSsoDomainLookupContext } from '@/lib/db/sso-lookup-context';
 import {
   domainsFor,
@@ -68,9 +69,13 @@ export async function GET(request: NextRequest) {
         sql`${ssoProviders.config}->'email_domains' ? ${domain}`,
       ),
     )
-    .limit(1));
+    .orderBy(asc(ssoProviders.createdAt), asc(ssoProviders.id))
+    .limit(50));
 
-  const row = candidates[0];
+  // finder3 #1: any workspace may list any domain, so email routing goes only to a
+  // provider that proved the domain over DNS. Earliest verification wins if two
+  // ever do, so the choice is deterministic rather than whatever row came first.
+  const row = pickVerifiedProvider(candidates, domain);
   if (!row) {
     return NextResponse.json(
       { error: `No SSO provider is configured for ${domain}` },
@@ -126,6 +131,12 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.redirect(authorizeUrl, 302);
+}
+
+export function pickVerifiedProvider<T extends { config: unknown }>(rows: T[], domain: string): T | undefined {
+  const verified = rows.filter((r) => isDomainVerified(r.config, domain));
+  const at = (r: T) => verificationEntry(r.config, domain)?.verified_at ?? '';
+  return verified.sort((a, b) => at(a).localeCompare(at(b)))[0];
 }
 
 function absoluteCallbackUrl(request: NextRequest): string {

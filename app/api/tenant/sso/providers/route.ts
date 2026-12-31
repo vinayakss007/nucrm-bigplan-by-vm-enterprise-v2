@@ -23,6 +23,11 @@ import { ssoProviderBodySchema } from '@/lib/api/schemas/rest-3';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import {
+  reconcileDomainVerification,
+  verificationInstructions,
+  verificationEntry,
+} from '@/lib/auth/sso/domain-verification';
 
 interface OidcProviderInput {
   name: string;
@@ -149,6 +154,7 @@ export function validateInput(
 export function buildEncryptedConfig(
   v: OidcProviderInput,
   existingEncryptedSecret?: string,
+  previousConfig?: unknown,
 ): Record<string, unknown> | NextResponse {
   const key = process.env['ENCRYPTION_KEY'];
   if (!key) {
@@ -165,15 +171,28 @@ export function buildEncryptedConfig(
     return NextResponse.json(apiFail('BAD_REQUEST', 'client_secret is missing'), { status: 400 });
   }
 
+  const emailDomains = v.email_domains.map((d) => d.toLowerCase().trim());
   return {
     issuer: v.issuer.trim(),
     client_id: v.client_id.trim(),
     client_secret_enc: encryptedSecret,
-    email_domains: v.email_domains.map((d) => d.toLowerCase().trim()),
+    email_domains: emailDomains,
+    // finder3 #1: server-owned. Never read from the body; kept for domains that
+    // stay claimed, a fresh unverified token for each new one.
+    domain_verification: reconcileDomainVerification(emailDomains, previousConfig),
     ...(v.authorization_endpoint ? { authorization_endpoint: v.authorization_endpoint.trim() } : {}),
     ...(v.token_endpoint ? { token_endpoint: v.token_endpoint.trim() } : {}),
     ...(v.jwks_uri ? { jwks_uri: v.jwks_uri.trim() } : {}),
   };
+}
+
+/** A provider saved before finder3 #1 has no token yet: re-save it to get one. */
+interface DomainVerificationView {
+  domain: string;
+  verified: boolean;
+  verified_at: string | null;
+  txt_host: string | null;
+  txt_value: string | null;
 }
 
 /** Hide the encrypted secret from API responses; surface a presence flag. */
@@ -188,6 +207,7 @@ export function maskProvider(row: {
 }) {
   const cfg = (row.config ?? {}) as Record<string, unknown>;
   const { client_secret_enc, ...publicCfg } = cfg as { client_secret_enc?: string };
+  const domains = Array.isArray(cfg['email_domains']) ? (cfg['email_domains'] as string[]) : [];
   return {
     id: row.id,
     provider_type: row.providerType,
@@ -195,6 +215,13 @@ export function maskProvider(row: {
     is_active: row.isActive,
     config: publicCfg,
     client_secret_present: !!client_secret_enc,
+    // The TXT record each claimed domain needs before SSO can route to it.
+    domain_verification: domains.map((d): DomainVerificationView => {
+      const entry = verificationEntry(cfg, d);
+      return entry
+        ? verificationInstructions(d, entry)
+        : { domain: d, verified: false, verified_at: null, txt_host: null, txt_value: null };
+    }),
     created_at: row.createdAt,
     updated_at: row.updatedAt,
   };
