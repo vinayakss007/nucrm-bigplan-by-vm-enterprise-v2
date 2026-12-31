@@ -14,7 +14,7 @@
  * the provider once at the root and exposes a small typed `useApiQuery` helper
  * so pages can migrate incrementally to cached, background-refetching queries.
  */
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import {
   QueryClient,
   QueryClientProvider,
@@ -202,5 +202,53 @@ export function useApiQuery<T = unknown>(
     queryFn: () => apiFetcher<T>(url, headers),
     ...options,
   });
-  return { ...query, state: apiQueryState(query) };
+  // #5364: while React hydrates, answer what the server rendered, never the
+  // browser's cache. The server always renders with an empty cache, but one
+  // QueryClient serves the whole app in the browser, so a query another
+  // component already fetched (['tenant','me'] above all) arrived on the first
+  // client render and React threw #418. Only the hydration pass is affected:
+  // useSyncExternalStore reads the server snapshot there, and the client
+  // snapshot on every later mount, so in-app navigation still renders from
+  // cache immediately.
+  const hydrated = useSyncExternalStore(subscribeNever, clientSnapshot, serverSnapshot);
+  const view = hydrated ? query : asServerRendered(query, options?.enabled !== false);
+  return { ...view, state: apiQueryState(view) };
+}
+
+const subscribeNever = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
+
+/**
+ * The result useQuery produces on the server, where the cache is always empty:
+ * no data, no error, pending, and fetching exactly when the query is enabled.
+ * No caller passes `enabled` as a function or seeds server data
+ * (initialData / HydrationBoundary), which is what makes this exact.
+ */
+function asServerRendered<R extends { data: unknown; error: unknown }>(query: R, enabled: boolean): R {
+  return {
+    ...query,
+    data: undefined,
+    error: null,
+    status: 'pending',
+    fetchStatus: enabled ? 'fetching' : 'idle',
+    isPending: true,
+    isSuccess: false,
+    isError: false,
+    isLoading: enabled,
+    isInitialLoading: enabled,
+    isFetching: enabled,
+    isRefetching: false,
+    isLoadingError: false,
+    isRefetchError: false,
+    isPlaceholderData: false,
+    isFetched: false,
+    isFetchedAfterMount: false,
+    isStale: true,
+    dataUpdatedAt: 0,
+    errorUpdatedAt: 0,
+    failureCount: 0,
+    failureReason: null,
+    errorUpdateCount: 0,
+  };
 }

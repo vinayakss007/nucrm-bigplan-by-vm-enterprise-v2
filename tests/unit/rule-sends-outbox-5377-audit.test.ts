@@ -112,7 +112,7 @@ describe('rule rows: insert and finalise SQL', () => {
     expect(rls.tenants).toEqual(['t-1']);
     expect(seen[0]!.text).toMatch(/from "automation_runs" where \("automation_runs"\."id" = \$1 and "automation_runs"\."tenant_id" = \$2 and "automation_runs"\."status" = \$3\) limit \$4 for update$/);
     expect(seen[0]!.values).toEqual(['run-1', 't-1', 'running', 1]);
-    expect(seen[1]!.text).toContain('"workflow_action_outbox"."automation_run_id" = $1 and "workflow_action_outbox"."status" in ($2, $3)');
+    expect(seen[1]!.text).toContain('"workflow_action_outbox"."automation_run_id" = $1 and "workflow_action_outbox"."tenant_id" = $2 and "workflow_action_outbox"."status" in ($3, $4)');
     expect(seen.some((s) => s.text.startsWith('update'))).toBe(false);
   });
 

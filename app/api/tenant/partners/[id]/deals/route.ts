@@ -5,7 +5,8 @@
  */
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { partnerDealRegistrationBodySchema } from '@/lib/api/schemas/rest-3';
 import { apiError } from '@/lib/api-error';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import {
@@ -15,6 +16,7 @@ import {
   checkConflict,
 } from '@/lib/partners';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { logError } from '@/lib/errors-server';
 
 /**
@@ -35,7 +37,8 @@ export const GET = withApiRoute(async (request: NextRequest,
     }
 
     const registrations = getPartnerDealRegistrations(partnerId, ctx.tenantId);
-    return NextResponse.json({ data: registrations, total: registrations.length });
+    // #5061: the tenant key never leaves the API.
+    return NextResponse.json({ data: stripTenantIdMany(registrations as unknown as Record<string, unknown>[]), total: registrations.length });
 
   } catch (err) {
     await logError({ error: err, context: 'tenant partner deals GET', requestMethod: 'GET' });
@@ -59,22 +62,9 @@ export const POST = withApiRoute(async (request: NextRequest,
     if (deny) return deny;
 
     const partnerId = (await params).id;
-    const body = await readJsonBody(request);
-    const { dealTitle, contactName, contactEmail, expectedValue, expiresAt } = body;
-
-    if (!dealTitle || !contactName || !contactEmail) {
-      return NextResponse.json(
-        { error: 'dealTitle, contactName, and contactEmail are required' },
-        { status: 400 },
-      );
-    }
-
-    if (expectedValue == null || typeof expectedValue !== 'number' || expectedValue < 0) {
-      return NextResponse.json(
-        { error: 'expectedValue must be a non-negative number' },
-        { status: 400 },
-      );
-    }
+    const parsed = validateBody(partnerDealRegistrationBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { dealTitle, contactName, contactEmail, expectedValue, expiresAt } = parsed.data;
 
     // Check for conflict before registering
     const conflict = checkConflict(ctx.tenantId, contactEmail);
@@ -93,7 +83,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       expiresAt: expiresAt ? new Date(expiresAt) : undefined,
     });
 
-    return NextResponse.json({ data: registration }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(registration as unknown as Record<string, unknown>) }, { status: 201 });
 
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

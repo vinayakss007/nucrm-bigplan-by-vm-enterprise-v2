@@ -78,7 +78,8 @@ vi.mock('@/lib/api/with-api-route', () => ({
 }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: async () => undefined }));
 vi.mock('@/lib/api/concurrency', () => ({ concurrencyGuard: async () => undefined }));
-vi.mock('@/lib/api/validate', () => ({
+vi.mock('@/lib/api/validate', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')),
   readJsonBody: vi.fn(async (req: { json(): Promise<unknown> }) => req.json()),
 }));
 vi.mock('@/lib/audit', () => ({

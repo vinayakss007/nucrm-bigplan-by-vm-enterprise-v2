@@ -39,7 +39,8 @@ type OfferRow = {
 type Resp = {
   offers: OfferRow[];
   pagination: { page: number; pageSize: number; total: number; pageCount: number };
-  summary: Record<string, { count: number; amount: number }>;
+  /** amount: offers in the workspace currency only; other_currency_count: the rest (#5402). */
+  summary: Record<string, { count: number; amount: number; other_currency_count?: number }>;
   currency?: string;
 };
 
@@ -53,13 +54,20 @@ const STATUSES: { id: string; label: string; icon: typeof FileText; tone: string
   { id: 'expired',   label: 'Expired',   icon: Clock,       tone: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' },
 ];
 
-// #5402: amounts render in the offer's own currency (the API sends it per row);
-// the summary cards sum across offers, so they use the workspace currency.
+// #5402: amounts render in the offer's own currency (the API sends it per row).
+// The summary cards total only the workspace-currency offers; see summaryHint.
 function fmtCurrency(amt: string | number, currency: string | null | undefined): string {
   const parsed = typeof amt === 'string' ? parseFloat(amt) : amt;
   const n = Number.isFinite(parsed) ? parsed : 0;
   const code = normalizeCurrencyCode(currency) ?? DEFAULT_CURRENCY;
   return n.toLocaleString('en-US', { style: 'currency', currency: code, maximumFractionDigits: 0 });
+}
+
+/** A summary card's money line: the workspace-currency total, plus how many offers it leaves out. */
+function summaryHint(amount: number, otherCount: number, currency: string | null | undefined): string {
+  const total = fmtCurrency(amount, currency);
+  if (otherCount <= 0) return total;
+  return `${total} + ${otherCount} ${otherCount === 1 ? 'offer in another currency' : 'offers in other currencies'}`;
 }
 
 function fmtRelative(iso: string | null, now: number | null): string {
@@ -121,8 +129,11 @@ export default function OffersListPage() {
   }, [data, search]);
 
   const summary = data?.summary ?? {};
-  const totalAccepted = summary['accepted']?.amount ?? 0;
-  const totalSent = (summary['sent']?.amount ?? 0) + (summary['viewed']?.amount ?? 0);
+  const hint = (...statuses: string[]) => summaryHint(
+    statuses.reduce((sum, st) => sum + (summary[st]?.amount ?? 0), 0),
+    statuses.reduce((sum, st) => sum + (summary[st]?.other_currency_count ?? 0), 0),
+    data?.currency,
+  );
 
   return (
     <div className="space-y-5 animate-fade-in pb-12">
@@ -154,10 +165,10 @@ export default function OffersListPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Stat label="Drafts"     value={failed ? '—' : summary['draft']?.count ?? 0}    hint={failed ? '—' : fmtCurrency(summary['draft']?.amount ?? 0, data?.currency)} />
-        <Stat label="Awaiting"   value={failed ? '—' : (summary['sent']?.count ?? 0) + (summary['viewed']?.count ?? 0)} hint={failed ? '—' : fmtCurrency(totalSent, data?.currency)} />
-        <Stat label="Accepted"   value={failed ? '—' : summary['accepted']?.count ?? 0} hint={failed ? '—' : fmtCurrency(totalAccepted, data?.currency)} tone="emerald" />
-        <Stat label="Declined"   value={failed ? '—' : summary['declined']?.count ?? 0} hint={failed ? '—' : fmtCurrency(summary['declined']?.amount ?? 0, data?.currency)} tone="red" />
+        <Stat label="Drafts"     value={failed ? '—' : summary['draft']?.count ?? 0}    hint={failed ? '—' : hint('draft')} />
+        <Stat label="Awaiting"   value={failed ? '—' : (summary['sent']?.count ?? 0) + (summary['viewed']?.count ?? 0)} hint={failed ? '—' : hint('sent', 'viewed')} />
+        <Stat label="Accepted"   value={failed ? '—' : summary['accepted']?.count ?? 0} hint={failed ? '—' : hint('accepted')} tone="emerald" />
+        <Stat label="Declined"   value={failed ? '—' : summary['declined']?.count ?? 0} hint={failed ? '—' : hint('declined')} tone="red" />
       </div>
 
       {/* Status pills */}

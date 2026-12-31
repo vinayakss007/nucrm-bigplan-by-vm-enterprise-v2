@@ -72,19 +72,22 @@ export const GET = withApiRoute(async (req: NextRequest) => {
         .limit(pageSize)
         .offset(offset),
       db.select({ value: count() }).from(quotes).where(where),
+      // Grouped by currency too, so amounts in different currencies are never added.
       db
         .select({
           status: quotes.status,
+          currency: sql<string | null>`${quotes.metadata}->>'currency'`,
           n: sql<number>`count(*)::int`,
           amount: sql<number>`COALESCE(SUM(${quotes.totalAmount}), 0)::numeric`,
         })
         .from(quotes)
         .where(and(eq(quotes.tenantId, ctx.tenantId), isNull(quotes.deletedAt)))
-        .groupBy(quotes.status),
+        .groupBy(quotes.status, sql`${quotes.metadata}->>'currency'`),
       db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1),
     ]);
-    // #5402: each offer renders in its own quote's currency; the summary sums
-    // across offers, so it is labelled with the workspace currency.
+    // #5402: each offer renders in its own quote's currency. The summary
+    // `amount` totals only the offers in the workspace currency; offers in any
+    // other currency are counted in `other_currency_count`, not added.
     const workspaceCurrency = workspaceCurrencyFromSettings(tenantRow[0]?.settings);
 
     const total = Number(totalRow[0]?.value ?? 0);
@@ -107,9 +110,17 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       currency: workspaceCurrency,
       pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
       summary: summary.reduce((acc, row) => {
-        acc[row.status] = { count: Number(row.n), amount: Number(row.amount) };
+        const entry = (acc[row.status] ??= { count: 0, amount: 0, other_currency_count: 0 });
+        const n = Number(row.n);
+        entry.count += n;
+        // Same rule as each row's `currency`: a missing or invalid code is the workspace one.
+        if (quoteCurrencyFromMetadata({ currency: row.currency }, workspaceCurrency) === workspaceCurrency) {
+          entry.amount += Number(row.amount);
+        } else {
+          entry.other_currency_count += n;
+        }
         return acc;
-      }, {} as Record<string, { count: number; amount: number }>),
+      }, {} as Record<string, { count: number; amount: number; other_currency_count: number }>),
     });
   } catch (err) {
     return apiError(err);

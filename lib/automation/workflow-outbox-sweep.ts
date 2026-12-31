@@ -17,6 +17,11 @@
  * the same way, sent by deliverClaimedRuleSend, and their run's final status
  * is written by finaliseRuleRunIfDrained.
  *
+ * Every statement here also filters on `tenant_id` (not only through RLS): on
+ * a connection that bypasses RLS, tenant X's pass claimed tenant Y's rows and
+ * finalised Y's run under X's id, which matched nothing, so the run never left
+ * 'running' (the CI flake of the #5377 live test).
+ *
  * #5341: the same per-tenant pass purges 'sent' and 'failed' rows older than
  * WORKFLOW_OUTBOX_RETENTION_DAYS (default 30), in batches of
  * OUTBOX_PURGE_BATCH, at most once an hour (claimOutboxPurgeSlot).
@@ -147,6 +152,7 @@ export async function sweepTenantOutbox(
       completedAt: now,
     })
     .where(and(
+      eq(workflowActionOutbox.tenantId, tenantId),
       eq(workflowActionOutbox.status, 'sending'),
       lt(workflowActionOutbox.claimedAt, new Date(now.getTime() - OUTBOX_STUCK_SENDING_MS)),
     ))
@@ -157,6 +163,7 @@ export async function sweepTenantOutbox(
   const due = await withTenantContext(tenantId, userId, (tx) => tx.select({ id: workflowActionOutbox.id })
     .from(workflowActionOutbox)
     .where(and(
+      eq(workflowActionOutbox.tenantId, tenantId),
       eq(workflowActionOutbox.status, 'pending'),
       lt(workflowActionOutbox.createdAt, new Date(now.getTime() - OUTBOX_SWEEP_AFTER_MS)),
     ))

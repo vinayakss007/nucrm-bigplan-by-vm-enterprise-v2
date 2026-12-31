@@ -272,7 +272,8 @@ describe('general: the workspace form that bound neither error nor refetch (#287
       name: 'Acme Studio',
       subdomain: 'acme-studio',
       industry: 'Technology',
-      settings: { timezone: 'Europe/Paris', currency: 'GBP', autoInvoiceOnWon: true },
+      // #5402: the stored legacy `currency` is read as the fallback and saved as default_currency.
+      settings: { timezone: 'Europe/Paris', default_currency: 'GBP', autoInvoiceOnWon: true },
     });
     // …and it carries no `expectedUpdatedAt`, which is why the gate has to live in the page.
     expect(patch.body).not.toHaveProperty('expectedUpdatedAt');

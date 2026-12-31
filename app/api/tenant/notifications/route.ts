@@ -4,7 +4,8 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { notificationReadBodySchema, notificationDeleteBodySchema } from '@/lib/api/schemas/rest-3';
 import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
@@ -90,7 +91,9 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
 
-    const body = await readJsonBody(request);
+    const parsed = validateBody(notificationReadBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     if (body.action === 'mark_all_read' || body.markAllRead === true) {
       const marked = await db.update(notifications)
@@ -148,10 +151,14 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
 
     // #4841: "Clear all" sends a bodyless DELETE. Read a clone first so an
     // empty body means the clear-all branch while malformed JSON is still 400.
-    let body: { id?: string; expectedUpdatedAt?: string } = {};
+    let body: { id?: string; expectedUpdatedAt?: string | null } = {};
     const rawBody = await request.clone().text();
     if (rawBody.trim()) {
-      try { body = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+      let raw: unknown;
+      try { raw = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+      const parsed = validateBody(notificationDeleteBodySchema, raw);
+      if (parsed instanceof NextResponse) return parsed;
+      body = parsed.data;
     }
 
     if (body.id) {

@@ -37,6 +37,12 @@ import SettingsNav from '@/components/tenant/settings/settings-nav';
 import SettingsMobilePicker from '@/components/tenant/settings/settings-mobile-picker';
 import { SettingsIdentityProvider, useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 import IndustryTemplatesPage from '@/app/tenant/settings/industry-templates/page';
+import TaxPage from '@/app/tenant/settings/tax/page';
+import ApiKeysPage from '@/app/tenant/settings/api-keys/page';
+import CompliancePage from '@/app/tenant/settings/compliance/page';
+import BackupPage from '@/app/tenant/settings/backup/page';
+import EmailSettingsPage from '@/app/tenant/settings/email/page';
+import { createRoot } from 'react-dom/client';
 
 const ADMIN_ME = { is_admin: true, is_super_admin: false, permissions: { all: true } };
 
@@ -90,6 +96,37 @@ describe('#5364 the settings shell hydrates without a mismatch', () => {
 
   it('the industry templates page (named in the issue) does not mismatch either', async () => {
     expect(await hydrateWithCachedMe(<IndustryTemplatesPage />)).toEqual([]);
+  });
+
+  // The same race on pages that read ['tenant','me'] themselves (35 under
+  // app/tenant/settings): the server renders their "Loading…" guard, the
+  // browser with a cached /me rendered the page. Fixed once, in useApiQuery.
+  it.each([
+    ['tax', TaxPage],
+    ['api-keys', ApiKeysPage],
+    ['compliance', CompliancePage],
+    ['backup', BackupPage],
+    ['email', EmailSettingsPage],
+  ])('the %s page, which reads /me itself, does not mismatch', async (_name, Page) => {
+    expect(await hydrateWithCachedMe(<Page />)).toEqual([]);
+  });
+
+  it('a client-side mount after hydration uses the cache at once (no "Loading…" flash)', async () => {
+    // Navigating within the app mounts a fresh subtree with no hydration; it
+    // must render from the cached /me on its first render, not wait a frame.
+    const browser = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    browser.setQueryData(['tenant', 'me'], ADMIN_ME);
+    const seen: string[] = [];
+    function Recorder() {
+      const { isAdmin, ready } = useSettingsIdentity();
+      seen.push(ready ? (isAdmin ? 'admin' : 'member') : 'pending');
+      return null;
+    }
+    await act(async () => {
+      root = createRoot(container);
+      root.render(tree(browser, <Recorder />));
+    });
+    expect(seen[0]).toBe('admin');
   });
 
   it('the identity still reaches the admin once hydrated', async () => {

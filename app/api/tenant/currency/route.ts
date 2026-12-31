@@ -15,7 +15,9 @@ import {
   getSupportedCurrencies,
   getExchangeRate,
   SUPPORTED_CURRENCIES,
+  workspaceCurrencyFromSettings,
 } from '@/lib/currency';
+import { invalidateCache } from '@/lib/db/cache';
 import { z } from 'zod';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -31,8 +33,9 @@ async function readDefaultCurrency(tenantId: string): Promise<string> {
     .from(tenants)
     .where(eq(tenants.id, tenantId))
     .limit(1);
-  const stored = (t?.settings as Record<string, unknown> | undefined)?.default_currency;
-  return typeof stored === 'string' && stored ? stored : 'USD';
+  // #5402: the same reader invoices and quotes use, with its fallback to the
+  // pre-#5402 keys while default_currency is unset.
+  return workspaceCurrencyFromSettings(t?.settings);
 }
 
 /**
@@ -125,6 +128,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       .returning({ id: tenants.id });
 
     if (!updated) return NextResponse.json({ error: 'Tenant not found' }, { status: 404 });
+    invalidateCache(`workspace:${ctx.tenantId}`);
 
     await logAudit({
       tenantId: ctx.tenantId,

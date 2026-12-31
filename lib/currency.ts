@@ -197,15 +197,29 @@ export function normalizeCurrencyCode(raw: unknown): string | null {
 }
 
 /**
- * The workspace currency: `tenants.settings.default_currency`, written by
- * POST /api/tenant/currency. New invoices and quotes are denominated in it
- * (finder2 #9). Falls back to USD when unset or invalid.
+ * The workspace currency: `tenants.settings.default_currency`, the single
+ * stored key (#5402). POST /api/tenant/currency, the general settings page
+ * (PATCH /api/tenant/workspace) and the localization page
+ * (PATCH /api/tenant/admin/localization) all write it. New invoices and quotes
+ * are denominated in it (finder2 #9).
+ *
+ * Before #5402 the general page wrote `settings.currency` and the localization
+ * page wrote `settings.localization.currency`, which nothing priced in. There
+ * is no data migration: while `default_currency` is unset, this reads the old
+ * keys instead (localization first, as that page labelled its field "Used for
+ * new deals and invoices", then the general one). The next save from any of
+ * the three writers sets `default_currency`, after which the old keys are
+ * ignored. Falls back to USD when nothing valid is stored.
  */
 export function workspaceCurrencyFromSettings(settings: unknown): string {
-  const stored = settings && typeof settings === 'object'
-    ? (settings as Record<string, unknown>)['default_currency']
-    : undefined;
-  return normalizeCurrencyCode(stored) ?? DEFAULT_CURRENCY;
+  if (!settings || typeof settings !== 'object') return DEFAULT_CURRENCY;
+  const s = settings as Record<string, unknown>;
+  const current = normalizeCurrencyCode(s['default_currency']);
+  if (current) return current;
+  if (s['default_currency'] !== undefined && s['default_currency'] !== null) return DEFAULT_CURRENCY;
+  const loc = s['localization'];
+  const legacyLoc = loc && typeof loc === 'object' ? (loc as Record<string, unknown>)['currency'] : undefined;
+  return normalizeCurrencyCode(legacyLoc) ?? normalizeCurrencyCode(s['currency']) ?? DEFAULT_CURRENCY;
 }
 
 /**

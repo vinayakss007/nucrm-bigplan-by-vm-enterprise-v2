@@ -79,7 +79,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     statuses['/tenant/settings/user-defaults']  = has(tSettings['user_defaults'] as Record<string, unknown>) ? { status: 'configured', hint: `${Object.keys(tSettings['user_defaults'] as Record<string, unknown>).length} defaults set` } : { status: 'default' };
     statuses['/tenant/settings/picklists']      = has(tSettings['picklists'] as Record<string, unknown>) ? { status: 'configured' } : { status: 'default' };
     statuses['/tenant/settings/tags-manager']   = { status: 'unknown' };
-    statuses['/tenant/settings/currency']       = (tSettings['localization'] as Record<string, unknown>)?.['currency'] ? { status: 'configured' } : { status: 'default' };
+    statuses['/tenant/settings/currency']       = tSettings['default_currency'] ? { status: 'configured' } : { status: 'default' }; // #5402
     statuses['/tenant/settings/tax']            = { status: 'unknown' };
     statuses['/tenant/settings/pipelines']      = { status: 'unknown' };
     statuses['/tenant/settings/custom-fields']  = { status: 'unknown' };
