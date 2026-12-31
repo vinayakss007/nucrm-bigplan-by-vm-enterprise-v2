@@ -130,6 +130,31 @@ describe('TenantHeader search error handling (#2231)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('renders ticket, invoice and quote hits with links to their pages (flow review finding 8)', async () => {
+    mountWithSearch(async () => jsonResponse({
+      leads: [], contacts: [], deals: [], companies: [], tasks: [],
+      tickets: [{ id: 't1', subject: 'Printer jam', status: 'open', first_name: 'Ada', last_name: 'L' }],
+      invoices: [{ id: 'i1', invoice_number: 'INV-0042', title: 'March retainer', status: 'paid', first_name: 'Ada', last_name: 'L' }],
+      quotes: [{ id: 'q1', quote_number: 'QT-0007', title: 'Renewal', status: 'sent', first_name: null, last_name: null }],
+    }));
+    await searchFor('0042');
+    await waitFor(() => expect(screen.getByText('INV-0042')).toBeTruthy());
+    expect(screen.queryByText(/No results/)).toBeNull();
+    const href = (text: string) => screen.getByText(text).closest('a')?.getAttribute('href');
+    expect(href('INV-0042')).toBe('/tenant/invoices/i1');
+    expect(href('QT-0007')).toBe('/tenant/quotes/q1');
+    expect(href('Printer jam')).toBe('/tenant/tickets/t1');
+    expect(screen.getByText('March retainer · paid · Ada L')).toBeTruthy();
+    for (const g of ['ticket', 'invoice', 'quote']) expect(screen.getByTestId(`search-group-${g}`)).toBeTruthy();
+  });
+
+  it('a reply with only document hits is not "No results"', async () => {
+    mountWithSearch(async () => jsonResponse({ leads: [], contacts: [], deals: [], companies: [], tasks: [], tickets: [{ id: 't9', subject: 'Refund', status: 'open' }] }));
+    await searchFor('refund');
+    await waitFor(() => expect(screen.getByText('Refund')).toBeTruthy());
+    expect(screen.queryByText(/No results/)).toBeNull();
+  });
+
   it('aborts the previous in-flight request when a newer query supersedes it (no stale clobbering)', async () => {
     const signals: AbortSignal[] = [];
     mountWithSearch(async (_url, init) => {

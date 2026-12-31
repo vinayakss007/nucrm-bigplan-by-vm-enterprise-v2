@@ -37,6 +37,7 @@ vi.mock('@/lib/auth/middleware', () => ({
   })),
   requirePerm: vi.fn(() => null),
   can: vi.fn(() => true),
+  requireModule: vi.fn(async () => null),
 }));
 
 vi.mock('@/lib/rbac/enforce', () => ({
@@ -86,7 +87,12 @@ describe('#2597 — Field-permission enforcement in Search & Data Explorer', () 
         .mockImplementationOnce(() => makeChain(mockLeads))
         .mockImplementationOnce(() => makeChain(mockDeals))
         .mockImplementationOnce(() => makeChain(mockCompanies))
-        .mockImplementationOnce(() => makeChain(mockTasks));
+        .mockImplementationOnce(() => makeChain(mockTasks))
+        // Tickets, invoices and quotes (flow review finding 8) run too, since
+        // `can` grants everything here; they have no field-permission entity.
+        .mockImplementationOnce(() => makeChain([]))
+        .mockImplementationOnce(() => makeChain([]))
+        .mockImplementationOnce(() => makeChain([]));
 
       // Mock enforceFieldRead projecting out phone and amount
       mockEnforceFieldRead.mockImplementation(async (_ctx, entity, rows) => {

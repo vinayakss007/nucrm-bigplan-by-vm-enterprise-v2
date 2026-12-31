@@ -10,10 +10,11 @@ import { fetchJsonSafe } from '@/lib/fetch-json';
 import { clientLogError } from '@/lib/client-logger';
 import { recentRecordUrl, type RecentRecordType } from '@/lib/recent-records';
 import type { HeaderSearchResults } from '@/components/tenant/layout/types';
+import { toDocumentHits, type DocumentHitType } from '@/lib/search/document-hits';
 
 /** One record hit for the ⌘K palette. */
 export interface RecordSearchHit {
-  type: RecentRecordType;
+  type: RecentRecordType | DocumentHitType;
   id: string;
   label: string;
   /** Secondary line, e.g. email or company. */
@@ -29,7 +30,7 @@ export type RecordSearchState =
 
 export const RECORD_SEARCH_MIN_CHARS = 2;
 export const RECORD_SEARCH_DEBOUNCE_MS = 250;
-/** Rows per record type. The palette shows at most 4 × this many hits. */
+/** Rows per record type. The palette shows at most 7 × this many hits. */
 export const RECORD_SEARCH_LIMIT = 5;
 
 const name = (first?: string | null, last?: string | null) => [first, last].filter(Boolean).join(' ').trim();
@@ -45,11 +46,13 @@ export function toRecordHits(data: HeaderSearchResults): RecordSearchHit[] {
   for (const c of data.companies ?? []) push('company', c.id, c.name ?? '');
   for (const d of data.deals ?? []) push('deal', d.id, d.title ?? '');
   for (const l of data.leads ?? []) push('lead', l.id, name(l.first_name, l.last_name) || l.company_name || '', l.company_name);
+  // Tickets, invoices and quotes by number or subject (flow review finding 8).
+  hits.push(...toDocumentHits(data));
   return hits;
 }
 
 /**
- * Search contacts, companies, deals and leads through the header's search
+ * Search contacts, companies, deals, leads, tickets, invoices and quotes through the header's search
  * endpoint (GET /api/tenant/search), which applies tenant and owner scoping.
  * Debounced, ignores queries shorter than {@link RECORD_SEARCH_MIN_CHARS}
  * characters, and aborts the in-flight request when the query changes or the

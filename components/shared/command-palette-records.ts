@@ -7,9 +7,11 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Building2, TrendingUp, Users, UserCheck } from 'lucide-react'
-import { readRecentRecords, recentRecordsKey, type RecentRecord, type RecentRecordType } from '@/lib/recent-records'
+import { readRecentRecords, recentRecordsKey, type RecentRecord } from '@/lib/recent-records'
 import { RECENT_RECORDS_EVENT } from '@/hooks/use-record-visit'
-import { useRecordSearch, type RecordSearchState } from '@/hooks/use-record-search'
+import { useRecordSearch, type RecordSearchState, type RecordSearchHit } from '@/hooks/use-record-search'
+import { DOCUMENT_TYPE_LABEL } from '@/lib/search/document-hits'
+import { DOCUMENT_ICONS } from '@/components/tenant/layout/header-search-documents'
 
 /** A record row in the ⌘K palette (search hit or recently viewed). */
 export interface PaletteRecordItem {
@@ -21,17 +23,19 @@ export interface PaletteRecordItem {
   category: 'record'
 }
 
-const RECORD_ICONS: Record<RecentRecordType, React.ComponentType<{ className?: string }>> = {
+const RECORD_ICONS: Record<RecordSearchHit['type'], React.ComponentType<{ className?: string }>> = {
   contact: Users,
   company: Building2,
   deal: TrendingUp,
   lead: UserCheck,
+  ...DOCUMENT_ICONS,
 }
-const RECORD_TYPE_LABEL: Record<RecentRecordType, string> = {
+const RECORD_TYPE_LABEL: Record<RecordSearchHit['type'], string> = {
   contact: 'Contact',
   company: 'Company',
   deal: 'Deal',
   lead: 'Lead',
+  ...DOCUMENT_TYPE_LABEL,
 }
 
 /**
