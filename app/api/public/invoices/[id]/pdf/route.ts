@@ -51,6 +51,7 @@ export async function GET(
         notes: invoices.notes,
         terms: invoices.terms,
         footer: invoices.footer,
+        currency: invoices.currency,
       })
         .from(invoices)
         .where(and(
