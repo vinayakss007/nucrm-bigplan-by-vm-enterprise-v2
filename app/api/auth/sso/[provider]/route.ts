@@ -8,6 +8,7 @@ import { cookieSecureForRequest } from '@/lib/auth/cookie-security';
 import { apiError } from '@/lib/api-error';
 import { initiateSSO, handleSSOCallback } from '@/lib/auth/sso';
 import { SsoLoginRefused } from '@/lib/auth/sso/login-policy';
+import { SsoAccountLinkRefused } from '@/lib/auth/sso/account-link';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { ssoCallbackBodySchema } from '@/lib/api/schemas/api-a-1';
 
@@ -128,6 +129,10 @@ export async function POST(
     // finder3 #1: an account the IdP may not sign in is a 403, not a 500.
     if (err instanceof SsoLoginRefused) {
       return NextResponse.json({ error: err.reason }, { status: 403 });
+    }
+    // finder3 #7: a refused account link is a 403 with the reason, not a 500.
+    if (err instanceof SsoAccountLinkRefused) {
+      return NextResponse.json({ error: err.message }, { status: 403 });
     }
     return apiError(err);
   }

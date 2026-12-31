@@ -33,6 +33,7 @@ import { decrypt } from '@/lib/crypto';
 import { isDomainVerified } from '@/lib/auth/sso/domain-verification';
 import { decideSsoLogin, SsoLoginRefused } from '@/lib/auth/sso/login-policy';
 import { readSsoMembershipFacts } from '@/lib/auth/sso/membership-facts';
+import { isUnverifiedPasswordAccount, UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE } from '@/lib/auth/sso/account-link';
 import { logError } from '@/lib/errors-server';
 
 const SESSION_TTL_DAYS = 30;
@@ -210,7 +211,13 @@ async function upsertUserAndMembership(args: {
   return withSecurityContext(async (tx) => {
     // 1. user — matched case-insensitively: emails are stored as typed.
     const [existingUser] = await tx
-      .select({ id: users.id, isSuperAdmin: users.isSuperAdmin, deletedAt: users.deletedAt })
+      .select({
+        id: users.id,
+        isSuperAdmin: users.isSuperAdmin,
+        deletedAt: users.deletedAt,
+        passwordHash: users.passwordHash,
+        emailVerified: users.emailVerified,
+      })
       .from(users)
       .where(sql`lower(${users.email}) = ${args.email}`)
       .limit(1);
@@ -231,6 +238,13 @@ async function upsertUserAndMembership(args: {
       otherActiveMemberships: facts.otherActiveMemberships,
     });
     if (!decision.allow) throw new SsoLoginRefused(decision.reason);
+
+    // finder3 #7: whoever registered this address first may not be the person the
+    // IdP just authenticated. Refuse before any write, so the squatter's account is
+    // neither marked verified nor given a membership in this tenant.
+    if (existingUser && isUnverifiedPasswordAccount(existingUser)) {
+      throw new SsoLoginRefused(UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE);
+    }
 
     let userId: string;
     if (existingUser) {
