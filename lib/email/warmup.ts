@@ -138,7 +138,7 @@ export async function processWarmUp(): Promise<WarmUpResult> {
           try {
             // Send the warm-up email
             const sent = await sendEmail({
-              to: participant.participantEmail,
+              to: participant.participantEmail, tenantId: config.tenantId,
               subject,
               html: renderEmailLayout({ bodyHtml: body.replace(/\n/g, '<br>') }),
               text: body,

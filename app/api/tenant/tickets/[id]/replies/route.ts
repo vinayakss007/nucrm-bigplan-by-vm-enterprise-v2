@@ -106,7 +106,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
         emailError = 'the ticket has no linked contact email';
       } else {
         const result = await sendEmail({
-          to: ticket.contactEmail,
+          to: ticket.contactEmail, tenantId: ctx.tenantId,
           subject: `Re: ${ticket.subject ?? 'your support ticket'}`,
           html: renderEmailLayout({
             bodyHtml: escapeHtml(renderedBody).replace(/\n/g, '<br>'),

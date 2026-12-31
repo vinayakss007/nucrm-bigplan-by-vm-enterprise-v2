@@ -155,7 +155,7 @@ async function cronRouteHandler(request: NextRequest) {
               // never fire, so a rejected reminder was silent AND the dedup
               // marker below still suppressed every retry.
               const emailResult = await sendEmail({
-                to: member.email,
+                to: member.email, tenantId: sub.tenantId,
                 subject: `Subscription "${sub.name}" renews in ${days} days`,
                 html: renderEmailLayout({ title: 'Subscription Renewal Reminder', bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px">
                 <h2 style="color:#111827">Subscription Renewal Reminder</h2>

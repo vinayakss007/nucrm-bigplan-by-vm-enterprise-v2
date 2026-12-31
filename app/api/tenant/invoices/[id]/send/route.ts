@@ -100,7 +100,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     let emailResult: { success: boolean; provider?: string; error?: string } | null = null;
     try {
       emailResult = await sendEmail({
-        to: toEmail,
+        to: toEmail, tenantId: ctx.tenantId,
         subject: `Invoice: ${invoice.title || invoice.invoiceNumber}`,
         html: renderEmailLayout({
           title: `Invoice: ${invoice.title || invoice.invoiceNumber}`,

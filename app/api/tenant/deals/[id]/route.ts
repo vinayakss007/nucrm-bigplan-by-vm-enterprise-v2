@@ -435,7 +435,7 @@ async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals
         // the .catch() could never fire, so deal-won emails failing silently
         // was invisible.
         const emailResult = await sendEmail({
-          to: contactData.email,
+          to: contactData.email, tenantId: ctx.tenantId,
           subject: `Great news from ${contactData.tenantName}!`,
           html: renderEmailLayout({ title: `Great news from ${contactData.tenantName}!`, bodyHtml: `<div>
             <p>Hi ${escapeHtml(String(contactData.firstName || 'there'))},</p>

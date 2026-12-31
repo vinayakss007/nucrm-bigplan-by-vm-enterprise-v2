@@ -34,7 +34,7 @@ export const PREBUILT_WORKFLOWS: Workflow[] = [
           const tenantName = escapeHtml(String(data.tenant?.name ?? ''));
           const firstName = escapeHtml(String(data.contact?.first_name || 'there'));
           const sent = await sendEmail({
-            to,
+            to, ...(data.tenant_id ? { tenantId: data.tenant_id } : {}),
             subject: `Welcome to ${data.tenant?.name ?? ''}!`,
             html: renderEmailLayout({ bodyHtml: `
               <p>Hi ${firstName},</p>
