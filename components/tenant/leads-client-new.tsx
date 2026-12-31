@@ -100,7 +100,7 @@ function KanbanColumn({ status, leads, onNavigate }: { status: string; leads: Le
                 {lead.company_name&&<p className="text-xs text-muted-foreground truncate">{lead.company_name}</p>}
               </div>
             </div>
-            {lead.budget&&<div className="mt-2 flex items-center gap-1 text-xs text-emerald-600 font-bold"><DollarSign className="w-3.5 h-3.5"/>{formatCurrency(lead.budget)}</div>}
+            {lead.budget&&<div className="mt-2 flex items-center gap-1 text-xs text-emerald-700 font-bold"><DollarSign className="w-3.5 h-3.5"/>{formatCurrency(lead.budget)}</div>}
             {lead.score>0&&<div className="mt-1.5"><ScoreBadge score={lead.score}/></div>}
           </div>
         ))}
@@ -514,7 +514,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
         <button onClick={()=>handleStatus('all')} className={cn('rounded-xl border p-3 text-left transition-all hover:shadow-sm shrink-0 min-w-[130px] sm:min-w-0',activeStatus==='all'?'border-violet-500/50 bg-violet-50 dark:bg-violet-900/10':'border-border bg-card')}>
           <p className="text-xs font-extrabold uppercase tracking-wider text-foreground/70">All Leads</p>
           <p className="text-xl font-bold mt-0.5">{totalLeads.toLocaleString()}</p>
-          <div className="mt-1 flex items-center gap-1 text-xs text-emerald-600 font-bold"><Flame className="w-3 h-3"/>{conversionRate}% Rate</div>
+          <div className="mt-1 flex items-center gap-1 text-xs text-emerald-700 font-bold"><Flame className="w-3 h-3"/>{conversionRate}% Rate</div>
         </button>
         {Object.entries(PIPELINE_CONFIG).map(([status,cfg])=>{
           const cnt=statsMap[status]||0;
@@ -697,7 +697,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
           <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-border bg-muted/30">
-                <th className="px-4 py-3 w-10"><input type="checkbox" className="rounded border-border" onChange={e=>{if(e.target.checked){setSelectedLeads(new Set(leads.map(l=>l.id)));}else{setSelectedLeads(new Set());}}} checked={selectedLeads.size===leads.length&&leads.length>0}/></th>
+                <th className="px-4 py-3 w-10"><input type="checkbox" aria-label="Select all leads on this page" className="rounded border-border" onChange={e=>{if(e.target.checked){setSelectedLeads(new Set(leads.map(l=>l.id)));}else{setSelectedLeads(new Set());}}} checked={selectedLeads.size===leads.length&&leads.length>0}/></th>
                 {['Lead','Company','Contact','Status','Score','BANT','Activity',''].map(h=>(
                   <th key={h} className="px-4 py-3 text-left text-xs font-extrabold text-foreground/80 uppercase tracking-wider whitespace-nowrap">{h}</th>
                 ))}
@@ -733,7 +733,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                 const authority=AUTHORITY_LEVELS[lead.authority_level as keyof typeof AUTHORITY_LEVELS];
                 return (
                   <tr key={lead.id} className={cn('border-b border-border last:border-0 hover:bg-accent/30 transition-colors group',selectedLeads.has(lead.id)&&'bg-violet-50/50 dark:bg-violet-900/10', loading && 'opacity-60 grayscale-[0.2]')}>
-                    <td className="px-4 py-3"><input type="checkbox" checked={selectedLeads.has(lead.id)} onChange={()=>toggleSelect(lead.id)} className="rounded border-border"/></td>
+                    <td className="px-4 py-3"><input type="checkbox" checked={selectedLeads.has(lead.id)} onChange={()=>toggleSelect(lead.id)} aria-label={`Select ${[lead.first_name, lead.last_name].filter(Boolean).join(' ') || lead.email || 'lead'}`} className="rounded border-border"/></td>
                     <td className="px-4 py-3">
                       <div role="button" tabIndex={0} aria-label={`View lead ${lead.first_name} ${lead.last_name}`} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();router.push(`/tenant/leads/${lead.id}`);}}} className="flex items-center gap-3 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500" onClick={()=>router.push(`/tenant/leads/${lead.id}`)}>
                         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm">{getInitials(`${lead.first_name} ${lead.last_name}`)}</div>
