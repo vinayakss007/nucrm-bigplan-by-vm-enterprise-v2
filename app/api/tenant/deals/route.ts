@@ -225,6 +225,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           companyId: v.company_id || null,
           assignedTo: v.assigned_to || ctx.userId,
           metadata: { ...(v.metadata || {}), description: v.description || undefined },
+          customFields: v.custom_fields ?? {},
         })
         .returning();
 

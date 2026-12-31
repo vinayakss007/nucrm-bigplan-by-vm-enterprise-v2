@@ -51,7 +51,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
         contactId: deals.contactId,
         assignedTo: deals.assignedTo,
         createdBy: deals.createdBy,
-        metadata: deals.metadata,
+        metadata: deals.metadata, customFields: deals.customFields,
         createdAt: deals.createdAt,
         updatedAt: deals.updatedAt,
         deletedAt: deals.deletedAt,
@@ -198,8 +198,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (v.company_id !== undefined) updateData.companyId = v.company_id;
     if (v.pipeline_id !== undefined) updateData.pipelineId = v.pipeline_id;
     if (v.assigned_to !== undefined) updateData.assignedTo = v.assigned_to;
-    // deals has no description column; this dead write would emit invalid SQL
     if (v.metadata !== undefined) updateData.metadata = v.metadata;
+    if (v.custom_fields !== undefined) updateData.customFields = sql`COALESCE(${deals.customFields}, '{}'::jsonb) || ${JSON.stringify(v.custom_fields)}::jsonb`;
 
     if (resolvedStageId) {
       updateData.stageId = resolvedStageId;
