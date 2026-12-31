@@ -28,6 +28,12 @@
  * own short withTenantContext transaction: they run after the walk's commit,
  * never inside it.
  *
+ * Each of them also filters on `tenant_id` itself instead of relying on RLS
+ * alone. On a connection that bypasses RLS (a superuser or BYPASSRLS role:
+ * CI, a self-hosted install on `postgres`, the owner role) the sweep for
+ * tenant X otherwise claimed tenant Y's rows, then finalised Y's run under X,
+ * which matched no row, so the run stayed 'running' forever.
+ *
  * Failures are counted once: the walk's in-memory list holds the failures of
  * rows it delivered itself in earlier segments, and the database supplies the
  * final segment's rows (`id` in the marker) plus every row the sweep delivered
@@ -103,7 +109,11 @@ export async function queueOutboxRow(tx: RlsTransaction | WalkTx, row: OutboxRow
 export async function claimOutboxRow(tenantId: string, id: string, by: OutboxClaimer): Promise<ClaimedOutboxRow | null> {
   const [row] = await withTenantContext(tenantId, NO_USER_SENTINEL, (tx) => tx.update(workflowActionOutbox)
     .set({ status: 'sending', claimedBy: by, claimedAt: new Date() })
-    .where(and(eq(workflowActionOutbox.id, id), eq(workflowActionOutbox.status, 'pending')))
+    .where(and(
+      eq(workflowActionOutbox.id, id),
+      eq(workflowActionOutbox.tenantId, tenantId),
+      eq(workflowActionOutbox.status, 'pending'),
+    ))
     .returning({
       id: workflowActionOutbox.id,
       tenantId: workflowActionOutbox.tenantId,
@@ -122,7 +132,11 @@ export async function claimOutboxRow(tenantId: string, id: string, by: OutboxCla
 export async function completeOutboxRow(tenantId: string, id: string, error: string | null): Promise<void> {
   await withTenantContext(tenantId, NO_USER_SENTINEL, (tx) => tx.update(workflowActionOutbox)
     .set({ status: error === null ? 'sent' : 'failed', error: error?.slice(0, 1000) ?? null, completedAt: new Date() })
-    .where(and(eq(workflowActionOutbox.id, id), eq(workflowActionOutbox.status, 'sending'))));
+    .where(and(
+      eq(workflowActionOutbox.id, id),
+      eq(workflowActionOutbox.tenantId, tenantId),
+      eq(workflowActionOutbox.status, 'sending'),
+    )));
 }
 
 /** The run's final status message for a list of failures (#3139). */
@@ -186,7 +200,11 @@ export async function finaliseIfDrained(tenantId: string, executionId: string): 
   await withTenantContext(tenantId, NO_USER_SENTINEL, async (tx) => {
     const [row] = await tx.select({ metadata: workflowExecutions.metadata })
       .from(workflowExecutions)
-      .where(and(eq(workflowExecutions.id, executionId), eq(workflowExecutions.status, 'running')))
+      .where(and(
+        eq(workflowExecutions.id, executionId),
+        eq(workflowExecutions.tenantId, tenantId),
+        eq(workflowExecutions.status, 'running'),
+      ))
       .for('update')
       .limit(1);
     const marker = readFinishMarker(row?.metadata);
@@ -195,6 +213,7 @@ export async function finaliseIfDrained(tenantId: string, executionId: string): 
       .from(workflowActionOutbox)
       .where(and(
         eq(workflowActionOutbox.executionId, executionId),
+        eq(workflowActionOutbox.tenantId, tenantId),
         inArray(workflowActionOutbox.status, ['pending', 'sending']),
       ))
       .limit(1);
@@ -267,13 +286,18 @@ export async function finaliseRuleRunIfDrained(tenantId: string, automationRunId
       .from(workflowActionOutbox)
       .where(and(
         eq(workflowActionOutbox.automationRunId, automationRunId),
+        eq(workflowActionOutbox.tenantId, tenantId),
         inArray(workflowActionOutbox.status, ['pending', 'sending']),
       ))
       .limit(1);
     if (open) return;
     const failed = await tx.select({ actionType: workflowActionOutbox.actionType, error: workflowActionOutbox.error })
       .from(workflowActionOutbox)
-      .where(and(eq(workflowActionOutbox.automationRunId, automationRunId), eq(workflowActionOutbox.status, 'failed')))
+      .where(and(
+        eq(workflowActionOutbox.automationRunId, automationRunId),
+        eq(workflowActionOutbox.tenantId, tenantId),
+        eq(workflowActionOutbox.status, 'failed'),
+      ))
       .orderBy(workflowActionOutbox.createdAt);
     const failures = [
       ...(run.errorMessage ? [run.errorMessage] : []),

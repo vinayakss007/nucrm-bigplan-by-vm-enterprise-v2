@@ -96,8 +96,8 @@ describe('claiming a row', () => {
     expect(rls.tenants).toEqual(['tenant-1']);
     expect(seen).toHaveLength(1);
     const [stmt] = seen;
-    expect(stmt!.text).toMatch(/^update "workflow_action_outbox" set "status" = \$1, "claimed_by" = \$2, "claimed_at" = \$3 where \("workflow_action_outbox"\."id" = \$4 and "workflow_action_outbox"\."status" = \$5\) returning /);
-    expect(stmt!.values).toEqual(['sending', 'sweep', expect.any(String), 'row-1', 'pending']);
+    expect(stmt!.text).toMatch(/^update "workflow_action_outbox" set "status" = \$1, "claimed_by" = \$2, "claimed_at" = \$3 where \("workflow_action_outbox"\."id" = \$4 and "workflow_action_outbox"\."tenant_id" = \$5 and "workflow_action_outbox"\."status" = \$6\) returning /);
+    expect(stmt!.values).toEqual(['sending', 'sweep', expect.any(String), 'row-1', 'tenant-1', 'pending']);
   });
 
   it('records the outcome only on a row still sending, so a late writer cannot overwrite it', async () => {
@@ -105,8 +105,8 @@ describe('claiming a row', () => {
     const { db, seen } = recordingDb();
     rls.client = db;
     await completeOutboxRow('tenant-1', 'row-1', 'boom');
-    expect(seen[0]!.text).toContain('where ("workflow_action_outbox"."id" = $4 and "workflow_action_outbox"."status" = $5)');
-    expect(seen[0]!.values).toEqual(['failed', 'boom', expect.any(String), 'row-1', 'sending']);
+    expect(seen[0]!.text).toContain('where ("workflow_action_outbox"."id" = $4 and "workflow_action_outbox"."tenant_id" = $5 and "workflow_action_outbox"."status" = $6)');
+    expect(seen[0]!.values).toEqual(['failed', 'boom', expect.any(String), 'row-1', 'tenant-1', 'sending']);
   });
 });
 
