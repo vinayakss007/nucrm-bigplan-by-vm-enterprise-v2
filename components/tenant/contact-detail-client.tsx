@@ -12,7 +12,7 @@ import {
   MessageSquare, PhoneCall, AtSign, Calendar, Briefcase, X, Trash2,
   CheckCircle, Plus, ChevronDown, Star,
   Clock, User, History, Ticket, ListChecks,
-  FileText, ShoppingCart, FileSignature, RefreshCw, DollarSign,
+  FileText, ShoppingCart, FileSignature, RefreshCw, DollarSign, type LucideIcon,
 } from 'lucide-react';
 import { loadPanelList } from './contact-detail-panel-loader';
 import { cn, formatCurrency, formatDateTimeShort, formatDate, formatRelativeTime, localInputToIso, goBackOr } from '@/lib/utils';
@@ -24,7 +24,7 @@ import { fetchJsonOrThrow, expectedVersion } from '@/lib/fetch-json';
 import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import type { Company } from '@/types';
-import type { LucideIcon } from 'lucide-react';
+import ContactEmailThreads from './contact-email-threads';
 import type {
   ActivityRow, BillingDoc, CallLogRow, ContactDeal, ContactDetailData,
   ContactLeadRow, ContactTask, FollowUpRow, HistoryEntry, TicketRow,
@@ -522,6 +522,7 @@ export default function ContactDetailClient({
           <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 w-full max-w-full overflow-x-auto scrollbar-thin">
             {orderRecordTabs([
               { id:'activity', label:`Conversation (${activities.length})` },
+              { id:'emails',   label:'Emails', icon: Mail },
               { id:'tasks',    label:`Tasks (${tasks.filter(t=>!t.completed).length} open)` },
               { id:'followups',label:followUpsLoadFailed?'Follow-ups':`Follow-ups (${followUps.filter(f=>f.status!=='completed'&&f.status!=='done').length} open)`, icon: ListChecks },
               { id:'leads',    label:`Leads${contactLeads.length ? ` (${contactLeads.length})` : ''}` },
@@ -539,7 +540,6 @@ export default function ContactDetailClient({
               </button>
             ))}
           </div>
-
           {/* ── ACTIVITY TAB ── */}
           {activeTab === 'activity' && (
             <div className="space-y-3">
@@ -787,7 +787,7 @@ export default function ContactDetailClient({
               )}
             </div>
           )}
-
+          {activeTab === 'emails' && <ContactEmailThreads contactId={contact.id} />}
           {/* ── TICKETS TAB (#1814) ── */}
           {activeTab === 'tickets' && (
             <div className="admin-card overflow-hidden">
