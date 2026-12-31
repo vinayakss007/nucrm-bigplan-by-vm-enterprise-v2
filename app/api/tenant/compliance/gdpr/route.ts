@@ -161,6 +161,30 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Request processing failed' }, { status: 500 });
     }
 
+    // A partial export or erasure is a failed request, not a completed one: the
+    // compliance log is what an Article 15/17 request is judged by.
+    const incomplete: string[] = requestType === 'export'
+      ? (result as Partial<GDPRExportData>).metadata?.failedCategories ?? []
+      : (result as Partial<GDPRDeletionResult>).failedSteps ?? [];
+    if (incomplete.length > 0) {
+      const what = requestType === 'export' ? 'export' : 'erasure';
+      const msg = `GDPR ${what} incomplete: failed ${requestType === 'export' ? 'categories' : 'steps'}: ${incomplete.join(', ')}`;
+      if (requestType === 'delete') {
+        await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'gdpr_erasure_incomplete', entityType: 'tenant', entityId: ctx.tenantId, metadata: { failedSteps: incomplete } });
+      }
+      const recordedFailure = await markRequestFailed(request!.id, ctx.tenantId, msg);
+      return NextResponse.json({
+        error: msg,
+        data: {
+          requestId: request!.id,
+          type: complianceType,
+          status: 'failed',
+          failed: incomplete,
+          recordUpdateFailed: !recordedFailure,
+        },
+      }, { status: 500 });
+    }
+
     const recorded = await markRequestCompleted(request!.id, ctx.tenantId, {
       summary: ('metadata' in result ? result.metadata : undefined) || result.categories || {},
     });
