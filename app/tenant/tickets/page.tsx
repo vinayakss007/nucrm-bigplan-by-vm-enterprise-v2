@@ -417,7 +417,7 @@ export default function TicketsPage() {
 }
 
 function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState({ subject: '', body: '', priority: 'medium', category: 'other', contact_id: '' });
+  const [form, setForm] = useState(() => ({ subject: '', body: '', priority: 'medium', category: 'other', contact_id: new URLSearchParams(window.location.search).get('contact_id') ?? '' })); // the contact page's "+ New ticket"
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
