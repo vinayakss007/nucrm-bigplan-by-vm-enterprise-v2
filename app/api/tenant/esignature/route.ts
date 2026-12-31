@@ -18,6 +18,7 @@ import { esignatureCreateBodySchema } from '@/lib/api/schemas/api-b-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
+import { redactSigningRequest, canResendSigning, signerLinkUrl, SENT_BY_KEY } from '@/lib/esignature-redact';
 
 /**
  * GET /api/tenant/esignature
@@ -46,12 +47,17 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       filters.push(eq(signingRequests.status, status));
     }
 
-    const data = await db.select()
+    const rows = await db.select()
       .from(signingRequests)
       .where(and(...filters))
       .orderBy(desc(signingRequests.createdAt))
       .limit(limit)
       .offset(offset);
+
+    // Signer tokens are the signing credential: a contracts.view user (viewer,
+    // sales_rep) must never receive them. Each signer gets a status instead, and
+    // `canResend` tells the UI whether this user may have the links re-mailed.
+    const data = rows.map((row) => ({ ...redactSigningRequest(row), canResend: canResendSigning(ctx, row) }));
 
     return NextResponse.json({ data: stripTenantIdMany(data), total: data.length });
  
@@ -85,29 +91,32 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const { documentId, signers } = body;
     const selectedProvider = body.provider || 'internal';
 
-    const request = await createSigningRequest({
+    const created = await createSigningRequest({
       documentId,
       signers,
       provider: selectedProvider,
       tenantId: ctx.tenantId,
-      metadata: body.metadata || {},
+      // `sent_by` is set last so a client-supplied key cannot claim another sender;
+      // it decides who may resend the links later.
+      metadata: { ...(body.metadata || {}), [SENT_BY_KEY]: ctx.userId },
     });
 
-    // #1613: for the built-in provider, return each signer's public signing
-    // link so the caller can deliver it (email/copy). External providers host
-    // their own signer UI, so no link is returned.
-    const appUrl = process.env['NEXT_PUBLIC_APP_URL']?.replace(/\/$/, '') ?? '';
-    const signerLinks = request.provider === 'internal'
-      ? request.signers
+    // #1613: the built-in provider's signers sign at /p/sign/<token>. The links go
+    // to the signers by email only. They are never returned: the token is the
+    // signing credential, and whoever holds it can sign as the customer.
+    const signerLinks = created.provider === 'internal'
+      ? created.signers
           .filter((s) => s.token)
-          .map((s) => ({ email: s.email, name: s.name, url: `${appUrl}/p/sign/${s.token}` }))
+          .map((s) => ({ email: s.email, name: s.name, url: signerLinkUrl(s.token as string) }))
       : [];
 
     // The request is recorded as 'sent'; make that true by emailing each signer. Best-effort:
-    // `emailed` tells the caller which signers still need the link delivered by hand.
+    // `notEmailed` lists the signers whose mail failed, for a resend from the list.
     const emailed = await emailSignerLinks(ctx.tenantId, documentId, signerLinks);
+    const notEmailed = signerLinks.map((l) => l.email).filter((e) => !emailed.includes(e));
 
-    return NextResponse.json({ data: stripTenantId(request as unknown as Record<string, unknown>), signerLinks, emailed }, { status: 201 });
+    const request = { ...redactSigningRequest(created), canResend: canResendSigning(ctx, created) };
+    return NextResponse.json({ data: stripTenantId(request as unknown as Record<string, unknown>), emailed, notEmailed }, { status: 201 });
  
  
   } catch (err) {

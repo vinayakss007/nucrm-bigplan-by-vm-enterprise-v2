@@ -20,9 +20,13 @@ interface SigningRequest {
   documentId: string;
   provider: string;
   status: string;
-  signers: { name: string; email: string }[];
+  // The API never returns signer tokens (they are the signing credential); each
+  // signer carries a status instead, and `canResend` says whether this user may
+  // have the links re-mailed.
+  signers: { name: string; email: string; status?: 'pending' | 'signed' | 'declined' }[];
   metadata: Record<string, unknown>;
   createdAt: string;
+  canResend?: boolean;
 }
 
 interface Signer {
@@ -57,9 +61,10 @@ export default function EsignaturePage() {
     provider: 'internal' as string,
     signers: [{ name: '', email: '' }] as Signer[],
   });
-  // The create route emails each signer and returns the links plus `emailed` (who got the mail),
-  // so the admin can hand-deliver any link whose email was not sent.
-  const [createdLinks, setCreatedLinks] = useState<Array<{ name: string; email: string; url: string; emailed?: boolean }>>([]);
+  // The create route emails each signer their link and reports who it could not mail. The link
+  // itself is never shown: whoever holds it can sign as the customer. A failed mail is retried
+  // with "Resend".
+  const [notEmailed, setNotEmailed] = useState<{ requestId: string; emails: string[] } | null>(null);
 
   const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
 
@@ -94,7 +99,7 @@ export default function EsignaturePage() {
   const createRequest = useMutation({
     mutationFn: async () => {
       // #3408: canonical client throws on a refused create with the server's message.
-      return fetchJsonOrThrow<{ signerLinks?: Array<{ name: string; email: string; url: string }>; emailed?: string[] }>('/api/tenant/esignature', {
+      return fetchJsonOrThrow<{ data?: { id?: string }; emailed?: string[]; notEmailed?: string[] }>('/api/tenant/esignature', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -107,12 +112,28 @@ export default function EsignaturePage() {
     onSuccess: (res) => {
       toast.success('Signing request created');
       setShowCreate(false);
-      if (res.signerLinks?.length) setCreatedLinks(res.signerLinks.map((l) => ({ ...l, emailed: res.emailed?.includes(l.email) })));
+      setNotEmailed(res.notEmailed?.length && res.data?.id ? { requestId: res.data.id, emails: res.notEmailed } : null);
       queryClient.invalidateQueries({ queryKey: ['tenant', 'esignature'] });
     },
     onError: (e: Error) => toast.error(e.message || 'Failed to create signing request'),
   });
   const saving = createRequest.isPending;
+
+  const resend = useMutation({
+    mutationFn: async (vars: { id: string; email?: string }) =>
+      fetchJsonOrThrow<{ data?: { emailed?: string[]; notEmailed?: string[] } }>(`/api/tenant/esignature/${vars.id}/resend`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(vars.email ? { email: vars.email } : {}),
+      }),
+    onSuccess: (res, vars) => {
+      const failedTo = res.data?.notEmailed ?? [];
+      if (failedTo.length) toast.error(`Could not email ${failedTo.join(', ')}`);
+      else toast.success(`Signing link resent to ${(res.data?.emailed ?? []).join(', ')}`);
+      setNotEmailed((n) => (n && n.requestId === vars.id ? (failedTo.length ? { ...n, emails: failedTo } : null) : n));
+    },
+    onError: (e: Error) => toast.error(e.message || 'Failed to resend the signing link'),
+  });
 
   const openCreate = () => {
     setForm({ documentId: '', provider: 'internal', signers: [{ name: '', email: '' }] });
@@ -156,19 +177,18 @@ export default function EsignaturePage() {
         </button>
       </div>
 
-      {/* Emailed links are marked; any link not emailed must be sent by hand. */}
-      {createdLinks.length > 0 && (
-        <div className="rounded-xl border border-violet-300 dark:border-violet-800/50 bg-violet-50/50 dark:bg-violet-950/20 p-4 space-y-2">
+      {/* Signers whose email failed. The link is never shown here; resend it by email. */}
+      {notEmailed && (
+        <div role="status" className="rounded-xl border border-amber-300 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20 p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold">Signing links</p>
-            <button onClick={() => setCreatedLinks([])} className="text-xs text-muted-foreground hover:text-foreground">Dismiss</button>
+            <p className="text-sm font-semibold">Some signers were not emailed</p>
+            <button onClick={() => setNotEmailed(null)} className="text-xs text-muted-foreground hover:text-foreground">Dismiss</button>
           </div>
-          <p className="text-xs text-muted-foreground">Each signer was emailed their link. Any marked “not emailed” must be sent by hand.</p>
-          {createdLinks.map((l) => (
-            <div key={l.url} className="flex items-center gap-2">
-              <span className="text-xs shrink-0">{l.name} · {l.email} · {l.emailed ? 'emailed' : 'not emailed'}</span>
-              <code className="flex-1 min-w-0 truncate text-[11px] px-2 py-1 rounded bg-background border border-border">{l.url}</code>
-              <button onClick={() => void navigator.clipboard.writeText(l.url)} className="text-xs font-medium text-violet-600 hover:underline shrink-0">Copy</button>
+          {notEmailed.emails.map((email) => (
+            <div key={email} className="flex items-center gap-2">
+              <span className="flex-1 text-xs">{email}</span>
+              <button onClick={() => resend.mutate({ id: notEmailed.requestId, email })} disabled={resend.isPending}
+                className="text-xs font-medium text-violet-600 hover:underline shrink-0 disabled:opacity-50">Resend</button>
             </div>
           ))}
         </div>
@@ -223,6 +243,7 @@ export default function EsignaturePage() {
                   </th>
                   <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
                   <th className="px-4 py-3 font-medium text-muted-foreground">Created</th>
+                  <th className="px-4 py-3 font-medium text-muted-foreground"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -237,6 +258,12 @@ export default function EsignaturePage() {
                         {Array.isArray(r.signers) ? r.signers.length : 0} signer
                         {Array.isArray(r.signers) && r.signers.length !== 1 ? "s" : ""}
                       </span>
+                      {Array.isArray(r.signers) && r.signers.some((s) => s.status) && (
+                        <span className="block text-[11px] text-muted-foreground">
+                          {r.signers.filter((s) => s.status === 'signed').length} signed
+                          {r.signers.some((s) => s.status === 'declined') ? ' · declined' : ''}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -260,6 +287,14 @@ export default function EsignaturePage() {
                     </td>
                     <td className="px-4 py-3 text-muted-foreground text-xs">
                       {formatDate(r.createdAt)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {r.canResend && Array.isArray(r.signers) && r.signers.some((s) => s.status === 'pending') && (
+                        <button onClick={() => resend.mutate({ id: r.id })} disabled={resend.isPending}
+                          className="text-xs font-medium text-violet-600 hover:underline disabled:opacity-50">
+                          Resend link
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
