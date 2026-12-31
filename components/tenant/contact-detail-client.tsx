@@ -32,6 +32,7 @@ import type {
 import { QuickAddDeal } from './quick-add-deal';
 import { QuickAddTask, type TeamMemberOption } from './quick-add-task';
 import { orderRecordTabs } from './records/record-tab-order';
+import CustomFieldsPanel from './records/custom-fields-panel';
 import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 // ── Types ─────────────────────────────────────────────────────
 interface ContactFormState {
@@ -484,10 +485,7 @@ export default function ContactDetailClient({
                   const cfg = getScoreTierConfig(tier);
                   return (
                     <div className={cn('mt-2 p-2 rounded-lg', cfg.bg)}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={cn('text-[11px] font-bold uppercase', cfg.color)}>{cfg.label}</span>
-                        <span className={cn('text-xs font-bold', cfg.color)}>{score}/100</span>
-                      </div>
+                      <div className="flex items-center justify-between mb-1"><span className={cn('text-[11px] font-bold uppercase', cfg.color)}>{cfg.label}</span><span className={cn('text-xs font-bold', cfg.color)}>{score}/100</span></div>
                       <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
                         <div className={cn('h-full rounded-full transition-all', cfg.bar)} style={{ width: `${Math.min(100, score)}%` }} />
                       </div>
@@ -506,7 +504,7 @@ export default function ContactDetailClient({
               {contact.notes && <p className="text-xs text-muted-foreground pt-2 border-t border-border whitespace-pre-wrap">{contact.notes}</p>}
             </div>
           )}
-
+          <CustomFieldsPanel entityType="contact" entityId={contact.id} />
           {/* Quick actions */}
           <div className="admin-card p-4 space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Quick Add</p>
