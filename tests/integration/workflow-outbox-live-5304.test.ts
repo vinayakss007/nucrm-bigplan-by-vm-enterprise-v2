@@ -50,6 +50,22 @@ vi.mock('@/lib/automation/workflow-action-node', async (orig) => {
   };
 });
 
+// The real sweepTenants walks every tenant in the database. Other spec files
+// running at the same time own tenants (and sweeps) of their own: run the
+// sweep body only for this file's tenants, so no file delivers another's rows
+// with its own mocked provider.
+const scope = vi.hoisted(() => ({ tenants: new Set<string>() }));
+vi.mock('@/lib/cron/tenant-scope', async (orig) => {
+  const real = await orig<typeof import('@/lib/cron/tenant-scope')>();
+  return {
+    ...real,
+    sweepTenants: (context: string, body: (tenantId: string, userId: string) => Promise<void>) =>
+      real.sweepTenants(context, async (tenantId, userId) => {
+        if (scope.tenants.has(tenantId)) await body(tenantId, userId);
+      }),
+  };
+});
+
 async function isDatabaseAvailable(): Promise<boolean> {
   const url = process.env.DATABASE_URL;
   if (!url) return false;
@@ -82,6 +98,7 @@ d('workflow send outbox, against Postgres (#5304)', () => {
     const t = await pool.query(`INSERT INTO tenants (name, slug, owner_id) VALUES ($1, $1, $2) RETURNING id`, [tag, userId]);
     tenantId = t.rows[0].id;
     await pool.query(`INSERT INTO tenant_members (tenant_id, user_id, status) VALUES ($1, $2, 'active')`, [tenantId, userId]);
+    scope.tenants.add(tenantId);
   });
 
   afterAll(async () => {
