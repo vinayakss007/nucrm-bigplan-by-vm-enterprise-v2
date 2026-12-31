@@ -110,11 +110,9 @@ export default function TenantBackupSettingsPage() {
     CONFIG_QUERY,
     '/api/tenant/backup/config',
   );
-  const { data: backupsData, isLoading: loadingBackups, error: backupsError, refetch: refetchBackups } = useApiQuery<{ data?: BackupRecord[]; backups?: BackupRecord[] }>(
-    BACKUPS_QUERY,
-    '/api/tenant/backup',
-  );
-  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
+  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean; is_super_admin?: boolean }>(['tenant', 'me'], '/api/tenant/me');
+  const isSuperAdmin = meData?.is_super_admin ?? false; // GET/POST /api/tenant/backup are super-admin only
+  const { data: backupsData, isLoading: loadingBackups, error: backupsError, refetch: refetchBackups } = useApiQuery<{ data?: BackupRecord[]; backups?: BackupRecord[] }>(BACKUPS_QUERY, '/api/tenant/backup', { enabled: isSuperAdmin });
 
   const loaded = !configLoading;
   // #1300: prefer standardized { data } envelope, fall back to legacy key.
@@ -450,6 +448,7 @@ export default function TenantBackupSettingsPage() {
         </button>
       </form>
 
+      {!isSuperAdmin ? <div className="admin-card p-5 text-sm text-muted-foreground">Running database backups and viewing backup history is limited to platform super admins. The storage settings above are saved for your workspace.</div> : (<>
       {/* Manual Backup */}
       <div className="admin-card p-5 space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold">
@@ -542,6 +541,7 @@ export default function TenantBackupSettingsPage() {
           </div>
         )}
       </div>
+      </>)}
 
       {/* Setup guide */}
       <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 space-y-2">
