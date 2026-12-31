@@ -722,8 +722,9 @@ export const contactLifecycleHistory = pgTable('contact_lifecycle_history', {
 export const contactMergeHistory = pgTable('contact_merge_history', {
   id: utils.pk(),
   tenantId: utils.tenantId(),
-  primaryContactId: uuid('primary_contact_id').notNull().references(() => contacts.id),
-  mergedContactId: uuid('merged_contact_id').notNull().references(() => contacts.id),
+  // #5401: SET NULL so purge_trash() can hard-delete a trashed contact; the merge record outlives it.
+  primaryContactId: uuid('primary_contact_id').references(() => contacts.id, { onDelete: 'set null' }),
+  mergedContactId: uuid('merged_contact_id').references(() => contacts.id, { onDelete: 'set null' }),
   mergedFields: jsonb('merged_fields').default({}),
   mergedBy: uuid('merged_by').references(() => users.id),
   mergedAt: timestamp('merged_at', { withTimezone: true }).defaultNow().notNull(),
