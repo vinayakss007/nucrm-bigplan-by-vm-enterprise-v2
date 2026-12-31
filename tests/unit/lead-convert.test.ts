@@ -79,7 +79,11 @@ const tx = {
   update: () => makeUpdateChain(),
   // #4623 history move reads lead_activities; this lead has none. The lock read
   // in convert also chains `.limit()` off the same handle.
-  select: () => ({ from: () => ({ where: () => Object.assign(Promise.resolve([]), { limit: async () => [] }) }) }),
+  // finder3 #11: the claim re-reads the lead `.limit(1).for('update')` inside the tx; only that
+  // read (it selects `leadStatus`) answers with the lead.
+  select: (fields?: Record<string, unknown>) => ({ from: () => ({ where: () => Object.assign(Promise.resolve([]), {
+    limit: () => Object.assign(Promise.resolve([]), { for: async () => (fields && 'leadStatus' in fields ? [LEAD] : []) }),
+  }) }) }),
 };
 
 vi.mock('@/drizzle/db', () => ({
