@@ -90,7 +90,8 @@ vi.mock('@/lib/api/with-api-route', () => ({
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: async () => undefined }));
 vi.mock('@/lib/api/validate', () => ({
   readJsonBody: vi.fn(async (req: { json(): Promise<unknown> }) => req.json()),
-  validateBody: vi.fn(async (_schema: unknown, body: unknown) => ({ data: body })),
+  // validateBody is synchronous; awaiting this pass-through still works for callers that await it.
+  validateBody: vi.fn((_schema: unknown, body: unknown) => ({ data: body })),
 }));
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }));
 vi.mock('@/lib/api-error', () => ({

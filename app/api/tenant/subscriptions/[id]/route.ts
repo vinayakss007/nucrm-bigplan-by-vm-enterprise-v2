@@ -14,7 +14,8 @@ import { serviceSubscriptions } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { subscriptionUpdateBodySchema } from '@/lib/api/schemas/rest-4';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -62,11 +63,13 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (deny) return deny;
 
     const subId = (await params).id;
-    const body = await readJsonBody(req);
+    const parsed = validateBody(subscriptionUpdateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Validate numeric fields
     if (body.amount !== undefined) {
-      const v = parseFloat(body.amount);
+      const v = parseFloat(String(body.amount));
       if (isNaN(v)) {
         return NextResponse.json(apiFail('BAD_REQUEST', 'amount must be a valid number'), { status: 400 });
       }
@@ -78,7 +81,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     const allowedFields: Partial<typeof serviceSubscriptions.$inferInsert> = {};
     const mutable = ['name', 'planName', 'status', 'amount', 'billingFrequency', 'autoRenew', 'currentPeriodEnd', 'cancelledAt'] as const;
     for (const key of mutable) {
-      if (body[key] !== undefined) allowedFields[key] = body[key];
+      if (body[key] !== undefined) (allowedFields as Record<string, unknown>)[key] = body[key];
     }
 
     if (Object.keys(allowedFields).length === 0) {

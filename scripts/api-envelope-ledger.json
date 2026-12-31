@@ -290,7 +290,6 @@
   "app/api/tenant/trash/auto-cleanup/route.ts": 1,
   "app/api/tenant/trash/settings/route.ts": 3,
   "app/api/tenant/user/preferences/route.ts": 4,
-  "app/api/tenant/views/route.ts": 2,
   "app/api/tenant/visitors/track/route.ts": 5,
   "app/api/tenant/webhooks/[id]/route.ts": 6,
   "app/api/tenant/webhooks/[id]/test/route.ts": 3,
