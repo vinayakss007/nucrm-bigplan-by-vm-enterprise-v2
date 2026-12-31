@@ -197,8 +197,9 @@ describe('the vocabulary on this tree', () => {
     expect(result.counts.checked).toBeGreaterThanOrEqual(73);
     expect(result.filesScanned).toBeGreaterThan(1000);
     // 4: data-explorer's `${table}.edit` / `${table}.delete`, plus the reports owner
-    // scope's two `${entity}.view_all` checks (ownerScope is a CHECK_FN).
-    expect(result.counts.dynamic).toBe(4);
+    // scope's two `${entity}.view_all` checks (ownerScope is a CHECK_FN); 6 with the
+    // import update gate's `${entity}.edit` / `${entity}.view_all` (finder4 #3).
+    expect(result.counts.dynamic).toBe(6);
     expect(result.counts.suffixes).toEqual(['.edit', '.delete', '.view_all']);
   });
 
