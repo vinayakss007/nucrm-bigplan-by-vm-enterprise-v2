@@ -11,7 +11,8 @@ import { automationWorkflows } from '@/drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
 import { getAllWorkflows } from '@/lib/automation/workflows';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { automationWorkflowToggleBodySchema } from '@/lib/api/schemas/rest-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
@@ -70,7 +71,9 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const modErr = await requireModule(ctx, 'automation-basic');
     if (modErr) return modErr;
 
-    const { workflow_id, enabled, config } = await readJsonBody(request);
+    const parsed = validateBody(automationWorkflowToggleBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { workflow_id, enabled, config } = parsed.data;
 
     // Get workflow definition
     const workflow = getAllWorkflows().find(w => w.id === workflow_id);

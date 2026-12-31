@@ -16,6 +16,7 @@ import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
 import CompanyDetailActions from '@/components/tenant/company-detail-actions';
 import { CompanyQuickAddPerson, CompanyQuickAddDeal } from '@/components/tenant/company-quick-add';
+import RecordVisit from '@/components/shared/record-visit';
 import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import { can } from '@/lib/auth/middleware';
 import { ModuleRegistry } from '@/lib/modules/registry';
@@ -147,6 +148,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="max-w-5xl space-y-5 animate-fade-in">
+      <RecordVisit type="company" id={company.id} label={company.name} />
       <BreadcrumbLabel label={company.name} />
       {/* Header */}
       <div className="flex items-center gap-4">

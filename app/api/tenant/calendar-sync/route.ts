@@ -7,7 +7,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { getProvider, getIntegrationConfig } from '@/lib/calendar-sync/service';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { calendarSyncActionBodySchema } from '@/lib/api/schemas/rest-2';
 import { signOAuthState } from '@/lib/calendar-sync/state';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -59,12 +60,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'calendar.manage');
     if (deny) return deny;
 
-    const body = await readJsonBody(request);
-    const { provider: providerType, action } = body;
-
-    if (!['google', 'outlook'].includes(providerType)) {
-      return NextResponse.json({ error: 'Invalid provider' }, { status: 400 });
-    }
+    const parsed = validateBody(calendarSyncActionBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { provider: providerType, action } = parsed.data;
 
     if (action === 'status') {
       const integration = await getIntegrationConfig(ctx.tenantId, providerType);

@@ -8,7 +8,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { moduleSetupBodySchema } from '@/lib/api/schemas/rest-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { resolveTemplate } from '@/lib/templates/resolve';
@@ -25,8 +26,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
 
-    const { template_id } = await readJsonBody(req);
-    const template = await resolveTemplate(String(template_id ?? ''));
+    const parsed = validateBody(moduleSetupBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const template = await resolveTemplate(parsed.data.template_id);
     if (!template) {
       return NextResponse.json({ error: 'Template not found' }, { status: 404 });
     }

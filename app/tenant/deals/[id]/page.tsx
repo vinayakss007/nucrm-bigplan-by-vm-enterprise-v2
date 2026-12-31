@@ -19,6 +19,7 @@ import { eq, and, sql, desc } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import { isUuid } from '@/lib/id';
 import DealDetailClient from '@/components/tenant/deal-detail-client';
+import RecordVisit from '@/components/shared/record-visit';
 import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
@@ -190,6 +191,7 @@ export default async function DealDetailPage({ params }: PageProps) {
         close_date: deal.closeDate ? new Date(deal.closeDate).toISOString().slice(0, 10) : undefined,
       }}
     />
+    <RecordVisit type="deal" id={id} label={deal.title} />
     <BreadcrumbLabel label={deal.title} />
     <RecordNextAction entityType="deal" entityId={id} contactId={dealResult.contact_id} contactEmail={dealResult.contact_email} />
     <DealDetailClient key={id}

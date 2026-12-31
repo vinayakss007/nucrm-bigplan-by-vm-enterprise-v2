@@ -16,6 +16,8 @@ import { tenantExportBodySchema } from '@/lib/api/schemas/api-b-1';
 import { escapeCSV } from '@/lib/export';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { ownerScope } from '@/lib/api/owner-scope';
+import { enforceFieldRead } from '@/lib/rbac/enforce';
+import { activityOwnerScope } from '@/lib/reports/activity-scope';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withTenantDb } from '@/lib/db';
 import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/limits';
@@ -205,6 +207,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           updatedAt: tasks.updatedAt,
         }).from(tasks).where(tenantFilter(tasks, ownerScope(ctx, 'tasks.view_all', tasks)));
         break;
+      // Finder2 #8: this read every activity of the tenant. Scoped through
+      // each row's parent record (or its actor), and tombstones skipped.
       case 'activities':
         buildQuery = (client) => client.select({
           id: activities.id,
@@ -219,9 +223,15 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           companyId: activities.companyId,
           leadId: activities.leadId,
           createdAt: activities.createdAt,
-        }).from(activities).where(eq(activities.tenantId, ctx.tenantId));
+        }).from(activities).where(tenantFilter(activities, activityOwnerScope(ctx)));
         break;
     }
+
+    // Finder2 #8: the per-entity export routes drop the columns the role may
+    // not read (field_permissions); this workspace-wide export did not, so one
+    // call returned e.g. a hidden deals.amount. Every CSV batch and JSON chunk
+    // goes through the same projection.
+    const project = (rows: Record<string, unknown>[]) => enforceFieldRead(ctx, entity, rows);
 
     const exportLimit = await dataTransferRowLimit(db, ctx.tenantId, 'export');
 
@@ -231,18 +241,19 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         'Content-Disposition': `attachment; filename="${entity}-export.csv"`,
       };
 
-      const data = await buildQuery!(db).orderBy(sql`id`).limit(exportLimit + 1);
+      const fetched = await buildQuery!(db).orderBy(sql`id`).limit(exportLimit + 1);
 
-      if (data.length > exportLimit) {
+      if (fetched.length > exportLimit) {
         return NextResponse.json(
           apiFail('PAYLOAD_TOO_LARGE', dataTransferLimitMessage('export', exportLimit)),
           { status: 413 },
         );
       }
 
-      if (data.length === 0) {
+      if (fetched.length === 0) {
         return new NextResponse('', { status: 200, headers: csvHeaders });
       }
+      const data = await project(fetched);
 
       // Stream the CSV incrementally rather than concatenating every row into a
       // single in-memory string. #1544 F6: large exports (up to 10k rows here,
@@ -252,7 +263,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       // headers derived from the first row's keys, escapeCSV on every cell,
       // '\n' line separator.
       const rows = data;
-      const headers = Object.keys(rows[0]!);
+      // Header = keys present in every projected row, so a stripped column
+      // cannot survive as a header with empty cells.
+      let headers = Object.keys(rows[0] ?? {});
+      for (const row of rows) headers = headers.filter((h) => h in row);
       const encoder = new TextEncoder();
 
       const stream = new ReadableStream<Uint8Array>({
@@ -307,7 +321,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
                 .offset(offset);
               return await chunk as Record<string, unknown>[];
             }));
-          for (const row of rows) {
+          // The projection reads field_permissions, so it also runs outside
+          // the dead pin (#4686).
+          const visibleRows = await withoutPinnedConnection(() => project(rows));
+          for (const row of visibleRows) {
             controller.enqueue(encoder.encode(`${total > 0 ? ',' : ''}${JSON.stringify(row)}`));
             total++;
           }

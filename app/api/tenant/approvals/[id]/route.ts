@@ -27,16 +27,10 @@ import { applyApprovedChange } from '@/lib/rbac/approval-producer';
 import { notifyApprovers, notifyRequester } from '@/lib/rbac/approval-notify';
 import { resumeWaitingWorkflow } from '@/lib/automation/workflow-executor';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { approvalActionBodySchema } from '@/lib/api/schemas/rest-2';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
-
-interface PatchBody {
-  action?: 'approve' | 'reject' | 'edit';
-  reason?: string;
-  /** #4738: corrected AI proposal payload, stored for the approval to replay. */
-  payload?: Record<string, unknown>;
-}
 
 export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -49,12 +43,12 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     const { id } = await params;
     if (!id) return NextResponse.json(apiFail('BAD_REQUEST', 'request id required'), { status: 400 });
 
-    let body: PatchBody;
-    try { body = await readJsonBody(req) as PatchBody; } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    const parsed = validateBody(approvalActionBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const action = body.action;
-    if (action !== 'approve' && action !== 'reject' && action !== 'edit') {
-      return NextResponse.json(apiFail('BAD_REQUEST', "action must be 'approve', 'reject' or 'edit'"), { status: 400 });
-    }
     const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 1000) : '';
     if (action === 'reject' && !reason) {
       return NextResponse.json(apiFail('BAD_REQUEST', 'reason is required when rejecting'), { status: 400 });
@@ -74,7 +68,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       return NextResponse.json(apiFail('CONFLICT', `Approval request is already ${existing.status} — cannot ${action}`), { status: 409 });
     }
 
-    const expectedUpdatedAt: string | Date | null | undefined = (body as Record<string, unknown>).expectedUpdatedAt as string | Date | null ?? (body as Record<string, unknown>)._updated_at as string | Date | null ?? existing.updatedAt;
+    const expectedUpdatedAt: string | Date | null | undefined = body.expectedUpdatedAt ?? body._updated_at ?? existing.updatedAt;
     const guard = await concurrencyGuard(db, approvalRequests, id, ctx.tenantId, expectedUpdatedAt);
     if (guard) return guard;
 

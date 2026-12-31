@@ -25,10 +25,14 @@ import {
   X,
   ChevronRight,
   Clock,
+  Users,
+  History,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { NAV_SECTIONS } from '@/components/tenant/layout/sidebar-nav'
+import { RECORD_SEARCH_MIN_CHARS } from '@/hooks/use-record-search'
+import { usePaletteRecords } from './command-palette-records'
 
 interface CommandItem {
   id: string
@@ -42,9 +46,11 @@ interface CommandItem {
   href?: string
   /** For non-navigation actions (e.g. dispatching a custom event). */
   onClick?: () => void
-  category: 'navigation' | 'create' | 'settings' | 'help'
+  category: 'navigation' | 'create' | 'settings' | 'help' | 'record'
   keywords?: string[]
   permission?: string
+  /** Secondary text (record hits only). */
+  detail?: string
 }
 
 interface RecentItem {
@@ -196,14 +202,21 @@ interface CommandPaletteProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   isSuperAdmin: boolean; tenantId?: string
+  /** Current user; with tenantId it scopes the recently viewed records. */
+  userId?: string
 }
 
-export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId, userId }: CommandPaletteProps) {
   const recentKey = tenantId ? `nucrm_recent_items:${tenantId}` : 'nucrm_recent_items'
   const [search, setSearch] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [recentItems, setRecentItems] = useState<RecentItem[]>([])
+  // Record search hits and recently viewed records (command-palette-records.ts).
+  const { recordSearch, recordHitItems, recentRecordItems } = usePaletteRecords(open, search, tenantId, userId)
   const router = useRouter()
+
+  // A new query starts at the top of the new result list.
+  useEffect(() => { setSelectedIndex(0) }, [search])
 
   // Run an item: client-side navigate when it has an href, otherwise its action.
   const runItem = useCallback((item: Pick<CommandItem, 'href' | 'onClick'>) => {
@@ -224,8 +237,9 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
     } catch (e) { clientLogWarn('command-palette:recent-read', 'recent items unreadable, starting empty', e); }
   }, [recentKey])
 
-  // Save recent item
+  // Save recent command. Record visits are stored by the detail page (useRecordVisit).
   const saveRecent = useCallback((item: CommandItem) => {
+    if (item.category === 'record') return
     const newRecent: RecentItem = {
       id: item.id,
       label: item.label,
@@ -260,10 +274,12 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
   // Group items by category
   const groupedItems = useMemo(() => {
     if (search.trim()) {
-      return { results: filteredItems }
+      return { results: filteredItems, records: recordHitItems }
     }
 
     const groups: Record<string, CommandItem[]> = {}
+
+    if (recentRecordItems.length > 0) groups['recentRecords'] = recentRecordItems
 
     const visibleRecents = recentItems.filter(r =>
       canSeeItem(NAVIGATION_ITEMS.find(i => i.id === r.id)?.permission, isSuperAdmin))
@@ -281,7 +297,7 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
     groups['create'] = CREATE_ITEMS
 
     return groups
-  }, [search, filteredItems, recentItems, isSuperAdmin])
+  }, [search, filteredItems, recordHitItems, recentRecordItems, recentItems, isSuperAdmin])
 
   // Flatten for keyboard navigation
   const allVisibleItems = useMemo(() => {
@@ -364,6 +380,7 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
       >
         <Icon className={cn('w-4 h-4 shrink-0', isSelected ? 'text-violet-600 dark:text-violet-400' : 'text-muted-foreground')} />
         <span className="flex-1 text-left truncate">{item.label}</span>
+        {item.detail && <span className="text-xs text-muted-foreground truncate max-w-[45%]">{item.detail}</span>}
         {item.shortcut && (
           <Badge variant="secondary" className="text-xs h-5 px-1.5">
             {item.shortcut}
@@ -411,8 +428,11 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
             <div className="max-h-[300px] overflow-y-auto p-2 scrollbar-thin">
               {Object.entries(groupedItems).map(([category, items]) => (
                 <div key={category} className="mb-2">
+                  {category === 'recentRecords' && (
+                    <CategoryHeader label="Recent" icon={History} />
+                  )}
                   {category === 'recents' && (
-                    <CategoryHeader label="Recent" icon={Clock} />
+                    <CategoryHeader label={recentRecordItems.length > 0 ? 'Recent commands' : 'Recent'} icon={Clock} />
                   )}
                   {category === 'navigation' && !search && (
                     <CategoryHeader label="Navigation" icon={Globe} />
@@ -420,8 +440,11 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
                   {category === 'create' && !search && (
                     <CategoryHeader label="Create" icon={Plus} />
                   )}
-                  {category === 'results' && search && (
+                  {category === 'results' && search && items.length > 0 && (
                     <CategoryHeader label="Results" icon={Search} />
+                  )}
+                  {category === 'records' && items.length > 0 && (
+                    <CategoryHeader label="Records" icon={Users} />
                   )}
                   <div className="space-y-0.5">
                     {items.map((item, _index) => {
@@ -432,7 +455,14 @@ export function CommandPalette({ open, onOpenChange, isSuperAdmin, tenantId }: C
                 </div>
               ))}
 
-              {search && filteredItems.length === 0 && (
+              {search.trim().length >= RECORD_SEARCH_MIN_CHARS && recordSearch.status === 'loading' && (
+                <div role="status" className="px-3 py-2 text-xs text-muted-foreground">Searching records…</div>
+              )}
+              {recordSearch.status === 'error' && (
+                <div role="alert" className="px-3 py-2 text-xs text-destructive">Record search failed: {recordSearch.message}</div>
+              )}
+
+              {search && filteredItems.length === 0 && recordHitItems.length === 0 && recordSearch.status !== 'loading' && recordSearch.status !== 'error' && (
                 <div className="text-center py-8 text-sm text-muted-foreground">
                   <Search className="w-8 h-8 mx-auto mb-2 opacity-30" />
                   <p>No results found</p>
