@@ -22,7 +22,7 @@ import {
   roles,
   sessions,
 } from '@/drizzle/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { transitionStatus } from '@/lib/state/transition';
 import { ConcurrencyError } from '@/lib/concurrency';
 import { exchangeAndVerify, loadProviderConfig } from '@/lib/auth/sso/oidc';
@@ -30,6 +30,9 @@ import { readSsoState, clearSsoState, sanitizeRedirectTo } from '@/lib/auth/sso/
 import { createToken, hashToken, setSessionCookie } from '@/lib/auth/session';
 import { selectLeastPrivilegeRole } from '@/lib/auth/default-role';
 import { decrypt } from '@/lib/crypto';
+import { isDomainVerified } from '@/lib/auth/sso/domain-verification';
+import { decideSsoLogin, SsoLoginRefused } from '@/lib/auth/sso/login-policy';
+import { readSsoMembershipFacts } from '@/lib/auth/sso/membership-facts';
 import { logError } from '@/lib/errors-server';
 
 const SESSION_TTL_DAYS = 30;
@@ -124,13 +127,26 @@ export async function GET(request: NextRequest) {
     return redirectToLogin('Your email domain is not authorised for this workspace');
   }
 
-  // Upsert user + ensure they're a member of the provider's tenant.
-  const userId = await upsertUserAndMembership({
-    email,
-    fullName: claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ') || null,
-    tenantId: provider.tenantId,
-    providerId: provider.id,
-  });
+  // finder3 #1: the IdP speaks for this tenant only. Which account it may sign in
+  // depends on whether the domain is DNS-verified (lib/auth/sso/login-policy.ts).
+  const emailDomain = email.split('@')[1] || '';
+  let userId: string;
+  try {
+    userId = await upsertUserAndMembership({
+      email,
+      fullName: claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ') || null,
+      tenantId: provider.tenantId,
+      providerId: provider.id,
+      domainVerified: isDomainVerified(provider.config, emailDomain),
+      emailVerifiedClaim: emailVerifiedClaim(claims.email_verified),
+    });
+  } catch (err) {
+    if (err instanceof SsoLoginRefused) {
+      await clearSsoState();
+      return redirectToLogin(err.reason);
+    }
+    throw err;
+  }
 
   // Mint our normal session cookie (same flow as password login), plus
   // record an sso_sessions row so admins can audit / revoke.
@@ -182,6 +198,8 @@ async function upsertUserAndMembership(args: {
   fullName: string | null;
   tenantId: string;
   providerId: string;
+  domainVerified: boolean;
+  emailVerifiedClaim: boolean | undefined;
 }): Promise<string> {
   // The user upsert and the tenant-membership upsert must succeed or fail
   // together: a created/updated user with no membership row (or vice versa)
@@ -190,12 +208,29 @@ async function upsertUserAndMembership(args: {
   // a bare connection cannot satisfy the fail-closed `users` policies and
   // every first-time SSO login would 500.
   return withSecurityContext(async (tx) => {
-    // 1. user
+    // 1. user — matched case-insensitively: emails are stored as typed.
     const [existingUser] = await tx
-      .select({ id: users.id })
+      .select({ id: users.id, isSuperAdmin: users.isSuperAdmin, deletedAt: users.deletedAt })
       .from(users)
-      .where(eq(users.email, args.email))
+      .where(sql`lower(${users.email}) = ${args.email}`)
       .limit(1);
+
+    const facts = existingUser
+      ? await readSsoMembershipFacts(tx, existingUser.id, args.tenantId)
+      : { member: null, otherActiveMemberships: 0 };
+    const membership = facts.member;
+
+    // Decide before any write, so a refusal leaves the account untouched.
+    const decision = decideSsoLogin({
+      domainVerified: args.domainVerified,
+      emailVerifiedClaim: args.emailVerifiedClaim,
+      user: existingUser
+        ? { isSuperAdmin: existingUser.isSuperAdmin, deletedAt: existingUser.deletedAt }
+        : null,
+      membershipStatus: membership?.status ?? null,
+      otherActiveMemberships: facts.otherActiveMemberships,
+    });
+    if (!decision.allow) throw new SsoLoginRefused(decision.reason);
 
     let userId: string;
     if (existingUser) {
@@ -223,12 +258,8 @@ async function upsertUserAndMembership(args: {
       userId = created.id;
     }
 
-    // 2. membership — pick a default role for the tenant (sales_rep if it exists, else admin)
-    const [existingMember] = await tx
-      .select({ id: tenantMembers.id, status: tenantMembers.status })
-      .from(tenantMembers)
-      .where(and(eq(tenantMembers.tenantId, args.tenantId), eq(tenantMembers.userId, userId)))
-      .limit(1);
+    // 2. membership — pick a least-privilege default role for the tenant
+    const existingMember = membership;
 
     if (!existingMember) {
       // SECURITY: pick a LEAST-PRIVILEGE default role for auto-provisioned SSO
@@ -253,12 +284,15 @@ async function upsertUserAndMembership(args: {
           joinedAt: new Date(),
         });
       } else {
-        // Only an admin role exists — do NOT auto-grant admin via SSO.
+        // Only an admin role exists — do NOT auto-grant admin via SSO. Refuse the
+        // whole login (rolling back a just-created user): a session without a
+        // membership here would land the user in some other workspace.
         void logError({
           error: new Error(`[sso/callback] no non-admin role in tenant ${args.tenantId}; refusing to auto-provision ${userId} as admin`),
           context: 'auth/sso/callback no non-admin role',
           level: 'warning',
         });
+        throw new SsoLoginRefused('This workspace has no role to give new SSO users. Ask an admin to invite you.');
       }
     } else if (existingMember.status !== 'active' && existingMember.status !== 'removed') {
       // Reactivate members whose access simply lapsed (e.g. 'invited'/'pending'/
@@ -286,6 +320,13 @@ async function upsertUserAndMembership(args: {
 
     return userId;
   });
+}
+
+/** IdPs send `email_verified` as a boolean or the string "true"/"false"; absent stays undefined. */
+export function emailVerifiedClaim(raw: unknown): boolean | undefined {
+  if (raw === true || raw === 'true') return true;
+  if (raw === false || raw === 'false') return false;
+  return undefined;
 }
 
 function absoluteCallbackUrl(request: NextRequest): string {
