@@ -371,12 +371,13 @@ services:
     image: alpine:3.20
     container_name: nucrm-cron
     volumes:
-      - ./cron/crontab:/etc/crontabs/root:ro
-      - ./cron/run-cron.sh:/usr/local/bin/run-cron.sh:ro
+      # The directory, not single files (#5465): a single-file bind mount keeps
+      # the old inode after `git pull`, so schedule changes never went live.
+      - ./cron:/etc/nucrm-cron:ro
     environment:
       - CRON_SECRET=${CRON_SECRET:?CRON_SECRET is required - run deploy/generate-secrets.sh}
       - APP_URL=http://app:3000
-    command: ["crond", "-f", "-l", "2"]
+    command: ["sh", "/etc/nucrm-cron/entrypoint.sh"]
     deploy:
       resources:
         limits:
