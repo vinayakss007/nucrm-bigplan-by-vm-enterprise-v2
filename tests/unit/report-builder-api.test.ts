@@ -24,6 +24,13 @@ vi.mock('@/lib/auth/middleware', () => ({
     roleSlug: 'admin',
   })),
   requirePerm: vi.fn(() => null),
+  // Finder2 #3: owner scope asks `can`; this caller is a tenant admin.
+  can: vi.fn(() => true),
+}));
+
+// Finder2 #3: field rules are checked per request; this admin has none.
+vi.mock('@/lib/rbac/enforce', () => ({
+  enforceFieldRead: vi.fn(async (_ctx: unknown, _entity: string, rows: unknown[]) => rows),
 }));
 
 vi.mock('@/lib/rate-limit', () => ({
@@ -51,13 +58,8 @@ vi.mock('@/drizzle/db', () => ({
   },
 }));
 
-vi.mock('@/drizzle/schema', () => ({
-  contacts: { tenantId: 'tenant_id' },
-  deals: { tenantId: 'tenant_id' },
-  tasks: { tenantId: 'tenant_id' },
-  companies: { tenantId: 'tenant_id' },
-  activities: { tenantId: 'tenant_id' },
-}));
+// The route now builds owner-scope and archive predicates from the real tables.
+vi.mock('@/drizzle/schema', async (importOriginal) => importOriginal());
 
 function testRequest(path: string, options: { method?: string; body?: unknown } = {}) {
   const url = new URL(path, 'http://localhost:3000');

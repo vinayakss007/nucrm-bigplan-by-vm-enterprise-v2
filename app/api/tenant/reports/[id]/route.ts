@@ -252,7 +252,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     // saved report looked like a tenant with nothing in it. The stored config
     // supplies the filters and a request may override them.
     const storedFilters = (report.config as { filters?: Record<string, unknown> } | null)?.filters;
-    const result = await runReportForTenant(ctx.tenantId, {
+    const result = await runReportForTenant(ctx, {
       report_type: report.reportType,
       filters: body.filters ?? storedFilters ?? {},
       limit: body.limit,
