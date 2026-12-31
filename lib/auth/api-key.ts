@@ -17,6 +17,7 @@ import { AuthContext } from '@/lib/auth/middleware';
 import { createHash } from 'crypto';
 import { withAuthLookupContext, setTenantContext } from '@/lib/db/rls';
 import { keyOwnerIsLive } from '@/lib/auth/api-key-membership';
+import { permissionsFor } from '@/lib/auth/api-key-scopes';
 import type { DbClient } from '@/drizzle/db';
 
 /**
@@ -122,6 +123,10 @@ export async function tryApiKeyAuth(request: NextRequest): Promise<AuthContext |
     } else {
       permissions[scope] = true;
     }
+    // Tenant routes check role permissions (requirePerm('companies.view')) after
+    // the route-scope gate, so a key also carries the resource permissions its
+    // scope names. Never `all`: admin-only routes stay out of reach.
+    for (const perm of permissionsFor(scope)) permissions[perm] = true;
   }
 
   return {
