@@ -67,7 +67,10 @@ describe('deleting or editing an entry in a rendered file goes red (the #3410 pr
   });
 
   it('a crontab schedule edited in place (same names, different cadence) is caught', () => {
-    const edited = base.crontabText.replace('*/5 * * * *\t', '*/7 * * * *\t');
+    // Re-time the first scheduled line, whatever it is, so the probe does not
+    // depend on one literal expression staying in the manifest (#5387).
+    const edited = base.crontabText.replace(/^[^#\s][^\t]*\t/m, '*/7 * * * *\t');
+    expect(edited).not.toBe(base.crontabText);
     expect(run({ crontabText: edited }).some((p) => p.includes(CRONTAB_FILE))).toBe(true);
   });
 

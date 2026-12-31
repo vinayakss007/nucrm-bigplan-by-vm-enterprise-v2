@@ -64,15 +64,24 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;
 
+// Start minutes are staggered (#5384-#5390). Every frequent job used to fire at
+// minute 0, so up to ten sweeps opened their pinned connections and ran the
+// same tenant listing at once; the database answered with statement and
+// connection timeouts in bursts at 11:00, 16:00 and 17:00 UTC. Each job keeps
+// its interval; only its offset moved, so no two frequent jobs share more than
+// one minute an hour. Offsets are written as explicit minute lists, not
+// `a-b/n`: cronMatchesMinute() below reads `a-b/n` as "a multiple of n inside
+// a-b", which is not what crond does, and a list means the same thing to crond,
+// Vercel and the in-process scheduler.
 export const CRON_JOBS: readonly CronJobSpec[] = [
-  { name: 'process-sequences', path: '/api/cron/process-sequences', cron: '*/5 * * * *', owner: 'email', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
-  { name: 'email-sync', path: '/api/cron/email-sync', cron: '*/15 * * * *', owner: 'integrations', maxDurationMs: 120_000, expectedEveryMs: 15 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'process-sequences', path: '/api/cron/process-sequences', cron: '1,6,11,16,21,26,31,36,41,46,51,56 * * * *', owner: 'email', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'email-sync', path: '/api/cron/email-sync', cron: '4,19,34,49 * * * *', owner: 'integrations', maxDurationMs: 120_000, expectedEveryMs: 15 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
   // #4755: continues workflow runs suspended on a long wait. Same cadence as
   // the sequence sweep; each due wait is resumed in its own locked transaction.
-  { name: 'resume-workflow-waits', path: '/api/cron/resume-workflow-waits', cron: '*/5 * * * *', owner: 'automation', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
-  { name: 'run-scheduled-workflows', path: '/api/cron/run-scheduled-workflows', cron: '*/5 * * * *', owner: 'automation', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
-  { name: 'retry-webhooks', path: '/api/cron/retry-webhooks', cron: '*/10 * * * *', owner: 'integrations', maxDurationMs: 120_000, expectedEveryMs: 10 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
-  { name: 'task-reminders', path: '/api/cron/task-reminders', cron: '0 * * * *', owner: 'crm', maxDurationMs: 120_000, expectedEveryMs: HOUR, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'resume-workflow-waits', path: '/api/cron/resume-workflow-waits', cron: '2,7,12,17,22,27,32,37,42,47,52,57 * * * *', owner: 'automation', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'run-scheduled-workflows', path: '/api/cron/run-scheduled-workflows', cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *', owner: 'automation', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'retry-webhooks', path: '/api/cron/retry-webhooks', cron: '9,19,29,39,49,59 * * * *', owner: 'integrations', maxDurationMs: 120_000, expectedEveryMs: 10 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'task-reminders', path: '/api/cron/task-reminders', cron: '20 * * * *', owner: 'crm', maxDurationMs: 120_000, expectedEveryMs: HOUR, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'trial-check', path: '/api/cron/trial-check', cron: '0 0 * * *', owner: 'billing', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'usage-snapshot', path: '/api/cron/usage-snapshot', cron: '0 0 * * 0', owner: 'analytics', maxDurationMs: 120_000, expectedEveryMs: WEEK, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'auto-backup', path: '/api/cron/auto-backup', cron: '0 2 * * *', owner: 'backups', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
@@ -86,8 +95,8 @@ export const CRON_JOBS: readonly CronJobSpec[] = [
   { name: 'cleanup', path: '/api/cron/cleanup', cron: '0 4 * * 0', owner: 'platform', maxDurationMs: 120_000, expectedEveryMs: WEEK, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'warmup-emails', path: '/api/cron/warmup-emails', cron: '0 9,13,17 * * *', owner: 'email', maxDurationMs: 120_000, expectedEveryMs: 16 * HOUR, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'subscription-check', path: '/api/cron/subscription-check', cron: '0 5 * * *', owner: 'billing', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
-  { name: 'detect-missed-followups', path: '/api/cron/detect-missed-followups', cron: '*/30 * * * *', owner: 'crm', maxDurationMs: 120_000, expectedEveryMs: 30 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
-  { name: 'ai-auto-followup', path: '/api/cron/ai-auto-followup', cron: '0 * * * *', owner: 'ai', maxDurationMs: 120_000, expectedEveryMs: HOUR, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'detect-missed-followups', path: '/api/cron/detect-missed-followups', cron: '10,40 * * * *', owner: 'crm', maxDurationMs: 120_000, expectedEveryMs: 30 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'ai-auto-followup', path: '/api/cron/ai-auto-followup', cron: '50 * * * *', owner: 'ai', maxDurationMs: 120_000, expectedEveryMs: HOUR, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'ai-weekly-digest', path: '/api/cron/ai-weekly-digest', cron: '0 9 * * 1', owner: 'ai', maxDurationMs: 120_000, expectedEveryMs: WEEK, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'notification-digest', path: '/api/cron/notification-digest', cron: '0 8 * * *', owner: 'notifications', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'contract-renewal-check', path: '/api/cron/contract-renewal-check', cron: '0 7 * * *', owner: 'billing', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
@@ -112,7 +121,7 @@ export const CRON_JOBS: readonly CronJobSpec[] = [
   // real features with live callers and tests — deleting them would remove
   // functionality, so the decision recorded here is to schedule them.
   { name: 'process-lead-scoring', path: '/api/cron/process-lead-scoring', cron: '0 2 * * *', owner: 'ai', maxDurationMs: 120_000, expectedEveryMs: DAY, sources: { crontab: true, vercel: true, scheduler: true } },
-  { name: 'sla-check', path: '/api/cron/sla-check', cron: '*/10 * * * *', owner: 'support', maxDurationMs: 120_000, expectedEveryMs: 10 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
+  { name: 'sla-check', path: '/api/cron/sla-check', cron: '5,15,25,35,45,55 * * * *', owner: 'support', maxDurationMs: 120_000, expectedEveryMs: 10 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
 ] as const;
 
 export function jobByName(name: string): CronJobSpec | undefined {
