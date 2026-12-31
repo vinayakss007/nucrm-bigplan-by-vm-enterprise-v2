@@ -173,13 +173,27 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> =
     p.dangerLevel !== 'danger' ||
     ['contacts.delete', 'companies.delete', 'invoices.delete', 'orders.delete', 'contracts.delete', 'contracts.sign', 'billing.manage'].includes(p.id) === false
   ).map(p => [p.id, p.dangerLevel !== 'danger'])),
+  // The provisioned rep role (sales-rep flow review, finding 1). Seeded by
+  // lib/tenants/default-roles.ts and backfilled into existing workspaces by
+  // migration 0171. Reps work their OWN leads, contacts, deals and tasks: the
+  // list and [id] routes scope those by owner unless the caller holds the
+  // matching `.view_all`, which reps do not get. No delete, import, export,
+  // assign, settings, billing or team admin.
   sales_rep: {
-    'contacts.create': true, 'contacts.edit': true, 'contacts.view_all': false,
+    'contacts.view': true, 'contacts.create': true, 'contacts.edit': true, 'contacts.view_all': false,
+    // Reply to a synced customer email (POST /api/tenant/inbox/[threadId]).
+    'contacts.email': true,
     'leads.view': true, 'leads.create': true, 'leads.edit': true, 'leads.view_all': false,
     'deals.view': true, 'deals.create': true, 'deals.edit': true, 'deals.view_all': false, 'deals.view_value': true,
-    'tasks.create': true, 'tasks.edit': true,
-    'companies.create': true, 'companies.edit': true,
-    'quotes.view': true, 'quotes.manage': true,
+    // tasks.edit is also what marks a task done; there is no tasks.manage.
+    'tasks.view': true, 'tasks.create': true, 'tasks.edit': true,
+    'companies.view': true, 'companies.create': true, 'companies.edit': true,
+    'meetings.view': true, 'meetings.create': true,
+    // Helpdesk tickets are a shared queue: tickets.manage creates, replies to,
+    // reassigns and resolves them (and soft-deletes; there is no separate id).
+    'tickets.view': true, 'tickets.manage': true,
+    // quotes.manage creates a quote, quotes.edit changes or sends it.
+    'quotes.view': true, 'quotes.manage': true, 'quotes.edit': true,
     'invoices.view': true, 'invoices.create': true,
     'orders.view': true, 'orders.create': true,
     'contracts.view': true, 'contracts.create': true,

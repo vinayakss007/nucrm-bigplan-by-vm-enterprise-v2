@@ -258,11 +258,14 @@ describe('the vocabulary on this tree', () => {
     }
   });
 
-  it('cannot change a live grant by accident: DEFAULT_ROLE_PERMISSIONS has no production importer', () => {
+  it('cannot change a live grant by accident: DEFAULT_ROLE_PERMISSIONS reaches production only through the role seeder', () => {
+    // The seeder writes new workspaces' roles; existing roles only change through
+    // a data migration (0171), so editing the catalog defaults never rewrites a
+    // live role on its own.
     const hits = execFileSync('sh', ['-c', "grep -rl 'DEFAULT_ROLE_PERMISSIONS' app lib scripts || true"], { cwd: ROOT, encoding: 'utf8' })
       .trim().split('\n').filter(Boolean)
       .filter((f) => f !== 'lib/permissions/definitions.ts');
-    expect(hits).toEqual([]);
+    expect(hits).toEqual(['lib/tenants/default-roles.ts']);
   });
 });
 

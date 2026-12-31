@@ -7,6 +7,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@/drizzle/db';
 import { dealStages, onboardingProgress, pipelines, roles, tenantMembers } from '@/drizzle/schema';
 import { installDefaultModules } from '@/lib/modules/auto-install';
+import { ensureDefaultTenantRoles } from '@/lib/tenants/default-roles';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -28,9 +29,9 @@ export interface ProvisionWorkspaceOptions {
 }
 
 /**
- * Bring a tenant up to the state a first member signs up into: admin + sales
- * rep roles, an active admin membership, the default sales pipeline with its
- * stages, and the plan's modules.
+ * Bring a tenant up to the state a first member signs up into: admin, manager,
+ * sales rep and viewer roles, an active admin membership, the default sales
+ * pipeline with its stages, and the plan's modules.
  *
  * Every step is idempotent, so this doubles as the repair path for a tenant
  * that was created before any of it existed.
@@ -84,26 +85,7 @@ export async function provisionTenantWorkspace(
       set: { status: 'active', roleId: adminRole.id, roleSlug: 'admin', updatedAt: new Date() },
     });
 
-  const [salesRep] = await tx
-    .select({ id: roles.id })
-    .from(roles)
-    .where(and(eq(roles.tenantId, tenantId), eq(roles.slug, 'sales_rep'), isNull(roles.deletedAt)))
-    .limit(1);
-
-  if (!salesRep) {
-    await tx.insert(roles).values({
-      tenantId,
-      slug: 'sales_rep',
-      name: 'Sales Representative',
-      isSystem: false,
-      sortOrder: 2,
-      permissions: {
-        'contacts.view': true, 'contacts.create': true, 'contacts.edit': true,
-        'deals.view': true, 'deals.create': true, 'deals.edit': true,
-        'tasks.view': true, 'tasks.create': true, 'tasks.manage': true,
-      },
-    });
-  }
+  await ensureDefaultTenantRoles(tx, tenantId);
 
   // A workspace with no pipeline has never been opened, so this is also the
   // guard that keeps a second join from adding a duplicate default pipeline.

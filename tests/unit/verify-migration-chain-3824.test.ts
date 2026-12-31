@@ -65,7 +65,7 @@ describe('verify-chain journal', () => {
   it('loads every journal entry the verifier must prove', () => {
     const entries = loadJournal();
     expect(entries[0]?.tag).toBe('0000_init');
-    expect(entries.length).toBe(173); // appended 0170_validate_tenant_scoped_links
-    expect(entries.at(-1)?.tag).toBe('0170_validate_tenant_scoped_links'); // appended 0170
+    expect(entries.length).toBe(174); // appended 0171_default_role_permissions
+    expect(entries.at(-1)?.tag).toBe('0171_default_role_permissions'); // appended 0171
   });
 });
