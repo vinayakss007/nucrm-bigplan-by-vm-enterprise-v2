@@ -152,10 +152,10 @@ describe('#3284 — the ratchet', () => {
     expect(Object.keys(readBaseline(BASELINE_PATH))).toContain('_comment');
     const total = Object.values(readBaseline(BASELINE_PATH) as Record<string, number>)
       .filter((v) => typeof v === 'number').reduce((a, b) => a + b, 0);
-    expect(total).toBe(236); // 242 until 0056's truncated drop names were fixed and 0076's aligned DROPs were read (-6)
+    expect(total).toBe(203); // 242 -> 236 (0056 names, 0076 aligned DROPs) -> 203 (0003 drops its own tables, 0030 its own keys)
   });
 
-  it('excuses the 236 known gaps and fails the 237th', () => {
+  it('excuses the 203 known gaps and fails the 204th', () => {
     const known = readBaseline(BASELINE_PATH) as Record<string, number>;
     const mig = fixture({
       'meta/_journal.json': journal(['0000_a']),
