@@ -81,10 +81,35 @@ export interface SearchTaskResult {
   priority?: string | null;
 }
 
+/** Ticket, invoice and quote hits share one shape: number/subject, status, contact. */
+interface SearchDocumentBase {
+  id: string;
+  status?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+}
+
+export interface SearchTicketResult extends SearchDocumentBase {
+  subject?: string | null;
+}
+
+export interface SearchInvoiceResult extends SearchDocumentBase {
+  invoice_number?: string | null;
+  title?: string | null;
+}
+
+export interface SearchQuoteResult extends SearchDocumentBase {
+  quote_number?: string | null;
+  title?: string | null;
+}
+
 export interface HeaderSearchResults {
   leads?: SearchLeadResult[];
   contacts?: SearchContactResult[];
   deals?: SearchDealResult[];
   companies?: SearchCompanyResult[];
   tasks?: SearchTaskResult[];
+  tickets?: SearchTicketResult[];
+  invoices?: SearchInvoiceResult[];
+  quotes?: SearchQuoteResult[];
 }

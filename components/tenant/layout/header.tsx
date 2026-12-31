@@ -22,6 +22,7 @@ import BugReportButton from '@/components/shared/bug-report-button';
 import LocaleSwitcher from '@/components/shared/locale-switcher';
 import { useTranslation } from '@/lib/i18n/provider';
 import QuickCreateMenu from './quick-create-menu';
+import HeaderSearchDocuments from './header-search-documents';
 import type {
   TenantInfo, ProfileInfo, HeaderNotification, HeaderSearchResults,
 } from './types';
@@ -187,7 +188,8 @@ export default function TenantHeader({ tenant, profile, roleSlug, permissions, i
     }, 'danger_only', 'Log out');
   };
 
-  const total = results ? (results.contacts?.length??0)+(results.leads?.length??0)+(results.deals?.length??0)+(results.companies?.length??0)+(results.tasks?.length??0) : 0;
+  const total = results ? (results.contacts?.length??0)+(results.leads?.length??0)+(results.deals?.length??0)+(results.companies?.length??0)+(results.tasks?.length??0)
+    +(results.tickets?.length??0)+(results.invoices?.length??0)+(results.quotes?.length??0) : 0;
   // #2231: error and empty are distinct outcomes — a failed request must never
   // render as "No results", and a genuine zero-match reply still does.
   const searchView = deriveViewState({
@@ -222,7 +224,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, permissions, i
               if (e.key==='Enter') { setShowDrop(true); }
               if (e.key==='Escape') { setShowDrop(false); setQuery(''); setResults(null); setSearchError(null); }
             }}
-            placeholder="Search leads, contacts, deals, companies..."
+            placeholder="Search contacts, deals, invoices, tickets..."
             data-testid="search-input"
             data-search
             className="w-full pl-8 pr-8 py-1.5 text-sm bg-muted/40 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 focus:bg-background transition-colors"
@@ -292,6 +294,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, permissions, i
                     </Link>
                   ))}
                 </>}
+                <HeaderSearchDocuments results={results} onPick={()=>{setShowDrop(false);setQuery('');setResults(null);}} />
               </>
             )}
           </div>

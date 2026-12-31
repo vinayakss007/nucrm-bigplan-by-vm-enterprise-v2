@@ -171,6 +171,24 @@ describe('useRecordSearch', () => {
   });
 });
 
+describe('document hits in the palette (flow review finding 8)', () => {
+  it('maps tickets, invoices and quotes after the four record types, linking to their pages', () => {
+    const hits = toRecordHits({
+      contacts: [{ id: 'c', first_name: 'Ada', last_name: null, email: null }],
+      tickets: [{ id: 't', subject: 'Printer jam', status: 'open' }],
+      invoices: [{ id: 'i', invoice_number: 'INV-0042', title: 'Retainer', status: 'paid', first_name: 'Ada', last_name: 'L' }],
+      quotes: [{ id: 'q', quote_number: null, title: 'Renewal', status: 'draft' }],
+    });
+    expect(hits.map(h => `${h.type}:${h.label}:${h.url}`)).toEqual([
+      'contact:Ada:/tenant/contacts/c', 'ticket:Printer jam:/tenant/tickets/t',
+      'invoice:INV-0042:/tenant/invoices/i', 'quote:Renewal:/tenant/quotes/q',
+    ]);
+    expect(hits[2]!.detail).toBe('Retainer · paid · Ada L');
+    // A quote with no number shows its title as the label, not twice.
+    expect(hits[3]!.detail).toBe('draft');
+  });
+});
+
 describe('recording visits', () => {
   afterEach(() => { cleanup(); window.localStorage.clear(); });
 
