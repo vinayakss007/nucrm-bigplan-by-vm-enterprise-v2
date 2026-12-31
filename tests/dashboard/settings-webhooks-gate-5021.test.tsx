@@ -6,9 +6,10 @@
  */
 /**
  * #5021 — creating, editing, pausing, testing and deleting a webhook all need an
- * admin (the list read does not). The page offered all of them to every member.
+ * admin. The page offered all of them to every member. Since finder4 #7 the list
+ * read is admin-only too (target URLs are credentials).
  *
- * Pins: a member sees the list and no write control, an admin gets them all,
+ * Pins: a member sees an admin-only notice instead of the list, an admin gets them all,
  * and nothing is hidden before /api/tenant/me has answered.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -37,14 +38,12 @@ const wrap = () => render(
 beforeEach(() => { Object.assign(identity, { isAdmin: false, ready: true }); });
 
 describe('#5021 webhooks', () => {
-  it('a member sees the webhook but no add, edit, pause, test or delete', () => {
+  it('a member sees the admin-only notice, not the webhooks (finder4 #7)', () => {
     wrap();
-    expect(screen.getByText('Zap')).toBeTruthy();
+    expect(screen.getByText('Admin access required')).toBeTruthy();
+    expect(screen.queryByText('Zap')).toBeNull();
+    expect(screen.queryByText('https://example.com/h')).toBeNull();
     expect(screen.queryByText('Add Webhook')).toBeNull();
-    expect(screen.queryByText('Edit')).toBeNull();
-    expect(screen.queryByText('Pause')).toBeNull();
-    expect(screen.queryByTitle('Send test event')).toBeNull();
-    expect(screen.queryByLabelText('Delete webhook Zap')).toBeNull();
   });
 
   it('an admin gets every control', () => {
