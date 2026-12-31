@@ -51,6 +51,7 @@ process.env.STRIPE_PRICE_PRO_MONTHLY = 'price_pro_month';
 import { POST } from '@/app/api/tenant/billing/checkout/route';
 import { StripeError } from '@/lib/stripe';
 import { billingStatusUpdate, isOperatorHeld } from '@/lib/billing/tenant-status-guard';
+import { findLiveSubscription } from '@/lib/billing/stripe-plan-change';
 import {
   duplicatePlanSubscriptions,
   formatReport,
@@ -144,6 +145,14 @@ describe('POST /api/tenant/billing/checkout without a live subscription', () => 
     expect(await res.json()).toMatchObject({ url: 'https://checkout.stripe.test/cs_1' });
     expect(m.getSubscription).not.toHaveBeenCalled();
     expect(m.updateSubscription).not.toHaveBeenCalled();
+  });
+
+  it('with no subscription on record the Stripe client is not touched at all', async () => {
+    // tests/integration/api-routes-billing.test.ts mocks @/lib/stripe without
+    // getSubscription; reading that binding on the "none" path answered 500.
+    const deps = { get getSubscription(): never { throw new Error('Stripe client read'); } };
+    await expect(findLiveSubscription(null, deps)).resolves.toEqual({ kind: 'none' });
+    await expect(findLiveSubscription('', deps)).resolves.toEqual({ kind: 'none' });
   });
 
   it.each(['canceled', 'incomplete_expired'])('a %s subscription goes to Checkout', async (status) => {

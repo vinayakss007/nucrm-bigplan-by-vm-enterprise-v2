@@ -33,12 +33,15 @@ export type LiveSubscription =
  */
 export async function findLiveSubscription(
   stripeSubscriptionId: string | null | undefined,
-  deps: { getSubscription: typeof getSubscription } = { getSubscription },
+  deps?: { getSubscription: typeof getSubscription },
 ): Promise<LiveSubscription> {
+  // Nothing on record means Checkout, decided before the Stripe client is touched:
+  // a `{ getSubscription }` default parameter read that binding even on this path.
   if (!stripeSubscriptionId) return { kind: 'none' };
+  const readSubscription = deps?.getSubscription ?? getSubscription;
   let subscription: StripeSubscription;
   try {
-    subscription = await deps.getSubscription(stripeSubscriptionId);
+    subscription = await readSubscription(stripeSubscriptionId);
   } catch (err) {
     // A subscription id Stripe does not know (deleted test data, another account) is no
     // subscription; anything else (network, auth) must not open a second one blind.
