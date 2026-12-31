@@ -11,6 +11,8 @@ export const updateProfileSchema = z.object({
   first_name: z.string().trim().max(100).nullable().optional(),
   last_name: z.string().trim().max(100).nullable().optional(),
   email: z.string().email().max(255).optional(),
+  // Required with an email change on a password account (lib/auth/email-change.ts).
+  current_password: z.string().min(1).max(1024).optional(),
   phone: z.string().trim().max(20).nullable().optional(),
   avatar_url: urlField,
   timezone: z.string().trim().max(50).nullable().optional(),
