@@ -29,6 +29,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 import { validateBody } from '@/lib/api/validate';
 import { fileUploadFieldsSchema, FILE_RESOURCE_TYPES } from '@/lib/api/schemas/api-b-1';
+import { canSeeAttachmentParent } from './parent-access';
 
 function getS3Client() {
   const cfg = getS3Config();
@@ -114,6 +115,11 @@ export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
+    // finder2 #10: reading attachments needs documents.view, and each file is
+    // only as visible as its parent record (./parent-access.ts). A parent the
+    // caller cannot see answers 404, like the parent's own detail route.
+    const denied = requirePerm(ctx, 'documents.view');
+    if (denied) return denied;
     const { searchParams } = new URL(req.url);
 
     const id = searchParams.get('id');
@@ -123,7 +129,9 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       const file = await db.query.fileAttachments.findFirst({
         where: and(eq(fileAttachments.id, id), eq(fileAttachments.tenantId, ctx.tenantId)),
       });
-      if (!file) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+      if (!file || !(await canSeeAttachmentParent(db, ctx, file.entityType, file.entityId))) {
+        return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+      }
 
       if (!isS3Configured()) {
         return NextResponse.json(apiFail('SERVICE_UNAVAILABLE', 'S3 storage not configured'), { status: 503 });
@@ -137,6 +145,9 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const resource_id   = searchParams.get('resource_id');
     if (!resource_type || !resource_id) return NextResponse.json(apiFail('BAD_REQUEST', 'resource_type and resource_id required'), { status: 400 });
     if (!UUID_RE.test(resource_id)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid resource_id format'), { status: 400 });
+    if (!(await canSeeAttachmentParent(db, ctx, resource_type, resource_id))) {
+      return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+    }
 
     const files = await db
       .select({
