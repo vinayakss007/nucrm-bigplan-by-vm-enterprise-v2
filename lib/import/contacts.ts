@@ -19,6 +19,7 @@
 import { withTenantDb } from '@/lib/db';
 import { contacts, companies, tenants, plans, activities } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
+import { presentOnly, ownerOnlyUpdateDenial, assigneeChecker, type OwnedRow } from '@/lib/import/update-existing';
 
 export interface ContactImportOptions {
   skipDuplicates?: boolean;
@@ -32,6 +33,14 @@ export interface ContactImportOptions {
   fieldGate?: (
     mapped: Record<string, unknown>,
   ) => Promise<{ kept: Record<string, unknown>; dropped: string[] }>;
+  /**
+   * finder4 #3 — may this caller update the matched contact? Returns null to
+   * allow, else the reason the row is skipped. The route supplies the PATCH
+   * rule (contacts.edit + owner / view_all / write grant). Without it (the
+   * queue worker has no AuthContext) only the importing user's own contacts
+   * are updated.
+   */
+  updateGate?: (row: OwnedRow) => Promise<string | null>;
 }
 
 export interface ContactImportResult {
@@ -130,6 +139,7 @@ export async function processContactImport(
   const BATCH_SIZE = 500;
   const MAX_COMPANY_CACHE = 5000;
   const companyCache: Record<string, string> = {};
+  const updateGate = options.updateGate ?? ownerOnlyUpdateDenial(userId);
 
   // #3405: the whole import runs on one branded client. withTenantDb opens
   // the transaction and sets the tenant GUC before the first statement.
@@ -181,6 +191,9 @@ export async function processContactImport(
       return newCo.id;
     };
 
+    // finder4 #3: `assigned_to` must name an active member of this workspace.
+    const isAssignable = assigneeChecker(tx, tenantId);
+
     type ContactInsertRow = Pick<typeof contacts.$inferInsert, 'firstName' | 'tenantId'>
       & Partial<typeof contacts.$inferInsert>;
     const insertBuffer: ContactInsertRow[] = [];
@@ -216,16 +229,25 @@ export async function processContactImport(
           continue;
         }
 
+        const assignee = mapped.assignedTo ? s(mapped.assignedTo).trim() : '';
+        if (assignee && !(await isAssignable(assignee))) {
+          results.errors.push(`Row ${index + 2}: assigned_to "${assignee}" is not an active member of this workspace`);
+          results.skipped++;
+          continue;
+        }
+
         const companyId = await getOrCreateCompany(s(mapped.companyId) || '');
         const leadStatus = VALID_STATUSES.includes(s(mapped.leadStatus)) ? s(mapped.leadStatus) : 'new';
         const tags = mapped.tags ? s(mapped.tags).split(/[;|]/).map((t: string) => t.trim()).filter(Boolean) : [];
         const score = mapped.score ? parseInt(s(mapped.score)) : 0;
 
         if (email) {
+          // Case-insensitive, matching idx_contacts_email_lower (finder4 #3):
+          // a contact stored as "Ann@X.com" is updated, not duplicated.
           const [existing] = await tx
-            .select({ id: contacts.id })
+            .select({ id: contacts.id, assignedTo: contacts.assignedTo, createdBy: contacts.createdBy })
             .from(contacts)
-            .where(and(eq(contacts.tenantId, tenantId), eq(contacts.email, email.toLowerCase().trim()), sql`${contacts.deletedAt} IS NULL`))
+            .where(and(eq(contacts.tenantId, tenantId), eq(sql`lower(${contacts.email})`, email.toLowerCase().trim()), sql`${contacts.deletedAt} IS NULL`))
             .limit(1);
 
           if (existing) {
@@ -234,28 +256,43 @@ export async function processContactImport(
               continue;
             }
             if (updateExisting) {
+              const denial = await updateGate(existing);
+              if (denial) {
+                results.errors.push(`Row ${index + 2}: ${denial}`);
+                results.skipped++;
+                continue;
+              }
+              // finder4 #3: set only the columns this row fills. The mapper
+              // drops empty cells and the field gate drops restricted keys, so
+              // an absent key means "leave unchanged", never NULL or a default.
+              // A present value that fails validation is also left unchanged.
+              const text = (k: string, max?: number) =>
+                (mapped[k] !== undefined ? (max ? s(mapped[k]).slice(0, max) : s(mapped[k])) : undefined);
+              const scoreNum = mapped.score !== undefined ? parseInt(s(mapped.score)) : NaN;
               await tx
                 .update(contacts)
                 .set({
-                  firstName: s(mapped.firstName),
-                  lastName: s(mapped.lastName) || '',
-                  phone: s(mapped.phone) || null,
-                  companyId,
-                  leadStatus,
-                  leadSource: s(mapped.leadSource) || null,
-                  notes: s(mapped.notes) || null,
-                  city: s(mapped.city) || null,
-                  country: s(mapped.country) || null,
-                  state: s(mapped.state) || null,
-                  address: s(mapped.address) || null,
-                  postalCode: s(mapped.postalCode) || null,
-                  website: s(mapped.website) || null,
-                  linkedinUrl: s(mapped.linkedinUrl) || null,
-                  twitterUrl: s(mapped.twitterUrl) || null,
-                  tags,
-                  jobTitle: s(mapped.jobTitle) || null,
-                  score,
-                  lifecycleStage: s(mapped.lifecycleStage) || null,
+                  ...presentOnly({
+                    firstName: s(mapped.firstName),
+                    lastName: text('lastName'),
+                    phone: text('phone'),
+                    companyId: companyId ?? undefined,
+                    leadStatus: VALID_STATUSES.includes(s(mapped.leadStatus)) ? s(mapped.leadStatus) : undefined,
+                    leadSource: text('leadSource'),
+                    notes: text('notes', 5000),
+                    city: text('city'),
+                    country: text('country'),
+                    state: text('state'),
+                    address: text('address'),
+                    postalCode: text('postalCode'),
+                    website: text('website'),
+                    linkedinUrl: text('linkedinUrl'),
+                    twitterUrl: text('twitterUrl'),
+                    tags: tags.length > 0 ? tags : undefined,
+                    jobTitle: text('jobTitle'),
+                    score: Number.isFinite(scoreNum) ? scoreNum : undefined,
+                    lifecycleStage: text('lifecycleStage'),
+                  }),
                   updatedAt: new Date(),
                 })
                 .where(eq(contacts.id, existing.id));
@@ -268,7 +305,7 @@ export async function processContactImport(
         insertBuffer.push({
           tenantId,
           createdBy: userId,
-          assignedTo: mapped.assignedTo ? s(mapped.assignedTo) : userId,
+          assignedTo: assignee || userId,
           firstName: s(mapped.firstName),
           lastName: s(mapped.lastName) || '',
           email: email ? email.toLowerCase().trim() : null,
