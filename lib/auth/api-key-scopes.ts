@@ -29,7 +29,11 @@ export const API_KEY_SCOPES: readonly string[] = [
 ];
 
 /** The role permissions a creator must hold to grant a scope. */
-function permissionsFor(scope: string): string[] {
+export function permissionsFor(scope: string): string[] {
+  // A full-access key covers every resource above plus AI, never role-level `all`.
+  if ((FULL_ACCESS_SCOPES as readonly string[]).includes(scope)) {
+    return ['ai.use', ...API_KEY_RESOURCES.flatMap((r) => permissionsFor(`${r}:all`))];
+  }
   if (scope === 'ai:use') return ['ai.use'];
   const [resource, level] = scope.split(':');
   if (!resource || !(API_KEY_RESOURCES as readonly string[]).includes(resource)) return [];
