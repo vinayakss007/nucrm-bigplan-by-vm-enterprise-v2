@@ -14,6 +14,7 @@ import {
   ChevronLeft, ChevronRight, RefreshCw, Plus,
 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
+import { DEFAULT_CURRENCY, normalizeCurrencyCode } from '@/lib/currency';
 
 type OfferRow = {
   id: string;
@@ -32,12 +33,14 @@ type OfferRow = {
   public_token: string | null;
   sent_to_email: string | null;
   viewed_count: number;
+  currency?: string;
 };
 
 type Resp = {
   offers: OfferRow[];
   pagination: { page: number; pageSize: number; total: number; pageCount: number };
   summary: Record<string, { count: number; amount: number }>;
+  currency?: string;
 };
 
 const STATUSES: { id: string; label: string; icon: typeof FileText; tone: string }[] = [
@@ -50,10 +53,13 @@ const STATUSES: { id: string; label: string; icon: typeof FileText; tone: string
   { id: 'expired',   label: 'Expired',   icon: Clock,       tone: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' },
 ];
 
-function fmtCurrency(amt: string | number): string {
-  const n = typeof amt === 'string' ? parseFloat(amt) : amt;
-  if (!isFinite(n)) return '$0';
-  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+// #5402: amounts render in the offer's own currency (the API sends it per row);
+// the summary cards sum across offers, so they use the workspace currency.
+function fmtCurrency(amt: string | number, currency: string | null | undefined): string {
+  const parsed = typeof amt === 'string' ? parseFloat(amt) : amt;
+  const n = Number.isFinite(parsed) ? parsed : 0;
+  const code = normalizeCurrencyCode(currency) ?? DEFAULT_CURRENCY;
+  return n.toLocaleString('en-US', { style: 'currency', currency: code, maximumFractionDigits: 0 });
 }
 
 function fmtRelative(iso: string | null, now: number | null): string {
@@ -148,10 +154,10 @@ export default function OffersListPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Stat label="Drafts"     value={failed ? '—' : summary['draft']?.count ?? 0}    hint={failed ? '—' : fmtCurrency(summary['draft']?.amount ?? 0)} />
-        <Stat label="Awaiting"   value={failed ? '—' : (summary['sent']?.count ?? 0) + (summary['viewed']?.count ?? 0)} hint={failed ? '—' : fmtCurrency(totalSent)} />
-        <Stat label="Accepted"   value={failed ? '—' : summary['accepted']?.count ?? 0} hint={failed ? '—' : fmtCurrency(totalAccepted)} tone="emerald" />
-        <Stat label="Declined"   value={failed ? '—' : summary['declined']?.count ?? 0} hint={failed ? '—' : fmtCurrency(summary['declined']?.amount ?? 0)} tone="red" />
+        <Stat label="Drafts"     value={failed ? '—' : summary['draft']?.count ?? 0}    hint={failed ? '—' : fmtCurrency(summary['draft']?.amount ?? 0, data?.currency)} />
+        <Stat label="Awaiting"   value={failed ? '—' : (summary['sent']?.count ?? 0) + (summary['viewed']?.count ?? 0)} hint={failed ? '—' : fmtCurrency(totalSent, data?.currency)} />
+        <Stat label="Accepted"   value={failed ? '—' : summary['accepted']?.count ?? 0} hint={failed ? '—' : fmtCurrency(totalAccepted, data?.currency)} tone="emerald" />
+        <Stat label="Declined"   value={failed ? '—' : summary['declined']?.count ?? 0} hint={failed ? '—' : fmtCurrency(summary['declined']?.amount ?? 0, data?.currency)} tone="red" />
       </div>
 
       {/* Status pills */}
@@ -249,7 +255,7 @@ export default function OffersListPage() {
                     {o.contact_name || o.contact_email || o.sent_to_email || '—'}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums font-semibold">
-                    {fmtCurrency(o.total_amount)}
+                    {fmtCurrency(o.total_amount, o.currency)}
                   </td>
                   <td className="px-3 py-2">
                     <StatusBadge status={o.status} />
