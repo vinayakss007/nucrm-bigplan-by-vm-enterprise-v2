@@ -13,6 +13,8 @@ import { twoFactorEnrollmentGate } from '@/lib/auth/two-factor-enrollment';
 import { setTenantContext, setSuperAdminContext, withUserContext, NO_TENANT_SENTINEL } from '@/lib/db/rls';
 import { tryApiKeyAuth } from '@/lib/auth/api-key';
 import { apiKeyRouteDenial } from '@/lib/auth/api-key-route-scope';
+import { tenantAccessDenial } from '@/lib/auth/tenant-access';
+import { isCachedContextStillAuthorized, readMembershipAccess, tenantAccessColumns, toTenantAccessState } from '@/lib/auth/session-authz';
 import { checkApiKeyCallQuota } from '@/lib/usage/api-key-quota';
 import { requestContext, withRequestId } from '@/lib/tenant/request-context';
 import { shareInFlight } from '@/lib/in-flight';
@@ -111,94 +113,6 @@ async function getDemoContext(): Promise<AuthContext | null> {
  * connection and applies to subsequent handler queries within the
  * same request.
  */
-/**
- * Decide whether a cached auth context may still be trusted.
- *
- * The cached context carries tenantId, roleSlug, permissions and the admin
- * flags, with a TTL measured in minutes. Re-checking only that the session row
- * still exists — which is all this used to do — meant an authorization change
- * did not take effect until the entry expired: revoking a member's access, or
- * downgrading their role, left them with their previous tenant and permissions
- * across every route for the rest of the TTL, and `setTenantContext` kept
- * setting the RLS GUCs to the old tenant.
- *
- * So the membership itself is re-checked, not just the session. This costs one
- * additional indexed lookup on the cache-hit path; that is the price of
- * revocation taking effect immediately.
- *
- * Residual gap, deliberately not closed here: editing the permissions *on an
- * existing role in place* leaves roleSlug unchanged and is therefore still
- * served from cache until the TTL expires. Closing that needs a version stamp
- * on the role, which is a schema change.
- */
-async function isCachedContextStillAuthorized(
-  tokenHash: string,
-  cached: AuthContext
-): Promise<boolean> {
-  // The JWT was signature-verified before this context was cached, so
-  // cached.userId is a proven identity. Scope every read below to it:
-  // without a context the fail-closed RLS policies match zero rows, so a
-  // valid session looks expired and an active membership looks missing.
-  return withUserContext(cached.userId, async (tx) => {
-    const sessionExists = await tx.select({ count: sql`count(*)` })
-      .from(sessions)
-      .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())));
-
-    if (!(Number(sessionExists[0]?.count) > 0)) return false;
-
-    // Super admins have no tenant_members row to validate against, but the
-    // flag itself must still be re-read: requireAuth grants this connection the
-    // platform RLS bypass from cached.isSuperAdmin, so a cached truth would let
-    // a demoted admin keep platform-wide access for the rest of the TTL.
-    if (cached.isSuperAdmin) {
-      const [liveAdmin] = await tx.select({ isSuperAdmin: users.isSuperAdmin })
-        .from(users)
-        .where(eq(users.id, cached.userId))
-        .limit(1);
-      return liveAdmin?.isSuperAdmin === true;
-    }
-
-    const [membership] = await tx.select({
-      status: tenantMembers.status,
-      roleSlug: tenantMembers.roleSlug,
-      roleId: tenantMembers.roleId,
-    })
-      .from(tenantMembers)
-      .where(and(
-        eq(tenantMembers.userId, cached.userId),
-        eq(tenantMembers.tenantId, cached.tenantId)
-      ))
-      .limit(1);
-
-    if (!membership || membership.status !== 'active') return false;
-
-    // A role change must invalidate the cached permission set.
-    if ((membership.roleSlug ?? '') !== cached.roleSlug) return false;
-
-    // #1836: detect in-place permission edits (same roleSlug but permissions
-    // object changed). The role's `updated_at` serves as a cheap version stamp:
-    // if it advanced past what was cached, the permission set may have changed.
-    //
-    // Treat a missing stamp (roleVersion null/undefined) as 0 rather than
-    // skipping the check. Contexts cached before this stamp existed (e.g. across
-    // a deploy) or by any path that didn't set it would otherwise NEVER be
-    // re-validated against the current role and could serve stale permissions
-    // for the full cache TTL. With `0`, the first hit after such a context is
-    // cached re-validates against the live role.updatedAt (which is > 0),
-    // refreshing it once, after which it carries a proper numeric stamp.
-    if (membership.roleId) {
-      const cachedVersion = cached.roleVersion ?? 0;
-      const [role] = await tx.select({ updatedAt: roles.updatedAt })
-        .from(roles)
-        .where(eq(roles.id, membership.roleId))
-        .limit(1);
-      const currentVersion = role?.updatedAt ? new Date(role.updatedAt).getTime() : 0;
-      if (currentVersion > cachedVersion) return false;
-    }
-    return true;
-  });
-}
-
 export async function requireAuth(request: NextRequest): Promise<AuthContext | NextResponse> {
   const requestId = request.headers.get('x-request-id') || requestContext.generateId();
 
@@ -219,6 +133,7 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
   // path; route-handler data queries that run after requireAuth returns are
   // outside this ALS scope — see request-connection.ts header and DEPLOYMENT.md).
   return withPinnedConnection(() => withRequestId(requestId, async () => {
+    const pathname = request.nextUrl?.pathname ?? new URL(request.url).pathname;
 
     // Try API key auth first
     const apiKeyCtx = await tryApiKeyAuth(request);
@@ -238,8 +153,14 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
       apiKeyCtx.authMethod = 'api_key';
       // Audit 2026-12-30 finding 2: on /api/tenant/* a key is checked against
       // its scopes here, because many tenant routes call only requireAuth.
-      const scopeDenied = apiKeyRouteDenial(apiKeyCtx, request.nextUrl?.pathname ?? new URL(request.url).pathname, request.method);
+      const scopeDenied = apiKeyRouteDenial(apiKeyCtx, pathname, request.method);
       if (scopeDenied) return scopeDenied;
+      // Findings 3 and 9: a suspended, deleted or expired workspace, or an owner
+      // past the 2FA deadline without TOTP, refuses the key.
+      const keyAccess = await withUserContext(apiKeyCtx.userId, (tx) => readMembershipAccess(tx, apiKeyCtx.userId, apiKeyCtx.tenantId));
+      if (!keyAccess) return NextResponse.json({ error: 'No active workspace' }, { status: 403 });
+      const keyBlocked = tenantAccessDenial(toTenantAccessState(keyAccess), pathname, { authMethod: 'api_key', isSuperAdmin: false });
+      if (keyBlocked) return keyBlocked;
       await setTenantContext(apiKeyCtx.tenantId, apiKeyCtx.userId);
       const overQuota = await checkApiKeyCallQuota(apiKeyCtx); // #2432: after setTenantContext (RLS); fails open
       if (overQuota) return overQuota;
@@ -271,7 +192,7 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
     }
     // A tenant requiring 2FA gave this user an enrollment-only session (POST_login).
-    const enrollmentBlock = twoFactorEnrollmentGate(payload.scope, request.nextUrl?.pathname ?? new URL(request.url).pathname);
+    const enrollmentBlock = twoFactorEnrollmentGate(payload.scope, pathname);
     if (enrollmentBlock) return enrollmentBlock;
 
     const tokenHash = await hashToken(token);
@@ -284,7 +205,10 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
       // overlapping requests carrying the same token, so each would hold its
       // own connection for the same transaction; sharing it collapses them to
       // one (the same context is already shared for minutes via the cache).
-      if (await shareInFlight(`authz:${tokenHash}`, () => isCachedContextStillAuthorized(tokenHash, cached as AuthContext))) {
+      const live = await shareInFlight(`authz:${tokenHash}`, () => isCachedContextStillAuthorized(tokenHash, cached as AuthContext));
+      if (live) {
+        const blocked = live.access && tenantAccessDenial(live.access, pathname, { authMethod: 'jwt', isSuperAdmin: false });
+        if (blocked) return blocked;
         await setTenantContext((cached as AuthContext).tenantId, (cached as AuthContext).userId);
         // Cached sessions must carry the same RLS privilege as fresh ones, or
         // the platform console works on a cache miss and comes back empty on a
@@ -337,9 +261,11 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
         roleSlug: tenantMembers.roleSlug,
         permissions: sql`COALESCE(${roles.permissions}, '{}'::jsonb)`,
         roleUpdatedAt: roles.updatedAt,
+        ...tenantAccessColumns(),
       })
       .from(users)
       .innerJoin(tenantMembers, and(eq(tenantMembers.userId, users.id), eq(tenantMembers.status, 'active')))
+      .innerJoin(tenants, eq(tenants.id, tenantMembers.tenantId))
       .leftJoin(roles, eq(roles.id, tenantMembers.roleId))
       .where(eq(users.id, payload.userId))
       .orderBy(
@@ -398,6 +324,9 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
         { status: 403 }
       );
     }
+
+    const blocked = tenantAccessDenial(toTenantAccessState(userWithMember), pathname, { authMethod: 'jwt', isSuperAdmin: userWithMember.isSuperAdmin === true });
+    if (blocked) return blocked;
 
     // Set RLS tenant context for database-enforced isolation
     await setTenantContext(userWithMember.tenantId, userWithMember.id);

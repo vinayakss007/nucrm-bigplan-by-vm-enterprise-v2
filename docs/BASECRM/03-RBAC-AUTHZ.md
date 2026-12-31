@@ -260,7 +260,7 @@ helpers from `@/lib/db/rls` (`:20`), which is the point of that façade.
 ## 2. Role permissions — `can()`
 
 - Stored as `roles.permissions` jsonb default `{}` (`core.ts:174`), loaded in
-  `requireAuth` (`middleware.ts:202`, re-pinned 2026-12-30 from `:201`), surfaced as
+  `requireAuth` (`middleware.ts:116`, re-pinned 2026-12-30 from `:202`, earlier that day from `:201`), surfaced as
   `AuthContext.permissions: Record<string,boolean>` (`:30`).
   This bullet said `:341` until 2026-10-25 @ `5760c2538`, and `:341` is not a
   `requireAuth` coordinate at all — it is the `COALESCE(roles.permissions, …)`
@@ -269,9 +269,9 @@ helpers from `@/lib/db/rls` (`:20`), which is the point of that façade.
   the two files disagreed about the same symbol; the drift went unnoticed
   because `:341` is inside a 500-line file, where a wrong number still points
   at something plausible.
-- **`can(ctx, perm)`** (`lib/auth/middleware.ts:424-443`): super-admin/admin
+- **`can(ctx, perm)`** (`lib/auth/middleware.ts:358-361`, re-pinned 2026-12-30 from `:424-443`, which was already stale, when the cached-session re-check moved to lib/auth/session-authz.ts): super-admin/admin
   bypass, else `permissions['all'] === true || permissions[perm] === true`.
-  `requirePerm()` returns 403 (`:429-434`).
+  `requirePerm()` returns 403 (`:363-368`, re-pinned 2026-12-30 from `:429-434`).
 - **Capability strings** look like `deals.create`, `deals.edit`, `deals.view`,
   `deals.view_all`, `deals.export`, `deals.import`, `leads.*`, `contacts.*`.
   `*.view_all` is the cross-owner flag.
