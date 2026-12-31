@@ -145,7 +145,7 @@ export const POST = withApiRoute(async (request: NextRequest,
 
     const subject = replySubject(thread.subject);
     const sent = await sendEmail({
-      to,
+      to, tenantId: ctx.tenantId,
       subject,
       html: renderEmailLayout({ bodyHtml: `<div>${escapeHtml(parsed.data.body).replace(/\n/g, '<br>')}</div>` }),
     });

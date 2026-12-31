@@ -240,7 +240,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       const contactId = recipient.kind === 'contact' ? recipient.contactId : undefined;
       const subject = interpolate(config.subject || 'Automated message from NuCRM', enrichedData);
       const html = renderEmailLayout({ bodyHtml: interpolateHtml(config.body || '', enrichedData) + unsubscribeFooter(contactId).html, title: subject });
-      sends.push(emailSend({ to, subject, html, ...(contactId ? { contactId, tenantId: payload.tenantId } : {}) }));
+      sends.push(emailSend({ to, subject, html, tenantId: payload.tenantId, ...(contactId ? { contactId } : {}) }));
       break;
     }
 

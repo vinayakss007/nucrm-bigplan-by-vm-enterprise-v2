@@ -343,7 +343,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       // #3045: sendEmail never throws — the .catch() was dead code and a
       // rejected CSAT survey was invisible. Check the resolved result instead.
       void sendEmail({
-        to: surveyContactEmail,
+        to: surveyContactEmail, tenantId: ctx.tenantId,
         subject: `How was your support experience? — ${ticketSubject}`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px;">

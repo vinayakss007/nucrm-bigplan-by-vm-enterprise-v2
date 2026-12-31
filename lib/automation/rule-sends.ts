@@ -52,7 +52,11 @@ import {
  * Plain JSON: it is stored as the outbox row's payload and may be sent by a
  * process other than the one that ran the rule.
  */
-/** `contactId`/`tenantId` are set when the recipient is a contact (finder3 #6). */
+/**
+ * `contactId` is set when the recipient is a contact (finder3 #6). `tenantId` is
+ * set on every send (optional only for rows queued before it was), so the send
+ * is recorded for bounce attribution (lib/email/send-record.ts).
+ */
 export interface RuleMail { to: string; subject: string; html: string; contactId?: string; tenantId?: string }
 
 export type RuleSend =
@@ -104,7 +108,7 @@ export async function performRuleSend(send: RuleSend): Promise<string[]> {
         const recipient = await withTenantDb(tenantId, NO_USER_SENTINEL, (tx) => checkEmailRecipient(tx, tenantId, to, contactId));
         if (recipient.kind === 'suppressed') return [`send_email: ${suppressionMessage(recipient)}`];
       }
-      const sent = await sendEmail({ to, subject, html, ...(contactId ? { contactId } : {}) });
+      const sent = await sendEmail({ to, subject, html, ...(tenantId ? { tenantId } : {}), ...(contactId ? { contactId } : {}) });
       return sent.success ? [] : [`send_email: ${sent.error ?? 'email provider rejected the automated send'}`];
     }
     case 'send_notification':

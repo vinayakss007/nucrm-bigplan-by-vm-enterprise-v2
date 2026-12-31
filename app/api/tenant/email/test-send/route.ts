@@ -61,7 +61,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     }
 
     const result = await sendEmail({
-      to,
+      to, tenantId: ctx.tenantId,
       subject,
       text: body,
       html: renderEmailLayout({

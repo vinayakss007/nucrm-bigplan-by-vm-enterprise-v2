@@ -40,8 +40,10 @@ import { withConnectionReleased } from '@/lib/db/request-connection';
  * in the outbox row (#5304) and can be sent by a process other than the walk's.
  */
 export type DeferredPayload =
-  // `contactId`/`tenantId` are set when the recipient is a contact (finder3 #6):
-  // delivery re-checks the opt-out and adds the List-Unsubscribe headers.
+  // `contactId` is set when the recipient is a contact (finder3 #6): delivery
+  // re-checks the opt-out and adds the List-Unsubscribe headers. `tenantId` is
+  // set on every send (optional only for rows queued before it was), so the
+  // send is recorded for bounce attribution (lib/email/send-record.ts).
   | { actionType: 'send_email'; to: string; subject: string; html: string; contactId?: string; tenantId?: string }
   | { actionType: 'send_sms'; sms: Parameters<typeof runSmsChannelAction>[0] }
   | { actionType: 'send_whatsapp'; message: Parameters<typeof runWhatsAppChannelAction>[0] }
@@ -124,7 +126,7 @@ export async function executeActionNode(
         const subject = interpolate((data.subject as string) || 'Message from NuCRM', ctx);
         const html = renderEmailLayout({ bodyHtml: interpolateHtml((data.body as string) || '', ctx) + unsubscribeFooter(contactId).html, title: subject });
         deferred = {
-          payload: { actionType: 'send_email', to, subject, html, ...(contactId ? { contactId, tenantId } : {}) },
+          payload: { actionType: 'send_email', to, subject, html, tenantId, ...(contactId ? { contactId } : {}) },
           undo: { kind: 'irreversible', reason: 'the email was already sent' },
         };
         break;
@@ -368,7 +370,7 @@ export async function sendDeferred(payload: DeferredPayload): Promise<void> {
         const recipient = await withTenantDb(tenantId, NO_USER_SENTINEL, (tx) => checkEmailRecipient(tx, tenantId, payload.to, contactId));
         if (recipient.kind === 'suppressed') throw new Error(suppressionMessage(recipient));
       }
-      const sent = await sendEmail({ to: payload.to, subject: payload.subject, html: payload.html, ...(contactId ? { contactId } : {}) });
+      const sent = await sendEmail({ to: payload.to, subject: payload.subject, html: payload.html, ...(tenantId ? { tenantId } : {}), ...(contactId ? { contactId } : {}) });
       if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
       return;
     }

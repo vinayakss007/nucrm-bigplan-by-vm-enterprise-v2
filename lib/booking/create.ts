@@ -329,7 +329,7 @@ async function sendConfirmation(committed: BookingCommitted, input: CreateBookin
     const safeTenant = sanitizeHTMLServer(committed.tenantName);
     const safeWhen = sanitizeHTMLServer(when);
     const result = await sendEmail({
-      to: input.guestEmail.trim().toLowerCase(),
+      to: input.guestEmail.trim().toLowerCase(), tenantId: tenantId,
       subject: `Booking confirmed: ${committed.title}`,
       html: renderEmailLayout({ title: `Booking confirmed: ${committed.title}`, bodyHtml: `
         <p>Hi ${safeName},</p>

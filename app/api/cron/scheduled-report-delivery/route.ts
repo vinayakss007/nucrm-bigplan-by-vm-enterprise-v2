@@ -318,7 +318,7 @@ async function cronRouteHandler(req: NextRequest) {
             }
 
             const sendResult = await sendEmail({
-              to: recipients,
+              to: recipients, tenantId: report.tenantId,
               subject: `Scheduled report: ${report.name} (${report.format?.toUpperCase?.() ?? 'CSV'})`,
               text: `Your scheduled report ${report.name} (${report.type}) is attached.`,
               html: renderEmailLayout({ title: report.name, bodyHtml: `<p>Your scheduled report <strong>${escapeHtml(report.name)}</strong> (${escapeHtml(report.type)}) is attached.</p>` }),

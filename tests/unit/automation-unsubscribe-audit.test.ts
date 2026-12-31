@@ -183,7 +183,8 @@ describe('workflow send_email delivery (sendDeferred)', () => {
     const { sendDeferred } = await import('@/lib/automation/workflow-action-node');
     H.check = async () => ({ kind: 'contact', contactId: 'c-1' });
     await sendDeferred({ actionType: 'send_email', to: 'a@x.com', subject: 's', html: 'h', contactId: 'c-1', tenantId: TENANT });
-    expect(H.sendEmail).toHaveBeenCalledWith({ to: 'a@x.com', subject: 's', html: 'h', contactId: 'c-1' });
+    // tenantId too, so the send is recorded for bounce attribution (send-record.ts).
+    expect(H.sendEmail).toHaveBeenCalledWith({ to: 'a@x.com', subject: 's', html: 'h', tenantId: TENANT, contactId: 'c-1' });
   });
 
   it('an older outbox row without contactId is sent unchanged', async () => {
