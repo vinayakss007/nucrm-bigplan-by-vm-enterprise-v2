@@ -248,10 +248,10 @@ const cronRouteHandler = withApiRoute(async (request: NextRequest) => {
         trashRows += n;
         trashPurgeRuns++;
       } catch (err) {
-        // A NO ACTION FK from a non-tenant-scoped referrer (contact_merge_history,
-        // ai_email_drafts) aborts the statement. Keep it non-fatal for the rest
-        // of the fleet, but say so: the rows are still in trash, unrecoverable
-        // only by fixing the referrer.
+        // A NO ACTION FK onto a purged row aborts the statement; 0166 (#5401)
+        // made the last known ones (contact_merge_history, ai_email_drafts)
+        // SET NULL. Keep a new one non-fatal for the rest of the fleet, but say
+        // so: the rows stay in trash until that referrer is fixed.
         void logError({ error: err, context: `cron/cleanup purge-trash tenant=${tenantId}`, level: 'warning' });
       }
     });

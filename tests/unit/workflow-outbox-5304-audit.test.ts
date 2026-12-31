@@ -71,8 +71,10 @@ describe('0165 migration', () => {
     expect(down).toContain('DROP TABLE IF EXISTS "workflow_action_outbox";');
     const tags = (JSON.parse(read('drizzle/migrations/meta/_journal.json')) as { entries: Array<{ tag: string }> })
       .entries.map((e) => e.tag);
-    expect(tags.at(-1)).toBe('0165_workflow_action_outbox');
-    expect(tags.at(-2)).toBe('0164_unique_tenant_domains');
+    // Adjacency, not "last": later migrations append after 0165.
+    const at = tags.indexOf('0165_workflow_action_outbox');
+    expect(at).toBeGreaterThan(0);
+    expect(tags[at - 1]).toBe('0164_unique_tenant_domains');
   });
 
   it('is declared in drizzle/schema with the same index names', () => {
