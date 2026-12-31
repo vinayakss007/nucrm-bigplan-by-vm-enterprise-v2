@@ -4,7 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 'use client';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useApiQuery } from '@/lib/query/client';
 
 interface SettingsIdentity {
@@ -38,15 +38,10 @@ export function SettingsIdentityProvider({ children }: { children: ReactNode }) 
     '/api/tenant/me',
     { retry: false },
   );
-  // #5364: the server renders this with an empty query cache, so as "not ready,
-  // not admin". The browser shares one QueryClient across the tenant app, and
-  // when /me has already landed in it by the time this subtree hydrates, the
-  // first client render was an admin's nav: React #418, only when the fetch won
-  // that race. Report the server's answer until mounted, then the real one.
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => { setHydrated(true); }, []);
-  const known = hydrated ? data : undefined;
-  const knownError = hydrated ? error : null;
+  // #5364: useApiQuery answers as the server rendered while hydrating, so a /me
+  // already in the browser cache cannot make the first client render differ.
+  const known = data;
+  const knownError = error;
   const isAdmin = known?.is_admin ?? false;
   const permissions = known?.permissions ?? {};
   const isSuperAdmin = known?.is_super_admin ?? false;
