@@ -91,6 +91,11 @@ export interface ContractRow {
   billingFrequency?: string | null;
   terms?: string | null;
   notes?: string | null;
+  /**
+   * contracts has no currency column (#5402): callers pass the workspace
+   * currency (workspaceCurrencyFromSettings).
+   */
+  currency?: string | null;
 }
 
 /** A contact/company row joined onto a contract. */
@@ -186,6 +191,7 @@ export function mapContractToPdfData(
 ): ContractPdfData {
   return {
     brandName,
+    currency: contract.currency ?? null,
     contractNumber: contract.contractNumber ?? null,
     title: contract.title ?? null,
     status: contract.status ?? null,
