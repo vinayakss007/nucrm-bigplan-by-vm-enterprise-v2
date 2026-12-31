@@ -103,11 +103,10 @@ export const POST = withApiRoute(async (req: NextRequest) => {
 
     // #1613: the built-in provider's signers sign at /p/sign/<token>. The links go
     // to the signers by email only. They are never returned: the token is the
-    // signing credential, and whoever holds it can sign as the customer.
+    // signing credential, and whoever holds it can sign as the customer. Only its
+    // SHA-256 digest is stored (0168), so this is the one place the raw token exists.
     const signerLinks = created.provider === 'internal'
-      ? created.signers
-          .filter((s) => s.token)
-          .map((s) => ({ email: s.email, name: s.name, url: signerLinkUrl(s.token as string) }))
+      ? created.signerTokens.map((s) => ({ email: s.email, name: s.name, url: signerLinkUrl(s.token) }))
       : [];
 
     // The request is recorded as 'sent'; make that true by emailing each signer. Best-effort:
@@ -115,7 +114,8 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const emailed = await emailSignerLinks(ctx.tenantId, documentId, signerLinks);
     const notEmailed = signerLinks.map((l) => l.email).filter((e) => !emailed.includes(e));
 
-    const request = { ...redactSigningRequest(created), canResend: canResendSigning(ctx, created) };
+    const { signerTokens: _signerTokens, ...createdRow } = created;
+    const request = { ...redactSigningRequest(createdRow), canResend: canResendSigning(ctx, createdRow) };
     return NextResponse.json({ data: stripTenantId(request as unknown as Record<string, unknown>), emailed, notEmailed }, { status: 201 });
  
  

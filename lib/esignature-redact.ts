@@ -6,8 +6,10 @@
 /**
  * What a workspace user may see of a signing request.
  *
- * Each internal signer carries a `token`, and that token is the only credential
- * for POST /api/public/sign/[token]. Returning it to anyone with `contracts.view`
+ * Each internal signer carries a `tokenHash`: the SHA-256 digest of the token
+ * that is the only credential for POST /api/public/sign/[token] (the raw token
+ * is never stored, migration 0168). The raw token used to be stored, and
+ * returning it to anyone with `contracts.view`
  * (the default viewer and sales_rep roles) let them sign or decline as the
  * customer. Workspace responses therefore carry a per-signer status instead, and
  * the sender (or an admin) can have the link re-mailed to the signer through
@@ -44,7 +46,7 @@ function str(v: unknown): string | null {
   return typeof v === 'string' && v.length > 0 ? v : null;
 }
 
-/** Map stored signers to the public shape. Drops `token` and any other key. */
+/** Map stored signers to the public shape. Drops `tokenHash`, a legacy `token`, and any other key. */
 export function redactSigners(signers: unknown): PublicSigner[] {
   if (!Array.isArray(signers)) return [];
   return signers.map((raw: RawSigner) => {

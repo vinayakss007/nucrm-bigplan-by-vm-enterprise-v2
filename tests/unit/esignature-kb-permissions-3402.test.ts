@@ -162,7 +162,8 @@ vi.mock('@/lib/esignature', () => ({
     documentId: args.documentId,
     provider: 'internal',
     status: 'pending',
-    signers: args.signers.map((s) => ({ ...s, token: 'tok-abc-123' })),
+    signers: args.signers.map((s) => ({ ...s, tokenHash: 'hash-of-tok-abc-123' })),
+    signerTokens: args.signers.map((s) => ({ email: s.email, name: s.name, token: 'tok-abc-123' })),
     createdAt: new Date(),
   })),
 }));

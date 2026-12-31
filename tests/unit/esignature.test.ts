@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as H_REAL from 'node:crypto';
 
 const mockTxReturning = vi.fn();
 const mockTxValues = vi.fn(() => ({ returning: mockTxReturning }));
@@ -12,7 +13,8 @@ const mockTxUpdate = vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn() })) }));
 const mockLiveDocuments = { current: [{ id: 'doc-live', name: 'Proposal.pdf' }] as unknown[] };
 
 // #2468: the signer lookup is no longer a 500-row JS scan on the pool — it is one
-// `SELECT … WHERE signers @> jsonb_build_array(jsonb_build_object('token', …))`
+// `SELECT … WHERE signers @> jsonb_build_array(jsonb_build_object('tokenHash', …))`
+// (0168: the stored and compared value is the SHA-256 digest of the token)
 // inside a transaction that carries the credential GUC. The mock stands in for
 // Postgres here: the row it hands back is whatever the test says the containment
 // admitted.
@@ -105,7 +107,11 @@ vi.mock('drizzle-orm', () => {
 });
 
 let _tokenCounter = 0;
-vi.mock('crypto', () => ({
+// Same digest the app stores (lib/auth/token-hash.ts), computed with the real hash.
+const hashOf = (t: string) => H_REAL.createHash('sha256').update(t).digest('hex');
+vi.mock('crypto', async () => ({
+  // 0168: signer tokens are stored as real SHA-256 digests (lib/esignature-token.ts).
+  createHash: (await vi.importActual<typeof import('crypto')>('crypto')).createHash,
   createHmac: vi.fn(() => ({
     update: vi.fn(() => ({
       digest: vi.fn((_encoding: string) => 'mocked-digest'),
@@ -204,7 +210,7 @@ describe('E-Signature - internal signer flow (#1613)', () => {
   function matchedRow(overrides: Record<string, unknown> = {}) {
     mockInternalRows.current = [{
       id: 'r1', tenantId: 't1', documentId: 'd1', provider: 'internal', status: 'sent', externalId: 'e1',
-      signers: [{ email: 'a@b.com', name: 'A', token: 'TOKEN-A' }], metadata: {},
+      signers: [{ email: 'a@b.com', name: 'A', tokenHash: hashOf('TOKEN-A') }], metadata: {},
       ...overrides,
     }];
   }
@@ -220,9 +226,14 @@ describe('E-Signature - internal signer flow (#1613)', () => {
       provider: 'internal', tenantId: 't-1',
     });
     expect(result.signers).toHaveLength(2);
-    expect(result.signers[0]!.token).toBeTruthy();
-    expect(result.signers[1]!.token).toBeTruthy();
-    expect(result.signers[0]!.token).not.toBe(result.signers[1]!.token);
+    // 0168: the stored signer carries only the digest; the raw token comes back once, for the email.
+    expect(result.signerTokens).toHaveLength(2);
+    expect(result.signerTokens[0]!.token).toBeTruthy();
+    expect(result.signerTokens[0]!.token).not.toBe(result.signerTokens[1]!.token);
+    expect(result.signers[0]!.tokenHash).toBe(hashOf(result.signerTokens[0]!.token));
+    expect(result.signers[1]!.tokenHash).toBe(hashOf(result.signerTokens[1]!.token));
+    expect(JSON.stringify(result.signers)).not.toContain(result.signerTokens[0]!.token);
+    expect(result.signers[0]).not.toHaveProperty('token');
   });
 
   it('getInternalSigningByToken resolves the matching signer', async () => {
@@ -256,7 +267,7 @@ describe('E-Signature - internal signer flow (#1613)', () => {
 
   it('recordInternalSignerEvent declines the whole request on any decline', async () => {
     matchedRow({
-      signers: [{ email: 'a@b.com', name: 'A', token: 'TOKEN-A' }, { email: 'c@d.com', name: 'C', token: 'TOKEN-C' }],
+      signers: [{ email: 'a@b.com', name: 'A', tokenHash: hashOf('TOKEN-A') }, { email: 'c@d.com', name: 'C', tokenHash: hashOf('TOKEN-C') }],
     });
     const { recordInternalSignerEvent } = await import('@/lib/esignature');
     const res = await recordInternalSignerEvent('TOKEN-A', 'declined');
@@ -267,7 +278,7 @@ describe('E-Signature - internal signer flow (#1613)', () => {
   it('recordInternalSignerEvent is idempotent for an already-resolved signer', async () => {
     matchedRow({
       status: 'signed',
-      signers: [{ email: 'a@b.com', name: 'A', token: 'TOKEN-A', signedAt: '2026-01-01T00:00:00Z' }],
+      signers: [{ email: 'a@b.com', name: 'A', tokenHash: hashOf('TOKEN-A'), signedAt: '2026-01-01T00:00:00Z' }],
     });
     const { recordInternalSignerEvent } = await import('@/lib/esignature');
     const res = await recordInternalSignerEvent('TOKEN-A', 'signed');
@@ -298,7 +309,7 @@ describe('E-Signature - the internal signer flow runs in a RLS context (#2468)',
     mockInternalRows.current = [{
       id: 'r1', tenantId: '11111111-1111-4111-8111-111111111111', documentId: 'd1',
       provider: 'internal', status: 'sent', externalId: 'e1',
-      signers: [{ email: 'a@b.com', name: 'A', token: 'TOKEN-A' }], metadata: {},
+      signers: [{ email: 'a@b.com', name: 'A', tokenHash: hashOf('TOKEN-A') }], metadata: {},
     }];
   }
 
@@ -314,7 +325,9 @@ describe('E-Signature - the internal signer flow runs in a RLS context (#2468)',
     expect(mockTxSigningRequestFindFirst).toHaveBeenCalledTimes(1);
     const gucs = mockTxExecutes.map((s) => JSON.stringify(s));
     expect(gucs[0]).toContain('app.portal_lookup_token');
-    expect(gucs[0]).toContain('TOKEN-A');
+    // 0168: the GUC carries the digest, never the raw token.
+    expect(gucs[0]).toContain(hashOf('TOKEN-A'));
+    expect(gucs[0]).not.toContain('TOKEN-A');
     // …and the tenant GUC is set only once the row names the workspace, on the
     // same handle, in the same transaction.
     expect(gucs[1]).toContain('app.current_tenant');
@@ -329,7 +342,9 @@ describe('E-Signature - the internal signer flow runs in a RLS context (#2468)',
     const fragments = (sql as unknown as { mock: { calls: unknown[][] } }).mock.calls;
     expect(JSON.stringify(fragments)).toContain('@>');
     expect(JSON.stringify(fragments)).toContain('jsonb_build_object');
-    expect(JSON.stringify(fragments)).toContain('TOKEN-A');
+    expect(JSON.stringify(fragments)).toContain('tokenHash');
+    expect(JSON.stringify(fragments)).toContain(hashOf('TOKEN-A'));
+    expect(JSON.stringify(fragments)).not.toContain('TOKEN-A');
   });
 
   it('writes the event through a context-bound handle, not the bare pool', async () => {

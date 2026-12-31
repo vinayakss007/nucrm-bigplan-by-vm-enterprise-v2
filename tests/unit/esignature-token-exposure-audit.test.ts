@@ -14,10 +14,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NextRequest } from 'next/server';
+import { createHash } from 'node:crypto';
 import { DEFAULT_ROLE_PERMISSIONS } from '@/lib/permissions/definitions';
 
 const TOKEN_A = 'tokAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const TOKEN_B = 'tokBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+// 0168: rows store only the SHA-256 digest of each signer token.
+const HASH_A = createHash('sha256').update(TOKEN_A).digest('hex');
+const HASH_B = createHash('sha256').update(TOKEN_B).digest('hex');
 const REQ_ID = '11111111-1111-4111-8111-111111111111';
 const DOC_ID = 'd0c00000-0000-4000-8000-000000000123';
 
@@ -30,6 +34,7 @@ const h = vi.hoisted(() => ({
   resendRow: null as Record<string, unknown> | null,
   emailSignerLinks: vi.fn(async (_t: string, _d: string, links: Array<{ email: string; url: string }>) => links.map((l) => l.email)),
   created: null as Record<string, unknown> | null,
+  resendUpdates: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <T>(fn: T) => fn }));
@@ -56,17 +61,24 @@ vi.mock('@/drizzle/db', () => {
 vi.mock('@/lib/db/rls', () => ({
   withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => {
     const chain: Record<string, unknown> = {};
-    for (const k of ['from', 'innerJoin', 'where']) chain[k] = () => chain;
-    chain['limit'] = () => Promise.resolve(h.resendRow ? [h.resendRow] : []);
-    return fn({ select: () => chain });
+    for (const k of ['from', 'innerJoin', 'where', 'limit']) chain[k] = () => chain;
+    chain['for'] = () => Promise.resolve(h.resendRow ? [h.resendRow] : []);
+    const update = () => ({
+      set: (values: Record<string, unknown>) => {
+        h.resendUpdates.push(values);
+        return { where: () => Promise.resolve(undefined) };
+      },
+    });
+    return fn({ select: () => chain, update });
   },
 }));
 vi.mock('@/lib/esignature', () => ({
   createSigningRequest: vi.fn(async (input: { signers: Array<{ name: string; email: string }>; metadata: Record<string, unknown> }) => {
     h.created = {
       id: REQ_ID, tenantId: 't1', documentId: DOC_ID, provider: 'internal', status: 'sent', externalId: 'internal-x',
-      signers: input.signers.map((s, i) => ({ ...s, token: i === 0 ? TOKEN_A : TOKEN_B, signedAt: null, declinedAt: null })),
+      signers: input.signers.map((s, i) => ({ ...s, tokenHash: i === 0 ? HASH_A : HASH_B, signedAt: null, declinedAt: null })),
       metadata: input.metadata,
+      signerTokens: input.signers.map((s, i) => ({ email: s.email, name: s.name, token: i === 0 ? TOKEN_A : TOKEN_B })),
     };
     return h.created;
   }),
@@ -81,8 +93,8 @@ function row(over: Record<string, unknown> = {}) {
   return {
     id: REQ_ID, tenantId: 't1', documentId: DOC_ID, provider: 'internal', status: 'sent', externalId: 'internal-x',
     signers: [
-      { name: 'Cust', email: 'cust@acme.example', token: TOKEN_A, signedAt: null, declinedAt: null },
-      { name: 'Done', email: 'done@acme.example', token: TOKEN_B, signedAt: '2027-01-01T00:00:00.000Z', declinedAt: null },
+      { name: 'Cust', email: 'cust@acme.example', tokenHash: HASH_A, signedAt: null, declinedAt: null },
+      { name: 'Done', email: 'done@acme.example', tokenHash: HASH_B, signedAt: '2027-01-01T00:00:00.000Z', declinedAt: null },
     ],
     metadata: { sent_by: 'u-sender' },
     createdAt: new Date('2027-01-01'),
@@ -105,6 +117,7 @@ beforeEach(() => {
   h.listRows = [row()];
   h.resendRow = row();
   h.emailSignerLinks.mockClear();
+  h.resendUpdates = [];
   as('viewer');
 });
 
@@ -117,7 +130,9 @@ describe('GET /api/tenant/esignature never returns signer tokens', () => {
       const text = await res.text();
       expect(text).not.toContain(TOKEN_A);
       expect(text).not.toContain(TOKEN_B);
+      expect(text).not.toContain(HASH_A);
       expect(text).not.toMatch(/"token"/);
+      expect(text).not.toMatch(/"tokenHash"/);
       expect(text).not.toContain('/p/sign/');
       const body = JSON.parse(text);
       expect(body.data[0].signers.map((s: { status: string }) => s.status)).toEqual(['pending', 'signed']);
@@ -151,6 +166,8 @@ describe('POST /api/tenant/esignature mails the links and returns none', () => {
     expect(text).not.toContain(TOKEN_B);
     expect(text).not.toContain('/p/sign/');
     expect(text).not.toContain('signerLinks');
+    expect(text).not.toContain('signerTokens');
+    expect(text).not.toContain(HASH_A);
     const body = JSON.parse(text);
     expect(body.notEmailed).toEqual(['b@acme.example']);
     expect(body.data.canResend).toBe(true);
@@ -186,7 +203,17 @@ describe('POST /api/tenant/esignature/[id]/resend', () => {
     expect(JSON.parse(text).data).toEqual({ emailed: ['cust@acme.example'], notEmailed: [] });
     const links = h.emailSignerLinks.mock.calls[0]![2];
     expect(links).toHaveLength(1);
-    expect(links[0]!.url).toMatch(new RegExp(`/p/sign/${TOKEN_A}$`));
+    // 0168: the old raw token is not stored, so a resend mints a new one, stores
+    // its digest in place of the old, and mails the new link.
+    const newToken = links[0]!.url.split('/p/sign/')[1]!;
+    expect(newToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(newToken).not.toBe(TOKEN_A);
+    expect(h.resendUpdates).toHaveLength(1);
+    const stored = h.resendUpdates[0]!['signers'] as Array<Record<string, unknown>>;
+    expect(stored[0]!['tokenHash']).toBe(createHash('sha256').update(newToken).digest('hex'));
+    expect(stored[0]).not.toHaveProperty('token');
+    // the answered signer keeps their digest untouched
+    expect(stored[1]!['tokenHash']).toBe(HASH_B);
   });
 
   it('lets an admin resend a request without a recorded sender', async () => {
@@ -206,6 +233,7 @@ describe('POST /api/tenant/esignature/[id]/resend', () => {
     h.resendRow = row({ documentDeletedAt: new Date() });
     expect((await resend()).status).toBe(409);
     expect(h.emailSignerLinks).not.toHaveBeenCalled();
+    expect(h.resendUpdates).toHaveLength(0);
   });
 
   it('404s for a request outside the workspace', async () => {
@@ -217,7 +245,7 @@ describe('POST /api/tenant/esignature/[id]/resend', () => {
 
 describe('redaction helpers', () => {
   it('keeps only the public signer fields', () => {
-    const out = redactSigners([{ name: 'A', email: 'a@x', order: 1, role: 'cfo', token: 't', extra: 1, declinedAt: '2027-01-01' }]);
+    const out = redactSigners([{ name: 'A', email: 'a@x', order: 1, role: 'cfo', token: 't', tokenHash: 'h', extra: 1, declinedAt: '2027-01-01' }]);
     expect(out).toEqual([{ name: 'A', email: 'a@x', order: 1, role: 'cfo', status: 'declined', signedAt: null, declinedAt: '2027-01-01' }]);
     expect(redactSigners(null)).toEqual([]);
   });
