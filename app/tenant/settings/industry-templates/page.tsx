@@ -17,6 +17,7 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 
 interface TemplateCard {
   id: string;
@@ -67,11 +68,11 @@ export default function IndustryTemplatesPage() {
     onError: (err: Error) => toast.error(err.message || 'Failed to apply template'),
   });
   const applying = applyMutation.isPending;
-  const { data: meData, isLoading: meLoading } = useApiQuery<{ is_admin?: boolean }>(
-    ['tenant', 'me'],
-    '/api/tenant/me',
-  );
-  const isAdmin = meData?.is_admin ?? false;
+  // #5364: read identity from the settings shell's provider, which answers as
+  // the server did until hydrated. A direct ['tenant','me'] read here rendered
+  // the page instead of the server's "Loading…" whenever /me was already cached.
+  const { isAdmin, ready: identityReady } = useSettingsIdentity();
+  const meLoading = !identityReady;
 
   const handleApply = () => {
     if (!selectedId) return;
