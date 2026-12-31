@@ -10,7 +10,8 @@ import { db } from '@/drizzle/db';
 import { contacts, deals, companies, tasks, leads, dealStages } from '@/drizzle/schema';
 import { eq, and, or, gte, lte, desc, sql, inArray, isNull, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { advancedSearchSchema } from '@/lib/api/schemas/api-c-1';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -67,15 +68,15 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const limited = await checkRateLimit(request, { action: 'advanced-search', max: 30, windowMinutes: 1 });
     if (limited) return limited;
 
-    const body = await readJsonBody(request);
+    const validated = validateBody(advancedSearchSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
     const {
       query: q,
-      type = 'contacts',
-      filters = {},
-      _sort,
-      page = 1,
-      limit: rawLimit = 25,
-    } = body;
+      type,
+      filters,
+      page,
+      limit: rawLimit,
+    } = validated.data;
 
     // #3402 — an unknown `type` still takes the existing 400 branch below;
     // only a known entity is gated, with the same permission its list route uses.

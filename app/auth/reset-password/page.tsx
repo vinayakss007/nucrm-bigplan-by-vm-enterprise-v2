@@ -27,7 +27,7 @@ function ResetPasswordContent() {
     mutationFn: async () => {
       // #3408: a refused reset throws with the server's message, so onError
       // reports the real reason instead of a generic failure.
-      return fetchJsonOrThrow<{ ok: boolean; requires_login?: boolean }>('/api/auth/reset-password', {
+      return fetchJsonOrThrow<{ ok: boolean; requires_login?: boolean; requires_2fa_enrollment?: boolean; redirect?: string }>('/api/auth/reset-password', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, password }),
       });
@@ -37,6 +37,12 @@ function ResetPasswordContent() {
       if (data?.requires_login) {
         toast.success('Password reset. Sign in with your new password and authenticator code.');
         router.push('/auth/login');
+        return;
+      }
+      // The workspace requires 2FA and this account has none: the session only reaches setup.
+      if (data?.requires_2fa_enrollment) {
+        toast.success('Password reset. Your workspace requires two-factor sign-in; set it up now.');
+        router.push('/auth/two-factor-setup');
         return;
       }
       toast.success('Password reset! Logging you in...');

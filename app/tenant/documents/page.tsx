@@ -6,6 +6,8 @@
 'use client';
 
 import { useState } from 'react';
+import { EmptyState } from '@/components/shared/empty-state';
+import { FolderOpen } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -306,10 +308,7 @@ export default function DocumentsPage() {
         <InlineErrorState message={`Failed to load this folder: ${reason}`} onRetry={refetchDocuments} />
       ) : (
         folders.length === 0 && (
-          <div className="text-center py-12 text-muted-foreground">
-            <p className="text-lg">No documents yet</p>
-            <p className="text-sm mt-1">Upload files or create folders to get started</p>
-          </div>
+          <EmptyState icon={FolderOpen} title="No documents yet" description="Upload files with the button above, or create a folder to organise them." actionLabel="New folder" onAction={() => setShowNewFolder(true)} />
         )
       )}
     </div>

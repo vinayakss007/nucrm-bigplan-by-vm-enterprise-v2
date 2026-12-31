@@ -46,6 +46,7 @@ export default function LoginForm() {
   useEffect(() => {
     const errMsg = searchParams.get('error');
     if (errMsg) setError(errMsg);
+    if (searchParams.get('notice') === '2fa_enrolled') toast.success('Two-factor authentication is on. Sign in with your password and a code.');
   }, [searchParams]);
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export default function LoginForm() {
 
     // #3408: the canonical client distinguishes a refused login (server's
     // message) from a network failure, so neither is reported as a success.
-    const result = await fetchJsonSafe<{ requires_2fa?: boolean; email?: string; error?: string }>('/api/auth/login', {
+    const result = await fetchJsonSafe<{ requires_2fa?: boolean; requires_2fa_enrollment?: boolean; email?: string; error?: string }>('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -95,6 +96,12 @@ export default function LoginForm() {
         localStorage.removeItem('nucrm_remember');
       }
       track('login', { method: 'password' });
+      // The workspace requires 2FA and this account has none: the session
+      // only reaches the setup page until TOTP is enrolled.
+      if (result.data?.requires_2fa_enrollment) {
+        window.location.href = '/auth/two-factor-setup';
+        return;
+      }
       toast.success('Welcome back!');
       setTimeout(() => {
         // #1267: intentional full reload after login — the session cookie was
@@ -152,9 +159,9 @@ export default function LoginForm() {
   return (
     <div className="min-h-dvh flex">
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-slate-50">
-        <div className="relative z-10 flex flex-col justify-between p-12 xl:p-16 w-full">
+        <div className="relative z-10 flex flex-col justify-center gap-10 p-12 xl:p-16 w-full">
           <div>
-            <div className="flex items-center gap-3 mb-16">
+            <div className="flex items-center gap-3 mb-12">
               <Logo size={40} tone="on-light" />
             </div>
             <h1 className="text-3xl xl:text-4xl font-extrabold text-slate-900 leading-tight mb-4">
@@ -171,24 +178,28 @@ export default function LoginForm() {
               { icon: Users, text: 'Team collaboration built in' },
             ].map((item) => (
               <div key={item.text} className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center">
-                  <item.icon className="w-4 h-4 text-violet-600" />
+                <div className="w-8 h-8 rounded-lg bg-[#f3e7d6] flex items-center justify-center">
+                  <item.icon className="w-4 h-4 text-[#a94f32]" />
                 </div>
                 <span className="text-sm font-medium text-slate-600">{item.text}</span>
               </div>
             ))}
           </div>
-          <div className="mt-12 p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-400 to-indigo-400" />
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Sarah Chen</p>
-                <p className="text-xs text-slate-500">VP of Sales, Acme Corp</p>
-              </div>
-            </div>
-            <p className="text-sm text-slate-600 italic">
-              &quot;NuCRM helped us increase our close rate by 40% in just 3 months. The AI insights are game-changing.&quot;
-            </p>
+          <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-sm">
+            <p className="text-sm font-semibold text-slate-900 mb-3">In your workspace</p>
+            <ul className="space-y-2.5">
+              {[
+                'Contacts, companies and deals in one place',
+                'Drag-and-drop pipeline board',
+                'Tasks, follow-ups and meetings',
+                'Quotes and invoices from a deal',
+              ].map((text) => (
+                <li key={text} className="flex items-center gap-2.5 text-sm text-slate-600">
+                  <CheckCircle className="w-4 h-4 shrink-0 text-[#a94f32]" />
+                  {text}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>
@@ -231,19 +242,19 @@ export default function LoginForm() {
                   aria-label="Two-factor verification code"
                   value={totp}
                   onChange={(e) => setTotp(e.target.value)}
-                  className="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-sm font-medium tracking-widest focus:outline-none focus:ring-2 focus:ring-violet-500/20 min-h-[44px]"
+                  className="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-sm font-medium tracking-widest focus:outline-none focus:ring-2 focus:border-[#a94f32] focus:ring-[#a94f32]/20 min-h-[44px]"
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 disabled:opacity-50 transition-all flex items-center justify-center gap-2.5 min-h-[44px]"
+                  className="w-full py-3.5 bg-[#a94f32] text-white rounded-xl text-sm font-bold hover:bg-[#743e2b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a94f32] focus-visible:ring-offset-2 disabled:opacity-60 transition-all flex items-center justify-center gap-2.5 min-h-[44px]"
                 >
                   {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Verifying...</> : 'Verify and sign in'}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setTwoFactorEmail(null); setTotp(''); setError(''); }}
-                  className="w-full py-2 text-sm font-medium text-violet-600 hover:text-violet-700"
+                  className="w-full py-2 text-sm font-medium text-[#a94f32] hover:text-[#743e2b]"
                 >
                   Back to sign in
                 </button>
@@ -269,7 +280,7 @@ export default function LoginForm() {
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
                       errors.email && touched.email
                         ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                        : 'border-slate-200 focus:border-violet-500 focus:ring-violet-500/20'
+                        : 'border-slate-200 focus:border-[#a94f32] focus:ring-[#a94f32]/20'
                     }`}
                   />
                 </div>
@@ -280,7 +291,7 @@ export default function LoginForm() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label htmlFor="login-password" className="text-sm font-semibold text-slate-700">Password</label>
-                  <Link href="/auth/forgot-password" className="text-xs font-medium text-violet-600 hover:text-violet-700 transition-colors">
+                  <Link href="/auth/forgot-password" className="text-xs font-medium text-[#a94f32] hover:text-[#743e2b] transition-colors">
                     Forgot password?
                   </Link>
                 </div>
@@ -301,7 +312,7 @@ export default function LoginForm() {
                     className={`w-full pl-11 pr-14 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
                       errors.password && touched.password
                         ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                        : 'border-slate-200 focus:border-violet-500 focus:ring-violet-500/20'
+                        : 'border-slate-200 focus:border-[#a94f32] focus:ring-[#a94f32]/20'
                     }`}
                   />
                   <button
@@ -324,7 +335,7 @@ export default function LoginForm() {
                     name="remember_me"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                    className="w-4 h-4 cursor-pointer accent-[#a94f32] [color-scheme:light] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a94f32] focus-visible:ring-offset-2"
                   />
                   <span className="text-sm text-slate-600">Remember me</span>
                 </label>
@@ -332,7 +343,7 @@ export default function LoginForm() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 disabled:opacity-50 disabled:hover:bg-slate-900 transition-all duration-200 flex items-center justify-center gap-2.5 min-h-[44px]"
+                className="w-full py-3.5 bg-[#a94f32] text-white rounded-xl text-sm font-bold hover:bg-[#743e2b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a94f32] focus-visible:ring-offset-2 disabled:opacity-60 transition-all duration-200 flex items-center justify-center gap-2.5 min-h-[44px]"
               >
                 {loading ? (
                   <>
@@ -351,8 +362,8 @@ export default function LoginForm() {
             <div className="mt-8 pt-6 border-t border-slate-100">
               <p className="text-center text-sm text-slate-500">
                 Don&apos;t have an account?{' '}
-                <Link href="/auth/signup" className="text-violet-600 font-semibold hover:text-violet-700 transition-colors">
-                  Sign up free
+                <Link href="/auth/signup" className="text-[#a94f32] font-semibold hover:text-[#743e2b] transition-colors">
+                  Start a free trial
                 </Link>
               </p>
             </div>
@@ -360,11 +371,11 @@ export default function LoginForm() {
           <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-600">
             <div className="flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" />
-              <span>256-bit encryption</span>
+              <span>Encrypted in transit</span>
             </div>
             <div className="flex items-center gap-1.5">
               <CheckCircle className="w-3.5 h-3.5" />
-              <span>SOC 2 compliant</span>
+              <span>Two-factor sign-in</span>
             </div>
           </div>
         </div>

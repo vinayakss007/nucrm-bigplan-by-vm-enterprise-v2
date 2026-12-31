@@ -116,11 +116,11 @@ export default function SettingsNav() {
                 <span className="text-xs font-extrabold uppercase tracking-widest text-foreground/70">
                   {scope.label}
                 </span>
-                <span className="text-xs text-muted-foreground/60">— {scope.desc}</span>
+                <span className="text-xs text-muted-foreground">— {scope.desc}</span>
               </div>
               {groups.map(group => (
                 <div key={group.id} className="space-y-0.5">
-                  <p className="px-2.5 pt-1 text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">
+                  <p className="px-2.5 pt-1 text-xs font-bold text-muted-foreground uppercase tracking-wider">
                     {group.label}
                   </p>
                   {group.items.map(item => {
@@ -154,7 +154,7 @@ export default function SettingsNav() {
                           {item.desc && (
                             <p className={cn(
                               'text-[11px] mt-0.5 truncate',
-                              active ? 'text-violet-600/70 dark:text-violet-400/70' : 'text-muted-foreground/70 group-hover:text-muted-foreground'
+                              active ? 'text-violet-600/70 dark:text-violet-400/70' : 'text-muted-foreground'
                             )}>{item.desc}</p>
                           )}
                         </div>

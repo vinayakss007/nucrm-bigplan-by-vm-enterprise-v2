@@ -23,6 +23,7 @@
  *    the unknown-action branch, which is a warn-and-continue, not a failure.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 
 const sendEmail = vi.fn();
 const createNotification = vi.fn();
@@ -101,6 +102,9 @@ function makeHarness(): DbHarness {
 }
 
 let harness: DbHarness;
+// #5304: outbox rows live in memory; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 vi.mock('@/drizzle/db', () => ({ get db() { return harness.db; } }));
 
 type Node = { id: string; type: string; data?: Record<string, unknown> };
@@ -127,6 +131,7 @@ function finalStatus(): Record<string, unknown> {
 }
 
 beforeEach(() => {
+  fakeOutbox.reset();
   vi.clearAllMocks();
   harness = makeHarness();
   sendEmail.mockResolvedValue({ success: true, messageId: 'm-1' });

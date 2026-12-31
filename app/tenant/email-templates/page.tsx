@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -347,15 +348,7 @@ export default function EmailTemplatesPage() {
           onRetry={refetch}
         />
       ) : !visible.length ? (
-        <div className="admin-card py-20 text-center">
-          <Mail className="w-12 h-12 text-muted-foreground/20 mx-auto mb-4" />
-          <p className="font-semibold">No templates yet</p>
-          <p className="text-sm text-muted-foreground mt-1 mb-4">Create reusable email templates for sequences, automations, and manual sends.</p>
-          <button onClick={() => setCreating(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-medium hover:bg-violet-700 transition-colors">
-            <Plus className="w-4 h-4" />Create your first template
-          </button>
-        </div>
+        <EmptyState icon={Mail} title="No templates yet" description="Create reusable email templates for sequences, automations, and manual sends." actionLabel="Create your first template" onAction={() => setCreating(true)} className="admin-card" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {visible.map(t => (

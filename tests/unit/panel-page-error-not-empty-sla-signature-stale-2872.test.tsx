@@ -130,6 +130,7 @@ describe('settings/sla: a refused reload after a write keeps the policies (#2872
     expect(screen.getByText('0')).toBeTruthy();
     expect(alerts()).toMatch(/last read/i);
     expect(alerts()).toMatch(/Request failed \(504\)/);
+    expect(alerts()).toMatch(/breach counts may be out of date/);
     // The absence sentence would answer a refused refresh with "there are none",
     // and the outage copy would answer it with an outage that did not happen.
     expect(screen.queryByText('No SLA policies')).toBeNull();

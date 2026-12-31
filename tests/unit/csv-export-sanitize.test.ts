@@ -50,9 +50,9 @@ describe('CSV Export - Formula Injection Prevention', () => {
 
   it('prefixes cells starting with - to neutralize formula injection', async () => {
     const { escapeCSV } = await import('@/lib/export');
-    // -1+1 starts with - followed by a digit, so it looks numeric and should NOT be prefixed
+    // finder2 #5: -1+1 is a live formula; the old "looks numeric" exemption let it through
     const result = escapeCSV('-1+1');
-    expect(result).toBe('-1+1');
+    expect(result).toBe("'-1+1");
     // But a non-numeric value like -CMD() should still be prefixed
     const dangerous = escapeCSV('-CMD()');
     expect(dangerous).toMatch(/^'/);
@@ -88,19 +88,20 @@ describe('CSV Export - Formula Injection Prevention', () => {
     expect(escapeCSV('123')).toBe('123');
   });
 
-  it('does not prefix valid negative numbers', async () => {
+  it('does not prefix typed negative numbers', async () => {
     const { escapeCSV } = await import('@/lib/export');
-    expect(escapeCSV('-500')).toBe('-500');
-    expect(escapeCSV('-0.75')).toBe('-0.75');
-    expect(escapeCSV('-123.45')).toBe('-123.45');
+    expect(escapeCSV(-500)).toBe('-500');
+    expect(escapeCSV(-0.75)).toBe('-0.75');
+    expect(escapeCSV(-123.45)).toBe('-123.45');
   });
 
-  it('does not prefix values starting with + followed by a digit', async () => {
+  it('prefixes strings starting with + or - even when a digit follows (finder2 #5)', async () => {
     const { escapeCSV } = await import('@/lib/export');
-    expect(escapeCSV('+1.5')).toBe('+1.5');
-    expect(escapeCSV('+100')).toBe('+100');
-    // Phone-number-like values starting with +digit
-    expect(escapeCSV('+1-555-0101')).toBe('+1-555-0101');
+    // the type is unknown for a string, so it is neutralised like any other trigger
+    expect(escapeCSV('+1.5')).toBe("'+1.5");
+    expect(escapeCSV('-500')).toBe("'-500");
+    expect(escapeCSV('+1-555-0101')).toBe("'+1-555-0101");
+    expect(escapeCSV("+1-cmd|' /C calc'!A0")).toBe("'+1-cmd|' /C calc'!A0");
   });
 
   it('handles null and undefined values', async () => {

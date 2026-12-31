@@ -5,6 +5,8 @@
  */
 'use client';
 import { useState, useMemo, useEffect, type ComponentType } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
+import InlineErrorState from '@/components/shared/inline-error-state';
 import { useQueryClient, useQueries } from '@tanstack/react-query';
 import { apiFetcher } from '@/lib/query/client';
 import Link from 'next/link';
@@ -114,13 +116,8 @@ function CalendarInner() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold flex items-center gap-2"><Calendar className="w-5 h-5" />Calendar</h1>
-          <p className="text-sm text-muted-foreground">Meetings, tasks, and deadlines</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader icon={Calendar} title="Calendar" description="Meetings, tasks, and deadlines"
+        actions={<>
           <button onClick={() => setShowMeetingForm(true)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition-colors shrink-0">
             <Plus className="w-3.5 h-3.5" />Meeting
@@ -129,8 +126,8 @@ function CalendarInner() {
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border hover:bg-accent text-xs font-medium transition-colors shrink-0">
             <CheckSquare className="w-3.5 h-3.5" />Tasks
           </Link>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* View toggle */}
       <div className="flex items-center gap-1 p-1 bg-muted rounded-lg w-fit">
@@ -166,7 +163,7 @@ function CalendarInner() {
       </div>
 
       {/* Main layout: Calendar + Sidebar */}
-      {loadError && <div role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Calendar data could not be loaded — an empty calendar here would be a lie.</div>}
+      {loadError && <InlineErrorState className="mb-3" message="Calendar data could not be loaded, so meetings and tasks may be missing from the calendar." onRetry={() => results.forEach(r => { if (r.isError) void r.refetch(); })} />}
       <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
         {/* Calendar */}
         <div className="xl:col-span-3">

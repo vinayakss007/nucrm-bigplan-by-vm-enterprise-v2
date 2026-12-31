@@ -15,7 +15,7 @@
     },
     {
       "rule": "javascript.lang.security.detect-child-process.detect-child-process",
-      "path": "app/api/cron/backup-verify/route.ts",
+      "path": "lib/backups/backup-verify-job.ts",
       "count": 1,
       "reason": "Backup-verification cron spawns a fixed pg_restore/gpg command line built only from operator-controlled env vars (no request/user input reaches the command string). Pre-existing at ratchet introduction (#2301)."
     },

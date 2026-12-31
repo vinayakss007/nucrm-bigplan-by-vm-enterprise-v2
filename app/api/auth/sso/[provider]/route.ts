@@ -7,7 +7,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookieSecureForRequest } from '@/lib/auth/cookie-security';
 import { apiError } from '@/lib/api-error';
 import { initiateSSO, handleSSOCallback } from '@/lib/auth/sso';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { ssoCallbackBodySchema } from '@/lib/api/schemas/api-a-1';
 
 /**
  * GET /api/auth/sso/[provider] - Initiate SSO login
@@ -62,7 +63,9 @@ export async function POST(
 ) {
   try {
     const { provider } = await params;
-    const body = await readJsonBody(req);
+    const parsed = validateBody(ssoCallbackBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const tenantId = req.cookies.get('sso_tenant_id')?.value || body.tenant_id;
 
     if (!tenantId) {

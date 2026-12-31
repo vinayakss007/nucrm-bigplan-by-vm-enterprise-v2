@@ -435,7 +435,10 @@
       "tenant_id",
       "updated_at"
     ],
-    "contact_tags": ["contact_id", "tag_id"],
+    "contact_tags": [
+      "contact_id",
+      "tag_id"
+    ],
     "conversation_keywords": [
       "category",
       "count",
@@ -1852,7 +1855,10 @@
       "updated_at",
       "updated_by"
     ],
-    "lead_tags": ["lead_id", "tag_id"],
+    "lead_tags": [
+      "lead_id",
+      "tag_id"
+    ],
     "meetings": [
       "contact_id",
       "created_at",
@@ -3740,6 +3746,21 @@
       "tenant_id",
       "workflow_id"
     ],
+    "workflow_action_outbox": [
+      "action_type",
+      "claimed_at",
+      "claimed_by",
+      "completed_at",
+      "created_at",
+      "data",
+      "error",
+      "execution_id",
+      "id",
+      "payload",
+      "status",
+      "tenant_id",
+      "undo"
+    ],
     "email_threads": [
       "contact_id",
       "created_at",
@@ -4676,6 +4697,9 @@
     "idx_workflow_action_logs_action_id",
     "idx_workflow_action_logs_execution",
     "idx_workflow_action_logs_tenant",
+    "idx_workflow_action_outbox_execution",
+    "idx_workflow_action_outbox_status_created",
+    "idx_workflow_action_outbox_tenant",
     "idx_workflow_actions_tenant",
     "idx_workflow_actions_workflow",
     "idx_workflow_execution_logs_execution",
@@ -4776,6 +4800,8 @@
     "uq_invoices_quote_id",
     "uq_scheduled_workflow_occurrences",
     "uq_segment_members_segment_entity",
+    "uq_tenants_custom_domain_lower_live",
+    "uq_tenants_subdomain_lower_live",
     "uq_webhook_events_provider_event",
     "uq_whatsapp_msg_tenant_external",
     "user_departures_deleted_by_fk_idx",
@@ -4789,6 +4815,19 @@
     "idx_email_threads_contact",
     "idx_email_messages_tenant",
     "uq_email_messages_tenant_provider",
-    "idx_email_messages_thread"
+    "idx_email_messages_thread",
+    "approval_rules_created_by_fk_idx",
+    "field_snapshots_created_by_fk_idx",
+    "idx_companies_industry_trgm",
+    "idx_companies_phone_trgm",
+    "idx_companies_website_trgm",
+    "idx_contacts_full_name_trgm",
+    "idx_cron_runs_job_started",
+    "idx_cron_runs_started",
+    "idx_leads_company_name_trgm",
+    "idx_leads_full_name_trgm",
+    "idx_tasks_description_trgm",
+    "idx_tasks_title_trgm",
+    "uq_audit_logs_chain"
   ]
 }

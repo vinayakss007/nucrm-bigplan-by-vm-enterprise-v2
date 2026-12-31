@@ -34,6 +34,7 @@ const LOCALES = [
 ];
 
 const ACCENT_COLORS: { value: string; hex: string; label: string }[] = [
+  { value: 'brand',   hex: '#a94f32', label: 'Brand (default)' },
   { value: 'violet',  hex: '#7c3aed', label: 'Violet' },
   { value: 'indigo',  hex: '#6366f1', label: 'Indigo' },
   { value: 'blue',    hex: '#3b82f6', label: 'Blue' },
@@ -229,7 +230,7 @@ export default function PreferencesPage() {
               options={[{ value: 'compact', label: 'Compact' }, { value: 'cozy', label: 'Cozy' }, { value: 'comfy', label: 'Comfortable' }]} />
           </Field>
 
-          <Field label="Accent colour" hint="Replaces violet across primary buttons & highlights.">
+          <Field label="Accent colour" hint="Replaces the brand colour on primary buttons & highlights.">
             <div className="flex flex-wrap gap-1.5">
               {ACCENT_COLORS.map(c => (
                 <button key={c.value} type="button" onClick={() => set('accent_color', c.value)}
@@ -455,7 +456,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div>
       <label htmlFor={id} className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
       {labelFieldControl(id, label, children)}
-      {hint && <p className="text-[11px] text-muted-foreground/70 mt-1">{hint}</p>}
+      {hint && <p className="text-[11px] text-muted-foreground mt-1">{hint}</p>}
     </div>
   );
 }

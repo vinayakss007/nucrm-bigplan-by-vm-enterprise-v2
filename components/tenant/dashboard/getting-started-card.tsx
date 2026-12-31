@@ -125,7 +125,7 @@ export default function GettingStartedCard() {
                 <p className="text-xs text-muted-foreground truncate">{step.description}</p>
               </div>
               {step.skipped && !step.done ? (
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/60">Skipped</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Skipped</span>
               ) : !step.done ? (
                 <div className="flex items-center gap-1 shrink-0">
                   <Link

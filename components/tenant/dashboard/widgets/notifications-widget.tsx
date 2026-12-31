@@ -34,7 +34,7 @@ export default function NotificationsWidget({ data }: WidgetProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Notifications</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Notifications</p>
         <Link href="/tenant/notifications" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
       </div>
 
@@ -47,7 +47,7 @@ export default function NotificationsWidget({ data }: WidgetProps) {
       )}
 
       {items.length === 0 ? (
-        <p className="text-xs font-medium text-muted-foreground/70 text-center py-5">No notifications</p>
+        <p className="text-xs font-medium text-muted-foreground text-center py-5">No notifications</p>
       ) : (
         <div className="divide-y divide-border">
           {items.map((n: Record<string, unknown>) => {

@@ -25,42 +25,10 @@ import { logError } from '@/lib/errors-server';
 import { users, tenants } from '@/drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { preferencesPatchSchema } from '@/lib/api/schemas/user';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
-
-const VALID = {
-  // Appearance
-  theme:           ['light', 'dark', 'system'],
-  font_size:       ['small', 'normal', 'large', 'xl'],
-  ui_density:      ['compact', 'cozy', 'comfy'],
-  accent_color:    ['violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate'],
-  sidebar_default: ['expanded', 'collapsed'],
-
-  // Date / time / numbers
-  date_format:     ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'],
-  time_format:     ['12h', '24h'],
-  week_start:      ['sunday', 'monday'],
-
-  // Productivity
-  default_landing: [
-    '/tenant/dashboard', '/tenant/leads', '/tenant/contacts',
-    '/tenant/deals',     '/tenant/tasks', '/tenant/calendar',
-    '/tenant/tickets',
-  ],
-  default_record_view: ['list', 'kanban', 'calendar', 'card'],
-  default_page_size:   [10, 25, 50, 100],
-  confirm_destructive: ['always', 'danger_only', 'never'],
-  default_calendar_view: ['day', 'week', 'month', 'agenda'],
-
-  // Communication
-  email_tracking_default: ['on', 'off', 'ask'],
-  default_meeting_duration: [15, 30, 45, 60, 90],
-
-  // Privacy
-  online_status_visible: ['everyone', 'team', 'nobody'],
-  activity_visible_to:   ['everyone', 'team', 'managers', 'nobody'],
-};
 
 const DEFAULTS = {
   // Appearance
@@ -68,7 +36,8 @@ const DEFAULTS = {
   theme: 'system',
   font_size: 'normal',
   ui_density: 'cozy',
-  accent_color: 'violet',
+  // 'brand' = the product colour from tailwind.config.ts BRAND (no data-accent).
+  accent_color: 'brand',
   sidebar_default: 'expanded',
   reduce_motion: false,
   high_contrast: false,
@@ -109,19 +78,6 @@ const DEFAULTS = {
   deals_pipeline_id: '',
 };
 
-const BOOLEAN_KEYS = [
-  'reduce_motion', 'high_contrast', 'show_avatars',
-  'links_open_new_tab', 'keyboard_shortcuts_enabled', 'sticky_filters',
-  'show_tips', 'autosave_drafts', 'show_keyboard_hints', 'auto_cc_self',
-];
-const STRING_VALIDATED = [
-  'theme','font_size','ui_density','accent_color','sidebar_default',
-  'date_format','time_format','week_start',
-  'default_landing','default_record_view','confirm_destructive','default_calendar_view',
-  'email_tracking_default','online_status_visible','activity_visible_to',
-] as const;
-const NUMBER_VALIDATED = ['default_page_size','default_meeting_duration'] as const;
-
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
@@ -159,54 +115,38 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
 
-    let body;
-    try { body = await readJsonBody(req); } catch (err) { void logError({ error: err, context: 'user/preferences JSON parse', level: 'warning' }); return NextResponse.json(apiFail('INVALID_JSON', 'Invalid JSON'), { status: 400 }); }
+    let raw;
+    try { raw = await readJsonBody(req); } catch (err) { void logError({ error: err, context: 'user/preferences JSON parse', level: 'warning' }); return NextResponse.json(apiFail('INVALID_JSON', 'Invalid JSON'), { status: 400 }); }
 
-    // Validate strings
-    for (const k of STRING_VALIDATED) {
-      const list = (VALID as Record<string, unknown>)[k] as string[] | undefined;
-      if (body[k] !== undefined && list && !list.includes(body[k]))
-        return NextResponse.json(apiFail('INVALID_PREFERENCE', `${k} must be one of ${list.join(', ')}`), { status: 400 });
-    }
-    // Validate numbers
-    for (const k of NUMBER_VALIDATED) {
-      const list = (VALID as Record<string, unknown>)[k] as number[] | undefined;
-      if (body[k] !== undefined && list && !list.includes(Number(body[k])))
-        return NextResponse.json(apiFail('INVALID_PREFERENCE', `${k} must be one of ${list.join(', ')}`), { status: 400 });
-    }
-    // Locale
-    if (body.locale !== undefined && !/^[a-z]{2}(-[A-Z]{2})?$/.test(body.locale))
-      return NextResponse.json(apiFail('INVALID_LOCALE', 'locale must be like "en" or "en-US"'), { status: 400 });
-    // Email signature length
-    if (body.email_signature !== undefined && typeof body.email_signature === 'string' && body.email_signature.length > 5000)
-      return NextResponse.json(apiFail('INVALID_EMAIL_SIGNATURE', 'email_signature too long (max 5000)'), { status: 400 });
-    // Deals pipeline (#4771) — '' clears it back to the default pipeline.
-    if (body.deals_pipeline_id !== undefined && body.deals_pipeline_id !== ''
-      && (typeof body.deals_pipeline_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.deals_pipeline_id)))
-      return NextResponse.json(apiFail('INVALID_DEALS_PIPELINE_ID', 'deals_pipeline_id must be a UUID'), { status: 400 });
+    // #5308: preferencesPatchSchema holds the vocabulary (PREFERENCE_VALUES)
+    // the route used to hand-check; numbers arrive coerced, unknown keys are dropped.
+    const validated = validateBody(preferencesPatchSchema, raw);
+    if (validated instanceof NextResponse) return validated;
+    const {
+      locale, email_signature, deals_pipeline_id, hidden_nav_items,
+      expectedUpdatedAt: expected, _updated_at, ...prefs
+    } = validated.data;
 
     const update: Record<string, unknown> = { updatedAt: new Date() };
-    if (typeof body.locale === 'string') update.locale = body.locale;
-    if (typeof body.theme === 'string')  update.theme = body.theme;
+    if (locale !== undefined) update.locale = locale;
+    if (prefs.theme !== undefined) update.theme = prefs.theme;
 
-    // Build the metadata.prefs patch (everything else)
+    // Build the metadata.prefs patch (everything else, theme included).
+    // Flags are stored as `=== true`, so a null flag means off.
     const patch: Record<string, unknown> = {};
-    for (const k of [...STRING_VALIDATED, ...NUMBER_VALIDATED]) {
-      if (body[k] !== undefined) patch[k] = NUMBER_VALIDATED.includes(k as typeof NUMBER_VALIDATED[number]) ? Number(body[k]) : body[k];
+    for (const [k, v] of Object.entries(prefs)) {
+      if (v === undefined) continue;
+      patch[k] = typeof v === 'string' || typeof v === 'number' ? v : v === true;
     }
-    for (const k of BOOLEAN_KEYS) {
-      if (body[k] !== undefined) patch[k] = body[k] === true;
-    }
-    if (typeof body.email_signature === 'string') patch['email_signature'] = body.email_signature;
-    if (typeof body.deals_pipeline_id === 'string') patch['deals_pipeline_id'] = body.deals_pipeline_id;
+    if (typeof email_signature === 'string') patch['email_signature'] = email_signature;
+    if (deals_pipeline_id !== undefined) patch['deals_pipeline_id'] = deals_pipeline_id;
 
     // Sidebar customization — array of nav hrefs the user has hidden
-    if (Array.isArray(body.hidden_nav_items)) {
-      const cleaned = body.hidden_nav_items
-        .filter((s: unknown) => typeof s === 'string' && s.startsWith('/tenant/'))
-        .map((s: string) => s.trim().slice(0, 200))
+    if (Array.isArray(hidden_nav_items)) {
+      patch['hidden_nav_items'] = hidden_nav_items
+        .filter((s) => s.startsWith('/tenant/'))
+        .map((s) => s.trim().slice(0, 200))
         .slice(0, 200);
-      patch['hidden_nav_items'] = cleaned;
     }
 
     if (Object.keys(patch).length > 0) {
@@ -224,7 +164,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     }
 
     // Optimistic concurrency: reject stale writes
-    const expectedUpdatedAt = body?.expectedUpdatedAt ?? body?._updated_at;
+    const expectedUpdatedAt = expected ?? _updated_at;
     if (expectedUpdatedAt) {
       const guard = await concurrencyGuard(db, users, ctx.userId, null, expectedUpdatedAt);
       if (guard) return guard;

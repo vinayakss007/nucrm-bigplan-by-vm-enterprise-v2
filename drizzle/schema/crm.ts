@@ -71,7 +71,11 @@ export const companies = pgTable('companies', {
   drz2255_idx_companies_tenant_created: index('idx_companies_tenant_created').on(table.tenantId, table.createdAt.desc()).where(sql`(deleted_at IS NULL)`),
   drz2255_idx_companies_industry: index('idx_companies_industry').on(table.tenantId, table.industry).where(sql`(deleted_at IS NULL)`),
   drz2255_idx_companies_created_by: index('idx_companies_created_by').on(table.createdBy),
-  drz2255_idx_companies_name_trgm: index('idx_companies_name_trgm').using('gin', sql`name gin_trgm_ops`),};
+  drz2255_idx_companies_name_trgm: index('idx_companies_name_trgm').using('gin', sql`name gin_trgm_ops`),
+  // 0155 (#4774)
+  drz2255_idx_companies_industry_trgm: index('idx_companies_industry_trgm').using('gin', sql`industry gin_trgm_ops`),
+  drz2255_idx_companies_website_trgm: index('idx_companies_website_trgm').using('gin', sql`website gin_trgm_ops`),
+  drz2255_idx_companies_phone_trgm: index('idx_companies_phone_trgm').using('gin', sql`phone gin_trgm_ops`),};
 });
 
 export const contacts = pgTable('contacts', {
@@ -163,7 +167,9 @@ export const contacts = pgTable('contacts', {
   drz2255_idx_contacts_first_name_trgm: index('idx_contacts_first_name_trgm').using('gin', sql`first_name gin_trgm_ops`),
   drz2255_idx_contacts_last_name_trgm: index('idx_contacts_last_name_trgm').using('gin', sql`last_name gin_trgm_ops`),
   drz2255_idx_contacts_email_trgm: index('idx_contacts_email_trgm').using('gin', sql`email gin_trgm_ops`),
-  drz2255_idx_contacts_phone_trgm: index('idx_contacts_phone_trgm').using('gin', sql`phone gin_trgm_ops`),};
+  drz2255_idx_contacts_phone_trgm: index('idx_contacts_phone_trgm').using('gin', sql`phone gin_trgm_ops`),
+  // 0155 (#4774)
+  drz2255_idx_contacts_full_name_trgm: index('idx_contacts_full_name_trgm').using('gin', sql`(first_name || ' ' || last_name) gin_trgm_ops`),};
 });
 
 // ── 2. LEADS MODULE (Raw/Unqualified) ─────────────────
@@ -285,7 +291,10 @@ export const leads = pgTable('leads', {
   drz2255_idx_leads_first_name_trgm: index('idx_leads_first_name_trgm').using('gin', sql`first_name gin_trgm_ops`),
   drz2255_idx_leads_last_name_trgm: index('idx_leads_last_name_trgm').using('gin', sql`last_name gin_trgm_ops`),
   drz2255_idx_leads_email_trgm: index('idx_leads_email_trgm').using('gin', sql`email gin_trgm_ops`),
-  drz2255_idx_leads_phone_trgm: index('idx_leads_phone_trgm').using('gin', sql`phone gin_trgm_ops`),};
+  drz2255_idx_leads_phone_trgm: index('idx_leads_phone_trgm').using('gin', sql`phone gin_trgm_ops`),
+  // 0155 (#4774)
+  drz2255_idx_leads_company_name_trgm: index('idx_leads_company_name_trgm').using('gin', sql`company_name gin_trgm_ops`),
+  drz2255_idx_leads_full_name_trgm: index('idx_leads_full_name_trgm').using('gin', sql`(first_name || ' ' || last_name) gin_trgm_ops`),};
 });
 
 // ── 3. SALES MODULE ───────────────────────────────────

@@ -10,7 +10,7 @@ export default function LoginPage() {
   return (
     <Suspense fallback={
       <div className="min-h-dvh flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-violet-600 border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-[#a94f32] border-t-transparent rounded-full animate-spin" />
       </div>
     }>
       <LoginForm />

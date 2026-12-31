@@ -29,7 +29,8 @@ import { eq, and, desc, sql, gte, count } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { requireAiFeature } from '@/lib/ai/plan-gate';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { aiActivityFeedbackBodySchema } from '@/lib/api/schemas/rest-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 const VALID_STATUSES = new Set(['success', 'error', 'rate_limited', 'fallback_used']);
@@ -150,12 +151,12 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const gate = await requireAiFeature(ctx, 'ai_activity_log');
     if (gate) return gate;
 
-    let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
-    const id = typeof body.id === 'string' ? body.id : null;
-    const accepted = typeof body.accepted === 'boolean' ? body.accepted : null;
-    if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
-    if (accepted === null) return NextResponse.json({ error: 'accepted (boolean) required' }, { status: 400 });
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    const parsed = validateBody(aiActivityFeedbackBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+    const { id, accepted } = body;
 
     // Tenant scope + user scope (non-admin only updates own rows)
     const filters = [eq(aiActivity.id, id), eq(aiActivity.tenantId, ctx.tenantId)];

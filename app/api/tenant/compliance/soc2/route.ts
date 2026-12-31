@@ -19,7 +19,9 @@ import {
   reapStaleProcessing,
 } from '@/lib/compliance/request-lifecycle';
 import { reapStaleProcessingRequests } from '@/lib/compliance/stale-requests';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { soc2ReportBodySchema } from '@/lib/api/schemas/api-b-1';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
@@ -55,7 +57,8 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       tenantId: ctx.tenantId,
     });
 
-    return NextResponse.json({ data: reports });
+    // #5061: full rows; the tenant key never leaves the API.
+    return NextResponse.json({ data: stripTenantIdMany(reports) });
  
  
   } catch (err) { return apiError(err); }
@@ -72,9 +75,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'compliance', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
-    const periodDays = body.periodDays || 90;
+    let rawBody: unknown;
+    try { rawBody = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    const parsed = validateBody(soc2ReportBodySchema, rawBody);
+    if (parsed instanceof NextResponse) return parsed;
+    const periodDays = parsed.data.periodDays || 90;
 
     // Create the compliance request record
     const [request] = await db.insert(complianceRequests).values({

@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
 import { apiFail } from '@/lib/api/api-envelope';
 import { requireAuth } from '@/lib/auth/middleware';
+import { twoFactorEnableRefusal } from '@/lib/auth/two-factor-policy';
 import { db } from '@/drizzle/db';
 import { users } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
@@ -22,6 +23,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (rateLimited) return rateLimited;
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
+    // #5303: workspace login policy "Off: users cannot enable 2FA".
+    const policyRefusal = await twoFactorEnableRefusal(ctx);
+    if (policyRefusal) return policyRefusal;
 
     // Never overwrite a working secret/backup codes: enabling again would
     // invalidate the user's authenticator and could lock them out.

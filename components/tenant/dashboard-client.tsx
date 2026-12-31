@@ -10,15 +10,17 @@ import { getPlanDefaultLayout } from '@/lib/dashboard/layout-defaults';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import type { DashboardLayout } from '@/types/dashboard';
-import { Users, Handshake, FileText, Zap, ArrowRight } from 'lucide-react';
+import { Users, Handshake, FileText, Zap, ArrowRight, LayoutDashboard } from 'lucide-react';
+import { PageHeader } from '@/components/shared/page-header';
 import Link from 'next/link';
 
 function DashboardEmptyState() {
+  // UX audit (flow ★1): each button opens its create flow, not the bare list.
   const quickActions = [
-    { label: 'Add your first contact', href: '/tenant/contacts', icon: Users, color: 'bg-violet-50 dark:bg-violet-950/30 text-violet-600' },
-    { label: 'Create a deal', href: '/tenant/deals', icon: Handshake, color: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600' },
-    { label: 'Draft a quote', href: '/tenant/quotes', icon: FileText, color: 'bg-amber-50 dark:bg-amber-950/30 text-amber-600' },
-    { label: 'Set up an automation', href: '/tenant/automation', icon: Zap, color: 'bg-blue-50 dark:bg-blue-950/30 text-blue-600' },
+    { label: 'Add your first contact', href: '/tenant/contacts?action=create', icon: Users, color: 'bg-violet-50 dark:bg-violet-950/30 text-violet-600' },
+    { label: 'Create a deal', href: '/tenant/deals?action=create', icon: Handshake, color: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600' },
+    { label: 'Draft a quote', href: '/tenant/quotes?new=1', icon: FileText, color: 'bg-amber-50 dark:bg-amber-950/30 text-amber-600' },
+    { label: 'Set up an automation', href: '/tenant/automation/builder', icon: Zap, color: 'bg-blue-50 dark:bg-blue-950/30 text-blue-600' },
   ];
   return (
     <div className="admin-card p-8 flex flex-col items-center justify-center gap-4 text-center">
@@ -27,7 +29,7 @@ function DashboardEmptyState() {
       </div>
       <div>
         <h2 className="text-lg font-bold">Welcome to your CRM</h2>
-        <p className="text-sm text-muted-foreground/70 mt-1 max-w-md">
+        <p className="text-sm text-muted-foreground mt-1 max-w-md">
           Your dashboard is empty. Get started by adding contacts, creating deals, or setting up automations.
         </p>
       </div>
@@ -104,13 +106,12 @@ export default function DashboardClient({ tenantId, userId, planName, isAdmin }:
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, [fetchLayout, fetchStats]);
 
+  const header = <PageHeader icon={LayoutDashboard} title="Dashboard" description={<span className="capitalize">{planName} plan</span>} />;
+
   if (loadingLayout) {
     return (
       <div className="space-y-4 animate-fade-in w-full">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Dashboard</h1>
-          <p className="text-sm font-semibold text-foreground/70 capitalize">{planName} plan</p>
-        </div>
+        {header}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-32 rounded-lg bg-muted/30 animate-pulse" />
@@ -122,10 +123,7 @@ export default function DashboardClient({ tenantId, userId, planName, isAdmin }:
 
   return (
     <div className="space-y-4 animate-fade-in w-full">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">Dashboard</h1>
-        <p className="text-sm font-semibold text-foreground/70 capitalize">{planName} plan</p>
-      </div>
+      {header}
       {/* #5252: no first-run onboarding UI; new users land on a clean dashboard. */}
       {loadError ? (
         <InlineErrorState

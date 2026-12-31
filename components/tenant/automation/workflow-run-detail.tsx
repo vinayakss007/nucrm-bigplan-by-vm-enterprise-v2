@@ -211,7 +211,7 @@ export function WorkflowRunDetail({ executionId, onChanged }: {
         <ul className="mt-2 space-y-1 font-mono text-xs">
           {logs.map((log) => (
             <li key={log.id} className={log.level === 'warn' ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}>
-              <span className="text-muted-foreground/70">{formatDateTimeShort(log.createdAt)}</span>{' '}
+              <span className="text-muted-foreground">{formatDateTimeShort(log.createdAt)}</span>{' '}
               {log.stepName ? <span className="text-foreground">[{log.stepName}]</span> : null} {log.message}
             </li>
           ))}

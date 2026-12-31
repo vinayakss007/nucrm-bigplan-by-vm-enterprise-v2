@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useEffect, useRef } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import Link from 'next/link';
 import {
   BarChart3, Download, RefreshCw, FileText, TrendingUp, Users, CheckSquare,
@@ -111,12 +112,8 @@ export default function ReportsPage() {
 
   return (
     <div className="max-w-[1600px] mx-auto space-y-5 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold flex items-center gap-2"><BarChart3 className="w-5 h-5" />Reports & Export</h1>
-          <p className="text-sm text-muted-foreground">Generate reports, analyze data, and export your CRM</p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader icon={BarChart3} title="Reports & Export" description="Generate reports, analyze data, and export your CRM"
+        actions={<>
           <Link href="/tenant/reports/saved"
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border hover:bg-accent text-xs font-medium transition-colors">
             <FileText className="w-3.5 h-3.5" />Saved
@@ -137,8 +134,8 @@ export default function ReportsPage() {
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition-colors">
             <FilePlus className="w-3.5 h-3.5" />Custom Builder
           </Link>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Category tabs */}
       <div className="flex gap-1 overflow-x-auto pb-1">

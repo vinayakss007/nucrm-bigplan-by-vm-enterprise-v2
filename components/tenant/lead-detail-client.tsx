@@ -24,6 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
+import { promptLeadConverted } from '@/components/tenant/next-step-prompts';
 
 const PIPELINE_CONFIG = {
   new: { label: 'New Lead', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: Star },
@@ -265,8 +266,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
         toast.error(data.error || 'Conversion failed');
         return;
       }
-      toast.success(data.message || 'Lead converted');
-      router.push(`/tenant/contacts/${data.contact_id}`);
+      promptLeadConverted(data, (href) => router.push(href)); // toast with next steps, then the contact page
     } catch {
       toast.error('Conversion failed');
     } finally {
@@ -916,7 +916,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
           </span>}
         </h3>
         {followUpsLoadFailed ? (
-          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">Follow-ups could not be loaded — an empty list here would be a lie.</p>
+          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">Follow-ups could not be loaded, so they are not shown here. Reload the page to try again.</p>
         ) : followUps.length === 0 ? (
           <p className="text-sm text-muted-foreground">No follow-ups scheduled for this lead.</p>
         ) : (

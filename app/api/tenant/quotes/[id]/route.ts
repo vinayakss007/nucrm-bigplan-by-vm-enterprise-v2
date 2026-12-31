@@ -18,7 +18,8 @@ import { transitionStatus } from '@/lib/state/transition';
 import { allowedFromStatus as transitionFrom } from '@/lib/state/transitions';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { updateQuoteByIdSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -82,7 +83,9 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (deny) return deny;
 
     const quoteId = (await params).id;
-    const body = await readJsonBody(req);
+    const validated = validateBody(updateQuoteByIdSchema, await readJsonBody(req));
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
 
     // Validate numeric fields.
     // #2256: reject negative money values (subtotal/tax/discount/totalAmount)
@@ -91,7 +94,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     const numericFields = ['subtotal', 'discount', 'tax', 'totalAmount'] as const;
     for (const field of numericFields) {
       if (body[field] !== undefined) {
-        const v = parseFloat(body[field]);
+        const v = parseFloat(String(body[field]));
         if (isNaN(v)) {
           return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be a valid number`), { status: 400 });
         }
@@ -123,7 +126,8 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     const allowedFields: Partial<typeof quotes.$inferInsert> = {};
     const mutable = ['title', 'status', 'subtotal', 'discount', 'tax', 'totalAmount', 'expiresAt', 'notes', 'terms'] as const;
     for (const key of mutable) {
-      if (body[key] !== undefined) allowedFields[key] = body[key];
+      // Values keep the shapes the handler always wrote (money normalised above).
+      if (body[key] !== undefined) (allowedFields as Record<string, unknown>)[key] = body[key];
     }
 
     // Handle status-specific timestamp updates

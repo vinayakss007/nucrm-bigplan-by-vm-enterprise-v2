@@ -10,10 +10,12 @@ import { db } from '@/drizzle/db';
 import { contacts, deals, activities, leads, tasks, tenants, contactTags, followUps, recordLinks, contactScores, contactMergeHistory } from '@/drizzle/schema';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { contactMergeBodySchema } from '@/lib/api/schemas/api-b-1';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { cancelOpenEnrollments } from '@/lib/cron/sequence-steps';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { relinkContactReferences } from './relink';
 
 /**
  * POST /api/tenant/contacts/merge
@@ -21,7 +23,8 @@ import { withApiRoute } from '@/lib/api/with-api-route';
  *
  * Body: { primary_id: string, duplicate_id: string }
  *
- * The duplicate's related records (deals, activities, tasks, leads) are
+ * Every record that references the duplicate (deals, activities, tasks, leads,
+ * invoices, quotes, tickets, emails, WhatsApp, … — see ./relink.ts) is
  * reassigned to the primary contact. Tags, custom fields, follow-ups, and
  * conversion links are merged/preserved. The duplicate is then soft-deleted.
  */
@@ -36,12 +39,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'contacts.merge');
     if (deny) return deny;
 
-    const body = await readJsonBody(request);
-    const { primary_id, duplicate_id } = body as { primary_id?: string; duplicate_id?: string };
-
-    if (!primary_id || !duplicate_id) {
-      return NextResponse.json({ error: 'primary_id and duplicate_id required' }, { status: 400 });
-    }
+    const parsed = validateBody(contactMergeBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { primary_id, duplicate_id } = parsed.data;
 
     if (primary_id === duplicate_id) {
       return NextResponse.json({ error: 'Cannot merge a contact with itself' }, { status: 400 });
@@ -161,9 +161,23 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         ));
 
       // ── 10. Reassign contact scores ──
+      // One score per contact (unique index): when the primary already has one,
+      // the duplicate's is derived data and is dropped rather than moved, or the
+      // move below fails the whole merge.
+      await tx.delete(contactScores)
+        .where(and(
+          eq(contactScores.contactId, duplicate_id),
+          eq(contactScores.tenantId, ctx.tenantId),
+          sql`EXISTS (SELECT 1 FROM ${contactScores} AS keep WHERE keep.contact_id = ${primary_id})`,
+        ));
       await tx.update(contactScores)
         .set({ contactId: primary_id })
         .where(and(eq(contactScores.contactId, duplicate_id), eq(contactScores.tenantId, ctx.tenantId)));
+
+      // ── 10b. Everything else that references the duplicate (#finder2-2):
+      // invoices, quotes, tickets, contracts, emails, calls, WhatsApp, files…
+      // Left behind, the purge would later NULL or cascade-delete them.
+      await relinkContactReferences(tx, ctx.tenantId, duplicate_id, primary_id);
 
       // ── 11. Record merge history ──
       const mergedFields: Record<string, { primary: unknown; duplicate: unknown }> = {};

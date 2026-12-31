@@ -5,6 +5,8 @@
  */
 'use client';
 import { useState, useEffect } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -146,14 +148,8 @@ export default function FollowUpsPage() {
 
   return (
     <div className="max-w-5xl mx-auto py-6 px-4 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold flex items-center gap-2">
-            <ListChecks className="w-5 h-5" /> Follow-Ups
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">Manage your follow-up tasks</p>
-        </div>
-        <div className="flex items-center gap-3">
+      <PageHeader icon={ListChecks} title="Follow-Ups" description="Manage your follow-up tasks"
+        actions={<>
           <button
             onClick={() => setShowCreate(true)}
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-medium hover:bg-violet-700 transition-colors"
@@ -177,8 +173,8 @@ export default function FollowUpsPage() {
           >
             <AlertCircle className="w-4 h-4" /> Missed
           </Link>
-        </div>
-      </div>
+        </>}
+      />
 
       {loading && (
         <div className="space-y-3">
@@ -207,13 +203,9 @@ export default function FollowUpsPage() {
       )}
 
       {!loading && !error && data.length === 0 && (
-        <div className="admin-card p-6 sm:p-8 text-center">
-          <ListChecks className="w-8 h-8 text-muted-foreground/40 mx-auto mb-3" />
-          <p className="text-sm font-medium text-muted-foreground">No follow-ups found</p>
-          <p className="text-xs text-muted-foreground/60 mt-1">
-            {statusFilter ? 'Try changing the status filter' : 'Create a follow-up from a contact or deal'}
-          </p>
-        </div>
+        <div className="admin-card p-6 sm:p-8">{statusFilter
+          ? <EmptyState compact type="search" title="No follow-ups match this status" description="Try a different status, or show them all." actionLabel="Show all follow-ups" onAction={() => setStatusFilter('')} />
+          : <EmptyState compact icon={ListChecks} title="No follow-ups found" description="Schedule a follow-up so nothing slips." actionLabel="New follow-up" onAction={() => setShowCreate(true)} />}</div>
       )}
 
       {!loading && !error && data.length > 0 && (
@@ -227,7 +219,7 @@ export default function FollowUpsPage() {
                     {fu.description && (
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{fu.description}</p>
                     )}
-                    <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground/70">
+                    <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
                       {fu.dueDate && (
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3 h-3" />

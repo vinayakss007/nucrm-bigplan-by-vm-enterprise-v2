@@ -11,6 +11,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery, ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, Search, FileText, X, Send, Loader2 } from 'lucide-react';
@@ -19,6 +20,8 @@ import { quotePayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RecordPicker } from '@/components/tenant/record-picker';
+import { useOpenCreateParam } from '@/hooks/use-open-create-param';
+import { useCompanyFilter, CompanyFilterChip } from '@/components/tenant/company-filter';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Quote {
@@ -67,6 +70,8 @@ function QuotesPageInner() {
   const [showModal, setShowModal] = useState(
     searchParams.get('new') === '1' || (searchParams.get('action') === 'create' && !!initialDealId),
   );
+  // "+ New → Quote" in the header links to ?action=create (no deal_id).
+  useOpenCreateParam(() => setShowModal(true));
   const [contactFilter, setContactFilter] = useState(initialContactId);
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc'|'desc'>('desc');
@@ -92,11 +97,16 @@ function QuotesPageInner() {
     discount: '0', tax: '0',
   });
 
-  // #1328: reads via TanStack Query (were raw fetch + useEffect).
-  const { data: quotesData, isLoading: loading, error: quotesError, refetch: refetchQuotes } = useApiQuery<{ quotes?: Quote[] }>(
-    QUOTES_QUERY,
-    '/api/tenant/quotes',
+  // ?company_id= (company page "View all"): the API narrows to the company's and its contacts' quotes.
+  const companyFilter = useCompanyFilter();
+  const companyQs = companyFilter.companyId ? `?company_id=${encodeURIComponent(companyFilter.companyId)}` : '';
+  // #1328: reads via TanStack Query (were raw fetch + useEffect). The key extends QUOTES_QUERY, so its invalidation still matches.
+  const { data: quotesData, isLoading: queryLoading, error: quotesError, refetch: refetchQuotes } = useApiQuery<{ quotes?: Quote[] }>(
+    [...QUOTES_QUERY, { company: companyFilter.companyId }],
+    `/api/tenant/quotes${companyQs}`,
+    { enabled: companyFilter.ready }, // no unfiltered read before the URL is known
   );
+  const loading = queryLoading || !companyFilter.ready;
   const quotes: Quote[] = useMemo(() => quotesData?.quotes ?? [], [quotesData]);
   useEffect(() => { if (quotesError) toast.error('Failed to load quotes'); }, [quotesError]);
 
@@ -205,6 +215,8 @@ function QuotesPageInner() {
         </button>
       </div>
 
+      <CompanyFilterChip filter={companyFilter} />
+
       {/* Stats (#2829, #2872) — these four numbers are computed from the list, and until now
           they carried no guard at all: under a failed read `quotes` is `[]`, so the page
           reported a firm 0 total for a tenant whose quotes it had not read. Unread renders
@@ -288,16 +300,12 @@ function QuotesPageInner() {
           )}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <FileText className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          {quotes.length > 0 ? (
-            // #2872: the read returned rows and the search or filters dropped them. "No quotes
-            // found" describes a tenant with no quotes, which the read just disproved.
-            <p className="text-sm font-medium">No quote matches this search — the read returned {quotes.length}</p>
-          ) : (
-            <p className="text-sm font-medium">No quotes found</p>
-          )}
-        </div>
+        // #2872: rows exist but the search or filters hide them, so this is not the "none yet" state.
+        quotes.length > 0 ? (
+          <EmptyState type="search" title="No quote matches this search" description={`${quotes.length} ${quotes.length === 1 ? 'quote is' : 'quotes are'} hidden by your search or filters.`} actionLabel="Clear search" onAction={() => { setSearch(''); setStatusFilter(''); setContactFilter(''); }} />
+        ) : (
+          <EmptyState icon={FileText} title="No quotes found" description="Create a quote to send pricing to a customer." actionLabel="Create quote" onAction={() => setShowModal(true)} />
+        )
       ) : (
         <div className="admin-card overflow-hidden">
           <div className="overflow-x-auto -mx-4 px-4 sm:-mx-0 sm:px-0">
@@ -386,7 +394,7 @@ function QuotesPageInner() {
                       ))}
                     </select>
                     {contacts.length === 0 && (
-                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet — the list read back empty.</p>
+                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet. <Link href="/tenant/contacts?action=create" className="text-primary hover:underline">Add your first contact</Link> to link it here.</p>
                     )}
                   </>
                 )}

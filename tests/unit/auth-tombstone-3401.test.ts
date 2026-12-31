@@ -117,6 +117,8 @@ function selector(conn: Conn) {
       : table === 'users' ? readUsers(conn, sqlText, params) : []);
     b.from = (t: object) => { table = getTableName(t as never); return b; };
     b.where = (f: unknown) => { const c = render(f); H.calls.push(c); sqlText = c.sql; params = c.params; return b; };
+    // Login's 2FA-policy lookup joins tenant_members to tenants; no membership here.
+    b.innerJoin = () => b;
     b.orderBy = () => b;
     b.limit = (n: number) => Promise.resolve(resolve().slice(0, Number(n)));
     b.then = (res: (v: unknown[]) => unknown, rej: (e: unknown) => unknown) =>

@@ -12,7 +12,8 @@
  * PATCH merges provided keys into the existing settings JSON column.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { tenantSettingsPatchBodySchema } from '@/lib/api/schemas/api-a-1';
 import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { tenants, tenantMembers } from '@/drizzle/schema';
@@ -94,10 +95,10 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
 
-    const body = await readJsonBody(req);
+    const parsed = validateBody(tenantSettingsPatchBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const { tenant_id, settings: incoming } = body;
-    if (!tenant_id) return NextResponse.json(apiFail('BAD_REQUEST', 'tenant_id required'), { status: 400 });
-    if (!incoming || typeof incoming !== 'object') return NextResponse.json(apiFail('BAD_REQUEST', 'settings object required'), { status: 400 });
 
     const [tenant] = await db
       .select({ id: tenants.id, name: tenants.name, settings: tenants.settings })
@@ -112,7 +113,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
 
     const existing = (tenant.settings as Record<string, unknown>) ?? {};
     // Merge only the known editable keys
-    const allowedKeys = ['localization', 'login_policy', 'picklists', 'user_defaults'];
+    const allowedKeys = ['localization', 'login_policy', 'picklists', 'user_defaults'] as const;
     const merged = { ...existing };
     const changedKeys: string[] = [];
     for (const key of allowedKeys) {

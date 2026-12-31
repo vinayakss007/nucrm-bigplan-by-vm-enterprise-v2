@@ -23,6 +23,7 @@ import { normalizeDealRow } from '@/lib/deals/normalize-api-row';
 import { isWonStageName } from '@/lib/deals/won-stage';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { useDealClosePrompt } from '@/components/tenant/use-deal-close-prompt';
 
 interface Deal {
   id: string;
@@ -164,6 +165,7 @@ const StageColumn = memo(function StageColumn({ stage, deals, _onDealMove }: { s
 });
 
 export default function DealsKanbanPage() {
+  const { promptStageMove, dialog: closePromptDialog } = useDealClosePrompt();
   // #4227 hydration: defer clock-derived `new Date()` to post-mount in list view.
   const [listNow, setListNow] = useState<number | null>(null);
   useEffect(() => { setListNow(Date.now()); }, []);
@@ -299,7 +301,10 @@ export default function DealsKanbanPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ stage_id: newStageId }),
       });
-      toast.success(`Deal moved to ${stages.find(s => s.id === newStageId)?.name}`);
+      const fromName = stages.find(s => s.id === activeDeal.stageId)?.name;
+      const toName = stages.find(s => s.id === newStageId)?.name;
+      // A move into a won/lost stage gets the next-step prompt instead of the plain toast.
+      if (!promptStageMove({ id: activeDeal.id, title: activeDeal.title, contactId: activeDeal.contactId }, fromName, toName)) toast.success(`Deal moved to ${toName}`);
       mutate();
     } catch (err) {
       // Revert the optimistic update on any refusal or network error.
@@ -335,6 +340,7 @@ export default function DealsKanbanPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
+      {closePromptDialog}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>

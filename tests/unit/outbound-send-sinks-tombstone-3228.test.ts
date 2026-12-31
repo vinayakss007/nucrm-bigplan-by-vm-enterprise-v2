@@ -20,6 +20,7 @@
  *    and `deals/[id]` already write the second form for the rows they do guard.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 import { readFileSync } from 'node:fs';
 import type { NextRequest } from 'next/server';
 import { PgDialect } from 'drizzle-orm/pg-core';
@@ -122,6 +123,9 @@ dbRef.current = db;
 
 // `vi.mock` factories run before this module's body, so the fake is handed over through a
 // reference that the body fills in below.
+// #5304: outbox rows live in memory; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 vi.mock('@/drizzle/db', () => ({
   db: new Proxy({} as Record<string, unknown>, {
     get: (_t, prop) => dbRef.current?.[prop as string],
@@ -141,7 +145,8 @@ vi.mock('@/lib/auth/middleware', () => ({
 vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <H>(handler: H): H => handler,
 }));
-vi.mock('@/lib/api/validate', () => ({
+vi.mock('@/lib/api/validate', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')),
   readJsonBody: vi.fn(async (req: { json(): Promise<unknown> }) => req.json()),
 }));
 vi.mock('@/lib/api-error', async () => {
@@ -187,6 +192,7 @@ function req(url: string, body: Record<string, unknown>): NextRequest {
 }
 
 beforeEach(() => {
+  fakeOutbox.reset();
   vi.clearAllMocks();
   state.queries = [];
   state.inserts = [];

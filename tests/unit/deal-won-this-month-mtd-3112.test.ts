@@ -103,7 +103,7 @@ vi.mock('@/lib/audit', async (importOriginal) => ({
 vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <C>(fn: (request: NextRequest, context: C) => unknown) => fn,
 }));
-vi.mock('@/lib/api/validate', () => ({ readJsonBody: mockReadJsonBody }));
+vi.mock('@/lib/api/validate', async () => ({ ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')), readJsonBody: mockReadJsonBody }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: vi.fn(async () => null) }));
 vi.mock('@/lib/dashboard/widget-cache', () => ({
   withCache: (_t: string, _key: string, _ttl: number, fetcher: () => Promise<Response>, scopeKey?: string) => {
@@ -245,7 +245,7 @@ describe('site 3 — bulk "stage"/"close" records the win it causes', () => {
     );
     let call = 0;
     (db.select as ReturnType<typeof vi.fn>).mockImplementation(() =>
-      selectChain(call++ === 0 ? [{ id: 'd1' }] : [{ id: 'S1', name: stageName }]),
+      selectChain(call++ === 0 ? [{ id: 'd1111111-1111-4111-8111-111111111111' }] : [{ id: '51111111-1111-4111-8111-111111111111', name: stageName }]),
     );
     mockReadJsonBody.mockResolvedValue(body);
     const res = await bulk.POST(
@@ -255,16 +255,16 @@ describe('site 3 — bulk "stage"/"close" records the win it causes', () => {
   }
 
   it('moving to a won stage writes won_at in the same update', async () => {
-    const { res, sets } = await post({ action: 'stage', deal_ids: ['d1'], payload: { stage_id: 'S1' } }, 'Closed Won');
+    const { res, sets } = await post({ action: 'stage', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111' } }, 'Closed Won');
     expect(res.status, await res.text()).toBe(200);
     expect(sets).toHaveLength(1);
-    expect(sets[0].stageId).toBe('S1');
+    expect(sets[0].stageId).toBe('51111111-1111-4111-8111-111111111111');
     expect(sets[0].wonAt).toBeInstanceOf(Date);
   });
 
   it('bulk close with outcome won writes won_at, and keeps the metadata patch', async () => {
     const { res, sets } = await post(
-      { action: 'close', deal_ids: ['d1'], payload: { stage_id: 'S1', outcome: 'won', reason: 'signed' } },
+      { action: 'close', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111', outcome: 'won', reason: 'signed' } },
       'Won',
     );
     expect(res.status, await res.text()).toBe(200);
@@ -274,21 +274,21 @@ describe('site 3 — bulk "stage"/"close" records the win it causes', () => {
   });
 
   it('an ordinary stage records nothing: no won_at key at all', async () => {
-    const { res, sets } = await post({ action: 'stage', deal_ids: ['d1'], payload: { stage_id: 'S1' } }, 'Negotiation');
+    const { res, sets } = await post({ action: 'stage', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111' } }, 'Negotiation');
     expect(res.status).toBe(200);
     expect(sets[0]).not.toHaveProperty('wonAt');
   });
 
   it('a lost stage does not count as a win, and neither does an unresolvable name', async () => {
     for (const name of ['Closed Lost', 'Not Won', null]) {
-      const { sets } = await post({ action: 'stage', deal_ids: ['d1'], payload: { stage_id: 'S1' } }, name);
+      const { sets } = await post({ action: 'stage', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111' } }, name);
       expect(sets[0], String(name)).not.toHaveProperty('wonAt');
     }
   });
 
   it('the won matcher is the same one the deal-won side-effects use (#658)', async () => {
     for (const name of ['won', 'DEAL WON', 'Closed - Won']) {
-      const { sets } = await post({ action: 'stage', deal_ids: ['d1'], payload: { stage_id: 'S1' } }, name);
+      const { sets } = await post({ action: 'stage', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111' } }, name);
       expect(sets[0].wonAt, name).toBeInstanceOf(Date);
     }
   });
@@ -307,9 +307,9 @@ describe('site 3 — bulk "stage"/"close" records the win it causes', () => {
           ),
         );
       }
-      return selectChain([{ id: 'd1', name: 'Closed Won' }]);
+      return selectChain([{ id: 'd1111111-1111-4111-8111-111111111111', name: 'Closed Won' }]);
     });
-    mockReadJsonBody.mockResolvedValue({ action: 'stage', deal_ids: ['d1'], payload: { stage_id: 'S1' } });
+    mockReadJsonBody.mockResolvedValue({ action: 'stage', deal_ids: ['d1111111-1111-4111-8111-111111111111'], payload: { stage_id: '51111111-1111-4111-8111-111111111111' } });
     const res = await bulk.POST(new Request('http://localhost/api/tenant/deals/bulk', { method: 'POST' }) as never);
     expect(res.status).toBe(200);
     const stageLookup = projections.find((p) => p.id === 'id' && 'name' in p);

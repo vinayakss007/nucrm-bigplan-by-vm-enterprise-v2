@@ -131,7 +131,7 @@ export default function EmailBuilder({ initialBlocks = [], onChange }: EmailBuil
         <div className="flex-1 min-w-0">
           <div className="bg-white dark:bg-slate-950 rounded-xl border border-border shadow-sm min-h-[400px] p-4 sm:p-6">
             {blocks.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-muted-foreground/50 py-20">
+              <div className="h-full flex flex-col items-center justify-center text-muted-foreground py-20">
                 <p className="text-sm font-medium">Drag blocks here or click + to add</p>
                 <p className="text-xs mt-1">Build your email template visually</p>
               </div>

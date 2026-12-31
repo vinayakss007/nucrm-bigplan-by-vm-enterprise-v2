@@ -11,7 +11,8 @@ import { contacts, companies, deals, leads, tasks, activities } from '@/drizzle/
 import { type SQL, eq, and, isNull, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { tenantExportBodySchema } from '@/lib/api/schemas/api-b-1';
 import { escapeCSV } from '@/lib/export';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { ownerScope } from '@/lib/api/owner-scope';
@@ -66,17 +67,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'settings.manage');
     if (deny) return deny;
 
-    const body = await readJsonBody(request);
-    const { entity, format = 'json' } = body as { entity: string; format?: string };
-
-    if (!entity) {
-      return NextResponse.json({ error: 'entity is required' }, { status: 400 });
-    }
-
-    const validEntities = ['contacts', 'companies', 'deals', 'leads', 'tasks', 'activities'];
-    if (!validEntities.includes(entity)) {
-      return NextResponse.json({ error: `Invalid entity. Must be one of: ${validEntities.join(', ')}` }, { status: 400 });
-    }
+    const parsed = validateBody(tenantExportBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { entity, format } = parsed.data;
 
     // #1987: build the query instead of eagerly loading up to 10k rows into
     // memory for the JSON path; the CSV path still materializes (it streams

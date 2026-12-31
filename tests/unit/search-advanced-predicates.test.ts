@@ -40,7 +40,10 @@ const VIEW_ALL = {
 };
 
 let body: Record<string, unknown> = {};
-vi.mock('@/lib/api/validate', () => ({ readJsonBody: async () => body }));
+vi.mock('@/lib/api/validate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/validate')>()),
+  readJsonBody: async () => body,
+}));
 
 const dialect = new PgDialect();
 let wheres: unknown[] = [];

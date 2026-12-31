@@ -88,6 +88,7 @@ vi.mock('@/drizzle/db', () => ({
 
 vi.mock('@/lib/rate-limit', () => ({
   rateLimiter: { check: vi.fn().mockResolvedValue({ allowed: true }) },
+  checkRateLimit: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn() }));

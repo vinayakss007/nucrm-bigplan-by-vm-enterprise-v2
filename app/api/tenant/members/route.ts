@@ -12,9 +12,9 @@ import { db, type DbClient } from '@/drizzle/db';
 import { 
   tenantMembers, users, roles, invitations, 
   contacts, deals, tasks, userDepartures, 
-  tenants, leadAssignments 
+  tenants, leadAssignments, leads, supportTickets 
 } from '@/drizzle/schema';
-import { eq, and, or, ne, sql, desc, asc, isNull, type SQL } from 'drizzle-orm';
+import { eq, and, or, ne, sql, desc, asc, isNull, notInArray, type SQL } from 'drizzle-orm';
 import { createNotification } from '@/lib/notifications';
 import { logAudit } from '@/lib/audit';
 import { hashPassword } from '@/lib/auth/session';
@@ -202,6 +202,8 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
+    // Audit 2026-12-30 finding 1: membership and role changes need a signed-in admin, never an API key.
+    if (ctx.authMethod === 'api_key') return NextResponse.json(apiFail('FORBIDDEN', 'Member changes require a signed-in admin'), { status: 403 });
 
     const rawPatch = await readJsonBody(request);
     const patchValidated = validateBody(updateMemberSchema, rawPatch);
@@ -283,11 +285,41 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       if (denyRemove) return denyRemove;
 
       const reassignUserId = reassignTo || ctx.userId;
+      // The new owner must be someone who can still see the records: an active
+      // member of this workspace other than the one leaving. An unchecked id
+      // parked the departing member's book on a stranger or on themselves.
+      if (reassignTo) {
+        if (reassignTo === target.userId) {
+          return NextResponse.json(apiFail('BAD_REQUEST', 'reassignTo must be a different member'), { status: 400 });
+        }
+        const [heir] = await db.select({ userId: tenantMembers.userId })
+          .from(tenantMembers)
+          .where(and(eq(tenantMembers.tenantId, ctx.tenantId), eq(tenantMembers.userId, reassignTo), eq(tenantMembers.status, 'active')))
+          .limit(1);
+        if (!heir) return NextResponse.json(apiFail('BAD_REQUEST', 'reassignTo must be an active member of this workspace'), { status: 400 });
+      }
 
-      const [[cCount], [dCount], [tCount]] = await Promise.all([
-        db.select({ n: sql<number>`count(*)::int` }).from(contacts).where(and(eq(contacts.assignedTo, target.userId), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt))),
-        db.select({ n: sql<number>`count(*)::int` }).from(deals).where(and(eq(deals.assignedTo, target.userId), eq(deals.tenantId, ctx.tenantId), isNull(deals.deletedAt))),
-        db.select({ n: sql<number>`count(*)::int` }).from(tasks).where(and(eq(tasks.assignedTo, target.userId), eq(tasks.tenantId, ctx.tenantId), isNull(tasks.deletedAt), eq(tasks.status, 'pending'))),
+      // finder2 #4: everything the member still owns moves, not just contacts,
+      // deals and 'pending' tasks. Leads, open tickets and tasks in any open
+      // status (in_progress, on_hold, …) were left on a user nobody can see.
+      const ownedContacts = and(eq(contacts.assignedTo, target.userId), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt));
+      const ownedDeals = and(eq(deals.assignedTo, target.userId), eq(deals.tenantId, ctx.tenantId), isNull(deals.deletedAt));
+      const openTasks = and(
+        eq(tasks.assignedTo, target.userId), eq(tasks.tenantId, ctx.tenantId), isNull(tasks.deletedAt),
+        notInArray(tasks.status, ['completed', 'cancelled']), sql`${tasks.completed} IS NOT TRUE`,
+      );
+      const ownedLeads = and(eq(leads.assignedTo, target.userId), eq(leads.tenantId, ctx.tenantId), isNull(leads.deletedAt));
+      const openTickets = and(
+        eq(supportTickets.assignedTo, target.userId), eq(supportTickets.tenantId, ctx.tenantId), isNull(supportTickets.deletedAt),
+        notInArray(supportTickets.status, ['closed', 'resolved']),
+      );
+
+      const [[cCount], [dCount], [tCount], [lCount], [kCount]] = await Promise.all([
+        db.select({ n: sql<number>`count(*)::int` }).from(contacts).where(ownedContacts),
+        db.select({ n: sql<number>`count(*)::int` }).from(deals).where(ownedDeals),
+        db.select({ n: sql<number>`count(*)::int` }).from(tasks).where(openTasks),
+        db.select({ n: sql<number>`count(*)::int` }).from(leads).where(ownedLeads),
+        db.select({ n: sql<number>`count(*)::int` }).from(supportTickets).where(openTickets),
       ]);
 
       // #3291: revocation is a consequence of the membership write, not a separate
@@ -314,9 +346,11 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
         if (stale) return { stale, revokedKeyIds: [] as string[] };
 
         // Reassign data
-        await tx.update(contacts).set({ assignedTo: reassignUserId, lastAssignedAt: new Date() }).where(and(eq(contacts.assignedTo, target.userId), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)));
-        await tx.update(deals).set({ assignedTo: reassignUserId }).where(and(eq(deals.assignedTo, target.userId), eq(deals.tenantId, ctx.tenantId), isNull(deals.deletedAt)));
-        await tx.update(tasks).set({ assignedTo: reassignUserId }).where(and(eq(tasks.assignedTo, target.userId), eq(tasks.tenantId, ctx.tenantId), isNull(tasks.deletedAt), eq(tasks.status, 'pending')));
+        await tx.update(contacts).set({ assignedTo: reassignUserId, lastAssignedAt: new Date() }).where(ownedContacts);
+        await tx.update(deals).set({ assignedTo: reassignUserId }).where(ownedDeals);
+        await tx.update(tasks).set({ assignedTo: reassignUserId }).where(openTasks);
+        await tx.update(leads).set({ assignedTo: reassignUserId }).where(ownedLeads);
+        await tx.update(supportTickets).set({ assignedTo: reassignUserId }).where(openTickets);
 
         const keyIds = await revokeUserApiKeys(tx as unknown as DbClient, ctx.tenantId, target.userId);
 
@@ -355,12 +389,12 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
       if (reassignTo && reassignTo !== ctx.userId) {
         await createNotification({
           userId: reassignTo, tenantId: ctx.tenantId, type: 'system',
-          title: `${cCount?.n || 0} contacts and ${dCount?.n || 0} deals reassigned to you`,
+          title: `${cCount?.n || 0} contacts, ${dCount?.n || 0} deals, ${lCount?.n || 0} leads, ${tCount?.n || 0} tasks and ${kCount?.n || 0} tickets reassigned to you`,
           body: `From ${target.fullName || target.email} who left the workspace`,
           link: '/tenant/contacts',
         });
       }
-      await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'member_removed', entityType: 'member', entityId: target.userId, newData: { reassigned_to: reassignTo, contacts: cCount?.n, deals: dCount?.n } });
+      await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'member_removed', entityType: 'member', entityId: target.userId, newData: { reassigned_to: reassignUserId, contacts: cCount?.n, deals: dCount?.n, tasks: tCount?.n, leads: lCount?.n, tickets: kCount?.n } });
       await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'api_keys_revoked', entityType: 'member', entityId: target.userId, newData: { count: revokedKeyIds.length, reason: 'member_removed' } });
 
       // Invalidate removed member's sessions

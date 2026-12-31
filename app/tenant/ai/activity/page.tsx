@@ -338,9 +338,9 @@ export default function AIActivityPage() {
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
     <div className="rounded-xl border-2 border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
       <p className="text-3xl font-black mt-1 tabular-nums text-foreground">{value}</p>
-      {hint && <p className="text-[11px] font-medium text-muted-foreground/60 mt-1">{hint}</p>}
+      {hint && <p className="text-[11px] font-medium text-muted-foreground mt-1">{hint}</p>}
     </div>
   );
 }

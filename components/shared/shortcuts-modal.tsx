@@ -42,6 +42,7 @@ const SHORTCUTS: Shortcut[] = [
   { keys: 'N M', description: 'New Company', category: 'actions' },
   { keys: 'N T', description: 'New Task', category: 'actions' },
   { keys: 'N E', description: 'New Meeting/Event', category: 'actions' },
+  { keys: 'N N', description: 'Open the "+ New" menu', category: 'actions' },
   
   // Actions
   // Only globally-wired shortcuts are listed. ⌘S clicks the current form's submit
