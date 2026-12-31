@@ -23,18 +23,25 @@
  */
 import { NextResponse } from 'next/server';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import type { AnyPgTable } from 'drizzle-orm/pg-core';
-import { db } from '@/drizzle/db';
 import { customFieldDefs, contacts, companies, deals, leads, tasks } from '@/drizzle/schema';
-import { can, requirePerm, type AuthContext } from '@/lib/auth/middleware';
-import { hasRecordGrant } from '@/lib/rbac/record-scope';
+import { requirePerm, type AuthContext } from '@/lib/auth/middleware';
+import { withTenantContext } from '@/lib/db/rls';
+import { ownedRecordVisibility, type OwnedEntity } from '@/lib/api/record-access';
 import { apiFail } from '@/lib/api/api-envelope';
 
 export const VALUE_ENTITY_TYPES = ['contact', 'company', 'deal', 'lead', 'task'] as const;
 export type ValueEntityType = typeof VALUE_ENTITY_TYPES[number];
 
-const TABLES: Record<ValueEntityType, AnyPgTable> = { contact: contacts, company: companies, deal: deals, lead: leads, task: tasks };
-const PLURAL: Record<ValueEntityType, string> = { contact: 'contacts', company: 'companies', deal: 'deals', lead: 'leads', task: 'tasks' };
+const TABLES = { contact: contacts, company: companies, deal: deals, lead: leads, task: tasks } as const;
+const PLURAL: Record<ValueEntityType, OwnedEntity> = { contact: 'contacts', company: 'companies', deal: 'deals', lead: 'leads', task: 'tasks' };
+// Literal ids, so the permission vocabulary screen (#3402) sees each check.
+const PERMS: Record<ValueEntityType, { read: string; write: string }> = {
+  contact: { read: 'contacts.view', write: 'contacts.edit' },
+  company: { read: 'companies.view', write: 'companies.edit' },
+  deal: { read: 'deals.view', write: 'deals.edit' },
+  lead: { read: 'leads.view', write: 'leads.edit' },
+  task: { read: 'tasks.view', write: 'tasks.edit' },
+};
 
 export function isValueEntityType(t: unknown): t is ValueEntityType {
   // Allowlist membership, not a bare map lookup: `TABLES['constructor']`
@@ -48,35 +55,30 @@ export function sanitizeFieldKey(key: string): string {
 
 type Row = { id: string; custom_fields: Record<string, unknown> | null; metadata: Record<string, unknown> | null; assigned_to: string | null; created_by: string | null };
 
-/** Load a live record of this tenant and check the caller may read (or write) it. */
+/** Check the caller may read (or write) this live record of the tenant, then load its values. */
 async function loadAuthorized(ctx: AuthContext, entityType: ValueEntityType, entityId: string, level: 'read' | 'write'): Promise<Row | NextResponse> {
-  const plural = PLURAL[entityType];
-  const permErr = requirePerm(ctx, `${plural}.${level === 'read' ? 'view' : 'edit'}`);
+  const permErr = requirePerm(ctx, PERMS[entityType][level]);
   if (permErr) return permErr;
-  const table = TABLES[entityType];
-  // Raw SQL because the table is dynamic; the allowlist above is what makes
-  // ${table} safe. A deleted record has no readable or writable values (#2385).
-  const res = await db.execute(
-    sql`SELECT id, custom_fields, metadata, assigned_to, created_by FROM ${table} WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
-  );
-  const row = res.rows[0] as Row | undefined;
   const notFound = NextResponse.json(apiFail('NOT_FOUND', 'Entity not found'), { status: 404 });
-  if (!row) return notFound;
-  if (!can(ctx, `${plural}.view_all`)) {
-    const own = row.assigned_to === ctx.userId || row.created_by === ctx.userId;
-    if (!own && !(await hasRecordGrant(ctx, plural, entityId, level))) return notFound;
-  }
-  return row;
+  // Own record, view_all, or a record grant at this level; same rule as the record's routes.
+  if ((await ownedRecordVisibility(ctx, PLURAL[entityType], TABLES[entityType], entityId, level)) !== 'ok') return notFound;
+  const table = TABLES[entityType];
+  // A deleted record has no readable or writable values (#2385).
+  const res = await withTenantContext(ctx.tenantId, ctx.userId, (tx) => tx.execute(
+    sql`SELECT id, custom_fields, metadata, assigned_to, created_by FROM ${table} WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
+  ));
+  const row = (res as { rows: unknown[] }).rows[0] as Row | undefined;
+  return row ?? notFound;
 }
 
 export async function readCustomFieldValues(ctx: AuthContext, entityType: ValueEntityType, entityId: string): Promise<NextResponse> {
   const row = await loadAuthorized(ctx, entityType, entityId, 'read');
   if (row instanceof NextResponse) return row;
-  const defs = await db.query.customFieldDefs.findMany({
+  const defs = await withTenantContext(ctx.tenantId, ctx.userId, (tx) => tx.query.customFieldDefs.findMany({
     limit: 200,
     where: and(eq(customFieldDefs.tenantId, ctx.tenantId), eq(customFieldDefs.entityType, entityType), isNull(customFieldDefs.deletedAt)),
     orderBy: [asc(customFieldDefs.displayOrder)],
-  });
+  }));
   const values = row.custom_fields ?? {};
   const derived = row.metadata ?? {};
   const fields: Record<string, { label: string; type: string; options?: unknown; value: unknown; calculated?: boolean }> = {};
@@ -110,8 +112,8 @@ export async function writeCustomFieldValues(ctx: AuthContext, entityType: Value
   }
   // #3078: merge only the new keys in SQL, so a concurrent write is not lost.
   // The predicate repeats tenant + lifecycle scoping (#2385).
-  await db.execute(
+  await withTenantContext(ctx.tenantId, ctx.userId, (tx) => tx.execute(
     sql`UPDATE ${TABLES[entityType]} SET custom_fields = COALESCE(custom_fields, '{}'::jsonb) || ${sanitized}::jsonb, updated_at = now() WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`,
-  );
+  ));
   return NextResponse.json({ message: `${Object.keys(sanitized).length} custom field(s) set on ${entityType}`, entityType, entityId, fields: sanitized });
 }

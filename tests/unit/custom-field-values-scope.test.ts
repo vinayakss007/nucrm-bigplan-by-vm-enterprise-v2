@@ -27,7 +27,16 @@ vi.mock('@/lib/auth/middleware', async () => {
     requirePerm: (ctx: never, p: string) => (has(ctx, p) ? null : NextResponse.json({ error: `Permission denied: ${p} required` }, { status: 403 })),
   };
 });
-vi.mock('@/lib/rbac/record-scope', () => ({ hasRecordGrant: vi.fn(async () => h.grant) }));
+vi.mock('@/lib/db/rls', async () => ({ withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn((await import('@/drizzle/db')).db) }));
+// the real rule (own / view_all / grant) is record-access's; mirror it on the fixture row
+vi.mock('@/lib/api/record-access', () => ({
+  ownedRecordVisibility: async (actor: { userId: string; permissions?: Record<string, boolean> }, entity: string) => {
+    if (!h.row) return 'missing';
+    if (actor.permissions?.[`${entity}.view_all`]) return 'ok';
+    if (h.row.assigned_to === actor.userId || h.row.created_by === actor.userId) return 'ok';
+    return h.grant ? 'ok' : 'hidden';
+  },
+}));
 
 import { readCustomFieldValues, writeCustomFieldValues } from '@/lib/custom-fields/values';
 

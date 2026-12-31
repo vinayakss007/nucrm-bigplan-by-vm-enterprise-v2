@@ -26,6 +26,9 @@ vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <T,>(h: T) => h,
 }));
 
+// lib/custom-fields/values.ts reads through lib/db (#3405); scope is pinned in custom-field-values-scope.
+vi.mock('@/lib/db/rls', async () => ({ withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn((await import('@/drizzle/db')).db) }));
+vi.mock('@/lib/api/record-access', () => ({ ownedRecordVisibility: async () => 'ok' }));
 vi.mock('@/lib/auth/middleware', async () => {
   const { NextResponse } = await import('next/server');
   return {
