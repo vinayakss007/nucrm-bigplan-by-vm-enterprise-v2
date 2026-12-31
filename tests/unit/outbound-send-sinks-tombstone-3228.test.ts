@@ -171,6 +171,12 @@ import { executeWorkflow } from '@/lib/automation/workflow-executor';
 import { hydrateDraftContext } from '@/lib/ai/draft';
 import { summarizeEntity } from '@/lib/ai/summarize';
 import { chat } from '@/lib/ai/gateway';
+// The opt-out lookup (finder3 #6) has its own tests in
+// automation-unsubscribe-audit.test.ts; this file's mock DB doesn't model it.
+vi.mock('@/lib/email/suppression', () => ({
+  checkEmailRecipient: vi.fn(async () => ({ kind: 'not_contact' })),
+  suppressionMessage: vi.fn(() => 'suppressed'),
+}));
 
 vi.mock('@/lib/ai/gateway', () => ({
   chat: vi.fn(async () => ({ text: 'a draft', model: 'test' })),

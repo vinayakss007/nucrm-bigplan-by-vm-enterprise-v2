@@ -28,6 +28,8 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { renderEmailLayout } from '@/lib/email/layout';
+import { unsubscribeFooter } from '@/lib/email/unsubscribe-footer';
+import { checkEmailRecipient } from '@/lib/email/suppression';
 import { captureError } from '@/lib/capture-error';
 import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
@@ -230,9 +232,15 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       if (!to) return;
       // #2422/#3045: sendEmail never throws on a provider 4xx/5xx, it returns
       // `{ success: false, error }` — this awaited it and dropped the result.
+      // finder3 #6: skip opted-out contacts, as bulk email and sequences do
+      // (#1120), and give mail to a contact its unsubscribe link and headers.
+      // A non-contact recipient (a workspace user) gets a plain notification.
+      const recipient = await checkEmailRecipient(dbOrTx, payload.tenantId, to, resolveContactId(payload.event, enrichedData));
+      if (recipient.kind === 'suppressed') return;
+      const contactId = recipient.kind === 'contact' ? recipient.contactId : undefined;
       const subject = interpolate(config.subject || 'Automated message from NuCRM', enrichedData);
-      const html = renderEmailLayout({ bodyHtml: interpolateHtml(config.body || '', enrichedData), title: subject });
-      sends.push(emailSend({ to, subject, html }));
+      const html = renderEmailLayout({ bodyHtml: interpolateHtml(config.body || '', enrichedData) + unsubscribeFooter(contactId).html, title: subject });
+      sends.push(emailSend({ to, subject, html, ...(contactId ? { contactId, tenantId: payload.tenantId } : {}) }));
       break;
     }
 

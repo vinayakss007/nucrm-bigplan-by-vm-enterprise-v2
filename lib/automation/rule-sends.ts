@@ -26,6 +26,9 @@
  * send goes out at most once.
  */
 import { sendEmail } from '@/lib/email/service';
+import { checkEmailRecipient, suppressionMessage } from '@/lib/email/suppression';
+import { withTenantDb } from '@/lib/db/tenant-client';
+import { NO_USER_SENTINEL } from '@/lib/db/rls';
 import { safeFetch } from '@/lib/security/ssrf';
 import { logError } from '@/lib/errors-server';
 import { createNotification } from '@/lib/notifications';
@@ -49,15 +52,18 @@ import {
  * Plain JSON: it is stored as the outbox row's payload and may be sent by a
  * process other than the one that ran the rule.
  */
+/** `contactId`/`tenantId` are set when the recipient is a contact (finder3 #6). */
+export interface RuleMail { to: string; subject: string; html: string; contactId?: string; tenantId?: string }
+
 export type RuleSend =
-  | { actionType: 'send_email'; mail: { to: string; subject: string; html: string } }
+  | { actionType: 'send_email'; mail: RuleMail }
   | { actionType: 'send_notification'; notification: Parameters<typeof createNotification>[0] }
   | { actionType: 'ai_draft'; draft: Parameters<typeof runAiDraft>[0] }
   | { actionType: 'send_whatsapp'; message: Parameters<typeof sendWhatsAppViaIntegration>[0] }
   | { actionType: 'send_sms'; sms: Parameters<typeof sendSmsViaService>[0] }
   | { actionType: 'fire_webhook'; url: string; body: string };
 
-export function emailSend(mail: { to: string; subject: string; html: string }): RuleSend {
+export function emailSend(mail: RuleMail): RuleSend {
   return { actionType: 'send_email', mail };
 }
 
@@ -92,7 +98,13 @@ export async function performRuleSend(send: RuleSend): Promise<string[]> {
   switch (send.actionType) {
     case 'send_email': {
       // #2422/#3045: sendEmail never throws on a provider 4xx/5xx, it returns { success: false, error }.
-      const sent = await sendEmail(send.mail);
+      // finder3 #6: the contact may have opted out while the send was queued.
+      const { to, subject, html, contactId, tenantId } = send.mail;
+      if (contactId && tenantId) {
+        const recipient = await withTenantDb(tenantId, NO_USER_SENTINEL, (tx) => checkEmailRecipient(tx, tenantId, to, contactId));
+        if (recipient.kind === 'suppressed') return [`send_email: ${suppressionMessage(recipient)}`];
+      }
+      const sent = await sendEmail({ to, subject, html, ...(contactId ? { contactId } : {}) });
       return sent.success ? [] : [`send_email: ${sent.error ?? 'email provider rejected the automated send'}`];
     }
     case 'send_notification':

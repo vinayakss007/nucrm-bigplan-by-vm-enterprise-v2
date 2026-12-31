@@ -24,6 +24,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fakeOutbox } from '../helpers/workflow-outbox-fake';
+// The opt-out lookup (finder3 #6) has its own tests in
+// automation-unsubscribe-audit.test.ts; this file's mock DB doesn't model it.
+vi.mock('@/lib/email/suppression', () => ({
+  checkEmailRecipient: vi.fn(async () => ({ kind: 'not_contact' })),
+  suppressionMessage: vi.fn(() => 'suppressed'),
+}));
 
 // ── Shared captured side effects ─────────────────────────────────────────────
 const sendEmail = vi.fn();

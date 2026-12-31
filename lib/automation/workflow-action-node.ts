@@ -18,6 +18,10 @@ import {
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { sendEmail } from '@/lib/email/service';
 import { renderEmailLayout } from '@/lib/email/layout';
+import { unsubscribeFooter } from '@/lib/email/unsubscribe-footer';
+import { checkEmailRecipient, suppressionMessage } from '@/lib/email/suppression';
+import { withTenantDb } from '@/lib/db/tenant-client';
+import { NO_USER_SENTINEL } from '@/lib/db/rls';
 import {
   interpolate,
   interpolateHtml,
@@ -36,7 +40,9 @@ import { withConnectionReleased } from '@/lib/db/request-connection';
  * in the outbox row (#5304) and can be sent by a process other than the walk's.
  */
 export type DeferredPayload =
-  | { actionType: 'send_email'; to: string; subject: string; html: string }
+  // `contactId`/`tenantId` are set when the recipient is a contact (finder3 #6):
+  // delivery re-checks the opt-out and adds the List-Unsubscribe headers.
+  | { actionType: 'send_email'; to: string; subject: string; html: string; contactId?: string; tenantId?: string }
   | { actionType: 'send_sms'; sms: Parameters<typeof runSmsChannelAction>[0] }
   | { actionType: 'send_whatsapp'; message: Parameters<typeof runWhatsAppChannelAction>[0] }
   | { actionType: 'send_notification'; notification: Parameters<typeof createNotification>[0] }
@@ -89,6 +95,8 @@ export async function executeActionNode(
   let undo: UndoRecord | null = null;
   // Set by the external-send branches; queued below instead of run in the transaction.
   let deferred: Pick<DeferredAction, 'payload' | 'undo'> | null = null;
+  // Set when the action was deliberately not performed (an opted-out recipient).
+  let skipped = false;
 
   try {
     // #4737: a dry run records the intent and performs nothing.
@@ -102,10 +110,21 @@ export async function executeActionNode(
       case 'send_email': {
         const to = (data.to as string) || (ctx.email as string);
         if (!to) throw new Error('No email recipient');
+        // finder3 #6: an opted-out contact gets no automated mail, the rule bulk
+        // email and sequences apply (#1120). Mail to a contact carries the
+        // unsubscribe link and headers; mail to a non-contact (a workspace user)
+        // is a notification and is sent as before.
+        const recipient = await checkEmailRecipient(dbOrTx, tenantId, to, ctx.contact_id as string | undefined);
+        if (recipient.kind === 'suppressed') {
+          skipped = true;
+          await dbOrTx.insert(workflowExecutionLogs).values({ workflowExecutionId: executionId, tenantId, message: `Action send_email skipped: ${suppressionMessage(recipient)}`, level: 'info', stepName: actionType });
+          break;
+        }
+        const contactId = recipient.kind === 'contact' ? recipient.contactId : undefined;
         const subject = interpolate((data.subject as string) || 'Message from NuCRM', ctx);
-        const html = renderEmailLayout({ bodyHtml: interpolateHtml((data.body as string) || '', ctx), title: subject });
+        const html = renderEmailLayout({ bodyHtml: interpolateHtml((data.body as string) || '', ctx) + unsubscribeFooter(contactId).html, title: subject });
         deferred = {
-          payload: { actionType: 'send_email', to, subject, html },
+          payload: { actionType: 'send_email', to, subject, html, ...(contactId ? { contactId, tenantId } : {}) },
           undo: { kind: 'irreversible', reason: 'the email was already sent' },
         };
         break;
@@ -301,7 +320,7 @@ export async function executeActionNode(
       return;
     }
 
-    actionLog.status = 'success';
+    actionLog.status = skipped ? 'skipped' : 'success';
   } catch (err: unknown) {
     actionLog.status = 'failed';
     const message = err instanceof Error ? err.message : String(err);
@@ -343,7 +362,13 @@ export async function sendDeferred(payload: DeferredPayload): Promise<void> {
   switch (payload.actionType) {
     case 'send_email': {
       // #3131: provider rejection resolves {success:false} — must be read + thrown.
-      const sent = await sendEmail({ to: payload.to, subject: payload.subject, html: payload.html });
+      // finder3 #6: the contact may have opted out while the send was queued.
+      const { contactId, tenantId } = payload;
+      if (contactId && tenantId) {
+        const recipient = await withTenantDb(tenantId, NO_USER_SENTINEL, (tx) => checkEmailRecipient(tx, tenantId, payload.to, contactId));
+        if (recipient.kind === 'suppressed') throw new Error(suppressionMessage(recipient));
+      }
+      const sent = await sendEmail({ to: payload.to, subject: payload.subject, html: payload.html, ...(contactId ? { contactId } : {}) });
       if (!sent.success) throw new Error(sent.error ?? 'email provider rejected the automated send');
       return;
     }

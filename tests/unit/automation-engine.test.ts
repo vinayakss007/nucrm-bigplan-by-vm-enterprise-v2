@@ -1,4 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+// The opt-out lookup (finder3 #6) has its own tests in
+// automation-unsubscribe-audit.test.ts; this file's mock DB doesn't model it.
+vi.mock('@/lib/email/suppression', () => ({
+  checkEmailRecipient: vi.fn(async () => ({ kind: 'not_contact' })),
+  suppressionMessage: vi.fn(() => 'suppressed'),
+}));
 
 // We need to test internal functions, so we'll import the module
 // and test through the exported evaluateAutomations + mock the DB
