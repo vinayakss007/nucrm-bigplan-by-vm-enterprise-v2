@@ -10,6 +10,12 @@
  *
  * Read + write summary of every settings sub-tree for a single tenant.
  * PATCH merges provided keys into the existing settings JSON column.
+ *
+ * `localization.currency` here is the workspace currency, which lives in
+ * `settings.default_currency` (#5402), the one key invoices and quotes read.
+ * GET reports the effective value from workspaceCurrencyFromSettings(); PATCH
+ * writes a supplied currency to `default_currency` and does not store it inside
+ * `localization`, where nothing prices in it.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
@@ -23,6 +29,7 @@ import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { normalizeCurrencyCode, workspaceCurrencyFromSettings } from '@/lib/currency';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
@@ -74,7 +81,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       },
       // Surface every settings sub-tree the tenant admin can edit
       settings: {
-        localization:  settings['localization'] ?? null,
+        localization:  localizationWithCurrency(settings),
         login_policy:  settings['login_policy'] ?? null,
         picklists:     settings['picklists'] ?? null,
         user_defaults: settings['user_defaults'] ?? null,
@@ -112,6 +119,17 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (guardResult) return guardResult;
 
     const existing = (tenant.settings as Record<string, unknown>) ?? {};
+    // #5402: a currency sent inside localization is the workspace currency.
+    let currency: string | null = null;
+    const loc = incoming.localization;
+    if (loc && typeof loc === 'object' && 'currency' in loc) {
+      const { currency: raw, ...rest } = loc as Record<string, unknown>;
+      if (raw !== undefined && raw !== null && raw !== '') {
+        currency = normalizeCurrencyCode(raw);
+        if (!currency) return NextResponse.json(apiFail('BAD_REQUEST', `Unsupported currency: ${String(raw).slice(0, 16)}`), { status: 400 });
+      }
+      incoming.localization = rest;
+    }
     // Merge only the known editable keys
     const allowedKeys = ['localization', 'login_policy', 'picklists', 'user_defaults'] as const;
     const merged = { ...existing };
@@ -125,6 +143,11 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
           merged[key] = incoming[key];
         }
       }
+    }
+
+    if (currency) {
+      merged['default_currency'] = currency;
+      changedKeys.push('default_currency');
     }
 
     const [updated] = await db
@@ -158,3 +181,15 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     return apiError(err);
   }
 });
+
+/**
+ * The stored localization sub-tree with `currency` set to the effective
+ * workspace currency. Null (platform defaults) only when neither a
+ * localization override nor a workspace currency is stored.
+ */
+function localizationWithCurrency(settings: Record<string, unknown>): Record<string, unknown> | null {
+  const loc = settings['localization'];
+  const stored = loc && typeof loc === 'object' ? (loc as Record<string, unknown>) : null;
+  if (!stored && settings['default_currency'] == null && settings['currency'] == null) return null;
+  return { ...(stored ?? {}), currency: workspaceCurrencyFromSettings(settings) };
+}
