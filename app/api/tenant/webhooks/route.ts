@@ -4,6 +4,7 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { validateBody, readJsonBody } from '@/lib/api/validate';
@@ -22,6 +23,10 @@ export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
+    // finder4 #7: webhook target URLs are credentials (catch-hook URLs carry
+    // tokens), and deliveries and dead letters carry payloads. Reads are admin-only,
+    // like every write here.
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const { searchParams } = new URL(req.url);
     const { limit, offset } = parseLimitOffset(searchParams, { defaultLimit: 50, maxLimit: 100 });

@@ -22,6 +22,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
+    // finder4 #7: webhook target URLs are credentials (catch-hook URLs carry
+    // tokens), and deliveries and dead letters carry payloads. Reads are admin-only,
+    // like every write here.
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const { searchParams } = new URL(request.url);
     const { limit, offset } = parseLimitOffset(searchParams, { defaultLimit: 50, maxLimit: 200 });
