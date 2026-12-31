@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => {
-  const state = { txFailsWithOid23505: false, txFailsWithOther23505: false, txCalls: 0 };
+  const state = { txFailsWithOid23505: false, txFailsWithOther23505: false, txFailsWithFk23503: false, txCalls: 0 };
 
   const leadRow = {
     id: 'lead-new',
@@ -30,6 +30,13 @@ const m = vi.hoisted(() => {
         throw Object.assign(
           new Error('duplicate key value violates unique constraint "idx_leads_tenant_oid"'),
           { code: '23505', constraint: 'idx_leads_tenant_oid' },
+        );
+      }
+      if (state.txFailsWithFk23503) {
+        // #5476: a contact_id/company_id from another workspace hits the tenant-scoped FK
+        throw Object.assign(
+          new Error('insert or update on table "leads" violates foreign key constraint "leads_tenant_contact_id_fk"'),
+          { code: '23503', constraint: 'leads_tenant_contact_id_fk' },
         );
       }
       if (state.txFailsWithOther23505) {
@@ -170,6 +177,7 @@ beforeEach(() => {
   m.state.txCalls = 0;
   m.state.txFailsWithOid23505 = false;
   m.state.txFailsWithOther23505 = false;
+  m.state.txFailsWithFk23503 = false;
 });
 
 describe('POST /api/tenant/leads — lead_oid collision retry (#2343)', () => {
@@ -227,10 +235,18 @@ describe('POST /api/tenant/leads — lead_oid collision retry (#2343)', () => {
     expect(m.db.transaction).toHaveBeenCalledTimes(2);
   });
 
-  it('does NOT retry a different unique constraint — surfaces 500 after one attempt', async () => {
+  it('does NOT retry a different unique constraint — answers 409 after one attempt', async () => {
     m.state.txFailsWithOther23505 = true;
     const res = await POST(leadRequest());
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(409);
+    expect(m.db.transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 400 Invalid reference, not 500, for a link the tenant-scoped FK refuses (#5476)', async () => {
+    m.state.txFailsWithFk23503 = true;
+    const res = await POST(leadRequest());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Invalid reference' });
     expect(m.db.transaction).toHaveBeenCalledTimes(1);
   });
 });
