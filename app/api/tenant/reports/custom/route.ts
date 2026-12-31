@@ -11,7 +11,8 @@ import { platformSettings } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { createCustomReportSchema, deleteCustomReportSchema } from '@/lib/api/schemas/api-c-1';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { decodeSettingValue } from '@/lib/api/setting-value';
@@ -65,11 +66,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'reports.create');
     if (deny) return deny;
 
-    const report = await readJsonBody(request);
-
-    if (!report.name || !report.type) {
-      return NextResponse.json({ error: 'Name and type required' }, { status: 400 });
-    }
+    const validated = validateBody(createCustomReportSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
+    const report = validated.data;
 
     const newReport: ReportConfig = {
       id: uuidv4(),
@@ -125,7 +124,9 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
 
-    const { id } = await readJsonBody(request);
+    const validated = validateBody(deleteCustomReportSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
+    const { id } = validated.data;
 
     const [setting] = await db
       .select({ value: platformSettings.value })

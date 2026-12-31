@@ -3,10 +3,14 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import 'server-only';
-
 /**
  * Server-side realtime publisher.
+ *
+ * NOT marked `import 'server-only'` (#5290): the standalone worker runs this
+ * through `node --import tsx`, where the `server-only` package throws
+ * "cannot be imported from a Client Component module", so every push from the
+ * worker failed. A client bundle cannot pull this file in anyway: it needs
+ * `ioredis` (Node `net`), which the bundler rejects.
  *
  * API routes and workers call `publishRealtime()`; the standalone socket.io
  * server (realtime.ts) subscribes to the same Redis channel and fans the message

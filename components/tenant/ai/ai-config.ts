@@ -151,6 +151,7 @@ export const AI_PROVIDER_PRESETS: Record<string, { label: string; defaultModel: 
   opencode:  { label: 'OpenCode',  defaultModel: 'deepseek-v4-flash-free',   site: 'opencode.ai',          note: 'Platform-provided AI; 48+ models including free tiers. Bring your own key.', base_url: 'https://opencode.ai/zen' },
   deepseek:  { label: 'DeepSeek',  defaultModel: 'deepseek-chat',            site: 'platform.deepseek.com', note: 'Cost-effective reasoning model; great for analysis and scoring.', base_url: 'https://api.deepseek.com' },
   subq:      { label: 'SubQ',      defaultModel: 'subq-savant-1.4',          site: 'subq.ai',              note: 'SubQ Savant reasoning models; OpenAI-compatible chat completions.', base_url: 'https://api.subq.ai' },
+  freeai:    { label: 'FreeAI',    defaultModel: 'auto/coding:free',         site: 'freeai.com',           note: 'Free-tier routes (auto/coding:free, auto/chat:free); OpenAI-compatible. Reasoning is switched off so short answers fit the budget.', base_url: 'https://www.freeai.com/api/v1' },
 };
 
 /**

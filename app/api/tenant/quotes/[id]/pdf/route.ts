@@ -13,6 +13,7 @@ import { escapeHtml } from '@/lib/email/escape-html';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { renderQuotePdf } from '@/lib/pdf/render';
 import { mapQuoteToPdfData, type QuoteRow, type LineItemRow } from '@/lib/pdf/mappers';
+import { formatMoney, quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 
 /**
  * GET /api/tenant/quotes/:id/pdf
@@ -46,6 +47,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
         contactEmail: contacts.email,
         companyName: companies.name,
         companyWebsite: companies.website,
+        metadata: quotes.metadata,
       })
       .from(quotes)
       .leftJoin(contacts, eq(contacts.id, quotes.contactId))
@@ -57,10 +59,14 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
 
     // Get tenant info for branding
     const [tenant] = await db
-      .select({ name: tenants.name })
+      .select({ name: tenants.name, settings: tenants.settings })
       .from(tenants)
       .where(eq(tenants.id, ctx.tenantId))
       .limit(1);
+
+    // finder2 #9: the quote's own currency (metadata.currency, set at create),
+    // or the workspace currency for quotes created before it was recorded.
+    const currency = quoteCurrencyFromMetadata(quote.metadata, workspaceCurrencyFromSettings(tenant?.settings));
 
     // Line items live in their own table (quote_line_items); quotes has no
     // lineItems column. Ordered by sortOrder so the PDF matches the order the
@@ -90,6 +96,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
         lineItems: items,
         createdAt: new Date(quote.createdAt).toLocaleDateString(),
         status: quote.status || 'draft',
+        currency,
       });
 
       return new NextResponse(html, {
@@ -103,7 +110,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     // Default: return real PDF bytes. Branding = tenant name (only source today).
     // The mapper preserves the authoritative line-item total rule (item.total wins).
     const pdf = await renderQuotePdf(
-      mapQuoteToPdfData(quote as unknown as QuoteRow, items as unknown as LineItemRow[], tenant?.name),
+      mapQuoteToPdfData({ ...quote, currency } as unknown as QuoteRow, items as unknown as LineItemRow[], tenant?.name),
     );
 
     // A Node Buffer is wrapped as Uint8Array so the Response body type is satisfied.
@@ -136,7 +143,9 @@ function generateQuoteHtml(data: {
   }>;
   createdAt: string;
   status: string;
+  currency: string;
 }): string {
+  const fmt = (amount: number): string => escapeHtml(formatMoney(amount, data.currency));
   const itemRows = data.lineItems.map((item, i) => {
     const qty = Number(item.quantity ?? 1);
     const unitPrice = Number(item.unitPrice ?? 0);
@@ -149,8 +158,8 @@ function generateQuoteHtml(data: {
       <td style="padding:8px;border-bottom:1px solid #eee">${i + 1}</td>
       <td style="padding:8px;border-bottom:1px solid #eee">${escapeHtml(item.description || 'Item')}</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${qty}</td>
-      <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">$${unitPrice.toLocaleString()}</td>
-      <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">$${lineTotal.toLocaleString()}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${fmt(unitPrice)}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${fmt(lineTotal)}</td>
     </tr>
   `;
   }).join('');
@@ -201,7 +210,7 @@ function generateQuoteHtml(data: {
     </div>
     <div style="background:#f9fafb;padding:16px;border-radius:8px">
       <p style="font-size:11px;text-transform:uppercase;color:#6b7280;margin-bottom:8px">Total Amount</p>
-      <p style="font-size:28px;font-weight:700;color:#7c3aed">$${data.totalAmount.toLocaleString()}</p>
+      <p style="font-size:28px;font-weight:700;color:#7c3aed">${fmt(data.totalAmount)}</p>
     </div>
   </div>
 
@@ -220,7 +229,7 @@ function generateQuoteHtml(data: {
       ${itemRows}
       <tr class="total-row">
         <td colspan="4" style="padding:12px 8px;text-align:right">Total</td>
-        <td style="padding:12px 8px;text-align:right;color:#7c3aed">$${data.totalAmount.toLocaleString()}</td>
+        <td style="padding:12px 8px;text-align:right;color:#7c3aed">${fmt(data.totalAmount)}</td>
       </tr>
     </tbody>
   </table>

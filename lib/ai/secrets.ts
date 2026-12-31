@@ -21,12 +21,12 @@ import { encrypt, decrypt } from '@/lib/crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 
 /** Named providers have presets; any other string is a custom OpenAI-compatible provider. */
-export type NamedProvider = 'openai' | 'anthropic' | 'groq' | 'ollama' | 'opencode' | 'subq';
+export type NamedProvider = 'openai' | 'anthropic' | 'groq' | 'ollama' | 'opencode' | 'subq' | 'freeai';
 export type AIProviderId = string;
 export type KeyType = 'system' | 'tenant' | 'personal';
 
 /** Providers with built-in presets (defaults, special API handling). */
-const NAMED_PROVIDERS: NamedProvider[] = ['openai', 'anthropic', 'groq', 'ollama', 'opencode', 'subq'];
+const NAMED_PROVIDERS: NamedProvider[] = ['openai', 'anthropic', 'groq', 'ollama', 'opencode', 'subq', 'freeai'];
 
 export class SecretsVaultError extends Error {
   code: 'encryption_key_missing' | 'decrypt_failed' | 'invalid_key_type' | 'not_found';

@@ -260,7 +260,7 @@ helpers from `@/lib/db/rls` (`:20`), which is the point of that façade.
 ## 2. Role permissions — `can()`
 
 - Stored as `roles.permissions` jsonb default `{}` (`core.ts:174`), loaded in
-  `requireAuth` (`middleware.ts:201`), surfaced as
+  `requireAuth` (`middleware.ts:202`, re-pinned 2026-12-30 from `:201`), surfaced as
   `AuthContext.permissions: Record<string,boolean>` (`:30`).
   This bullet said `:341` until 2026-10-25 @ `5760c2538`, and `:341` is not a
   `requireAuth` coordinate at all — it is the `COALESCE(roles.permissions, …)`

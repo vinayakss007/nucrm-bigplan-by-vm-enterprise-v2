@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { isEntityId } from '@/lib/id';
 import { withFormLookupContext } from '@/lib/db/form-capture-context';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { isTenantServingPublicForms } from '@/lib/forms/public-tenant-status';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -32,7 +33,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         description: forms.description,
         settings: forms.settings,
         isActive: forms.isActive,
-        tenantStatus: tenants.status
+        tenantStatus: tenants.status,
+        trialEndsAt: tenants.trialEndsAt,
+        tenantDeletedAt: tenants.deletedAt,
       })
       .from(forms)
       .innerJoin(tenants, eq(tenants.id, forms.tenantId))
@@ -45,7 +48,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!form || !form.isActive) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
-    if (form.tenantStatus !== 'active') {
+    // Trialing workspaces serve their forms; suspended, cancelled, deleted and
+    // expired-trial ones do not (lib/forms/public-tenant-status.ts).
+    if (!isTenantServingPublicForms({
+      status: form.tenantStatus, trialEndsAt: form.trialEndsAt, deletedAt: form.tenantDeletedAt,
+    })) {
       return NextResponse.json(
         { error: 'This form is temporarily unavailable', code: 'TENANT_NOT_ACTIVE' },
         { status: 403 }

@@ -73,7 +73,7 @@ export default function SettingsMobilePicker() {
         <div className="flex items-center gap-2 min-w-0">
           <Menu className="w-4 h-4 text-muted-foreground shrink-0" />
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground/70">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
               {current?.scope?.label ?? 'Settings'}
               {current?.group ? ' · ' + current.group.label : ''}
             </p>
@@ -148,11 +148,11 @@ export default function SettingsMobilePicker() {
                       <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
                         {scope.label}
                       </span>
-                      <span className="text-[11px] text-muted-foreground/50">— {scope.desc}</span>
+                      <span className="text-[11px] text-muted-foreground">— {scope.desc}</span>
                     </div>
                     {scopeGroups.map(group => (
                       <div key={group.id}>
-                        <p className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                        <p className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                           {group.label}
                         </p>
                         <div className="rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">

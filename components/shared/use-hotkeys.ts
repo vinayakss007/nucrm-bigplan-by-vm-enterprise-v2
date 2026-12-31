@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
  *  g c           — go to Contacts        g d — go to Dashboard
  *  g m/p/t/f/s   — Companies / Deals / Tasks / Follow-ups / Settings
  *  n c/d/m/t/e   — new Contact / Deal / Company / Task / Event
+ *  n n           — open the header "+ New" menu
  *
  * Mount ONCE in the tenant layout shell.
  */
@@ -24,6 +25,9 @@ interface HotkeysOptions {
   onOpenCommandPalette: () => void;
   onToggleShortcutsDialog: () => void;
 }
+
+/** Opens the header "+ New" menu (quick-create-menu.tsx listens for it). */
+export const OPEN_QUICK_CREATE_EVENT = 'open-quick-create';
 
 const GO_ROUTES: Record<string, string> = {
   'g d': '/tenant/dashboard',
@@ -100,6 +104,15 @@ export function useHotkeys({ onOpenCommandPalette, onToggleShortcutsDialog }: Ho
             window.getComputedStyle(el).display !== 'none';
           if (visible) { el.focus(); return; }
         }
+        return;
+      }
+
+      // n n — open the "+ New" menu. Checked before the start branch below,
+      // which would otherwise treat the second "n" as a fresh sequence.
+      if (e.key === 'n' && keySequence[0] === 'n') {
+        e.preventDefault();
+        resetSequence();
+        window.dispatchEvent(new CustomEvent(OPEN_QUICK_CREATE_EVENT));
         return;
       }
 

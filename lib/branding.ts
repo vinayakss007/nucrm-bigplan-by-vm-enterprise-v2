@@ -137,43 +137,73 @@ export function sanitizeCssValue(value: string): string {
   return v.trim();
 }
 
+/** Longest custom CSS accepted at all; matches the PUT /api/tenant/branding limit. */
+export const MAX_CUSTOM_CSS_LENGTH = 5000;
+/** Longest value one `--brand-*` declaration may carry. */
+export const MAX_CUSTOM_CSS_VALUE_LENGTH = 200;
+
 /**
- * Sanitize custom CSS to prevent XSS attacks.
- * Strips any content that could break out of a <style> tag or inject scripts.
+ * CSS functions a `--brand-*` value may call: colours, gradients and arithmetic.
+ * Anything else is refused, including the ones that fetch a resource
+ * (url, src, image-set, image, cross-fade, element) and IE's expression().
+ */
+const CUSTOM_CSS_FUNCTIONS = new Set([
+  'rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color', 'color-mix',
+  'var', 'calc', 'min', 'max', 'clamp',
+  'linear-gradient', 'radial-gradient', 'conic-gradient',
+  'repeating-linear-gradient', 'repeating-radial-gradient', 'repeating-conic-gradient',
+]);
+
+/**
+ * One `--brand-*` value is kept only when it is plainly safe. It is checked, not
+ * rewritten: the old code deleted characters (`\`, `<`, `expression(`) and then
+ * used what was left, so `u\rl(https://t.example/p.gif)` came out as a working
+ * `url(...)` and `expexpression(ression(` as `expression(` (#5310).
+ */
+function isSafeCustomCssValue(value: string): boolean {
+  if (value.length === 0 || value.length > MAX_CUSTOM_CSS_VALUE_LENGTH) return false;
+  // Letters, digits, spaces and the punctuation colours, lengths, font lists and
+  // calc() need. This excludes { } ; \ < > @ : & = ` and every control
+  // character, including newlines (an unterminated string ends at one).
+  if (!/^[a-z0-9 \t#%.,()'"+\-*/!_]+$/i.test(value)) return false;
+  if (value.includes('/*') || value.includes('*/')) return false;
+  if (/url\s*\(|expression|javascript/i.test(value)) return false;
+  if ((value.match(/"/g)?.length ?? 0) % 2 !== 0 || (value.match(/'/g)?.length ?? 0) % 2 !== 0) return false;
+  let depth = 0;
+  for (const ch of value) {
+    if (ch === '(') depth++;
+    else if (ch === ')' && --depth < 0) return false;
+  }
+  if (depth !== 0) return false;
+  for (const m of value.matchAll(/([a-z0-9_-]*)\s*\(/gi)) {
+    const fn = m[1]!.toLowerCase();
+    // A bare `(` groups inside calc(); a name must be on the list.
+    if (fn !== '' && !CUSTOM_CSS_FUNCTIONS.has(fn)) return false;
+  }
+  return true;
+}
+
+/**
+ * Sanitize tenant custom CSS for the `:root { }` block of generateCSSVariables.
+ *
+ * #5310: only `--brand-*` custom-property declarations survive, each parsed and
+ * checked on its own (isSafeCustomCssValue). A brace anywhere drops everything:
+ * it would close `:root` and let the tenant restyle the page. Input longer than
+ * MAX_CUSTOM_CSS_LENGTH is dropped whole.
  */
 export function sanitizeCustomCss(css: string): string {
-  // Remove any HTML tags (e.g., </style><script>)
-  let sanitized = css.replace(/<\/?[a-z][^>]*>/gi, '');
-  // Remove any remaining < or > that could form tags
-  sanitized = sanitized.replace(/</g, '').replace(/>/g, '');
-  // Remove javascript: URLs (anywhere, not just at start)
-  sanitized = sanitized.replace(/javascript\s*:/gi, '');
-  // Remove expression() (IE CSS expression attack)
-  sanitized = sanitized.replace(/expression\s*\(/gi, '');
-  // Remove @import anywhere in the CSS (not just start of string)
-  // Matches @import with any leading whitespace, quotes, or url() wrapper
-  sanitized = sanitized.replace(/(?:^|[\s;])@import\b/gi, '$1');
-  // Remove @import that appears after other CSS (e.g., in a rule block)
-  sanitized = sanitized.replace(/@import\b/gi, '/* blocked @import */');
-  // Block url() with any non-http/https scheme (data:, javascript:, file:, ftp:, etc.)
-  // Only allow http/https URLs in url()
-  sanitized = sanitized.replace(/url\s*\(\s*['"]?\s*([^'")\s]+)\s*['"]?\s*\)/gi, (match, url) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return match; // Allow http/https
-      }
-      return 'url(blocked)';
-    } catch {
-      // Not a valid URL - could be a relative path or malformed
-      // Block anything that looks like a scheme (e.g., data:, file:)
-      if (/^[a-zA-Z]+:/.test(url)) {
-        return 'url(blocked)';
-      }
-      return match; // Allow relative paths
-    }
-  });
-  return sanitized;
+  if (typeof css !== 'string' || css.length > MAX_CUSTOM_CSS_LENGTH) return '';
+  // A comment becomes a space, so `ur/**/l(` cannot join into `url(`.
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, ' ');
+  if (/[{}]/.test(withoutComments)) return '';
+  const out: string[] = [];
+  for (const raw of withoutComments.split(';')) {
+    const m = /^\s*(--brand-[a-z0-9-]{1,48})\s*:([\s\S]*)$/i.exec(raw);
+    if (!m) continue;
+    const value = m[2]!.trim();
+    if (isSafeCustomCssValue(value)) out.push(`${m[1]!.toLowerCase()}: ${value};`);
+  }
+  return out.join('\n  ');
 }
 
 /**

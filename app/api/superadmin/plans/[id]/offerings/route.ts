@@ -12,7 +12,8 @@ import { modules } from '@/drizzle/schema';
 import { eq, inArray } from 'drizzle-orm';
 import { BUILTIN_MODULES } from '@/lib/modules/registry';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { planOfferingsBodySchema } from '@/lib/api/schemas/api-a-1';
 import { apiFail } from '@/lib/api/api-envelope';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
@@ -63,14 +64,10 @@ export const PUT = withApiRoute(async (req: NextRequest,
     if (!ctx.isSuperAdmin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
     const { id: planId } = await params;
-    const body = await readJsonBody(req);
-    const { offerings } = body as {
-      offerings: { module_id: string; enabled: boolean; price?: number | null }[];
-    };
-
-    if (!Array.isArray(offerings)) {
-      return NextResponse.json({ error: 'offerings must be an array' }, { status: 400 });
-    }
+    const parsed = validateBody(planOfferingsBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+    const { offerings } = body;
     if (offerings.length > 100) {
       return NextResponse.json(apiFail('BATCH_TOO_LARGE', 'At most 100 offerings per request'), { status: 400 });
     }

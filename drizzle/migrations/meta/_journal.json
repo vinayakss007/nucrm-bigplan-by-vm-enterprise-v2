@@ -1163,6 +1163,20 @@
       "when": 1798004063736,
       "tag": "0163_scheduled_workflow_occurrences",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798005063736,
+      "tag": "0164_unique_tenant_domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798006063736,
+      "tag": "0165_workflow_action_outbox",
+      "breakpoints": true
     }
   ]
 }

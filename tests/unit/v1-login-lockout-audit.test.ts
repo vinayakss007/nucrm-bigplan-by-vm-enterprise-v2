@@ -37,7 +37,9 @@ vi.mock('@/lib/db/rls', () => {
   const chain = {
     select: () => chain,
     from: () => chain,
+    innerJoin: () => chain,
     where: () => chain,
+    orderBy: () => chain,
     limit: async () => (H.user ? [H.user] : []),
     insert: () => ({ values: async () => ({}) }),
     update: () => ({ set: () => ({ where: async () => ({}) }) }),

@@ -22,11 +22,11 @@ export default function ActivityFeedWidget({ data }: WidgetProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Recent Activity</p>
-        <Link href="/tenant/contacts" className="text-xs font-semibold text-violet-600 hover:underline">View all &rarr;</Link>
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Recent Activity</p>
+        <Link href="/tenant/activities" className="text-xs font-semibold text-violet-600 hover:underline">View all &rarr;</Link>
       </div>
       {items.length === 0 ? (
-        <p className="text-xs font-medium text-muted-foreground/70 text-center py-6">No activity yet &mdash; start by adding contacts</p>
+        <p className="text-xs font-medium text-muted-foreground text-center py-6">No activity yet &mdash; start by adding contacts</p>
       ) : (
         <div className="divide-y divide-border">
           {items.map((a: Record<string, unknown>) => {

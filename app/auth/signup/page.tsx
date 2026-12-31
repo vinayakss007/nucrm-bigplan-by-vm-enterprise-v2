@@ -11,12 +11,16 @@ import Link from 'next/link';
 import { Logo } from '@/components/marketing/logo';
 import { useRouter } from 'next/navigation';
 import { Loader2, Eye, EyeOff, Mail, Lock, User, Building2,
-  CheckCircle, ArrowRight, Shield, Rocket, Target
+  CheckCircle, ArrowRight, Shield, LayoutTemplate, Upload, Users
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useFormValidation } from '@/lib/hooks/use-form-validation';
 import { track } from '@/lib/analytics/client';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
+import { DEFAULT_TRIAL_DAYS } from '@/lib/billing/trial';
+
+// Signup starts a trial (see lib/billing/trial.ts); it is not a free plan.
+const TRIAL_COPY = `${DEFAULT_TRIAL_DAYS}-day free trial. No credit card required.`;
 
 function getPasswordStrength(password: string): { level: 'weak' | 'medium' | 'strong'; score: number } {
   let score = 0;
@@ -154,45 +158,33 @@ export default function SignupPage() {
     <div className="min-h-dvh flex">
       {/* Left branding panel - hidden on mobile */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-slate-50">
-        <div className="relative z-10 flex flex-col justify-between p-12 xl:p-16 w-full">
-          <div>
-            <div className="flex items-center gap-3 mb-16">
-              <Logo size={40} tone="on-light" />
-            </div>
+        <div className="relative z-10 flex flex-col p-12 xl:p-16 w-full">
+          <div className="flex items-center gap-3">
+            <Logo size={40} tone="on-light" />
+          </div>
+          <div className="my-auto py-12 max-w-md">
             <h1 className="text-3xl xl:text-4xl font-extrabold text-slate-900 leading-tight mb-4">
               Start closing deals<br />faster today
             </h1>
-            <p className="text-lg text-slate-500 leading-relaxed max-w-md">
-              Set up your workspace in under 2 minutes. No credit card required.
+            <p className="text-lg text-slate-500 leading-relaxed">
+              Set up your workspace in under 2 minutes. {TRIAL_COPY}
             </p>
-          </div>
 
-          <div className="space-y-4">
-            {[
-              { icon: Rocket, text: 'Get started in under 2 minutes' },
-              { icon: Target, text: 'Free plan with no time limit' },
-              { icon: Shield, text: 'Enterprise-grade from day one' },
-            ].map((item) => (
-              <div key={item.text} className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center">
-                  <item.icon className="w-4 h-4 text-violet-600" />
-                </div>
-                <span className="text-sm font-medium text-slate-600">{item.text}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              { value: '500+', label: 'Teams' },
-              { value: '10K+', label: 'Deals closed' },
-              { value: '99.9%', label: 'Uptime' },
-            ].map((stat) => (
-              <div key={stat.label} className="text-center p-4 bg-white rounded-xl border border-slate-200">
-                <p className="text-2xl font-extrabold text-slate-900">{stat.value}</p>
-                <p className="text-xs text-slate-500 mt-1">{stat.label}</p>
-              </div>
-            ))}
+            <ul className="mt-10 space-y-4">
+              {[
+                { icon: LayoutTemplate, text: 'Industry templates for your pipeline' },
+                { icon: Upload, text: 'Import contacts and companies from CSV' },
+                { icon: Users, text: 'Invite your team and set roles' },
+                { icon: Shield, text: 'Enterprise-grade from day one' },
+              ].map((item) => (
+                <li key={item.text} className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-[#f3e7d6] flex items-center justify-center">
+                    <item.icon className="w-4 h-4 text-[#a94f32]" />
+                  </div>
+                  <span className="text-sm font-medium text-slate-600">{item.text}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>
@@ -214,7 +206,7 @@ export default function SignupPage() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-200/50 p-5 sm:p-10">
             <div className="mb-8">
               <h1 className="text-2xl font-extrabold text-slate-900">Create your workspace</h1>
-              <p className="text-sm text-slate-500 mt-2">Free forever. No credit card required.</p>
+              <p className="text-sm text-slate-500 mt-2">{TRIAL_COPY}</p>
             </div>
 
             {/* Error banner */}
@@ -247,7 +239,7 @@ export default function SignupPage() {
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
                       errors.workspace_name && touched.workspace_name
                         ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                        : 'border-slate-200 focus:border-violet-500 focus:ring-violet-500/20'
+                        : 'border-slate-200 focus:border-[#a94f32] focus:ring-[#a94f32]/20'
                     }`}
                   />
                 </div>
@@ -265,7 +257,7 @@ export default function SignupPage() {
                   id="signup-template"
                   value={template}
                   onChange={(e) => setTemplate(e.target.value)}
-                  className="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:border-violet-500 focus:ring-violet-500/20 min-h-[44px]"
+                  className="w-full px-4 py-3.5 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:border-[#a94f32] focus:ring-[#a94f32]/20 min-h-[44px]"
                 >
                   <option value="">General (default sales pipeline)</option>
                   {templateOptions.map((t) => (
@@ -291,7 +283,7 @@ export default function SignupPage() {
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
                       errors.full_name && touched.full_name
                         ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                        : 'border-slate-200 focus:border-violet-500 focus:ring-violet-500/20'
+                        : 'border-slate-200 focus:border-[#a94f32] focus:ring-[#a94f32]/20'
                     }`}
                   />
                 </div>
@@ -319,7 +311,7 @@ export default function SignupPage() {
                     className={`w-full pl-11 pr-4 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
                       errors.email && touched.email
                         ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                        : 'border-slate-200 focus:border-violet-500 focus:ring-violet-500/20'
+                        : 'border-slate-200 focus:border-[#a94f32] focus:ring-[#a94f32]/20'
                     }`}
                   />
                 </div>
@@ -347,14 +339,14 @@ export default function SignupPage() {
                     className={`w-full pl-11 pr-12 py-3.5 rounded-xl border bg-white text-sm font-medium focus:outline-none focus:ring-2 placeholder:text-slate-400 transition-all min-h-[44px] ${
                       errors.password && touched.password
                         ? 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-                        : 'border-slate-200 focus:border-violet-500 focus:ring-violet-500/20'
+                        : 'border-slate-200 focus:border-[#a94f32] focus:ring-[#a94f32]/20'
                     }`}
                   />
                   <button
                     type="button"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 p-1.5 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition-all min-w-[44px] min-h-[44px] flex items-center justify-center"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition-all min-w-[44px] min-h-[44px] flex items-center justify-center"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -401,44 +393,50 @@ export default function SignupPage() {
                     required
                     checked={agreedToTerms}
                     onChange={(e) => setAgreedToTerms(e.target.checked)}
-                    className="w-5 h-5 rounded-md border-2 border-slate-300 text-violet-600 focus:ring-violet-500 focus:ring-offset-0 cursor-pointer transition-colors"
+                    aria-describedby={agreedToTerms ? undefined : 'terms-hint'}
+                    className="w-5 h-5 cursor-pointer accent-[#a94f32] [color-scheme:light] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a94f32] focus-visible:ring-offset-2"
                   />
                 </div>
                 <label htmlFor="terms" className="text-sm text-slate-600 leading-relaxed cursor-pointer">
                   I agree to the{' '}
-                  <Link href="/legal/terms" onClick={(e) => e.stopPropagation()} className="text-violet-600 font-medium hover:underline">Terms of Service</Link>
+                  <Link href="/legal/terms" onClick={(e) => e.stopPropagation()} className="text-[#a94f32] font-medium hover:text-[#743e2b] hover:underline">Terms of Service</Link>
                   {', '}
-                  <Link href="/legal/privacy" onClick={(e) => e.stopPropagation()} className="text-violet-600 font-medium hover:underline">Privacy Policy</Link>
+                  <Link href="/legal/privacy" onClick={(e) => e.stopPropagation()} className="text-[#a94f32] font-medium hover:text-[#743e2b] hover:underline">Privacy Policy</Link>
                   {' '}and{' '}
-                  <Link href="/legal/refunds" onClick={(e) => e.stopPropagation()} className="text-violet-600 font-medium hover:underline">Refund Policy</Link>
+                  <Link href="/legal/refunds" onClick={(e) => e.stopPropagation()} className="text-[#a94f32] font-medium hover:text-[#743e2b] hover:underline">Refund Policy</Link>
                 </label>
               </div>
 
 
               {/* Submit button */}
-              <button
-                type="submit"
-                disabled={loading || !agreedToTerms}
-                className="w-full py-3.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 disabled:opacity-50 disabled:hover:bg-slate-900 transition-all duration-200 flex items-center justify-center gap-2.5 min-h-[44px]"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Creating workspace...
-                  </>
-                ) : (
-                  <>
-                    Create workspace
-                    <ArrowRight className="w-4 h-4" />
-                  </>
+              <div>
+                <button
+                  type="submit"
+                  disabled={loading || !agreedToTerms}
+                  className="w-full py-3.5 bg-[#a94f32] text-white rounded-xl text-sm font-bold hover:bg-[#743e2b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a94f32] focus-visible:ring-offset-2 disabled:bg-[#efe1d2] disabled:text-[#743e2b] disabled:cursor-not-allowed transition-all duration-200 flex items-center justify-center gap-2.5 min-h-[44px]"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Creating workspace...
+                    </>
+                  ) : (
+                    <>
+                      Create workspace
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+                {!agreedToTerms && (
+                  <p id="terms-hint" className="mt-2 text-center text-xs text-slate-600">Accept the terms to continue</p>
                 )}
-              </button>
+              </div>
             </form>
 
             <div className="mt-8 pt-6 border-t border-slate-100">
               <p className="text-center text-sm text-slate-500">
                 Already have an account?{' '}
-                <Link href="/auth/login" className="text-violet-600 font-semibold hover:text-violet-700 transition-colors">
+                <Link href="/auth/login" className="text-[#a94f32] font-semibold hover:text-[#743e2b] transition-colors">
                   Sign in
                 </Link>
               </p>
@@ -449,7 +447,7 @@ export default function SignupPage() {
           <div className="mt-8 flex items-center justify-center gap-6 text-xs text-slate-600">
             <div className="flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5" />
-              <span>256-bit encryption</span>
+              <span>Encrypted in transit</span>
             </div>
             <div className="flex items-center gap-1.5">
               <CheckCircle className="w-3.5 h-3.5" />

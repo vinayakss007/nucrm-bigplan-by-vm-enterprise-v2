@@ -48,9 +48,21 @@ OWNER_ROLE=${OWNER_ROLE:-postgres}
 REDIS_URL=${REDIS_URL:-redis://127.0.0.1:6379}
 HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:3000/api/health}
 HEALTH_TRIES=${HEALTH_TRIES:-60}
-REQUIRED_NODE_MAJOR=22
-REQUIRED_NODE_MINOR=23
-REQUIRED_NODE_PATCH=4
+# The Node major comes from the repo's .nvmrc and the floor for that major from
+# package.json engines, so this script cannot drift from them again (#5307: it
+# pinned 22 while .nvmrc said 26). Both files sit next to this script in the
+# checkout it is run from (`bash scripts/deploy-vm.sh`).
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+NVMRC="$SCRIPT_DIR/../.nvmrc"
+PACKAGE_JSON="$SCRIPT_DIR/../package.json"
+[ -r "$NVMRC" ] || { echo "deploy-vm: cannot read $NVMRC; run this script from a checkout of the repo" >&2; exit 1; }
+REQUIRED_NODE_MAJOR=$(tr -d '[:space:]v' <"$NVMRC" | cut -d. -f1)
+case "$REQUIRED_NODE_MAJOR" in
+  '' | *[!0-9]*) echo "deploy-vm: $NVMRC does not start with a Node major version" >&2; exit 1 ;;
+esac
+NODE_FLOOR=$(grep -E '"node"[[:space:]]*:' "$PACKAGE_JSON" 2>/dev/null | grep -oE ">=${REQUIRED_NODE_MAJOR}\.[0-9]+\.[0-9]+" | head -n 1 || true)
+[ -n "$NODE_FLOOR" ] || { echo "deploy-vm: package.json engines.node has no >=${REQUIRED_NODE_MAJOR}.x.y clause for the major in .nvmrc" >&2; exit 1; }
+IFS=. read -r _ REQUIRED_NODE_MINOR REQUIRED_NODE_PATCH <<<"${NODE_FLOOR#>=}"
 
 DRY_RUN=0
 ENV_ONLY=0
@@ -251,7 +263,7 @@ require_node_version() {
   if [ "$major" -lt "$REQUIRED_NODE_MAJOR" ] ||
     { [ "$major" -eq "$REQUIRED_NODE_MAJOR" ] && [ "$minor" -lt "$REQUIRED_NODE_MINOR" ]; } ||
     { [ "$major" -eq "$REQUIRED_NODE_MAJOR" ] && [ "$minor" -eq "$REQUIRED_NODE_MINOR" ] && [ "$patch" -lt "$REQUIRED_NODE_PATCH" ]; }; then
-    die "$v is below the app's engines floor ${REQUIRED_NODE_MAJOR}.${REQUIRED_NODE_MINOR}.${REQUIRED_NODE_PATCH} — npm ci and the build will fail on it. Enable a newer node stream (dnf module enable nodejs:22) or the NodeSource repo, then re-run."
+    die "$v is below the app's engines floor ${REQUIRED_NODE_MAJOR}.${REQUIRED_NODE_MINOR}.${REQUIRED_NODE_PATCH} — npm ci and the build will fail on it. Enable a newer node stream (dnf module enable nodejs:${REQUIRED_NODE_MAJOR}) or the NodeSource repo, then re-run."
   fi
   say "node $v satisfies engines >=${REQUIRED_NODE_MAJOR}.${REQUIRED_NODE_MINOR}.${REQUIRED_NODE_PATCH}"
 }
@@ -261,16 +273,16 @@ install_packages() {
     apt)
       run sudo apt-get update
       run sudo apt-get install -y curl git postgresql redis-server
-      run bash -c "curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -"
+      run bash -c "curl -fsSL https://deb.nodesource.com/setup_${REQUIRED_NODE_MAJOR}.x | sudo -E bash -"
       run sudo apt-get install -y nodejs
       ;;
     dnf | yum)
       run sudo "$PKG" install -y curl git postgresql-server redis
-      # RHEL-family ships Node in a stream; the app needs 22.23.4+ (package.json
-      # engines). Enabling it is best-effort — require_node_version below is the
+      # RHEL-family ships Node in a stream; the app needs the .nvmrc major at the
+      # package.json engines floor. Enabling it is best-effort — require_node_version below is the
       # check that actually decides.
       if command -v dnf >/dev/null 2>&1; then
-        run sudo dnf module enable -y nodejs:22 || true
+        run sudo dnf module enable -y "nodejs:${REQUIRED_NODE_MAJOR}" || true
       fi
       run sudo "$PKG" install -y nodejs npm
       if [ "$DRY_RUN" != 1 ] && [ ! -d /var/lib/pgsql/data ]; then

@@ -298,9 +298,9 @@ function Stat({ label, value, hint, tone }: { label: string; value: number | str
                          'text-black dark:text-white';
   return (
     <div className="rounded-xl border-2 border-border/80 bg-card p-4 shadow-sm hover:shadow-md transition-shadow">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/80">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
       <p className={cn('text-3xl font-black mt-1 tabular-nums', toneClass)}>{value}</p>
-      {hint && <p className="text-[11px] font-medium text-muted-foreground/60 mt-1 tabular-nums">{hint}</p>}
+      {hint && <p className="text-[11px] font-medium text-muted-foreground mt-1 tabular-nums">{hint}</p>}
     </div>
   );
 }

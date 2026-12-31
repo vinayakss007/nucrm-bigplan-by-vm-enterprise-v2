@@ -25,16 +25,17 @@ import { readJsonBody } from '@/lib/api/validate';
 import { users, sessions } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { verifyPassword, createToken, hashToken, setSessionCookie, getCurrentUser } from '@/lib/auth/session';
-import { verifyTOTP } from '@/lib/auth/totp';
+import { verifyLoginSecondFactor } from '@/lib/auth/totp-login';
 import { limiters } from '@/lib/rate-limit';
 import { handleError, ValidationError, AuthError, ErrorCode } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { getClientIp } from '@/lib/client-ip';
-import { createHash } from 'crypto';
 import { withAuthLookupContext, withUserContext } from '@/lib/db/rls';
 import { findLoginBlocks, recordFailedAttempt, recordSuccessfulLogin } from '@/lib/security/brute-force';
 import { checkLoginIpAllowed } from '@/lib/ip-whitelist';
 import { apiFail } from '@/lib/api/api-envelope';
+import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
+import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 
 // Mirrors the private SESSION_EXPIRES_DAYS in lib/auth/session.ts (the default
 // createToken() lifetime); the sessions row must expire with the JWT it hashes
@@ -159,8 +160,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    await recordSuccessfulLogin(email, ip, userAgent);
-
     // Check email verification
     if (!user.emailVerified) {
       throw new AuthError('Please verify your email', ErrorCode.AUTH_EMAIL_NOT_VERIFIED);
@@ -174,27 +173,27 @@ export async function POST(request: NextRequest) {
       if (!totpToken) {
         return NextResponse.json({ requires_2fa: true, email: user.email });
       }
-      let valid = verifyTOTP(user.totpSecret ?? '', String(totpToken));
-      if (!valid && user.totpBackupCodes) {
-        const incoming = createHash('sha256').update(String(totpToken).toUpperCase()).digest('hex');
-        const codes: string[] = typeof user.totpBackupCodes === 'string' ? JSON.parse(user.totpBackupCodes) : (user.totpBackupCodes as string[]);
-        if (codes.includes(incoming)) {
-          valid = true;
-          await withUserContext(user.id, async (tx) =>
-            await tx.update(users)
-              .set({ totpBackupCodes: codes.filter((x: string) => x !== incoming) })
-              .where(eq(users.id, user.id))
-          ).catch((e) => devLogger.warn('[v1 auth] Failed to update backup codes', e));
-        }
-      }
-      if (!valid) {
+      // Finding 4: a wrong, replayed or unconsumable code is a failed attempt
+      // (per-email and per-IP lockout, applied by findLoginBlocks above), and the
+      // backup-code consume is the atomic one POST_login uses (#3075).
+      const second = await verifyLoginSecondFactor(user, totpToken);
+      if (!second.ok) {
+        await recordFailedAttempt(email, ip, userAgent, second.reason === 'replayed' ? 'Replayed 2FA code' : 'Invalid 2FA code');
         devLogger.auth('Login', false, email);
         return NextResponse.json({ error: 'Invalid 2FA code', requires_2fa: true }, { status: 401 });
       }
     }
 
+    // Recorded only once both factors are proven, as in POST_login.
+    await recordSuccessfulLogin(email, ip, userAgent);
+
+    // #5303: the tenant "2FA required" policy, same decision as POST_login. A
+    // user without TOTP past the grace period gets an enrollment-only session.
+    const enroll = await loginRequiresTwoFactorEnrollment(user);
+    const sessionDays = enroll ? TWO_FACTOR_ENROLLMENT_SESSION_DAYS : V1_SESSION_EXPIRES_DAYS;
+
     // Create JWT token
-    const token = await createToken(user.id);
+    const token = await createToken(user.id, sessionDays, enroll ? TWO_FACTOR_ENROLLMENT_SCOPE : undefined);
 
     // #2215: persist the session row (token hash + expiry), which the old v1
     // handler never did. A JWT with no public.sessions row is invisible to
@@ -207,19 +206,20 @@ export async function POST(request: NextRequest) {
       await tx.insert(sessions).values({
         userId: user.id,
         tokenHash,
-        expiresAt: new Date(Date.now() + V1_SESSION_EXPIRES_DAYS * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + sessionDays * 24 * 60 * 60 * 1000),
         ipAddress: ip,
         userAgent: userAgent?.slice(0, 255),
       });
     });
 
     // Set session cookie
-    await setSessionCookie(token);
+    await setSessionCookie(token, sessionDays);
 
     // Log successful login
     devLogger.auth('Login', true, email, user.id);
 
     return NextResponse.json({
+      ...(enroll ? { requires_2fa_enrollment: true, redirect: TWO_FACTOR_SETUP_PATH } : {}),
       data: {
         user: {
           id: user.id,

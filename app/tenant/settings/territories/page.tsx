@@ -351,7 +351,7 @@ function TerritoryModal({
                           .map(t => <option key={t.id} value={t.id}>{'  '.repeat(t.depth)}{t.name}</option>)}
                       </select>
                       {allTerritories.length === 0 && (
-                        <p className="text-xs text-muted-foreground mt-1">No territories saved yet — the list read back empty.</p>
+                        <p className="text-xs text-muted-foreground mt-1">No territories saved yet. Create one above to assign it here.</p>
                       )}
                     </>
                   )}

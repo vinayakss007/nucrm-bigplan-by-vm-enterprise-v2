@@ -92,7 +92,7 @@ export default function InboxPage() {
             </div>
             <p className="truncate text-xs text-muted-foreground">{thread.subject || '(no subject)'}</p>
             {thread.lastMessageAt && (
-              <p className="text-[10px] text-muted-foreground/70">{formatDateTimeShort(thread.lastMessageAt)}</p>
+              <p className="text-[10px] text-muted-foreground">{formatDateTimeShort(thread.lastMessageAt)}</p>
             )}
           </button>
         ))}

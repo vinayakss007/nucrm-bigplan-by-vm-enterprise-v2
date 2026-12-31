@@ -12,7 +12,8 @@ import { eq, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { aiAutoFollowupBodySchema } from '@/lib/api/schemas/rest-1';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -44,16 +45,15 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
 
-    let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
-
-    if (typeof body.autoAiEnabled !== 'boolean') {
-      return NextResponse.json({ error: 'autoAiEnabled boolean required' }, { status: 400 });
-    }
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    const parsed = validateBody(aiAutoFollowupBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     const safe = { autoAiEnabled: body.autoAiEnabled };
 
-    const guardResult = await concurrencyGuard(db, tenants, ctx.tenantId, ctx.tenantId, (body as Record<string, unknown>).expectedUpdatedAt as string | Date | null | undefined);
+    const guardResult = await concurrencyGuard(db, tenants, ctx.tenantId, ctx.tenantId, body.expectedUpdatedAt);
     if (guardResult) return guardResult;
 
     const [updated] = await db

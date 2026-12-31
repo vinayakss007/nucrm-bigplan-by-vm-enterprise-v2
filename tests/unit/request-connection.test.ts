@@ -47,13 +47,14 @@ describe('db/request-connection (#1615 pinning primitive)', () => {
     let insideClient: unknown;
     await withPinnedConnection(async () => {
       insideClient = getPinnedClient();
+      // The pinned client is a transparent serialization wrapper over the
+      // acquired client (per-pinned-client query serialization), so it is defined
+      // and delegates to mockClient rather than being it by reference identity.
+      // Queried inside the scope: after it, the client is back in the pool.
+      await (insideClient as { query: (sql: string) => Promise<unknown> }).query('SELECT 42');
     });
 
-    // The pinned client is a transparent serialization wrapper over the
-    // acquired client (per-pinned-client query serialization), so it is defined
-    // and delegates to mockClient rather than being it by reference identity.
     expect(insideClient).toBeDefined();
-    await (insideClient as { query: (sql: string) => Promise<unknown> }).query('SELECT 42');
     expect(mockClient.query).toHaveBeenCalledWith('SELECT 42');
     expect(getPinnedClient()).toBeUndefined();
     expect(mockPool.connect).toHaveBeenCalledTimes(1);

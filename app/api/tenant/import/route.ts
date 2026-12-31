@@ -10,7 +10,8 @@ import { db } from '@/drizzle/db';
 import { contacts, companies, leads, tenants, plans } from '@/drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { tenantImportBodySchema } from '@/lib/api/schemas/api-b-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 /** The transaction handle drizzle gives this route, so a savepoint can be threaded. */
@@ -36,24 +37,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'settings.manage');
     if (deny) return deny;
 
-    const body = await readJsonBody(request);
-    const { entity, records } = body as { entity: string; records: Array<Record<string, string>> };
-
-    if (!entity || !records || !Array.isArray(records)) {
-      return NextResponse.json({ error: 'entity and records[] required' }, { status: 400 });
-    }
-
-    const validEntities = ['contacts', 'companies', 'leads'];
-    if (!validEntities.includes(entity)) {
-      return NextResponse.json({ error: `Invalid entity. Must be one of: ${validEntities.join(', ')}` }, { status: 400 });
-    }
+    const parsed = validateBody(tenantImportBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { entity, records } = parsed.data;
 
     if (records.length === 0) {
       return NextResponse.json({ data: { imported: 0, errors: [] } });
-    }
-
-    if (records.length > 1000) {
-      return NextResponse.json({ error: 'Max 1000 records per import. Use multiple requests for larger datasets.' }, { status: 400 });
     }
 
     // Every valid row is built BEFORE anything writes: the plan gate below needs

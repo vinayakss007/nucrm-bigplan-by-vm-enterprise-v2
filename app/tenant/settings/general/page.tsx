@@ -375,7 +375,7 @@ export default function TenantGeneralSettings() {
             {subdomainAvailable===false && <p className="text-xs text-red-500 mt-1">{subdomainReason || 'This subdomain is already taken. Try another.'}</p>}
           </div>
           <div>
-            <label htmlFor="gen-custom-domain-optional-enterprise-plan" className="block text-xs font-medium text-muted-foreground mb-1">Custom Domain <span className="text-muted-foreground/50">(optional — Enterprise plan)</span></label>
+            <label htmlFor="gen-custom-domain-optional-enterprise-plan" className="block text-xs font-medium text-muted-foreground mb-1">Custom Domain <span className="text-muted-foreground">(optional — Enterprise plan)</span></label>
             <input id="gen-custom-domain-optional-enterprise-plan"
               value={form.custom_domain}
               onChange={e=>setForm(f=>({...f,custom_domain:e.target.value}))}

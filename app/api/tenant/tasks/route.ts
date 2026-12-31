@@ -10,7 +10,9 @@ import { createTaskSchema } from '@/lib/api/schemas';
 import { requireAuth, requirePerm, can } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { tasks, contacts, deals, users, tenants, plans, activities } from '@/drizzle/schema';
-import { eq, and, or, sql, desc, asc, gte, lte, isNull, ilike } from 'drizzle-orm';
+import { eq, and, or, sql, desc, asc, gte, lte, isNull, ilike, inArray } from 'drizzle-orm';
+import { isUuid } from '@/lib/id';
+import { apiFail } from '@/lib/api/api-envelope';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { fireWebhooks } from '@/lib/webhooks';
@@ -35,6 +37,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const contactId = searchParams.get('contact_id');
     const dealId = searchParams.get('deal_id');
     const q = searchParams.get('q')?.trim();
+    const companyId = searchParams.get('company_id');
+    if (companyId && !isUuid(companyId)) return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid company_id'), { status: 400 });
 
     const filters = [
       eq(tasks.tenantId, ctx.tenantId),
@@ -43,6 +47,15 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // Record-scoped reads for the shared Next Action block (#4710).
     if (contactId) filters.push(eq(tasks.contactId, contactId));
     if (dealId) filters.push(eq(tasks.dealId, dealId));
+    // UX audit (company related records): a company's tasks are the ones on
+    // the company itself or on one of its contacts or deals, same tenant only.
+    if (companyId) {
+      filters.push(or(
+        eq(tasks.companyId, companyId),
+        inArray(tasks.contactId, db.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.tenantId, ctx.tenantId), eq(contacts.companyId, companyId), isNull(contacts.deletedAt)))),
+        inArray(tasks.dealId, db.select({ id: deals.id }).from(deals).where(and(eq(deals.tenantId, ctx.tenantId), eq(deals.companyId, companyId), isNull(deals.deletedAt)))),
+      )!);
+    }
     // #3752: the table's search box sends q; filter in SQL so search covers
     // the whole tenant, not only the rows already loaded on this page.
     if (q) filters.push(or(ilike(tasks.title, `%${escapeLike(q)}%`), ilike(tasks.description, `%${escapeLike(q)}%`))!);

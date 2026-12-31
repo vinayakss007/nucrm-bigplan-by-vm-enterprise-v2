@@ -13,6 +13,7 @@
  * bound to the caller's tenantId.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 
 // Track every eq(column, value) call as { table, column, value }.
 interface EqCall { table?: string; column?: string; value: unknown; }
@@ -39,6 +40,9 @@ vi.mock('drizzle-orm', async (importOriginal) => {
   };
 });
 
+// #5304: outbox rows live in memory; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 vi.mock('@/drizzle/db', () => {
   const builder = {
     from: () => ({
@@ -67,6 +71,7 @@ let selectResults: unknown[][] = [];
 
 describe('executeWorkflow — tenant-scoped entity hydration (C-2)', () => {
   beforeEach(() => {
+  fakeOutbox.reset();
     eqCalls.length = 0;
   });
 

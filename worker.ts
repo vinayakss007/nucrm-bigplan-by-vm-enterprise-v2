@@ -21,6 +21,8 @@ import { materializeFileSecrets } from '@/lib/secrets-file';
 import { errorText } from '@/lib/error-redaction';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 import { JOB_TYPES } from '@/lib/queue/index';
+import { resolvePoolSizing } from '@/lib/db/pool-budget';
+import { fitWorkerConcurrency, describeConcurrencyPlan } from '@/lib/db/pool-concurrency';
 import type { AnalyticsEvent } from '@/lib/analytics/store';
 
 // #2123: read bind-mounted secret files into process.env before any config is
@@ -110,6 +112,20 @@ logger.info('[Worker] Background worker starting...');
 logger.info('[Worker] Redis URL:', { url: REDIS_URL.replace(/\/\/.*:.*@/, '//*****@') });
 
 const startTime = Date.now();
+
+// Finding 5: the queues below asked for 39 concurrent jobs against a pool of
+// about 6 (#5269). Scale them to the pool share, keeping these numbers as the
+// ceiling. tenantCleanup and backup stay at 1 and count toward the total.
+const JOB_POOL_MAX = resolvePoolSizing(process.env).size;
+const JOB_PLAN = fitWorkerConcurrency({
+  email: 5, notification: 5, bulkEmail: 3, automation: 5, analytics: 5, leadWarming: 3,
+  whatsappWebhook: 2, webhook: 5, tenantCleanup: 1, export: 2, backup: 1, contactImport: 2,
+}, JOB_POOL_MAX);
+const JOB_CONCURRENCY = JOB_PLAN.concurrency as Record<
+  'email' | 'notification' | 'bulkEmail' | 'automation' | 'analytics' | 'leadWarming' |
+  'whatsappWebhook' | 'webhook' | 'export' | 'contactImport', number>;
+if (JOB_PLAN.fits) logger.info(describeConcurrencyPlan(JOB_PLAN, JOB_POOL_MAX));
+else logger.warn(describeConcurrencyPlan(JOB_PLAN, JOB_POOL_MAX));
 // Email queue worker
 const emailWorker = new Worker(
   'send-email',
@@ -173,7 +189,7 @@ const emailWorker = new Worker(
       throw error;
     }
   },
-  { connection: createRedisConnection(), concurrency: 5, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.email, ...JOB_RETENTION }
 );
 
 // Notification queue worker
@@ -215,7 +231,7 @@ const notificationWorker = new Worker(
       throw error;
     }
   },
-  { connection: createRedisConnection(), concurrency: 5, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.notification, ...JOB_RETENTION }
 );
 
 // Bulk emails worker
@@ -276,7 +292,7 @@ const bulkEmailWorker = new Worker(
     logger.info(`[Bulk Email Worker] Completed: ${results.filter(r => r.success).length}/${results.length} sent`);
     return { total: recipients.length, success: results.filter(r => r.success).length, results };
   },
-  { connection: createRedisConnection(), concurrency: 3, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.bulkEmail, ...JOB_RETENTION }
 );
 
 // Automation queue worker
@@ -306,7 +322,7 @@ const automationWorker = new Worker(
       throw error;
     }
   },
-  { connection: createRedisConnection(), concurrency: 5, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.automation, ...JOB_RETENTION }
 );
 
 // Analytics ingest worker (#4806): the tracking firehose writes here instead
@@ -317,7 +333,7 @@ const analyticsWorker = new Worker(
     const { getAnalyticsStore } = await import('@/lib/analytics/store');
     await getAnalyticsStore().recordEvent(job.data as AnalyticsEvent);
   },
-  { connection: createRedisConnection(), concurrency: 5, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.analytics, ...JOB_RETENTION }
 );
 
 // Lead warming worker (premium feature: auto-send festival/birthday greetings)
@@ -534,7 +550,7 @@ const leadWarmingWorker = new Worker(
       throw error;
     }
   },
-  { connection: createRedisConnection(), concurrency: 3, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.leadWarming, ...JOB_RETENTION }
 );
 
 // WhatsApp webhook worker (#1256) — retried consumption of inbound
@@ -546,7 +562,7 @@ const whatsappWebhookWorker = new Worker(
     const { processWhatsAppPayload } = await import('@/lib/whatsapp/webhook-processor');
     await processWhatsAppPayload(job.data);
   },
-  { connection: createRedisConnection(), concurrency: 2, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.whatsappWebhook, ...JOB_RETENTION }
 );
 
 // Webhook delivery worker
@@ -602,7 +618,7 @@ const webhookWorker = new Worker(
       throw error;
     }
   },
-  { connection: createRedisConnection(), concurrency: 5, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.webhook, ...JOB_RETENTION }
 );
 
 const tenantCleanupWorker = new Worker(
@@ -663,7 +679,7 @@ const exportWorker = new Worker(
     }
     return { rows: csv.split('\n').length - 1, entityType };
   },
-  { connection: createRedisConnection(), concurrency: 2, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.export, ...JOB_RETENTION }
 );
 
 // Backup / restore worker (#4993) — moved out of the HTTP request so a long
@@ -704,7 +720,7 @@ const contactImportWorker = new Worker(
     logger.info(`[Contact Import Worker] Job ${job.id}: imported=${results.imported} updated=${results.updated} skipped=${results.skipped}`);
     return results;
   },
-  { connection: createRedisConnection(), concurrency: 2, ...JOB_RETENTION }
+  { connection: createRedisConnection(), concurrency: JOB_CONCURRENCY.contactImport, ...JOB_RETENTION }
 );
 
 // ── Dead-letter / poison-message visibility (#M4) ────────────────────────────

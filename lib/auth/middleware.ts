@@ -9,8 +9,10 @@ import { db } from '@/drizzle/db';
 import { tenants, users, sessions, tenantMembers, roles } from '@/drizzle/schema';
 import { eq, and, gt, or, sql, desc, asc } from 'drizzle-orm';
 import { verifyToken, hashToken } from '@/lib/auth/session';
+import { twoFactorEnrollmentGate } from '@/lib/auth/two-factor-enrollment';
 import { setTenantContext, setSuperAdminContext, withUserContext, NO_TENANT_SENTINEL } from '@/lib/db/rls';
 import { tryApiKeyAuth } from '@/lib/auth/api-key';
+import { apiKeyRouteDenial } from '@/lib/auth/api-key-route-scope';
 import { checkApiKeyCallQuota } from '@/lib/usage/api-key-quota';
 import { requestContext, withRequestId } from '@/lib/tenant/request-context';
 import { shareInFlight } from '@/lib/in-flight';
@@ -193,7 +195,6 @@ async function isCachedContextStillAuthorized(
       const currentVersion = role?.updatedAt ? new Date(role.updatedAt).getTime() : 0;
       if (currentVersion > cachedVersion) return false;
     }
-
     return true;
   });
 }
@@ -235,6 +236,10 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
         );
       }
       apiKeyCtx.authMethod = 'api_key';
+      // Audit 2026-12-30 finding 2: on /api/tenant/* a key is checked against
+      // its scopes here, because many tenant routes call only requireAuth.
+      const scopeDenied = apiKeyRouteDenial(apiKeyCtx, request.nextUrl?.pathname ?? new URL(request.url).pathname, request.method);
+      if (scopeDenied) return scopeDenied;
       await setTenantContext(apiKeyCtx.tenantId, apiKeyCtx.userId);
       const overQuota = await checkApiKeyCallQuota(apiKeyCtx); // #2432: after setTenantContext (RLS); fails open
       if (overQuota) return overQuota;
@@ -263,11 +268,11 @@ export async function requireAuth(request: NextRequest): Promise<AuthContext | N
 
     const payload = await verifyToken(token);
     if (!payload) {
-      return NextResponse.json(
-        { error: 'Invalid or expired token' },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
     }
+    // A tenant requiring 2FA gave this user an enrollment-only session (POST_login).
+    const enrollmentBlock = twoFactorEnrollmentGate(payload.scope, request.nextUrl?.pathname ?? new URL(request.url).pathname);
+    if (enrollmentBlock) return enrollmentBlock;
 
     const tokenHash = await hashToken(token);
 

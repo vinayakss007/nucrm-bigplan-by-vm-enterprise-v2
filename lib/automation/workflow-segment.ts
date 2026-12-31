@@ -14,6 +14,8 @@ import { eq, and, sql } from 'drizzle-orm';
 import { deliverDeferredActions, type DeferredAction } from './workflow-action-node';
 import { WorkflowSuspended, type WaitResumeState } from './workflow-wait';
 import { updateExecution } from './workflow-execution-status';
+import { finaliseIfDrained, markFinishPending, outboxFailures, runFailureMessage } from './workflow-outbox';
+import { withConnectionReleased } from '@/lib/db/request-connection';
 
 export interface WorkflowNode {
   id: string;
@@ -31,7 +33,9 @@ export interface WorkflowNode {
  * pooled connection and every row lock the run had taken). External sends are
  * queued in `outbox` and delivered only after their segment commits, so a
  * rolled-back segment never leaves a message that was sent without the DB
- * writes that went with it.
+ * writes that went with it. Each queued send is also an outbox row (#5304),
+ * committed with its segment, so a crash after the commit leaves it to the
+ * resume-workflow-waits sweep instead of losing it.
  */
 export interface WalkState {
   nodes: WorkflowNode[];
@@ -100,8 +104,17 @@ export async function runSegment(
     walk.delayMs = delayMs;
     return 'inline-wait';
   }
-  // With sends still queued the run is not done until they are delivered.
-  if (walk.outbox.length > 0) return 'unfinished';
+  // With sends still queued the run is not done until they are delivered. The
+  // marker lets whoever delivers the last one (this process or the sweep, if
+  // this one dies first) write the final status (#5304).
+  if (walk.outbox.length > 0) {
+    await markFinishPending(tx, walk.executionId, {
+      actionFailures: [...walk.actionFailures],
+      outboxIds: walk.outbox.map((item) => item.outboxId),
+      ctx: walk.ctx,
+    });
+    return 'unfinished';
+  }
   await finishRun(tx, walk);
   return 'finished';
 }
@@ -110,6 +123,13 @@ export async function runSegment(
  * After a segment commits: deliver its queued sends, then either write the
  * final status, or sleep through the inline wait (no transaction open) and run
  * the next segment. Returns how the last segment ended.
+ *
+ * The sends and the sleep run with the caller's pinned client handed back to
+ * the pool (withConnectionReleased; finder report finding 5). Dispatch runs a
+ * whole workflow inside one withFreshTenantPin, so ending the transaction was
+ * not enough: the pinned client stayed checked out, idle, for up to
+ * INLINE_WAIT_MAX_MS per wait. The next segment's first query checks out a
+ * client again with the run's tenant GUCs restored.
  */
 export async function runAfterCommit(
   walk: WalkState,
@@ -120,9 +140,11 @@ export async function runAfterCommit(
   let end = first;
   for (;;) {
     const failuresBefore = walk.actionFailures.length;
-    await deliverDeferredActions(db, walk.outbox, walk.actionFailures);
+    await withConnectionReleased(() => deliverDeferredActions(db, walk.outbox, walk.actionFailures));
     if (end === 'unfinished') {
-      await finishRun(db, walk);
+      // From the marker and the outbox rows, so a send the sweep took over
+      // still counts; a no-op until the last row is done.
+      await finaliseIfDrained(walk.tenantId, walk.executionId);
       return 'finished';
     }
     if (end === 'suspended' && walk.suspended && walk.actionFailures.length > failuresBefore) {
@@ -130,7 +152,7 @@ export async function runAfterCommit(
     }
     if (end !== 'inline-wait') return end;
 
-    await new Promise(r => setTimeout(r, walk.delayMs));
+    await withConnectionReleased(() => new Promise(r => setTimeout(r, walk.delayMs)));
     const next: { end: SegmentEnd } = { end: 'finished' };
     await db.transaction(async (tx) => {
       next.end = await runSegment(tx, walk, failInTx, walkGraph);
@@ -164,17 +186,15 @@ async function saveWait(
       : byId);
 }
 
-/** Write the run's terminal status from the failures collected so far (#3139). */
+/**
+ * Write the run's terminal status from the failures collected so far (#3139),
+ * plus any send of an earlier segment that the outbox sweep delivered (#5304).
+ */
 async function finishRun(dbOrTx: NodePgDatabase | typeof db, walk: WalkState): Promise<void> {
+  const failures = [...walk.actionFailures, ...await outboxFailures(dbOrTx, walk.executionId, [])];
   // Any failed action => 'failed' run (chk allows it; no migration needed).
-  if (walk.actionFailures.length > 0) {
-    await updateExecution(
-      dbOrTx,
-      walk.executionId,
-      'failed',
-      walk.ctx,
-      `${walk.actionFailures.length} action(s) failed: ${walk.actionFailures.join('; ')}`.slice(0, 500),
-    );
+  if (failures.length > 0) {
+    await updateExecution(dbOrTx, walk.executionId, 'failed', walk.ctx, runFailureMessage(failures));
   } else {
     await updateExecution(dbOrTx, walk.executionId, 'completed', walk.ctx);
   }

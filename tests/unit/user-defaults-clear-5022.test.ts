@@ -61,7 +61,8 @@ vi.mock('@/lib/errors-server', () => ({
   logError: () => undefined,
   tenantMeta: () => ({}),
 }));
-vi.mock('@/lib/api/validate', () => ({
+vi.mock('@/lib/api/validate', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')),
   readJsonBody: async () => h.mockBody,
 }));
 vi.mock('@/lib/api/with-api-route', () => ({

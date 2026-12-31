@@ -44,22 +44,10 @@ import {
   hydrateDraftContext,
   interpolate,
   SEED_DRAFT_TEMPLATES,
-  type EntityType,
 } from '@/lib/ai/draft';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { aiDraftBodySchema } from '@/lib/api/schemas/rest-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
-
-interface PostBody {
-  template_id?: string;
-  template_slug?: string;
-  entity_type?: string;
-  entity_id?: string;
-  custom_instructions?: string;
-}
-
-function isEntityType(s: unknown): s is EntityType {
-  return s === 'contact' || s === 'deal' || s === 'company' || s === 'lead' || s === 'ticket';
-}
 
 export const POST = withApiRoute(async (req: NextRequest) => {
   try {
@@ -88,14 +76,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       }, { status: 403 });
     }
 
-    let body: PostBody;
-    try { body = await readJsonBody(req) as PostBody; } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
-    if (!isEntityType(body.entity_type)) {
-      return NextResponse.json({ error: 'entity_type must be contact, deal, company, lead or ticket' }, { status: 400 });
-    }
-    if (typeof body.entity_id !== 'string' || body.entity_id.length < 8) {
-      return NextResponse.json({ error: 'entity_id required' }, { status: 400 });
-    }
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    const parsed = validateBody(aiDraftBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Resolve the template — DB row, then seed, then a "no-template" generic fallback.
     let systemPrompt = '';

@@ -232,7 +232,7 @@ export default function LeadScoringRulesPage() {
               )}
               {rules.map((r, i) => (
                 <tr key={r.id} className={cn(!r.active && 'opacity-50')}>
-                  <td className="px-4 py-3 text-muted-foreground/60 text-xs font-mono">{i + 1}</td>
+                  <td className="px-4 py-3 text-muted-foreground text-xs font-mono">{i + 1}</td>
                   <td className="px-4 py-3">
                     <div className="font-medium">{r.factor}</div>
                     {r.condition && <code className="text-[11px] bg-muted px-1 rounded text-muted-foreground">{r.condition}</code>}

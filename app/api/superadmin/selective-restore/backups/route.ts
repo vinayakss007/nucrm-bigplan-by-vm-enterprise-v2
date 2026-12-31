@@ -16,6 +16,7 @@ import { parseBackupFile, formatFileSize } from '@/lib/restore/backup-parser';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
+import { selectiveRestoreUploadFormSchema } from '@/lib/api/schemas/api-a-1';
 
 const UPLOAD_DIR = join(process.cwd(), 'uploads', 'backups');
 
@@ -104,12 +105,17 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // Handle multipart form data
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
-      const file = formData.get('file') as File | null;
-      const backupType = (formData.get('backup_type') as string) || 'full';
-
-      if (!file) {
+      // #5308: a missing file, a text part named "file" or an oversized
+      // backup_type all get the same 400 the missing-file check gave.
+      const form = selectiveRestoreUploadFormSchema.safeParse({
+        file: formData.get('file') ?? undefined,
+        backup_type: formData.get('backup_type') ?? undefined,
+      });
+      if (!form.success) {
         return NextResponse.json(apiFail('BAD_REQUEST', 'No file provided'), { status: 400 });
       }
+      const { file } = form.data;
+      const backupType = form.data.backup_type || 'full';
 
       const fileName = file.name;
       if (!fileName.endsWith('.sql') && !fileName.endsWith('.sql.gz')) {

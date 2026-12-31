@@ -72,6 +72,8 @@ const H = vi.hoisted(() => {
     const chain: Record<string, unknown> = {};
     chain.from = () => chain;
     chain.innerJoin = () => chain;
+    // The reset route's 2FA-policy lookup orders the user's memberships.
+    chain.orderBy = () => chain;
     chain.where = (f: SQL) => { captured = f; return chain; };
     chain.limit = () => {
       if (captured) record({ kind: 'select' }, captured);

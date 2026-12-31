@@ -24,10 +24,11 @@ export const Card: React.FC<CardProps> = ({
   onClick,
 }) => {
   const baseStyles = clsx(
-    'bg-card text-card-foreground border border-border rounded-xl transition-all duration-200',
+    // Resting state: 1px border + soft shadow (--card-shadow in app/globals.css).
+    'bg-card text-card-foreground border border-border rounded-xl shadow-card transition-all duration-200',
     {
-      'hover:shadow-lg cursor-pointer': hoverable,
-      'shadow-md': !hoverable,
+      // Hoverable cards lift slightly; no lift under reduced motion.
+      'hover:shadow-card-hover hover:-translate-y-px motion-reduce:hover:translate-y-0 cursor-pointer': hoverable,
       'p-3': padding === 'sm',
       'p-4': padding === 'md',
       'p-6': padding === 'lg',
@@ -40,7 +41,7 @@ export const Card: React.FC<CardProps> = ({
   // becomes a real keyboard target (Enter/Space activate, visible focus ring).
   return onClick ? (
     <div
-      className={clsx(baseStyles, 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500')}
+      className={clsx(baseStyles, 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
       role="button"
       tabIndex={0}
       onClick={onClick}

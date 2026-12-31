@@ -21,7 +21,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { userDefaultsBodySchema } from '@/lib/api/schemas/rest-1';
 import { concurrencyGuard, updatedAtMs } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -30,7 +31,7 @@ const VALID = {
   theme:           ['light', 'dark', 'system'],
   font_size:       ['small', 'normal', 'large', 'xl'],
   ui_density:      ['compact', 'cozy', 'comfy'],
-  accent_color:    ['violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate'],
+  accent_color:    ['brand', 'violet', 'indigo', 'blue', 'cyan', 'emerald', 'amber', 'rose', 'slate'],
   sidebar_default: ['expanded', 'collapsed'],
   date_format:     ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'],
   time_format:     ['12h', '24h'],
@@ -61,7 +62,7 @@ const BOOLEAN_KEYS = [
   'reduce_motion', 'high_contrast', 'show_avatars',
   'links_open_new_tab', 'keyboard_shortcuts_enabled', 'sticky_filters',
   'show_tips', 'autosave_drafts', 'show_keyboard_hints', 'auto_cc_self',
-];
+] as const;
 const ALLOWED_KEYS: readonly string[] = [
   ...STRING_VALIDATED,
   ...NUMBER_VALIDATED,
@@ -96,11 +97,12 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
-    let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    const parsed = validateBody(userDefaultsBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const incoming = body.user_defaults;
-    if (!incoming || typeof incoming !== 'object')
-      return NextResponse.json(apiFail('BAD_REQUEST', 'user_defaults object required'), { status: 400 });
 
     const safe: Record<string, unknown> = {};
 
@@ -148,7 +150,7 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json(apiFail('BAD_REQUEST', 'No valid fields to update'), { status: 400 });
     }
 
-    const guardResult = await concurrencyGuard(db, tenants, ctx.tenantId, ctx.tenantId, (body as Record<string, unknown>).expectedUpdatedAt as string | Date | null | undefined);
+    const guardResult = await concurrencyGuard(db, tenants, ctx.tenantId, ctx.tenantId, body.expectedUpdatedAt);
     if (guardResult) return guardResult;
 
     const [updated] = await db

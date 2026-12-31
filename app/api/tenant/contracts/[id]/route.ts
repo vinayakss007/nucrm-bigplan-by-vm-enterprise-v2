@@ -13,7 +13,8 @@ import { contracts } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { contractUpdateBodySchema } from '@/lib/api/schemas/api-b-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -63,27 +64,30 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (deny) return deny;
 
     const contractId = (await params).id;
-    const body = await readJsonBody(req);
+    const parsed = validateBody(contractUpdateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+
+    const allowedFields: Partial<typeof contracts.$inferInsert> = {};
 
     // Validate numeric fields.
     // #2256: contract value must be >= 0, mirroring chk_contracts_total_value_nonneg.
     if (body.totalValue !== undefined) {
-      const v = parseFloat(body.totalValue);
+      const v = parseFloat(String(body.totalValue));
       if (isNaN(v)) {
         return NextResponse.json(apiFail('BAD_REQUEST', 'totalValue must be a valid number'), { status: 400 });
       }
       if (v < 0) {
         return NextResponse.json(apiFail('BAD_REQUEST', 'totalValue must be non-negative'), { status: 400 });
       }
-      body.totalValue = v;
+      // The numeric column takes the parsed number as before (pg serialises it).
+      allowedFields.totalValue = v as unknown as string;
     }
 
- 
- 
-    const allowedFields: Partial<typeof contracts.$inferInsert> = {};
-    const mutable = ['title', 'status', 'contractType', 'startDate', 'endDate', 'totalValue', 'terms', 'notes', 'billingFrequency'] as const;
+    const mutable = ['title', 'status', 'contractType', 'startDate', 'endDate', 'terms', 'notes', 'billingFrequency'] as const;
     for (const key of mutable) {
-      if (body[key] !== undefined) allowedFields[key] = body[key];
+      const value = body[key];
+      if (value !== undefined) (allowedFields as Record<string, unknown>)[key] = value;
     }
 
     if (Object.keys(allowedFields).length === 0) {

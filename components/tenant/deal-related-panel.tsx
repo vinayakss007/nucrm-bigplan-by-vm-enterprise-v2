@@ -115,7 +115,7 @@ export default function DealRelatedPanel({ dealId }: { dealId: string }) {
     <div className="space-y-6">
       {loadError && (
         <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-          Some related records could not be loaded — empty sections here would be a lie.
+          Some related records could not be loaded, so quotes, invoices or follow-ups may be missing below.
         </div>
       )}
       {/* Follow-ups */}

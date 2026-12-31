@@ -11,6 +11,7 @@ import { timingSafeEqual } from 'crypto';
 import { logError } from '@/lib/errors-server';
 import { withOAuthClientLookupContext, withTokenIssueContext, type RlsTransaction } from '@/lib/db/rls';
 import { hashTokenCredential } from '@/lib/auth/token-hash';
+import { oauthRevokeFormSchema, type OAuthRevokeForm } from '@/lib/api/schemas/api-a-1';
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,14 +27,23 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    const token = formData.get('token') as string;
-    const tokenTypeHint = formData.get('token_type_hint') as string;
-    const clientId = formData.get('client_id') as string;
-    const clientSecret = formData.get('client_secret') as string;
+    // #5308: a file part or an oversized value is a malformed request, answered
+    // in the same RFC 7009 `invalid_request` shape as missing credentials.
+    const parsed = oauthRevokeFormSchema.safeParse({
+      token: formData.get('token') ?? undefined,
+      token_type_hint: formData.get('token_type_hint') ?? undefined,
+      client_id: formData.get('client_id') ?? undefined,
+      client_secret: formData.get('client_secret') ?? undefined,
+    });
+    const form: OAuthRevokeForm = parsed.success ? parsed.data : {};
+    const token = form.token;
+    const tokenTypeHint = form.token_type_hint;
+    const clientId = form.client_id;
+    const clientSecret = form.client_secret;
 
-    if (!clientId || !clientSecret) {
+    if (!parsed.success || !clientId || !clientSecret) {
       return NextResponse.json(
-        { error: 'invalid_request', error_description: 'Missing client credentials' },
+        { error: 'invalid_request', error_description: parsed.success ? 'Missing client credentials' : 'Malformed request parameters' },
         { status: 400 }
       );
     }

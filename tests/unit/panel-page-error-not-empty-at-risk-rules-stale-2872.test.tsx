@@ -310,7 +310,8 @@ describe('the stage picker names a failed pipelines read instead of showing only
     mount(ok(RULES), failed('Request failed (503)'));
     openEditor();
     expect(alerts()).toMatch(/Could not load stages for this picker: Request failed \(503\)/);
-    expect(alerts()).toMatch(/An empty picker here would be a lie/);
+    expect(alerts()).toMatch(/Stages are unavailable until they load/);
+    expect(alerts()).not.toMatch(/would be a lie/);
     expect(screen.getByRole('combobox')).toBeTruthy();
     expect(screen.queryByRole('option', { name: 'Negotiation' })).toBeNull();
   });

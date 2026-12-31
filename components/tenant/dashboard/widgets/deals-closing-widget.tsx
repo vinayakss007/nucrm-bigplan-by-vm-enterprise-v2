@@ -23,17 +23,17 @@ export default function DealsClosingWidget({ data }: WidgetProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Closing Soon</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Closing Soon</p>
         <Link href="/tenant/deals" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
       </div>
       {items.length === 0 ? (
-        <p className="text-xs font-medium text-muted-foreground/70 text-center py-5">No deals closing soon</p>
+        <p className="text-xs font-medium text-muted-foreground text-center py-5">No deals closing soon</p>
       ) : (
         <div className="divide-y divide-border">
           {items.map((d: Record<string, unknown>) => {
             const deal = d as { id: string; title: string; stage: string; value: number };
             return (
-              <Link key={deal.id} href="/tenant/deals" className="flex items-center gap-2 py-2 first:pt-0 last:pb-0 hover:bg-accent/20 transition-colors -mx-3 px-3 rounded">
+              <Link key={deal.id} href={`/tenant/deals/${deal.id}`} className="flex items-center gap-2 py-2 first:pt-0 last:pb-0 hover:bg-accent/20 transition-colors -mx-3 px-3 rounded">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold truncate">{deal.title}</p>
                   <span className={cn('text-xs font-semibold px-1.5 py-0.5 rounded', STAGE_COLORS[deal.stage] || STAGE_COLORS['lead'])}>

@@ -6,6 +6,7 @@
 "use client"
 
 import { useState, useCallback, useMemo } from 'react'
+import { PageHeader } from '@/components/shared/page-header'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useOpenCreateParam } from '@/hooks/use-open-create-param'
@@ -353,19 +354,14 @@ export default function CompaniesDataTable({ initialCompanies, initialTotal, per
 
   return (
     <div className="space-y-4 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold">Companies</h1>
-          <p className="text-sm text-muted-foreground">{total.toLocaleString()} total</p>
-        </div>
-        {permissions.canCreate && (
+      <PageHeader icon={Building2} title="Companies" description={`${total.toLocaleString()} total`}
+        actions={permissions.canCreate && (
           <Button onClick={() => setShowForm(!showForm)}>
             <Plus className="w-4 h-4 mr-2" />
             Add Company
           </Button>
         )}
-      </div>
+      />
 
       {/* Add Company Form */}
       {showForm && (
@@ -427,11 +423,11 @@ export default function CompaniesDataTable({ initialCompanies, initialTotal, per
       )}
 
       {/* DataTable */}
-      {loadError && <div className="p-3"><InlineErrorState message={`Could not load companies — an empty list here would be a lie. (${loadError})`} onRetry={() => void loadData(pagination.pageIndex)} /></div>}
+      {loadError && <div className="p-3"><InlineErrorState message={`Could not load companies: ${loadError}`} onRetry={() => void loadData(pagination.pageIndex)} /></div>}
       {Object.keys(optionErrors).length > 0 && (
         <div className="p-3">
           <InlineErrorState
-            message={`Bulk action options could not be loaded (${Object.keys(optionErrors).join(', ')}). An empty picker here would be a lie.`}
+            message={`Bulk action options could not be loaded (${Object.keys(optionErrors).join(', ')}), so those pickers are unavailable.`}
             onRetry={retryOptions}
           />
         </div>

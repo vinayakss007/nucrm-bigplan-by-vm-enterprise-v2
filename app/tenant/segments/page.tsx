@@ -6,6 +6,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import { formatDate } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -106,10 +107,9 @@ export default function SegmentsPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Segments</h1>
-        <Button onClick={() => setShowCreate(true)}><Plus className="w-4 h-4 mr-2" />New Segment</Button>
-      </div>
+      <PageHeader icon={PieChart} title="Segments"
+        actions={<Button onClick={() => setShowCreate(true)}><Plus className="w-4 h-4 mr-2" />New Segment</Button>}
+      />
 
       {showCreate && (
         <div className="border rounded-lg p-4 space-y-3 bg-card">
