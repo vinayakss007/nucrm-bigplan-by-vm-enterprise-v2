@@ -246,7 +246,8 @@ describe('POST /api/tenant/leads — lead_oid collision retry (#2343)', () => {
     m.state.txFailsWithFk23503 = true;
     const res = await POST(leadRequest());
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: 'Invalid reference' });
+    // 0172's mapping names the refused link column for #5481's FKs too.
+    expect(await res.json()).toEqual({ error: 'Invalid reference: contact_id' });
     expect(m.db.transaction).toHaveBeenCalledTimes(1);
   });
 });
