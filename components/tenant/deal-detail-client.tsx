@@ -18,6 +18,7 @@ import { clientLogError } from '@/lib/client-logger';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import DocumentsPanel from '@/components/documents/documents-panel';
 import DealRelatedPanel from '@/components/tenant/deal-related-panel';
+import CustomFieldsPanel from '@/components/tenant/records/custom-fields-panel';
 import DealTimeline from '@/components/tenant/deal-timeline';
 import DealForecast from '@/components/tenant/deal-forecast';
 import { QuickAddTask } from '@/components/tenant/quick-add-task';
@@ -453,10 +454,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                 </div>
               )}
               <div className="pt-2 border-t border-border text-xs text-muted-foreground space-y-1.5">
-                <div className="flex justify-between">
-                  <span>Created</span>
-                  <span className="font-medium text-foreground">{formatRelativeTime(deal.created_at)}</span>
-                </div>
+                <div className="flex justify-between"><span>Created</span><span className="font-medium text-foreground">{formatRelativeTime(deal.created_at)}</span></div>
               </div>
             </div>
             {(deal.description || deal.notes) && (
@@ -465,6 +463,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                 <p className="text-sm text-muted-foreground whitespace-pre-wrap">{deal.description || deal.notes}</p>
               </div>
             )}
+            <CustomFieldsPanel entityType="deal" entityId={deal.id} />
           </div>
 
           {/* Related Tasks */}
