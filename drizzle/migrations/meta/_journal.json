@@ -1205,6 +1205,13 @@
       "when": 1798351663736,
       "tag": "0169_tenant_scoped_links",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1798438063736,
+      "tag": "0170_validate_tenant_scoped_links",
+      "breakpoints": true
     }
   ]
 }
