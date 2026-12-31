@@ -28,16 +28,19 @@ interface Parent {
   deletedAt: PgColumn;
   assignedTo: PgColumn;
   createdBy: PgColumn;
-  /** Permission prefix and record-grant entity type, e.g. 'contacts'. */
+  /** Record-grant entity type, e.g. 'contacts'. */
   entity: string;
+  /** Literal permission ids, so the #3402 vocabulary screen can see them. */
+  viewPerm: string;
+  viewAllPerm: string;
 }
 
 const PARENTS: Readonly<Record<string, Parent>> = {
-  contact: { table: contacts, id: contacts.id, tenantId: contacts.tenantId, deletedAt: contacts.deletedAt, assignedTo: contacts.assignedTo, createdBy: contacts.createdBy, entity: 'contacts' },
-  deal: { table: deals, id: deals.id, tenantId: deals.tenantId, deletedAt: deals.deletedAt, assignedTo: deals.assignedTo, createdBy: deals.createdBy, entity: 'deals' },
-  company: { table: companies, id: companies.id, tenantId: companies.tenantId, deletedAt: companies.deletedAt, assignedTo: companies.assignedTo, createdBy: companies.createdBy, entity: 'companies' },
-  task: { table: tasks, id: tasks.id, tenantId: tasks.tenantId, deletedAt: tasks.deletedAt, assignedTo: tasks.assignedTo, createdBy: tasks.createdBy, entity: 'tasks' },
-  lead: { table: leads, id: leads.id, tenantId: leads.tenantId, deletedAt: leads.deletedAt, assignedTo: leads.assignedTo, createdBy: leads.createdBy, entity: 'leads' },
+  contact: { table: contacts, id: contacts.id, tenantId: contacts.tenantId, deletedAt: contacts.deletedAt, assignedTo: contacts.assignedTo, createdBy: contacts.createdBy, entity: 'contacts', viewPerm: 'contacts.view', viewAllPerm: 'contacts.view_all' },
+  deal: { table: deals, id: deals.id, tenantId: deals.tenantId, deletedAt: deals.deletedAt, assignedTo: deals.assignedTo, createdBy: deals.createdBy, entity: 'deals', viewPerm: 'deals.view', viewAllPerm: 'deals.view_all' },
+  company: { table: companies, id: companies.id, tenantId: companies.tenantId, deletedAt: companies.deletedAt, assignedTo: companies.assignedTo, createdBy: companies.createdBy, entity: 'companies', viewPerm: 'companies.view', viewAllPerm: 'companies.view_all' },
+  task: { table: tasks, id: tasks.id, tenantId: tasks.tenantId, deletedAt: tasks.deletedAt, assignedTo: tasks.assignedTo, createdBy: tasks.createdBy, entity: 'tasks', viewPerm: 'tasks.view', viewAllPerm: 'tasks.view_all' },
+  lead: { table: leads, id: leads.id, tenantId: leads.tenantId, deletedAt: leads.deletedAt, assignedTo: leads.assignedTo, createdBy: leads.createdBy, entity: 'leads', viewPerm: 'leads.view', viewAllPerm: 'leads.view_all' },
 };
 
 /** True when the caller may see record `entityId` of `entityType` ('contact', 'deal', …, 'note'). */
@@ -61,7 +64,7 @@ export async function canSeeAttachmentParent(
 
   const parent = PARENTS[entityType];
   if (!parent) return ctx.isAdmin || ctx.isSuperAdmin;
-  if (!can(ctx, `${parent.entity}.view`)) return false;
+  if (!can(ctx, parent.viewPerm)) return false;
 
   const [row] = await client
     .select({ assignedTo: parent.assignedTo, createdBy: parent.createdBy })
@@ -69,7 +72,7 @@ export async function canSeeAttachmentParent(
     .where(and(eq(parent.id, entityId), eq(parent.tenantId, ctx.tenantId), isNull(parent.deletedAt)))
     .limit(1);
   if (!row) return false;
-  if (can(ctx, `${parent.entity}.view_all`)) return true;
+  if (can(ctx, parent.viewAllPerm)) return true;
   if (row.assignedTo === ctx.userId || row.createdBy === ctx.userId) return true;
   return hasRecordGrant(ctx, parent.entity, entityId, 'read');
 }
