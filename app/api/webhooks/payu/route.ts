@@ -16,6 +16,7 @@ import { withQuoteWebhookLookupContext } from '@/lib/db/quote-webhook-context';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { logger } from '@/lib/logger';
 import { apiFail } from '@/lib/api/api-envelope';
+import { payuCallbackSchema } from '@/lib/api/schemas/zod-last';
 
 /**
  * POST /api/webhooks/payu
@@ -114,6 +115,20 @@ async function handlePayu(request: NextRequest) {
     if (!isValid) {
       void logError({ error: 'PayU hash verification failed', context: 'webhooks/payu hash-verify', level: 'warning', metadata: { txnid } });
       return NextResponse.json(apiFail('HASH_VERIFICATION_FAILED', 'Hash verification failed'), { status: 400 });
+    }
+
+    // #5308: validate the verified fields; the hash check above ran on the
+    // form values exactly as posted. A genuine callback that fails here would
+    // fail the same way on every retry, so it is acknowledged (200), not retried.
+    const parsed = payuCallbackSchema.safeParse(Object.fromEntries(formData.entries()));
+    if (!parsed.success) {
+      void logError({
+        error: 'PayU callback failed validation',
+        context: 'webhooks/payu payload',
+        level: 'warning',
+        metadata: { txnid: txnid.slice(0, 100), issues: parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) },
+      });
+      return NextResponse.json({ received: true, processed: false, reason: 'invalid_payload' });
     }
 
     // Extract quoteId from txnid format: NUCRM_{quoteId}_{random}

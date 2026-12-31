@@ -13,6 +13,7 @@ import { db } from '@/drizzle/db';
 import { documents, documentFolders } from '@/drizzle/schema/documents';
 import { eq, and, desc, isNull, sql, type SQL } from 'drizzle-orm';
 import { getSignedPutUrl } from '@/lib/storage/s3';
+import { withStorageDeletePending, removeDocumentObject, retryPendingDocumentDeletes } from '@/lib/storage/document-delete';
 import { getS3Config } from '@/lib/storage/s3-config';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
@@ -267,15 +268,19 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json(apiFail('DOCUMENT_ID_REQUIRED', 'id query parameter is required'), { status: 400 });
     }
 
-    // Soft delete
+    // Tombstone a live row and mark its object for deletion (finder2 #7). The
+    // object goes after this write commits; see lib/storage/document-delete.ts.
     const [deleted] = await db.update(documents)
-      .set({ deletedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(documents.id, id), eq(documents.tenantId, ctx.tenantId)))
-      .returning();
+      .set({ deletedAt: new Date(), updatedAt: new Date(), metadata: withStorageDeletePending() })
+      .where(and(eq(documents.id, id), eq(documents.tenantId, ctx.tenantId), isNull(documents.deletedAt)))
+      .returning({ id: documents.id, s3Key: documents.s3Key, s3Bucket: documents.s3Bucket });
 
     if (!deleted) {
       return NextResponse.json(apiFail('DOCUMENT_NOT_FOUND', 'Document not found'), { status: 404 });
     }
+
+    await removeDocumentObject(db, ctx.tenantId, deleted);
+    await retryPendingDocumentDeletes(db, ctx.tenantId);
 
     return NextResponse.json({ data: { id, deleted: true } });
  

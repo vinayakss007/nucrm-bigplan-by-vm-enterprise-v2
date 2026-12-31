@@ -13,7 +13,8 @@ import { integrations } from '@/drizzle/schema';
 import { webhookQueue } from '@/drizzle/schema/support';
 import { and, eq, inArray } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { webhookRetryBodySchema } from '@/lib/api/schemas/rest-5';
 import { safeFetch, SsrfBlockedError } from '@/lib/security/ssrf';
 import { getRetryDelay, webhookSignature } from '@/lib/webhooks';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -51,11 +52,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
-    const body = await readJsonBody(request);
-    const deliveryId = (body as { delivery_id?: string } | null)?.delivery_id;
-    if (!deliveryId) {
-      return NextResponse.json(apiFail('BAD_REQUEST', 'delivery_id required'), { status: 400 });
-    }
+    const parsed = validateBody(webhookRetryBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const deliveryId = parsed.data.delivery_id;
 
     const [row] = await db
       .select({

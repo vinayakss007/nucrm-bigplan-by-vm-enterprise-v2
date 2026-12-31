@@ -84,7 +84,8 @@ vi.mock('@/lib/auth/middleware', () => ({
   requireAuth: () => Promise.resolve({ userId: USER, tenantId: TENANT, email: 'a@b.com', isAdmin: true, isSuperAdmin: false }),
 }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: () => Promise.resolve(null) }));
-vi.mock('@/lib/api/validate', () => ({
+vi.mock('@/lib/api/validate', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/api/validate')>('@/lib/api/validate')),
   readJsonBody: (req: Request) => Promise.resolve(req.json().catch(() => ({}))),
 }));
 vi.mock('@/lib/errors-server', () => ({ logError: () => Promise.resolve(undefined) }));

@@ -8,19 +8,12 @@ import { timingSafeEqual } from 'crypto';
 import { db } from '@/drizzle/db';
 import { users, tenants } from '@/drizzle/schema';
 import { eq, sql, desc } from 'drizzle-orm';
-import { readJsonBody } from '@/lib/api/validate';
+import { safeJson } from '@/lib/api/validate';
 import { withAuthLookupContext } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
 import { redactEmail } from '@/lib/logger/pii';
 import { apiFail } from '@/lib/api/api-envelope';
-
-interface TelegramMessage {
-  message?: {
-    chat: { id: number };
-    from?: { id: number };
-    text?: string;
-  };
-}
+import { telegramUpdateSchema } from '@/lib/api/schemas/zod-last';
 
 /**
  * #1295: send a Telegram reply and surface failures instead of swallowing them.
@@ -90,8 +83,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(apiFail('UNAUTHORIZED', 'Unauthorized'), { status: 401 });
   }
 
-  const body: TelegramMessage = await readJsonBody(req);
-  const chatId = body.message?.chat?.id;
+  // #5308: parse only after the secret-token check above. Telegram retries
+  // any non-2xx delivery, and an unparseable update would fail the same way
+  // every time, so it is logged and acknowledged with the usual 200.
+  // Unparseable JSON (safeJson's 400) reads as `undefined`, which the schema refuses.
+  const json = await safeJson(req);
+  const parsed = telegramUpdateSchema.safeParse(json instanceof NextResponse ? undefined : json.data);
+  if (!parsed.success) {
+    void logError({
+      error: 'Telegram update failed validation',
+      context: 'webhooks/telegram/bot payload',
+      level: 'warning',
+      metadata: { issues: parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) },
+    });
+    return NextResponse.json({ ok: true });
+  }
+  const body = parsed.data;
+  const chatId = body.message?.chat.id;
   const text = body.message?.text?.trim() || '';
 
   if (!chatId || !text) return NextResponse.json({ ok: true });
