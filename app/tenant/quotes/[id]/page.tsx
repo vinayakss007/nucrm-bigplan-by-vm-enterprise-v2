@@ -16,6 +16,8 @@ import { cn, formatDate } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Quote {
   id: string;
@@ -48,7 +50,7 @@ const statusColors: Record<string, string> = {
   cancelled: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400',
 };
 
-interface QuoteResponse { data: Quote }
+interface QuoteResponse { data: Quote; /** The quote's currency (metadata, else workspace), sent by GET /api/tenant/quotes/[id]. */ currency?: string }
 
 const QUOTE_QUERY = (id: string) => ['tenant', 'quotes', id] as const;
 
@@ -69,6 +71,9 @@ export default function QuoteDetailPage() {
     { enabled: !!id },
   );
   const quote = data?.data;
+  // The quote's own currency, else the workspace's (was a literal `$`).
+  const workspaceCurrency = useWorkspaceCurrency();
+  const money = (v: string | number | null | undefined) => formatMoney(v ?? 0, data?.currency ?? workspaceCurrency);
 
   // #2872: four of this page's own writes — saving the edit form, Send Quote / Accept /
   // Decline, and the Send-via-Email dialog's onConfirm — end in `invalidate()`, which targets
@@ -394,23 +399,23 @@ export default function QuoteDetailPage() {
               <div className="space-y-2 max-w-xs ml-auto">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span>${parseFloat(quote.subtotal || '0').toFixed(2)}</span>
+                  <span>{money(quote.subtotal || '0')}</span>
                 </div>
                 {quote.discount && parseFloat(quote.discount) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Discount</span>
-                    <span className="text-red-600">-${parseFloat(quote.discount).toFixed(2)}</span>
+                    <span className="text-red-600">-{money(quote.discount)}</span>
                   </div>
                 )}
                 {quote.tax && parseFloat(quote.tax) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Tax</span>
-                    <span>${parseFloat(quote.tax).toFixed(2)}</span>
+                    <span>{money(quote.tax)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm font-bold border-t border-border pt-2">
                   <span>Total</span>
-                  <span className="text-violet-600">${parseFloat(quote.totalAmount).toFixed(2)}</span>
+                  <span className="text-violet-600">{money(quote.totalAmount)}</span>
                 </div>
               </div>
             </div>

@@ -16,6 +16,8 @@ import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { RecurringPanel } from '@/components/tenant/invoices/recurring-panel';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Invoice {
   id: string;
@@ -79,6 +81,7 @@ export default function InvoiceDetailPage() {
     { enabled: !!id },
   );
   const invoice = data?.data;
+  const workspaceCurrency = useWorkspaceCurrency();
   // A refused read is not "this invoice does not exist": 404 is the only
   // answer that means that (the route scopes by tenant and 404s on no match).
   const failed = Boolean(error) && !data;
@@ -218,7 +221,7 @@ export default function InvoiceDetailPage() {
     );
   }
 
-  const fmt = (v: string | null | undefined) => v ? `$${parseFloat(v).toFixed(2)}` : '$0.00';
+  const fmt = (v: string | null | undefined) => formatMoney(v ?? 0, invoice?.currency ?? workspaceCurrency);
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
