@@ -114,6 +114,7 @@ function makeChain(
 describe('POST /api/public/tickets (#1982)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockIdentity.current = null;
     findFirstMock.mockResolvedValue(null);
     returningMock.mockResolvedValue([]);
     mockDb.selectCall = 0;
@@ -133,7 +134,12 @@ describe('POST /api/public/tickets (#1982)', () => {
     expect(res.status).toBe(400);
   });
 
-  it('returns 404 when no contact matches in that tenant', async () => {
+  // finder3 #12: an ANONYMOUS caller no longer learns whether the address is a
+  // contact (tests/unit/public-tickets-enumeration-audit.test.ts). The contact
+  // lookup below is the signed-in customer's path, so these three now carry a
+  // portal identity.
+  it('returns 404 when a signed-in customer\'s contact no longer exists', async () => {
+    mockIdentity.current = { tenantId: '11111111-1111-4111-8111-111111111111', email: 'a@b.com' };
     findFirstMock.mockResolvedValue(null);
     const { POST } = await import('@/app/api/public/tickets/route');
     const res = await POST(
@@ -144,6 +150,7 @@ describe('POST /api/public/tickets (#1982)', () => {
   });
 
   it('creates the ticket under the matched tenant contact', async () => {
+    mockIdentity.current = { tenantId: '11111111-1111-4111-8111-111111111111', email: 'a@b.com' };
     findFirstMock.mockResolvedValue({ id: 'c1', tenantId: 't1' });
     returningMock.mockResolvedValue([{ id: 'tick1' }]);
     const { POST } = await import('@/app/api/public/tickets/route');
@@ -162,6 +169,7 @@ describe('POST /api/public/tickets (#1982)', () => {
     // the same reason. An unprojected `db.query.contacts.findFirst({ where })`
     // fetches all 55 columns of the live table (measured), of which the handler
     // uses exactly these two, both only to scope the insert below it.
+    mockIdentity.current = { tenantId: '11111111-1111-4111-8111-111111111111', email: 'a@b.com' };
     findFirstMock.mockResolvedValue({ id: 'c1', tenantId: 't1' });
     returningMock.mockResolvedValue([{ id: 'tick1' }]);
     const { POST } = await import('@/app/api/public/tickets/route');

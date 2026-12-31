@@ -5,7 +5,7 @@
  */
 import { apiError } from '@/lib/api-error';
 import { NextRequest, NextResponse } from 'next/server';
-import { supportTickets, contacts } from '@/drizzle/schema';
+import { supportTickets, contacts, tenants } from '@/drizzle/schema';
 import { eq, and, desc, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { uuidIdSchemaWith } from '@/lib/validation/uuid';
@@ -15,6 +15,8 @@ import { resolvePortalIdentity, resolvePortalContact } from '@/lib/portal-auth';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { PUBLIC_TICKET_COLUMNS } from '@/lib/public-ticket-projection';
 import { logError } from '@/lib/errors-server';
+import { PUBLIC_SUBMISSION_KEY, buildConfirmToken, newSubmission, unverifiedPriority } from '@/lib/public-ticket-confirmation';
+import { sendTicketConfirmationEmail } from '@/lib/public-ticket-confirmation-email';
 
 const publicTicketSchema = z.object({
   email: z.string().email('Valid email is required'),
@@ -97,15 +99,28 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * Public ticket creation — logged-in portal callers are identified by their
- * session (cookie/token); anonymous embeds must pass tenant_id in the body.
+ * Public ticket creation.
+ *
+ * A logged-in portal caller (session cookie / x-portal-token) files under their
+ * own contact, in their own workspace, and gets the ticket back (201).
+ *
+ * An anonymous caller (an embed passing `tenant_id`) gets 202 and the same body
+ * whatever address it names (finder3 #12). The handler never reads `contacts` on
+ * that path, so neither the answer nor its timing says whether the address is a
+ * customer. The ticket is filed with no contact, marked unverified, and a
+ * confirmation link is mailed to the address; confirming it
+ * (POST /api/public/tickets/confirm) attaches the ticket to the matching contact.
+ * See lib/public-ticket-confirmation.ts.
+ *
  * The response is the new ticket only, in the columns named on the insert below
- * (#2440). Since #2444 nothing is minted at all: there is no credential in this
- * response to leak, because the per-ticket credential that used to be written has
- * been retired. Portal access for a real customer comes from
- * /api/tenant/portal/login (httpOnly session) or a `portal_clients` access token,
- * both of which expire and can be deactivated.
+ * (#2440). Since #2444 nothing is minted for the portal: there is no portal
+ * credential in this response to leak.
  */
+const ANONYMOUS_ACCEPTED = {
+  data: { status: 'pending_confirmation' },
+  message: 'Thanks. If this address can receive email, we have sent it a link to confirm the request.',
+} as const;
+
 export async function POST(request: NextRequest) {
   try {
     const limited = await checkRateLimit(request, { action: 'public-tickets-create', max: 10, windowMinutes: 1 });
@@ -119,84 +134,114 @@ export async function POST(request: NextRequest) {
     // Logged-in portal caller: tenant+email come from the server-validated
     // identity — body values can't spoof another workspace (#1982).
     const identity = await resolvePortalIdentity(request);
-
-    let tenant_id = parsed.data.tenant_id;
-    let lookupEmail = email;
     if (identity) {
-      tenant_id = identity.tenantId;
-      lookupEmail = identity.email;
+      return fileForPortalCustomer(identity.tenantId, identity.email, { subject, body, category, priority });
     }
-    if (!tenant_id) {
+
+    const tenantId = parsed.data.tenant_id;
+    if (!tenantId) {
       return NextResponse.json({ error: 'tenant_id is required' }, { status: 400 });
     }
-    const scopedTenantId = tenant_id;
 
-    // #2446: the contact read and the insert are one tenant-scoped transaction.
-    // They were already the same two statements; what they lacked was a context,
-    // so the contact resolved to nobody (404 "No account found") for a real
-    // customer, and an anonymous embed that somehow got past it would have
-    // inserted on the pool connection with `app.current_tenant` unset — a row
-    // `support_tickets`' own FOR ALL policy refuses, which is how every public
-    // ticket in this issue's measurement failed to file.
-    //
-    // The context is the tenant the RESOLVED CONTACT belongs to. `tenant_id`
-    // names the workspace to look in (that is #1982's deliberate contract for
-    // anonymous embeds); `contact.tenantId`, which is what the insert stamps, is
-    // read out of the row that lookup returned, so the caller's field can widen
-    // nothing it does not already have an account in.
-    const ticket = await withTenantContext(scopedTenantId, NO_USER_SENTINEL, async (tx) => {
-      // Find or create contact — ALWAYS scoped to (tenantId, email) (#1982), and
-      // never to a tombstoned one (#2382): deleting the customer ends their portal
-      // access, so "No account found with this email" is the right answer.
-      const contact = await tx.query.contacts.findFirst({
-        where: and(
-          eq(contacts.tenantId, scopedTenantId),
-          eq(contacts.email, lookupEmail),
-          isNull(contacts.deletedAt),
-        ),
-        // #2457: `columns` is what keeps this from being SELECT * of a 55-column
-        // row (measured on the live database) for an anonymous caller. Only `id`
-        // and `tenantId` are read below, and both are used to scope the insert —
-        // the same pair `resolvePortalContact` already projects.
-        columns: { id: true, tenantId: true },
+    // Per-workspace and per-address budgets on top of the per-IP one above: each
+    // accepted call mails a stranger and adds a row to the workspace's queue, so
+    // a botnet must not be able to flood either. Neither key depends on whether
+    // the address is a contact.
+    const perWorkspace = await checkRateLimit(request, {
+      action: 'public-tickets-create-workspace', max: 30, windowMinutes: 60, scopeKey: tenantId,
+    });
+    if (perWorkspace) return perWorkspace;
+    const perAddress = await checkRateLimit(request, {
+      action: 'public-tickets-create-address', max: 3, windowMinutes: 60, scopeKey: `${tenantId}:${email.trim().toLowerCase()}`,
+    });
+    if (perAddress) return perAddress;
+
+    const { secret, meta } = newSubmission(email, priority);
+    const filed = await withTenantContext(tenantId, NO_USER_SENTINEL, async (tx) => {
+      const tenant = await tx.query.tenants.findFirst({
+        where: and(eq(tenants.id, tenantId), isNull(tenants.deletedAt)),
+        columns: { name: true },
       });
-
-      if (!contact) return null;
-
-      // #2444: no token is minted here any more. This insert used to write a
-      // `portal_token` on every ticket, and the GET handlers read it back as a
-      // bearer credential that expired never, revoked never and — since #2440
-      // stopped echoing it — was delivered to nobody. `support_tickets.portal_token`
-      // is nullable as of 0124, so a ticket is now simply a ticket.
-      //
-      // #2440's other half still applies and is the reason the column list below
-      // is written out: `.returning()`-ing the whole row would ship every column
-      // the table grows, including the retired `portal_token` values that still sit
-      // on pre-#2442 rows.
+      if (!tenant) return null;
       const [row] = await tx.insert(supportTickets).values({
-        tenantId: contact.tenantId,
-        contactId: contact.id,
+        tenantId,
+        contactId: null,
         subject,
         body,
         category,
-        priority,
+        priority: unverifiedPriority(priority),
         status: 'open',
-      }).returning({
-        id: supportTickets.id,
-        subject: supportTickets.subject,
-        status: supportTickets.status,
-        priority: supportTickets.priority,
-        category: supportTickets.category,
-        createdAt: supportTickets.createdAt,
-      });
-
-      return row;
+        metadata: { [PUBLIC_SUBMISSION_KEY]: meta },
+      }).returning({ id: supportTickets.id });
+      return row ? { id: row.id, workspace: tenant.name } : null;
     });
 
-    if (!ticket) return NextResponse.json({ error: 'No account found with this email' }, { status: 404 });
+    if (filed) {
+      await sendTicketConfirmationEmail({
+        to: meta.email,
+        workspace: filed.workspace,
+        subject,
+        token: buildConfirmToken(tenantId, filed.id, secret),
+      });
+    }
 
-    return NextResponse.json({ data: ticket }, { status: 201 });
+    return NextResponse.json(ANONYMOUS_ACCEPTED, { status: 202 });
   } catch (err) {
     return apiError(err);
   }
+}
+
+/** The signed-in portal customer's path: file under their own contact (#1982, #2446). */
+async function fileForPortalCustomer(
+  scopedTenantId: string,
+  lookupEmail: string,
+  fields: { subject: string; body: string; category: string; priority: string },
+) {
+  const { subject, body, category, priority } = fields;
+  // #2446: the contact read and the insert are one tenant-scoped transaction,
+  // in the workspace the server-validated identity names. `contact.tenantId`,
+  // which is what the insert stamps, is read out of the row that lookup returned.
+  const ticket = await withTenantContext(scopedTenantId, NO_USER_SENTINEL, async (tx) => {
+    // ALWAYS scoped to (tenantId, email) (#1982), and never to a tombstoned
+    // contact (#2382): deleting the customer ends their portal access.
+    const contact = await tx.query.contacts.findFirst({
+      where: and(
+        eq(contacts.tenantId, scopedTenantId),
+        eq(contacts.email, lookupEmail),
+        isNull(contacts.deletedAt),
+      ),
+      // #2457: only `id` and `tenantId` are read below, both to scope the insert.
+      columns: { id: true, tenantId: true },
+    });
+
+    if (!contact) return null;
+
+    // #2444: no token is minted here any more. #2440: the column list below is
+    // written out so `.returning()` never ships the whole row (including the
+    // retired `portal_token` values on pre-#2442 rows).
+    const [row] = await tx.insert(supportTickets).values({
+      tenantId: contact.tenantId,
+      contactId: contact.id,
+      subject,
+      body,
+      category,
+      priority,
+      status: 'open',
+    }).returning({
+      id: supportTickets.id,
+      subject: supportTickets.subject,
+      status: supportTickets.status,
+      priority: supportTickets.priority,
+      category: supportTickets.category,
+      createdAt: supportTickets.createdAt,
+    });
+
+    return row;
+  });
+
+  // A signed-in customer whose contact was deleted: their session names a
+  // contact that no longer exists. This reveals nothing they do not already know.
+  if (!ticket) return NextResponse.json({ error: 'No account found with this email' }, { status: 404 });
+
+  return NextResponse.json({ data: ticket }, { status: 201 });
 }

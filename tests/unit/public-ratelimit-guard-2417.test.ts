@@ -276,9 +276,10 @@ describe('the real public tree', () => {
     const result = await run('.');
     // 17 files / 22 handlers after #4628 added GET+POST /api/public/booking/[slug]
     // and GET /api/public/booking/[slug]/availability; 18 / 23 after the public
-    // branding file route (GET) was added.
-    expect(result.files).toBe(18);
-    expect(result.handlers).toBe(23);
+    // branding file route (GET) was added; 19 / 24 (+1) when #5446 added
+    // POST /api/public/tickets/confirm (re-measured 2026-12-31).
+    expect(result.files).toBe(19);
+    expect(result.handlers).toBe(24);
     expect(result.problems).toEqual([]);
     expect(result.stale).toEqual([]);
     expect(result.unused).toEqual([]);

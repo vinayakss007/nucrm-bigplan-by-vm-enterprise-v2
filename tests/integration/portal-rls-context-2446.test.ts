@@ -57,7 +57,14 @@ import { NextRequest } from 'next/server';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as appSchema from '../../drizzle/schema';
 
-const { cookieJar } = vi.hoisted(() => ({ cookieJar: {} as Record<string, string> }));
+const { cookieJar, confirmMails } = vi.hoisted(() => ({
+  cookieJar: {} as Record<string, string>,
+  confirmMails: [] as Array<{ to: string; token: string }>,
+}));
+// finder3 #12: an anonymous ticket mails a confirmation link; capture it instead of sending.
+vi.mock('../../lib/public-ticket-confirmation-email', () => ({
+  sendTicketConfirmationEmail: async (o: { to: string; token: string }) => { confirmMails.push(o); },
+}));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) => (cookieJar[name] === undefined ? undefined : { name, value: cookieJar[name] }),
@@ -146,6 +153,7 @@ type Handlers = {
   invoices: { GET: (r: NextRequest) => Promise<Response> };
   quotes: { GET: (r: NextRequest) => Promise<Response> };
   tickets: { GET: (r: NextRequest) => Promise<Response>; POST: (r: NextRequest) => Promise<Response> };
+  confirm: { POST: (r: NextRequest) => Promise<Response> };
 };
 let H: Handlers;
 
@@ -317,6 +325,7 @@ d('portal tenant context is established for an RLS-bound role (#2446)', () => {
       invoices: (await import('../../app/api/public/invoices/route')) as Handlers['invoices'],
       quotes: (await import('../../app/api/public/quotes/route')) as Handlers['quotes'],
       tickets: (await import('../../app/api/public/tickets/route')) as Handlers['tickets'],
+      confirm: (await import('../../app/api/public/tickets/confirm/route')) as Handlers['confirm'],
     };
   });
 
@@ -505,30 +514,54 @@ d('portal tenant context is established for an RLS-bound role (#2446)', () => {
     await admin.query('DELETE FROM support_tickets WHERE id = $1', [id]);
   });
 
-  it('an anonymous embed files against the tenant_id it names, from its own contact', async () => {
-    // #1982's contract: with no session, `tenant_id` says which workspace to look
-    // the address up in. The insert still takes its tenant from the contact row.
+  it('an anonymous embed files an unverified ticket with no contact; confirming attaches its own contact', async () => {
+    // #1982's contract: with no session, `tenant_id` says which workspace to file in.
+    // finder3 #12: the address is not looked up until its owner confirms by email.
+    confirmMails.length = 0;
     const res = await withoutSession(() => H.tickets.POST(req('/api/public/tickets', {
       method: 'POST',
-      body: JSON.stringify({ email: EMAIL_B, subject: `embed ${RUN}`, tenant_id: TENANT_B }),
+      body: JSON.stringify({ email: EMAIL_B, subject: `embed ${RUN}`, priority: 'urgent', tenant_id: TENANT_B }),
     })));
     const body = await jsonOf(res);
-    expect(res.status, `anonymous POST answered ${res.status}: ${JSON.stringify(body)}`).toBe(201);
-    const id = (body.data as { id: string }).id;
-    const row = await admin.query('SELECT tenant_id, contact_id FROM support_tickets WHERE id = $1', [id]);
-    expect(row.rows[0]?.tenant_id).toBe(TENANT_B);
-    expect(row.rows[0]?.contact_id).toBe(contactB.id);
-    await admin.query('DELETE FROM support_tickets WHERE id = $1', [id]);
+    expect(res.status, `anonymous POST answered ${res.status}: ${JSON.stringify(body)}`).toBe(202);
+    const filed = await admin.query(
+      `SELECT id, tenant_id, contact_id, priority, metadata FROM support_tickets WHERE subject = $1`, [`embed ${RUN}`],
+    );
+    expect(filed.rows).toHaveLength(1);
+    expect(filed.rows[0]?.tenant_id).toBe(TENANT_B);
+    expect(filed.rows[0]?.contact_id, 'unverified: not attached to the contact yet').toBeNull();
+    expect(filed.rows[0]?.priority).toBe('medium');
+    expect(filed.rows[0]?.metadata?.public_submission?.verified).toBe(false);
+    expect(confirmMails.map((m) => m.to)).toEqual([EMAIL_B.toLowerCase()]);
+
+    const csrf = 'a'.repeat(64);
+    const confirmed = await H.confirm.POST(req('/api/public/tickets/confirm', {
+      method: 'POST',
+      headers: { cookie: `nucrm_csrf_token=${csrf}`, 'x-csrf-token': csrf },
+      body: JSON.stringify({ token: confirmMails[0]!.token }),
+    }));
+    expect(confirmed.status, `confirm answered ${confirmed.status}`).toBe(200);
+    const after = await admin.query('SELECT contact_id, priority, metadata FROM support_tickets WHERE id = $1', [filed.rows[0]?.id]);
+    expect(after.rows[0]?.contact_id).toBe(contactB.id);
+    expect(after.rows[0]?.priority).toBe('urgent');
+    expect(after.rows[0]?.metadata?.public_submission?.verified).toBe(true);
+    expect(after.rows[0]?.metadata?.public_submission?.token_hash).toBeUndefined();
+    await admin.query('DELETE FROM support_tickets WHERE id = $1', [filed.rows[0]?.id]);
   });
 
-  it('an anonymous embed with a tenant_id that holds no such contact files nothing', async () => {
-    const res = await withoutSession(() => H.tickets.POST(req('/api/public/tickets', {
-      method: 'POST',
-      body: JSON.stringify({ email: EMAIL_SHARED, subject: `ghost ${RUN}`, tenant_id: randomUUID() }),
+  it('an anonymous embed answers the same for a stranger, a customer and an unknown workspace', async () => {
+    const send = (email: string, tenantId: string, subject: string) => withoutSession(() => H.tickets.POST(req('/api/public/tickets', {
+      method: 'POST', body: JSON.stringify({ email, subject, tenant_id: tenantId }),
     })));
-    expect(res.status).toBe(404);
-    const orphans = await admin.query('SELECT count(*)::int AS n FROM support_tickets WHERE subject = $1', [`ghost ${RUN}`]);
-    expect(Number(orphans.rows[0]?.n)).toBe(0);
+    const customer = await send(EMAIL_B, TENANT_B, `same-a ${RUN}`);
+    const stranger = await send(`stranger.${RUN}@example.test`, TENANT_B, `same-b ${RUN}`);
+    const nowhere = await send(EMAIL_SHARED, randomUUID(), `ghost ${RUN}`);
+    expect([customer.status, stranger.status, nowhere.status]).toEqual([202, 202, 202]);
+    const bodies = await Promise.all([customer.text(), stranger.text(), nowhere.text()]);
+    expect(new Set(bodies).size).toBe(1);
+    const ghost = await admin.query('SELECT count(*)::int AS n FROM support_tickets WHERE subject = $1', [`ghost ${RUN}`]);
+    expect(Number(ghost.rows[0]?.n)).toBe(0);
+    await admin.query('DELETE FROM support_tickets WHERE subject = ANY($1)', [[`same-a ${RUN}`, `same-b ${RUN}`]]);
   });
 
   it('a signed-in customer files in their own workspace, whatever tenant_id the body claims', async () => {

@@ -248,7 +248,8 @@ describe('the guard as CI runs it', () => {
     const res = await run(['app/api/public'], ROOT);
     // 17 after #4628 added the two public booking route files; 18 after the
     // public branding file route was added.
-    expect(res.files).toBe(19); // 19: #5257 added app/api/public/templates/route.ts
+    // 20: finder3 #12 added app/api/public/tickets/confirm/route.ts
+    expect(res.files).toBe(20); // 19: #5257 added app/api/public/templates/route.ts
     expect(res.violations).toEqual([]);
     expect(res.unused).toEqual([]);
     expect(res.softCount).toBeGreaterThan(150);
