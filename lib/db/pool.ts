@@ -3,7 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { Pool } from 'pg';
+import { Pool } from 'pg'; import { inTransaction } from './release-clean';
 import type { PoolConfig, PoolClient } from 'pg';
 import { pgSslConfig } from './ssl-config';
 import { resolveIdleTimeoutMs, resolvePoolSizing } from './pool-budget';
@@ -231,12 +231,12 @@ export function getPool(): Pool {
     // tenant GUC from leaking to the next checkout. withPinnedConnection() also
     // issues the same reset in its finally block; keeping both is intentional.
     if (!pgBouncer) {
-      global.__pgPool.on('release', (_err: Error | undefined, client: PoolClient) => {
-        // Fire-and-forget reset — keep it non-blocking so we never create an
-        // unhandled rejection on a client that may be tearing down. The next
-        // checkout also re-resets the GUCs, so a one-off failure is harmless.
-        // #1837: make a *persistent* failure observable instead of fully silent
-        // — log at most once every 60s so a tearing-down client can't flood.
+      global.__pgPool.on('release', (err: Error | undefined, client: PoolClient) => {
+        if (err) return; // destroyed, not reused
+        // Non-blocking reset (#1837: a persistent failure is logged at most once a minute).
+        // 2026-12-31 incident (lib/db/release-clean.ts): a client released inside a transaction
+        // poisoned later checkouts with 25P02, so a ROLLBACK is queued ahead of the reset.
+        if (inTransaction(client)) void client.query('ROLLBACK').catch(() => undefined);
         void client
           .query("SELECT set_config('app.current_tenant', '', false), set_config('app.current_user', '', false), set_config('app.is_super_admin', 'false', false), set_config('app.auth_lookup', '', false), set_config('app.tracking_lookup', '', false), set_config('app.portal_lookup_token', '', false), set_config('app.portal_lookup_tenant', '', false), set_config('app.portal_lookup_email', '', false), set_config('app.form_lookup_id', '', false), set_config('app.token_issue', '', false), set_config('app.token_credential', '', false), set_config('app.token_retire_user', '', false), set_config('app.oauth_client_id', '', false), set_config('app.unsubscribe_contact', '', false), set_config('app.plugin_webhook_id', '', false), set_config('app.quote_webhook_id', '', false), set_config('app.whatsapp_phone_number_id', '', false), set_config('app.scim_tenant', '', false), set_config('app.sso_lookup_domain', '', false), set_config('app.sso_provider_id', '', false), set_config('app.booking_lookup_slug', '', false)")
           .catch((err: unknown) => {
