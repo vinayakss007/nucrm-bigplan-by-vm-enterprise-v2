@@ -413,6 +413,7 @@ describe('the public offer page — reads that answered stay answers', () => {
     });
     expect((hits.stdout ?? '').trim().split('\n').sort()).toEqual([
       'tests/unit/mobile-batch12-4468.test.ts',
+      'tests/unit/offers-workspace-currency-5402.test.tsx', // #5402: renders amounts in the offer currency
       'tests/unit/panel-page-error-not-empty-public-offer-stale-2872.test.tsx',
     ]);
   });

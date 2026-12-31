@@ -15,10 +15,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { quotes, contacts } from '@/drizzle/schema';
+import { quotes, contacts, tenants } from '@/drizzle/schema';
 import { eq, and, desc, sql, count, isNull } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 
 const VALID_STATUSES = new Set(['draft', 'sent', 'viewed', 'accepted', 'declined', 'expired', 'cancelled']);
 
@@ -45,7 +46,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
 
     const where = and(...filters);
 
-    const [rows, totalRow, summary] = await Promise.all([
+    const [rows, totalRow, summary, tenantRow] = await Promise.all([
       db
         .select({
           id: quotes.id,
@@ -80,7 +81,11 @@ export const GET = withApiRoute(async (req: NextRequest) => {
         .from(quotes)
         .where(and(eq(quotes.tenantId, ctx.tenantId), isNull(quotes.deletedAt)))
         .groupBy(quotes.status),
+      db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1),
     ]);
+    // #5402: each offer renders in its own quote's currency; the summary sums
+    // across offers, so it is labelled with the workspace currency.
+    const workspaceCurrency = workspaceCurrencyFromSettings(tenantRow[0]?.settings);
 
     const total = Number(totalRow[0]?.value ?? 0);
 
@@ -93,11 +98,13 @@ export const GET = withApiRoute(async (req: NextRequest) => {
         public_token: (offer as Record<string, unknown>)['public_token'] ?? null,
         sent_to_email: (offer as Record<string, unknown>)['sent_to_email'] ?? null,
         viewed_count: Number((offer as Record<string, unknown>)['viewed_count'] ?? 0),
+        currency: quoteCurrencyFromMetadata(r.metadata, workspaceCurrency),
       };
     });
 
     return NextResponse.json({
       offers,
+      currency: workspaceCurrency,
       pagination: { page, pageSize, total, pageCount: Math.max(1, Math.ceil(total / pageSize)) },
       summary: summary.reduce((acc, row) => {
         acc[row.status] = { count: Number(row.n), amount: Number(row.amount) };

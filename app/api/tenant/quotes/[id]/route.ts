@@ -9,7 +9,7 @@ import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { documentTotal, money } from '@/lib/money';
 import { db } from '@/drizzle/db';
-import { quotes, quoteLineItems } from '@/drizzle/schema';
+import { quotes, quoteLineItems, tenants } from '@/drizzle/schema';
 import { eq, and, asc, sql, inArray, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { withConcurrencyGuard } from '@/lib/concurrency';
@@ -23,6 +23,7 @@ import { updateQuoteByIdSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
 import { apiFail } from '@/lib/api/api-envelope';
+import { quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -63,7 +64,11 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       const { tenantId: _ltid, ...safe } = li as typeof li & { tenantId?: string };
       return safe;
     });
-    return NextResponse.json({ data: safeRow, line_items: safeLineItems });
+    // #5402: the quote's own currency (metadata.currency), else the workspace's.
+    // Additive, like line_items: the offer console formats amounts in it.
+    const [tenant] = await db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+    const currency = quoteCurrencyFromMetadata(row.metadata, workspaceCurrencyFromSettings(tenant?.settings));
+    return NextResponse.json({ data: safeRow, line_items: safeLineItems, currency });
  
  
   } catch (err) {
