@@ -9,6 +9,8 @@ import { useState, useEffect } from 'react';
 import { Activity, Phone, Mail, Video, CheckSquare, TrendingUp, MessageCircle, MessageSquare, Workflow } from 'lucide-react';
 import { fetchJsonSafe, type FetchJsonResult } from '@/lib/fetch-json';
 import type { ConversationChannel, ConversationEntry } from '@/lib/conversations/merge';
+import { formatCurrency } from '@/lib/utils';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 type TimelinePayload = {
   data?: Record<string, unknown>[];
@@ -45,6 +47,7 @@ const CHANNEL_STYLE: Record<ConversationChannel, { icon: typeof Mail; color: str
  * Fetches from multiple APIs and merges into a single stream.
  */
 export default function ContactTimeline({ contactId }: { contactId: string }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const [entries, setEntries] = useState<TimelineEntry[]>([]);
   const [conversation, setConversation] = useState<ConversationEntry[]>([]);
   const [conversationError, setConversationError] = useState(false);
@@ -98,7 +101,7 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
           .map((d) => ({
             id: d.id as string, type: 'deal' as const,
             title: (d.title ?? 'Deal') as string,
-            description: d.amount ? `$${Number(d.amount).toLocaleString()}` : undefined,
+            description: d.amount ? formatCurrency(Number(d.amount), workspaceCurrency) : undefined,
             created_at: (d.created_at ?? d.createdAt) as string,
           }));
 
@@ -118,7 +121,7 @@ export default function ContactTimeline({ contactId }: { contactId: string }) {
     }
     load();
     return () => controller.abort();
-  }, [contactId]);
+  }, [contactId, workspaceCurrency]);
 
   const typeConfig = {
     activity: { icon: Activity, color: 'text-blue-500 bg-blue-50 dark:bg-blue-950/20' },

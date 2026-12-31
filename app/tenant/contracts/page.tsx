@@ -19,6 +19,8 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
 import { CONTRACT_TYPES, CONTRACT_TYPE_LABELS } from '@/lib/api/schemas/billing';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Contract {
@@ -53,6 +55,7 @@ const CONTRACTS_QUERY = ['tenant', 'contracts'] as const;
 const CONTRACT_CONTACTS_QUERY = ['tenant', 'contacts', 'for-contracts'] as const;
 
 function ContractsPageInner() {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const initialContactId = searchParams.get('contactId') || '';
@@ -161,7 +164,7 @@ function ContractsPageInner() {
         {[
           { label: 'Total', value: failed ? '—' : contracts.length, color: '' },
           { label: 'Active', value: failed ? '—' : contracts.filter(c => c.status === 'active').length, color: 'text-green-600' },
-          { label: 'Total Value', value: failed ? '—' : `$${activeValue.toFixed(2)}`, color: 'text-violet-600' },
+          { label: 'Total Value', value: failed ? '—' : formatMoney(activeValue, workspaceCurrency), color: 'text-violet-600' },
         ].map(s => (
           <div key={s.label} className="admin-card p-3">
             <p className="text-xs text-muted-foreground">{s.label}</p>

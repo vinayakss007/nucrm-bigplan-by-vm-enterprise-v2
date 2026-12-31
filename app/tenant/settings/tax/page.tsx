@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils';
 import { useEscapeKey, useFocusRestore, useFocusTrap, useId } from '@/lib/a11y';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface TaxRate {
   id: string;
@@ -30,6 +32,7 @@ interface TaxRate {
 const TAX_QUERY = ['tenant', 'tax'] as const;
 
 export default function TaxSettingsPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<TaxRate | null>(null);
@@ -233,7 +236,7 @@ export default function TaxSettingsPage() {
                   >
                     <td className="px-4 py-3 font-medium">{r.name}</td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {r.type === "percentage" ? `${r.rate}%` : `$${r.rate}`}
+                      {r.type === "percentage" ? `${r.rate}%` : formatMoney(r.rate, workspaceCurrency)}
                     </td>
                     <td className="px-4 py-3">
                       <span
