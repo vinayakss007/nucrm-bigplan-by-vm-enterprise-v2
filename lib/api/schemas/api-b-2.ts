@@ -60,10 +60,6 @@ export const kbArticleUpdateBodySchema = z.object({
   expectedUpdatedAt: z.string().max(64).optional().nullable(),
 });
 
-export const kbArticleFeedbackBodySchema = z.object({
-  action: z.enum(['helpful', 'not_helpful']),
-});
-
 // ── kb/categories/[id] PATCH ──
 export const kbCategoryUpdateBodySchema = z.object({
   name: z.string().trim().max(100).optional(),

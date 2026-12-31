@@ -11,7 +11,8 @@ import { kbArticles, kbCategories } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
-import { kbArticleUpdateBodySchema, kbArticleFeedbackBodySchema } from '@/lib/api/schemas/api-b-2';
+import { kbArticleUpdateBodySchema } from '@/lib/api/schemas/api-b-2';
+import { kbArticleFeedbackBodySchema } from '@/lib/api/schemas/api-a-1';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
