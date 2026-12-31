@@ -123,7 +123,7 @@ export default function PortalInvoicesPage() {
                     <p className="text-sm font-semibold">{inv.invoiceNumber}</p>
                   </td>
                   <td className="px-4 py-3 text-sm text-muted-foreground">{formatDate(inv.issueDate)}</td>
-                  <td className="px-4 py-3 text-sm font-semibold">{formatCurrency(inv.totalAmount)}</td>
+                  <td className="px-4 py-3 text-sm font-semibold">{formatCurrency(inv.totalAmount, inv.currency ?? undefined)}</td>
                   <td className="px-4 py-3">
                     <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full capitalize', statusColor[inv.status ?? 'pending'] || statusColor['pending'])}>
                       {inv.status}
