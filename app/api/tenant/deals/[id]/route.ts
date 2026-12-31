@@ -15,7 +15,7 @@ import { deals, contacts, tenants, activities } from '@/drizzle/schema';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { fireWebhooks } from '@/lib/webhooks';
-import { notifyTenantMembers } from '@/lib/notifications';
+import { notifyTenantMembers, createNotification } from '@/lib/notifications';
 import { logError } from '@/lib/errors-server';
 import { cache } from '@/lib/cache';
 import { withConcurrencyGuard } from '@/lib/concurrency';
@@ -236,6 +236,20 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     }));
     if (!written) return recordConflictResponse(ctx, 'deals', deals, dealId);
     const [row] = written;
+
+    // Reassignment tells the new owner, like create does. Settings offers
+    // "Deal assigned to me", but only the create path ever sent it.
+    if (row?.assignedTo && row.assignedTo !== prev.assignedTo && row.assignedTo !== ctx.userId) {
+      createNotification({
+        userId: row.assignedTo,
+        tenantId: ctx.tenantId,
+        type: 'deal_assigned',
+        title: `Deal assigned: ${row.title}`,
+        entity_type: 'deal',
+        entity_id: dealId,
+        link: `/tenant/deals/${dealId}`,
+      }).catch((err) => logError({ error: err, context: 'tenant/deals/:id deal_assigned notification' }));
+    }
 
     if (updateData.stageId && prev.stageId !== updateData.stageId) {
       // The resolver always returns the destination stage NAME whenever a stage

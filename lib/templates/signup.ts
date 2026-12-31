@@ -13,6 +13,8 @@ import { resolveTemplate, type ResolvedTemplate } from '@/lib/templates/resolve'
 import { applyTemplate } from '@/lib/templates/apply-template';
 import type { RlsTransaction } from '@/lib/db/rls';
 import { devLogger } from '@/lib/dev-logger';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { pipelines } from '@/drizzle/schema';
 
 /** Marketing links use hyphens (fitness-wellness); resolveTemplate maps them to the slug. */
 export async function resolveSignupTemplate(raw: string | undefined): Promise<ResolvedTemplate | null> {
@@ -30,7 +32,22 @@ export async function applySignupTemplate(
 ): Promise<string | null> {
   if (!template) return null;
   try {
-    await tx.transaction((sp) => applyTemplate({ tenantId, actorUserId: userId, blueprint: template, tx: sp as RlsTransaction }));
+    await tx.transaction(async (sp) => {
+      const rtx = sp as RlsTransaction;
+      await applyTemplate({ tenantId, actorUserId: userId, blueprint: template, tx: rtx });
+      // The industry pipeline is the point of picking a template. Signup goes
+      // straight to the dashboard now (no onboarding step to switch it), so a
+      // real-estate workspace opened on the generic "Sales Pipeline". This is a
+      // brand-new workspace with no deals, so flipping the default moves nothing.
+      const primary = template.pipelines?.[0]?.name;
+      if (primary) {
+        const live = and(eq(pipelines.tenantId, tenantId), isNull(pipelines.deletedAt));
+        const [target] = await rtx.select({ id: pipelines.id }).from(pipelines)
+          .where(and(live, sql`lower(${pipelines.name}) = lower(${primary})`)).limit(1);
+        // never leave the workspace without a default
+        if (target) await rtx.update(pipelines).set({ isDefault: sql`${pipelines.id} = ${target.id}` }).where(live);
+      }
+    });
     return template.slug;
   } catch (err) {
     devLogger.error(err as Error, '[auth/signup] Template apply failed; continuing with general workspace');

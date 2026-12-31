@@ -368,7 +368,8 @@ const taskFieldsSchema = z.object({
   description: z.string().trim().max(2000).nullable().optional(),
   status: z.enum(['pending', 'in_progress', 'completed', 'cancelled', 'deferred', 'on_hold']).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
-  due_date: z.string().date().optional().nullable(),
+  // tasks.due_date is timestamptz: take a date or an offset datetime, as /api/v1 does.
+  due_date: z.union([z.string().date(), z.string().datetime({ offset: true })]).optional().nullable(),
   contact_id: uuid,
   deal_id: uuid,
   company_id: uuid,

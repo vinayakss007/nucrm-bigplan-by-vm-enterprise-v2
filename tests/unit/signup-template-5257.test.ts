@@ -27,4 +27,29 @@ describe('#5257 signup industry template', () => {
     const tx = { transaction: async (fn: (sp: unknown) => Promise<unknown>) => fn({}) };
     expect(await applySignupTemplate(tx, 't', 'u', { slug: 'x' } as never)).toBeNull();
   });
+
+  // live sim 2026-12-31: a real_estate signup opened on the generic "Sales
+  // Pipeline" because nothing made "Property Sales" the default any more.
+  const spWith = (found: { id: string } | undefined) => {
+    const calls = { updates: 0, selects: 0 };
+    const sp = {
+      select: () => ({ from: () => ({ where: () => ({ limit: async () => { calls.selects++; return found ? [found] : []; } }) }) }),
+      update: () => ({ set: () => ({ where: async () => { calls.updates++; } }) }),
+    };
+    return { calls, tx: { transaction: async (fn: (sp: unknown) => Promise<unknown>) => fn(sp) } };
+  };
+  it('makes the template\'s first pipeline the default', async () => {
+    apply.mockResolvedValueOnce({});
+    const { calls, tx } = spWith({ id: 'p-property' });
+    const t = { slug: 'real_estate', pipelines: [{ name: 'Property Sales', stages: ['Listing'] }] } as never;
+    expect(await applySignupTemplate(tx, 't', 'u', t)).toBe('real_estate');
+    expect(calls).toEqual({ selects: 1, updates: 1 });
+  });
+  it('leaves the default alone when the template pipeline is not there', async () => {
+    apply.mockResolvedValueOnce({});
+    const { calls, tx } = spWith(undefined);
+    const t = { slug: 'real_estate', pipelines: [{ name: 'Property Sales', stages: [] }] } as never;
+    expect(await applySignupTemplate(tx, 't', 'u', t)).toBe('real_estate');
+    expect(calls.updates).toBe(0);
+  });
 });
