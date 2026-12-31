@@ -75,10 +75,10 @@ export const NAV_SECTIONS: NavSection[] = [
       { href:'/tenant/companies', label:'Companies',  icon:Building2,       shortcut:'⌘4', keywords:'accounts orgs' },
       { href:'/tenant/deals',     label:'Deals',      icon:TrendingUp,      shortcut:'⌘5', keywords:'opportunities pipeline' },
       { href:'/tenant/pipelines', label:'Pipelines',  icon:Kanban,          keywords:'stages funnel kanban', via:'/tenant/deals' },
-      { href:'/tenant/quotes',    label:'Quotes',     icon:FileText,        keywords:'proposal estimate', module:'sales-quotes' },
-      { href:'/tenant/offers',    label:'Offers',     icon:Send,            keywords:'buyer link accept decline public', module:'sales-quotes', via:'/tenant/quotes' },
-      { href:'/tenant/products',  label:'Products',   icon:Package,         keywords:'catalog sku price book' },
-      { href:'/tenant/services',  label:'Services',   icon:Wrench,          keywords:'offerings', via:'/tenant/products' },
+      { href:'/tenant/quotes',    label:'Quotes',     icon:FileText,        perm:'quotes.view', keywords:'proposal estimate', module:'sales-quotes' },
+      { href:'/tenant/offers',    label:'Offers',     icon:Send,            perm:'quotes.view', keywords:'buyer link accept decline public', module:'sales-quotes', via:'/tenant/quotes' },
+      { href:'/tenant/products',  label:'Products',   icon:Package,         perm:'products.view', keywords:'catalog sku price book' },
+      { href:'/tenant/services',  label:'Services',   icon:Wrench,          perm:'services.view', keywords:'offerings', via:'/tenant/products' },
     ],
   },
   {
@@ -103,12 +103,12 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'finance', label: 'Finance',
     items: [
-      { href:'/tenant/orders',        label:'Orders',        icon:ShoppingCart,  keywords:'sales order' },
-      { href:'/tenant/invoices',      label:'Invoices',      icon:Receipt,       keywords:'billing receipts' },
-      { href:'/tenant/subscriptions', label:'Subscriptions', icon:RefreshCw,     keywords:'recurring mrr' },
-      { href:'/tenant/contracts',     label:'Contracts',     icon:FileSignature, keywords:'agreements legal' },
-      { href:'/tenant/documents',     label:'Documents',     icon:Files,         keywords:'files folders templates e-signature' },
-      { href:'/tenant/esignature',    label:'E-Signature',   icon:Signature,     keywords:'signing requests envelope', via:'/tenant/documents' },
+      { href:'/tenant/orders',        label:'Orders',        icon:ShoppingCart,  perm:'orders.view', keywords:'sales order' },
+      { href:'/tenant/invoices',      label:'Invoices',      icon:Receipt,       perm:'invoices.view', keywords:'billing receipts' },
+      { href:'/tenant/subscriptions', label:'Subscriptions', icon:RefreshCw,     perm:'subscriptions.view', keywords:'recurring mrr' },
+      { href:'/tenant/contracts',     label:'Contracts',     icon:FileSignature, perm:'contracts.view', keywords:'agreements legal' },
+      { href:'/tenant/documents',     label:'Documents',     icon:Files,         perm:'documents.view', keywords:'files folders templates e-signature' },
+      { href:'/tenant/esignature',    label:'E-Signature',   icon:Signature,     perm:'contracts.view', keywords:'signing requests envelope', via:'/tenant/documents' },
     ],
   },
   {
@@ -116,8 +116,8 @@ export const NAV_SECTIONS: NavSection[] = [
     // the doorway to every /tenant/ai subpage.
     id: 'automation', label: 'Automation',
     items: [
-      { href:'/tenant/automation',      label:'Workflows',     icon:Workflow,    keywords:'automation rules triggers runs', module:'automation-pro' },
-      { href:'/tenant/automation/runs', label:'Run History',   icon:History,     keywords:'runs executions logs failures history', via:'/tenant/automation' },
+      { href:'/tenant/automation',      label:'Workflows',     icon:Workflow,    perm:'automations.view', keywords:'automation rules triggers runs', module:'automation-pro' },
+      { href:'/tenant/automation/runs', label:'Run History',   icon:History,     perm:'automations.view', keywords:'runs executions logs failures history', via:'/tenant/automation' },
       { href:'/tenant/approvals',       label:'Approvals',     icon:ShieldCheck, keywords:'pending review approve reject', adminOnly:true },
       { href:'/tenant/ai',              label:'AI Hub',        icon:Sparkles,    keywords:'ai artificial intelligence draft scoring at-risk summarize lead warming', module:'ai-assistant' },
       { href:'/tenant/modules',         label:'Apps',          icon:Blocks,      keywords:'modules features toggles plugins integrations marketplace' },
