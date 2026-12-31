@@ -19,6 +19,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fakeOutbox } from '../helpers/workflow-outbox-fake';
+// The opt-out lookup (finder3 #6) has its own tests in
+// automation-unsubscribe-audit.test.ts; this file's mock DB doesn't model it.
+vi.mock('@/lib/email/suppression', () => ({
+  checkEmailRecipient: vi.fn(async () => ({ kind: 'not_contact' })),
+  suppressionMessage: vi.fn(() => 'suppressed'),
+}));
 
 // ── Captured side effects ────────────────────────────────────────────────────
 // sendEmail resolves a SendResult, never undefined (#2422/#3045 contract).
@@ -39,7 +45,10 @@ vi.mock('@/lib/db/pool', () => ({
   getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
 }));
 
-vi.mock('@/lib/email/service', () => ({ sendEmail: (...a: unknown[]) => sendEmail(...a) }));
+vi.mock('@/lib/email/service', () => ({
+  sendEmail: (...a: unknown[]) => sendEmail(...a),
+  unsubscribeUrl: (id: string) => `https://app.test/api/unsubscribe?contact=${id}`,
+}));
 vi.mock('@/lib/sms', () => ({ sendSMS: (...a: unknown[]) => sendSMS(...a) }));
 vi.mock('@/lib/notifications', () => ({ createNotification: (...a: unknown[]) => createNotification(...a) }));
 vi.mock('@/lib/security/ssrf', () => ({ safeFetch: (...a: unknown[]) => safeFetch(...a) }));
@@ -211,6 +220,45 @@ describe('send_email HTML escaping', () => {
   it('skips when there is no recipient', async () => {
     await fire({ type: 'send_email', config: { subject: 'Hi', body: 'x' } }, {});
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+// finder3 #6: the rule engine's send_email honours unsubscribe / do-not-contact.
+describe('send_email opt-out (finder3 #6)', () => {
+  it('sends nothing to an opted-out contact', async () => {
+    const { checkEmailRecipient } = await import('@/lib/email/suppression');
+    vi.mocked(checkEmailRecipient).mockResolvedValueOnce({ kind: 'suppressed', reason: 'unsubscribed', contactId: 'c-1' });
+    await fire({ type: 'send_email', config: { subject: 'Hi', body: 'x' } }, { email: 'ada@x.com', contact_id: 'c-1' });
+    expect(checkEmailRecipient).toHaveBeenCalledWith(expect.anything(), 't-1', 'ada@x.com', 'c-1');
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('mail to a contact carries the unsubscribe link and the contactId (List-Unsubscribe headers)', async () => {
+    const { checkEmailRecipient } = await import('@/lib/email/suppression');
+    vi.mocked(checkEmailRecipient)
+      .mockResolvedValueOnce({ kind: 'contact', contactId: 'c-1' }) // when the action runs
+      .mockResolvedValueOnce({ kind: 'contact', contactId: 'c-1' }); // re-check at delivery
+    await fire({ type: 'send_email', config: { subject: 'Hi', body: 'x' } }, { email: 'ada@x.com', contact_id: 'c-1' });
+    const arg = sendEmail.mock.calls[0]![0] as { html: string; contactId?: string };
+    expect(arg.contactId).toBe('c-1');
+    expect(arg.html).toContain('https://app.test/api/unsubscribe?contact=c-1');
+    expect(checkEmailRecipient).toHaveBeenCalledTimes(2);
+  });
+
+  it('a contact who opts out while the send is queued is not mailed', async () => {
+    const { checkEmailRecipient } = await import('@/lib/email/suppression');
+    vi.mocked(checkEmailRecipient)
+      .mockResolvedValueOnce({ kind: 'contact', contactId: 'c-1' })
+      .mockResolvedValueOnce({ kind: 'suppressed', reason: 'do_not_contact', contactId: 'c-1' });
+    await fire({ type: 'send_email', config: { subject: 'Hi', body: 'x' } }, { email: 'ada@x.com', contact_id: 'c-1' });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('a non-contact recipient (workspace user) still gets the mail, without a footer', async () => {
+    await fire({ type: 'send_email', config: { to: 'owner@agency.com', subject: 'Hi', body: 'x' } }, { contact_id: 'c-1' });
+    const arg = sendEmail.mock.calls[0]![0] as { html: string; contactId?: string };
+    expect(arg.contactId).toBeUndefined();
+    expect(arg.html).not.toContain('Unsubscribe');
   });
 });
 
