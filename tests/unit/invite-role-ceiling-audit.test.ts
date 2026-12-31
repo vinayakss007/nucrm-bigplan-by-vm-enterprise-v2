@@ -33,8 +33,10 @@ const manager = () => ({
 });
 
 // ── invite/send harness ────────────────────────────────────────────────────
-vi.mock('@/drizzle/db', () => ({
-  db: {
+vi.mock('@/drizzle/db', () => {
+  const db: Record<string, unknown> = {
+    // finder3 #9: invite/send writes inside a transaction; same fake for both.
+    transaction: async (cb: (tx: unknown) => unknown) => cb(db),
     insert: () => ({
       values: () => ({
         onConflictDoUpdate: () => ({ returning: async () => { H.inserted++; return [{ id: 'inv-1', token: 'tok' }]; } }),
@@ -50,14 +52,20 @@ vi.mock('@/drizzle/db', () => ({
       c['limit'] = async () => (H.limitQueue.shift() ?? []);
       return c;
     },
-  },
-}));
+  };
+  return { db };
+});
 vi.mock('@/lib/auth/middleware', async () => {
   const actual = await vi.importActual<typeof import('@/lib/auth/middleware')>('@/lib/auth/middleware');
   return { ...actual, requireAuth: vi.fn(async () => H.ctx) };
 });
 vi.mock('@/lib/email/service', () => ({ sendEmail: vi.fn(async () => ({ success: true })) }));
-vi.mock('@/lib/usage/middleware', () => ({ checkLimit: vi.fn(async () => undefined) }));
+// Seat admission (finder3 #9) is off here; seat-limit-enforcement-audit covers it.
+vi.mock('@/lib/usage/middleware', () => ({
+  checkLimit: vi.fn(async () => undefined),
+  limitsEnforce: () => false,
+  planLimitReachedResponse: vi.fn(),
+}));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn(async () => undefined) }));
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => null) }));

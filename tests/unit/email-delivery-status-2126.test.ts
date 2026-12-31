@@ -32,7 +32,9 @@ const mockSendEmail = vi.hoisted(() => vi.fn());
 
 const selectLimitQueue: unknown[][] = [];
 
-const mockDb = {
+const mockDb: Record<string, unknown> = {
+  // finder3 #9: invite/send writes the invitation inside a transaction.
+  transaction: async (cb: (tx: unknown) => unknown) => cb(mockDb),
   update: vi.fn(),
   insert: vi.fn(() => ({
     values: vi.fn(() => ({
@@ -72,7 +74,7 @@ vi.mock('@/lib/auth/middleware', async () => {
   };
 });
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => undefined) }));
-vi.mock('@/lib/usage/middleware', () => ({ checkLimit: vi.fn(async () => undefined) }));
+vi.mock('@/lib/usage/middleware', () => ({ checkLimit: vi.fn(async () => undefined), limitsEnforce: () => false, planLimitReachedResponse: vi.fn() }));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn(async () => undefined) }));
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }));
 vi.mock('@/lib/api/concurrency', () => ({ concurrencyGuard: vi.fn(async () => undefined) }));

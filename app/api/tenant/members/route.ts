@@ -31,6 +31,8 @@ import { logError } from '@/lib/errors-server';
 // context like signup does — without it every invite 500s.
 import { withSecurityContext } from '@/lib/db/rls';
 import { apiFail } from '@/lib/api/api-envelope';
+import { limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
+import { admitSeat } from '@/lib/usage/seats';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
@@ -51,7 +53,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     const emailLower = email.trim().toLowerCase();
 
+    // finder3 #9: this door created an active member with no seat check.
+    const enforceSeats = limitsEnforce(ctx);
     const result = await withSecurityContext(async (tx) => {
+      if (enforceSeats) {
+        const seat = await admitSeat(tx, ctx.tenantId, { countPendingInvites: true, excludeInviteEmail: emailLower });
+        if (!seat.admitted) return { seat };
+      }
+
       // Check if user already exists
       let [user] = await tx.select()
         .from(users)
@@ -114,6 +123,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
       return { user, member };
     });
+    if (result.seat) return planLimitReachedResponse('users', result.seat.limit, result.seat.actual);
 
     await logAudit({
       tenantId: ctx.tenantId,

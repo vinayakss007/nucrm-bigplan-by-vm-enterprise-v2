@@ -18,6 +18,8 @@ import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
 import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 import { withPortalLookupContext } from '@/lib/db/portal-lookup-context';
 import { inviteRoleCeilingDenial, readInviterAuthority } from '@/lib/auth/invite-role-ceiling';
+import { limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
+import { admitSeat } from '@/lib/usage/seats';
 
 const schema = z.object({ token: z.string().min(1) });
 
@@ -84,6 +86,7 @@ export async function POST(request: NextRequest) {
     type Outcome =
       | 'email_mismatch'
       | { refused: string }
+      | { seatLimit: number; seatActual: number }
       | { totpEnabled: boolean | null; isSuperAdmin: boolean | null };
     const outcome = await withTenantContext(inv.tenantId, userId, async (tx): Promise<Outcome> => {
       const user = await tx.query.users.findFirst({
@@ -125,6 +128,13 @@ export async function POST(request: NextRequest) {
         .limit(1);
       if (prior?.status === 'removed' && !inviter.isAdmin) {
         return { refused: 'Your access to this workspace was removed. Only an admin can invite you back.' };
+      }
+      // finder3 #9: accepting takes a seat, so check it here (after the role
+      // ceiling), under the tenant row lock and in the transaction that writes the
+      // membership. An already-active member re-accepting takes no new seat.
+      if (prior?.status !== 'active' && limitsEnforce({ isSuperAdmin: user.isSuperAdmin === true, tenantId: inv.tenantId })) {
+        const seat = await admitSeat(tx, inv.tenantId, { countPendingInvites: false });
+        if (!seat.admitted) return { seatLimit: seat.limit, seatActual: seat.actual };
       }
 
       // Upsert tenant member
@@ -182,6 +192,9 @@ export async function POST(request: NextRequest) {
     }
     if ('refused' in outcome) {
       return NextResponse.json({ error: outcome.refused }, { status: 403 });
+    }
+    if ('seatLimit' in outcome) {
+      return planLimitReachedResponse('users', outcome.seatLimit, outcome.seatActual);
     }
 
     // #5303: accepting moved users.last_tenant_id to this workspace, so the

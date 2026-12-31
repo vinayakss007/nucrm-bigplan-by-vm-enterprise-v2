@@ -52,8 +52,9 @@ vi.mock('@/lib/db/rls', () => {
   const chain = () => {
     const c: Record<string, unknown> = {};
     for (const k of ['values', 'onConflictDoUpdate', 'set', 'from', 'leftJoin']) c[k] = () => c;
-    // finder3 #5: accept also reads the inviter's membership (an admin) and the
-    // invitee's prior membership (none removed) through `.where().limit()`.
+    // finder3 #5 and #9: accept also reads the inviter's membership (an admin) and
+    // the invitee's prior membership (active: not removed, and takes no new seat)
+    // through `.where().limit()`.
     c.where = () => {
       const rows = [{ count: 3, roleSlug: 'admin', permissions: {}, status: 'active' }];
       return Object.assign(Promise.resolve(rows), { limit: async () => rows });
@@ -68,6 +69,7 @@ vi.mock('@/lib/db/rls', () => {
     insert: chain, update: chain, select: chain,
   };
   return {
+    NO_TENANT_SENTINEL: '00000000-0000-0000-0000-000000000000',
     withTenantContext: async (_t: string, _u: string, cb: (tx: unknown) => unknown) => {
       const out = await cb(tenantTx);
       H.order.push('membership-committed');
