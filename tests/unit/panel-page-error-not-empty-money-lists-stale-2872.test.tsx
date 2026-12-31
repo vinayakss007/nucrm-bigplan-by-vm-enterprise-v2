@@ -169,7 +169,7 @@ describe('orders: a refused refresh keeps the rows the operator just saved (#287
     registry.byUrl = { [ORDERS]: staleRead(orderRows), [CONTACTS]: ok(contactRows) };
     wrapped(<OrdersPage />);
     expect(screen.queryByText('—')).toBeNull();
-    expect(screen.getByText('$14900.00')).toBeTruthy();
+    expect(screen.getByText('$14,900.00')).toBeTruthy();
   });
 
   it('binds the last-read banner to the orders query, so Try again re-runs the read that failed', () => {
