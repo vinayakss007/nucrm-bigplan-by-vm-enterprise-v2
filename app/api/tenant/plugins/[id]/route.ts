@@ -14,7 +14,8 @@ import { encryptAuthConfig, decryptAuthConfig, redactAuthConfig } from '@/lib/pl
 import { validateAuthorizationCodeConfig } from '@/lib/plugins/oauth';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { pluginUpdateBodySchema } from '@/lib/api/schemas/rest-3';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 const VALID_AUTH_TYPES: PluginAuthType[] = ['bearer', 'basic', 'api_key_header', 'api_key_query', 'oauth2_client_credentials', 'oauth2_authorization_code', 'none'];
@@ -91,7 +92,9 @@ export const PATCH = withApiRoute(async (request: NextRequest, context: RouteCon
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
 
     const { id } = await context.params;
-    const body = await readJsonBody(request) as Record<string, unknown>;
+    const parsed = validateBody(pluginUpdateBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body: Record<string, unknown> = parsed.data;
 
     // Build update object
     const updates: Record<string, unknown> = {};

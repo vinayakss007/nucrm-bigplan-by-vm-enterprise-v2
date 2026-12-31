@@ -21,7 +21,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { concurrencyGuard, checkStaleUpdate } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { notificationMatrixBodySchema } from '@/lib/api/schemas/rest-3';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 import { CHANNELS, EVENT_KEYS, DEFAULTS, type Channel } from '@/lib/notifications/preferences';
@@ -75,11 +76,12 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
 
-    let body;
-    try { body = await readJsonBody(req); } catch (err) { void logError({ error: err, context: 'tenant/notifications/matrix JSON parse', level: 'warning' }); return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch (err) { void logError({ error: err, context: 'tenant/notifications/matrix JSON parse', level: 'warning' }); return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    const parsed = validateBody(notificationMatrixBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const incoming = body.matrix;
-    if (!incoming || typeof incoming !== 'object')
-      return NextResponse.json({ error: 'matrix object required' }, { status: 400 });
 
     // Sanitize — only keep known events / channels / booleans
     const safe: Record<string, Record<Channel, boolean>> = {};
