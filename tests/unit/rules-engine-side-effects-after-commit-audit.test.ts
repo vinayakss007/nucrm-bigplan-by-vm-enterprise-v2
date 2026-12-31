@@ -17,6 +17,7 @@
  * whether it was called inside one.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 
 interface Harness {
   inTx: boolean;
@@ -81,6 +82,9 @@ vi.mock('@/lib/db/request-connection', () => ({
   },
 }));
 vi.mock('@/lib/db/tenant-carrier', () => ({ getTenantCarrier: () => undefined }));
+// #5377: rule sends are outbox rows; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 
 const findMany = vi.fn();
 
@@ -157,6 +161,8 @@ const runRow = () => h.committed.find((r) => r['automationId'] === 'auto-1');
 beforeEach(() => {
   vi.clearAllMocks();
   h = { inTx: false, events: [], callsInTx: [], committed: [], outerInserts: [], outerUpdates: [], failTitle: null, released: false, callsHoldingClient: [] };
+  fakeOutbox.reset();
+  fakeOutbox.ruleRunError = (id) => (h.committed.find((r) => r['id'] === id)?.['errorMessage'] as string | null) ?? null;
   sendEmail.mockResolvedValue({ success: true, messageId: 'm-1' });
   sendSmsViaService.mockResolvedValue({ success: true });
   sendWhatsAppViaIntegration.mockResolvedValue({ success: true });

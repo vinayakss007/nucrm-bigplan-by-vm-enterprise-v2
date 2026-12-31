@@ -16,6 +16,10 @@ vi.mock('@/lib/db/pool', () => ({
   getPool: vi.fn(() => ({ connect: vi.fn(async () => mockPoolClient) })),
 }));
 
+// #5377: rule sends are outbox rows; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
+
 // Mock all external dependencies
 vi.mock('@/drizzle/db', () => ({
   db: {

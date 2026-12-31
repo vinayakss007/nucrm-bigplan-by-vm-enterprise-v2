@@ -33,7 +33,7 @@ import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
 import { interpolate, interpolateHtml, withSnakeAliases } from './workflow-values';
 import type { AutomationCondition, AutomationAction } from './types';
-import { deliverRuleSends, emailSend, notificationSend, aiDraftSend, whatsappSend, smsSend, webhookSend, type RuleSend } from './rule-sends';
+import { deliverRuleSends, queueRuleSends, emailSend, notificationSend, aiDraftSend, whatsappSend, smsSend, webhookSend, type RuleSend } from './rule-sends';
 
 export type TriggerEvent =
   | 'contact.created' | 'contact.updated' | 'lead.created'
@@ -61,6 +61,8 @@ export interface TriggerPayload {
  *
  * External side effects are queued as RuleSends and performed only after the
  * transaction commits (rule-sends.ts), so a rolled-back run sends nothing.
+ * #5377: they are queued as outbox rows on the same transaction, so a crash
+ * after the commit leaves them for the resume-workflow-waits sweep.
  */
 export async function evaluateAutomations(payload: TriggerPayload): Promise<void> {
   // #4055: off the caller's pin, on a fresh tenant-pinned client (also supplies the tenant context in the BullMQ worker).
@@ -94,6 +96,7 @@ async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> 
         // Filled inside the transaction, performed only after it commits.
         const sends: RuleSend[] = [];
         const runId = randomUUID();
+        let outboxIds: string[] = [];
         await db.transaction(async (tx) => {
           for (const action of (automation.actions as AutomationAction[] ?? [])) {
             await executeAction(tx, action, payload, enrichedData, actionFailures, sends);
@@ -114,11 +117,14 @@ async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> 
           }
           // Sends are still to go out: the run stays 'running' until they have,
           // so a crash between the commit and the sends never reads as success.
-          // The id is chosen here so the outcome can be written without RETURNING.
-          await tx.insert(automationRuns).values({ ...runRow, id: runId, status: 'running', errorMessage: null });
+          // The id is chosen here so the outbox rows can reference it without
+          // RETURNING. error_message holds this transaction's failures until
+          // finaliseRuleRunIfDrained adds the sends' and writes the status.
+          await tx.insert(automationRuns).values({ ...runRow, id: runId, status: 'running' });
+          outboxIds = await queueRuleSends(tx, payload.tenantId, runId, sends);
         });
 
-        if (sends.length > 0) await deliverRuleSends(payload.tenantId, runId, sends, actionFailures);
+        if (outboxIds.length > 0) await deliverRuleSends(payload.tenantId, runId, outboxIds);
       } catch (err) {
         captureError(err, `automation:${automation.name}`);
 

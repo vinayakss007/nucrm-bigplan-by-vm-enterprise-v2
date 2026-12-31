@@ -323,9 +323,10 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // #5306's 0164 (lower() host indexes on tenants, a table already counted
     // as unique-on-soft and partial) makes it 167;
     // #5304's 0165 (workflow_action_outbox, no soft delete, no unique) makes it 168;
-    // #5401's 0166 (foreign-key delete rules only, no index) makes it 169.
+    // #5401's 0166 (foreign-key delete rules only, no index) makes it 169;
+    // #5377's 0167 (outbox automation_run_id, a non-unique index) makes it 170.
     expect(report.totals).toEqual({
-      migrations: 169,
+      migrations: 170,
       softTables: 209,
       uniqueOnSoft: 65,
       partial: 40,
