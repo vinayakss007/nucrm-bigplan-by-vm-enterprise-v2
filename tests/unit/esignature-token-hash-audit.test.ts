@@ -75,9 +75,9 @@ describe('migration 0168', () => {
 
   it('is the next journal entry', () => {
     const journal = JSON.parse(read('drizzle/migrations/meta/_journal.json')) as { entries: { idx: number; tag: string }[] };
-    const last = journal.entries.at(-1)!;
-    expect(last.tag).toBe('0168_esignature_signer_token_hash');
-    expect(last.idx).toBe(journal.entries.at(-2)!.idx + 1);
+    const at = journal.entries.findIndex((e) => e.tag === '0168_esignature_signer_token_hash');
+    expect(at).toBeGreaterThan(0);
+    expect(journal.entries[at]!.idx).toBe(journal.entries[at - 1]!.idx + 1);
   });
 
   it('backfills tokenHash with the same digest the app computes and drops the plaintext key', () => {

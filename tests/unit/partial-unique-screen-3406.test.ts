@@ -325,13 +325,15 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // #5304's 0165 (workflow_action_outbox, no soft delete, no unique) makes it 168;
     // #5401's 0166 (foreign-key delete rules only, no index) makes it 169;
     // #5377's 0167 (outbox automation_run_id, a non-unique index) makes it 170;
-    // 0168 (e-signature signer token hashes, data and policy only) makes it 171.
+    // 0168 (e-signature signer token hashes, data and policy only) makes it 171;
+    // #5476's 0169 ((tenant_id, id) composite-FK targets on contacts, companies and
+    // deals, absolute by design) makes it 172, uniqueOnSoft 68, absolute 28.
     expect(report.totals).toEqual({
-      migrations: 171,
+      migrations: 172,
       softTables: 209,
-      uniqueOnSoft: 65,
+      uniqueOnSoft: 68,
       partial: 40,
-      absolute: 25,
+      absolute: 28,
       conflictSites: expect.any(Number),
     });
   });

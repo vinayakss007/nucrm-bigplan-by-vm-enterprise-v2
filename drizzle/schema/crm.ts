@@ -62,6 +62,9 @@ export const companies = pgTable('companies', {
     domainIdx: index('idx_companies_domain').on(table.domain),
     // #1084: index the new filter/assign columns.
     tenantStatusIdx: index('idx_companies_tenant_status').on(table.tenantId, table.status),
+    // #5476: target of the composite (tenant_id, <link>) FKs in 0169. Absolute on
+    // purpose: id is the primary key, and links to soft-deleted rows must stay valid.
+    tenantIdIdKey: uniqueIndex('companies_tenant_id_id_key').on(table.tenantId, table.id),
     assignedIdx: index('idx_companies_assigned').on(table.assignedTo),
     metadataGinIdx: utils.metadataIdx(table),
     activeIdx: utils.activeIdx(table),
@@ -147,6 +150,9 @@ export const contacts = pgTable('contacts', {
     updatedByFk2261Idx: index("contacts_updated_by_fk_idx").on(table.updatedBy),
     tenantIdx: utils.tenantIdx(table),
     companyIdx: index('idx_contacts_company').on(table.companyId),
+    // #5476: target of the composite (tenant_id, <link>) FKs in 0169. Absolute on
+    // purpose: id is the primary key, and links to soft-deleted rows must stay valid.
+    tenantIdIdKey: uniqueIndex('contacts_tenant_id_id_key').on(table.tenantId, table.id),
     emailIdx: index('idx_contacts_email').on(table.tenantId, table.email),
     tenantStatusIdx: index('idx_contacts_tenant_status').on(table.tenantId, table.leadStatus),
     assignedIdx: index('idx_contacts_assigned').on(table.assignedTo),
@@ -356,6 +362,9 @@ export const deals = pgTable('deals', {
     updatedByFk2261Idx: index("deals_updated_by_fk_idx").on(table.updatedBy),
     tenantIdx: utils.tenantIdx(table),
     contactIdx: index('idx_deals_contact').on(table.contactId),
+    // #5476: target of the composite (tenant_id, <link>) FKs in 0169. Absolute on
+    // purpose: id is the primary key, and links to soft-deleted rows must stay valid.
+    tenantIdIdKey: uniqueIndex('deals_tenant_id_id_key').on(table.tenantId, table.id),
     stageIdx: index('idx_deals_stage').on(table.stageId),
     tenantStageIdx: index('idx_deals_tenant_stage').on(table.tenantId, table.stageId),
     assignedIdx: index('idx_deals_assigned').on(table.assignedTo),
