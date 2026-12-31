@@ -183,7 +183,7 @@ export default function ForecastPage() {
             <BarChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
               <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-              <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}k`} />
+              <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${formatCurrency(Math.round(v / 1000), workspaceCurrency)}k`} />
               <Tooltip formatter={((val) => formatCurrency(Number(val ?? 0), workspaceCurrency)) as TooltipFormatter} />
               <Bar dataKey="pipeline" fill="#8b5cf6" name="Pipeline" radius={[4, 4, 0, 0]} opacity={0.3} />
               <Bar dataKey="weighted" fill="#8b5cf6" name="Weighted" radius={[4, 4, 0, 0]} />

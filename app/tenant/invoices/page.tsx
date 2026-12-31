@@ -22,6 +22,8 @@ import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { invoicePayload } from '@/lib/billing/create-payloads';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Invoice {
@@ -51,6 +53,7 @@ const INVOICES_QUERY = ['tenant', 'invoices'] as const;
 const INVOICE_CONTACTS_QUERY = ['tenant', 'contacts', 'for-invoices'] as const;
 
 function InvoicesPageInner() {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -197,7 +200,7 @@ function InvoicesPageInner() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: 'Total', value: failed ? '—' : invoices.length, color: '' },
-          { label: 'Outstanding', value: failed ? '—' : `$${totalOutstanding.toFixed(2)}`, color: 'text-amber-600' },
+          { label: 'Outstanding', value: failed ? '—' : formatMoney(totalOutstanding, workspaceCurrency), color: 'text-amber-600' },
           { label: 'Paid', value: failed ? '—' : invoices.filter(i => i.status === 'paid').length, color: 'text-green-600' },
           { label: 'Overdue', value: failed ? '—' : invoices.filter(i => i.status === 'overdue').length, color: 'text-red-600' },
         ].map(s => (

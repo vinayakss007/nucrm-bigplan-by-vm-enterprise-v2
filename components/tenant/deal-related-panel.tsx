@@ -9,6 +9,8 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { FileText, ListChecks, Receipt } from 'lucide-react';
 import { fetchJsonSafe } from '@/lib/fetch-json';
+import { formatCurrency } from '@/lib/utils';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 /**
  * Field names below are the camelCase Drizzle row shapes actually returned by
@@ -40,11 +42,11 @@ interface InvoiceItem {
   dealId?: string | null;
 }
 
-function formatAmount(value: string | number | null | undefined): string | null {
+function formatAmount(value: string | number | null | undefined, currency: string): string | null {
   if (value === null || value === undefined || value === '') return null;
   const n = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(n)) return null;
-  return `$${n.toLocaleString()}`;
+  return formatCurrency(n, currency);
 }
 
 function formatDate(value: string | null | undefined): string | null {
@@ -54,6 +56,7 @@ function formatDate(value: string | null | undefined): string | null {
 }
 
 export default function DealRelatedPanel({ dealId }: { dealId: string }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const [followUps, setFollowUps] = useState<FollowUpItem[]>([]);
   const [quotes, setQuotes] = useState<QuoteItem[]>([]);
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
@@ -153,7 +156,7 @@ export default function DealRelatedPanel({ dealId }: { dealId: string }) {
         ) : (
           <div className="space-y-1">
             {quotes.slice(0, 5).map((q) => {
-              const amount = formatAmount(q.totalAmount);
+              const amount = formatAmount(q.totalAmount, workspaceCurrency);
               return (
                 <Link
                   key={q.id}
@@ -182,7 +185,7 @@ export default function DealRelatedPanel({ dealId }: { dealId: string }) {
         ) : (
           <div className="space-y-1">
             {invoices.slice(0, 5).map((inv) => {
-              const amount = formatAmount(inv.totalAmount);
+              const amount = formatAmount(inv.totalAmount, workspaceCurrency);
               return (
                 <Link
                   key={inv.id}

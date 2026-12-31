@@ -17,6 +17,8 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { subscriptionPayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Subscription {
   id: string;
@@ -41,6 +43,7 @@ const statusColors: Record<string, string> = {
 const SUBSCRIPTIONS_QUERY = ['tenant', 'subscriptions'] as const;
 
 export default function SubscriptionsPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
@@ -119,8 +122,8 @@ export default function SubscriptionsPage() {
         {[
           { label: 'Total', value: failed ? '—' : subscriptions.length, color: '' },
           { label: 'Active', value: failed ? '—' : subscriptions.filter(s => s.status === 'active').length, color: 'text-green-600' },
-          { label: 'MRR', value: failed ? '—' : `$${mrr.toFixed(2)}`, color: 'text-violet-600' },
-          { label: 'ARR', value: failed ? '—' : `$${arr.toFixed(2)}`, color: 'text-indigo-600' },
+          { label: 'MRR', value: failed ? '—' : formatMoney(mrr, workspaceCurrency), color: 'text-violet-600' },
+          { label: 'ARR', value: failed ? '—' : formatMoney(arr, workspaceCurrency), color: 'text-indigo-600' },
         ].map(s => (
           <div key={s.label} className="admin-card p-3">
             <p className="text-xs text-muted-foreground">{s.label}</p>

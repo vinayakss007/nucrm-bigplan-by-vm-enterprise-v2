@@ -20,6 +20,8 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { orderPayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Order {
@@ -54,6 +56,7 @@ const ORDERS_QUERY = ['tenant', 'orders'] as const;
 const ORDER_CONTACTS_QUERY = ['tenant', 'contacts', 'for-orders'] as const;
 
 function OrdersPageInner() {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const initialContactId = searchParams.get('contactId') || '';
@@ -233,7 +236,7 @@ function OrdersPageInner() {
           { label: 'Processing', value: failed ? '—' : orders.filter(o => o.status === 'processing').length, color: 'text-indigo-600' },
           { label: 'Shipped', value: failed ? '—' : orders.filter(o => o.status === 'shipped').length, color: 'text-violet-600' },
           { label: 'Delivered', value: failed ? '—' : orders.filter(o => o.status === 'delivered').length, color: 'text-green-600' },
-          { label: 'Revenue', value: failed ? '—' : `$${totalRevenue}`, color: 'text-emerald-600' },
+          { label: 'Revenue', value: failed ? '—' : formatMoney(totalRevenue, workspaceCurrency), color: 'text-emerald-600' },
         ].map(s => (
           <div key={s.label} className="admin-card p-3">
             <p className="text-xs text-muted-foreground">{s.label}</p>
