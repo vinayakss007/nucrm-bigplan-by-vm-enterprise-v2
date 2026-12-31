@@ -16,7 +16,8 @@ import { sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { acquireLock, releaseLock } from '@/lib/cache/index';
 import { claimWebhookEvent, completeWebhookEvent, releaseWebhookEvent } from '@/lib/webhooks/idempotency';
-import { createBillingWebhookReporter } from '@/lib/db/billing-webhook-context';
+import { createBillingWebhookReporter, withBillingWebhookContext } from '@/lib/db/billing-webhook-context';
+import { applyOneTimePurchase, resolveOneTimePurchase } from '@/lib/billing/razorpay-one-time';
 import { logger } from '@/lib/logger';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -33,6 +34,10 @@ interface RazorpayNotes {
 interface RazorpayEntityLike {
   id?: string;
   notes?: RazorpayNotes | null;
+  // payment entity only
+  order_id?: string | null;
+  amount?: number | null;
+  currency?: string | null;
 }
 interface RazorpayPayloadLike {
   payment?: { entity?: RazorpayEntityLike | null } | null;
@@ -50,10 +55,11 @@ interface RazorpayEventLike {
  * Endpoint: POST /api/webhooks/razorpay
  *
  * Events handled:
- * - payment.captured      -> Activate subscription
+ * - payment.captured      -> Activate the plan for the one period the order paid for
+ *                            (lib/billing/razorpay-one-time.ts; read from the order)
  * - subscription.activated -> Update tenant plan
  * - subscription.cancelled -> Downgrade to free
- * - payment.failed         -> Flag tenant as past_due
+ * - payment.failed         -> Flag tenant as past_due (not for a one-time order payment)
  */
 export async function POST(request: NextRequest) {
   if (!isRazorpayConfigured()) {
@@ -178,21 +184,33 @@ async function handlePaymentCaptured(payload: RazorpayPayloadLike | null | undef
   const payment = payload?.payment?.entity;
   if (!payment) return;
 
-  const tenantId = billing.eventTenant(payment.notes?.tenant_id, 'payment.captured');
-  if (!tenantId) return;
+  // finder3 #8: tenant, plan and interval come from the ORDER (fetched by id), never from the
+  // payment's notes, and a payment buys one period. Fetched outside the transaction: a
+  // network call does not belong inside a transaction holding SET LOCAL. A fetch failure
+  // throws, so Razorpay retries.
+  const resolution = await resolveOneTimePurchase(payment);
+  if (!resolution.ok) {
+    void logError({
+      error: new Error(`[Razorpay] payment.captured ${payment.id ?? 'unknown'} not applied: ${resolution.reason}`),
+      context: 'webhooks/razorpay unapplied payment',
+      level: 'error',
+      metadata: { paymentId: payment.id, orderId: resolution.orderId, reason: resolution.reason },
+    });
+    return;
+  }
 
-  // #1210: map Razorpay plan name (growth/scale) to the canonical id
-  // (pro/enterprise) so plan limits match the paid plan.
-  const planId = normalizeRazorpayPlan(payment.notes?.plan_id);
-
-  await billing.patchTenant(tenantId, {
-    planId,
-    status: 'active',
-    billingType: 'razorpay',
-    updatedAt: new Date(),
-  }, 'payment.captured');
-
-  logger.info(`[Razorpay] Tenant ${tenantId} activated with plan ${planId}`);
+  const { purchase } = resolution;
+  const result = await withBillingWebhookContext(purchase.tenantId, (tx) => applyOneTimePurchase(tx, purchase));
+  if (result.outcome === 'unknown_tenant') {
+    billing.report(purchase.tenantId, 'payment.captured', 'unknown_tenant');
+    return;
+  }
+  if (result.outcome === 'duplicate') {
+    logger.info(`[Razorpay] payment ${purchase.paymentId} already applied to tenant ${purchase.tenantId}`);
+    return;
+  }
+  billing.report(purchase.tenantId, 'payment.captured', result.patch);
+  logger.info(`[Razorpay] Tenant ${purchase.tenantId} on plan ${purchase.planId} until ${result.paidUntil.toISOString()} (order ${purchase.orderId})`);
 }
 
 async function handleSubscriptionActivated(payload: RazorpayPayloadLike | null | undefined) {
@@ -241,6 +259,13 @@ async function handleSubscriptionCancelled(payload: RazorpayPayloadLike | null |
 async function handlePaymentFailed(payload: RazorpayPayloadLike | null | undefined) {
   const payment = payload?.payment?.entity;
   if (!payment) return;
+
+  // finder3 #8: a failed attempt at a one-time order payment (a declined card at checkout)
+  // leaves whatever period the tenant already paid for in place.
+  if (payment.order_id) {
+    logger.info(`[Razorpay] Payment ${payment.id ?? 'unknown'} for order ${payment.order_id} failed; tenant status unchanged`);
+    return;
+  }
 
   const tenantId = billing.eventTenant(payment.notes?.tenant_id, 'payment.failed');
   if (!tenantId) return;
