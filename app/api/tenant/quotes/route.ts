@@ -9,7 +9,8 @@ import { createQuoteSchema } from '@/lib/api/schemas';
 import { parsePageLimit } from '@/lib/api/query-params';
 import { sumLineItems, sumLineTax, documentTotal, lineTotal, money } from '@/lib/money';
 import { db } from '@/drizzle/db';
-import { quotes, quoteLineItems, contacts } from '@/drizzle/schema';
+import { quotes, quoteLineItems, contacts, tenants } from '@/drizzle/schema';
+import { workspaceCurrencyFromSettings } from '@/lib/currency';
 import { eq, and, or, desc, sql, count, isNull, inArray } from 'drizzle-orm';
 import { isUuid } from '@/lib/id';
 import { requireAuth, requireModule, requirePerm } from '@/lib/auth/middleware';
@@ -137,6 +138,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           const seq = ((maxRow?.maxNum as number) ?? 0) + 1;
           const quoteNumber = `QT-${String(seq).padStart(5, '0')}`;
 
+          // finder2 #9: quotes has no currency column, so the workspace currency
+          // at creation time is recorded in metadata.currency and used by the
+          // quote PDF and by convert-to-invoice.
+          const [tenantRow] = await tx.select({ settings: tenants.settings })
+            .from(tenants).where(eq(tenants.id, tenantId)); // primary key: one row
+
           const [q] = await tx.insert(quotes).values({
             tenantId,
             contactId: contactId || null,
@@ -152,6 +159,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             expiresAt: expiryDate ? new Date(expiryDate) : null,
             notes,
             terms,
+            metadata: { currency: workspaceCurrencyFromSettings(tenantRow?.settings) },
             createdBy: userId,
           }).returning();
 

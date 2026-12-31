@@ -6,6 +6,7 @@
 'use client';
 import { useState } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -104,7 +105,8 @@ export default function FormsPage() {
   // page that has never answered is `failed`, not a last read of the page before it.
   const formsFailed = Boolean(formsError) && !data;
   const formsStale = Boolean(formsError) && Boolean(data);
-  const formsReason = formsError?.message || 'no response from the server';
+  // #5369: lead with the server's own reason ("Module not active: forms-builder") when it gave one.
+  const formsReason = formsError?.serverMessage || formsError?.message || 'no response from the server';
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -291,14 +293,7 @@ export default function FormsPage() {
           />
         )}
       {forms.length === 0 ? (
-        <div className="text-center py-16 border border-dashed border-border rounded-2xl">
-          <FileText className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
-          <p className="font-medium">No forms yet</p>
-          <p className="text-sm text-muted-foreground mt-1">Build a lead capture form and embed it on any website in seconds</p>
-          <button onClick={() => setShowCreate(true)} className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold mx-auto hover:bg-violet-700">
-            <Plus className="w-4 h-4"/>Build First Form
-          </button>
-        </div>
+        <EmptyState compact icon={FileText} title="No forms yet" description="Build a lead capture form and embed it on any website in seconds" actionLabel="Build your first form" onAction={() => setShowCreate(true)} className="border border-dashed border-border rounded-2xl" />
       ) : (
         <div className="space-y-3">
           {forms.map(f => (

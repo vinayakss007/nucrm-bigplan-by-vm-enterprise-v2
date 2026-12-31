@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { formatDateTimeShort } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -125,10 +126,7 @@ export default function EmailsPage() {
         failed ? (
           <InlineErrorState message={`Failed to load your sent mail: ${reason}`} onRetry={refetchEmails} />
         ) : (
-          <div className="text-center py-12 text-muted-foreground">
-            <Mail className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>No emails sent yet. Compose your first email above.</p>
-          </div>
+          <EmptyState icon={Mail} title="No emails sent yet" description="Emails you send to contacts are logged here." actionLabel="Compose your first email" onAction={() => setShowCompose(true)} />
         )
       ) : (
         <div className="border rounded-lg overflow-x-auto">

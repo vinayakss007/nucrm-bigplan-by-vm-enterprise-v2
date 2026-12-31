@@ -55,11 +55,15 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
     await clear2faFailures(ctx.userId);
 
-    // Enable 2FA
+    // Enable 2FA. totp_verified_at is the login replay guard's last accepted
+    // step (#5354); stamping it here, as app/api/auth/2fa/verify does, stops
+    // the enrollment code from being replayed once at sign-in.
+    const now = new Date();
     await db.update(users)
-      .set({ 
+      .set({
         totpEnabled: true,
-        updatedAt: new Date()
+        totpVerifiedAt: now,
+        updatedAt: now,
       })
       .where(eq(users.id, ctx.userId));
 

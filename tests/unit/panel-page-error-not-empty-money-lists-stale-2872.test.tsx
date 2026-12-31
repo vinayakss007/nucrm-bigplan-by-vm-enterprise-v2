@@ -201,7 +201,8 @@ describe('orders: a refused refresh keeps the rows the operator just saved (#287
     registry.byUrl = { [ORDERS]: ok(orderRows), [CONTACTS]: ok(contactRows) };
     wrapped(<OrdersPage />);
     fireEvent.change(screen.getByPlaceholderText(/search orders/i), { target: { value: 'zzz-no-such-row' } });
-    expect(screen.getByText(/No order matches this search — the read returned 2/)).toBeTruthy();
+    expect(screen.getByText(/No order matches this search/)).toBeTruthy();
+    expect(screen.getByText(/2 orders are hidden by your search or filters/)).toBeTruthy();
     expect(screen.queryByText('No orders found')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -278,7 +279,8 @@ describe('quotes: the four header cards stop reporting 0 for a list that was nev
     registry.byUrl = { [QUOTES]: ok(quoteRows), [CONTACTS]: ok(contactRows) };
     wrapped(<QuotesPage />);
     fireEvent.change(screen.getByPlaceholderText(/search quotes/i), { target: { value: 'zzz-no-such-row' } });
-    expect(screen.getByText(/No quote matches this search — the read returned 1/)).toBeTruthy();
+    expect(screen.getByText(/No quote matches this search/)).toBeTruthy();
+    expect(screen.getByText(/1 quote is hidden by your search or filters/)).toBeTruthy();
     expect(screen.queryByText('No quotes found')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -333,7 +335,8 @@ describe('subscriptions: a refused refresh does not delete an MRR the tenant sti
     registry.byUrl = { [SUBS]: ok(subRows) };
     wrapped(<SubscriptionsPage />);
     fireEvent.change(screen.getByPlaceholderText(/search subscriptions/i), { target: { value: 'zzz-no-such-row' } });
-    expect(screen.getByText(/No subscription matches.*the read returned 1/)).toBeTruthy();
+    expect(screen.getByText(/No subscription matches/)).toBeTruthy();
+    expect(screen.getByText(/1 subscription is hidden by your search or filters/)).toBeTruthy();
     expect(screen.queryByText('No subscriptions found')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });

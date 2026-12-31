@@ -8,7 +8,8 @@ import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { getAllFlags, setFeatureFlag } from '@/lib/feature-flags';
 import type { FeatureFlag } from '@/lib/feature-flags';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { featureFlagBodySchema } from '@/lib/api/schemas/rest-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -42,16 +43,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isSuperAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Forbidden'), { status: 403 });
 
-    const body = await readJsonBody(request);
-    const { key, enabled, rolloutPercentage, targetTenants, targetUsers, description } = body as Partial<FeatureFlag>;
-
-    if (!key || typeof key !== 'string') {
-      return NextResponse.json(apiFail('INVALID_REQUEST', 'key is required'), { status: 400 });
-    }
-
-    if (typeof enabled !== 'boolean') {
-      return NextResponse.json(apiFail('INVALID_REQUEST', 'enabled must be a boolean'), { status: 400 });
-    }
+    const parsed = validateBody(featureFlagBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { key, enabled, rolloutPercentage, targetTenants, targetUsers, description } = parsed.data;
 
     const flag: FeatureFlag = {
       key,

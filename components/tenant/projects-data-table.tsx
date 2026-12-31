@@ -446,7 +446,7 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
       {loadError && (
         <div className="p-3">
           <InlineErrorState
-            message={`Could not load projects — an empty list here would be a lie. (${loadError})`}
+            message={`Could not load projects: ${loadError}`}
             onRetry={() => void loadData(pagination.pageIndex)}
           />
         </div>

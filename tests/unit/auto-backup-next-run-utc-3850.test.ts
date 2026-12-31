@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 
 describe('auto-backup next-run math is UTC and month-safe (#3850)', () => {
-  let calculateNextRun: typeof import('@/app/api/cron/auto-backup/route')['calculateNextRun'];
+  let calculateNextRun: typeof import('@/lib/backups/auto-backup-job')['calculateNextRun'];
 
   beforeAll(async () => {
-    ({ calculateNextRun } = await import('@/app/api/cron/auto-backup/route'));
+    ({ calculateNextRun } = await import('@/lib/backups/auto-backup-job'));
   });
 
   it('books the next month from Jan 31 as Feb 1, not Mar 1', () => {

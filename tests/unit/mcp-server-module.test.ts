@@ -58,7 +58,9 @@ function makeAuthCtx(overrides: Record<string, unknown> = {}) {
     userId: '11111111-1111-1111-1111-111111111111',
     tenantId: '22222222-2222-2222-2222-222222222222',
     roleSlug: 'admin',
-    permissions: { all: true },
+    // A real full-access key carries the 'scope:all' marker (#5353); the
+    // role-level grant stays for the session-style permission checks here.
+    permissions: { all: true, 'scope:all': true },
     isAdmin: true,
     isSuperAdmin: false,
     authMethod: 'api_key',

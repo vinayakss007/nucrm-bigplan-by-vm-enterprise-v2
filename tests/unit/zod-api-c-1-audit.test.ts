@@ -123,7 +123,8 @@ describe('POST /api/tenant/quotes/[id]/convert-to-invoice', () => {
 
   it('converts with an empty body (200)', async () => {
     const { POST } = await import('@/app/api/tenant/quotes/[id]/convert-to-invoice/route');
-    queue(acceptedQuote, undefined, [], [], [{ maxNum: 0 }], [{ id: OTHER_ID, invoiceNumber: 'INV-00001', totalAmount: '10' }]);
+    // the [{ settings: {} }] result is the workspace-currency read (finder2 #9)
+    queue(acceptedQuote, undefined, [], [], [{ maxNum: 0 }], [{ settings: {} }], [{ id: OTHER_ID, invoiceNumber: 'INV-00001', totalAmount: '10' }]);
     const res = await call(POST, 'POST', {}, { id: ID });
     expect(res.status).toBe(200);
     expect((await res.json()).invoiceId).toBe(OTHER_ID);

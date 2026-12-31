@@ -15,6 +15,7 @@ import { deliverDeferredActions, type DeferredAction } from './workflow-action-n
 import { WorkflowSuspended, type WaitResumeState } from './workflow-wait';
 import { updateExecution } from './workflow-execution-status';
 import { finaliseIfDrained, markFinishPending, outboxFailures, runFailureMessage } from './workflow-outbox';
+import { withConnectionReleased } from '@/lib/db/request-connection';
 
 export interface WorkflowNode {
   id: string;
@@ -122,6 +123,13 @@ export async function runSegment(
  * After a segment commits: deliver its queued sends, then either write the
  * final status, or sleep through the inline wait (no transaction open) and run
  * the next segment. Returns how the last segment ended.
+ *
+ * The sends and the sleep run with the caller's pinned client handed back to
+ * the pool (withConnectionReleased; finder report finding 5). Dispatch runs a
+ * whole workflow inside one withFreshTenantPin, so ending the transaction was
+ * not enough: the pinned client stayed checked out, idle, for up to
+ * INLINE_WAIT_MAX_MS per wait. The next segment's first query checks out a
+ * client again with the run's tenant GUCs restored.
  */
 export async function runAfterCommit(
   walk: WalkState,
@@ -132,7 +140,7 @@ export async function runAfterCommit(
   let end = first;
   for (;;) {
     const failuresBefore = walk.actionFailures.length;
-    await deliverDeferredActions(db, walk.outbox, walk.actionFailures);
+    await withConnectionReleased(() => deliverDeferredActions(db, walk.outbox, walk.actionFailures));
     if (end === 'unfinished') {
       // From the marker and the outbox rows, so a send the sweep took over
       // still counts; a no-op until the last row is done.
@@ -144,7 +152,7 @@ export async function runAfterCommit(
     }
     if (end !== 'inline-wait') return end;
 
-    await new Promise(r => setTimeout(r, walk.delayMs));
+    await withConnectionReleased(() => new Promise(r => setTimeout(r, walk.delayMs)));
     const next: { end: SegmentEnd } = { end: 'finished' };
     await db.transaction(async (tx) => {
       next.end = await runSegment(tx, walk, failInTx, walkGraph);

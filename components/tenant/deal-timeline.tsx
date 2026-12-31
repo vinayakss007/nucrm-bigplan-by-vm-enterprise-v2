@@ -106,7 +106,7 @@ export default function DealTimeline({ dealId }: { dealId: string }) {
 
   if (entries.length === 0) return (
     <p className={`text-sm py-4 ${loadError ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`} role={loadError ? 'alert' : undefined}>
-      {loadError ? 'Communication history could not be loaded — an empty timeline here would be a lie.' : 'No communication history for this deal yet.'}
+      {loadError ? 'Communication history could not be loaded. Reload the page to try again.' : 'No communication history for this deal yet.'}
     </p>
   );
 

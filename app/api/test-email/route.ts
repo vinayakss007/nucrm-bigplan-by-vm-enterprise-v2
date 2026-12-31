@@ -9,7 +9,8 @@ import { redactEmail } from '@/lib/logger/pii';
 import { sendEmail } from '@/lib/email/service';
 import { renderEmailLayout } from '@/lib/email/layout';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { testEmailBodySchema } from '@/lib/api/schemas/rest-5';
 import { requireAuth } from '@/lib/auth/middleware';
 import { valueIsUnfilledTemplateToken } from '@/lib/env';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -78,12 +79,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const denied = await guardTestEmail(request);
     if (denied) return denied;
 
-    const body = await readJsonBody(request);
-    const to = body.to;
-    
-    if (!to) {
-      return NextResponse.json({ error: 'Email address required' }, { status: 400 });
-    }
+    const parsed = validateBody(testEmailBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const to = parsed.data.to;
     
     logger.info('[TestEmail] Sending test email', { to: redactEmail(to) }); // #4511: masked, was raw console.log
     

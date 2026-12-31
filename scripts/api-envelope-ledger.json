@@ -20,7 +20,7 @@
   "app/api/bug-report/route.ts": 3,
   "app/api/cron/subscription-check/route.ts": 1,
   "app/api/emergency/recover/route.ts": 4,
-  "app/api/forms/submit/route.ts": 5,
+  "app/api/forms/submit/route.ts": 6,
   "app/api/leads/public/route.ts": 3,
   "app/api/public/csat/[token]/route.ts": 7,
   "app/api/public/invoices/route.ts": 2,

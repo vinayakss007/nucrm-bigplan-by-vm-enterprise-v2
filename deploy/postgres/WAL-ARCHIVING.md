@@ -80,9 +80,117 @@ What happens when the archive cannot be written (disk full, unmounted, wrong own
   and the archive filesystem's free space. Treat any failure as an incident.
 
 The archive is on the same host as the database, so it protects against bad writes and
-deletes but not against losing the host. Copy `wal-archive/` and `basebackup/` off the
-host (for example with a scheduled `aws s3 sync` or `rclone sync` to a bucket in another
-account). This repo does not set that up yet.
+deletes but not against losing the host. Section 3a copies it off the host.
+
+## 3a. Off-host copy of the archive (#5307)
+
+This is a documented procedure, not shipped automation: it needs object-storage
+credentials and a second host to test, and neither exists in CI. Follow it by hand.
+
+Why neither of the obvious places is used:
+
+- **Not inside `archive_command`.** An upload in the archiver would make every segment
+  wait on the network and put bucket credentials in the `postgres` user's environment.
+  A slow or failing bucket would then fill `pg_wal` (section 3). The archiver stays local
+  and fast; the copy runs beside it.
+- **Not in the app's backup worker.** The worker runs in Docker and cannot see
+  `/var/lib/postgresql/wal-archive` on the host. `lib/backups/offsite.ts`
+  (`uploadBackupArtifact`) uploads one file the worker can read; it cannot read these.
+
+The copy uses [rclone](https://rclone.org), which talks to AWS S3, Cloudflare R2 and MinIO
+with the same settings the app reads (`S3_ENDPOINT`, `S3_REGION`, `BACKUP_BUCKET`).
+Use a **separate access key** that can write and read the bucket but not delete objects,
+and turn on bucket versioning (or Object Lock) so a compromised host cannot erase its own
+off-site history. Put the bucket in a different account or provider from the host if you
+can.
+
+1. Install rclone: `sudo apt-get install -y rclone`.
+
+2. Write the credentials to `/etc/nucrm/wal-offsite.env` (directory mode 700, file mode
+   600, owner root). rclone reads remote settings from `RCLONE_CONFIG_<REMOTE>_<KEY>`
+   variables; the remote is called `NUCRMOFF` here.
+
+   ```ini
+   RCLONE_CONFIG_NUCRMOFF_TYPE=s3
+   # AWS, Cloudflare or Minio
+   RCLONE_CONFIG_NUCRMOFF_PROVIDER=AWS
+   RCLONE_CONFIG_NUCRMOFF_ACCESS_KEY_ID=<write-only key id>
+   RCLONE_CONFIG_NUCRMOFF_SECRET_ACCESS_KEY=<secret>
+   # Same values as S3_ENDPOINT and S3_REGION in the app env. Leave ENDPOINT empty for AWS.
+   RCLONE_CONFIG_NUCRMOFF_ENDPOINT=
+   RCLONE_CONFIG_NUCRMOFF_REGION=us-east-1
+   # Do not try to create the bucket: the key has no right to, and should not.
+   RCLONE_CONFIG_NUCRMOFF_NO_CHECK_BUCKET=true
+   # BACKUP_BUCKET from the app env, plus a per-host prefix.
+   WAL_OFFSITE_DEST=NUCRMOFF:<backup-bucket>/pg/<hostname>
+   ```
+
+3. Create `/etc/systemd/system/nucrm-wal-offsite.service`. It uses `copy`, never `sync`:
+   a segment that section 3's cleanup deletes locally must stay off-site. `--immutable`
+   refuses to overwrite an object whose content differs, the same rule
+   `nucrm-wal-archive` applies locally. The exclude skips the archiver's in-flight
+   `.<name>.gz.tmp.<pid>` files.
+
+   ```ini
+   [Unit]
+   Description=Copy the PostgreSQL WAL archive and base backups off the host
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   Type=oneshot
+   EnvironmentFile=/etc/nucrm/wal-offsite.env
+   ExecStart=/usr/bin/rclone copy --immutable --exclude '.*' --no-traverse /var/lib/postgresql/wal-archive ${WAL_OFFSITE_DEST}/wal-archive
+   ExecStart=/usr/bin/rclone copy --immutable --exclude '.*' /var/lib/postgresql/basebackup ${WAL_OFFSITE_DEST}/basebackup
+   ```
+
+4. Create `/etc/systemd/system/nucrm-wal-offsite.timer`. Every 5 minutes matches
+   `archive_timeout = 300`, so the off-site copy trails the local archive by about one
+   interval.
+
+   ```ini
+   [Unit]
+   Description=Copy the PostgreSQL WAL archive off the host every 5 minutes
+
+   [Timer]
+   OnBootSec=2min
+   OnUnitActiveSec=5min
+   Persistent=true
+
+   [Install]
+   WantedBy=timers.target
+   ```
+
+   Then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now nucrm-wal-offsite.timer`.
+
+5. Prove it: force a segment, run the copy, and find that segment in the bucket.
+
+   ```bash
+   sudo -u postgres psql -c "SELECT pg_switch_wal();"
+   sleep 5
+   LAST=$(sudo -u postgres psql -Atc "SELECT last_archived_wal FROM pg_stat_archiver;")
+   sudo systemctl start nucrm-wal-offsite.service
+   sudo env LAST="$LAST" bash -c 'set -a; . /etc/nucrm/wal-offsite.env; rclone lsl "$WAL_OFFSITE_DEST/wal-archive" | grep "$LAST.gz"'
+   ```
+
+Watch it: `systemctl status nucrm-wal-offsite.service` must show that the last run exited 0,
+and `journalctl -u nucrm-wal-offsite.service` holds rclone's errors. A failed run is
+retried at the next timer tick and does not affect PostgreSQL. Treat a run that has failed
+for more than an hour as an incident: the off-site copy is then that far behind.
+
+To restore after losing the host, copy the bucket back to local directories first, then
+follow section 4:
+
+```bash
+sudo bash -c 'set -a; . /etc/nucrm/wal-offsite.env
+  rclone copy "$WAL_OFFSITE_DEST/wal-archive" /var/lib/postgresql/wal-archive
+  rclone copy "$WAL_OFFSITE_DEST/basebackup" /var/lib/postgresql/basebackup'
+sudo chown -R postgres:postgres /var/lib/postgresql/wal-archive /var/lib/postgresql/basebackup
+```
+
+The bucket keeps everything it is given, so add a lifecycle rule that expires objects
+under `pg/<hostname>/` older than your retention (for example 35 days for 7 daily base
+backups plus margin). Never expire WAL newer than the oldest base backup you keep.
 
 ## 4. Point-in-time restore
 
