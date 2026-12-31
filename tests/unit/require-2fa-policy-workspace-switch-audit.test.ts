@@ -51,8 +51,13 @@ vi.mock('@/lib/auth/two-factor-policy', () => ({
 vi.mock('@/lib/db/rls', () => {
   const chain = () => {
     const c: Record<string, unknown> = {};
-    for (const k of ['values', 'onConflictDoUpdate', 'set', 'from']) c[k] = () => c;
-    c.where = async () => [{ count: 3 }];
+    for (const k of ['values', 'onConflictDoUpdate', 'set', 'from', 'leftJoin']) c[k] = () => c;
+    // finder3 #5: accept also reads the inviter's membership (an admin) and the
+    // invitee's prior membership (none removed) through `.where().limit()`.
+    c.where = () => {
+      const rows = [{ count: 3, roleSlug: 'admin', permissions: {}, status: 'active' }];
+      return Object.assign(Promise.resolve(rows), { limit: async () => rows });
+    };
     return c;
   };
   const tenantTx = {
