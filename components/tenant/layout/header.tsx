@@ -25,6 +25,7 @@ import QuickCreateMenu from './quick-create-menu';
 import type {
   TenantInfo, ProfileInfo, HeaderNotification, HeaderSearchResults,
 } from './types';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 export default function TenantHeader({ tenant, profile, roleSlug, permissions, isAdmin, onToggleSidebar }: {
   tenant: TenantInfo; profile: ProfileInfo; roleSlug: string;
@@ -32,6 +33,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, permissions, i
   permissions?: Record<string, boolean>; isAdmin?: boolean;
   onToggleSidebar?: () => void;
 }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [notifications, setNotifications] = useState<HeaderNotification[]>([]);
   const { unreadCount }           = useNotifications();
   const [localUnread, setLocalUnread] = useState<number | null>(null);
@@ -266,7 +268,7 @@ export default function TenantHeader({ tenant, profile, roleSlug, permissions, i
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent transition-colors">
                       <TrendingUp className="w-4 h-4 text-amber-500 shrink-0"/>
                       <div className="flex-1 min-w-0"><p className="text-sm truncate">{d.title}</p></div>
-                      <span className="text-sm font-bold text-violet-600 shrink-0">{formatCurrency(Number(d.value))}</span>
+                      <span className="text-sm font-bold text-violet-600 shrink-0">{formatCurrency(Number(d.value), workspaceCurrency)}</span>
                     </Link>
                   ))}
                 </>}

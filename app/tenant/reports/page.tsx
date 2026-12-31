@@ -16,6 +16,7 @@ import { csvRow } from '@/lib/csv';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const REPORT_TYPES = [
   { id: 'contacts', label: 'Contacts Report', icon: Users, desc: 'All contacts with status, score, source', category: 'CRM' },
@@ -57,6 +58,7 @@ function downloadCSV(data: Record<string, unknown>[], filename: string) {
 }
 
 export default function ReportsPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [selectedType, setSelectedType] = useState('contacts');
   const [dateRange, setDateRange] = useState(30);
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -258,7 +260,7 @@ export default function ReportsPage() {
                           {Object.values(row).map((v: unknown, j) => (
                             <td key={j} className="px-4 py-2 text-xs text-muted-foreground max-w-[200px] truncate">
                               {v === null || v === undefined ? '—' :
-                                typeof v === 'number' && v > 1000 ? formatCurrency(v) :
+                                typeof v === 'number' && v > 1000 ? formatCurrency(v, workspaceCurrency) :
                                 String(v).includes('T') ? formatDate(String(v)) :
                                 String(v)}
                             </td>

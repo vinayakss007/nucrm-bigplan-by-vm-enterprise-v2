@@ -11,6 +11,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { ArrowLeft, RefreshCw, Users, User, Loader2, Download } from 'lucide-react';
 import { formatCurrency, cn } from '@/lib/utils';
 import { csvRow } from '@/lib/csv';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Row {
   userId?: string | null;
@@ -42,6 +43,7 @@ function download(csv: string, filename: string) {
 }
 
 function Table({ rows, label, icon }: { rows: Row[]; label: string; icon: React.ReactNode }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const rate = (r: Row) =>
     cn(
       'font-medium',
@@ -84,7 +86,7 @@ function Table({ rows, label, icon }: { rows: Row[]; label: string; icon: React.
                   <td className="px-4 py-2.5 text-right">{r.converted}</td>
                   <td className="px-4 py-2.5 text-right">{r.open}</td>
                   <td className={cn('px-4 py-2.5 text-right', rate(r))}>{r.conversionRate}%</td>
-                  <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.pipelineValue) || 0)}</td>
+                  <td className="px-4 py-2.5 text-right">{formatCurrency(Number(r.pipelineValue) || 0, workspaceCurrency)}</td>
                 </tr>
               ))}
             </tbody>

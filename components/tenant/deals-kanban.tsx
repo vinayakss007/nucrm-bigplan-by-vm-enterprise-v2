@@ -25,6 +25,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { InlineContactCreate, InlineCompanyCreate } from '@/components/tenant/inline-create-dialog'
 import toast from 'react-hot-toast'
 import { useDealClosePrompt } from '@/components/tenant/use-deal-close-prompt'
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 // Stage color mapping
 const STAGE_COLORS: Record<string, { border: string; bg: string; text: string }> = {
@@ -80,6 +81,7 @@ interface Props {
 }
 
 export default function DealsKanban({ initialDeals, stages, contacts: initialContacts, companies: initialCompanies, teamMembers, permissions }: Props) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const router = useRouter()
   const { promptStageMove, dialog: closePromptDialog } = useDealClosePrompt((href) => router.push(href))
   const [deals, setDeals] = useState(initialDeals)
@@ -271,7 +273,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
         <div>
           <h1 className="text-lg font-bold">Deals Pipeline</h1>
           <p className="text-sm text-muted-foreground">
-            {deals.length} deals · {formatCurrency(deals.reduce((sum: number, d) => sum + Number(d.amount || 0), 0))} total value
+            {deals.length} deals · {formatCurrency(deals.reduce((sum: number, d) => sum + Number(d.amount || 0), 0), workspaceCurrency)} total value
           </p>
         </div>
         {permissions.canCreate && (
@@ -425,7 +427,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                   <span className={cn("font-semibold text-sm", colors!.text)}>{stage.name}</span>
                   <Badge variant="secondary" className="text-xs">{stage.deals.length}</Badge>
                 </div>
-                <span className="text-xs font-medium text-muted-foreground">{formatCurrency(stage.totalValue)}</span>
+                <span className="text-xs font-medium text-muted-foreground">{formatCurrency(stage.totalValue, workspaceCurrency)}</span>
               </div>
 
               <div className="space-y-2">
@@ -448,7 +450,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                       <div className="flex-1 min-w-0">
                         <button type="button" aria-label={`View deal ${deal.title}`} onClick={(e) => { e.stopPropagation(); router.push(`/tenant/deals/${deal.id}`); }} className="block w-full font-medium text-sm truncate text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">{deal.title}</button>
                         <p className="text-sm font-semibold text-violet-600 dark:text-violet-400 mt-1">
-                          {formatCurrency(Number(deal.amount || 0))}
+                          {formatCurrency(Number(deal.amount || 0), workspaceCurrency)}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -533,7 +535,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                   <span className={cn("font-semibold text-sm", colors!.text)}>{stage.name}</span>
                   <Badge variant="secondary" className="text-xs">{stage.deals.length}</Badge>
                 </div>
-                <span className="text-xs font-medium text-muted-foreground">{formatCurrency(stage.totalValue)}</span>
+                <span className="text-xs font-medium text-muted-foreground">{formatCurrency(stage.totalValue, workspaceCurrency)}</span>
               </div>
 
               <div className="space-y-2">
@@ -552,7 +554,7 @@ export default function DealsKanban({ initialDeals, stages, contacts: initialCon
                       <div className="flex-1 min-w-0">
                         <button type="button" aria-label={`View deal ${deal.title}`} onClick={(e) => { e.stopPropagation(); router.push(`/tenant/deals/${deal.id}`); }} className="block w-full font-medium text-sm truncate text-left rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">{deal.title}</button>
                         <p className="text-sm font-semibold text-violet-600 dark:text-violet-400 mt-1">
-                          {formatCurrency(Number(deal.amount || 0))}
+                          {formatCurrency(Number(deal.amount || 0), workspaceCurrency)}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">

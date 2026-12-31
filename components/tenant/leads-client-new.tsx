@@ -32,6 +32,7 @@ import { confirmThen } from '@/components/ui/confirm-dialog';
 import { useDeleteWithUndo } from '@/lib/use-delete-with-undo';
 import LeadImportModal from '@/components/tenant/lead-import-modal';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const PIPELINE_CONFIG = {
   new:         { label: 'New',          color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',        ring: 'ring-slate-300',  dot: 'bg-slate-400',   icon: Star,        hex: '#94a3b8' },
@@ -78,6 +79,7 @@ function ScoreBadge({ score }: { score: number }) {
 }
 
 function KanbanColumn({ status, leads, onNavigate }: { status: string; leads: Lead[]; onNavigate: (id: string) => void }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const cfg = PIPELINE_CONFIG[status as keyof typeof PIPELINE_CONFIG];
   const _Icon = cfg.icon;
   return (
@@ -100,7 +102,7 @@ function KanbanColumn({ status, leads, onNavigate }: { status: string; leads: Le
                 {lead.company_name&&<p className="text-xs text-muted-foreground truncate">{lead.company_name}</p>}
               </div>
             </div>
-            {lead.budget&&<div className="mt-2 flex items-center gap-1 text-xs text-emerald-700 font-bold"><DollarSign className="w-3.5 h-3.5"/>{formatCurrency(lead.budget)}</div>}
+            {lead.budget&&<div className="mt-2 flex items-center gap-1 text-xs text-emerald-700 font-bold"><DollarSign className="w-3.5 h-3.5"/>{formatCurrency(lead.budget, workspaceCurrency)}</div>}
             {lead.score>0&&<div className="mt-1.5"><ScoreBadge score={lead.score}/></div>}
           </div>
         ))}
@@ -110,6 +112,7 @@ function KanbanColumn({ status, leads, onNavigate }: { status: string; leads: Le
 }
 
 function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }: { companies: CompanyOpt[]; teamMembers: TeamMemberOpt[]; contacts: ContactOpt[]; onClose: () => void; onSuccess: () => void }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [contactSearch, setContactSearch] = useState('');
   const [selectedContactId, setSelectedContactId] = useState('');
   const [showContactDropdown, setShowContactDropdown] = useState(false);
@@ -264,7 +267,7 @@ function QuickAddModal({ companies, teamMembers, contacts, onClose, onSuccess }:
                 onServiceChange={id=>setData(p=>({...p,requested_service_id:id}))}
                 inputClassName={inp}
                 labelClassName={lbl}
-                formatPrice={price=>formatCurrency(Number(price))}
+                formatPrice={price=>formatCurrency(Number(price), workspaceCurrency)}
               />
               <div className="col-span-2"><label htmlFor="lead-notes" className={lbl}>Requirements / Notes</label>
                 <textarea id="lead-notes" className={cn(inp, 'min-h-[80px] resize-y')} placeholder="What specifically the lead needs, any pricing discussion, context..." value={data.notes} onChange={e=>setData(p=>({...p,notes:e.target.value}))}/>
@@ -344,6 +347,7 @@ interface Lead {
 }
 
 export default function LeadsClientNew({ permissions, teamMembers, companies, contacts, stats, sources, _tenantId, _userId, defaultView }: Props) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const router = useRouter();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -785,7 +789,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                     <td className="px-4 py-3"><ScoreBadge score={lead.score||0}/></td>
                     <td className="px-4 py-3">
                       <div className="space-y-1">
-                        {lead.budget&&<div className="flex items-center gap-1 text-xs font-semibold text-emerald-600"><DollarSign className="w-3 h-3"/>{formatCurrency(lead.budget)}</div>}
+                        {lead.budget&&<div className="flex items-center gap-1 text-xs font-semibold text-emerald-600"><DollarSign className="w-3 h-3"/>{formatCurrency(lead.budget, workspaceCurrency)}</div>}
                         {authority&&lead.authority_level!=='unknown'&&<span className={cn('text-xs font-bold px-1.5 py-0.5 rounded',authority.bg,authority.color)}>{authority.label}</span>}
                         {lead.timeline&&<div className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="w-3 h-3"/>{lead.timeline}</div>}
                       </div>

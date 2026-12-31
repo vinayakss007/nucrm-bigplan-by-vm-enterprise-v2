@@ -11,6 +11,7 @@ import { db } from '@/drizzle/db';
 import { companies, contacts as contactsTable, leads as leadsTable, deals as dealsTable, dealStages } from '@/drizzle/schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { formatDate, formatCurrency } from '@/lib/utils';
+import { workspaceCurrencyFromSettings } from '@/lib/currency';
 import { ArrowLeft, Globe, Phone, Building2, Users, TrendingUp } from 'lucide-react';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
@@ -28,6 +29,8 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
   if (!isUuid(companyId)) notFound(); // #5361: a non-UUID id (e.g. /import, /new) is a 404, not a failed DB cast
   const ctx = await requireTenantCtx();
   const tid = ctx.tenantId;
+  // CRM amounts in the workspace currency (settings.default_currency), not USD.
+  const workspaceCurrency = workspaceCurrencyFromSettings(ctx.tenant.settings);
 
   // Fetch company with subquery counts using Drizzle
   // Since Drizzle doesn't support correlated subqueries in select as easily as raw SQL,
@@ -185,7 +188,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           { icon: Users, label: 'Contacts', value: counts?.contact_count || 0 },
           { icon: Users, label: 'Leads', value: counts?.lead_count || 0 },
           { icon: TrendingUp, label: 'Deals', value: counts?.deal_count || 0 },
-          { icon: Building2, label: 'Pipeline', value: formatCurrency(counts?.pipeline_value || 0) },
+          { icon: Building2, label: 'Pipeline', value: formatCurrency(counts?.pipeline_value || 0, workspaceCurrency) },
         ].map(s => (
           <div key={s.label} className="admin-card p-4 text-center">
             <s.icon className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
@@ -313,7 +316,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
                       {d.close_date && <p className="text-xs text-muted-foreground">Close: {formatDate(d.close_date)}</p>}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <p className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value))}</p>
+                      <p className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value), workspaceCurrency)}</p>
                       <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize ${STAGE_COLOR[(d.stage ?? "lead").toLowerCase()] ?? STAGE_COLOR["lead"]}`}>
                         {d.stage}
                       </span>
