@@ -4,12 +4,13 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { quotes } from '@/drizzle/schema';
+import { quotes, tenants } from '@/drizzle/schema';
 import { eq, and, desc, isNull } from 'drizzle-orm';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { resolvePortalIdentity, resolvePortalContact } from '@/lib/portal-auth';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
+import { quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 
 export async function GET(request: NextRequest) {
   try {
@@ -38,7 +39,11 @@ export async function GET(request: NextRequest) {
       const contact = await resolvePortalContact(identity, tx);
       if (!contact) return [];
 
-      return tx
+      // The quote's own currency (metadata.currency), else the workspace's, so
+      // the customer sees the amounts in the currency they were quoted in.
+      const [tenant] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, contact.tenantId)).limit(1);
+      const workspaceCurrency = workspaceCurrencyFromSettings(tenant?.settings);
+      const rows = await tx
         .select({
           id: quotes.id,
           quote_number: quotes.quoteNumber,
@@ -61,6 +66,7 @@ export async function GET(request: NextRequest) {
         .where(and(eq(quotes.tenantId, contact.tenantId), eq(quotes.contactId, contact.id), isNull(quotes.deletedAt)))
         .orderBy(desc(quotes.createdAt))
         .limit(50);
+      return rows.map((q) => ({ ...q, currency: quoteCurrencyFromMetadata(q.metadata, workspaceCurrency) }));
     });
 
     return NextResponse.json({ data });

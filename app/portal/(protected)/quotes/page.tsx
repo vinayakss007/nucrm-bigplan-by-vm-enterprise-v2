@@ -49,6 +49,8 @@ interface PortalQuote {
   tax?: number | null;
   notes?: string | null;
   terms?: string | null;
+  /** The quote's own currency, sent by GET /api/public/quotes. */
+  currency?: string | null;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -219,7 +221,7 @@ export default function PortalQuotesPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-sm font-bold">{formatCurrency(quote.total_amount || 0)}</span>
+                    <span className="text-sm font-bold">{formatCurrency(quote.total_amount || 0, quote.currency ?? undefined)}</span>
                     {isExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
                   </div>
                 </button>
@@ -245,9 +247,9 @@ export default function PortalQuotesPage() {
 
                     <div className="flex items-center justify-between pt-2 border-t border-border">
                       <div className="text-xs text-muted-foreground">
-                        <span>Subtotal: {formatCurrency(quote.subtotal || 0)}</span>
-                        {Number(quote.discount || 0) > 0 && <span className="ml-3">Discount: -{formatCurrency(quote.discount ?? 0)}</span>}
-                        {Number(quote.tax || 0) > 0 && <span className="ml-3">Tax: {formatCurrency(quote.tax ?? 0)}</span>}
+                        <span>Subtotal: {formatCurrency(quote.subtotal || 0, quote.currency ?? undefined)}</span>
+                        {Number(quote.discount || 0) > 0 && <span className="ml-3">Discount: -{formatCurrency(quote.discount ?? 0, quote.currency ?? undefined)}</span>}
+                        {Number(quote.tax || 0) > 0 && <span className="ml-3">Tax: {formatCurrency(quote.tax ?? 0, quote.currency ?? undefined)}</span>}
                       </div>
                       {canAct && (
                         <div className="flex gap-2">
