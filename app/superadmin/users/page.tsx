@@ -362,10 +362,10 @@ export default function SuperAdminUsersPage() {
                 </td>
                 <td className="px-4 py-3">
                   {(u.memberships??[]).slice(0,3).map((m,i)=>(
-                    <div key={i} className="text-xs text-muted-foreground">{m.tenant_name} <span className="text-muted-foreground/50">({m.plan})</span></div>
+                    <div key={i} className="text-xs text-muted-foreground">{m.tenant_name} <span className="text-muted-foreground">({m.plan})</span></div>
                   ))}
-                  {((u.memberships??[]).length)>3&&<p className="text-[10px] text-muted-foreground/40">+{(u.memberships??[]).length-3} more</p>}
-                  {!(u.memberships??[]).length&&<p className="text-xs text-muted-foreground/30">No workspaces</p>}
+                  {((u.memberships??[]).length)>3&&<p className="text-[10px] text-muted-foreground">+{(u.memberships??[]).length-3} more</p>}
+                  {!(u.memberships??[]).length&&<p className="text-xs text-muted-foreground">No workspaces</p>}
                 </td>
                 <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(u.created_at)}</td>
                 <td className="px-4 py-3">
@@ -379,7 +379,7 @@ export default function SuperAdminUsersPage() {
                     {u.metadata?.account_status === 'suspended' ? 'Suspended' : u.is_super_admin ? 'Super Admin' : 'Active'}
                   </span>
                   {u.metadata?.role && u.metadata.role !== 'user' && (
-                    <span className="ml-1.5 text-[10px] text-muted-foreground/60 capitalize">{u.metadata.role}</span>
+                    <span className="ml-1.5 text-[10px] text-muted-foreground capitalize">{u.metadata.role}</span>
                   )}
                 </td>
                 <td className="px-4 py-3">

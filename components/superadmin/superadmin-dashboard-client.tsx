@@ -479,7 +479,7 @@ export default function SuperAdminDashboardClient({
               <div key={i} className="flex items-start gap-2 px-5 py-3">
                 <div className={cn('w-1.5 h-1.5 rounded-full mt-1.5 shrink-0', e.level === 'fatal' ? 'bg-red-500' : 'bg-orange-500')} />
                 <p className="text-xs text-muted-foreground flex-1 truncate">{e.message}</p>
-                <p className="text-[10px] text-muted-foreground/60 shrink-0 whitespace-nowrap">{formatDate(e.created_at)}</p>
+                <p className="text-[10px] text-muted-foreground shrink-0 whitespace-nowrap">{formatDate(e.created_at)}</p>
               </div>
             ))}
           </div>

@@ -31,7 +31,6 @@
       "filedAs": "#3405",
       "files": [
         "app/api/cron/ai-auto-followup/route.ts",
-        "app/api/cron/auto-backup/route.ts",
         "app/api/cron/backup-health/route.ts",
         "app/api/cron/backup-verify/route.ts",
         "app/api/cron/cleanup/route.ts",
@@ -629,9 +628,12 @@
       "reason": "Backup service runs in system context because it dumps/restores whole organizations.",
       "filedAs": "#3405",
       "files": [
+        "lib/backups/auto-backup-job.ts",
         "lib/backups/backup-job.ts",
         "lib/backups/backup-service.ts",
-        "lib/backups/script-backup-record.ts"
+        "lib/backups/backup-verify-job.ts",
+        "lib/backups/script-backup-record.ts",
+        "lib/backups/verify-alerts.ts"
       ]
     },
     "lib/calls": {

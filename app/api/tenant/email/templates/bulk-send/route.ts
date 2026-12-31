@@ -10,9 +10,9 @@ import { db } from '@/drizzle/db';
 import { contacts, emailTemplates } from '@/drizzle/schema';
 import { eq, and, sql, inArray } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { templateBulkSendBodySchema } from '@/lib/api/schemas/api-b-1';
 import { addJob } from '@/lib/queue';
-import { apiFail } from '@/lib/api/api-envelope';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -43,17 +43,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'contacts.email');
     if (deny) return deny;
 
-    const body = await readJsonBody(request);
-    const { template_id, contact_ids, variables = {} } = body as {
-      template_id?: string;
-      contact_ids?: string[];
-      variables?: Record<string, string>;
-    };
-
-    if (!template_id) return NextResponse.json({ error: 'template_id required' }, { status: 400 });
-    if (!contact_ids?.length) return NextResponse.json({ error: 'contact_ids required (min 1)' }, { status: 400 });
-    if (contact_ids.length > 50) return NextResponse.json({ error: 'Max 50 recipients per request' }, { status: 400 });
-    if (!contact_ids.every((id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) return NextResponse.json(apiFail('INVALID_CONTACT_IDS', 'contact_ids must be UUIDs'), { status: 400 });
+    const parsed = validateBody(templateBulkSendBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { template_id, contact_ids, variables } = parsed.data;
 
     // Fetch template
     const [template] = await db
@@ -149,7 +141,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
  * template. Leaves the per-recipient {{first_name}} token intact so the worker
  * can substitute it per recipient.
  */
-function applyStaticVars(template: string, vars: Record<string, string>, escape: boolean): string {
+function applyStaticVars(template: string, vars: Record<string, unknown>, escape: boolean): string {
   return template.replace(/\{\{(\w+)\}\}/g, (match, key) => {
     if (key === 'first_name') return match; // handled per-recipient by the worker
     if (!Object.prototype.hasOwnProperty.call(vars, key)) return match;

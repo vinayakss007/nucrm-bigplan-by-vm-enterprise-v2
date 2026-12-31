@@ -17,6 +17,7 @@ import {
 } from '@/drizzle/schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { isUuid } from '@/lib/id';
 import DealDetailClient from '@/components/tenant/deal-detail-client';
 import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import { withTenantScope } from '@/lib/api/with-api-route';
@@ -33,6 +34,7 @@ export default async function DealDetailPage({ params }: PageProps) {
   return withTenantScope(async () => {
   const ctx = await requireTenantCtx();
   const { id } = await params;
+  if (!isUuid(id)) notFound(); // #5361: a non-UUID id (e.g. /import, /new) is a 404, not a failed DB cast
 
   // Get deal details using Drizzle
   const [dealResult] = await db.select({

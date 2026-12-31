@@ -6,6 +6,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import { useRouter } from 'next/navigation';
 import { clientLogWarn } from '@/lib/client-logger';
 import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
@@ -96,7 +97,7 @@ function KanbanColumn({ status, leads, onNavigate }: { status: string; leads: Le
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold truncate">{lead.first_name} {lead.last_name}</p>
-                {lead.company_name&&<p className="text-xs text-muted-foreground/80 truncate">{lead.company_name}</p>}
+                {lead.company_name&&<p className="text-xs text-muted-foreground truncate">{lead.company_name}</p>}
               </div>
             </div>
             {lead.budget&&<div className="mt-2 flex items-center gap-1 text-xs text-emerald-600 font-bold"><DollarSign className="w-3.5 h-3.5"/>{formatCurrency(lead.budget)}</div>}
@@ -489,21 +490,8 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center shrink-0 shadow-sm">
-            <Target className="w-5 h-5 text-violet-600"/>
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold tracking-tight">Leads</h1>
-              <span className="text-xs font-extrabold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/30 px-2 py-0.5 rounded-full uppercase tracking-wider">{total.toLocaleString()}</span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">Sales pipeline management</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-thin">
+      <PageHeader icon={Target} title="Leads" badge={total.toLocaleString()} description="Sales pipeline management"
+        actions={<>
           <div className="flex items-center border border-border rounded-lg overflow-hidden text-xs shrink-0 bg-card">
             <button onClick={()=>setViewMode('table')} className={cn('px-2.5 py-1.5 font-medium transition-colors flex items-center gap-1.5',viewMode==='table'?'bg-accent text-foreground':'text-muted-foreground hover:bg-accent/50')}>
               <List className="w-3.5 h-3.5"/><span>List</span>
@@ -513,13 +501,13 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
             </button>
           </div>
           {permissions['canCreate']&&(
-            <Button size="sm" className="gap-1.5 bg-violet-600 hover:bg-violet-700 text-white text-xs shrink-0 shadow-md" onClick={()=>setShowQuickAdd(true)}>
+            <Button size="sm" className="gap-1.5 text-xs shrink-0 shadow-md" onClick={()=>setShowQuickAdd(true)}>
               <Plus className="w-3.5 h-3.5"/>New Lead
             </Button>
           )}
           {permissions['canImport']&&<Button variant="outline" size="sm" className="gap-1.5 text-xs shrink-0" onClick={()=>setShowImport(true)}><Upload className="w-3.5 h-3.5"/><span className="hidden sm:inline">Import</span></Button>}
-        </div>
-      </div>
+        </>}
+      />
 
       {/* KPI Strip */}
       <div className="flex sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-2 overflow-x-auto sm:overflow-x-hidden pb-2 sm:pb-0 scrollbar-thin">
@@ -752,7 +740,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                         <div className="min-w-0">
                           <p className="text-sm font-semibold hover:text-violet-600 transition-colors truncate">{lead.first_name} {lead.last_name}</p>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                            {lead.title&&<span className="text-xs text-muted-foreground/80 truncate max-w-[120px]">{lead.title}</span>}
+                            {lead.title&&<span className="text-xs text-muted-foreground truncate max-w-[120px]">{lead.title}</span>}
                             {lifecycle&&<Badge variant="secondary" className="text-xs h-5 px-1.5 gap-0.5"><lifecycle.icon className="w-2.5 h-2.5"/>{lifecycle.label}</Badge>}
                             {Array.isArray(lead.tags) && lead.tags.slice(0, 2).map((tag: string) => (
                               <span key={tag} className="text-xs bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-1.5 py-0 rounded font-medium border border-blue-100 dark:border-blue-800">
@@ -760,7 +748,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                               </span>
                             ))}
                             {Array.isArray(lead.tags) && lead.tags.length > 2 && (
-                              <span className="text-xs text-muted-foreground/80">+{lead.tags.length - 2}</span>
+                              <span className="text-xs text-muted-foreground">+{lead.tags.length - 2}</span>
                             )}
                           </div>
                         </div>
@@ -768,7 +756,7 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                     </td>
                     <td className="px-4 py-3">
                       {lead.company_name?<div className="flex items-center gap-1.5"><Building2 className="w-3.5 h-3.5 text-muted-foreground shrink-0"/><span className="text-sm truncate max-w-[140px]">{lead.company_name}</span></div>:<span className="text-sm text-muted-foreground">—</span>}
-                      {lead.assigned_name&&<div className="flex items-center gap-1 mt-0.5"><User className="w-3 h-3 text-muted-foreground"/><span className="text-xs text-muted-foreground/80">{lead.assigned_name}</span></div>}
+                      {lead.assigned_name&&<div className="flex items-center gap-1 mt-0.5"><User className="w-3 h-3 text-muted-foreground"/><span className="text-xs text-muted-foreground">{lead.assigned_name}</span></div>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="space-y-0.5">
@@ -799,12 +787,12 @@ export default function LeadsClientNew({ permissions, teamMembers, companies, co
                       <div className="space-y-1">
                         {lead.budget&&<div className="flex items-center gap-1 text-xs font-semibold text-emerald-600"><DollarSign className="w-3 h-3"/>{formatCurrency(lead.budget)}</div>}
                         {authority&&lead.authority_level!=='unknown'&&<span className={cn('text-xs font-bold px-1.5 py-0.5 rounded',authority.bg,authority.color)}>{authority.label}</span>}
-                        {lead.timeline&&<div className="flex items-center gap-1 text-xs text-muted-foreground/80"><Clock className="w-3 h-3"/>{lead.timeline}</div>}
+                        {lead.timeline&&<div className="flex items-center gap-1 text-xs text-muted-foreground"><Clock className="w-3 h-3"/>{lead.timeline}</div>}
                       </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Activity className="w-3 h-3 shrink-0"/>{lead.last_activity_at?<span>{formatDate(lead.last_activity_at)}</span>:<span className="italic">No activity</span>}</div>
-                      {lead.lead_source&&<div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground/80"><Globe className="w-3 h-3"/>{SOURCE_LABELS[lead.lead_source]||lead.lead_source}</div>}
+                      {lead.lead_source&&<div className="flex items-center gap-1 mt-0.5 text-xs text-muted-foreground"><Globe className="w-3 h-3"/>{SOURCE_LABELS[lead.lead_source]||lead.lead_source}</div>}
                     </td>
                     <td className="px-4 py-3">
                       <DropdownMenu>

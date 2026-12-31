@@ -51,8 +51,9 @@ describe('silent catch verification (#3515)', () => {
     expect(src).toContain("context: 'tenant/ai/models:text-parse'");
   });
 
-  it('ensures app/api/cron/backup-verify/route.ts logs on tenants query failure and drop db force fallback', () => {
-    const src = readFileSync('app/api/cron/backup-verify/route.ts', 'utf8');
+  // #5307: the verify body moved from the cron route into the backup worker's job.
+  it('ensures lib/backups/backup-verify-job.ts logs on tenants query failure and drop db force fallback', () => {
+    const src = readFileSync('lib/backups/backup-verify-job.ts', 'utf8');
     expect(src).not.toMatch(/scratchPool\.query[^(]*\([^)]*\)\.catch\(\s*\(\)\s*=>\s*null\s*\)/);
     expect(src).toContain("context: 'backup-verify:query-tenants'");
     expect(src).toContain("context: 'backup-verify:drop-force-fallback'");

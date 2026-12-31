@@ -11,6 +11,7 @@
  * fields here, then manages records on the detail page.
  */
 import { useState } from 'react';
+import { EmptyState } from '@/components/shared/empty-state';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -173,10 +174,7 @@ export default function CustomEntitiesPage() {
       {failed ? (
         <InlineErrorState message={`Failed to load record types: ${reason}`} onRetry={refetch} />
       ) : entities.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <Boxes className="w-12 h-12 mx-auto mb-4 opacity-50" />
-          <p>No record types yet. Create one to start tracking your own data.</p>
-        </div>
+        <EmptyState icon={Boxes} title="No record types yet" description="Create one to start tracking your own data." actionLabel="Create a record type" onAction={() => setShowForm(true)} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {entities.map((entity) => (

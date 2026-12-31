@@ -256,7 +256,7 @@ function ItemRow({ item, status }: { item: SettingsItem; status?: StatusEntry })
             'text-[11px] truncate',
             sv === 'attention' ? 'text-amber-700 dark:text-amber-400 font-medium' :
             sv === 'configured' ? 'text-muted-foreground' :
-            'text-muted-foreground/80',
+            'text-muted-foreground',
           )}>
             {status?.hint ?? item.desc}
           </p>

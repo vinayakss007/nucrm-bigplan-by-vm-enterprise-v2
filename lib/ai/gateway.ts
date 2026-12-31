@@ -35,6 +35,7 @@ import { eq } from 'drizzle-orm';
 import { getProviderKey, type KeyType } from './secrets';
 import { deductCredits, isCentralizedProvider, releaseCredits, reserveCredits } from './credits';
 import { safeFetch } from '@/lib/security/ssrf';
+import { withConnectionReleased } from '@/lib/db/request-connection'; // a provider call (up to 30 s) holds no pooled client (finding 5)
 import { logActivity } from './activity-log';
 import { openAIChatCompletionsUrl } from './openai-url';
 import { providerErrorDetail } from './provider-error';
@@ -410,7 +411,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
       const modelOverride = keyData?.modelOverride ?? null;
 
       try {
-        const result = await callProvider(provider, cfg, apiKey, baseUrlOverride, modelOverride, outbound);
+        const result = await withConnectionReleased(() => callProvider(provider, cfg, apiKey, baseUrlOverride, modelOverride, outbound));
         const latencyMs = Date.now() - start;
         const costCents = estimateCostCents(result.model, result.tokensIn, result.tokensOut);
 

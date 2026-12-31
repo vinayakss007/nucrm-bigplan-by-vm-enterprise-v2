@@ -126,7 +126,13 @@ vi.mock('@/drizzle/db', () => ({
   },
 }));
 
-const { POST } = await import('@/app/api/cron/backup-verify/route');
+// #5307: verification runs in the backup worker; the job returns the status and
+// body the route used to answer with.
+const { runBackupVerify } = await import('@/lib/backups/backup-verify-job');
+async function POST(_req: unknown) {
+  const outcome = await runBackupVerify();
+  return { status: outcome.status, json: async () => JSON.parse(JSON.stringify(outcome.body)) };
+}
 
 function makeRequest() {
   return new Request('http://localhost/api/cron/backup-verify', {

@@ -9,15 +9,21 @@
  * The inbox list the WhatsApp workspace page needs (#4620): one summary per
  * conversation with the contact it belongs to, its last message and its unread
  * count. Three flat tenant-scoped reads, shaped in lib/whatsapp/inbox.ts.
+ *
+ * Gated like the email inbox (`contacts.view`) and narrowed like every contact
+ * read: without `contacts.view_all` the caller sees only conversations whose
+ * contact is assigned to or created by them (`ownerScope`). A conversation with
+ * no contact has no owner, so only `view_all` holders see it.
  */
 import { apiError } from '@/lib/api-error';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/middleware';
+import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { contacts, whatsappConversations, whatsappMessages } from '@/drizzle/schema';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { buildInboxSummaries } from '@/lib/whatsapp/inbox';
+import { ownerScope } from '@/lib/api/owner-scope';
 
 /**
  * How many messages the preview scan reads. The thread itself is fetched per
@@ -31,6 +37,8 @@ export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
+    const deny = requirePerm(ctx, 'contacts.view');
+    if (deny) return deny;
 
     const conversations = await db.select({
       id: whatsappConversations.id,
@@ -47,6 +55,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .where(and(
         eq(whatsappConversations.tenantId, ctx.tenantId),
         isNull(whatsappConversations.deletedAt),
+        ownerScope(ctx, 'contacts.view_all', contacts),
       ))
       .orderBy(desc(whatsappConversations.lastMessageAt))
       .limit(MAX_CONVERSATIONS);

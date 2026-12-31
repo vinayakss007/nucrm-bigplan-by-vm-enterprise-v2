@@ -5,11 +5,13 @@
  */
 'use client';
 import { useEffect, useState } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { Plus, Search, RefreshCw, Calendar, Loader2 } from 'lucide-react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { subscriptionPayload } from '@/lib/billing/create-payloads';
@@ -101,16 +103,13 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold">Subscriptions</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">Manage recurring subscriptions</p>
-        </div>
-        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
-          <Plus className="w-4 h-4" /> <span className="hidden sm:inline">New Subscription</span><span className="sm:hidden">New</span>
-        </button>
-      </div>
+      <PageHeader icon={RefreshCw} title="Subscriptions" description="Manage recurring subscriptions"
+        actions={<>
+          <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">New Subscription</span><span className="sm:hidden">New</span>
+          </button>
+        </>}
+      />
 
       {/* Stats — every number here is computed from the list, so a failed read would report
           this tenant's MRR and ARR as zero (#2829). Unread renders unavailable, not 0.
@@ -150,16 +149,12 @@ export default function SubscriptionsPage() {
       ) : failed ? (
         <InlineErrorState message={`Failed to load subscriptions: ${reason}`} onRetry={refetchSubscriptions} />
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <RefreshCw className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          {subscriptions.length > 0 ? (
-            // #2872: the read returned rows and the search dropped them; "No subscriptions
-            // found" over a live list describes a tenant that does not exist.
-            <p className="text-sm font-medium">No subscription matches “{search}” — the read returned {subscriptions.length}</p>
-          ) : (
-            <p className="text-sm font-medium">No subscriptions found</p>
-          )}
-        </div>
+        // #2872: rows exist but the search or filters hide them, so this is not the "none yet" state.
+        subscriptions.length > 0 ? (
+          <EmptyState type="search" title={`No subscription matches “${search}”`} description={`${subscriptions.length} ${subscriptions.length === 1 ? 'subscription is' : 'subscriptions are'} hidden by your search or filters.`} actionLabel="Clear search" onAction={() => { setSearch(''); }} />
+        ) : (
+          <EmptyState icon={RefreshCw} title="No subscriptions found" description="Add a subscription to track recurring revenue." actionLabel="New subscription" onAction={() => setShowModal(true)} />
+        )
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {filtered.map((sub) => (

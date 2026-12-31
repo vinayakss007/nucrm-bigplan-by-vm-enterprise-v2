@@ -13,7 +13,8 @@ import { emailSignerLinks } from '@/lib/esignature-invite-email';
 import { db } from '@/drizzle/db';
 import { signingRequests } from '@/drizzle/schema/esignature';
 import { eq, and, desc, type SQL } from 'drizzle-orm';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { esignatureCreateBodySchema } from '@/lib/api/schemas/api-b-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
@@ -78,31 +79,11 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const gate = await requireModule(ctx.tenantId, 'sales-quotes', ctx.isSuperAdmin);
     if (gate) return gate;
 
-    const body = await readJsonBody(req);
-    const { documentId, signers, provider } = body;
-
-    if (!documentId) {
-      return NextResponse.json(
-        { error: 'documentId is required' },
-        { status: 400 }
-      );
-    }
-
-    if (!signers || !Array.isArray(signers) || signers.length === 0) {
-      return NextResponse.json(
-        { error: 'At least one signer is required' },
-        { status: 400 }
-      );
-    }
-
-    const validProviders = ['docusign', 'hellosign', 'internal'];
-    const selectedProvider = provider || 'internal';
-    if (!validProviders.includes(selectedProvider)) {
-      return NextResponse.json(
-        { error: `Provider must be one of: ${validProviders.join(', ')}` },
-        { status: 400 }
-      );
-    }
+    const parsed = validateBody(esignatureCreateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+    const { documentId, signers } = body;
+    const selectedProvider = body.provider || 'internal';
 
     const request = await createSigningRequest({
       documentId,

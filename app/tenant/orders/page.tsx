@@ -5,6 +5,7 @@
  */
 'use client';
 import { randomUUID } from '@/lib/uuid';
+import { PageHeader } from '@/components/shared/page-header';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
@@ -13,6 +14,7 @@ import { useApiQuery, ApiQueryError } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams } from 'next/navigation';
 import { Plus, Search, Package, X, FileText, Loader2 } from 'lucide-react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { cn, formatDate } from '@/lib/utils';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { orderPayload } from '@/lib/billing/create-payloads';
@@ -213,16 +215,13 @@ function OrdersPageInner() {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold">Orders</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">Track and manage orders</p>
-        </div>
-        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
-          <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Create Order</span><span className="sm:hidden">New</span>
-        </button>
-      </div>
+      <PageHeader icon={Package} title="Orders" description="Track and manage orders"
+        actions={<>
+          <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Create Order</span><span className="sm:hidden">New</span>
+          </button>
+        </>}
+      />
 
       {/* Stats — every number here is computed from the list, so a failed read would report
           this tenant's orders and revenue as zero (#2829). Unread renders unavailable, not 0.
@@ -307,16 +306,12 @@ function OrdersPageInner() {
           )}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <Package className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          {orders.length > 0 ? (
-            // #2872: the read returned rows and the search or filters dropped them. "No orders
-            // found" describes a tenant with no orders, which the read just disproved.
-            <p className="text-sm font-medium">No order matches this search — the read returned {orders.length}</p>
-          ) : (
-            <p className="text-sm font-medium">No orders found</p>
-          )}
-        </div>
+        // #2872: rows exist but the search or filters hide them, so this is not the "none yet" state.
+        orders.length > 0 ? (
+          <EmptyState type="search" title="No order matches this search" description={`${orders.length} ${orders.length === 1 ? 'order is' : 'orders are'} hidden by your search or filters.`} actionLabel="Clear search" onAction={() => { setSearch(''); setStatusFilter(''); setContactFilter(''); }} />
+        ) : (
+          <EmptyState icon={Package} title="No orders found" description="Orders you create, or quotes you convert, will appear here." actionLabel="Create order" onAction={() => setShowModal(true)} />
+        )
       ) : (
         <div className="admin-card overflow-hidden">
           <div className="overflow-x-auto -mx-4 px-4 sm:-mx-0 sm:px-0">
@@ -412,7 +407,7 @@ function OrdersPageInner() {
                       ))}
                     </select>
                     {contacts.length === 0 && (
-                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet — the list read back empty.</p>
+                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet. <Link href="/tenant/contacts?action=create" className="text-primary hover:underline">Add your first contact</Link> to link it here.</p>
                     )}
                   </>
                 )}

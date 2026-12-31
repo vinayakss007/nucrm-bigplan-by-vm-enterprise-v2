@@ -13,6 +13,7 @@ import { timingSafeEqual } from 'crypto';
 import { logError } from '@/lib/errors-server';
 import { withAuthLookupContext, setTokenIssueContext, withOAuthClientLookupContext } from '@/lib/db/rls';
 import { hashTokenCredential } from '@/lib/auth/token-hash';
+import { oauthTokenFormSchema, type OAuthTokenForm } from '@/lib/api/schemas/api-a-1';
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,15 +29,26 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    const grantType = formData.get('grant_type');
-    const code = formData.get('code') as string;
-    const clientId = formData.get('client_id') as string;
-    const clientSecret = formData.get('client_secret') as string;
-    const refreshToken = formData.get('refresh_token') as string;
+    // #5308: a file part or an oversized value is a malformed request, answered
+    // in the same RFC 6749 §5.2 `invalid_request` shape as missing credentials.
+    const parsed = oauthTokenFormSchema.safeParse({
+      grant_type: formData.get('grant_type') ?? undefined,
+      code: formData.get('code') ?? undefined,
+      client_id: formData.get('client_id') ?? undefined,
+      client_secret: formData.get('client_secret') ?? undefined,
+      refresh_token: formData.get('refresh_token') ?? undefined,
+      redirect_uri: formData.get('redirect_uri') ?? undefined,
+    });
+    const form: OAuthTokenForm = parsed.success ? parsed.data : {};
+    const grantType = form.grant_type;
+    const code = form.code;
+    const clientId = form.client_id;
+    const clientSecret = form.client_secret;
+    const refreshToken = form.refresh_token;
 
-    if (!clientId || !clientSecret) {
+    if (!parsed.success || !clientId || !clientSecret) {
       return NextResponse.json(
-        { error: 'invalid_request', error_description: 'Missing client credentials' },
+        { error: 'invalid_request', error_description: parsed.success ? 'Missing client credentials' : 'Malformed request parameters' },
         { status: 400 }
       );
     }
@@ -136,7 +148,7 @@ export async function POST(request: NextRequest) {
 
       // Same section: a redirect_uri sent with the authorization request must be
       // repeated here. Omitting it on both sides stays legal.
-      const codeRedirectUri = formData.get('redirect_uri') as string | null;
+      const codeRedirectUri = form.redirect_uri;
       if (codeRedirectUri && codeRedirectUri !== authCode.redirectUri) {
         return NextResponse.json(
           { error: 'invalid_grant', error_description: 'redirect_uri does not match the authorization request' },

@@ -73,7 +73,8 @@ vi.mock('@/lib/ip-whitelist', () => ({
 }));
 vi.mock('@/lib/email/service', () => ({ sendEmail: vi.fn(), sendWebhookNotification: vi.fn(), sendTelegram: vi.fn(), sendTelegramToUser: vi.fn(async () => ({ success: true })) }));
 vi.mock('@/lib/telegram-admin', () => ({ sendAdminTelegram: vi.fn(async () => undefined) }));
-vi.mock('@/lib/auth/totp', () => ({ verifyTOTP: (_s: string, code: string) => code === '123456' }));
+// The login matches the code to its time step (replay guard, finding 4).
+vi.mock('@/lib/auth/totp', () => ({ TOTP_STEP_SECONDS: 30, matchTOTPStep: (_s: string, code: string) => (code === '123456' ? 59_000_000 : null) }));
 
 const PASSWORD = 'Correct-Horse-Battery-9';
 const HASH = bcrypt.hashSync(PASSWORD, 4);

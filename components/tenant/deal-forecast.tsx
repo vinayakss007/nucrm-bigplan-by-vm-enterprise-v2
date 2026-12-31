@@ -101,7 +101,7 @@ export default function DealForecast({ dealId }: { dealId: string }) {
       <div className="text-center py-6" role={loadError ? 'alert' : undefined}>
         <TrendingUp className="w-10 h-10 mx-auto mb-3 text-muted-foreground/40" />
         <p className={`text-sm mb-3 ${loadError ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}>
-          {loadError ? 'Forecast could not be loaded — an empty state here would be a lie.' : 'No forecast for this deal yet'}
+          {loadError ? 'Forecast could not be loaded, so an existing forecast may not be shown. Reload the page to try again.' : 'No forecast for this deal yet'}
         </p>
         <Button size="sm" onClick={() => setEditing(true)}>Create Forecast</Button>
       </div>

@@ -6,6 +6,7 @@
 "use client"
 
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
+import { PageHeader } from '@/components/shared/page-header'
 import { useDebounce } from '@/lib/react/optimizations'
 import { Plus, MoreHorizontal, Edit, Trash2, FolderKanban } from 'lucide-react'
 import { cn, formatDate } from '@/lib/utils'
@@ -404,19 +405,16 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
 
   return (
     <div className="space-y-4 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold">Projects</h1>
-          <p className="text-sm text-muted-foreground">{total} total</p>
-        </div>
-        {permissions.canCreate && (
-          <Button onClick={openCreate} className="bg-violet-600 hover:bg-violet-700 text-white">
-            <Plus className="w-4 h-4 mr-2" />
-            New Project
-          </Button>
-        )}
-      </div>
+      <PageHeader icon={FolderKanban} title="Projects" description={`${total} total`}
+        actions={<>
+          {permissions.canCreate && (
+            <Button onClick={openCreate} className="bg-violet-600 hover:bg-violet-700 text-white">
+              <Plus className="w-4 h-4 mr-2" />
+              New Project
+            </Button>
+          )}
+        </>}
+      />
 
       {/* DataTable */}
       <DataTable
@@ -448,7 +446,7 @@ export default function ProjectsDataTable({ initialProjects, teamMembers, permis
       {loadError && (
         <div className="p-3">
           <InlineErrorState
-            message={`Could not load projects — an empty list here would be a lie. (${loadError})`}
+            message={`Could not load projects: ${loadError}`}
             onRetry={() => void loadData(pagination.pageIndex)}
           />
         </div>

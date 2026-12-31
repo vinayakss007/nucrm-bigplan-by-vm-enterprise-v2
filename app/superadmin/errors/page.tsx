@@ -61,7 +61,7 @@ function CopyButton({ text }: { text: string }) {
     setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <button onClick={copy} className="flex items-center gap-1 text-[10px] text-muted-foreground/50 hover:text-muted-foreground transition-colors">
+    <button onClick={copy} className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors">
       {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
       {copied ? 'Copied' : 'Copy'}
     </button>
@@ -199,7 +199,7 @@ export default function ErrorsPage() {
           </button>
         ))}
       </div>
-      <p className="text-[10px] text-muted-foreground/60 -mt-2">
+      <p className="text-[10px] text-muted-foreground -mt-2">
         Fatal / Error / Warn: unresolved entries from the last 24 hours. Last hour / Last 24h: every entry in that window, resolved or not.
       </p>
 
@@ -249,7 +249,7 @@ export default function ErrorsPage() {
             <div className="text-center py-12">
               <Search className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3"/>
               <p className="text-muted-foreground text-sm">No errors match “{search}”.</p>
-              <p className="text-xs text-muted-foreground/50 mt-1">This does not mean the queue is empty.</p>
+              <p className="text-xs text-muted-foreground mt-1">This does not mean the queue is empty.</p>
               <button onClick={()=>setSearch('')} className="mt-3 text-xs text-primary hover:underline">Clear search</button>
             </div>
           ) : (
@@ -271,8 +271,8 @@ export default function ErrorsPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className={cn('text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wide', cfg.badge)} title={cfg.desc}>{cfg.label}</span>
-                        {e.code && <span className="text-[10px] font-mono text-muted-foreground/50">{e.code}</span>}
-                        {e.tenant_name && <span className="text-[10px] text-muted-foreground/40">{e.tenant_name}</span>}
+                        {e.code && <span className="text-[10px] font-mono text-muted-foreground">{e.code}</span>}
+                        {e.tenant_name && <span className="text-[10px] text-muted-foreground">{e.tenant_name}</span>}
                         {ids.length > 1 && (
                           <span className="text-[10px] font-semibold text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded-full" title={`${ids.length} occurrences grouped in this view`}>×{ids.length}</span>
                         )}
@@ -280,7 +280,7 @@ export default function ErrorsPage() {
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5 font-mono">{cfg.desc}</p>
                       <p className="text-sm text-foreground/70 mt-0.5 truncate">{e.message}</p>
-                      <p className="text-xs text-muted-foreground/50 mt-0.5">{formatRelativeTime(e.created_at)}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{formatRelativeTime(e.created_at)}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <ErrorGitHubButton
@@ -337,7 +337,7 @@ export default function ErrorsPage() {
                         </div>
                       )}
                       {!e.stack && (!e.context || Object.keys(e.context).length === 0) && (
-                        <p className="text-[10px] text-muted-foreground/40 italic">No additional details available for this error.</p>
+                        <p className="text-[10px] text-muted-foreground italic">No additional details available for this error.</p>
                       )}
                     </div>
                   )}
@@ -353,7 +353,7 @@ export default function ErrorsPage() {
                 Load 50 more (showing the newest {limit})
               </button>
             ) : (
-              <p className="text-[10px] text-muted-foreground/60">Showing the newest 200 entries (the API maximum). Older entries remain in the database.</p>
+              <p className="text-[10px] text-muted-foreground">Showing the newest 200 entries (the API maximum). Older entries remain in the database.</p>
             )}
           </div>
         )}

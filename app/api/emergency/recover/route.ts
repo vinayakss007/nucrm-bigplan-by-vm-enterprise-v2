@@ -10,7 +10,8 @@ import { users, sessions } from '@/drizzle/schema';
 import { eq, sql } from 'drizzle-orm';
 import bcrypt from 'bcryptjs';
 import { timingSafeEqual } from 'crypto';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { emergencyRecoverBodySchema } from '@/lib/api/schemas/api-a-1';
 import { deleteUserSessions } from '@/lib/cache/sessions';
 import { RateLimiter } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/client-ip';
@@ -93,17 +94,20 @@ export async function POST(request: NextRequest) {
   }
 
   // 3. Parse and validate body
-  let body: Record<string, unknown>;
+  let rawBody: unknown;
   try {
-    body = await readJsonBody(request);
+    rawBody = await readJsonBody(request);
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
   }
+  const parsed = validateBody(emergencyRecoverBodySchema, rawBody);
+  if (parsed instanceof NextResponse) return parsed;
+  const body = parsed.data;
 
-  const { disable_2fa = false } = body;
-  const emergency_key = typeof body.emergency_key === 'string' ? body.emergency_key : '';
-  const email = typeof body.email === 'string' ? body.email : '';
-  const new_password = typeof body.new_password === 'string' ? body.new_password : '';
+  const { disable_2fa } = body;
+  const emergency_key = body.emergency_key ?? '';
+  const email = body.email ?? '';
+  const new_password = body.new_password ?? '';
 
   if (!emergency_key || !email || !new_password) {
     return NextResponse.json(

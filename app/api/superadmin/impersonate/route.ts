@@ -11,7 +11,8 @@ import { users, tenantMembers, roles, sessions, impersonationSessions } from '@/
 import { eq, and, asc, desc, isNull } from 'drizzle-orm';
 import { createToken, setSessionCookie, setImpersonationTokenCookie, getCurrentUserForToken, hashToken, IMPERSONATION_COOKIE_NAME } from '@/lib/auth/session';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { impersonateBodySchema } from '@/lib/api/schemas/api-a-1';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { setTenantContext, setUserContext, withTenantContext } from '@/lib/db/rls';
@@ -27,8 +28,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const limited = await rateLimitMutating(request, 'impersonate', 'post');
     if (limited) return limited;
 
-    const { userId, tenantId, reason } = await readJsonBody(request);
-    if (!tenantId) return NextResponse.json({ error: 'tenantId required' }, { status: 400 });
+    const parsed = validateBody(impersonateBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { userId, tenantId, reason } = parsed.data;
 
     // One impersonation per browser. Switching tenants without stopping first
     // would move `users.last_tenant_id` — the only handle stop has on the open

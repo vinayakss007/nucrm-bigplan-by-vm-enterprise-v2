@@ -10,13 +10,25 @@ import { eq, and } from 'drizzle-orm';
 import { withTenantContext, NO_USER_SENTINEL, type RlsTransaction } from '@/lib/db/rls';
 import { withPortalLookupContext } from '@/lib/db/portal-lookup-context';
 import { readJsonBody } from '@/lib/api/validate';
-import { rateLimiter } from '@/lib/rate-limit';
+import { checkRateLimit, rateLimiter } from '@/lib/rate-limit';
 import { PORTAL_SESSION_COOKIE, encodePortalSessionCookie, portalSessionCookieOptions } from '@/lib/portal-session';
 import { requestIsHttps } from '@/lib/auth/cookie-security';
 import { logError } from '@/lib/errors-server';
 import { hashTokenCredential } from '@/lib/auth/token-hash';
 
 const PORTAL_CONFIG_KEY = 'portal_config';
+
+/**
+ * Finder report finding 10: "no such client", "wrong token" and "expired token"
+ * used to answer different messages, so anyone with a workspace id could list
+ * which emails are portal clients. They now share this one 401, and the
+ * unknown-email path hashes and compares against a dummy digest so it does the
+ * same work as the known-email path.
+ */
+const INVALID_CREDENTIALS = 'Invalid email or access token';
+/** Same length and alphabet as a real `access_token` digest (SHA-256 hex). */
+const DUMMY_TOKEN_DIGEST = hashTokenCredential('portal-login-no-such-client');
+const LOGIN_WINDOW_MINUTES = 15;
 
 /** Constant-time string comparison to prevent timing attacks */
 function timingSafeEqual(a: string, b: string): boolean {
@@ -63,9 +75,12 @@ async function readPortalConfig(tx: RlsTransaction, tenantId: string) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, token, tenant_id } = await readJsonBody(request);
+    const body = await readJsonBody(request);
+    const { token, tenant_id } = body;
+    const email = typeof body.email === 'string' ? body.email.trim() : body.email;
 
-    if (!email || !token || !tenant_id) {
+    if (!email || !token || !tenant_id
+      || typeof email !== 'string' || typeof token !== 'string' || typeof tenant_id !== 'string') {
       return NextResponse.json({ error: 'Email, token, and tenant_id required' }, { status: 400 });
     }
 
@@ -75,9 +90,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid tenant_id format' }, { status: 400 });
     }
 
-    // Rate limit: max 10 login attempts per email per 15 minutes
-    const rateLimitKey = `portal_login:${email}`;
-    const { allowed } = await rateLimiter.check(rateLimitKey, 10, 15 * 60 * 1000);
+    // Rate limits, all per 15 minutes: 20 attempts per client IP, 300 per
+    // workspace (so a botnet cannot sweep one workspace's address book), and
+    // 10 per email. The email key is lowercased so case variants of one
+    // address share a bucket.
+    const ipLimited = await checkRateLimit(request, {
+      action: 'portal-login', max: 20, windowMinutes: LOGIN_WINDOW_MINUTES,
+    });
+    if (ipLimited) return ipLimited;
+    const tenantLimited = await checkRateLimit(request, {
+      action: 'portal-login-tenant', max: 300, windowMinutes: LOGIN_WINDOW_MINUTES, scopeKey: tenant_id.toLowerCase(),
+    });
+    if (tenantLimited) return tenantLimited;
+
+    const rateLimitKey = `portal_login:${tenant_id.toLowerCase()}:${email.toLowerCase()}`;
+    const { allowed } = await rateLimiter.check(rateLimitKey, 10, LOGIN_WINDOW_MINUTES * 60);
     if (!allowed) {
       return NextResponse.json({ error: 'Too many login attempts. Please try again later.' }, { status: 429 });
     }
@@ -124,15 +151,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Portal not enabled' }, { status: 403 });
     }
 
-    if (!client) {
-      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
-    }
-
     // Use constant-time comparison to prevent timing attacks. #4498: the
     // column holds the token digest — hash the presented value to compare.
-    const isValid = timingSafeEqual(client.accessToken, hashTokenCredential(token)) && client.expiresAt > new Date();
-    if (!isValid) {
-      return NextResponse.json({ error: 'Token expired or invalid' }, { status: 401 });
+    // The hash and comparison run for an unknown email too (against a dummy
+    // digest), and every failure answers the same 401.
+    const presented = hashTokenCredential(token);
+    const tokenMatches = timingSafeEqual(client?.accessToken ?? DUMMY_TOKEN_DIGEST, presented);
+    if (!client || !tokenMatches || !(client.expiresAt > new Date())) {
+      return NextResponse.json({ error: INVALID_CREDENTIALS }, { status: 401 });
     }
 
     const sessionExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);

@@ -7,20 +7,28 @@
  * GET /api/tenant/whatsapp/messages?contact_id=xxx
  * GET /api/tenant/whatsapp/messages?conversation_id=xxx
  * List WhatsApp messages for a specific contact or one inbox conversation.
+ *
+ * Gated like the email inbox (`contacts.view`). Without `contacts.view_all`
+ * only messages of conversations whose contact is assigned to or created by
+ * the caller are returned (`ownerScope`, as in contacts/[id]/conversation);
+ * anything else reads as an empty thread.
  */
 import { apiError } from '@/lib/api-error';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth/middleware';
+import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { whatsappMessages, whatsappConversations } from '@/drizzle/schema';
+import { contacts, whatsappMessages, whatsappConversations } from '@/drizzle/schema';
 import { eq, and, asc } from 'drizzle-orm';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { ownerScope } from '@/lib/api/owner-scope';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
   try {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
+    const deny = requirePerm(ctx, 'contacts.view');
+    if (deny) return deny;
 
     const { searchParams } = new URL(req.url);
     const contactId = searchParams.get('contact_id');
@@ -48,11 +56,13 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     })
     .from(whatsappMessages)
     .innerJoin(whatsappConversations, eq(whatsappMessages.conversationId, whatsappConversations.id))
+    .leftJoin(contacts, eq(contacts.id, whatsappConversations.contactId))
     .where(and(
       eq(whatsappMessages.tenantId, ctx.tenantId),
       conversationId
         ? eq(whatsappMessages.conversationId, conversationId)
         : eq(whatsappConversations.contactId, contactId!),
+      ownerScope(ctx, 'contacts.view_all', contacts),
     ))
     .orderBy(asc(whatsappMessages.createdAt))
     .limit(limit);

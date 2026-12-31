@@ -20,6 +20,7 @@
  */
 import { BackupConfigurationError } from '@/lib/backups/backup-service';
 import { dbQueryFailureDiagnostics } from '@/lib/api/db-client-error';
+import { BACKUP_WORKER_UNAVAILABLE } from '@/lib/backups/backup-job-contract';
 
 export const BACKUP_ERROR_CODES = {
   /** `?type=` is not one of the three the enum and the filename both accept. */
@@ -35,7 +36,7 @@ export const BACKUP_ERROR_CODES = {
   /** pg_dump ran and exited non-zero. */
   DUMP_FAILED: 'BACKUP_DUMP_FAILED',
   /** No backup worker is running, or the queue refused the job, so the dump never started. */
-  WORKER_UNAVAILABLE: 'BACKUP_WORKER_UNAVAILABLE',
+  WORKER_UNAVAILABLE: BACKUP_WORKER_UNAVAILABLE.code,
   /** Anything else. The exception text stays in the log, the code stays generic. */
   FAILED: 'BACKUP_FAILED',
 } as const;
@@ -64,8 +65,7 @@ const STATIC: Partial<Record<BackupErrorCode, string>> = {
   [BACKUP_ERROR_CODES.DUMP_BINARY_MISSING]:
     'Backup refused: pg_dump is not installed on this host. Nothing changes until the image carries the matching client tools.',
   [BACKUP_ERROR_CODES.DUMP_FAILED]: 'Backup failed: pg_dump exited non-zero.',
-  [BACKUP_ERROR_CODES.WORKER_UNAVAILABLE]:
-    'Backup not started: the background worker that runs backups is not running or the job queue is unavailable. Start the worker (and Redis) and re-run.',
+  [BACKUP_ERROR_CODES.WORKER_UNAVAILABLE]: `Backup not started: ${BACKUP_WORKER_UNAVAILABLE.reason}`,
   [BACKUP_ERROR_CODES.FAILED]: 'Backup failed.',
 };
 
@@ -82,7 +82,7 @@ const STATUS: Partial<Record<BackupErrorCode, number>> = {
   [BACKUP_ERROR_CODES.RECORD_WRITE_REFUSED]: 503,
   [BACKUP_ERROR_CODES.CONFIG_REFUSED]: 503,
   [BACKUP_ERROR_CODES.DUMP_BINARY_MISSING]: 503,
-  [BACKUP_ERROR_CODES.WORKER_UNAVAILABLE]: 503,
+  [BACKUP_ERROR_CODES.WORKER_UNAVAILABLE]: BACKUP_WORKER_UNAVAILABLE.status,
 };
 
 /**

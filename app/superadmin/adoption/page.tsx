@@ -213,11 +213,11 @@ function Stat({ icon: Icon, label, value, sub, accent }: { icon: LucideIcon; lab
                            'bg-card border-border/80 shadow-sm';
   return (
     <div className={cn('rounded-xl border-2 p-3 hover:shadow-md transition-shadow', accentBg)}>
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80">
+      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
         <Icon className="w-3 h-3" /> <span className="truncate">{label}</span>
       </div>
       <p className="text-3xl font-black tabular-nums mt-1 text-black dark:text-white">{value}</p>
-      {sub && <p className="text-[10px] font-medium text-muted-foreground/60 mt-1">{sub}</p>}
+      {sub && <p className="text-[10px] font-medium text-muted-foreground mt-1">{sub}</p>}
     </div>
   );
 }
@@ -256,7 +256,7 @@ function Bar({ icon: Icon, label, count, total }: { icon: LucideIcon; label: str
           <span className="font-medium">{label}</span>
         </div>
         <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-          {count}/{total} <span className="text-muted-foreground/60">({p}%)</span>
+          {count}/{total} <span className="text-muted-foreground">({p}%)</span>
         </span>
       </div>
       <div className="h-2 bg-muted rounded-full overflow-hidden">

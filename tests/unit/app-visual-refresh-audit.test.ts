@@ -5,7 +5,7 @@
  * tailwind.config.ts (WCAG 2.x relative luminance), so a later token edit that
  * breaks AA fails this test instead of shipping.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import config, { BRAND, BRAND_TOKENS, COPPER_SCALE, hslToHex } from '../../tailwind.config';
@@ -61,6 +61,20 @@ function oklchHue(c: Hsl): number {
 const WHITE: Hsl = [0, 0, 100];
 const AA = 4.5;
 
+type Rgb = [number, number, number];
+/** Alpha-composite fg over bg (what an opacity variant renders as). */
+function mix(fg: Rgb, bg: Rgb, a: number): Rgb {
+  return fg.map((v, i) => a * v + (1 - a) * bg[i]!) as Rgb;
+}
+function rgbContrast(a: Rgb, b: Rgb): number {
+  const lum = (c: Rgb) => {
+    const [r, g, b2] = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b2!;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 describe('muted-foreground is a readable secondary grey (AA on every surface)', () => {
   for (const [theme, src] of [['light', root], ['dark', dark]] as const) {
     const muted = token(src, 'muted-foreground');
@@ -70,26 +84,22 @@ describe('muted-foreground is a readable secondary grey (AA on every surface)', 
       });
     }
     // #4393 E2E (axe) failed on `text-muted-foreground/80` over a hovered
-    // `hover:bg-accent/30` table row: the opacity variants must stay AA too.
-    for (const alpha of [0.8, 0.7]) {
-      it(`${theme}: muted-foreground/${alpha * 100} on a hovered accent/30 row >= 4.5:1`, () => {
-        const mix = (fg: [number, number, number], bg: [number, number, number], a: number) =>
-          fg.map((v, i) => a * v + (1 - a) * bg[i]!) as [number, number, number];
-        const lum = (c: [number, number, number]) => {
-          const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
-          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-        };
-        const row = mix(rgb(BRAND_TOKENS[BRAND][theme].accent), rgb(token(src, 'card')), 0.3);
-        const text = mix(rgb(muted), row, alpha);
-        const [hi, lo] = [lum(text), lum(row)].sort((x, y) => y - x) as [number, number];
-        expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(AA);
-      });
-    }
+    // `hover:bg-accent/30` table row. Text now uses the solid token (#5343);
+    // it must stay AA on that hovered row too.
+    it(`${theme}: solid muted-foreground on a hovered accent/30 row >= 4.5:1`, () => {
+      const row = mix(rgb(BRAND_TOKENS[BRAND][theme].accent), rgb(token(src, 'card')), 0.3);
+      expect(rgbContrast(rgb(muted), row)).toBeGreaterThanOrEqual(AA);
+    });
+    // The only opacity variant left at /70 or above is the settings "Default"
+    // status icon (non-text, WCAG 1.4.11 asks 3:1).
+    it(`${theme}: muted-foreground/70 status icon on card >= 3:1 (non-text)`, () => {
+      const card = rgb(token(src, 'card'));
+      expect(rgbContrast(mix(rgb(muted), card, 0.7), card)).toBeGreaterThanOrEqual(3);
+    });
     it(`${theme}: is visibly lighter than the foreground (hierarchy)`, () => {
       const fg = token(src, 'foreground');
       const bg = token(src, 'background');
-      // 1.6, not more: the /70 and /80 opacity variants (74 uses) must stay AA,
-      // which caps how light the token can go (the old near-black gave ~1.5).
+      // The old near-black 23% gave ~1.5; 36% (light) and 68% (dark) give more.
       expect(contrast(fg, bg) / contrast(muted, bg)).toBeGreaterThan(1.6);
     });
   }
@@ -190,4 +200,28 @@ describe('status colours', () => {
       expect(Math.min(diff, 360 - diff)).toBeGreaterThanOrEqual(25);
     });
   }
+});
+
+describe('text uses the solid muted-foreground, not /70 or /80 (#5343)', () => {
+  // Lighter token values need text at full opacity: /70 and /80 over a hovered
+  // row fail AA (the #4393 axe failure). Non-text exceptions, with reason:
+  const ALLOWED: Record<string, number> = {
+    // STATUS_META.default colours a status icon only (no text in that element).
+    'app/tenant/settings/page.tsx': 1,
+  };
+  function walk(dir: string): string[] {
+    return readdirSync(join(process.cwd(), dir), { withFileTypes: true }).flatMap((e) => {
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) return e.name === 'node_modules' ? [] : walk(rel);
+      return /\.(tsx?|jsx?)$/.test(e.name) ? [rel] : [];
+    });
+  }
+  it('no file in app/, components/ or hooks/ uses text-muted-foreground/70 or /80', () => {
+    const found: Record<string, number> = {};
+    for (const file of ['app', 'components', 'hooks'].flatMap(walk)) {
+      const n = (readFileSync(join(process.cwd(), file), 'utf8').match(/text-muted-foreground\/(70|80)\b/g) ?? []).length;
+      if (n) found[file] = n;
+    }
+    expect(found).toEqual(ALLOWED);
+  });
 });

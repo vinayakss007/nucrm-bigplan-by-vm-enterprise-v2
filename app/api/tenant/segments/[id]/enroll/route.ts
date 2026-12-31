@@ -24,7 +24,8 @@ import { segments, segmentMembers, sequences, sequenceEnrollments, contacts } fr
 import { eq, and, inArray, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { enrollSegmentSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { ownerScope } from '@/lib/api/owner-scope';
@@ -47,11 +48,9 @@ export const POST = withApiRoute(
       // #2781 — the handler's own catch would turn this segment's uuid cast into a 500.
       if (!isEntityId(id)) return NextResponse.json(apiFail('NOT_FOUND', 'Segment not found'), { status: 404 });
 
-      const body = await readJsonBody(req);
-      const sequenceId = typeof body.sequence_id === 'string' ? body.sequence_id : '';
-      if (!sequenceId) {
-        return NextResponse.json(apiFail('BAD_REQUEST', 'sequence_id is required'), { status: 400 });
-      }
+      const validated = validateBody(enrollSegmentSchema, await readJsonBody(req));
+      if (validated instanceof NextResponse) return validated;
+      const sequenceId = validated.data.sequence_id;
 
       // Segment must exist, belong to the tenant, be live (#2291), and target contacts.
       const [seg] = await db

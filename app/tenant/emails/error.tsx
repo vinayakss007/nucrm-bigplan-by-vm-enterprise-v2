@@ -13,7 +13,7 @@ export default function ErrorBoundary({ error, reset }: { error: Error & { diges
           raw details are shown only outside production. */}
       <p className="text-muted-foreground mb-4">An unexpected error occurred while loading this page.</p>
       {error.digest && (
-        <p className="text-xs text-muted-foreground/50 mb-4 font-mono">Error ID: {error.digest}</p>
+        <p className="text-xs text-muted-foreground mb-4 font-mono">Error ID: {error.digest}</p>
       )}
       {process.env.NODE_ENV !== 'production' && (
         <p className="text-xs text-red-400 font-mono mb-4 break-all">{error.message}</p>

@@ -12,6 +12,7 @@ import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
 import { isUuid } from '@/lib/id';
+import { kbArticleFeedbackBodySchema } from '@/lib/api/schemas/api-a-1';
 
 /**
  * Public KB article detail — DECISION (#2284, follow-up to #2221 / PR #2283):
@@ -116,11 +117,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const identity = await resolvePortalIdentity(request);
     if (!identity) return NextResponse.json(apiFail('UNAUTHORIZED', 'Authentication required'), { status: 401 });
 
-    const body = await request.json().catch(() => null) as { action?: unknown } | null;
-    const action = body?.action;
-    if (action !== 'helpful' && action !== 'not_helpful') {
+    // #5308: the schema replaces the hand-rolled check; a bad body keeps the
+    // INVALID_ACTION envelope the portal client already handles.
+    const parsed = kbArticleFeedbackBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
       return NextResponse.json(apiFail('INVALID_ACTION', 'Invalid action'), { status: 400 });
     }
+    const { action } = parsed.data;
 
     const { id } = await params;
     // A malformed id reached the uuid cast and answered 500 (and filed an error) instead of 404.
