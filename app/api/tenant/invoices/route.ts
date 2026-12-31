@@ -8,7 +8,8 @@ import { validateBody, validateQuery, readJsonBody, InvalidJsonBodyError } from 
 import { createInvoiceSchema, invoiceQuerySchema } from '@/lib/api/schemas';
 import { sumLineItems, sumLineTax, lineTotal, money, round2 } from '@/lib/money';
 import { db } from '@/drizzle/db';
-import { invoices, invoiceLineItems } from '@/drizzle/schema';
+import { invoices, invoiceLineItems, tenants } from '@/drizzle/schema';
+import { workspaceCurrencyFromSettings } from '@/lib/currency';
 import { eq, and, desc, sql, count, isNull } from 'drizzle-orm';
 import { requireAuth, requireCsrf, requirePerm } from '@/lib/auth/middleware';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
@@ -161,8 +162,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           const seq = ((maxRow?.maxNum as number) ?? 0) + 1;
           const invoiceNumber = `INV-${String(seq).padStart(5, '0')}`;
 
+          // finder2 #9: a new invoice is denominated in the workspace currency
+          // (POST /api/tenant/currency); before this every row took the 'USD' default.
+          const [tenantRow] = await tx.select({ settings: tenants.settings })
+            .from(tenants).where(eq(tenants.id, tenantId)); // primary key: one row
+
           const [inv] = await tx.insert(invoices).values({
             tenantId,
+            currency: workspaceCurrencyFromSettings(tenantRow?.settings),
             contactId: contactId ?? null,
             companyId: companyId ?? null,
             invoiceNumber,

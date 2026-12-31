@@ -11,6 +11,7 @@ import { checkPublicRateLimit } from '@/lib/rate-limit-simple';
 import { readJsonBody } from '@/lib/api/validate';
 import { logError } from '@/lib/errors-server';
 import { allowUnverifiedWebhooks } from '@/lib/webhooks/verification-skip';
+import { twilioDeliveryStatusSchema, twilioIncomingSmsSchema } from '@/lib/api/schemas/zod-last';
 
 /**
  * Twilio SMS Webhook Handler
@@ -51,30 +52,37 @@ export async function POST(req: NextRequest) {
       void logError({ error: new Error('TWILIO_AUTH_TOKEN is not set — skipping signature validation (ALLOW_INSECURE_WEBHOOKS=true)'), context: 'sms-webhook signature validation', level: 'warning' });
     }
 
-    // Determine tenant from the 'To' number or custom parameter
-    const tenantId = params['TenantId'] || process.env['DEFAULT_TENANT_ID'] || '';
+    // #5308: parse only after the signature check above, which ran on the
+    // params exactly as Twilio sent them. Delivery status wins over inbound,
+    // as before; anything else is the 400 this route always answered.
+    const status = twilioDeliveryStatusSchema.safeParse(params);
+    const incoming = status.success ? null : twilioIncomingSmsSchema.safeParse(params);
 
     // Handle delivery status updates
-    if (params['MessageStatus'] && params['MessageSid']) {
+    if (status.success) {
+      const p = status.data;
       const payload: DeliveryStatusPayload = {
-        MessageSid: params['MessageSid'],
-        MessageStatus: params['MessageStatus'],
-        ErrorCode: params['ErrorCode'],
-        ErrorMessage: params['ErrorMessage'],
+        MessageSid: p.MessageSid,
+        MessageStatus: p.MessageStatus,
+        ErrorCode: p.ErrorCode,
+        ErrorMessage: p.ErrorMessage,
       };
       const result = await updateDeliveryStatus(payload);
       return NextResponse.json(result);
     }
 
     // Handle incoming SMS
-    if (params['From'] && params['Body']) {
+    if (incoming?.success) {
+      const p = incoming.data;
+      // Determine tenant from the custom parameter or the configured default
+      const tenantId = p.TenantId || process.env['DEFAULT_TENANT_ID'] || '';
       const payload: IncomingSMSPayload = {
-        From: params['From'],
-        To: params['To'] || '',
-        Body: params['Body'],
-        MessageSid: params['MessageSid'] || '',
-        AccountSid: params['AccountSid'],
-        NumMedia: params['NumMedia'],
+        From: p.From,
+        To: p.To || '',
+        Body: p.Body,
+        MessageSid: p.MessageSid || '',
+        AccountSid: p.AccountSid,
+        NumMedia: p.NumMedia,
       };
       const _result = await handleIncomingSMS(payload, tenantId);
       // Return TwiML empty response
@@ -84,6 +92,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    void logError({
+      error: new Error('SMS webhook payload failed validation'),
+      context: 'sms-webhook payload',
+      level: 'warning',
+      metadata: { issues: (incoming?.error ?? status.error).issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) },
+    });
     return NextResponse.json({ error: 'Unrecognized webhook payload' }, { status: 400 });
   } catch (err) {
     return apiError(err);
