@@ -69,10 +69,10 @@ const WEEK = 7 * DAY;
 // same tenant listing at once; the database answered with statement and
 // connection timeouts in bursts at 11:00, 16:00 and 17:00 UTC. Each job keeps
 // its interval; only its offset moved, so no two frequent jobs share more than
-// one minute an hour. Offsets are written as explicit minute lists, not
-// `a-b/n`: cronMatchesMinute() below reads `a-b/n` as "a multiple of n inside
-// a-b", which is not what crond does, and a list means the same thing to crond,
-// Vercel and the in-process scheduler.
+// one minute an hour. Offsets are written as explicit minute lists. When this
+// landed, cronMatchesMinute() below misread `a-b/n` (as "a multiple of n inside
+// a-b"); it now counts from the range start as crond does, so either form means
+// the same thing to crond, Vercel and the in-process scheduler.
 export const CRON_JOBS: readonly CronJobSpec[] = [
   { name: 'process-sequences', path: '/api/cron/process-sequences', cron: '1,6,11,16,21,26,31,36,41,46,51,56 * * * *', owner: 'email', maxDurationMs: 120_000, expectedEveryMs: 5 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
   { name: 'email-sync', path: '/api/cron/email-sync', cron: '4,19,34,49 * * * *', owner: 'integrations', maxDurationMs: 120_000, expectedEveryMs: 15 * MIN, sources: { crontab: true, vercel: true, scheduler: true } },
@@ -154,18 +154,28 @@ export function cronMatchesMinute(cron: string, date: Date): boolean {
     date.getUTCMonth() + 1,
     date.getUTCDay(),
   ];
-  return fields.every((field, i) => fieldMatches(field, values[i]!));
+  return fields.every((field, i) => fieldMatches(field, values[i]!, FIELD_BOUNDS[i]!));
 }
 
-function fieldMatches(field: string, value: number): boolean {
+/** [min, max] per field: minute, hour, day of month, month, day of week. */
+const FIELD_BOUNDS: readonly (readonly [number, number])[] = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 6]];
+
+function fieldMatches(field: string, value: number, [min, max]: readonly [number, number]): boolean {
   return field.split(',').some((part) => {
     const step = part.match(/^(.+?)\/(\d+)$/);
     if (step) {
-      const base = step[1] === '*' ? null : parseRange(step[1]!, value);
       const n = Number(step[2]);
       if (!Number.isInteger(n) || n <= 0) return false;
-      if (value % n !== 0) return false;
-      return base === null || base;
+      // A step counts from the start of its range, as crond does: `1-59/5` is
+      // 1,6,11..., and `3/15` is 3,18,33,48. The old `value % n` test made the
+      // first 5,10,15... and never matched the second (#5387 had to write
+      // explicit lists to avoid it). `*/n` is unchanged for minutes and hours.
+      const range = step[1]!;
+      const span = range.match(/^(\d+)-(\d+)$/);
+      const lo = range === '*' ? min : span ? Number(span[1]) : /^\d+$/.test(range) ? Number(range) : NaN;
+      const hi = range === '*' ? max : span ? Number(span[2]) : max;
+      if (!Number.isFinite(lo) || lo > hi) return false;
+      return value >= lo && value <= hi && (value - lo) % n === 0;
     }
     return parseRange(part, value);
   });
