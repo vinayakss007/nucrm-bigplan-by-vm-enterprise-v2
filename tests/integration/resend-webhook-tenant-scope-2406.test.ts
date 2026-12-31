@@ -304,22 +304,30 @@ d('#2406 a Resend event writes exactly one workspace', () => {
     expect(await activitiesFor(TENANT_B, pair.contactB)).toBe(0);
   });
 
-  it('with an unknown message id, the one workspace that mailed the address is the answer', async () => {
+  it('an unknown message id is not attributed, even when only one workspace mailed the address', async () => {
     const pair = await seedPair('unique-mailer');
     // The recipient is recorded but the provider id is not — a send from before
-    // this change, or a provider that never echoed it back.
+    // #2406, or a provider that never echoed it back. Until finder3 #10 (#5436)
+    // the one workspace that had mailed the address took the bounce; that also
+    // took bounces for mail another workspace sent with no send record, so the
+    // rule is now the message id or nothing.
     await trackMail(pair, TENANT_A, pair.contactA, null);
 
     const res = await fire('email.bounced', pair.address, {
       email_id: `never-recorded-${randomUUID()}`,
       bounce_type: 'hard',
     });
-    expect(res.body).toEqual({ received: true });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ received: true, attributed: false });
 
-    expect(await dnc(pair.contactA)).toBe(true);
-    expect(await enrollmentStatus(pair.enrollmentA)).toBe('cancelled');
-    expect(await dnc(pair.contactB)).toBe(false);
+    for (const contactId of [pair.contactA, pair.contactB]) {
+      expect(await dnc(contactId), `${contactId} written by an unattributed event`).toBe(false);
+      expect(await metadataOf(contactId), `${contactId} written by an unattributed event`).toEqual({});
+    }
+    expect(await enrollmentStatus(pair.enrollmentA)).toBe('active');
     expect(await enrollmentStatus(pair.enrollmentB)).toBe('active');
+    expect(await activitiesFor(TENANT_A, pair.contactA)).toBe(0);
+    expect(await activitiesFor(TENANT_B, pair.contactB)).toBe(0);
   });
 
   it('a soft bounce is counted in its own workspace only', async () => {

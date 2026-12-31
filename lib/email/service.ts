@@ -31,6 +31,8 @@ export interface EmailPayload {
   replyTo?: string;
   /** When set, RFC 8058 List-Unsubscribe headers are added to the message */
   contactId?: string;
+  /** The sending workspace: an accepted Resend send is then recorded for bounce attribution (finder3 #10). */
+  tenantId?: string;
   /** Optional file attachments; wired per-provider by each adapter. */
   attachments?: EmailAttachment[];
 }
@@ -115,8 +117,6 @@ async function sendViaResend(payload: EmailPayload, tenantConfig?: TenantResendC
       return { success: true, provider: 'resend', messageId: data.id };
     }
     return { success: false, error: data.message ?? `HTTP ${res.status}` };
- 
- 
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -257,7 +257,7 @@ export async function sendEmail(payload: EmailPayload): Promise<SendResult> {
   // Try Resend first
   if (process.env.RESEND_API_KEY || tenantResend) {
     const result = await sendViaResend(payload, tenantResend);
-    if (result.success) return result;
+    if (result.success) return (await import('./send-record')).withSendRecord(payload, result);
     console.warn('[email] Resend failed, trying SMTP fallback:', result.error);
 
     // If Resend was the only provider, this is a hard failure — make it loud.

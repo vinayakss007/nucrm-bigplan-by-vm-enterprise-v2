@@ -177,15 +177,13 @@ describe('the attribution reads through the arm 0105 already shipped', () => {
     expect(claim.sql, 'the lookup names no workspace — finding it is the point').not.toMatch(/app\.current_tenant/);
   });
 
-  it('claims it again on its own transaction for the recipient fallback', async () => {
+  it('opens no lookup at all for an event without a message id (finder3 #10: no recipient fallback)', async () => {
     H.rows = [{ tenantId: TENANT }];
     const { resolveRecipientScope } = await import('@/lib/email/webhook-scope');
     const scope = await resolveRecipientScope({ emailId: null, recipient: ADDRESS });
 
-    expect(scope).toEqual({ kind: 'tenant', tenantId: TENANT });
-    expect(ops()).toEqual(['BEGIN', 'ctx:tracking_lookup:local', 'select:email_tracking']);
-    expect(calls()[1]!.sql).toContain('LOWER("email_tracking"."recipient")');
-    expect(calls()[1]!.params).toContain(ADDRESS);
+    expect(scope).toEqual({ kind: 'unattributed', reason: 'no-message-id', candidates: [] });
+    expect(ops()).toEqual([]);
   });
 
   it('asks the lookup for two columns and nothing else', async () => {
@@ -199,7 +197,7 @@ describe('the attribution reads through the arm 0105 already shipped', () => {
 
   it('binds both reads and leaves the bare pool behind', () => {
     const src = read(SCOPE);
-    expect(src.match(/withTrackingLookupContext\(\(tx\) =>/g)).toHaveLength(2);
+    expect(src.match(/withTrackingLookupContext\(\(tx\) =>/g)).toHaveLength(1);
     expect(src, 'a bare db.* read runs on a connection that never opened the arm').not.toMatch(/\bdb\./);
   });
 
@@ -239,20 +237,21 @@ describe('attribution, then adoption', () => {
 
   it('adopts nothing for an event it could not attribute', async () => {
     H.firstRow = null;
-    H.rows = [];
+    H.rows = [{ tenantId: OTHER }];
     const { attributeResendEvent } = await import('@/lib/email/webhook-scope');
-    const scope = await attributeResendEvent({ emailId: null, recipient: ADDRESS });
+    const scope = await attributeResendEvent({ emailId: EMAIL_ID, recipient: ADDRESS });
 
     expect(scope).toEqual({ kind: 'unattributed', reason: 'no-send-record', candidates: [] });
     expect(ops().filter((o) => o.includes('current_tenant')), 'a dropped event must name no workspace').toEqual([]);
   });
 
-  it('does not guess between two workspaces that both mailed the address', async () => {
-    H.rows = [{ tenantId: TENANT }, { tenantId: OTHER }];
+  it('does not fall back to another workspace that once mailed the address (finder3 #10)', async () => {
+    H.firstRow = null;
+    H.rows = [{ tenantId: OTHER }];
     const { attributeResendEvent } = await import('@/lib/email/webhook-scope');
     const scope = await attributeResendEvent({ emailId: null, recipient: ADDRESS });
 
-    expect(scope).toEqual({ kind: 'unattributed', reason: 'ambiguous', candidates: [TENANT, OTHER].sort() });
+    expect(scope).toEqual({ kind: 'unattributed', reason: 'no-message-id', candidates: [] });
     expect(ops().filter((o) => o.includes('current_tenant'))).toEqual([]);
   });
 });

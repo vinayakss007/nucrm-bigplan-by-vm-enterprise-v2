@@ -143,6 +143,7 @@ const emailWorker = new Worker(
         html: html || body,
         text: body,
         contactId,
+        tenantId, // finder3 #10: recorded so this send's bounces reach its workspace
       });
 
       // #2998: sendEmail resolves with {success:false} on provider rejection
@@ -241,7 +242,7 @@ const BULK_BATCH_SIZE = 10;
 const bulkEmailWorker = new Worker(
   'send-bulk-emails',
   async (job) => {
-    const { subject, body, tenantId: _tenantId } = job.data;
+    const { subject, body, tenantId } = job.data;
     type BulkEmailRecipient = { contact_id?: string; email: string; first_name?: string; last_name?: string };
     const recipients = (job.data.recipients ?? []) as BulkEmailRecipient[];
     logger.info(`[Bulk Email Worker] Processing job: ${job.id} - Sending to ${recipients.length} recipients`);
@@ -265,6 +266,7 @@ const bulkEmailWorker = new Worker(
           const safeFirstName = escapeHtml(String(rawFirstName));
           const sendResult = await sendEmail({
             to: recipient.email, subject, contactId: recipient.contact_id, // contactId -> RFC 8058 List-Unsubscribe headers
+            tenantId, // finder3 #10: recorded so this send's bounces reach its workspace
             html: body.replace(/\{first_name\}/g, safeFirstName) + unsubscribeFooter(recipient.contact_id).html,
             text: body.replace(/\{first_name\}/g, rawFirstName) + unsubscribeFooter(recipient.contact_id).text,
           });
