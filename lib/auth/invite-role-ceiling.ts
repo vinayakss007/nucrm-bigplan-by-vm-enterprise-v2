@@ -19,9 +19,10 @@
  *  - otherwise an admin may grant any role, and anyone else only a role whose
  *    granted permissions are a subset of their own.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { roles, tenantMembers, users } from '@/drizzle/schema';
 import type { RlsTransaction } from '@/lib/db/rls';
+import { isMockClient } from '@/lib/db/rls-client';
 
 export interface RoleGranter {
   roleSlug: string;
@@ -61,6 +62,16 @@ export function inviteRoleCeilingDenial(granter: RoleGranter, role: GrantedRole)
   return null;
 }
 
+async function withUsersLookup<T>(tx: RlsTransaction, fn: () => Promise<T>): Promise<T> {
+  if (isMockClient(tx)) return fn();
+  await tx.execute(sql`SELECT set_config('app.auth_lookup', 'true', true)`);
+  try {
+    return await fn();
+  } finally {
+    await tx.execute(sql`SELECT set_config('app.auth_lookup', '', true)`).catch(() => {});
+  }
+}
+
 /**
  * The inviter's authority in `tenantId` now (for the accept-time re-check):
  * their live active membership and its role's permissions, or super-admin.
@@ -87,11 +98,17 @@ export async function readInviterAuthority(
     const perms = (m.permissions && typeof m.permissions === 'object' ? m.permissions : {}) as Record<string, boolean>;
     return { roleSlug: m.roleSlug ?? '', isAdmin: m.roleSlug === 'admin', permissions: perms };
   }
-  const [u] = await tx
+  // A super admin sends invitations without being a member, and accept runs in
+  // the invitee's tenant context, where no `users` policy admits another
+  // non-member's row (read_self, tenant_member_read and super_admin_read all
+  // miss), so every super-admin invitation was refused. Read the one flag under
+  // the SELECT-only `users_auth_lookup` arm (0088), closed again in `finally`
+  // so it cannot authorise a later statement in this transaction.
+  const [u] = await withUsersLookup(tx, () => tx
     .select({ isSuperAdmin: users.isSuperAdmin })
     .from(users)
     .where(and(eq(users.id, inviterId), isNull(users.deletedAt)))
-    .limit(1);
+    .limit(1));
   if (u?.isSuperAdmin) return { roleSlug: '', isAdmin: true, isSuperAdmin: true, permissions: {} };
   return null;
 }

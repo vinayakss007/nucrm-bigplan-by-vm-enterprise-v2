@@ -24,6 +24,7 @@ const H = vi.hoisted(() => ({
   prior: null as null | Record<string, unknown>,
   acceptWrites: 0,
   invRole: 'admin',
+  superInviter: false,
 }));
 
 const manager = () => ({
@@ -90,6 +91,7 @@ vi.mock('@/lib/db/rls', async () => {
     c['limit'] = async () => {
       if (table === 'tenant_members' && joined) return H.inviter ? [H.inviter] : [];
       if (table === 'tenant_members') return H.prior ? [H.prior] : [];
+      if (table === 'users') return H.superInviter ? [{ isSuperAdmin: true }] : [];
       return [];
     };
     c['then'] = (r: (v: unknown) => unknown) => Promise.resolve([{ count: 2 }]).then(r);
@@ -131,6 +133,7 @@ beforeEach(() => {
   H.prior = null;
   H.acceptWrites = 0;
   H.invRole = 'admin';
+  H.superInviter = false;
 });
 
 describe('inviteRoleCeilingDenial', () => {
@@ -206,6 +209,15 @@ describe('POST /api/auth/accept-invite re-checks the ceiling', () => {
     H.invRole = 'sales_rep';
     expect((await accept()).status).toBe(403);
     expect(H.acceptWrites).toBe(0);
+  });
+
+  it('a super admin who is not a member may still invite, at any role', async () => {
+    // readInviterAuthority falls back to users.is_super_admin; the RLS side of
+    // that read is in tests/integration/invite-rls-context-3182.test.ts.
+    H.inviter = null;
+    H.superInviter = true;
+    expect((await accept()).status).toBe(200);
+    expect(H.acceptWrites).toBeGreaterThan(0);
   });
 
   it('a manager cannot bring back a member an admin removed', async () => {
