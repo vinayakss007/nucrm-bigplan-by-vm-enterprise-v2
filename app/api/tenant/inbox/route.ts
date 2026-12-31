@@ -11,12 +11,16 @@ import { contacts, emailThreads } from '@/drizzle/schema';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
+import { inboxThreadScope, isWorkspaceAdmin } from '@/lib/email-sync/access';
 
 /**
  * GET /api/tenant/inbox
  *
- * #4762: the synced threads, newest first, with the linked contact. Owner
- * scope comes from the tenant RLS context, like every other tenant list.
+ * #4762: the synced threads, newest first, with the linked contact.
+ * finder4 #5: RLS is tenant-wide, so the scope is applied here. Admins see the
+ * whole inbox; everyone else sees the mailbox they connected plus threads
+ * linked to contacts they may view (`inboxThreadScope`). `scope` tells the
+ * page which empty state to show.
  */
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -28,6 +32,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const { searchParams } = new URL(request.url);
     const { limit } = parseLimitOffset(searchParams, { defaultLimit: 50, maxLimit: 100 });
     const unreadOnly = searchParams.get('unread') === 'true';
+    const scope = await inboxThreadScope(ctx);
 
     const rows = await db
       .select({
@@ -47,11 +52,12 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         eq(emailThreads.tenantId, ctx.tenantId),
         isNull(emailThreads.deletedAt),
         unreadOnly ? sql`${emailThreads.unreadCount} > 0` : undefined,
+        scope,
       ))
       .orderBy(desc(emailThreads.lastMessageAt))
       .limit(limit);
 
-    return NextResponse.json({ data: rows });
+    return NextResponse.json({ data: rows, scope: isWorkspaceAdmin(ctx) ? 'workspace' : 'own' });
   } catch (err) {
     return apiError(err);
   }

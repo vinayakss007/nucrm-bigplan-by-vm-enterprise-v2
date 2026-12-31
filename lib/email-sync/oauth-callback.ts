@@ -64,7 +64,7 @@ export async function handleMailboxCallback(
     const { tenantMembers } = await import('@/drizzle/schema');
     const { and, eq } = await import('drizzle-orm');
     const membership = await withUserContext(session.id, (tx) => tx
-      .select({ tenantId: tenantMembers.tenantId })
+      .select({ tenantId: tenantMembers.tenantId, roleSlug: tenantMembers.roleSlug })
       .from(tenantMembers)
       .where(and(
         eq(tenantMembers.userId, session.id),
@@ -75,15 +75,22 @@ export async function handleMailboxCallback(
       .then((rows) => rows[0]));
     if (!membership) return NextResponse.redirect(new URL(`${DONE}?error=no_tenant`, request.url));
 
+    // finder4 #5: the same isAdmin rule as requireAuth. The start route
+    // refuses early too; this re-check covers a mailbox connected meanwhile.
+    const isAdmin = membership.roleSlug === 'admin' || session.isSuperAdmin === true;
     const tokens = await config.exchange(code, config.redirectUri());
     const profile = await config.profile(tokens.accessToken);
-    await saveMailboxIntegration(
+    const saved = await saveMailboxIntegration(
       membership.tenantId,
       session.id,
       config.integrationType,
       config.name,
       { ...tokens, emailAddress: profile.emailAddress },
+      { isAdmin },
     );
+    if (saved === 'forbidden') {
+      return NextResponse.redirect(new URL(`${DONE}?error=mailbox_owned_by_other`, request.url));
+    }
 
     const response = NextResponse.redirect(new URL(`${DONE}?connected=${config.connectedParam}`, request.url));
     response.cookies.set('oauth_state', '', { maxAge: 0, path: '/' });

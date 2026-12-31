@@ -11,11 +11,12 @@
  * that table is already the per-tenant credential store, one row per provider
  * type, and the disconnect path just deactivates it.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { withTenantDb } from '@/lib/db';
 import { NO_USER_SENTINEL } from '@/lib/db/rls';
 import { integrations } from '@/drizzle/schema';
 import type { MailboxTokens } from './types';
+import { canManageMailbox, mailboxOwnerId } from './mailbox-owner';
 
 export const GMAIL_INTEGRATION_TYPE = 'gmail';
 export const OUTLOOK_MAIL_INTEGRATION_TYPE = 'outlook_mail';
@@ -29,6 +30,8 @@ export interface MailboxConfig {
   lastSyncAt?: string;
   historyId?: string;
   deltaLink?: string;
+  /** The member who connected the mailbox (finder4 #5). Absent on older rows. */
+  connectedBy?: string;
 }
 
 export async function getMailboxIntegration(tenantId: string, type: string) {
@@ -47,46 +50,71 @@ export async function getMailboxIntegration(tenantId: string, type: string) {
   });
 }
 
+/**
+ * Store a freshly connected mailbox (finder4 #5).
+ *
+ * Refuses (`'forbidden'`) when another member's mailbox of this type is
+ * active and the caller is not an admin. The same member reconnecting keeps
+ * the row. A different member (after a disconnect, or an admin replacing it)
+ * gets a new row and the old one is retired, so the earlier owner's synced
+ * threads stay on the old mailbox id and never become the new owner's.
+ */
 export async function saveMailboxIntegration(
   tenantId: string,
   userId: string,
   type: string,
   name: string,
   tokens: MailboxTokens,
-): Promise<void> {
+  opts: { isAdmin: boolean },
+): Promise<'saved' | 'forbidden'> {
   const config: MailboxConfig = {
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
     expiresAt: tokens.expiresAt?.toISOString(),
     emailAddress: tokens.emailAddress,
     syncEnabled: true,
+    connectedBy: userId,
   };
 
-  await withTenantDb(tenantId, userId, async (tx) => {
+  return withTenantDb(tenantId, userId, async (tx) => {
     const [existing] = await tx
-      .select({ id: integrations.id })
+      .select({ id: integrations.id, config: integrations.config, isActive: integrations.isActive })
       .from(integrations)
       .where(and(
         eq(integrations.tenantId, tenantId),
         eq(integrations.type, type),
         isNull(integrations.deletedAt),
       ))
+      // An active row wins over a disconnected one, so its owner is the one checked.
+      .orderBy(desc(integrations.isActive))
       .limit(1);
 
-    if (existing) {
+    if (existing && !canManageMailbox({ userId, isAdmin: opts.isAdmin, isSuperAdmin: false }, existing)) {
+      return 'forbidden';
+    }
+
+    if (existing && mailboxOwnerId(existing.config) === userId) {
       await tx.update(integrations)
         .set({ config, isActive: true, updatedAt: new Date() })
         .where(eq(integrations.id, existing.id));
-    } else {
-      await tx.insert(integrations).values({
-        tenantId,
-        userId,
-        type,
-        name,
-        config,
-        isActive: true,
-      });
+      return 'saved';
     }
+
+    if (existing) {
+      const now = new Date();
+      await tx.update(integrations)
+        .set({ isActive: false, deletedAt: now, updatedAt: now })
+        .where(eq(integrations.id, existing.id));
+    }
+    await tx.insert(integrations).values({
+      tenantId,
+      userId,
+      type,
+      name,
+      config,
+      isActive: true,
+    });
+    return 'saved';
   });
 }
 
