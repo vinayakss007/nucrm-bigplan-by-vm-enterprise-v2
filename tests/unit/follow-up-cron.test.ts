@@ -121,9 +121,10 @@ describe('Cron jobs registration', () => {
     // against lib/cron/jobs.ts and the wiring, not against duplicated text.
     const { CRON_JOBS } = await import('@/lib/cron/jobs');
     const byName = new Map(CRON_JOBS.map((j) => [j.name, j]));
-    expect(byName.get('detect-missed-followups')?.cron).toBe('*/30 * * * *');
+    // Cadence, not the literal: start minutes are staggered (#5384-#5390).
+    expect(byName.get('detect-missed-followups')?.expectedEveryMs).toBe(30 * 60_000);
     expect(byName.get('detect-missed-followups')?.sources.scheduler).toBe(true);
-    expect(byName.get('ai-auto-followup')?.cron).toBe('0 * * * *');
+    expect(byName.get('ai-auto-followup')?.expectedEveryMs).toBe(60 * 60_000);
     expect(byName.get('ai-auto-followup')?.sources.scheduler).toBe(true);
     const fs = await import('fs');
     expect(fs.readFileSync('scripts/cron-scheduler.ts', 'utf-8')).toContain('@/lib/cron/jobs');
@@ -134,8 +135,11 @@ describe('Cron jobs registration', () => {
     const content = fs.readFileSync('deploy/cron/crontab', 'utf-8');
     expect(content).toContain('detect-missed-followups');
     expect(content).toContain('ai-auto-followup');
-    expect(content).toContain('*/30 * * * *');
-    expect(content).toContain('0 * * * *');
+    const { CRON_JOBS } = await import('@/lib/cron/jobs');
+    for (const name of ['detect-missed-followups', 'ai-auto-followup']) {
+      const line = content.split('\n').find((l) => l.endsWith(`run-cron.sh ${name}`));
+      expect(line?.split('\t')[0]).toBe(CRON_JOBS.find((j) => j.name === name)!.cron);
+    }
   });
 
   it('follow-ups list page includes pagination and new follow-up button', async () => {

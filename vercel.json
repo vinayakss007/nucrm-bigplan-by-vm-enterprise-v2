@@ -2,27 +2,27 @@
   "crons": [
     {
       "path": "/api/cron/process-sequences",
-      "schedule": "*/5 * * * *"
+      "schedule": "1,6,11,16,21,26,31,36,41,46,51,56 * * * *"
     },
     {
       "path": "/api/cron/email-sync",
-      "schedule": "*/15 * * * *"
+      "schedule": "4,19,34,49 * * * *"
     },
     {
       "path": "/api/cron/resume-workflow-waits",
-      "schedule": "*/5 * * * *"
+      "schedule": "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
     },
     {
       "path": "/api/cron/run-scheduled-workflows",
-      "schedule": "*/5 * * * *"
+      "schedule": "3,8,13,18,23,28,33,38,43,48,53,58 * * * *"
     },
     {
       "path": "/api/cron/retry-webhooks",
-      "schedule": "*/10 * * * *"
+      "schedule": "9,19,29,39,49,59 * * * *"
     },
     {
       "path": "/api/cron/task-reminders",
-      "schedule": "0 * * * *"
+      "schedule": "20 * * * *"
     },
     {
       "path": "/api/cron/trial-check",
@@ -62,11 +62,11 @@
     },
     {
       "path": "/api/cron/detect-missed-followups",
-      "schedule": "*/30 * * * *"
+      "schedule": "10,40 * * * *"
     },
     {
       "path": "/api/cron/ai-auto-followup",
-      "schedule": "0 * * * *"
+      "schedule": "50 * * * *"
     },
     {
       "path": "/api/cron/ai-weekly-digest",
@@ -106,7 +106,7 @@
     },
     {
       "path": "/api/cron/sla-check",
-      "schedule": "*/10 * * * *"
+      "schedule": "5,15,25,35,45,55 * * * *"
     }
   ]
 }
