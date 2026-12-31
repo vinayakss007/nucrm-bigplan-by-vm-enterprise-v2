@@ -29,7 +29,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 import { validateBody } from '@/lib/api/validate';
 import { fileUploadFieldsSchema, FILE_RESOURCE_TYPES } from '@/lib/api/schemas/api-b-1';
-import { canSeeAttachmentParent } from './parent-access';
+import { canEditAttachmentParent, canSeeAttachmentParent } from './parent-access';
 
 function getS3Client() {
   const cfg = getS3Config();
@@ -207,6 +207,12 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const fields = validateBody(fileUploadFieldsSchema, { resource_type: rawType, resource_id: rawId });
     if (fields instanceof NextResponse) return fields;
     const { resource_type, resource_id } = fields.data;
+    // #5403: attaching a file changes the parent record, so the caller needs
+    // the parent's edit rule too (./parent-access.ts). A parent the caller
+    // cannot edit answers 404, like the parent's own PATCH route.
+    if (!(await canEditAttachmentParent(db, ctx, resource_type, resource_id))) {
+      return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+    }
     if (file.size > MAX_FILE_SIZE) return NextResponse.json(apiFail('PAYLOAD_TOO_LARGE', 'File too large (max 25 MB)'), { status: 413 });
 
     // #2432: MAX_FILE_SIZE is a per-file cap shared by every workspace; the
@@ -310,7 +316,10 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
       where: and(eq(fileAttachments.id, id), eq(fileAttachments.tenantId, ctx.tenantId))
     });
 
-    if (!file) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+    // #5403: deleting needs the parent's edit rule, checked before the object goes.
+    if (!file || !(await canEditAttachmentParent(db, ctx, file.entityType, file.entityId))) {
+      return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+    }
 
     if (isS3Configured()) {
       try {
