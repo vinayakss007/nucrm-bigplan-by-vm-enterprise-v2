@@ -12,6 +12,7 @@
  */
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { quotes, quoteLineItems, invoices, invoiceLineItems, activities, tenants } from '@/drizzle/schema';
@@ -84,7 +85,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       where: and(eq(invoices.quoteId, id), isNull(invoices.deletedAt)),
     });
     if (existing) {
-      return NextResponse.json({ error: 'Quote already converted to invoice', invoiceId: existing.id }, { status: 409 });
+      return NextResponse.json(apiFail('ALREADY_CONVERTED', 'Quote already converted to invoice', { invoiceId: existing.id }), { status: 409 });
     }
 
     // The body is optional (the quote page posts none), so an unreadable one
@@ -245,11 +246,11 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
             where: and(eq(invoices.quoteId, id), isNull(invoices.deletedAt)),
           });
           if (raced) {
-            return NextResponse.json({ error: 'Quote already converted to invoice', invoiceId: raced.id }, { status: 409 });
+            return NextResponse.json(apiFail('ALREADY_CONVERTED', 'Quote already converted to invoice', { invoiceId: raced.id }), { status: 409 });
           }
           // Index violated but no live row visible (e.g. winner was
           // soft-deleted concurrently): still cleaner than a 500.
-          return NextResponse.json({ error: 'Quote already converted to invoice' }, { status: 409 });
+          return NextResponse.json(apiFail('ALREADY_CONVERTED', 'Quote already converted to invoice'), { status: 409 });
         }
         const isUniqueViolation = err instanceof Error && ((err as { code?: string }).code === '23505' || err.message.includes('unique'));
         if (isUniqueViolation && attempt < MAX_RETRIES - 1) continue;

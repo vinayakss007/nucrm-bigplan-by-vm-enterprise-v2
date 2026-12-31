@@ -8,7 +8,7 @@ import { validateBody, validateQuery, readJsonBody, InvalidJsonBodyError } from 
 import { createInvoiceSchema, invoiceQuerySchema } from '@/lib/api/schemas';
 import { sumLineItems, sumLineTax, lineTotal, money, round2 } from '@/lib/money';
 import { db } from '@/drizzle/db';
-import { invoices, invoiceLineItems, tenants } from '@/drizzle/schema';
+import { invoices, invoiceLineItems, tenants, deals } from '@/drizzle/schema';
 import { workspaceCurrencyFromSettings } from '@/lib/currency';
 import { eq, and, desc, sql, count, isNull } from 'drizzle-orm';
 import { requireAuth, requireCsrf, requirePerm } from '@/lib/auth/middleware';
@@ -48,6 +48,13 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     if (contactId) {
       whereConditions.push(eq(invoices.contactId, contactId));
+    }
+
+    // Flow review: the deal page listed the 100 newest invoices and filtered them
+    // in the browser, so older ones for the deal never showed.
+    const dealId = q.dealId ?? q.deal_id;
+    if (dealId) {
+      whereConditions.push(eq(invoices.dealId, dealId));
     }
 
     const offset = (page - 1) * limit;
@@ -98,9 +105,17 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const validated = validateBody(createInvoiceSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
-    const { issue_date: issueDate, due_date: dueDate, line_items: items, notes, terms, discount, tax_rate: taxRate, contact_id: contactId, company_id: companyId, status } = v;
+    const { issue_date: issueDate, due_date: dueDate, line_items: items, notes, terms, discount, tax_rate: taxRate, contact_id: contactId, company_id: companyId, deal_id: dealId, status } = v;
     const title = rawBody.title as string | undefined;
     const discountType = (rawBody.discount_type as string) || (v as Record<string, unknown>).discount_type as string | undefined;
+
+    if (dealId) {
+      // The deal must be a live one in this workspace (an unknown id is a 400,
+      // not a dangling link).
+      const [deal] = await db.select({ id: deals.id }).from(deals)
+        .where(and(eq(deals.id, dealId), eq(deals.tenantId, tenantId), isNull(deals.deletedAt))).limit(1);
+      if (!deal) return NextResponse.json(apiFail('BAD_REQUEST', 'deal_id does not match a deal in this workspace'), { status: 400 });
+    }
 
     if (!issueDate) {
       return NextResponse.json({ error: 'Issue date is required' }, { status: 400 });
@@ -172,6 +187,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             currency: workspaceCurrencyFromSettings(tenantRow?.settings),
             contactId: contactId ?? null,
             companyId: companyId ?? null,
+            dealId: dealId ?? null,
             invoiceNumber,
             title: title ?? `Invoice ${invoiceNumber}`,
             status: status ?? 'draft',

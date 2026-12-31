@@ -186,7 +186,8 @@ describe('POST .../convert-to-invoice — quote→invoice race (#2228 / #2257)',
     const res = await call();
     expect(res.status).toBe(409);
     const body = await res.json();
-    expect(body).toMatchObject({ error: expect.any(String), invoiceId: WINNER_INVOICE });
+    // Flow review: the 409 carries the invoice in the canonical envelope's details.
+    expect(body).toMatchObject({ ok: false, error: { code: 'ALREADY_CONVERTED', details: { invoiceId: WINNER_INVOICE } } });
 
     // The race-loser must NOT burn the invoice-number retry loop — every
     // retry would violate the same quote constraint.
@@ -232,7 +233,7 @@ describe('POST .../convert-to-invoice — quote→invoice race (#2228 / #2257)',
     const res = await call();
     expect(res.status).toBe(409);
     const body = await res.json();
-    expect(body.invoiceId).toBe(WINNER_INVOICE);
+    expect(body.error.details.invoiceId).toBe(WINNER_INVOICE);
     expect(m.db.transaction).not.toHaveBeenCalled();
   });
 });

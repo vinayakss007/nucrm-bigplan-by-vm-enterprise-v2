@@ -519,11 +519,13 @@ describe('the ratchet this slice is measured by (#2872)', () => {
     // Converting an accepted quote to an invoice goes to the invoice it just created, on the
     // success path of that POST — never off a read flag.
     const src = readFileSync(join(ROOT, QUOTE_FILE), 'utf8');
-    expect(src.match(/router\.push/g)).toHaveLength(2);
-    // #3408: the conversion goes through the canonical client, and the only
-    // navigation is after its success toast — no `if (res.ok)` read flag.
-    expect(src).toContain('fetchJsonOrThrow<{ invoiceNumber: string; invoiceId: string }>');
-    expect(src).toMatch(/toast\.success\(`Invoice \$\{data\.invoiceNumber\} created`\);\s*router\.push\(`\/tenant\/invoices/);
+    // Flow review: 3 now — the new invoice, or the invoice an already converted
+    // quote has (the 409 carries its id). Neither is off a read flag.
+    expect(src.match(/router\.push/g)).toHaveLength(3);
+    // #3408: the conversion navigates only on the POST's own answer.
+    expect(src).toContain('fetchJsonSafe<{ invoiceNumber: string; invoiceId: string }>');
+    expect(src).toMatch(/if \(res\.status === 'ok'\) \{ toast\.success\(`Invoice \$\{res\.data\.invoiceNumber\} created`\); router\.push\(`\/tenant\/invoices/);
+    expect(src).toMatch(/res\.code === 'ALREADY_CONVERTED'/);
   });
 
   it('leaves each page with one read, so its caveat has no sibling to mis-wire', () => {
