@@ -293,7 +293,10 @@ export const aiUsage = aiUsageLogs;
 export const aiEmailDrafts = pgTable('ai_email_drafts', {
   id: utils.pk(),
   tenantId: utils.tenantId(),
-  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
+  // CASCADE, as the database has had since 0000_init: a draft is written for
+  // one contact and holds their details, so it goes when the contact is purged
+  // (a merge relinks drafts to the survivor first). The schema said SET NULL.
+  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
   dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
   purpose: text('purpose').notNull().default('follow_up'),
   subject: text('subject').notNull(),
