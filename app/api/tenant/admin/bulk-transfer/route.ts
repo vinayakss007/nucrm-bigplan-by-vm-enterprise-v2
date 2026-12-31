@@ -55,6 +55,25 @@ async function memberOfTenant(tenantId: string, userId: string) {
   return !!m;
 }
 
+/**
+ * #5403: the from-user of a transfer may have left. Removing a member sets
+ * `status = 'removed'` (suspending sets 'suspended'), and the records they
+ * still own are exactly what this route exists to move, so any membership
+ * row in this workspace qualifies, whatever its status. The to-user must
+ * still be an active member (memberOfTenant).
+ */
+async function wasMemberOfTenant(tenantId: string, userId: string) {
+  const [m] = await db
+    .select({ id: tenantMembers.id })
+    .from(tenantMembers)
+    .where(and(
+      eq(tenantMembers.tenantId, tenantId),
+      eq(tenantMembers.userId, userId)
+    ))
+    .limit(1);
+  return !!m;
+}
+
 async function countOwned(tenantId: string, userId: string, onlyOpen: boolean) {
   // Each query is tenant-scoped + assigned-to-scoped + soft-delete-safe.
   const [leadRow] = await db
@@ -98,7 +117,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const onlyOpen = searchParams.get('only_open') === 'true';
     if (!fromUserId) return NextResponse.json(apiFail('BAD_REQUEST', 'from_user_id required'), { status: 400 });
 
-    if (!(await memberOfTenant(ctx!.tenantId, fromUserId)))
+    if (!(await wasMemberOfTenant(ctx!.tenantId, fromUserId)))
       return NextResponse.json(apiFail('NOT_FOUND', 'User is not a member of this workspace'), { status: 404 });
 
     const counts = await countOwned(ctx!.tenantId, fromUserId, onlyOpen);
@@ -136,10 +155,10 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (fromUserId === toUserId)
       return NextResponse.json(apiFail('BAD_REQUEST', 'from and to must be different users'), { status: 400 });
 
-    if (!(await memberOfTenant(authCtx.tenantId, fromUserId)))
+    if (!(await wasMemberOfTenant(authCtx.tenantId, fromUserId)))
       return NextResponse.json(apiFail('NOT_FOUND', 'from_user is not a member of this workspace'), { status: 404 });
     if (!(await memberOfTenant(authCtx.tenantId, toUserId)))
-      return NextResponse.json(apiFail('NOT_FOUND', 'to_user is not a member of this workspace'), { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'to_user is not an active member of this workspace'), { status: 404 });
 
     // Optionally also tag the moved leads/contacts with a team (WF-04/WF-07).
     if (toTeamId) {
