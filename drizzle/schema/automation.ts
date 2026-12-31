@@ -3,7 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { uniqueIndex, pgTable, uuid, text, timestamp, jsonb, boolean, integer, numeric, decimal, index, bigint } from 'drizzle-orm/pg-core';
+import { uniqueIndex, pgTable, uuid, text, timestamp, jsonb, boolean, integer, numeric, decimal, index, bigint, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { users } from './core';
 import { contacts, leads, deals } from './crm';
@@ -160,7 +160,10 @@ export const scheduledWorkflowOccurrences = pgTable('scheduled_workflow_occurren
 export const workflowActionOutbox = pgTable('workflow_action_outbox', {
   id: utils.pk(),
   tenantId: utils.tenantId(),
-  executionId: uuid('execution_id').notNull().references(() => workflowExecutions.id, { onDelete: 'cascade' }),
+  // #5377 (0167): a row belongs to a workflow run OR a rules-engine run;
+  // chk_workflow_action_outbox_one_run requires exactly one of the two.
+  executionId: uuid('execution_id').references(() => workflowExecutions.id, { onDelete: 'cascade' }),
+  automationRunId: uuid('automation_run_id').references(() => automationRuns.id, { onDelete: 'cascade' }),
   actionType: text('action_type').notNull(),
   payload: jsonb('payload').notNull(),
   data: jsonb('data').notNull().default({}),
@@ -174,8 +177,11 @@ export const workflowActionOutbox = pgTable('workflow_action_outbox', {
   completedAt: timestamp('completed_at', { withTimezone: true }),
 }, (table) => ({
   executionIdx: index('idx_workflow_action_outbox_execution').on(table.executionId),
+  automationRunIdx: index('idx_workflow_action_outbox_automation_run').on(table.automationRunId).where(sql`${table.automationRunId} IS NOT NULL`),
   statusCreatedIdx: index('idx_workflow_action_outbox_status_created').on(table.status, table.createdAt),
   tenantIdx: index('idx_workflow_action_outbox_tenant').on(table.tenantId),
+  // Declared here too so schema-pushed test databases carry it (0167 adds it in production).
+  oneRun: check('chk_workflow_action_outbox_one_run', sql`num_nonnulls(${table.executionId}, ${table.automationRunId}) = 1`),
 }));
 
 export const workflowActionLogs = pgTable('workflow_action_logs', {

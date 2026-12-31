@@ -14,7 +14,7 @@ const engine = readFileSync(join(process.cwd(), 'lib/automation/engine.ts'), 'ut
 describe('workflow actions only log success when they succeeded (#3922)', () => {
   it('fails the action when the notification was not persisted', () => {
     expect(executor).toContain("if (!stored) throw new Error('notification was not persisted');");
-    expect(engine).toContain("await createNotification(notification) ? [] : ['send_notification: notification was not persisted']");
+    expect(engine).toContain("await createNotification(send.notification) ? [] : ['send_notification: notification was not persisted']");
   });
 
   it('fails the action when a webhook answers non-2xx', () => {

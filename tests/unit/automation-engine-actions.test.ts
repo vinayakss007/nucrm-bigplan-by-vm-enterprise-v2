@@ -18,6 +18,7 @@
  * HTML-escaping, allowlist enforcement, tenant scoping).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 
 // ── Captured side effects ────────────────────────────────────────────────────
 // sendEmail resolves a SendResult, never undefined (#2422/#3045 contract).
@@ -137,6 +138,9 @@ function makeTx() {
   };
 }
 
+// #5377: rule sends are outbox rows; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 vi.mock('@/drizzle/db', () => ({
   db: {
     query: {
@@ -187,6 +191,8 @@ const updated = () => h.updates;
 beforeEach(() => {
   vi.clearAllMocks();
   h = { selectQueue: [], inserts: [], updates: [], executes: [], selects: [], runLog: [], runOutcomes: [], failInsert: false };
+  fakeOutbox.reset();
+  fakeOutbox.ruleRunError = (id) => (h.inserts.find((i) => i.values['id'] === id)?.values['errorMessage'] as string | null) ?? null;
   integrationsFindFirst.mockResolvedValue(undefined);
   sendSMS.mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });
 });

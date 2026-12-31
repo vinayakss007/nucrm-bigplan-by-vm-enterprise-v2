@@ -3748,6 +3748,7 @@
     ],
     "workflow_action_outbox": [
       "action_type",
+      "automation_run_id",
       "claimed_at",
       "claimed_by",
       "completed_at",
@@ -4697,6 +4698,7 @@
     "idx_workflow_action_logs_action_id",
     "idx_workflow_action_logs_execution",
     "idx_workflow_action_logs_tenant",
+    "idx_workflow_action_outbox_automation_run",
     "idx_workflow_action_outbox_execution",
     "idx_workflow_action_outbox_status_created",
     "idx_workflow_action_outbox_tenant",

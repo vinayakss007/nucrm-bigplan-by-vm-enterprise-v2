@@ -13,6 +13,10 @@
  * path uses, so overlapping sweeps, or a sweep and a slow in-process delivery,
  * send each row at most once.
  *
+ * #5377: rules-engine sends (rows with `automation_run_id`, 0167) are claimed
+ * the same way, sent by deliverClaimedRuleSend, and their run's final status
+ * is written by finaliseRuleRunIfDrained.
+ *
  * #5341: the same per-tenant pass purges 'sent' and 'failed' rows older than
  * WORKFLOW_OUTBOX_RETENTION_DAYS (default 30), in batches of
  * OUTBOX_PURGE_BATCH, at most once an hour (claimOutboxPurgeSlot).
@@ -24,11 +28,13 @@ import { acquireLock } from '@/lib/cache';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { withTenantContext } from '@/lib/db/rls';
 import { deliverClaimedAction } from './workflow-action-node';
+import { deliverClaimedRuleSend } from './rule-sends';
 import {
   OUTBOX_STUCK_SENDING_MS,
   OUTBOX_SWEEP_AFTER_MS,
   claimOutboxRow,
   finaliseIfDrained,
+  finaliseRuleRunIfDrained,
 } from './workflow-outbox';
 
 /** Rows taken per tenant per tick; the rest wait for the next tick. */
@@ -124,6 +130,11 @@ export async function sweepTenantOutbox(
   purgeBefore: Date | null = null,
 ): Promise<void> {
   const runs = new Set<string>();
+  const ruleRuns = new Set<string>();
+  const track = (row: { executionId: string | null; automationRunId: string | null }) => {
+    if (row.executionId) runs.add(row.executionId);
+    else if (row.automationRunId) ruleRuns.add(row.automationRunId);
+  };
 
   // A worker that died mid-send leaves the row 'sending'. Whether the provider
   // took it is unknown, so it is failed, never resent (at most once). The sweep
@@ -139,9 +150,9 @@ export async function sweepTenantOutbox(
       eq(workflowActionOutbox.status, 'sending'),
       lt(workflowActionOutbox.claimedAt, new Date(now.getTime() - OUTBOX_STUCK_SENDING_MS)),
     ))
-    .returning({ executionId: workflowActionOutbox.executionId }));
+    .returning({ executionId: workflowActionOutbox.executionId, automationRunId: workflowActionOutbox.automationRunId }));
   result.stuck += stuck.length;
-  for (const row of stuck) runs.add(row.executionId);
+  for (const row of stuck) track(row);
 
   const due = await withTenantContext(tenantId, userId, (tx) => tx.select({ id: workflowActionOutbox.id })
     .from(workflowActionOutbox)
@@ -158,16 +169,25 @@ export async function sweepTenantOutbox(
       result.lostClaims++;
       continue;
     }
-    // The action-log writes go through the sweep's pinned connection, which
-    // sweepTenants has set to this tenant.
-    const error = await deliverClaimedAction(db, { ...row, outboxId: row.id });
+    let error: string | null;
+    if (row.executionId) {
+      // The action-log writes go through the sweep's pinned connection, which
+      // sweepTenants has set to this tenant.
+      error = await deliverClaimedAction(db, { ...row, executionId: row.executionId, outboxId: row.id });
+    } else {
+      // A rules-engine send (#5377); its outcome is on the row, read at finalise.
+      error = await deliverClaimedRuleSend(row);
+    }
     if (error === null) result.sent++;
     else result.failed++;
-    runs.add(row.executionId);
+    track(row);
   }
 
   for (const executionId of runs) {
     if (await finaliseIfDrained(tenantId, executionId)) result.finalised++;
+  }
+  for (const automationRunId of ruleRuns) {
+    if (await finaliseRuleRunIfDrained(tenantId, automationRunId)) result.finalised++;
   }
 
   if (purgeBefore) result.purged += await purgeTenantOutbox(tenantId, userId, purgeBefore);

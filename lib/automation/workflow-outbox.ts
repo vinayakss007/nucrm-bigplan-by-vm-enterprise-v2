@@ -32,10 +32,15 @@
  * rows it delivered itself in earlier segments, and the database supplies the
  * final segment's rows (`id` in the marker) plus every row the sweep delivered
  * (`claimed_by = 'sweep'`), which the walk never saw.
+ *
+ * #5377 (0167): the rules engine queues its sends here too. Such a row has
+ * `automation_run_id` instead of `execution_id` (a CHECK requires exactly one),
+ * is claimed and completed by the same functions, and its run's final status is
+ * written by finaliseRuleRunIfDrained. See lib/automation/rule-sends.ts.
  */
 import type { db } from '@/drizzle/db';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { workflowActionOutbox, workflowExecutions } from '@/drizzle/schema';
+import { automationRuns, workflowActionOutbox, workflowExecutions } from '@/drizzle/schema';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { withTenantContext, NO_USER_SENTINEL, type RlsTransaction } from '@/lib/db/rls';
 import { updateExecution } from './workflow-execution-status';
@@ -65,11 +70,12 @@ export interface OutboxRowInput {
   undo: UndoRecord;
 }
 
-/** A claimed row, as delivery needs it. */
+/** A claimed row, as delivery needs it. Exactly one of the two run ids is set (0167). */
 export interface ClaimedOutboxRow {
   id: string;
   tenantId: string;
-  executionId: string;
+  executionId: string | null;
+  automationRunId: string | null;
   actionType: string;
   payload: unknown;
   data: Record<string, unknown>;
@@ -102,6 +108,7 @@ export async function claimOutboxRow(tenantId: string, id: string, by: OutboxCla
       id: workflowActionOutbox.id,
       tenantId: workflowActionOutbox.tenantId,
       executionId: workflowActionOutbox.executionId,
+      automationRunId: workflowActionOutbox.automationRunId,
       actionType: workflowActionOutbox.actionType,
       payload: workflowActionOutbox.payload,
       data: workflowActionOutbox.data,
@@ -201,6 +208,83 @@ export async function finaliseIfDrained(tenantId: string, executionId: string): 
     await tx.update(workflowExecutions)
       .set({ metadata: sql`${workflowExecutions.metadata} - 'finish'` })
       .where(eq(workflowExecutions.id, executionId));
+    done.value = true;
+  });
+  return done.value;
+}
+
+/** What the rules engine writes for one queued send (#5377). */
+export interface RuleOutboxRowInput {
+  tenantId: string;
+  automationRunId: string;
+  actionType: string;
+  payload: unknown;
+}
+
+/**
+ * Insert one rule send on the rule's transaction, after its `automation_runs`
+ * row (the FK needs it); returns the row id.
+ */
+export async function queueRuleOutboxRow(tx: RlsTransaction | WalkTx, row: RuleOutboxRowInput): Promise<string> {
+  const [inserted] = await tx.insert(workflowActionOutbox).values({
+    tenantId: row.tenantId,
+    automationRunId: row.automationRunId,
+    actionType: row.actionType,
+    payload: row.payload,
+  }).returning({ id: workflowActionOutbox.id });
+  if (!inserted) throw new Error('outbox row was not inserted');
+  return inserted.id;
+}
+
+/** A rule row's failure as the run's error text; rule sends store theirs already prefixed. */
+export function ruleOutboxFailure(actionType: string, error: string | null): string {
+  if (!error) return `${actionType}: failed`;
+  return error.startsWith(`${actionType}:`) ? error : `${actionType}: ${error}`;
+}
+
+/**
+ * Write a rule run's terminal status once none of its sends is pending or
+ * sending (#5377). The run stays 'running' until then; its `error_message`
+ * meanwhile holds the failures of the actions that ran in its transaction.
+ * Locks the run row, so concurrent finishers (the in-process delivery and a
+ * sweep) serialise and only the first that sees the run drained writes.
+ * Returns true if it did.
+ */
+export async function finaliseRuleRunIfDrained(tenantId: string, automationRunId: string): Promise<boolean> {
+  const done = { value: false };
+  await withTenantContext(tenantId, NO_USER_SENTINEL, async (tx) => {
+    const [run] = await tx.select({ errorMessage: automationRuns.errorMessage })
+      .from(automationRuns)
+      .where(and(
+        eq(automationRuns.id, automationRunId),
+        eq(automationRuns.tenantId, tenantId),
+        eq(automationRuns.status, 'running'),
+      ))
+      .for('update')
+      .limit(1);
+    if (!run) return;
+    const [open] = await tx.select({ id: workflowActionOutbox.id })
+      .from(workflowActionOutbox)
+      .where(and(
+        eq(workflowActionOutbox.automationRunId, automationRunId),
+        inArray(workflowActionOutbox.status, ['pending', 'sending']),
+      ))
+      .limit(1);
+    if (open) return;
+    const failed = await tx.select({ actionType: workflowActionOutbox.actionType, error: workflowActionOutbox.error })
+      .from(workflowActionOutbox)
+      .where(and(eq(workflowActionOutbox.automationRunId, automationRunId), eq(workflowActionOutbox.status, 'failed')))
+      .orderBy(workflowActionOutbox.createdAt);
+    const failures = [
+      ...(run.errorMessage ? [run.errorMessage] : []),
+      ...failed.map((r) => ruleOutboxFailure(r.actionType, r.error)),
+    ];
+    await tx.update(automationRuns)
+      .set({
+        status: failures.length > 0 ? 'failed' : 'success',
+        errorMessage: failures.length > 0 ? failures.join('; ') : null,
+      })
+      .where(and(eq(automationRuns.id, automationRunId), eq(automationRuns.tenantId, tenantId)));
     done.value = true;
   });
   return done.value;

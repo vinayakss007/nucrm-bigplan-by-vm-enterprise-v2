@@ -27,8 +27,10 @@ describe('automation AI draft action (# no migration)', () => {
     expect(helper).toContain('instanceof GatewayError');
     // The AI call runs after the rule's transaction commits, and its failures still reach the run row.
     expect(engine).toContain('sends.push(aiDraftSend({');
-    expect(ruleSends).toContain('perform: () => runAiDraft(draft)');
-    expect(ruleSends).toContain('actionFailures.push(...await withConnectionReleased(() => send.perform()));');
+    // #5377: queued in the outbox as JSON, performed after the commit.
+    expect(ruleSends).toContain("return { actionType: 'ai_draft', draft };");
+    expect(ruleSends).toContain("case 'ai_draft':\n      return runAiDraft(send.draft);");
+    expect(ruleSends).toContain('failures = await withConnectionReleased(() => performRuleSend(row.payload as RuleSend));');
     expect(engine).not.toContain('runAiDraft(');
   });
 });
