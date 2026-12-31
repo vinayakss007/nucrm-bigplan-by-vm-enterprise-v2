@@ -196,8 +196,10 @@ describe('the vocabulary on this tree', () => {
     expect(result.counts.catalog).toBe(94); // #3402: +6 catalog/document ids + ai.use, all enforced below
     expect(result.counts.checked).toBeGreaterThanOrEqual(73);
     expect(result.filesScanned).toBeGreaterThan(1000);
-    expect(result.counts.dynamic).toBe(2);
-    expect(result.counts.suffixes).toEqual(['.edit', '.delete']);
+    // 4: data-explorer's `${table}.edit` / `${table}.delete`, plus the reports owner
+    // scope's two `${entity}.view_all` checks (ownerScope is a CHECK_FN).
+    expect(result.counts.dynamic).toBe(4);
+    expect(result.counts.suffixes).toEqual(['.edit', '.delete', '.view_all']);
   });
 
   it('declares every id the handlers already required before #3402 — the 21 ungrantable checks', () => {
