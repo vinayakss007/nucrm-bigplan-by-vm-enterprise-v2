@@ -56,6 +56,8 @@ export const INVOICE_STATUSES = [
 export const createInvoiceSchema = z.object({
   contact_id: uuid,
   company_id: uuid,
+  // Flow review: the deal the invoice bills, so it shows on that deal.
+  deal_id: uuid,
   issue_date: z.string().date().default(() => new Date().toISOString().split('T')[0]!),
   due_date: z.string().date().optional().nullable(),
   status: z.enum(INVOICE_STATUSES).optional().default('draft'),
@@ -78,6 +80,8 @@ export const invoiceQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   status: z.string().optional(),
   contact_id: uuidIdSchema.optional(),
+  deal_id: uuidIdSchema.optional(),
+  dealId: uuidIdSchema.optional(),
 });
 
 /**

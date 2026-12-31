@@ -81,9 +81,11 @@ function InvoicesPageInner() {
   });
 
   // #1328: reads via TanStack Query (were raw fetch + useEffect).
+  // Flow review: a contact filter (e.g. the contact page's Invoices link) is asked
+  // of the server; filtering the 50 newest in the browser missed older invoices.
   const { data: invoicesData, isLoading: loading, error: invoicesError, refetch: refetchInvoices } = useApiQuery<{ data?: Invoice[] }>(
-    INVOICES_QUERY,
-    '/api/tenant/invoices',
+    contactFilter ? [...INVOICES_QUERY, { contactId: contactFilter }] : INVOICES_QUERY,
+    contactFilter ? `/api/tenant/invoices?limit=200&contactId=${encodeURIComponent(contactFilter)}` : '/api/tenant/invoices',
   );
   const invoices: Invoice[] = useMemo(() => invoicesData?.data ?? [], [invoicesData]);
   useEffect(() => { if (invoicesError) toast.error('Failed to load invoices'); }, [invoicesError]);

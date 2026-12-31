@@ -78,8 +78,8 @@ export default function DealRelatedPanel({ dealId }: { dealId: string }) {
         getJson(`/api/tenant/follow-ups?deal_id=${encodeURIComponent(dealId)}`),
         // quotes filters server-side on dealId (camelCase param)
         getJson(`/api/tenant/quotes?dealId=${encodeURIComponent(dealId)}`),
-        // invoices has NO deal filter, so it is narrowed client-side below
-        getJson('/api/tenant/invoices?limit=100'),
+        // invoices filters server-side on dealId (flow review; was the 100 newest, filtered here)
+        getJson(`/api/tenant/invoices?dealId=${encodeURIComponent(dealId)}&limit=100`),
       ]);
 
       if (cancelled || signal.aborted) return;

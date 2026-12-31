@@ -15,7 +15,7 @@ import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { cn, formatDate } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
 import { formatMoney } from '@/lib/currency';
 import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
@@ -289,14 +289,13 @@ export default function QuoteDetailPage() {
             </Link>
             <button
               onClick={() => confirmThen('Convert this quote to an invoice?', async () => {
-                try {
-                  // #3408: a refused conversion can no longer navigate as if it landed.
-                  const data = await fetchJsonOrThrow<{ invoiceNumber: string; invoiceId: string }>(`/api/tenant/quotes/${id}/convert-to-invoice`, { method: 'POST' });
-                  toast.success(`Invoice ${data.invoiceNumber} created`);
-                  router.push(`/tenant/invoices/${data.invoiceId}`);
-                } catch (err) {
-                  toast.error(err instanceof Error ? err.message : 'Failed to convert quote');
-                }
+                // #3408: a refused conversion never navigates as if it landed. An already
+                // converted quote opens its invoice (flow review: the id was dropped).
+                const res = await fetchJsonSafe<{ invoiceNumber: string; invoiceId: string }>(`/api/tenant/quotes/${id}/convert-to-invoice`, { method: 'POST' });
+                const existing = res.status === 'error' && res.code === 'ALREADY_CONVERTED' ? (res.details as { invoiceId?: string } | undefined)?.invoiceId : undefined;
+                if (res.status === 'ok') { toast.success(`Invoice ${res.data.invoiceNumber} created`); router.push(`/tenant/invoices/${res.data.invoiceId}`); }
+                else if (existing) { toast('This quote is already invoiced'); router.push(`/tenant/invoices/${existing}`); }
+                else toast.error(res.status === 'error' ? res.message : 'Failed to convert quote');
               }, 'always', 'Convert')}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors"
             >
