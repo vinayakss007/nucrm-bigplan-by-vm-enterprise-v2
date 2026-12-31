@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { apiError } from '@/lib/api-error';
 import { apiFail } from '@/lib/api/api-envelope';
-import { requireAuth, requirePerm } from '@/lib/auth/middleware';
+import { can, requireAuth, requirePerm, type AuthContext } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { contacts, emailMessages, emailThreads, integrations } from '@/drizzle/schema';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
@@ -21,14 +21,24 @@ import { renderEmailLayout } from '@/lib/email/layout';
 import { escapeHtml } from '@/lib/email/escape-html';
 import { counterpartyEmail, replySubject } from '@/lib/email-sync/inbox';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { inboxThreadScope } from '@/lib/email-sync/access';
 
 const replySchema = z.object({ body: z.string().trim().min(1).max(20_000) });
 
-async function loadThread(tenantId: string, threadId: string) {
+/**
+ * The thread, if the caller may see it (finder4 #5). A thread outside the
+ * caller's inbox scope answers 404 on every verb, like an unknown id.
+ */
+async function loadThread(ctx: AuthContext, threadId: string) {
   const [thread] = await db
     .select()
     .from(emailThreads)
-    .where(and(eq(emailThreads.id, threadId), eq(emailThreads.tenantId, tenantId), isNull(emailThreads.deletedAt)))
+    .where(and(
+      eq(emailThreads.id, threadId),
+      eq(emailThreads.tenantId, ctx.tenantId),
+      isNull(emailThreads.deletedAt),
+      await inboxThreadScope(ctx),
+    ))
     .limit(1);
   return thread ?? null;
 }
@@ -45,7 +55,7 @@ export const GET = withApiRoute(async (request: NextRequest,
     const { threadId } = await params;
     if (!isEntityId(threadId)) return NextResponse.json(apiFail('NOT_FOUND', 'Thread not found'), { status: 404 });
 
-    const thread = await loadThread(ctx.tenantId, threadId);
+    const thread = await loadThread(ctx, threadId);
     if (!thread) return NextResponse.json(apiFail('NOT_FOUND', 'Thread not found'), { status: 404 });
 
     const messages = await db
@@ -67,7 +77,10 @@ export const GET = withApiRoute(async (request: NextRequest,
       ))
       .orderBy(asc(emailMessages.sentAt));
 
-    return NextResponse.json({ data: { thread: stripTenantId(thread), messages } });
+    // `canReply` lets the page hide the reply box from members the POST would refuse.
+    return NextResponse.json({
+      data: { thread: stripTenantId(thread), messages, canReply: can(ctx, 'contacts.email') },
+    });
   } catch (err) {
     return apiError(err);
   }
@@ -84,6 +97,10 @@ export const PATCH = withApiRoute(async (request: NextRequest,
 
     const { threadId } = await params;
     if (!isEntityId(threadId)) return NextResponse.json(apiFail('NOT_FOUND', 'Thread not found'), { status: 404 });
+
+    if (!(await loadThread(ctx, threadId))) {
+      return NextResponse.json(apiFail('NOT_FOUND', 'Thread not found'), { status: 404 });
+    }
 
     const [updated] = await db
       .update(emailThreads)
@@ -121,7 +138,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     const parsed = validateBody(replySchema, await readJsonBody(request));
     if (parsed instanceof NextResponse) return parsed;
 
-    const thread = await loadThread(ctx.tenantId, threadId);
+    const thread = await loadThread(ctx, threadId);
     if (!thread) return NextResponse.json(apiFail('NOT_FOUND', 'Thread not found'), { status: 404 });
 
     const prior = await db

@@ -46,7 +46,7 @@ function displayName(thread: ThreadRow): string {
 }
 
 export default function InboxPage() {
-  const { data, isLoading, error, refetch } = useApiQuery<{ data?: ThreadRow[] }>(
+  const { data, isLoading, error, refetch } = useApiQuery<{ data?: ThreadRow[]; scope?: 'workspace' | 'own' }>(
     THREADS_QUERY,
     '/api/tenant/inbox',
   );
@@ -69,7 +69,9 @@ export default function InboxPage() {
         )}
         {!isLoading && !error && threads.length === 0 && (
           <p className="px-2 py-6 text-xs text-muted-foreground text-center">
-            No synced mail yet. Connect a mailbox under Settings → Integrations.
+            {data?.scope === 'own'
+              ? 'No mail for you yet. You see mail from a mailbox you connected and mail with contacts you can view.'
+              : 'No synced mail yet. Connect a mailbox under Settings → Integrations.'}
           </p>
         )}
 
@@ -114,11 +116,13 @@ export default function InboxPage() {
 function ThreadView({ threadId }: { threadId: string }) {
   const queryClient = useQueryClient();
   const [reply, setReply] = useState('');
-  const { data, isLoading, error } = useApiQuery<{ data?: { thread: ThreadRow; messages: MessageRow[] } }>(
+  const { data, isLoading, error } = useApiQuery<{ data?: { thread: ThreadRow; messages: MessageRow[]; canReply?: boolean } }>(
     ['tenant', 'inbox', threadId],
     `/api/tenant/inbox/${threadId}`,
   );
   const messages = data?.data?.messages ?? [];
+  // Older API responses carry no flag; the POST still enforces contacts.email.
+  const canReply = data?.data?.canReply !== false;
 
   // Opening a thread clears its unread badge; a refused mark-read is logged by
   // the API and must not block reading.
@@ -171,6 +175,12 @@ function ThreadView({ threadId }: { threadId: string }) {
         ))}
       </div>
 
+      {!canReply && (
+        <p className="border-t border-border p-3 text-xs text-muted-foreground">
+          You can read this conversation, but your role cannot send email. Ask a workspace admin for the email permission to reply.
+        </p>
+      )}
+      {canReply && (
       <form
         className="flex items-end gap-2 border-t border-border p-3"
         onSubmit={(e) => {
@@ -190,6 +200,7 @@ function ThreadView({ threadId }: { threadId: string }) {
           {replyMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
         </Button>
       </form>
+      )}
     </>
   );
 }
