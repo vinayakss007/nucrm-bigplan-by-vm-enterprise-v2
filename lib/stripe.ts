@@ -348,16 +348,16 @@ export async function updateSubscription(subscriptionId: string, params: {
   // #2228: deterministic key from the billing intent (lib/billing-idempotency.ts)
   // — retries of one intent replay the first response, never re-prorate.
   idempotencyKey?: string;
+  prorationBehavior?: 'create_prorations' | 'none' | 'always_invoice';
 }): Promise<StripeSubscription> {
   const body: Record<string, unknown> = {};
 
   if (params.priceId) {
-    // Get current subscription to find item ID
+    // Get current subscription to find item ID; a price change replaces that item (prorated).
     const sub = await getSubscription(subscriptionId);
     const itemId = sub.items?.data?.[0]?.id;
-    if (itemId) {
-      body['items'] = [{ id: itemId, price: params.priceId, quantity: params.quantity || 1 }];
-    }
+    if (itemId) body['items'] = [{ id: itemId, price: params.priceId, quantity: params.quantity || 1 }];
+    body['proration_behavior'] = params.prorationBehavior ?? 'create_prorations';
   }
 
   if (params.metadata) {

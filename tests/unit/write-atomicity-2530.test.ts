@@ -134,7 +134,11 @@ vi.mock('@/drizzle/db', () => {
         from: (table: unknown) => {
           record({ conn, op: 'read', table: H.tableOf(table) });
           const chain: Record<string, unknown> = {
-            where: () => settle(H.state.selectRows),
+            // finder3 #2: the Stripe row writer locks (`.for`) and orders (`.orderBy`) its reads.
+            where: () => Object.assign(settle(H.state.selectRows), {
+              for: () => settle(H.state.selectRows),
+              orderBy: () => settle(H.state.selectRows),
+            }),
           };
           chain.innerJoin = () => chain;
           chain.leftJoin = () => chain;
@@ -413,9 +417,12 @@ describe('#2530 Stripe subscription webhooks — tenant and billing row together
     metadata: { tenant_id: TENANT_ID },
     items: { data: [] },
   });
+  // finder3 #2: the tenant's subscriptions row already describes this subscription.
+  const existingRow = () => [{ id: 'subrow-1', stripeSubscriptionId: SUB_ID, metadata: {} }];
 
   it('subscription.updated moves tenants and subscriptions on one transaction', async () => {
     H.state.rows = { tenants: { status: 'active' } };
+    H.state.selectRows = existingRow();
 
     const res = await STRIPE_WEBHOOK(stripeEvent('customer.subscription.updated', updated()));
 
@@ -428,6 +435,8 @@ describe('#2530 Stripe subscription webhooks — tenant and billing row together
   });
 
   it('subscription.deleted downgrades the tenant and retires the row together', async () => {
+    H.state.rows = { tenants: { status: 'active' } };
+    H.state.selectRows = existingRow();
     const res = await STRIPE_WEBHOOK(stripeEvent('customer.subscription.deleted', {
       id: SUB_ID, status: 'canceled', metadata: { tenant_id: TENANT_ID }, items: { data: [] },
     }));
@@ -438,25 +447,42 @@ describe('#2530 Stripe subscription webhooks — tenant and billing row together
     expect(txOf('subscriptions', 'update')[0]?.set).toMatchObject({ status: 'canceled' });
   });
 
-  it('a failing subscriptions write rolls the tenant update back', async () => {
+  it('a failing tenants write rolls the subscriptions row back', async () => {
     H.state.rows = { tenants: { status: 'active' } };
-    H.state.failOn = 'update:subscriptions';
+    H.state.selectRows = existingRow();
+    H.state.failOn = 'update:tenants';
 
     const res = await STRIPE_WEBHOOK(stripeEvent('customer.subscription.updated', updated()));
 
     expect(res.status).toBe(500);
-    // The drift #2228 exists to remove: on the base revision the tenant had
-    // already committed before the billing row could fail. The `sql` entry is
-    // #3403's SET LOCAL: the context is part of the transaction, so it vanishes
-    // with it — a context that survived a rollback would be the leak #2446 is about.
-    expect(H.state.discarded.map((s) => s.table)).toEqual(['sql', 'tenants', 'subscriptions']);
-    expect(H.state.committed.filter((s) => s.conn === 'db' && s.op === 'update')).toEqual([]);
+    // The drift #2228 exists to remove: the billing row and the tenant commit or
+    // roll back together. The row is written first now (finder3 #2: the row
+    // decides whether the event applies), so the tenant write failing must take
+    // it down. The `sql` entry is #3403's SET LOCAL: the context is part of the
+    // transaction, so it vanishes with it.
+    const discarded = H.state.discarded.filter((s) => s.op !== 'read').map((s) => `${s.op}:${s.table}`);
+    expect(discarded).toEqual(['execute:sql', 'update:subscriptions', 'update:tenants']);
+    expect(H.state.committed.filter((s) => s.op === 'update' && s.table !== 'unknown')).toEqual([]);
+  });
+
+  it('an event for a superseded subscription changes neither the tenant nor its row (finder3 #2)', async () => {
+    H.state.rows = { tenants: { status: 'active', stripeSubscriptionId: 'sub_current' } };
+    H.state.selectRows = [{ id: 'subrow-1', stripeSubscriptionId: 'sub_current', metadata: {} }];
+
+    const res = await STRIPE_WEBHOOK(stripeEvent('customer.subscription.deleted', {
+      id: SUB_ID, status: 'canceled', metadata: { tenant_id: TENANT_ID }, items: { data: [] },
+    }));
+
+    expect(res.status).toBe(200);
+    expect(txOf('tenants', 'update')).toEqual([]);
+    expect(txOf('subscriptions', 'update')).toEqual([]);
   });
 
   it('the terminal-status guard keeps its own pair atomic too', async () => {
     // A suspended tenant must not be re-activated, but the billing row is still
     // reconciled — and that branch is its own transaction, not the active one.
     H.state.rows = { tenants: { status: 'suspended' } };
+    H.state.selectRows = existingRow();
 
     const res = await STRIPE_WEBHOOK(stripeEvent('customer.subscription.updated', updated()));
 
