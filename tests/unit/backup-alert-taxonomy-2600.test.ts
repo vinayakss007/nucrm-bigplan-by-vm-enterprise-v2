@@ -67,6 +67,29 @@ const writtenTypes = (source: Source): string[] => [
   ...[...source.text.matchAll(INLINE_WRITE)].map((m) => m[1] as string),
 ];
 
+/**
+ * Types written across a tree. #5307 moved the verify job's write helper
+ * (`recordFailure`) into lib/backups/verify-alerts.ts while its call sites stayed
+ * in backup-verify-job.ts and the cron route, so a per-file scan would see the
+ * helper without its calls. The helpers declared anywhere in the tree are
+ * matched at call sites in every file of it.
+ */
+const treeWrittenTypes = (sources: Source[]): string[] => {
+  const helpers = new Set<string>();
+  for (const source of sources) {
+    for (const match of source.text.matchAll(WRITE_HELPER_DECL)) {
+      if (/insert\(backupAlerts\)/.test(slice(source.text, match.index ?? 0))) helpers.add((match[1] ?? match[2]) as string);
+    }
+  }
+  const out = sources.flatMap(writtenTypes);
+  for (const source of sources) {
+    for (const name of helpers) {
+      for (const call of source.text.matchAll(new RegExp(`\\b${name}\\(\\s*'([a-z_]+)'`, 'g'))) out.push(call[1] as string);
+    }
+  }
+  return [...new Set(out)];
+};
+
 /** `[...VERIFY_ALERT_TYPES]` and `['a', 'b']` both appear inside inArray(…). */
 const CONST_ARRAY = /const\s+(\w+)\s*=\s*\[([^\]]*)\]/g;
 
@@ -185,12 +208,12 @@ describe('#2600 backup alert types are written and resolved symmetrically', () =
     // Measured under app.is_super_admin at filing: 13 no_backup_to_verify,
     // 5 no_backup, 1 verify_failed — the four types below are the whole vocabulary.
     // Pinning the set is what turns a new writer into a review, not a silent leak.
-    const written = [...new Set(CRON_SOURCES.flatMap(writtenTypes))].sort();
+    const written = treeWrittenTypes(CRON_SOURCES).sort();
     expect(written).toEqual(['no_backup', 'no_backup_to_verify', 'verify_error', 'verify_failed']);
   });
 
   it('gives every type a resolver that can close it', () => {
-    const written = [...new Set(CRON_SOURCES.flatMap(writtenTypes))];
+    const written = treeWrittenTypes(CRON_SOURCES);
     const resolvable = new Set(APP_SOURCES.flatMap(resolvedTypes));
     const orphaned = written.filter((type) => !resolvable.has(type));
     expect(orphaned, `unresolvable backup alert types: ${orphaned.join(', ')}`).toEqual([]);
@@ -200,7 +223,8 @@ describe('#2600 backup alert types are written and resolved symmetrically', () =
     const byFile = new Map(APP_SOURCES.map((s) => [s.file, resolvedTypes(s)]));
     // A passing restore proves the artefact is restorable; it does not prove a
     // dump ran, so backup-verify must not close no_backup on cron/backup's behalf.
-    expect([...(byFile.get('app/api/cron/backup-verify/route.ts') ?? [])].sort()).toEqual([
+    // #5307: the verify resolver lives with the job's alert helpers.
+    expect([...(byFile.get('lib/backups/verify-alerts.ts') ?? [])].sort()).toEqual([
       'no_backup_to_verify',
       'verify_error',
       'verify_failed',

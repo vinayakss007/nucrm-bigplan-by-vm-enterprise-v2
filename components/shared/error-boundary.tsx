@@ -53,7 +53,7 @@ export class AppErrorBoundary extends Component<Props, State> {
           {/* SECURITY (#1113/#1221/#1260): generic message + digest id in production;
               the raw message is only rendered outside production. */}
           {digest && (
-            <p className="text-[10px] text-muted-foreground/70 text-center max-w-sm mb-2 font-mono">
+            <p className="text-[10px] text-muted-foreground text-center max-w-sm mb-2 font-mono">
               Error ID: {digest}
             </p>
           )}

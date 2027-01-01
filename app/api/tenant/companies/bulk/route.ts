@@ -19,7 +19,8 @@ import { companies, tenantMembers, segments, segmentMembers } from '@/drizzle/sc
 import { eq, and, sql, inArray, or, ilike, isNull } from 'drizzle-orm';
 import { logAudit, bulkIdsAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { companiesBulkBodySchema } from '@/lib/api/schemas/rest-2';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
@@ -38,12 +39,14 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (auth instanceof NextResponse) return auth;
     ctx = auth;
 
-    const body = await readJsonBody(req);
-    const { action, payload = {} } = body;
+    const parsed = validateBody(companiesBulkBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+    const { action, payload } = body;
     const selectAll = body.selectAll === true;
-    const filters = body.filters as { q?: string } | undefined;
+    const filters = body.filters;
 
-    let company_ids: string[] = body.company_ids ?? [];
+    let company_ids: string[] = body.company_ids;
 
     if (selectAll) {
       const whereConditions = [
@@ -100,7 +103,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       tag: ['tags'],
       update_field: ['custom_fields'],
     };
-    const watched = BULK_WATCHED_FIELDS[action as string];
+    const watched = BULK_WATCHED_FIELDS[action];
     if (watched) {
       const { stripped } = await enforceFieldWrite(
         ctx, 'companies', Object.fromEntries(watched.map((f) => [f, true])),
@@ -157,7 +160,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
         const deny = requirePerm(ctx, 'companies.edit');
         if (deny) return deny;
         const STATUSES = ['active','inactive','archived'];
-        if (!STATUSES.includes(payload.status))
+        if (!payload.status || !STATUSES.includes(payload.status))
           return NextResponse.json(apiFail('BAD_REQUEST', `status must be one of: ${STATUSES.join(', ')}`), { status: 400 });
         
         const res = await db

@@ -14,7 +14,7 @@ export default function TicketsWidget({ data }: WidgetProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Support Tickets</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Support Tickets</p>
         <Link href="/tenant/tickets" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3">
@@ -35,7 +35,7 @@ export default function TicketsWidget({ data }: WidgetProps) {
         </div>
       </div>
       <div className="flex items-center justify-between text-xs">
-        <span className="font-semibold text-muted-foreground/70">{d.newToday ?? 0} new today</span>
+        <span className="font-semibold text-muted-foreground">{d.newToday ?? 0} new today</span>
         <span className="font-bold text-red-500">{d.urgent ?? 0} urgent</span>
       </div>
     </div>

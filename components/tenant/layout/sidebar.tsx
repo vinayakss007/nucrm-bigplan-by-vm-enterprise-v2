@@ -14,10 +14,12 @@ import { cn } from '@/lib/utils';
 import { useTranslation } from '@/lib/i18n/provider';
 import { clientLogError } from '@/lib/client-logger';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useModules } from '@/lib/modules/client-gate';
 import type { TenantInfo, ProfileInfo } from './types';
-import { NAV_SECTIONS, SETTINGS_QUICK, type NavItem } from './sidebar-nav';
+import { NAV_SECTIONS, SETTINGS_QUICK, NAV_LABEL_KEYS as LABEL_KEYS, type NavItem } from './sidebar-nav';
+import { sidebarRows, doorLinks, migrateOpenSections, migratePinned, migrateHidden } from '@/lib/navigation/nav-doors';
+import SidebarDoorLinks from './sidebar-door-links';
 import { navLockReason, NAV_LOCK_TEXT, type NavLockReason } from '@/lib/navigation/lock';
 import { useNextActionsCount } from '@/hooks/use-next-actions-count';
 
@@ -32,23 +34,14 @@ interface Props {
   _roleSlug?: string;
 }
 
-const LABEL_KEYS: Record<string, string> = {
-  Dashboard: 'navigation.dashboard',
-  Leads: 'navigation.leads',
-  Contacts: 'navigation.contacts',
-  Companies: 'navigation.companies',
-  Deals: 'navigation.deals',
-  Tasks: 'navigation.tasks',
-  Calendar: 'navigation.calendar',
-  Settings: 'navigation.settings',
-  Reports: 'navigation.reports',
-  Invoices: 'navigation.invoices',
-  Quotes: 'navigation.quotes',
-};
-
 const PIN_KEY = 'nucrm.sidebar.pinned';
 const FILTER_KEY = 'nucrm.sidebar.query';
 const SECTION_KEY = 'nucrm.sidebar.sections';
+
+const ALL_ITEMS = NAV_SECTIONS.flatMap(s => s.items);
+// Saved state predates the regroup: map it on every read (#ui-nav).
+const readPins = (raw: unknown, hidden: string[]) => migratePinned(raw, ALL_ITEMS, hidden);
+const readSections = (raw: unknown) => ({ ...DEFAULT_OPEN_SECTIONS, ...migrateOpenSections(raw as Record<string, boolean>) });
 
 const DEFAULT_OPEN_SECTIONS = Object.fromEntries(
   NAV_SECTIONS.map(sec => [sec.id, !!sec.defaultOpen])
@@ -69,11 +62,12 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
   const initialHidden = (() => {
     try {
       const prefs = _profile?.metadata?.prefs ?? profile.metadata?.prefs;
-      if (Array.isArray(prefs?.hidden_nav_items)) return prefs.hidden_nav_items;
+      if (Array.isArray(prefs?.hidden_nav_items)) return migrateHidden(prefs.hidden_nav_items);
     } catch (e) { clientLogError('sidebar', e); }
     return [];
   })();
   const [hiddenItems, setHiddenItems] = useState<string[]>(initialHidden);
+  const mountHidden = useRef(initialHidden);
 
   // ── Hydrate state: local cache first (instant), then server reconciles ──
   useEffect(() => {
@@ -85,15 +79,15 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
     // paint, never the final word.
     try {
       const p = localStorage.getItem(PIN_KEY);
-      if (p) setPinned(JSON.parse(p));
+      if (p) setPinned(readPins(JSON.parse(p), mountHidden.current));
       const s = localStorage.getItem(SECTION_KEY);
-      if (s) setOpenSections({ ...DEFAULT_OPEN_SECTIONS, ...JSON.parse(s) });
+      if (s) setOpenSections(readSections(JSON.parse(s)));
       const q0 = sessionStorage.getItem(FILTER_KEY);
       if (q0) setQuery(q0);
       const cached0 = sessionStorage.getItem('nucrm.prefs.cache');
       if (cached0) {
         const prefs0 = JSON.parse(cached0);
-        if (Array.isArray(prefs0?.hidden_nav_items)) setHiddenItems(prefs0.hidden_nav_items);
+        if (Array.isArray(prefs0?.hidden_nav_items)) setHiddenItems(migrateHidden(prefs0.hidden_nav_items));
       }
     } catch (e) { clientLogError('sidebar', e); }
 
@@ -119,26 +113,24 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
 
       // localStorage fallback for whatever the server did not provide
       try {
-        if (serverPinned) setPinned(serverPinned);
+        if (serverPinned) setPinned(readPins(serverPinned, mountHidden.current));
         else {
           const p = localStorage.getItem(PIN_KEY);
-          if (p) setPinned(JSON.parse(p));
+          if (p) setPinned(readPins(JSON.parse(p), mountHidden.current));
         }
         const q = sessionStorage.getItem(FILTER_KEY);
         if (q) setQuery(q);
-        if (serverSections) setOpenSections({ ...DEFAULT_OPEN_SECTIONS, ...serverSections });
+        if (serverSections) setOpenSections(readSections(serverSections));
         else {
           const s = localStorage.getItem(SECTION_KEY);
-          if (s) setOpenSections({ ...DEFAULT_OPEN_SECTIONS, ...JSON.parse(s) });
+          if (s) setOpenSections(readSections(JSON.parse(s)));
           else setOpenSections({ ...DEFAULT_OPEN_SECTIONS });
         }
 
         const cached = sessionStorage.getItem('nucrm.prefs.cache');
         if (cached) {
           const prefs = JSON.parse(cached);
-          if (Array.isArray(prefs?.hidden_nav_items)) {
-            setHiddenItems(prefs.hidden_nav_items);
-          }
+          if (Array.isArray(prefs?.hidden_nav_items)) setHiddenItems(migrateHidden(prefs.hidden_nav_items));
         }
       } catch (e) { if (e instanceof DOMException && e.name === 'AbortError') return; clientLogError('sidebar', e); }
     })();
@@ -152,7 +144,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
         const cached = sessionStorage.getItem('nucrm.prefs.cache');
         if (cached) {
           const prefs = JSON.parse(cached);
-          setHiddenItems(Array.isArray(prefs?.hidden_nav_items) ? prefs.hidden_nav_items : []);
+          setHiddenItems(migrateHidden(prefs?.hidden_nav_items));
         }
       } catch (e) { clientLogError('sidebar', e); }
     };
@@ -242,25 +234,27 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
   // ── Apply filter ────────────────────────────────────────────
   const q = query.trim().toLowerCase();
 
+  // Merged pages (`via`) are links under their door, not rows, unless the
+  // door is unusable. The nav filter still finds them.
+  const rowHrefs = useMemo(() => new Set(sidebarRows(ALL_ITEMS, i => isShown(i) && !lockReason(i)).map(i => i.href)), [isShown, lockReason]);
   const visibleSections = useMemo(() =>
     NAV_SECTIONS.map(sec => ({
       ...sec,
-      items: sec.items.filter(i => isShown(i) && matchesQuery(i, q)).map(withLock),
+      items: sec.items.filter(i => (q || rowHrefs.has(i.href)) && isShown(i) && matchesQuery(i, q)).map(withLock),
     })).filter(sec => sec.items.length > 0)
-  , [q, isShown, matchesQuery, withLock]);
+  , [q, rowHrefs, isShown, matchesQuery, withLock]);
 
   // ── Resolve pinned items ────────────────────────────────────
   const pinnedItems = useMemo(() => {
-    const all = NAV_SECTIONS.flatMap(s => s.items);
     return pinned
-      .map(href => all.find(i => i.href === href))
+      .map(href => ALL_ITEMS.find(i => i.href === href))
       .filter((i): i is NavItem => !!(i && isShown(i) && matchesQuery(i, q)))
       .map(withLock);
   }, [pinned, q, isShown, matchesQuery, withLock]);
 
   // ── Collapsed mini sidebar ──────────────────────────────────
   if (collapsed) {
-    const flatTop = NAV_SECTIONS[0]?.items.filter(i => isShown(i) && !lockReason(i)) ?? [];
+    const flatTop = NAV_SECTIONS.filter(s => s.defaultOpen).flatMap(s => s.items).filter(i => rowHrefs.has(i.href) && isShown(i) && !lockReason(i));
     return (
       <aside className="tenant-sidebar w-[3.25rem] shrink-0 h-full flex flex-col items-center py-3 gap-1 transition-colors duration-200 overflow-hidden border-r border-border">
         <button onClick={onToggle} aria-label="Expand sidebar" className="min-h-11 min-w-11 flex items-center justify-center rounded-lg hover:bg-accent text-muted-foreground transition-colors mb-1">
@@ -317,7 +311,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
       );
     }
 
-    const active = exact ? isExact(href) : isActive(href);
+    const active = exact ? isExact(href) : isActive(href) || doorLinks(ALL_ITEMS, href).some(c => isActive(c.href));
     const isPinned = pinned.includes(href);
     return (
       <div key={href} className="group relative flex items-stretch">
@@ -329,7 +323,7 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
               : 'text-foreground hover:bg-accent hover:shadow-sm hover:shadow-violet-500/10')}>
           <Icon className={cn('w-5 h-5 shrink-0', active && 'text-violet-600 dark:text-violet-400')} />
           <span className="flex-1 truncate">{t(LABEL_KEYS[label] ?? label)}</span>
-          {href === '/tenant/next' && nextCount ? <span aria-label={`${nextCount} pending actions`} className="min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{nextCount > 99 ? '99+' : nextCount}</span> : null}
+          {(href === '/tenant/next' || href === '/tenant/tasks') && nextCount ? <span aria-label={`${nextCount} pending actions`} className="min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{nextCount > 99 ? '99+' : nextCount}</span> : null}
           {shortcut && !isPinned && (
             <span className="text-xs font-bold text-foreground/60 group-hover:text-foreground/80 transition-colors">
               {shortcut}
@@ -429,7 +423,10 @@ export default function TenantSidebar({ tenant, profile, _profile, _roleSlug, pe
               </button>
               {isOpen && (
                 <div id={`section-${section.id}`} className="space-y-0.5 mt-0.5">
-                  {section.items.map(navItem)}
+                  {section.items.map(item => [navItem(item), !q && !item.locked && (
+                    <SidebarDoorLinks key={`${item.href}:links`} links={doorLinks(ALL_ITEMS, item.href).filter(isShown).map(withLock)}
+                      door={item.href} pathname={pathname} onNavigate={onMobileClose} />
+                  )])}
                 </div>
               )}
             </div>

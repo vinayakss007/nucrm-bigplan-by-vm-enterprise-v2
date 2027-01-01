@@ -23,8 +23,36 @@ import { getCsrfToken, withDefaultTimeoutSignal } from './utils';
 
 export type FetchJsonResult<T> =
   | { status: 'ok'; data: T }
-  | { status: 'error'; statusCode: number | null; message: string }
+  | { status: 'error'; statusCode: number | null; message: string; code?: string; details?: unknown }
   | { status: 'aborted' };
+
+/**
+ * H3 audit: a PATCH carrying `expectedUpdatedAt` lost the race — someone else
+ * saved the record after this client loaded it. Thrown by
+ * {@link fetchJsonOrThrow} for a 409 with code `CONCURRENCY_CONFLICT`, so the
+ * UI can say so and offer a reload instead of showing a generic failure.
+ * `current` is the record as it is now, when the server sent it.
+ */
+export class RecordConflictError extends Error {
+  override name = 'RecordConflictError';
+  readonly current: Record<string, unknown> | null;
+
+  constructor(message: string, current: Record<string, unknown> | null) {
+    super(message);
+    this.current = current;
+  }
+}
+
+/**
+ * The optimistic-lock token for a record PATCH: the `updated_at` the form was
+ * loaded from. Spread it into the body; a missing value sends nothing, which
+ * keeps the server's old unguarded behaviour.
+ */
+export function expectedVersion(updatedAt: string | Date | null | undefined): { expectedUpdatedAt?: string } {
+  if (!updatedAt) return {};
+  const date = updatedAt instanceof Date ? updatedAt : new Date(updatedAt);
+  return Number.isNaN(date.getTime()) ? {} : { expectedUpdatedAt: date.toISOString() };
+}
 
 /**
  * #4492: attach the CSRF token HERE, centrally, for same-origin mutating
@@ -54,6 +82,18 @@ function withCsrfHeader(url: string, init: RequestInit): RequestInit {
   if (!token) return init;
   headers.set('X-CSRF-Token', token);
   return { ...init, headers };
+}
+
+/** The `{ ok:false, error:{ code, details } }` parts of a failure body, if any. */
+function failurePartsFromBody(body: unknown): { code?: string; details?: unknown } {
+  if (!body || typeof body !== 'object') return {};
+  const error = (body as Record<string, unknown>)['error'];
+  if (!error || typeof error !== 'object') return {};
+  const record = error as Record<string, unknown>;
+  return {
+    ...(typeof record['code'] === 'string' ? { code: record['code'] } : {}),
+    ...(record['details'] !== undefined ? { details: record['details'] } : {}),
+  };
 }
 
 /** Extract a human-readable error message from a JSON error body, if any. */
@@ -116,6 +156,7 @@ export async function fetchJsonSafe<T = unknown>(
       status: 'error',
       statusCode: res.status,
       message: messageFromBody(body) ?? `Request failed with status ${res.status}.`,
+      ...failurePartsFromBody(body),
     };
   }
   if (body === undefined) {
@@ -133,5 +174,12 @@ export async function fetchJsonSafe<T = unknown>(
 export async function fetchJsonOrThrow<T>(url: string, init?: RequestInit): Promise<T> {
   const result = await fetchJsonSafe<T>(url, init);
   if (result.status === 'ok') return result.data;
+  if (result.status === 'error' && result.statusCode === 409 && result.code === 'CONCURRENCY_CONFLICT') {
+    const details = result.details as { current?: unknown } | undefined;
+    const current = details?.current && typeof details.current === 'object'
+      ? (details.current as Record<string, unknown>)
+      : null;
+    throw new RecordConflictError(result.message, current);
+  }
   throw new Error(result.status === 'aborted' ? 'Request aborted' : result.message);
 }

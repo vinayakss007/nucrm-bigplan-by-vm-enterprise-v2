@@ -100,11 +100,11 @@ export function MissedFollowUpsClient({ items }: MissedFollowUpsClientProps) {
       {filtered.length === 0 ? (
         <div className="text-center py-12">
           <p className="text-lg font-medium text-muted-foreground">No missed follow-ups</p>
-          <p className="text-sm text-muted-foreground/70 mt-1">All caught up!</p>
+          <p className="text-sm text-muted-foreground mt-1">All caught up!</p>
         </div>
       ) : (
         <div className="border rounded-lg divide-y overflow-x-auto">
-          <div className="grid grid-cols-12 gap-3 px-4 py-3 text-xs font-bold uppercase tracking-widest text-muted-foreground/70 bg-muted/30 min-w-[760px]">
+          <div className="grid grid-cols-12 gap-3 px-4 py-3 text-xs font-bold uppercase tracking-widest text-muted-foreground bg-muted/30 min-w-[760px]">
             <div className="col-span-4">Title</div>
             <div className="col-span-2">Entity</div>
             <div className="col-span-2">Assigned To</div>

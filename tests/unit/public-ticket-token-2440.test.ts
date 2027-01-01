@@ -166,6 +166,9 @@ describe('POST /api/public/tickets (#2440)', () => {
   const call = () => postJson('http://localhost/api/public/tickets', {
     email: 'a@b.com', subject: 'help', tenant_id: TENANT,
   });
+  // finder3 #12: only a signed-in portal customer gets the filed ticket back; an
+  // anonymous caller gets a uniform 202 (public-tickets-enumeration-audit.test.ts).
+  beforeEach(() => { mockIdentity.current = { tenantId: TENANT, email: 'a@b.com' }; });
 
   it('mints no credential at all — the column is not written any more (#2444)', async () => {
     const { POST } = await import('@/app/api/public/tickets/route');

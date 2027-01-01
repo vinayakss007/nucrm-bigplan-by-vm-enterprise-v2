@@ -4,13 +4,16 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { apiError } from '@/lib/api-error';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { deadLetterQueue } from '@/drizzle/schema/automation';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { deadLetterActionBodySchema } from '@/lib/api/schemas/api-b-2';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { concurrencyGuardById } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
@@ -20,6 +23,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
+    // finder4 #7: webhook target URLs are credentials (catch-hook URLs carry
+    // tokens), and deliveries and dead letters carry payloads. Reads are admin-only,
+    // like every write here.
+    if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
@@ -46,7 +53,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     ]);
 
     return NextResponse.json({
-      data: items,
+      // #5061: full rows; the tenant key never leaves the API.
+      data: stripTenantIdMany(items),
       pagination: {
         total: countResult[0]?.count || 0,
         limit,
@@ -71,11 +79,9 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'settings.manage');
     if (deny) return deny;
 
-    const { id, action, resolution, expectedUpdatedAt } = await readJsonBody(request);
-
-    if (!id) {
-      return NextResponse.json({ error: 'Job ID required' }, { status: 400 });
-    }
+    const parsed = validateBody(deadLetterActionBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { id, action, resolution, expectedUpdatedAt } = parsed.data;
 
     const conflict = await concurrencyGuardById(db, deadLetterQueue, id, expectedUpdatedAt);
     if (conflict) return conflict;

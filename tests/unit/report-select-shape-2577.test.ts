@@ -82,11 +82,20 @@ function isRenderable(value: unknown): boolean {
 async function run(reportType: string, body: Record<string, unknown> = {}) {
   h.selections = [];
   h.tables = [];
-  const out = await runReportForTenant(TENANT, { report_type: reportType, ...body });
+  const out = await runReportForTenant(tenantWideCtx(TENANT), { report_type: reportType, ...body });
   return { out, selection: h.selections[0] };
 }
 
 beforeEach(() => { vi.clearAllMocks(); h.selections = []; h.tables = []; });
+
+// Finder2 #3: the executor takes the caller's AuthContext. A tenant-wide
+// platform context keeps these SQL-shape tests free of owner scope and field
+// rules (super-admins are exempt from both); report-builder-scope-audit.test.ts
+// covers a restricted caller.
+const tenantWideCtx = (tenantId: string) => ({
+  userId: '00000000-0000-4000-8000-000000000001', tenantId, roleSlug: 'superadmin',
+  permissions: { all: true }, isAdmin: true, isSuperAdmin: true,
+});
 
 describe('the crash input, reproduced (#2577)', () => {
   it('db.select() given an array of column-name strings overflows the stack', () => {

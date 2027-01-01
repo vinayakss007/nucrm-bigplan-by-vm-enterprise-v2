@@ -134,7 +134,7 @@ describe('#3312 the real derived walk', () => {
     expect(verifyDeferral(LIB_IMPORT_DEFERRAL)).toBeNull();
     expect(LIB_IMPORT_DEFERRAL.deferredTo).toBe('#3312');
     expect(LIB_IMPORT_DEFERRAL.why).toContain('#3312');
-    expect(LIB_IMPORT_DEFERRAL.maxFindings).toBe(279); // #4507: +16; #4661: +1; automation send_sms -> lib/sms: +12; #4737 dry-run intent log: +1; #4759 sequence helpers: +8; #4757 approval step (+3 workflow-approval.ts, +10 requestApproval); #4738 AI write policy/guard + score writer: +3; #4623: -7 net after the capture adapter and its helpers were typed as RlsTransaction (measured)
+    expect(LIB_IMPORT_DEFERRAL.maxFindings).toBe(283); // 2026-12-31: +2 for the finder3 #6 send_email opt-out read and skip log (tenant tx / withTenantDb); 2026-12-30: +2 when scheduled-report delivery reached lib/rbac/enforce.ts (both reads inside withTenantDb); earlier: #4507: +16; #4661: +1; automation send_sms -> lib/sms: +12; #4737 dry-run intent log: +1; #4759 sequence helpers: +8; #4757 approval step (+3 workflow-approval.ts, +10 requestApproval); #4738 AI write policy/guard + score writer: +3; #4623: -7 net after the capture adapter and its helpers were typed as RlsTransaction (measured)
   });
 
   it('fails closed when a new unbound read joins the deferred surface', async () => {

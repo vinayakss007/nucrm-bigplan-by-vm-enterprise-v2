@@ -4,7 +4,8 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { teamUpdateBodySchema } from '@/lib/api/schemas/rest-4';
 import { apiError } from '@/lib/api-error';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
@@ -66,7 +67,9 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
     const id = (await params).id;
 
-    const body = await readJsonBody(req);
+    const parsed = validateBody(teamUpdateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Optimistic concurrency: reject if another update happened since client read
     const expectedUpdatedAt = body?.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;

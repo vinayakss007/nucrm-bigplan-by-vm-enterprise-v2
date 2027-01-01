@@ -19,28 +19,34 @@ import { validateQuery } from '@/lib/api/validate';
 import { bookingAvailabilityQuerySchema } from '@/lib/api/schemas/booking';
 import { getAvailability } from '@/lib/booking/service';
 import { apiFail } from '@/lib/api/api-envelope';
+import { apiError } from '@/lib/api-error';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
-  const limited = await checkRateLimit(request, { action: 'public_booking_availability', max: 60, windowMinutes: 5 });
-  if (limited) return limited;
+  // M2: map any throw (Redis, DB) through apiError instead of a bare Next 500.
+  try {
+    const limited = await checkRateLimit(request, { action: 'public_booking_availability', max: 60, windowMinutes: 5 });
+    if (limited) return limited;
 
-  const { slug } = await params;
-  const { searchParams } = new URL(request.url);
-  const query = validateQuery(bookingAvailabilityQuerySchema, {
-    from: searchParams.get('from') ?? undefined,
-    to: searchParams.get('to') ?? undefined,
-  });
-  if (query instanceof NextResponse) return query;
+    const { slug } = await params;
+    const { searchParams } = new URL(request.url);
+    const query = validateQuery(bookingAvailabilityQuerySchema, {
+      from: searchParams.get('from') ?? undefined,
+      to: searchParams.get('to') ?? undefined,
+    });
+    if (query instanceof NextResponse) return query;
 
-  const result = await getAvailability(slug, query.data);
-  if (!result) return NextResponse.json(apiFail('NOT_FOUND', 'Booking page not found'), { status: 404 });
+    const result = await getAvailability(slug, query.data);
+    if (!result) return NextResponse.json(apiFail('NOT_FOUND', 'Booking page not found'), { status: 404 });
 
-  return NextResponse.json({
-    link: result.link,
-    range: result.range,
-    slots: result.slots.map((slot) => ({ start: slot.start.toISOString(), end: slot.end.toISOString() })),
-  });
+    return NextResponse.json({
+      link: result.link,
+      range: result.range,
+      slots: result.slots.map((slot) => ({ start: slot.start.toISOString(), end: slot.end.toISOString() })),
+    });
+  } catch (err) {
+    return apiError(err, 'Could not load availability');
+  }
 }

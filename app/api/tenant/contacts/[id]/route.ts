@@ -18,9 +18,10 @@ import { trackFieldChange } from '@/lib/history';
 import { fireWebhooks } from '@/lib/webhooks';
 import { logError } from '@/lib/errors-server';
 import { invalidateWidgetCache } from '@/lib/dashboard/widget-cache';
-import { withConcurrencyGuard } from '@/lib/concurrency';
+import { withConcurrencyGuard, ConcurrencyError } from '@/lib/concurrency';
 import { isEntityId } from '@/lib/id';
 import { updatedAtMs } from '@/lib/api/concurrency';
+import { readExpectedUpdatedAt, isSameUpdatedAt, recordConflictResponse } from '@/lib/api/record-conflict';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
 import { hasRecordGrant } from '@/lib/rbac/record-scope';
@@ -124,6 +125,11 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     const contactId = (await params).id;
     if (!isEntityId(contactId)) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     const rawBody = await readJsonBody(req);
+    // H3 audit: the `updated_at` the client loaded. Read off the raw body (it is
+    // not a column, so field stripping never touches it). Absent = old behaviour.
+    const precondition = readExpectedUpdatedAt(rawBody);
+    if (!precondition.ok) return precondition.response;
+    const expectedUpdatedAt = precondition.value;
     // #2597 A2: drop keys the role may not write (STRIP, not 403) before the
     // column map; a multi-key PATCH still applies the permitted keys.
     const { body, stripped } = await enforceFieldWrite(ctx, 'contacts', rawBody);
@@ -217,40 +223,56 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }
     }
 
+    // H3 audit: a stale token is refused before anything is staged or written.
+    if (expectedUpdatedAt && !isSameUpdatedAt(expectedUpdatedAt, existing.updatedAt)) {
+      return recordConflictResponse(ctx, 'contacts', contacts, contactId);
+    }
+    // The UPDATE compares against the client's version when it sent one, so a
+    // write that lands between the read above and the UPDATE still loses.
+    const lockBase = expectedUpdatedAt ?? existing.updatedAt!;
+
     // #2597 A3 producer: a rule-matched edit is staged, not applied.
     const staged = await stageContactPatchResponse(
       ctx, contactId, { ...existing, ...v }, v, existing.updatedAt!,
     );
     if (staged) return staged;
 
-    const [row] = await db.transaction(async (tx) => {
-      const [r] = await withConcurrencyGuard(
-        () => tx
-          .update(contacts)
-          .set({
-            ...updateData,
-            updatedAt: new Date(),
-          })
-          .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, ctx.tenantId), updatedAtMs(contacts, existing.updatedAt!), sql`${contacts.deletedAt} IS NULL`))
-          .returning(),
-        'Contact',
-        existing.updatedAt!,
-      );
+    let row: typeof contacts.$inferSelect | undefined;
+    try {
+      [row] = await db.transaction(async (tx) => {
+        const [r] = await withConcurrencyGuard(
+          () => tx
+            .update(contacts)
+            .set({
+              ...updateData,
+              updatedAt: new Date(),
+            })
+            .where(and(eq(contacts.id, contactId), eq(contacts.tenantId, ctx.tenantId), updatedAtMs(contacts, lockBase), sql`${contacts.deletedAt} IS NULL`))
+            .returning(),
+          'Contact',
+          lockBase,
+        );
 
-      // Activity log
-      await tx.insert(activities).values({
-        tenantId: ctx.tenantId,
-        userId: ctx.userId,
-        contactId: contactId,
-        entityId: contactId,
-        entityType: 'contact',
-        eventType: 'note',
-        description: `Updated contact ${r?.firstName} ${r?.lastName || ''}`.trim(),
-        action: 'update',
+        // Activity log
+        await tx.insert(activities).values({
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          contactId: contactId,
+          entityId: contactId,
+          entityType: 'contact',
+          eventType: 'note',
+          description: `Updated contact ${r?.firstName} ${r?.lastName || ''}`.trim(),
+          action: 'update',
+        });
+
+        return [r];
       });
-
-      return [r];
-    });
+    } catch (err) {
+      if (expectedUpdatedAt && err instanceof ConcurrencyError) {
+        return recordConflictResponse(ctx, 'contacts', contacts, contactId);
+      }
+      throw err;
+    }
 
     if (!row) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
 

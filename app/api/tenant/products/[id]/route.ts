@@ -19,15 +19,16 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { apiError } from '@/lib/api-error';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
+import { aliasPrice } from '@/lib/api/alias-price';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-const updateProductSchema = z.object({
+const updateProductSchema = z.preprocess(aliasPrice, z.object({
   name: z.string().trim().min(1).max(200).optional(),
   description: z.string().trim().max(2000).nullable().optional(),
   sku: z.string().trim().max(100).nullable().optional(),
   base_price: z.coerce.number().min(0).optional(),
-});
+}));
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: RouteContext) => {
   try {
@@ -64,7 +65,7 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: RouteCo
 
 export const PATCH = withApiRoute(async (request: NextRequest, { params }: RouteContext) => {
   try {
-  const limited = await rateLimitMutating(request, 'contacts', 'patch');
+  const limited = await rateLimitMutating(request, 'products', 'patch');
   if (limited) return limited;
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;
@@ -102,6 +103,13 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: Route
       existing.updatedAt!,
     );
 
+    // Side effects only for a row that was actually updated: a PATCH racing a
+    // delete matched nothing, and used to write an audit row and fire
+    // product.updated before answering 404.
+    if (!updated) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
+
     logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,
       action: 'update', entityType: 'product', entityId: id,
@@ -109,10 +117,6 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: Route
     }).catch(e => logError({ error: e, context: "async-catch:product.update:logAudit" }));
 
     fireWebhooks(ctx.tenantId, 'product.updated', { id }).catch(e => logError({ error: e, context: 'tenant/products/:id fireWebhooks product.updated' }));
-
-    if (!updated) {
-      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
-    }
 
     return NextResponse.json({
       id: updated.id,
@@ -131,7 +135,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: Route
 
 export const DELETE = withApiRoute(async (request: NextRequest, { params }: RouteContext) => {
   try {
-  const limited = await rateLimitMutating(request, 'contacts', 'delete');
+  const limited = await rateLimitMutating(request, 'products', 'delete');
   if (limited) return limited;
     const ctx = await requireAuth(request);
     if (ctx instanceof NextResponse) return ctx;

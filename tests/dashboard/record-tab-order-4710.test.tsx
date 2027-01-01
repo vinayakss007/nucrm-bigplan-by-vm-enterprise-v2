@@ -72,7 +72,7 @@ describe('record tab order (#4710)', () => {
     );
 
     expect(tabIds(container)).toEqual([
-      'activity', 'tasks', 'followups', 'leads', 'deals', 'tickets', 'calls', 'billing', 'history',
+      'activity', 'emails', 'tasks', 'followups', 'leads', 'deals', 'tickets', 'calls', 'billing', 'history',
     ]);
     expect(screen.getByRole('button', { name: /^Conversation/ })).toBeTruthy();
   });

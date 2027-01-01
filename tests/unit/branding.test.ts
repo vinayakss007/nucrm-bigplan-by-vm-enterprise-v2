@@ -92,7 +92,7 @@ describe('Branding Engine', () => {
       expect(css).toContain('--brand-logo-url: url(https://example.com/logo.png);');
     });
 
-    it('includes custom CSS when provided', async () => {
+    it('includes custom --brand-* declarations when provided (#5310)', async () => {
       const { generateCSSVariables } = await import('@/lib/branding');
 
       const config = {
@@ -104,12 +104,13 @@ describe('Branding Engine', () => {
         companyName: null,
         customDomain: null,
         hidePoweredBy: false,
-        customCss: '.custom-class { color: red; }',
+        customCss: '--brand-radius: 12px; --brand-font: Inter, sans-serif;',
         headerLayout: 'default' as const,
       };
 
       const css = generateCSSVariables(config);
-      expect(css).toContain('.custom-class { color: red; }');
+      expect(css).toContain('--brand-radius: 12px;');
+      expect(css).toContain('--brand-font: Inter, sans-serif;');
     });
 
     it('produces valid CSS without optional fields', async () => {
@@ -272,17 +273,17 @@ describe('Branding Engine', () => {
 
     it('blocks data: URLs in url()', async () => {
       const { sanitizeCustomCss } = await import('@/lib/branding');
-      const result = sanitizeCustomCss("background: url(data:text/html,<script>alert(1)</script>)");
-      expect(result).toContain('blocked');
+      // #5310: any url() is dropped now, so the declaration does not survive at all.
+      const result = sanitizeCustomCss("--brand-bg: url(data:text/html,<script>alert(1)</script>)");
+      expect(result).toBe('');
       expect(result).not.toMatch(/data\s*:/i);
     });
 
-    it('passes through valid CSS unchanged', async () => {
+    it('passes through valid --brand-* declarations (#5310)', async () => {
       const { sanitizeCustomCss } = await import('@/lib/branding');
 
-      const valid = 'color: red; font-size: 14px;';
-      const result = sanitizeCustomCss(valid);
-      expect(result).toBe(valid);
+      const result = sanitizeCustomCss('--brand-radius: 12px; --brand-size: 14px;');
+      expect(result).toBe('--brand-radius: 12px;\n  --brand-size: 14px;');
     });
 
     it('returns empty string for empty input', async () => {

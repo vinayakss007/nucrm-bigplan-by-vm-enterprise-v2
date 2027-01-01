@@ -13,13 +13,15 @@
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { and, desc, eq, ilike, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, ilike, isNull, or, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { contacts, deals, dealStages, leads, tasks, tenantModules, tenants } from '@/drizzle/schema';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
 import { requirePerm, type AuthContext } from '@/lib/auth/middleware';
 import { withTenantContext } from '@/lib/db/rls';
+import { ownerListScope, resolveRecordActor, type OwnedEntity } from '@/lib/api/record-access';
+import { enforceFieldRead } from '@/lib/rbac/enforce';
 import { uuidIdSchema } from '@/lib/validation/uuid';
 import { registerAiTools } from './ai-tools';
 
@@ -124,9 +126,13 @@ function clampLimit(limit: number | undefined): number {
   return Math.max(1, Math.min(MAX_LIST_LIMIT, Math.trunc(limit)));
 }
 
-function authorizeTool(ctx: AuthContext, perm: string | null, scope: string | null): string | null {
+/**
+ * finder4 #2: `actor` is the caller's role (a key's creator, see
+ * lib/api/record-access.ts); `ctx` carries the key's scopes.
+ */
+function authorizeTool(ctx: AuthContext, actor: AuthContext, perm: string | null, scope: string | null): string | null {
   if (perm) {
-    const denied = requirePerm(ctx, perm);
+    const denied = requirePerm(actor, perm);
     if (denied) return `Forbidden: missing permission '${perm}'.`;
   }
   if (scope) {
@@ -139,6 +145,18 @@ function authorizeTool(ctx: AuthContext, perm: string | null, scope: string | nu
 /** Construct a request-scoped MCP server bound to one verified AuthContext. */
 export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
   const server = new McpServer({ name: 'nucrm-crm', version: process.env.npm_package_version || 'unknown' });
+  let actorP: Promise<AuthContext> | undefined;
+  const actor = () => (actorP ??= resolveRecordActor(ctx));
+  /** Permission + key scope, then the owner predicate GET /api/tenant/<entity> applies (finder4 #2). */
+  const listGate = async (
+    entity: OwnedEntity,
+    table: Parameters<typeof ownerListScope>[2],
+  ): Promise<{ denied: string } | { actor: AuthContext; scope: SQL | undefined }> => {
+    const a = await actor();
+    const denied = authorizeTool(ctx, a, `${entity}.view`, `${entity}:read`);
+    if (denied) return { denied };
+    return { actor: a, scope: await ownerListScope(a, entity, table) };
+  };
 
   server.registerTool(
     'crm_workspace_info',
@@ -198,13 +216,14 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
-      const denied = authorizeTool(ctx, 'contacts.view', 'contacts:read');
-      if (denied) return toolError(denied);
+      const gate = await listGate('contacts', contacts);
+      if ('denied' in gate) return toolError(gate.denied);
       const limit = clampLimit(args.limit);
       const q = args.q?.trim();
       try {
         const rows = await withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
           const filters = [eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)];
+          if (gate.scope) filters.push(gate.scope);
           if (q) {
             const pattern = `%${escapeLike(q)}%`;
             const searchFilter = or(
@@ -229,7 +248,7 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
             .orderBy(desc(contacts.createdAt))
             .limit(limit);
         });
-        return toolJson({ count: rows.length, contacts: rows });
+        return toolJson({ count: rows.length, contacts: await enforceFieldRead(gate.actor, 'contacts', rows) });
       } catch (err) {
         return toolError(err instanceof Error ? err.message : 'Failed to list contacts');
       }
@@ -249,14 +268,15 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
-      const denied = authorizeTool(ctx, 'leads.view', 'leads:read');
-      if (denied) return toolError(denied);
+      const gate = await listGate('leads', leads);
+      if ('denied' in gate) return toolError(gate.denied);
       const limit = clampLimit(args.limit);
       const q = args.q?.trim();
       const status = args.status?.trim();
       try {
         const rows = await withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
           const filters = [eq(leads.tenantId, ctx.tenantId), isNull(leads.deletedAt)];
+          if (gate.scope) filters.push(gate.scope);
           if (status) filters.push(eq(leads.leadStatus, status));
           if (q) {
             const pattern = `%${escapeLike(q)}%`;
@@ -285,7 +305,7 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
             .orderBy(desc(leads.createdAt))
             .limit(limit);
         });
-        return toolJson({ count: rows.length, leads: rows });
+        return toolJson({ count: rows.length, leads: await enforceFieldRead(gate.actor, 'leads', rows) });
       } catch (err) {
         return toolError(err instanceof Error ? err.message : 'Failed to list leads');
       }
@@ -304,13 +324,14 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
-      const denied = authorizeTool(ctx, 'deals.view', 'deals:read');
-      if (denied) return toolError(denied);
+      const gate = await listGate('deals', deals);
+      if ('denied' in gate) return toolError(gate.denied);
       const limit = clampLimit(args.limit);
       const q = args.q?.trim();
       try {
         const rows = await withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
           const filters = [eq(deals.tenantId, ctx.tenantId), isNull(deals.deletedAt)];
+          if (gate.scope) filters.push(gate.scope);
           if (q) filters.push(ilike(deals.title, `%${escapeLike(q)}%`));
           return tx
             .select({
@@ -328,7 +349,7 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
             .orderBy(desc(deals.createdAt))
             .limit(limit);
         });
-        return toolJson({ count: rows.length, deals: rows });
+        return toolJson({ count: rows.length, deals: await enforceFieldRead(gate.actor, 'deals', rows) });
       } catch (err) {
         return toolError(err instanceof Error ? err.message : 'Failed to list deals');
       }
@@ -348,12 +369,13 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
-      const denied = authorizeTool(ctx, 'tasks.view', 'tasks:read');
-      if (denied) return toolError(denied);
+      const gate = await listGate('tasks', tasks);
+      if ('denied' in gate) return toolError(gate.denied);
       const limit = clampLimit(args.limit);
       try {
         const rows = await withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
           const filters = [eq(tasks.tenantId, ctx.tenantId), isNull(tasks.deletedAt)];
+          if (gate.scope) filters.push(gate.scope);
           if (args.completed !== undefined) filters.push(eq(tasks.completed, args.completed));
           if (args.priority) filters.push(eq(tasks.priority, args.priority));
           return tx
@@ -371,7 +393,7 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
             .orderBy(desc(tasks.createdAt))
             .limit(limit);
         });
-        return toolJson({ count: rows.length, tasks: rows });
+        return toolJson({ count: rows.length, tasks: await enforceFieldRead(gate.actor, 'tasks', rows) });
       } catch (err) {
         return toolError(err instanceof Error ? err.message : 'Failed to list tasks');
       }
@@ -394,7 +416,7 @@ export function createNuCrmMcpServer(ctx: AuthContext): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
-      const denied = authorizeTool(ctx, 'tasks.create', 'tasks:write');
+      const denied = authorizeTool(ctx, await actor(), 'tasks.create', 'tasks:write');
       if (denied) return toolError(denied);
       try {
         const [created] = await withTenantContext(ctx.tenantId, ctx.userId, async (tx) =>

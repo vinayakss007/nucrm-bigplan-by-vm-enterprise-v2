@@ -148,10 +148,10 @@ export function parseDown(tag, dir) {
     tag, text, alterConstraint: [], dropFunction: [], dropTable: [],
     dropColumn: [], createTable: [], addConstraint: [], patterns: [], inList: [], guardedTables: [],
   };
-  for (const m of text.matchAll(re(`ALTER TABLE ${ID} DROP CONSTRAINT (IF EXISTS )?${ID}`, 'gi'))) {
+  for (const m of text.matchAll(re(`ALTER\\s+TABLE\\s+${ID}\\s+DROP\\s+CONSTRAINT\\s+(IF\\s+EXISTS\\s+)?${ID}`, 'gi'))) {
     out.alterConstraint.push({ table: m[1], name: m[3], ifExists: !!m[2] });
   }
-  for (const m of text.matchAll(re(`ALTER TABLE ${ID} DROP COLUMN (IF EXISTS )?${ID}`, 'gi'))) {
+  for (const m of text.matchAll(re(`ALTER\\s+TABLE\\s+${ID}\\s+DROP\\s+COLUMN\\s+(IF\\s+EXISTS\\s+)?${ID}`, 'gi'))) {
     out.dropColumn.push({ table: m[1], column: m[3] });
   }
   for (const m of text.matchAll(re(`ALTER TABLE ${ID} ADD CONSTRAINT ${ID}`, 'gi'))) out.addConstraint.push(m[2]);

@@ -16,13 +16,16 @@ import {
 } from 'lucide-react';
 import { cn, formatDate, formatCurrency, apiFetch, goBackOr } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/sanitize';
-import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, fetchJsonSafe, expectedVersion } from '@/lib/fetch-json';
+import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
+import { promptLeadConverted } from '@/components/tenant/next-step-prompts';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const PIPELINE_CONFIG = {
   new: { label: 'New Lead', color: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300', icon: Star },
@@ -61,6 +64,7 @@ export interface Lead {
   lead_source?: string; score?: number; assigned_name?: string; assigned_to?: string; linkedin_url?: string;
   country?: string; city?: string; tags?: string[]; notes?: string; created_at?: string; last_activity_at?: string;
   requested_product_name?: string; requested_service_name?: string; team_name?: string;
+  updated_at?: string | Date; // optimistic-lock token sent back on save (H3 audit)
 }
 
 export interface Activity { id: string; description?: string; performed_at?: string; performed_by_name?: string }
@@ -88,6 +92,7 @@ interface Props {
 }
 
 export default function LeadDetailClient({ lead, activities, relatedContacts, teamMembers, followUps = [], followUpsLoadFailed = false }: Props) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'overview' | 'activities' | 'notes'>('overview');
   const [showEdit, setShowEdit] = useState(false);
@@ -133,13 +138,14 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
           need_description: bantDraft.need_description || null,
           timeline: bantDraft.timeline || null,
           timeline_target_date: bantDraft.timeline_target_date || null,
+          ...expectedVersion(lead.updated_at),
         }),
       });
       toast.success('Discovery updated');
       setEditingBant(false);
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Failed to update');
+      showSaveError(err, 'Failed to update');
     }
     setBantSaving(false);
   };
@@ -160,16 +166,13 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
     setEditSaving(true);
     try {
       await fetchJsonOrThrow(`/api/tenant/leads/${lead.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editForm),
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...editForm, ...expectedVersion(lead.updated_at) }),
       });
       toast.success('Lead updated');
       setShowEdit(false);
       router.refresh();
-    } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Failed to update lead');
-    } finally {
+    } catch (err) { showSaveError(err, 'Failed to update lead'); } finally {
       setEditSaving(false);
     }
   };
@@ -186,14 +189,14 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
       await fetchJsonOrThrow(`/api/tenant/leads/${lead.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes: nextNotes }),
+        body: JSON.stringify({ notes: nextNotes, ...expectedVersion(lead.updated_at) }),
       });
       toast.success('Note added');
       setNoteText('');
       setShowAddNote(false);
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Failed to add note');
+      showSaveError(err, 'Failed to add note');
     } finally {
       setNoteSaving(false);
     }
@@ -265,8 +268,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
         toast.error(data.error || 'Conversion failed');
         return;
       }
-      toast.success(data.message || 'Lead converted');
-      router.push(`/tenant/contacts/${data.contact_id}`);
+      promptLeadConverted(data, (href) => router.push(href)); // toast with next steps, then the contact page
     } catch {
       toast.error('Conversion failed');
     } finally {
@@ -317,12 +319,12 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
       await fetchJsonOrThrow(`/api/tenant/leads/${lead.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lead_status: newStatus }),
+        body: JSON.stringify({ lead_status: newStatus, ...expectedVersion(lead.updated_at) }),
       });
       toast.success('Status updated');
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : 'Failed to update status');
+      showSaveError(err, 'Failed to update status');
     }
   };
 
@@ -464,7 +466,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Budget</p>
-              <p className="text-lg font-bold">{lead.budget ? formatCurrency(lead.budget) : 'Not set'}</p>
+              <p className="text-lg font-bold">{lead.budget ? formatCurrency(lead.budget, lead.budget_currency ?? workspaceCurrency) : 'Not set'}</p>
             </div>
           </div>
         </div>
@@ -691,7 +693,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
                 {lead.budget && (
                   <div>
                     <p className="text-xs text-muted-foreground">Budget</p>
-                    <p className="text-sm font-medium">{formatCurrency(lead.budget)}</p>
+                    <p className="text-sm font-medium">{formatCurrency(lead.budget, lead.budget_currency ?? workspaceCurrency)}</p>
                   </div>
                 )}
                 <div>
@@ -916,7 +918,7 @@ export default function LeadDetailClient({ lead, activities, relatedContacts, te
           </span>}
         </h3>
         {followUpsLoadFailed ? (
-          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">Follow-ups could not be loaded — an empty list here would be a lie.</p>
+          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">Follow-ups could not be loaded, so they are not shown here. Reload the page to try again.</p>
         ) : followUps.length === 0 ? (
           <p className="text-sm text-muted-foreground">No follow-ups scheduled for this lead.</p>
         ) : (

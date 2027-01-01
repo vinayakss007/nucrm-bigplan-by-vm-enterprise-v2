@@ -12,6 +12,7 @@ import { formatCurrency, cn } from '@/lib/utils';
 import { csvRow } from '@/lib/csv';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface FunnelStage {
   stageId: string;
@@ -57,6 +58,7 @@ function downloadCsv(csv: string) {
 }
 
 export default function ConversionFunnelPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [rangeDays, setRangeDays] = useState(0);
 
   // #1328: TanStack Query. rangeDays is part of the query key, so changing the
@@ -160,7 +162,7 @@ export default function ConversionFunnelPage() {
                   <div className="flex items-center justify-between text-sm mb-1">
                     <span className="font-medium">{s.stageName}</span>
                     <span className="text-muted-foreground">
-                      {s.cumulativeCount} deals · {formatCurrency(Number(s.cumulativeValue))}
+                      {s.cumulativeCount} deals · {formatCurrency(Number(s.cumulativeValue), workspaceCurrency)}
                       {s.conversionToNext !== null && (
                         <span className="ml-2 text-emerald-600 dark:text-emerald-400 font-medium">
                           {s.conversionToNext}% →
@@ -199,7 +201,7 @@ export default function ConversionFunnelPage() {
                     <tr key={s.stageId} className="border-b border-border/60 last:border-0">
                       <td className="px-4 py-2.5 font-medium">{s.stageName}</td>
                       <td className="px-4 py-2.5 text-right">{s.count}</td>
-                      <td className="px-4 py-2.5 text-right">{formatCurrency(Number(s.value))}</td>
+                      <td className="px-4 py-2.5 text-right">{formatCurrency(Number(s.value), workspaceCurrency)}</td>
                       <td className={cn('px-4 py-2.5 text-right', s.cumulativeCount === 0 && 'text-muted-foreground')}>
                         {s.cumulativeCount}
                       </td>

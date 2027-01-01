@@ -27,13 +27,13 @@ import { isNull } from 'drizzle-orm';
 import { and, eq, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { bulkTransferBodySchema, type BULK_TRANSFER_RESOURCES } from '@/lib/api/schemas/rest-1';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 
-const RESOURCES = ['leads', 'contacts', 'deals', 'tasks', 'tickets'] as const;
-type Resource = typeof RESOURCES[number];
+type Resource = typeof BULK_TRANSFER_RESOURCES[number];
 
 async function assertAdmin(req: NextRequest) {
   const ctx = await requireAuth(req);
@@ -50,6 +50,25 @@ async function memberOfTenant(tenantId: string, userId: string) {
       eq(tenantMembers.tenantId, tenantId),
       eq(tenantMembers.userId, userId),
       eq(tenantMembers.status, 'active')
+    ))
+    .limit(1);
+  return !!m;
+}
+
+/**
+ * #5403: the from-user of a transfer may have left. Removing a member sets
+ * `status = 'removed'` (suspending sets 'suspended'), and the records they
+ * still own are exactly what this route exists to move, so any membership
+ * row in this workspace qualifies, whatever its status. The to-user must
+ * still be an active member (memberOfTenant).
+ */
+async function wasMemberOfTenant(tenantId: string, userId: string) {
+  const [m] = await db
+    .select({ id: tenantMembers.id })
+    .from(tenantMembers)
+    .where(and(
+      eq(tenantMembers.tenantId, tenantId),
+      eq(tenantMembers.userId, userId)
     ))
     .limit(1);
   return !!m;
@@ -98,7 +117,7 @@ export const GET = withApiRoute(async (req: NextRequest) => {
     const onlyOpen = searchParams.get('only_open') === 'true';
     if (!fromUserId) return NextResponse.json(apiFail('BAD_REQUEST', 'from_user_id required'), { status: 400 });
 
-    if (!(await memberOfTenant(ctx!.tenantId, fromUserId)))
+    if (!(await wasMemberOfTenant(ctx!.tenantId, fromUserId)))
       return NextResponse.json(apiFail('NOT_FOUND', 'User is not a member of this workspace'), { status: 404 });
 
     const counts = await countOwned(ctx!.tenantId, fromUserId, onlyOpen);
@@ -123,29 +142,23 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     ctx = auth.ctx!;
     const authCtx = ctx;
 
-    let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
-    const fromUserId: string | undefined = body.from_user_id;
-    const toUserId:   string | undefined = body.to_user_id;
-    const toTeamId:   string | undefined = body.to_team_id || undefined;
-    const resources: Resource[] = Array.isArray(body.resources) ? body.resources : [];
-    const onlyOpen = body.only_open === true;
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    const parsed = validateBody(bulkTransferBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const fromUserId = parsed.data.from_user_id;
+    const toUserId = parsed.data.to_user_id;
+    const toTeamId: string | undefined = parsed.data.to_team_id || undefined;
+    const resources: Resource[] = parsed.data.resources;
+    const onlyOpen = parsed.data.only_open === true;
 
-    if (!fromUserId || !toUserId)
-      return NextResponse.json(apiFail('BAD_REQUEST', 'from_user_id and to_user_id required'), { status: 400 });
     if (fromUserId === toUserId)
       return NextResponse.json(apiFail('BAD_REQUEST', 'from and to must be different users'), { status: 400 });
-    if (resources.length === 0)
-      return NextResponse.json(apiFail('BAD_REQUEST', 'pick at least one resource type'), { status: 400 });
-    for (const r of resources) {
-      if (!RESOURCES.includes(r))
-        return NextResponse.json(apiFail('BAD_REQUEST', `unknown resource: ${r}`), { status: 400 });
-    }
 
-    if (!(await memberOfTenant(authCtx.tenantId, fromUserId)))
+    if (!(await wasMemberOfTenant(authCtx.tenantId, fromUserId)))
       return NextResponse.json(apiFail('NOT_FOUND', 'from_user is not a member of this workspace'), { status: 404 });
     if (!(await memberOfTenant(authCtx.tenantId, toUserId)))
-      return NextResponse.json(apiFail('NOT_FOUND', 'to_user is not a member of this workspace'), { status: 404 });
+      return NextResponse.json(apiFail('NOT_FOUND', 'to_user is not an active member of this workspace'), { status: 404 });
 
     // Optionally also tag the moved leads/contacts with a team (WF-04/WF-07).
     if (toTeamId) {

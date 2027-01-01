@@ -9,6 +9,7 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiError } from '@/lib/api-error';
 import { apiFail } from '@/lib/api/api-envelope';
 import { logError } from '@/lib/errors-server';
+import { superadminCronBodySchema } from '@/lib/api/schemas/api-a-1';
 
 /**
  * POST /api/superadmin/cron  { job: 'backup-health' | 'usage-snapshot' }
@@ -35,11 +36,13 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json(apiFail('FORBIDDEN', 'Super admin required'), { status: 403 });
     }
 
-    const body = await request.json().catch(() => ({}));
-    const job = String((body as { job?: unknown }).job ?? '');
-    if (!(job in JOBS)) {
+    const body: unknown = await request.json().catch(() => ({}));
+    const parsed = superadminCronBodySchema.safeParse(body);
+    if (!parsed.success) {
+      const job = String((body as { job?: unknown } | null)?.job ?? '');
       return NextResponse.json(apiFail('VALIDATION_ERROR', `Unknown job: ${job}`), { status: 400 });
     }
+    const { job } = parsed.data;
 
     const secret = process.env.CRON_SECRET;
     if (!secret) {

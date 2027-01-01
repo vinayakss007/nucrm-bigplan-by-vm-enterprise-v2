@@ -13,8 +13,11 @@ vi.mock('@/drizzle/db', () => ({
   db: { execute: (...args: unknown[]) => mockExecute(...args) },
 }));
 
-vi.mock('@/lib/api/with-api-route', () => ({
-  withApiRoute: (handler: unknown) => handler,
+// #5307: the run moved from the route (withApiRoute held the pin) into the
+// backup worker's job, which pins its own connection.
+vi.mock('@/lib/db/request-connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/db/request-connection')>()),
+  withPinnedConnection: <T,>(fn: () => Promise<T>) => fn(),
 }));
 
 const verifyCronSecretMock = vi.fn(async () => true);
@@ -100,9 +103,9 @@ describe('cron/auto-backup skip alerting (#2127)', () => {
       return rows([]);
     });
 
-    const { POST } = await import('@/app/api/cron/auto-backup/route');
-    const res = await POST({ headers: new Map() } as never);
-    const body = await res.json();
+    // #5307: the run is the backup worker's job, not the route body.
+    const { runAutoBackup } = await import('@/lib/backups/auto-backup-job');
+    const body = await runAutoBackup();
 
     expect(body.scheduled.skipped).toBe(1);
     expect(body.scheduled.skippedTenants).toEqual(['tenant-orphan']);
@@ -130,9 +133,9 @@ describe('cron/auto-backup skip alerting (#2127)', () => {
       return rows([]);
     });
 
-    const { POST } = await import('@/app/api/cron/auto-backup/route');
-    const res = await POST({ headers: new Map() } as never);
-    const body = await res.json();
+    // #5307: the run is the backup worker's job, not the route body.
+    const { runAutoBackup } = await import('@/lib/backups/auto-backup-job');
+    const body = await runAutoBackup();
 
     expect(body.scheduled.skipped).toBe(0);
     expect(body.ok).toBe(true);
@@ -171,9 +174,9 @@ describe('cron/auto-backup skip alerting (#2127)', () => {
       return rows([]);
     });
 
-    const { POST } = await import('@/app/api/cron/auto-backup/route');
-    const res = await POST({ headers: new Map() } as never);
-    const body = await res.json();
+    // #5307: the run is the backup worker's job, not the route body.
+    const { runAutoBackup } = await import('@/lib/backups/auto-backup-job');
+    const body = await runAutoBackup();
 
     expect(attempted).toBe(3);
     expect(body.scheduled.errors).toBe(1);

@@ -397,8 +397,9 @@ describe('rule #1: what each read is allowed to write, measured against the body
     expect(route).toMatch(/status: inst\?\.status \?\? 'available'/);
     expect(route).toMatch(/return NextResponse\.json\(\{ data: merged \}\)/);
     // POST and PATCH each address one `module_id` — no body form takes the whole map.
-    expect(route).toMatch(/const \{ module_id, settings = \{\} \} = await readJsonBody\(req\)/);
-    expect(route).toMatch(/const \{ module_id, action, settings \} = await readJsonBody\(req\)/);
+    // #5308: both bodies parse through their Zod schema (lib/api/schemas/rest-2.ts) first.
+    expect(route).toMatch(/validateBody\(moduleInstallBodySchema, await readJsonBody\(req\)\)[\s\S]{0,120}?const \{ module_id, settings \} = parsed\.data/);
+    expect(route).toMatch(/validateBody\(moduleActionBodySchema, await readJsonBody\(req\)\)[\s\S]{0,120}?const \{ module_id, action, settings \} = parsed\.data/);
     expect(route).not.toMatch(/readJsonBody\(req\)[\s\S]{0,200}?\bmodules\b\s*:/);
     // install re-reads server state before writing (the precondition that lets it stay open) …
     expect(registrySrc).toMatch(/const gate = await ModuleRegistry\.checkPlanGate\(tenantId, moduleId\);\s*\n\s*if \(!gate\.ok\) return gate;/);

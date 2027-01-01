@@ -177,15 +177,13 @@ describe('the attribution reads through the arm 0105 already shipped', () => {
     expect(claim.sql, 'the lookup names no workspace — finding it is the point').not.toMatch(/app\.current_tenant/);
   });
 
-  it('claims it again on its own transaction for the recipient fallback', async () => {
+  it('opens no lookup at all for an event without a message id (finder3 #10: no recipient fallback)', async () => {
     H.rows = [{ tenantId: TENANT }];
     const { resolveRecipientScope } = await import('@/lib/email/webhook-scope');
     const scope = await resolveRecipientScope({ emailId: null, recipient: ADDRESS });
 
-    expect(scope).toEqual({ kind: 'tenant', tenantId: TENANT });
-    expect(ops()).toEqual(['BEGIN', 'ctx:tracking_lookup:local', 'select:email_tracking']);
-    expect(calls()[1]!.sql).toContain('LOWER("email_tracking"."recipient")');
-    expect(calls()[1]!.params).toContain(ADDRESS);
+    expect(scope).toEqual({ kind: 'unattributed', reason: 'no-message-id', candidates: [] });
+    expect(ops()).toEqual([]);
   });
 
   it('asks the lookup for two columns and nothing else', async () => {
@@ -199,7 +197,7 @@ describe('the attribution reads through the arm 0105 already shipped', () => {
 
   it('binds both reads and leaves the bare pool behind', () => {
     const src = read(SCOPE);
-    expect(src.match(/withTrackingLookupContext\(\(tx\) =>/g)).toHaveLength(2);
+    expect(src.match(/withTrackingLookupContext\(\(tx\) =>/g)).toHaveLength(1);
     expect(src, 'a bare db.* read runs on a connection that never opened the arm').not.toMatch(/\bdb\./);
   });
 
@@ -239,20 +237,21 @@ describe('attribution, then adoption', () => {
 
   it('adopts nothing for an event it could not attribute', async () => {
     H.firstRow = null;
-    H.rows = [];
+    H.rows = [{ tenantId: OTHER }];
     const { attributeResendEvent } = await import('@/lib/email/webhook-scope');
-    const scope = await attributeResendEvent({ emailId: null, recipient: ADDRESS });
+    const scope = await attributeResendEvent({ emailId: EMAIL_ID, recipient: ADDRESS });
 
     expect(scope).toEqual({ kind: 'unattributed', reason: 'no-send-record', candidates: [] });
     expect(ops().filter((o) => o.includes('current_tenant')), 'a dropped event must name no workspace').toEqual([]);
   });
 
-  it('does not guess between two workspaces that both mailed the address', async () => {
-    H.rows = [{ tenantId: TENANT }, { tenantId: OTHER }];
+  it('does not fall back to another workspace that once mailed the address (finder3 #10)', async () => {
+    H.firstRow = null;
+    H.rows = [{ tenantId: OTHER }];
     const { attributeResendEvent } = await import('@/lib/email/webhook-scope');
     const scope = await attributeResendEvent({ emailId: null, recipient: ADDRESS });
 
-    expect(scope).toEqual({ kind: 'unattributed', reason: 'ambiguous', candidates: [TENANT, OTHER].sort() });
+    expect(scope).toEqual({ kind: 'unattributed', reason: 'no-message-id', candidates: [] });
     expect(ops().filter((o) => o.includes('current_tenant'))).toEqual([]);
   });
 });
@@ -381,7 +380,7 @@ describe('the route holds no statement, and the ledger counts what is left', () 
     // 120 once #3312 pinned the ten lib/ files an anonymous route calls, 121 once
     // #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`,
     // and 124 once #3409 added the reconcile-counters cron route.
-    expect(guard.MIN_SCANNED_FILES).toBe(151); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route; 134 once #4766 added the two SCIM Groups route files; 146 once #4628 added the public booking page, its two API routes and the booking library they reach (re-measured 2026-12-17); 149 once #5022 added the public branding route
+    expect(guard.MIN_SCANNED_FILES).toBe(154); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route; 134 once #4766 added the two SCIM Groups route files; 146 once #4628 added the public booking page, its two API routes and the booking library they reach (re-measured 2026-12-17); 149 once #5022 added the public branding route; 153 (+2) when #5446 added the public ticket confirm route, walked under app/api/public and app/api/public/tickets (re-measured 2026-12-31); 154 with POST /api/auth/sso/2fa
     // #3246 (2026-11-11): the `app/api/webhooks` deferral is gone — the inbound
     // route's 24 reads are bound now, so the directory is back in scope. The ledger
     // is the cron surface alone.

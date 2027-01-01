@@ -10,12 +10,14 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { getBrandingForTenant, BrandingConfig } from '@/lib/branding';
 import { db } from '@/drizzle/db';
 import { tenants } from '@/drizzle/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
+import { apiFail } from '@/lib/api/api-envelope';
+import { brandingUrlProblem, customDomainProblem, tenantHostConflict } from '@/lib/security/workspace-domains';
 
 const brandingUpdateSchema = z.object({
   logoUrl: z.string().trim().max(500).nullable().optional(),
@@ -24,11 +26,22 @@ const brandingUpdateSchema = z.object({
   secondaryColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Must be a valid hex color').optional(),
   accentColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Must be a valid hex color').optional(),
   companyName: z.string().trim().max(200).nullable().optional(),
-  customDomain: z.string().trim().max(255).nullable().optional(),
+  customDomain: z
+    .string()
+    .trim()
+    .max(253)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v.toLowerCase().replace(/\.$/, '') : v)),
   hidePoweredBy: z.boolean().optional(),
   customCss: z.string().trim().max(5000).nullable().optional(),
   headerLayout: z.enum(['default', 'centered', 'minimal']).optional(),
 });
+
+const invalid = (field: string, message: string) =>
+  NextResponse.json(apiFail('VALIDATION_ERROR', message, [{ field, message }]), { status: 400 });
+const customDomainTaken = () =>
+  NextResponse.json(apiFail('CONFLICT', 'Domain is already used by another workspace'), { status: 409 });
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -61,14 +74,54 @@ export const PUT = withApiRoute(async (request: NextRequest) => {
 
     const data = validated.data;
 
+    // Branding audit: logoUrl/faviconUrl/customDomain were stored verbatim, so an
+    // admin could save a `javascript:`/http logo, another workspace's upload, or
+    // a platform host / IP / someone else's domain as the custom domain. Same
+    // rules as PATCH /api/tenant/workspace (lib/security/workspace-domains.ts).
+    // Checks run only on a changed value, so a workspace holding a value from
+    // before these rules can still save its other fields.
+    const logoUrl = data.logoUrl === undefined ? undefined : data.logoUrl || null;
+    const faviconUrl = data.faviconUrl === undefined ? undefined : data.faviconUrl || null;
+    const customDomain = data.customDomain === undefined ? undefined : data.customDomain || null;
+
+    if (logoUrl || faviconUrl || customDomain) {
+      const [current] = await db
+        .select({ logoUrl: tenants.logoUrl, faviconUrl: tenants.faviconUrl, customDomain: tenants.customDomain })
+        .from(tenants)
+        .where(eq(tenants.id, ctx.tenantId))
+        .limit(1);
+
+      for (const [field, value, stored] of [
+        ['logoUrl', logoUrl, current?.logoUrl],
+        ['faviconUrl', faviconUrl, current?.faviconUrl],
+      ] as const) {
+        if (value && value !== stored) {
+          const problem = brandingUrlProblem(value, ctx.tenantId);
+          if (problem) return invalid(field, problem);
+        }
+      }
+
+      if (customDomain && customDomain !== current?.customDomain) {
+        const problem = customDomainProblem(customDomain);
+        if (problem) return invalid('customDomain', problem);
+        // uq_tenants_custom_domain_lower_live (0164, #5306) refuses a racing duplicate; the catch maps it to this 409.
+        const [taken] = await db
+          .select({ id: tenants.id })
+          .from(tenants)
+          .where(and(sql`lower(${tenants.customDomain}) = ${customDomain}`, ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
+          .limit(1);
+        if (taken) return customDomainTaken();
+      }
+    }
+
     // Wrap both updates in a transaction — if the second update fails,
     // the first is rolled back (prevents partial branding state).
     await db.transaction(async (tx) => {
       const tenantUpdate: Record<string, unknown> = {};
-      if (data.logoUrl !== undefined) tenantUpdate['logoUrl'] = data.logoUrl;
-      if (data.faviconUrl !== undefined) tenantUpdate['faviconUrl'] = data.faviconUrl;
+      if (logoUrl !== undefined) tenantUpdate['logoUrl'] = logoUrl;
+      if (faviconUrl !== undefined) tenantUpdate['faviconUrl'] = faviconUrl;
       if (data.primaryColor !== undefined) tenantUpdate['primaryColor'] = data.primaryColor;
-      if (data.customDomain !== undefined) tenantUpdate['customDomain'] = data.customDomain;
+      if (customDomain !== undefined) tenantUpdate['customDomain'] = customDomain;
 
       if (Object.keys(tenantUpdate).length > 0) {
         const [existing1] = await tx
@@ -131,12 +184,14 @@ export const PUT = withApiRoute(async (request: NextRequest) => {
     return NextResponse.json({ data: updatedBranding });
   } catch (error: unknown) {
     // These two are this route's own sentinels — `throw new Error('NOT_FOUND')` at
-    // :79/:106 and the concurrency guard `throw new Error('CONFLICT')` at :90/:126 —
+    // :130/:157 and the concurrency guard `throw new Error('CONFLICT')` at :141/:177 —
     // not driver text, so translating them to 404/409 stays safe (#2527).
     if (error instanceof Error) {
       if (error.message === 'NOT_FOUND') return NextResponse.json({ error: 'Not found' }, { status: 404 });
       if (error.message === 'CONFLICT') return NextResponse.json({ error: 'Conflicts with another update' }, { status: 409 });
     }
+    // #5306: another workspace saved the same domain between the read check and the write.
+    if (tenantHostConflict(error) === 'custom_domain') return customDomainTaken();
     await logError({ error, context: 'Branding PUT', requestMethod: 'PUT' });
     return safeApiError(error);
   }

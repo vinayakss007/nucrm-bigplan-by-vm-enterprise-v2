@@ -85,7 +85,7 @@ export default function KBArticlePage() {
 
   if (loadError) return (
     <div className="space-y-4 max-w-3xl" role="alert">
-      <p className="text-sm text-amber-700 dark:text-amber-300">This article could not be loaded — a blank page here would be a lie.</p>
+      <p className="text-sm text-amber-700 dark:text-amber-300">This article could not be loaded. Check your connection and try again.</p>
       <button onClick={() => { setLoading(true); load(); }} className="px-3 py-2 rounded-lg border border-border text-sm hover:bg-accent">Retry</button>
     </div>
   );

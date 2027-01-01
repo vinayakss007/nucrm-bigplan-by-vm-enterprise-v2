@@ -6,15 +6,20 @@
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
-import { requireAuth, requirePerm } from '@/lib/auth/middleware';
+import { requireAuth, requirePerm, type AuthContext } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { contacts, companies, deals, tasks, leads } from '@/drizzle/schema';
 import { eq, and, desc, sql, gt, lt, inArray, getTableColumns, type Column, type SQL } from 'drizzle-orm';
 import type { AnyPgTable } from 'drizzle-orm/pg-core';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { runReportSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { REPORT_COLUMNS } from '@/lib/reports/report-columns';
+import { ownerScope } from '@/lib/api/owner-scope';
+import { notArchived } from '@/lib/api/deals-archive-filter';
+import { enforceFieldRead } from '@/lib/rbac/enforce';
+import { assertReadableFields, unreadableFields, RestrictedReportFieldError } from '@/lib/reports/report-access';
 
  
  
@@ -136,6 +141,23 @@ export function resolveField(tableKey: string, name: string): unknown {
 
 const TABLES: Record<string, RegistryTable> = { contacts, companies, deals, tasks, leads };
 
+/**
+ * Finder2 #3: the row narrowing each entity's own list route applies, so a
+ * report cannot read rows the list hides: the caller's owner scope by the
+ * entity's `view_all`, and archived contacts and deals.
+ */
+function visibilityConditions(ctx: AuthContext, entity: string): SQL[] {
+  const out: SQL[] = [];
+  const owned = { contacts, companies, deals, tasks, leads }[entity as 'contacts'];
+  if (owned) {
+    const scope = ownerScope(ctx, `${entity}.view_all`, owned);
+    if (scope) out.push(scope);
+  }
+  if (entity === 'contacts') out.push(eq(contacts.isArchived, false));
+  if (entity === 'deals') out.push(notArchived());
+  return out;
+}
+
 function buildSelection(tableKey: string, names: string[]): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const name of names) out[name] = resolveField(tableKey, name);
@@ -238,6 +260,10 @@ export const REPORT_AGGREGATES: Record<string, {
   select: Record<string, unknown>;
   groupBy: SQL;
   where?: SQL;
+  /** Finder2 #3: the field the rows are grouped by, checked against field rules. */
+  groupField: string;
+  /** Finder2 #3: output key → the field it totals; dropped if unreadable. */
+  metricFields: Record<string, string>;
 }> = {
   pipeline: {
     table: deals,
@@ -248,6 +274,8 @@ export const REPORT_AGGREGATES: Record<string, {
       total_value: sql`sum(deals.amount::numeric)::numeric`,
     },
     groupBy: DEAL_STAGE_EXPR,
+    groupField: 'stage',
+    metricFields: { total_value: 'amount' },
   },
   revenue: {
     table: deals,
@@ -258,6 +286,8 @@ export const REPORT_AGGREGATES: Record<string, {
       revenue: sql`sum(deals.amount::numeric)::numeric`,
     },
     groupBy: DEAL_STAGE_EXPR,
+    groupField: 'stage',
+    metricFields: { revenue: 'amount' },
     // "Revenue" means closed business. The declarative `filters: [{field,value}]`
     // this config used to carry was never read by the handler, so the report
     // totalled every open and lost deal too and the number was wrong silently.
@@ -283,9 +313,10 @@ export type ReportRunSuccess = { rows: Record<string, unknown>[]; reportType: st
  * any saved report answered a confident empty table.
  */
 export async function runReportForTenant(
-  tenantId: string,
+  ctx: AuthContext,
   body: Record<string, unknown>,
 ): Promise<ReportRunSuccess | ReportRunFailure> {
+  const tenantId = ctx.tenantId;
   const reportType = typeof body.report_type === 'string' ? body.report_type : '';
   const filters = body.filters;
 
@@ -314,6 +345,19 @@ export async function runReportForTenant(
         conditions.push(sql`${aggregate.table.deletedAt} IS NULL` as never);
       }
       if (aggregate.where) conditions.push(aggregate.where as never);
+      // Finder2 #3: owner scope and field rules, as the deals list applies them.
+      // Filtering or grouping on an unreadable field is refused; a total of an
+      // unreadable field is left out of the result.
+      await assertReadableFields(ctx, aggregate.filterKey, [
+        aggregate.groupField,
+        ...filterPairs(filters).map(([field]) => field),
+      ]);
+      for (const predicate of visibilityConditions(ctx, aggregate.filterKey)) {
+        conditions.push(predicate as never);
+      }
+      const hidden = new Set(await unreadableFields(ctx, aggregate.filterKey, Object.values(aggregate.metricFields)));
+      const selection = Object.fromEntries(Object.entries(aggregate.select)
+        .filter(([key]) => !hidden.has(aggregate.metricFields[key] ?? '')));
       // #2657: the row branch below applied the request's `filters` and this one
       // did not, so a pipeline chart "filtered" on stage, amount or owner drew
       // every deal in the tenant and the response still reported `report_type:
@@ -323,7 +367,7 @@ export async function runReportForTenant(
         conditions.push(predicate as never);
       }
       query = db
-        .select(aggregate.select as never)
+        .select(selection as never)
         .from(aggregate.table as never)
         .where(and(...conditions))
         .groupBy(aggregate.groupBy as never);
@@ -333,6 +377,13 @@ export async function runReportForTenant(
       conditions = [eq(table.tenantId, tenantId) as never];
       if (table.deletedAt) {
         conditions.push(sql`${table.deletedAt} IS NULL` as never);
+      }
+      // Finder2 #3: a filter on a field the role cannot read is refused rather
+      // than run (it would answer yes/no questions about the hidden value), and
+      // the rows are narrowed the way the entity's own list narrows them.
+      await assertReadableFields(ctx, reportType, filterPairs(filters).map(([field]) => field));
+      for (const predicate of visibilityConditions(ctx, reportType)) {
+        conditions.push(predicate as never);
       }
       // Filters are applied for every field the report actually returns. The
       // handler used to look for four hard-coded keys and drop everything else,
@@ -351,13 +402,16 @@ export async function runReportForTenant(
         .limit(limit);
     }
 
-    const rows = (await query) as Record<string, unknown>[];
+    const raw = (await query) as Record<string, unknown>[];
+    // Finder2 #3: drop the columns the role may not read, as every list does.
+    const rows = aggregate ? raw : await enforceFieldRead(ctx, reportType, raw);
     return { rows, reportType };
   } catch (err) {
     // An unknown field is bad input, not an outage. It used to reach drizzle and
     // either overflow the stack (500) or throw inside Postgres. Resolution
     // happens while building the query, so this has to cover the build too.
-    if (err instanceof UnknownReportFieldError || err instanceof UnusableReportFilterValueError || err instanceof UnusableReportLimitError) {
+    if (err instanceof UnknownReportFieldError || err instanceof UnusableReportFilterValueError || err instanceof UnusableReportLimitError
+      || err instanceof RestrictedReportFieldError) {
       return { error: err.message, status: 400 };
     }
     throw err;
@@ -374,7 +428,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const deny = requirePerm(ctx, 'reports.view');
     if (deny) return deny;
 
-    const result = await runReportForTenant(ctx.tenantId, await readJsonBody(request));
+    const validated = validateBody(runReportSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
+    const result = await runReportForTenant(ctx, validated.data);
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

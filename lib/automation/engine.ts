@@ -11,8 +11,7 @@
  * invoice.created|paid.
  */
 
-import { logError } from '@/lib/errors-server';
-import { safeFetch } from '@/lib/security/ssrf';
+import { randomUUID } from 'node:crypto';
 import { db } from '@/drizzle/db';
 import { firstStepDueAt } from '@/lib/cron/sequence-steps';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -28,16 +27,15 @@ import {
   sequenceEnrollments
 } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
-import { sendEmail } from '@/lib/email/service';
 import { renderEmailLayout } from '@/lib/email/layout';
-import { sendSmsViaService, sendWhatsAppViaIntegration } from './send-channels';
-import { createNotification } from '@/lib/notifications';
+import { unsubscribeFooter } from '@/lib/email/unsubscribe-footer';
+import { checkEmailRecipient } from '@/lib/email/suppression';
 import { captureError } from '@/lib/capture-error';
 import { withFreshTenantPin } from '@/lib/db/rls';
 import { getTenantCarrier } from '@/lib/db/tenant-carrier';
 import { interpolate, interpolateHtml, withSnakeAliases } from './workflow-values';
-import { runAiDraft } from './ai-draft-action';
 import type { AutomationCondition, AutomationAction } from './types';
+import { deliverRuleSends, queueRuleSends, emailSend, notificationSend, aiDraftSend, whatsappSend, smsSend, webhookSend, type RuleSend } from './rule-sends';
 
 export type TriggerEvent =
   | 'contact.created' | 'contact.updated' | 'lead.created'
@@ -61,7 +59,12 @@ export interface TriggerPayload {
 /**
  * Evaluate all active automations for a given event and run matching ones.
  * Non-blocking: errors are caught per-automation so one failure doesn't stop others.
- * Each automation's actions + audit log are wrapped in a transaction for atomicity.
+ * Each automation's database actions + audit log are wrapped in a transaction for atomicity.
+ *
+ * External side effects are queued as RuleSends and performed only after the
+ * transaction commits (rule-sends.ts), so a rolled-back run sends nothing.
+ * #5377: they are queued as outbox rows on the same transaction, so a crash
+ * after the commit leaves them for the resume-workflow-waits sweep.
  */
 export async function evaluateAutomations(payload: TriggerPayload): Promise<void> {
   // #4055: off the caller's pin, on a fresh tenant-pinned client (also supplies the tenant context in the BullMQ worker).
@@ -92,12 +95,16 @@ async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> 
 
         // #3131: an action can fail without throwing — the run row has to know.
         const actionFailures: string[] = [];
+        // Filled inside the transaction, performed only after it commits.
+        const sends: RuleSend[] = [];
+        const runId = randomUUID();
+        let outboxIds: string[] = [];
         await db.transaction(async (tx) => {
           for (const action of (automation.actions as AutomationAction[] ?? [])) {
-            await executeAction(tx, action, payload, enrichedData, actionFailures);
+            await executeAction(tx, action, payload, enrichedData, actionFailures, sends);
           }
 
-          await tx.insert(automationRuns).values({
+          const runRow = {
             tenantId: payload.tenantId,
             automationId: automation.id,
             triggerEvent: payload.event,
@@ -105,8 +112,21 @@ async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> 
             triggeredBy: payload.userId || null,
             errorMessage: actionFailures.length > 0 ? actionFailures.join('; ') : null,
             metadata: enrichedData,
-          });
+          };
+          if (sends.length === 0) {
+            await tx.insert(automationRuns).values(runRow);
+            return;
+          }
+          // Sends are still to go out: the run stays 'running' until they have,
+          // so a crash between the commit and the sends never reads as success.
+          // The id is chosen here so the outbox rows can reference it without
+          // RETURNING. error_message holds this transaction's failures until
+          // finaliseRuleRunIfDrained adds the sends' and writes the status.
+          await tx.insert(automationRuns).values({ ...runRow, id: runId, status: 'running' });
+          outboxIds = await queueRuleSends(tx, payload.tenantId, runId, sends);
         });
+
+        if (outboxIds.length > 0) await deliverRuleSends(payload.tenantId, runId, outboxIds);
       } catch (err) {
         captureError(err, `automation:${automation.name}`);
 
@@ -127,6 +147,7 @@ async function evaluateAutomationsInner(payload: TriggerPayload): Promise<void> 
     captureError(err, 'automation:evaluate');
   }
 }
+
 function meetsConditions(conditions: AutomationCondition[], data: Record<string, unknown>): boolean {
   if (!Array.isArray(conditions) || conditions.length === 0) return true;
 
@@ -198,8 +219,11 @@ function resolveDealId(event: string, data: Record<string, unknown>): string | u
  * that failed WITHOUT throwing (#3131) — a refused mail must not abort the
  * caller's transaction and roll back the sibling actions the tenant also asked
  * for, so it is reported to the run row instead of re-written as a rollback.
+ *
+ * Database actions write on `dbOrTx`. External side effects are pushed onto
+ * `sends` instead of performed, for deliverRuleSends after the commit.
  */
-async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: AutomationAction, payload: TriggerPayload, enrichedData: Record<string, unknown>, actionFailures: string[]): Promise<void> {
+async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: AutomationAction, payload: TriggerPayload, enrichedData: Record<string, unknown>, actionFailures: string[], sends: RuleSend[]): Promise<void> {
   const { type, config = {} } = action;
 
   switch (type) {
@@ -208,28 +232,29 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       if (!to) return;
       // #2422/#3045: sendEmail never throws on a provider 4xx/5xx, it returns
       // `{ success: false, error }` — this awaited it and dropped the result.
+      // finder3 #6: skip opted-out contacts, as bulk email and sequences do
+      // (#1120), and give mail to a contact its unsubscribe link and headers.
+      // A non-contact recipient (a workspace user) gets a plain notification.
+      const recipient = await checkEmailRecipient(dbOrTx, payload.tenantId, to, resolveContactId(payload.event, enrichedData));
+      if (recipient.kind === 'suppressed') return;
+      const contactId = recipient.kind === 'contact' ? recipient.contactId : undefined;
       const subject = interpolate(config.subject || 'Automated message from NuCRM', enrichedData);
-      const sent = await sendEmail({
-        to,
-        subject,
-        html: renderEmailLayout({ bodyHtml: interpolateHtml(config.body || '', enrichedData), title: subject }),
-      });
-      if (!sent.success) actionFailures.push(`send_email: ${sent.error ?? 'email provider rejected the automated send'}`);
+      const html = renderEmailLayout({ bodyHtml: interpolateHtml(config.body || '', enrichedData) + unsubscribeFooter(contactId).html, title: subject });
+      sends.push(emailSend({ to, subject, html, tenantId: payload.tenantId, ...(contactId ? { contactId } : {}) }));
       break;
     }
 
     case 'send_notification': {
       const userId = config.user_id || str(enrichedData, 'assigned_to') || payload.userId;
       if (!userId) return;
-      const stored = await createNotification({
+      sends.push(notificationSend({
         userId,
         tenantId: payload.tenantId,
         type: 'system',
         title: interpolate(config.title || 'Automation triggered', enrichedData),
         body:  config.body ? interpolate(config.body, enrichedData) : undefined,
         link:  config.link || undefined,
-      });
-      if (!stored) actionFailures.push('send_notification: notification was not persisted');
+      }));
       break;
     }
 
@@ -238,7 +263,7 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       // No prompt = misconfiguration (fail); no user = data-dependent skip (#3131).
       if (!config.prompt) { actionFailures.push('ai_draft: no prompt configured'); break; }
       if (!userId) break;
-      actionFailures.push(...await runAiDraft({
+      sends.push(aiDraftSend({
         prompt: interpolate(String(config.prompt), enrichedData).slice(0, 2000),
         userId, tenantId: payload.tenantId,
       }));
@@ -374,39 +399,24 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
     case 'send_whatsapp': {
       const to = config.to || str(enrichedData, 'phone');
       if (!to) return;
-      const sent = await sendWhatsAppViaIntegration({
+      sends.push(whatsappSend({
         tenantId: payload.tenantId, to,
         templateName: config.template_name, language: config.language, components: config.template_components,
-      });
-      if (!sent.success) actionFailures.push(`send_whatsapp: ${sent.error}`);
+      }));
       break;
     }
 
     case 'fire_webhook': {
       if (!config.url) { actionFailures.push('fire_webhook: no url configured'); return; }
 
-      try {
-        const res = await safeFetch(config.url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            event: payload.event,
-            timestamp: new Date().toISOString(),
-            tenant_id: payload.tenantId,
-            contact_id: payload.contactId,
-            deal_id: payload.dealId,
-            data: enrichedData,
-          }),
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (!res.ok) {
-          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
-          actionFailures.push(`fire_webhook: endpoint returned HTTP ${res.status}${errText ? ` — ${errText.slice(0, 200)}` : ''}`);
-        }
-      } catch (err) {
-        await logError({ error: err, context: `automation: webhook ${config.url}` });
-        actionFailures.push(`fire_webhook: ${err instanceof Error ? err.message : 'webhook delivery failed'}`);
-      }
+      sends.push(webhookSend(config.url, JSON.stringify({
+        event: payload.event,
+        timestamp: new Date().toISOString(),
+        tenant_id: payload.tenantId,
+        contact_id: payload.contactId,
+        deal_id: payload.dealId,
+        data: enrichedData,
+      })));
       break;
     }
 
@@ -469,14 +479,13 @@ async function executeAction(dbOrTx: NodePgDatabase | typeof db, action: Automat
       // No recipient on the payload is data-dependent (skip-success, #3131).
       if (!to) return;
       // Canonical lib/sms sendSMS via the shared channel helper (see send-channels.ts).
-      const sent = await sendSmsViaService({
+      sends.push(smsSend({
         tenantId: payload.tenantId,
         contactId: resolveContactId(payload.event, enrichedData),
         to,
         body: interpolate(config.body || '', enrichedData),
         from: typeof config.from_number === 'string' ? config.from_number : undefined,
-      });
-      if (!sent.success) actionFailures.push(`send_sms: ${sent.error}`);
+      }));
       break;
     }
 

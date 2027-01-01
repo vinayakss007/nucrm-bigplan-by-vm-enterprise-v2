@@ -62,6 +62,9 @@ export const companies = pgTable('companies', {
     domainIdx: index('idx_companies_domain').on(table.domain),
     // #1084: index the new filter/assign columns.
     tenantStatusIdx: index('idx_companies_tenant_status').on(table.tenantId, table.status),
+    // #5476: target of the composite (tenant_id, <link>) FKs in 0169. Absolute on
+    // purpose: id is the primary key, and links to soft-deleted rows must stay valid.
+    tenantIdIdKey: uniqueIndex('companies_tenant_id_id_key').on(table.tenantId, table.id),
     assignedIdx: index('idx_companies_assigned').on(table.assignedTo),
     metadataGinIdx: utils.metadataIdx(table),
     activeIdx: utils.activeIdx(table),
@@ -71,7 +74,11 @@ export const companies = pgTable('companies', {
   drz2255_idx_companies_tenant_created: index('idx_companies_tenant_created').on(table.tenantId, table.createdAt.desc()).where(sql`(deleted_at IS NULL)`),
   drz2255_idx_companies_industry: index('idx_companies_industry').on(table.tenantId, table.industry).where(sql`(deleted_at IS NULL)`),
   drz2255_idx_companies_created_by: index('idx_companies_created_by').on(table.createdBy),
-  drz2255_idx_companies_name_trgm: index('idx_companies_name_trgm').using('gin', sql`name gin_trgm_ops`),};
+  drz2255_idx_companies_name_trgm: index('idx_companies_name_trgm').using('gin', sql`name gin_trgm_ops`),
+  // 0155 (#4774)
+  drz2255_idx_companies_industry_trgm: index('idx_companies_industry_trgm').using('gin', sql`industry gin_trgm_ops`),
+  drz2255_idx_companies_website_trgm: index('idx_companies_website_trgm').using('gin', sql`website gin_trgm_ops`),
+  drz2255_idx_companies_phone_trgm: index('idx_companies_phone_trgm').using('gin', sql`phone gin_trgm_ops`),};
 });
 
 export const contacts = pgTable('contacts', {
@@ -143,6 +150,9 @@ export const contacts = pgTable('contacts', {
     updatedByFk2261Idx: index("contacts_updated_by_fk_idx").on(table.updatedBy),
     tenantIdx: utils.tenantIdx(table),
     companyIdx: index('idx_contacts_company').on(table.companyId),
+    // #5476: target of the composite (tenant_id, <link>) FKs in 0169. Absolute on
+    // purpose: id is the primary key, and links to soft-deleted rows must stay valid.
+    tenantIdIdKey: uniqueIndex('contacts_tenant_id_id_key').on(table.tenantId, table.id),
     emailIdx: index('idx_contacts_email').on(table.tenantId, table.email),
     tenantStatusIdx: index('idx_contacts_tenant_status').on(table.tenantId, table.leadStatus),
     assignedIdx: index('idx_contacts_assigned').on(table.assignedTo),
@@ -163,7 +173,9 @@ export const contacts = pgTable('contacts', {
   drz2255_idx_contacts_first_name_trgm: index('idx_contacts_first_name_trgm').using('gin', sql`first_name gin_trgm_ops`),
   drz2255_idx_contacts_last_name_trgm: index('idx_contacts_last_name_trgm').using('gin', sql`last_name gin_trgm_ops`),
   drz2255_idx_contacts_email_trgm: index('idx_contacts_email_trgm').using('gin', sql`email gin_trgm_ops`),
-  drz2255_idx_contacts_phone_trgm: index('idx_contacts_phone_trgm').using('gin', sql`phone gin_trgm_ops`),};
+  drz2255_idx_contacts_phone_trgm: index('idx_contacts_phone_trgm').using('gin', sql`phone gin_trgm_ops`),
+  // 0155 (#4774)
+  drz2255_idx_contacts_full_name_trgm: index('idx_contacts_full_name_trgm').using('gin', sql`(first_name || ' ' || last_name) gin_trgm_ops`),};
 });
 
 // ── 2. LEADS MODULE (Raw/Unqualified) ─────────────────
@@ -285,7 +297,10 @@ export const leads = pgTable('leads', {
   drz2255_idx_leads_first_name_trgm: index('idx_leads_first_name_trgm').using('gin', sql`first_name gin_trgm_ops`),
   drz2255_idx_leads_last_name_trgm: index('idx_leads_last_name_trgm').using('gin', sql`last_name gin_trgm_ops`),
   drz2255_idx_leads_email_trgm: index('idx_leads_email_trgm').using('gin', sql`email gin_trgm_ops`),
-  drz2255_idx_leads_phone_trgm: index('idx_leads_phone_trgm').using('gin', sql`phone gin_trgm_ops`),};
+  drz2255_idx_leads_phone_trgm: index('idx_leads_phone_trgm').using('gin', sql`phone gin_trgm_ops`),
+  // 0155 (#4774)
+  drz2255_idx_leads_company_name_trgm: index('idx_leads_company_name_trgm').using('gin', sql`company_name gin_trgm_ops`),
+  drz2255_idx_leads_full_name_trgm: index('idx_leads_full_name_trgm').using('gin', sql`(first_name || ' ' || last_name) gin_trgm_ops`),};
 });
 
 // ── 3. SALES MODULE ───────────────────────────────────
@@ -347,6 +362,9 @@ export const deals = pgTable('deals', {
     updatedByFk2261Idx: index("deals_updated_by_fk_idx").on(table.updatedBy),
     tenantIdx: utils.tenantIdx(table),
     contactIdx: index('idx_deals_contact').on(table.contactId),
+    // #5476: target of the composite (tenant_id, <link>) FKs in 0169. Absolute on
+    // purpose: id is the primary key, and links to soft-deleted rows must stay valid.
+    tenantIdIdKey: uniqueIndex('deals_tenant_id_id_key').on(table.tenantId, table.id),
     stageIdx: index('idx_deals_stage').on(table.stageId),
     tenantStageIdx: index('idx_deals_tenant_stage').on(table.tenantId, table.stageId),
     assignedIdx: index('idx_deals_assigned').on(table.assignedTo),
@@ -713,8 +731,9 @@ export const contactLifecycleHistory = pgTable('contact_lifecycle_history', {
 export const contactMergeHistory = pgTable('contact_merge_history', {
   id: utils.pk(),
   tenantId: utils.tenantId(),
-  primaryContactId: uuid('primary_contact_id').notNull().references(() => contacts.id),
-  mergedContactId: uuid('merged_contact_id').notNull().references(() => contacts.id),
+  // #5401: SET NULL so purge_trash() can hard-delete a trashed contact; the merge record outlives it.
+  primaryContactId: uuid('primary_contact_id').references(() => contacts.id, { onDelete: 'set null' }),
+  mergedContactId: uuid('merged_contact_id').references(() => contacts.id, { onDelete: 'set null' }),
   mergedFields: jsonb('merged_fields').default({}),
   mergedBy: uuid('merged_by').references(() => users.id),
   mergedAt: timestamp('merged_at', { withTimezone: true }).defaultNow().notNull(),

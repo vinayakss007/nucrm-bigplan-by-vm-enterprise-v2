@@ -116,7 +116,11 @@ vi.mock('@/lib/db/rls', () => ({
   NO_TENANT_SENTINEL: '00000000-0000-0000-0000-000000000000',
 }));
 
-vi.mock('@/lib/auth/api-key', () => ({ tryApiKeyAuth: m.tryApiKeyAuth }));
+// hasScope stays real: requireAuth checks a key's scopes on /api/tenant/* (audit finding 2).
+vi.mock('@/lib/auth/api-key', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth/api-key')>()),
+  tryApiKeyAuth: m.tryApiKeyAuth,
+}));
 
 vi.mock('@/lib/tenant/request-context', () => ({
   requestContext: m.rc,
@@ -169,6 +173,11 @@ function makeRequest(
 
 function queueSelects(...results: unknown[][]): void {
   m.selectResults.push(...results);
+}
+
+/** The key owner's membership and workspace state requireAuth reads (audit 2026-12-30, findings 3 and 9). */
+function keyOwnerRow(over: Record<string, unknown> = {}) {
+  return { status: 'active', roleSlug: 'member', roleId: null, tenantStatus: 'active', tenantDeletedAt: null, trialEndsAt: null, twoFactor: null, totpEnabled: false, ...over };
 }
 
 function userRow(over: Record<string, unknown> = {}) {
@@ -493,6 +502,7 @@ describe('requireAuth — demo mode is never an auth fallback', () => {
 
 describe('requireAuth — API key authentication', () => {
   it('uses the api-key context, marks authMethod=api_key and never attempts the JWT path', async () => {
+    queueSelects([keyOwnerRow()]);
     m.tryApiKeyAuth.mockResolvedValue({
       userId: 'api-user',
       tenantId: 'api-tenant',
@@ -515,6 +525,25 @@ describe('requireAuth — API key authentication', () => {
     expect(m.db.query.sessions.findFirst).not.toHaveBeenCalled();
     expect(m.rc.getCached).not.toHaveBeenCalled();
     expect(m.rc.set).toHaveBeenCalled();
+  });
+
+  it('refuses a key on an /api/tenant route outside its scopes (audit finding 2)', async () => {
+    m.tryApiKeyAuth.mockResolvedValue({
+      userId: 'api-user',
+      tenantId: 'api-tenant',
+      roleSlug: 'api',
+      permissions: { 'leads:read': true },
+      isAdmin: false,
+      isSuperAdmin: false,
+    });
+
+    const result = await requireAuth(makeRequest({ token: 'ak_live_x', method: 'POST', path: '/api/tenant/2fa/backup-codes' }));
+
+    expect(result).toBeInstanceOf(NextResponse);
+    expect((result as NextResponse).status).toBe(403);
+    expect(((await (result as NextResponse).json()) as { code?: string }).code).toBe('API_KEY_SCOPE_DENIED');
+    expect(m.setTenantContext).not.toHaveBeenCalled();
+    expect(m.verifyToken).not.toHaveBeenCalled();
   });
 
   it('falls through to the JWT path when tryApiKeyAuth returns null', async () => {
@@ -875,6 +904,7 @@ describe('requireAuth — cached context path', () => {
 
 describe('requireAuth — setTenantContext propagation on every successful path', () => {
   it('sets tenant context with the api-key tenantId and userId', async () => {
+    queueSelects([keyOwnerRow()]);
     m.tryApiKeyAuth.mockResolvedValue({
       userId: 'api-user',
       tenantId: 'api-tenant',
@@ -958,6 +988,101 @@ describe('requireAuth — setTenantContext propagation on every successful path'
     expect(isContext(result)).toBe(true);
     expect(m.setTenantContext).toHaveBeenCalledTimes(1);
     expect(m.setTenantContext).toHaveBeenCalledWith('demo-tenant', 'demo-user-id');
+  });
+});
+
+describe('requireAuth — workspace liveness and the 2FA deadline (audit 2026-12-30, findings 3 and 9)', () => {
+  const PAST = new Date(Date.now() - 86_400_000);
+  const REQUIRED_NO_GRACE = { enforcement: 'required', grace_period_days: 0 };
+
+  async function code(result: AuthContext | NextResponse) {
+    expect(result).toBeInstanceOf(NextResponse);
+    expect((result as NextResponse).status).toBe(403);
+    return ((await (result as NextResponse).json()) as { error: { code: string } }).error.code;
+  }
+
+  it('refuses a fresh session in a suspended workspace and caches nothing', async () => {
+    m.db.query.sessions.findFirst.mockResolvedValue({ id: 'sess-1' });
+    queueSelects([userRow()], [memberRow({ tenantStatus: 'suspended' })]);
+
+    const result = await requireAuth(makeRequest({ token: TOKEN, path: '/api/tenant/contacts' }));
+
+    expect(await code(result)).toBe('TENANT_INACTIVE');
+    expect(m.setTenantContext).not.toHaveBeenCalled();
+    expect(m.rc.cache).not.toHaveBeenCalled();
+  });
+
+  it('refuses a cached session once the workspace is soft-deleted', async () => {
+    m.rc.getCached.mockResolvedValue(cachedCtx());
+    queueSelects([{ count: 1 }], [{ status: 'active', roleSlug: 'member', roleId: null, tenantStatus: 'suspended', tenantDeletedAt: PAST }]);
+
+    const result = await requireAuth(makeRequest({ token: TOKEN, path: '/api/tenant/deals' }));
+
+    expect(await code(result)).toBe('TENANT_INACTIVE');
+    expect(m.setTenantContext).not.toHaveBeenCalled();
+  });
+
+  it('lets a suspended workspace session reach /api/tenant/workspace to switch away', async () => {
+    m.db.query.sessions.findFirst.mockResolvedValue({ id: 'sess-1' });
+    queueSelects([userRow()], [memberRow({ tenantStatus: 'cancelled' })]);
+
+    const result = await requireAuth(makeRequest({ token: TOKEN, path: '/api/tenant/workspace', method: 'PATCH' }));
+
+    expect(isContext(result)).toBe(true);
+  });
+
+  it('refuses an API key of a suspended workspace', async () => {
+    m.tryApiKeyAuth.mockResolvedValue({ userId: 'api-user', tenantId: 'api-tenant', roleSlug: 'api', permissions: { 'scope:all': true }, isAdmin: false, isSuperAdmin: false });
+    queueSelects([keyOwnerRow({ tenantStatus: 'suspended' })]);
+
+    const result = await requireAuth(makeRequest({ token: 'ak_live_x', path: '/api/tenant/contacts' }));
+
+    expect(await code(result)).toBe('TENANT_INACTIVE');
+    expect(m.setTenantContext).not.toHaveBeenCalled();
+  });
+
+  it('expired trial: data APIs refused, billing and export reachable', async () => {
+    for (const [path, open] of [['/api/tenant/contacts', false], ['/api/tenant/billing/checkout', true], ['/api/tenant/export', true]] as const) {
+      m.rc.getCached.mockResolvedValue(cachedCtx());
+      queueSelects([{ count: 1 }], [{ status: 'active', roleSlug: 'member', roleId: null, tenantStatus: 'trialing', trialEndsAt: PAST }]);
+      const result = await requireAuth(makeRequest({ token: TOKEN, path }));
+      if (open) expect(isContext(result), path).toBe(true);
+      else expect(await code(result), path).toBe('TRIAL_EXPIRED');
+    }
+  });
+
+  it('past the 2FA deadline, a full session without TOTP reaches only the enrollment APIs', async () => {
+    for (const [path, open] of [['/api/tenant/contacts', false], ['/api/tenant/me', false], ['/api/tenant/2fa/setup', true]] as const) {
+      m.db.query.sessions.findFirst.mockResolvedValue({ id: 'sess-1' });
+      queueSelects([userRow()], [memberRow({ tenantStatus: 'active', twoFactor: REQUIRED_NO_GRACE, totpEnabled: false })]);
+      const result = await requireAuth(makeRequest({ token: TOKEN, path, method: 'POST' }));
+      if (open) expect(isContext(result), path).toBe(true);
+      else expect(await code(result), path).toBe('TWO_FACTOR_ENROLLMENT_REQUIRED');
+    }
+  });
+
+  it('a user with TOTP is not affected by the 2FA policy', async () => {
+    m.db.query.sessions.findFirst.mockResolvedValue({ id: 'sess-1' });
+    queueSelects([userRow()], [memberRow({ tenantStatus: 'active', twoFactor: REQUIRED_NO_GRACE, totpEnabled: true })]);
+
+    expect(isContext(await requireAuth(makeRequest({ token: TOKEN, path: '/api/tenant/contacts' })))).toBe(true);
+  });
+
+  it('refuses a key whose owner is past the 2FA deadline without TOTP', async () => {
+    m.tryApiKeyAuth.mockResolvedValue({ userId: 'api-user', tenantId: 'api-tenant', roleSlug: 'api', permissions: { 'contacts:read': true }, isAdmin: false, isSuperAdmin: false });
+    queueSelects([keyOwnerRow({ twoFactor: REQUIRED_NO_GRACE, totpEnabled: false })]);
+
+    const result = await requireAuth(makeRequest({ token: 'ak_live_x', path: '/api/tenant/contacts' }));
+
+    expect(await code(result)).toBe('TWO_FACTOR_ENROLLMENT_REQUIRED');
+  });
+
+  it('refuses a key whose owner is no longer a member (no membership row)', async () => {
+    m.tryApiKeyAuth.mockResolvedValue({ userId: 'api-user', tenantId: 'api-tenant', roleSlug: 'api', permissions: {}, isAdmin: false, isSuperAdmin: false });
+
+    const result = await requireAuth(makeRequest({ token: 'ak_live_x', path: '/api/v1/contacts' }));
+
+    expect((result as NextResponse).status).toBe(403);
   });
 });
 

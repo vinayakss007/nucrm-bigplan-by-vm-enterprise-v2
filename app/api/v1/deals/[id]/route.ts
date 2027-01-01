@@ -16,11 +16,17 @@ import { deals, dealStages, contacts, companies } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownedRecordAccessible, resolveRecordActor } from '@/lib/api/record-access';
 import { handleError, NotFoundError, ValidationError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1UpdateDealSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
+import { isEntityId } from '@/lib/id';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -32,6 +38,13 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
+    // finder4 #1: the role and owner rules of GET /api/tenant/deals/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'deals.view');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'deals', deals, id, 'read'))) {
+      throw new NotFoundError('Deal');
+    }
 
     const [deal] = await db.select({
       id: deals.id,
@@ -66,7 +79,8 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
       throw new NotFoundError('Deal not found');
     }
 
-    return NextResponse.json({ data: deal });
+    const [projected] = await enforceFieldRead(actor, 'deals', [deal]);
+    return NextResponse.json({ data: projected });
   } catch (error) {
     devLogger.error(error as Error, 'GET /api/v1/deals/[id]');
     return handleError(error);
@@ -83,29 +97,41 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
-    const body = await readJsonBody(request);
-    const updateFields: Record<string, unknown> = {};
+    // finder4 #1: the role and owner rules of PATCH /api/tenant/deals/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'deals.edit');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'deals', deals, id, 'write'))) {
+      throw new NotFoundError('Deal');
+    }
+    const rawBody = await readJsonBody(request);
+    // H1: Zod plus field-level write permissions, as PATCH /api/tenant/deals/[id].
+    const parsed = await parseV1Write(actor, 'deals', rawBody, v1UpdateDealSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
+    const updateFields: Partial<typeof deals.$inferInsert> = {};
 
     if (body.title !== undefined) updateFields.title = body.title;
-    if (body.value !== undefined || body.amount !== undefined) {
-      const v = Number(body.value !== undefined ? body.value : body.amount);
-      if (isNaN(v) || v < 0) throw new ValidationError('value must be non-negative');
-      updateFields.amount = v.toString();
-    }
+    const amount = body.value !== undefined ? body.value : body.amount;
+    if (amount !== undefined) updateFields.amount = amount.toString();
     if (body.stage_id !== undefined || body.stage !== undefined) {
-       updateFields.stageId = body.stage_id || body.stage;
+      const stageId = body.stage_id || body.stage;
+      // The column is a UUID FK; a stage name used to reach Postgres as a 500.
+      if (!stageId || !isEntityId(stageId)) throw new ValidationError('stage_id must be a stage UUID');
+      updateFields.stageId = stageId;
     }
     if (body.close_date !== undefined) updateFields.closeDate = body.close_date ? new Date(body.close_date) : null;
-    if (body.contact_id !== undefined) updateFields.contactId = body.contact_id;
-    if (body.company_id !== undefined) updateFields.companyId = body.company_id;
-    if (body.assigned_to !== undefined) updateFields.assignedTo = body.assigned_to;
-    if (body.description !== undefined) updateFields.notes = body.description;
+    if (body.contact_id !== undefined) updateFields.contactId = refOrNull(body.contact_id);
+    if (body.company_id !== undefined) updateFields.companyId = refOrNull(body.company_id);
+    if (body.assigned_to !== undefined) updateFields.assignedTo = refOrNull(body.assigned_to);
+    // deals has no description/notes column: the old `notes` write was dropped by
+    // Drizzle without a word, so `description` is accepted and ignored as before.
 
     if (Object.keys(updateFields).length === 0) {
       throw new ValidationError('No valid fields to update');
     }
 
-    const rawExpectedUpdatedAt = body.expectedUpdatedAt ?? body.expected_updated_at;
+    const rawExpectedUpdatedAt = rawBody?.expectedUpdatedAt ?? rawBody?.expected_updated_at;
     if (rawExpectedUpdatedAt !== undefined && rawExpectedUpdatedAt !== null && typeof rawExpectedUpdatedAt !== 'string') {
       throw new InvalidExpectedUpdatedAtError();
     }
@@ -154,7 +180,8 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
 
     devLogger.request('PUT', '/api/v1/deals/[id]', 200, 0, undefined, ctx.userId);
 
-    return NextResponse.json({ data: responseData });
+    const [projected] = await enforceFieldRead(actor, 'deals', [responseData]);
+    return attachStrippedFields(NextResponse.json({ data: projected }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'PUT /api/v1/deals/[id]');
     return handleError(error);
@@ -171,6 +198,13 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
+    // finder4 #1: the role and owner rules of DELETE /api/tenant/deals/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'deals.delete');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'deals', deals, id, 'admin'))) {
+      throw new NotFoundError('Deal');
+    }
 
     const [deleted] = await db.update(deals)
       .set({ 

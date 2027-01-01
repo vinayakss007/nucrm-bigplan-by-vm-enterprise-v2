@@ -48,7 +48,7 @@ function where(): { sql: string; params: unknown[] } {
 async function run(reportType: string, filters: unknown) {
   h.wheres = [];
   const mod = await import('@/app/api/tenant/reports/run/route');
-  const out = await mod.runReportForTenant(TENANT, { report_type: reportType, filters });
+  const out = await mod.runReportForTenant(tenantWideCtx(TENANT), { report_type: reportType, filters });
   return { out, mod };
 }
 
@@ -58,6 +58,15 @@ function render(mod: Record<string, unknown>, tableKey: string, field: string, r
 }
 
 beforeEach(() => { vi.clearAllMocks(); h.wheres = []; });
+
+// Finder2 #3: the executor takes the caller's AuthContext. A tenant-wide
+// platform context keeps these SQL-shape tests free of owner scope and field
+// rules (super-admins are exempt from both); report-builder-scope-audit.test.ts
+// covers a restricted caller.
+const tenantWideCtx = (tenantId: string) => ({
+  userId: '00000000-0000-4000-8000-000000000001', tenantId, roleSlug: 'superadmin',
+  permissions: { all: true }, isAdmin: true, isSuperAdmin: true,
+});
 
 describe('an operator object with no value is an operator object (#2662)', () => {
   it('a null test on a timestamp column is a null test, not a 400 about [object Object]', async () => {

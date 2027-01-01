@@ -13,6 +13,8 @@ import { users, passwordResets, sessions } from '@/drizzle/schema';
 import { eq, and, gt, isNull } from 'drizzle-orm';
 import { createHash } from 'crypto';
 import { hashPassword, createToken, hashToken, setSessionCookie } from '@/lib/auth/session';
+import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
+import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 import { newPasswordSchema } from '@/lib/api/schemas/auth';
 import { sendTelegramToUser } from '@/lib/email/service';
 import { logError } from '@/lib/errors-server';
@@ -73,15 +75,12 @@ export async function POST(request: NextRequest) {
       // link gets. Without this read, deletedAt was a flag on users and not a
       // revocation.
       const [live] = await tx
-        .select({ id: users.id })
+        .select({ id: users.id, totpEnabled: users.totpEnabled, isSuperAdmin: users.isSuperAdmin })
         .from(users)
         .where(and(eq(users.id, reset.userId), isNull(users.deletedAt)))
         .limit(1);
 
       if (!live) return null;
-
-      const sessionToken = await createToken(reset.userId);
-      const sessionTokenHash = await hashToken(sessionToken);
 
       // Update password
       await tx.update(users)
@@ -92,19 +91,29 @@ export async function POST(request: NextRequest) {
       await tx.delete(sessions)
         .where(eq(sessions.userId, reset.userId));
 
-      // Create new session
+      // #5302: a reset link proves control of the mailbox, not the second
+      // factor. A TOTP user gets no session here and signs in again with
+      // password + code; minting one would let a stolen inbox bypass 2FA.
+      if (live.totpEnabled) return { userId: reset.userId, sessionToken: null, sessionDays: 0, enroll: false };
+
+      // Same tenant "2FA required" gate as POST_login: without it a user sent to
+      // forced enrollment could reset their password into a full session.
+      const enroll = await loginRequiresTwoFactorEnrollment({ id: reset.userId, totpEnabled: live.totpEnabled, isSuperAdmin: live.isSuperAdmin }, tx);
+      const sessionDays = enroll ? TWO_FACTOR_ENROLLMENT_SESSION_DAYS : 30;
+      const sessionToken = await createToken(reset.userId, sessionDays, enroll ? TWO_FACTOR_ENROLLMENT_SCOPE : undefined);
+      const sessionTokenHash = await hashToken(sessionToken);
       await tx.insert(sessions).values({
         userId: reset.userId,
         tokenHash: sessionTokenHash,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + sessionDays * 24 * 60 * 60 * 1000),
       });
 
-      return { userId: reset.userId, sessionToken };
+      return { userId: reset.userId, sessionToken, sessionDays, enroll };
     });
 
     if (!claimed) return NextResponse.json({ error: 'Invalid or expired reset link' }, { status: 400 });
 
-    await setSessionCookie(claimed.sessionToken);
+    if (claimed.sessionToken) await setSessionCookie(claimed.sessionToken, claimed.sessionDays);
 
     // Send Telegram password change alert
     sendTelegramToUser({
@@ -114,9 +123,8 @@ export async function POST(request: NextRequest) {
       icon: '⚠️',
     }).catch((err) => logError({ error: err, context: 'auth/reset-password async side-effect' }));
 
-    return NextResponse.json({ ok: true });
- 
- 
+    if (!claimed.sessionToken) return NextResponse.json({ ok: true, requires_login: true });
+    return NextResponse.json(claimed.enroll ? { ok: true, requires_2fa_enrollment: true, redirect: TWO_FACTOR_SETUP_PATH } : { ok: true });
   } catch (err) {
     return apiError(err);
   }

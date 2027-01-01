@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useEffect } from 'react';
+import { AdminOnlyNotice } from '@/components/tenant/settings/admin-only-notice';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -42,7 +43,7 @@ function getStatusConfig(status: string) {
 const limit = 20;
 
 export default function WebhookLogsPage() {
-  // #5021: retry/purge answer 403 unless the caller is an admin (reads are open); hide them, don't 403 after the click.
+  // #5021: retry/purge answer 403 unless the caller is an admin; hide them, don't 403 after the click. The reads are admin-only too (finder4 #7).
   const { isAdmin, ready: identityReady } = useSettingsIdentity();
   const canManage = !identityReady || isAdmin;
   const [page, setPage] = useState(1);
@@ -60,6 +61,7 @@ export default function WebhookLogsPage() {
   const { data, isLoading: loading, error: logsError, refetch: refetchLogs } = useApiQuery<{ data?: WebhookLog[]; total?: number }>(
     ['tenant', 'webhooks', 'logs', { page, statusFilter, eventFilter }],
     `/api/tenant/webhooks/logs?${params}`,
+    { enabled: canManage },
   );
   const logs: WebhookLog[] = data?.data ?? [];
   const total = data?.total ?? 0;
@@ -104,6 +106,9 @@ export default function WebhookLogsPage() {
   const truncateUrl = (url: string, max = 40) => {
     return url.length > max ? url.slice(0, max) + '...' : url;
   };
+
+  // finder4 #7: the reads are admin-only too; say so instead of showing a 403.
+  if (identityReady && !isAdmin) return <AdminOnlyNotice what="webhook delivery logs" />;
 
   return (
     <div className="space-y-6 animate-fade-in">

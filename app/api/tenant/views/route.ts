@@ -10,7 +10,8 @@ import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { db } from '@/drizzle/db';
 import { savedViews } from '@/drizzle/schema';
 import { eq, and, or, desc, isNull } from 'drizzle-orm';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { savedViewCreateBodySchema } from '@/lib/api/schemas/rest-4';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 
@@ -64,19 +65,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const deny = requirePerm(ctx, 'contacts.view');
     if (deny) return deny;
 
-    const body = await readJsonBody(req);
-    const { name, entity_type, filters, columns, is_shared } = body;
-
-    if (!name || !entity_type) {
-      return NextResponse.json({ error: 'name and entity_type are required' }, { status: 400 });
-    }
-
-    // Validate filters is a plain object (not null, not array, not string)
-    if (filters !== undefined && filters !== null) {
-      if (typeof filters !== 'object' || Array.isArray(filters)) {
-        return NextResponse.json({ error: 'filters must be a plain object' }, { status: 400 });
-      }
-    }
+    const parsed = validateBody(savedViewCreateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { name, entity_type, filters, columns, is_shared } = parsed.data;
 
     const [view] = await db.insert(savedViews).values({
       tenantId: ctx.tenantId,

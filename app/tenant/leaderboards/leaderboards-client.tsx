@@ -10,6 +10,8 @@ import useSWR from 'swr';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from '@/components/charts/lazy-recharts';
 import type { FetchError } from '@/lib/swr-config';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { formatCurrency } from '@/lib/utils';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 type Metric = 'deals_won' | 'revenue' | 'activities' | 'conversion';
 type Period = 'week' | 'month' | 'quarter' | 'custom';
@@ -36,6 +38,7 @@ const PERIOD_LABELS: Record<Period, string> = {
 };
 
 export default function LeaderboardsPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const [metric, setMetric] = useState<Metric>('deals_won');
   const [period, setPeriod] = useState<Period>('month');
   const [customStart, setCustomStart] = useState('');
@@ -200,7 +203,7 @@ export default function LeaderboardsPage() {
 
               {/* Value */}
               <div className="font-semibold text-sm">
-                {metric === 'revenue' ? `$${entry.value.toLocaleString()}` :
+                {metric === 'revenue' ? formatCurrency(entry.value, workspaceCurrency) :
                  metric === 'conversion' ? `${entry.value}%` :
                  entry.value.toLocaleString()}
               </div>

@@ -19,6 +19,8 @@ import { ModuleRegistry } from '@/lib/modules/registry';
 import { isEnabled, AB_UI_FLAG_KEYS } from '@/lib/flags';
 import { AbFlagsProvider } from '@/components/shared/ab-flags-provider';
 import { logError } from '@/lib/errors-server';
+import { WorkspaceCurrencyProvider } from '@/hooks/use-workspace-currency';
+import { workspaceCurrencyFromSettings } from '@/lib/currency';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,6 +105,7 @@ export default async function TenantLayout({ children }: { children: React.React
     <BrandingProvider branding={branding}>
       <PlanFeatureScript planFeatures={planFeatures} isSuperAdmin={isSuperAdmin} />
       <ModuleProvider initialModules={initialModules}>
+      <WorkspaceCurrencyProvider currency={workspaceCurrencyFromSettings(ctx.tenant.settings)}>
       <TenantShell
         tenant={tenant} 
         profile={profile} 
@@ -116,6 +119,7 @@ export default async function TenantLayout({ children }: { children: React.React
         <AnnouncementBanner />
         {children}
       </TenantShell>
+      </WorkspaceCurrencyProvider>
       </ModuleProvider>
     </BrandingProvider>
     </AbFlagsProvider>

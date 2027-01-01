@@ -29,7 +29,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_test
           POSTGRES_USER: postgres
@@ -121,7 +121,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -140,7 +140,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_test
           POSTGRES_USER: postgres
@@ -166,7 +166,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -211,7 +211,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -289,7 +289,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -356,7 +356,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_test
           POSTGRES_USER: postgres
@@ -373,7 +373,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -445,7 +445,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - name: Every environment variable is documented or allowlisted
         run: node scripts/check-env-coverage.mjs
@@ -470,7 +470,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -491,7 +491,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -521,7 +521,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - name: Every declared log path is a path pm2 writes, and every tailed log is declared
         run: npm run guard:pm-log-paths
@@ -580,7 +580,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - name: Positive control — every rollback script runs, and owns only its own objects
         run: npm run guard:rollback-coverage
@@ -677,7 +677,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - name: Positive control — every byte-claiming helper actually measures bytes
         run: npm run guard:jsonb-size
@@ -748,7 +748,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - name: Positive control — the tree carries no unreviewed password literal
         run: npm run guard:seed-credential
@@ -808,7 +808,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -877,7 +877,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - run: npm ci
 
@@ -935,7 +935,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_sim
           POSTGRES_USER: postgres
@@ -951,7 +951,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
       - run: npm ci
       - name: Apply the measured 27-entry backlog and verify the ledger
@@ -976,7 +976,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_chain_verify
           POSTGRES_USER: postgres
@@ -995,7 +995,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -1021,7 +1021,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
 
       - name: Positive control — every reachable destructive script gates itself or is tolerated
         run: npm run guard:destructive-gate
@@ -1115,7 +1115,7 @@ jobs:
       SEED_PASSWORD: ${{ format('e2e-{0}A1!', github.run_id) }}
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_test
           POSTGRES_USER: postgres
@@ -1141,7 +1141,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci
@@ -1210,7 +1210,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_vocab
           POSTGRES_USER: postgres
@@ -1227,7 +1227,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
           cache: "npm"
 
       - run: npm ci

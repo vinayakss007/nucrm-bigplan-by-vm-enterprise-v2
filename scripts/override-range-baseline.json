@@ -33,15 +33,15 @@
       "parent": "webpack-bundle-analyzer",
       "name": "ws",
       "range": "^7.3.1",
-      "forced_by": "\"ws\": \"^8.23.1\"",
-      "reason": "Blanket ws floor set to clear the ws advisory (now ^8.23.1, GHSA-37G9-W4HG-H9QR). The only consumer it now forces: dev-time ANALYZE build path, default connect/send surface only. (lighthouse declared ws ^7.0.0 until 13.6.0 dropped the dependency, and the guard proved the approval stale.)"
+      "forced_by": "\"ws\": \"^8.23.4\"",
+      "reason": "Blanket ws floor set to clear the ws advisories (now ^8.23.4, GHSA-37G9-W4HG-H9QR; 2026-12-30: GHSA-RX28-C24H-X234, GHSA-W7P6-25GG-JPPR, GHSA-8862-65X6-997W, GHSA-25QV-J4H4-X525). The only consumer it now forces: dev-time ANALYZE build path, default connect/send surface only. (lighthouse declared ws ^7.0.0 until 13.6.0 dropped the dependency, and the guard proved the approval stale.)"
     },
     {
       "parent": "engine.io-client",
       "name": "ws",
       "range": "~8.21.0",
-      "forced_by": "\"ws\": \"^8.23.1\"",
-      "reason": "Force ws to the patched line (>=8.22.3, now ^8.23.1) to clear GHSA-37G9-W4HG-H9QR (ws memory-exhaustion DoS; vulnerable 8.0.0-8.22.2). Parent declares ~8.21.0, which has no patched ws 8.21.x release; engine.io-client only uses ws's stable connect/send surface, unchanged across 8.x."
+      "forced_by": "\"ws\": \"^8.23.4\"",
+      "reason": "Force ws to the patched line (>=8.22.3, now ^8.23.4) to clear GHSA-37G9-W4HG-H9QR and the four 2026-12-30 ws DoS advisories (ws memory-exhaustion DoS; vulnerable 8.0.0-8.22.2). Parent declares ~8.21.0, which has no patched ws 8.21.x release; engine.io-client only uses ws's stable connect/send surface, unchanged across 8.x."
     },
     {
       "parent": "exceljs",

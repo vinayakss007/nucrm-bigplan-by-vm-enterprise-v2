@@ -125,7 +125,8 @@ const OVERVIEW_ROWS = (): unknown[][] => [
   [{ w0: 0, w1: 1, w2: 0, w3: 0, w4: 5, w5: 0, w6: 0, w7: 2 }],
 ];
 
-const SCHEDULE_BODY = { name: 'Weekly funnel', type: 'funnel', frequency: 'weekly' };
+// #5308: `type` is held to chk_scheduled_reports_type; 'funnel' was never a value the table accepts.
+const SCHEDULE_BODY = { name: 'Weekly funnel', type: 'pipeline', frequency: 'weekly' };
 
 beforeEach(() => {
   selectResults = [];

@@ -188,7 +188,7 @@ async function cronRouteHandler(request: NextRequest) {
             // never fire and allSettled reports it as fulfilled, so rejected
             // reminder emails were doubly invisible.
             const emailResult = await sendEmail({
-              to: member.email,
+              to: member.email, tenantId: contract.tenantId,
               subject: `Contract "${contract.title}" expires in ${days} days`,
               html: renderEmailLayout({ title: 'Contract Renewal Reminder', bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px">
               <h2 style="color:#111827">Contract Renewal Reminder</h2>

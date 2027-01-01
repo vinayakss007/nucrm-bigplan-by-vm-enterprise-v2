@@ -11,7 +11,8 @@ import { users } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { concurrencyGuard } from '@/lib/api/concurrency';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { sidebarPrefsBodySchema } from '@/lib/api/schemas/rest-4';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -45,7 +46,9 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const limited = await rateLimitMutating(req, 'userPreferences', 'put');
     if (limited) return limited;
 
-    const body = await readJsonBody(req);
+    const parsed = validateBody(sidebarPrefsBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const { pinned, sections } = body;
 
     const [user] = await db

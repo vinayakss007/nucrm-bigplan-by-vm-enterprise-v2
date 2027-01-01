@@ -158,7 +158,9 @@ describe('SSO - Extended Coverage', () => {
       )).rejects.toThrow('Invalid SSO callback');
     });
 
-    it('creates new user and session for valid OIDC callback', async () => {
+    // finder3 #1: the legacy path has no domain proof, so it no longer creates
+    // accounts for whatever email the tenant's IdP asserts.
+    it('refuses to create a user for a valid OIDC callback on an unverified legacy provider', async () => {
       const { exchangeAndVerify } = await import('@/lib/auth/sso/oidc');
       (exchangeAndVerify as ReturnType<typeof vi.fn>).mockResolvedValue({ email: 'oidc-user@test.com', sub: 'sub-123' });
 
@@ -193,13 +195,12 @@ describe('SSO - Extended Coverage', () => {
       });
 
       const { handleSSOCallback } = await import('@/lib/auth/sso');
-      const result = await handleSSOCallback(
+      await expect(handleSSOCallback(
         't1', 'p1',
         { state: 's', code: 'auth-code-123' },
         { expectedState: 's' }
-      );
-      expect(result.email).toBe('oidc-user@test.com');
-      expect(result.token).toBe('mock-jwt-token');
+      )).rejects.toThrow(/only sign in existing members/);
+      expect(db.insert).not.toHaveBeenCalled();
     });
 
     it('handles OIDC error gracefully', async () => {

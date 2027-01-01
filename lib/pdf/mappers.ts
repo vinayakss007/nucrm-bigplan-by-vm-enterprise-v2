@@ -53,6 +53,8 @@ export interface InvoiceRow {
   notes?: string | null;
   terms?: string | null;
   footer?: string | null;
+  /** invoices.currency (ISO 4217); the PDF shows amounts in it. */
+  currency?: string | null;
 }
 
 /** The quote row shape (projected select from the quotes route). */
@@ -69,6 +71,11 @@ export interface QuoteRow {
   contactLastName?: string | null;
   contactEmail?: string | null;
   companyName?: string | null;
+  /**
+   * The quote's currency. quotes has no currency column: callers resolve it
+   * from metadata.currency or the workspace currency (quoteCurrencyFromMetadata).
+   */
+  currency?: string | null;
 }
 
 /** The contract row shape (full-row select from the contracts table). */
@@ -84,6 +91,11 @@ export interface ContractRow {
   billingFrequency?: string | null;
   terms?: string | null;
   notes?: string | null;
+  /**
+   * contracts has no currency column (#5402): callers pass the workspace
+   * currency (workspaceCurrencyFromSettings).
+   */
+  currency?: string | null;
 }
 
 /** A contact/company row joined onto a contract. */
@@ -138,6 +150,7 @@ export function mapInvoiceToPdfData(
     notes: invoice.notes ?? null,
     terms: invoice.terms ?? null,
     footer: invoice.footer ?? null,
+    currency: invoice.currency ?? null,
   };
 }
 
@@ -163,6 +176,7 @@ export function mapQuoteToPdfData(
     lineItems: mapLineItems(lineItems),
     totals: { total: quote.totalAmount ?? null },
     notes: quote.notes ?? null,
+    currency: quote.currency ?? null,
   };
 }
 
@@ -177,6 +191,7 @@ export function mapContractToPdfData(
 ): ContractPdfData {
   return {
     brandName,
+    currency: contract.currency ?? null,
     contractNumber: contract.contractNumber ?? null,
     title: contract.title ?? null,
     status: contract.status ?? null,

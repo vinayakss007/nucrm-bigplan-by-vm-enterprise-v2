@@ -7,7 +7,7 @@
  * #4628 — booking creation: happy path, collision, unique-violation race,
  * invalid slot, and that the tenant always comes from the resolved link.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const H = vi.hoisted(() => {
   const state: {
@@ -37,6 +37,12 @@ const H = vi.hoisted(() => {
       from: (t: { __table: string }) => ({
         where: () => ({
           limit: async () => state.selectRows[t.__table] ?? [],
+        }),
+        // finder4 #6: the contact-limit read joins tenants to plans.
+        innerJoin: () => ({
+          where: () => ({
+            limit: async () => state.selectRows['tenantPlan'] ?? [],
+          }),
         }),
       }),
     }),
@@ -96,6 +102,7 @@ vi.mock('@/drizzle/schema', () => ({
   activities: { __table: 'activities' },
   tasks: { __table: 'tasks' },
   tenants: { __table: 'tenants' },
+  plans: { __table: 'plans' },
 }));
 
 vi.mock('drizzle-orm', () => ({
@@ -239,5 +246,35 @@ describe('createBooking', () => {
     for (const insert of H.inserted) {
       expect(insert.vals.tenantId).not.toBe('tenant-B');
     }
+  });
+});
+
+describe('the plan contact limit applies to a new guest (finder4 #6)', () => {
+  const prev = process.env['USAGE_LIMITS'];
+  beforeEach(() => { process.env['USAGE_LIMITS'] = 'on'; });
+  afterEach(() => { if (prev === undefined) delete process.env['USAGE_LIMITS']; else process.env['USAGE_LIMITS'] = prev; });
+
+  it('refuses a new guest when the workspace is at its contact limit, and writes nothing', async () => {
+    H.selectRows['tenantPlan'] = [{ current: 100, max: 100 }];
+    const result = await createBooking('intro-call', INPUT, NOW);
+    expect(result).toEqual({ ok: false, reason: 'contact_limit' });
+    expect(H.inserted).toEqual([]);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('books when there is room', async () => {
+    H.selectRows['tenantPlan'] = [{ current: 99, max: 100 }];
+    expect((await createBooking('intro-call', INPUT, NOW)).ok).toBe(true);
+  });
+
+  it('an unlimited plan (null max) books', async () => {
+    H.selectRows['tenantPlan'] = [{ current: 5000, max: null }];
+    expect((await createBooking('intro-call', INPUT, NOW)).ok).toBe(true);
+  });
+
+  it('an existing contact needs no new seat in the limit', async () => {
+    H.selectRows.contacts = [{ id: 'existing-contact' }];
+    H.selectRows['tenantPlan'] = [{ current: 100, max: 100 }];
+    expect((await createBooking('intro-call', INPUT, NOW)).ok).toBe(true);
   });
 });

@@ -74,11 +74,17 @@ function AcceptInviteContent() {
         });
       }
 
-      await fetchJsonOrThrow('/api/auth/accept-invite', {
+      const accepted = await fetchJsonOrThrow<{ requires_2fa_enrollment?: boolean }>('/api/auth/accept-invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       });
+      // #5303: this workspace requires 2FA and the account has none yet.
+      if (accepted?.requires_2fa_enrollment) {
+        toast.success('Invitation accepted. This workspace requires two-factor sign-in; set it up now.');
+        router.push('/auth/two-factor-setup');
+        return;
+      }
       toast.success(inviteWelcomeMessage(invitation));
       router.push('/tenant/dashboard');
       router.refresh();

@@ -17,7 +17,8 @@ import { leadWarmingReplies, leadWarmingMessages } from '@/drizzle/schema/lead-w
 import { contacts } from '@/drizzle/schema';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { processIncomingReply } from '@/lib/lead-warming/reply-analyzer';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { leadWarmingReplyBodySchema } from '@/lib/api/schemas/api-b-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 
@@ -91,12 +92,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
     }
 
-    const body = await readJsonBody(req);
-    const { message_id, reply_content, channel } = body;
-
-    if (!message_id || !reply_content) {
-      return NextResponse.json({ error: 'message_id and reply_content are required' }, { status: 400 });
-    }
+    const parsed = validateBody(leadWarmingReplyBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { message_id, reply_content, channel } = parsed.data;
 
     // Verify the message belongs to this tenant
     const [msg] = await db.select({ id: leadWarmingMessages.id })

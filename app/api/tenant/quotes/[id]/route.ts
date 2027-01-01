@@ -9,7 +9,7 @@ import { logError } from '@/lib/errors-server';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { documentTotal, money } from '@/lib/money';
 import { db } from '@/drizzle/db';
-import { quotes, quoteLineItems } from '@/drizzle/schema';
+import { quotes, quoteLineItems, tenants } from '@/drizzle/schema';
 import { eq, and, asc, sql, inArray, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { withConcurrencyGuard } from '@/lib/concurrency';
@@ -18,10 +18,12 @@ import { transitionStatus } from '@/lib/state/transition';
 import { allowedFromStatus as transitionFrom } from '@/lib/state/transitions';
 import { updatedAtMs } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { updateQuoteByIdSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
 import { apiFail } from '@/lib/api/api-envelope';
+import { quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 
 export const GET = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -62,7 +64,11 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       const { tenantId: _ltid, ...safe } = li as typeof li & { tenantId?: string };
       return safe;
     });
-    return NextResponse.json({ data: safeRow, line_items: safeLineItems });
+    // #5402: the quote's own currency (metadata.currency), else the workspace's.
+    // Additive, like line_items: the offer console formats amounts in it.
+    const [tenant] = await db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, ctx.tenantId)).limit(1);
+    const currency = quoteCurrencyFromMetadata(row.metadata, workspaceCurrencyFromSettings(tenant?.settings));
+    return NextResponse.json({ data: safeRow, line_items: safeLineItems, currency });
  
  
   } catch (err) {
@@ -82,7 +88,9 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (deny) return deny;
 
     const quoteId = (await params).id;
-    const body = await readJsonBody(req);
+    const validated = validateBody(updateQuoteByIdSchema, await readJsonBody(req));
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
 
     // Validate numeric fields.
     // #2256: reject negative money values (subtotal/tax/discount/totalAmount)
@@ -91,7 +99,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     const numericFields = ['subtotal', 'discount', 'tax', 'totalAmount'] as const;
     for (const field of numericFields) {
       if (body[field] !== undefined) {
-        const v = parseFloat(body[field]);
+        const v = parseFloat(String(body[field]));
         if (isNaN(v)) {
           return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be a valid number`), { status: 400 });
         }
@@ -123,7 +131,8 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     const allowedFields: Partial<typeof quotes.$inferInsert> = {};
     const mutable = ['title', 'status', 'subtotal', 'discount', 'tax', 'totalAmount', 'expiresAt', 'notes', 'terms'] as const;
     for (const key of mutable) {
-      if (body[key] !== undefined) allowedFields[key] = body[key];
+      // Values keep the shapes the handler always wrote (money normalised above).
+      if (body[key] !== undefined) (allowedFields as Record<string, unknown>)[key] = body[key];
     }
 
     // Handle status-specific timestamp updates

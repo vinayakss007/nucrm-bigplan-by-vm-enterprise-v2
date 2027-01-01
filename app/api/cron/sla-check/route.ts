@@ -347,7 +347,7 @@ async function sendBreachNotification(
       // #3045: sendEmail resolves {success:false} — the .catch() could never
       // fire, so escalation emails rejected by the provider were invisible.
       const emailResult = await sendEmail({
-        to: user.email,
+        to: user.email, tenantId: ticket.tenantId,
         subject: `[SLA ${severity}] ${breachLabel} overdue: ${ticket.subject}`,
         html: renderEmailLayout({ title: `SLA ${breachLabel} overdue: ${ticket.subject}`, bodyHtml: `<div style="max-width:600px;margin:0 auto;padding:32px">
           <h3 style="color:#dc2626">SLA ${breachLabel} breach</h3>

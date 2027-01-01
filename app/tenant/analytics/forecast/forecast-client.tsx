@@ -15,6 +15,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 // from root); coerce in-body to preserve exact output.
 type TooltipFormatter = NonNullable<ComponentProps<typeof Tooltip>['formatter']>;
 import { getStageProbability, calculateWeightedValue } from '@/lib/forecast';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Deal {
   id: string;
@@ -35,6 +36,7 @@ interface MonthlyForecast {
 }
 
 export default function ForecastPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const { data: dealsRes, error: dealsErr, mutate } = useSWR('/api/tenant/deals?limit=500');
   const deals = useMemo(() => (dealsRes?.data ?? []) as Deal[], [dealsRes?.data]);
   const loading = !dealsRes && !dealsErr;
@@ -156,10 +158,10 @@ export default function ForecastPage() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total Pipeline', value: formatCurrency(totalPipeline), icon: DollarSign, color: 'text-violet-600', bg: 'bg-violet-50 dark:bg-violet-950/20' },
-          { label: 'Weighted Forecast', value: formatCurrency(weightedForecast), icon: Target, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/20' },
+          { label: 'Total Pipeline', value: formatCurrency(totalPipeline, workspaceCurrency), icon: DollarSign, color: 'text-violet-600', bg: 'bg-violet-50 dark:bg-violet-950/20' },
+          { label: 'Weighted Forecast', value: formatCurrency(weightedForecast, workspaceCurrency), icon: Target, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/20' },
           { label: 'Deal Count', value: String(dealCount), icon: BarChart3, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-950/20' },
-          { label: 'Avg Deal Size', value: formatCurrency(avgDealSize), icon: TrendingUp, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/20' },
+          { label: 'Avg Deal Size', value: formatCurrency(avgDealSize, workspaceCurrency), icon: TrendingUp, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/20' },
         ].map(s => (
           <div key={s.label} className="admin-card p-4 rounded-xl border border-border">
             <div className="flex items-center gap-2 mb-1">
@@ -181,8 +183,8 @@ export default function ForecastPage() {
             <BarChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
               <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-              <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}k`} />
-              <Tooltip formatter={((val) => formatCurrency(Number(val ?? 0))) as TooltipFormatter} />
+              <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => `${formatCurrency(Math.round(v / 1000), workspaceCurrency)}k`} />
+              <Tooltip formatter={((val) => formatCurrency(Number(val ?? 0), workspaceCurrency)) as TooltipFormatter} />
               <Bar dataKey="pipeline" fill="#8b5cf6" name="Pipeline" radius={[4, 4, 0, 0]} opacity={0.3} />
               <Bar dataKey="weighted" fill="#8b5cf6" name="Weighted" radius={[4, 4, 0, 0]} />
             </BarChart>
@@ -246,13 +248,13 @@ export default function ForecastPage() {
                       ).replace(/_/g, " ")}
                     </td>
                     <td className="px-4 py-2.5 text-right">
-                      {formatCurrency(parseFloat(String(d.amount || 0)))}
+                      {formatCurrency(parseFloat(String(d.amount || 0)), workspaceCurrency)}
                     </td>
                     <td className="px-4 py-2.5 text-right">
                       {Math.round(d.probability * 100)}%
                     </td>
                     <td className="px-4 py-2.5 text-right font-semibold text-violet-600">
-                      {formatCurrency(d.weightedValue)}
+                      {formatCurrency(d.weightedValue, workspaceCurrency)}
                     </td>
                   </tr>
                 ))

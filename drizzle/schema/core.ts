@@ -59,7 +59,7 @@ export const tenants = pgTable('tenants', {
     subdomainIdx: index('idx_tenants_subdomain').on(table.subdomain),
     statusIdx: index('idx_tenants_status').on(table.status),
     metadataGinIdx: utils.metadataIdx(table),
-  
+    subdomainLowerLiveUnique: uniqueIndex('uq_tenants_subdomain_lower_live').on(sql`lower(${table.subdomain})`).where(sql`${table.subdomain} IS NOT NULL AND ${table.deletedAt} IS NULL`), customDomainLowerLiveUnique: uniqueIndex('uq_tenants_custom_domain_lower_live').on(sql`lower(${table.customDomain})`).where(sql`${table.customDomain} IS NOT NULL AND ${table.deletedAt} IS NULL`), // #5306 / 0164: one live workspace per host, case-insensitive (one line: docs cite core.ts line numbers)
   drz2255_idx_tenants_short_code: uniqueIndex('idx_tenants_short_code_live').on(table.shortCode).where(sql`${table.deletedAt} IS NULL AND (short_code IS NOT NULL)`),
   drz2255_idx_tenants_owner_id: index('idx_tenants_owner_id').on(table.ownerId),};
 });

@@ -233,7 +233,7 @@ export const createDealSchema = z.object({
   company_id: uuid,
   assigned_to: uuid,
   description: z.string().trim().max(2000).nullable().optional(),
-  metadata: z.record(z.string(), z.unknown()).optional().default({}),
+  metadata: z.record(z.string(), z.unknown()).optional().default({}), custom_fields: z.record(z.string(), z.unknown()).optional(),
 });
 
 // #2627: `.partial()` inherits `.default()`, so a PATCH body that omitted
@@ -368,7 +368,7 @@ const taskFieldsSchema = z.object({
   description: z.string().trim().max(2000).nullable().optional(),
   status: z.enum(['pending', 'in_progress', 'completed', 'cancelled', 'deferred', 'on_hold']).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
-  due_date: z.string().date().optional().nullable(),
+  due_date: /* timestamptz: a date or an offset datetime, as /api/v1 takes */ z.union([z.string().date(), z.string().datetime({ offset: true })]).optional().nullable(),
   contact_id: uuid,
   deal_id: uuid,
   company_id: uuid,

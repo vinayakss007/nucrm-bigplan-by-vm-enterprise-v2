@@ -395,7 +395,7 @@ function SearchPageContent() {
         <div className="text-center py-16">
           <Search className="w-12 h-12 text-muted-foreground/20 mx-auto mb-4" />
           <p className="text-base font-semibold text-muted-foreground">Start typing to search</p>
-          <p className="text-sm text-muted-foreground/60 mt-1">Search contacts by name, email, phone or company</p>
+          <p className="text-sm text-muted-foreground mt-1">Search contacts by name, email, phone or company</p>
         </div>
       )}
     </div>

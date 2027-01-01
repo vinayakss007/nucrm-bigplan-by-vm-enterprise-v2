@@ -17,6 +17,7 @@ import { documents } from '@/drizzle/schema/documents';
 import { eq, and, asc, sql, isNull } from 'drizzle-orm';
 import { setTenantContext, withTenantContext, NO_USER_SENTINEL, type RlsTransaction } from '@/lib/db/rls';
 import { setPortalLookupContext } from '@/lib/db/portal-lookup-context';
+import { hashSignerToken } from './esignature-token';
 import type { Signer, SigningRequest, SigningStatus, SigningEventType } from './esignature';
 
 // ── Built-in (internal) signer flow ───────────────────
@@ -58,9 +59,13 @@ export interface InternalSignerView {
  */
 export async function getInternalSigningByToken(token: string): Promise<InternalSignerView | null> {
   if (!token) return null;
+  // Migration 0168: signers store only `tokenHash` (SHA-256 hex, the
+  // lib/auth/token-hash.ts convention). The presented token is hashed before it
+  // reaches SQL or the GUC, and the 0168 policy arm compares the digest.
+  const tokenHash = hashSignerToken(token);
 
   return db.transaction(async (tx) => {
-    await setPortalLookupContext({ accessToken: token }, tx);
+    await setPortalLookupContext({ accessToken: tokenHash }, tx);
 
     // The containment test is the policy's own expression, so the SQL matches the
     // rows RLS will admit instead of scanning 500 requests in JS and hoping the
@@ -69,7 +74,7 @@ export async function getInternalSigningByToken(token: string): Promise<Internal
     const row = await tx.query.signingRequests.findFirst({
       where: and(
         eq(signingRequests.provider, 'internal'),
-        sql`${signingRequests.signers} @> jsonb_build_array(jsonb_build_object('token', ${token}::text))`,
+        sql`${signingRequests.signers} @> jsonb_build_array(jsonb_build_object('tokenHash', ${tokenHash}::text))`,
       ),
       orderBy: (r, { desc }) => [desc(r.createdAt)],
     });
@@ -81,7 +86,7 @@ export async function getInternalSigningByToken(token: string): Promise<Internal
     // of a multi-signer document — and it keeps #2380's property that a token
     // matching no signer costs no `documents` read.
     const signers = (row.signers as Signer[]) || [];
-    const signer = signers.find((s) => s.token === token);
+    const signer = signers.find((s) => s.tokenHash === tokenHash);
     if (!signer) return null;
 
     await setTenantContext(row.tenantId, NO_USER_SENTINEL, tx);
@@ -147,7 +152,7 @@ export async function writeInternalSignerEvent(
 
   const now = new Date().toISOString();
   const updatedSigners: Signer[] = request.signers.map((s) => {
-    if (s.token !== view.signer.token) return s;
+    if (s.tokenHash !== view.signer.tokenHash) return s;
     if (event === 'signed') return { ...s, signedAt: now };
     if (event === 'declined') return { ...s, declinedAt: now };
     return s;

@@ -35,6 +35,7 @@ import { eq } from 'drizzle-orm';
 import { getProviderKey, type KeyType } from './secrets';
 import { deductCredits, isCentralizedProvider, releaseCredits, reserveCredits } from './credits';
 import { safeFetch } from '@/lib/security/ssrf';
+import { withConnectionReleased } from '@/lib/db/request-connection'; // a provider call (up to 30 s) holds no pooled client (finding 5)
 import { logActivity } from './activity-log';
 import { openAIChatCompletionsUrl } from './openai-url';
 import { providerErrorDetail } from './provider-error';
@@ -120,7 +121,12 @@ const PROVIDER_DEFAULTS: Record<string, ProviderConfig> = {
   // must be 1"), so the field is omitted for it in callProvider; the shown
   // value is the provider's own default rather than a knob we control.
   subq:      { enabled: false, default_model: 'subq-savant-1.4',          temperature: 1,   max_tokens: 1024, fallback_priority: 7, base_url: 'https://api.subq.ai' },
+  freeai:    { enabled: false, default_model: 'auto/coding:free',         temperature: 0.4, max_tokens: 1024, fallback_priority: 8, base_url: 'https://www.freeai.com/api/v1' },
 };
+
+// FreeAI's free routes think for 500-900 tokens before answering (2026-12-30), emptying
+// the callers' 256-500 budgets; its OpenRouter-style `reasoning` switch turns that off.
+const NO_REASONING_PROVIDERS = new Set(['freeai']);
 
 async function loadProviderConfigs(tenantId: string): Promise<Record<string, ProviderConfig>> {
   const [t] = await db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
@@ -171,8 +177,10 @@ async function callOpenAILike(
   messages: GatewayMessage[],
   max_tokens: number,
   temperature: number | undefined,
+  extra: Record<string, unknown> = {},
 ): Promise<ProviderCall> {
   const body = {
+    ...extra,
     model,
     max_tokens,
     // Omitted for providers that reject a non-default value (SubQ: only 1).
@@ -308,7 +316,8 @@ async function callProvider(
 
   // Everything else (openai, groq, opencode, custom, any new provider) → OpenAI-compatible
   const url = baseUrlOverride || cfg.base_url || getDefaultBaseUrl(provider);
-  return callOpenAILike(url, apiKey, model, req.system, req.messages, max_tokens, openAiTemperature);
+  return callOpenAILike(url, apiKey, model, req.system, req.messages, max_tokens, openAiTemperature,
+    NO_REASONING_PROVIDERS.has(provider) ? { reasoning: { enabled: false } } : {});
 }
 
 /** Fallback base URLs for named providers. Custom providers must supply a base_url. */
@@ -319,6 +328,7 @@ function getDefaultBaseUrl(provider: string): string {
     case 'opencode':  return 'https://opencode.ai/zen';
     case 'deepseek':  return 'https://api.deepseek.com';
     case 'subq':      return 'https://api.subq.ai';
+    case 'freeai':    return 'https://www.freeai.com/api/v1';
     default:          return '';  // custom providers must have base_url set
   }
 }
@@ -401,7 +411,7 @@ export async function chat(req: GatewayRequest): Promise<GatewayResponse> {
       const modelOverride = keyData?.modelOverride ?? null;
 
       try {
-        const result = await callProvider(provider, cfg, apiKey, baseUrlOverride, modelOverride, outbound);
+        const result = await withConnectionReleased(() => callProvider(provider, cfg, apiKey, baseUrlOverride, modelOverride, outbound));
         const latencyMs = Date.now() - start;
         const costCents = estimateCostCents(result.model, result.tokensIn, result.tokensOut);
 

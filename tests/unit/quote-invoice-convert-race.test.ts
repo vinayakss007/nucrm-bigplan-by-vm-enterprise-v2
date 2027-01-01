@@ -124,6 +124,8 @@ vi.mock('@/drizzle/schema', () => ({
   },
   invoiceLineItems: { id: 'invoice_line_items.id' },
   activities: { id: 'activities.id' },
+  // read for the workspace currency (finder2 #9)
+  tenants: { id: 'tenants.id', settings: 'tenants.settings' },
 }));
 vi.mock('drizzle-orm', () => ({
   eq: vi.fn((a: unknown, b: unknown) => ({ eq: [a, b] })),
@@ -139,7 +141,8 @@ vi.mock('@/lib/auth/middleware', () => ({
 vi.mock('@/lib/api/with-api-route', () => ({
   withApiRoute: <H>(handler: H): H => handler,
 }));
-vi.mock('@/lib/api/validate', () => ({
+vi.mock('@/lib/api/validate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/validate')>()),
   readJsonBody: vi.fn(async (req: { json(): Promise<unknown> }) => req.json()),
 }));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn(async () => undefined) }));
@@ -183,7 +186,8 @@ describe('POST .../convert-to-invoice — quote→invoice race (#2228 / #2257)',
     const res = await call();
     expect(res.status).toBe(409);
     const body = await res.json();
-    expect(body).toMatchObject({ error: expect.any(String), invoiceId: WINNER_INVOICE });
+    // Flow review: the 409 carries the invoice in the canonical envelope's details.
+    expect(body).toMatchObject({ ok: false, error: { code: 'ALREADY_CONVERTED', details: { invoiceId: WINNER_INVOICE } } });
 
     // The race-loser must NOT burn the invoice-number retry loop — every
     // retry would violate the same quote constraint.
@@ -229,7 +233,7 @@ describe('POST .../convert-to-invoice — quote→invoice race (#2228 / #2257)',
     const res = await call();
     expect(res.status).toBe(409);
     const body = await res.json();
-    expect(body.invoiceId).toBe(WINNER_INVOICE);
+    expect(body.error.details.invoiceId).toBe(WINNER_INVOICE);
     expect(m.db.transaction).not.toHaveBeenCalled();
   });
 });

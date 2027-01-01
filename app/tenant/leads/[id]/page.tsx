@@ -8,7 +8,10 @@ import { db } from '@/drizzle/db';
 import { leads, users, contacts, tenantMembers, products, services, teams, followUps } from '@/drizzle/schema';
 import { eq, and, sql, desc, or, ilike } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
+import { isUuid } from '@/lib/id';
 import LeadDetailClient from '@/components/tenant/lead-detail-client';
+import RecordVisit from '@/components/shared/record-visit';
+import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import RecordNextAction from '@/components/tenant/records/record-next-action';
 import type { Lead, Activity, RelatedContact } from '@/components/tenant/lead-detail-client';
 import { withTenantScope } from '@/lib/api/with-api-route';
@@ -26,6 +29,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
   return withTenantScope(async () => {
   const ctx = await requireTenantCtx();
   const { id } = await params;
+  if (!isUuid(id)) notFound(); // #5361: a non-UUID id (e.g. /import, /new) is a 404, not a failed DB cast
   
   // Get lead details
   const [lead] = await db.select({
@@ -52,6 +56,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
     contact_id: leads.contactId,
     created_by: leads.createdBy,
     created_at: leads.createdAt,
+    updated_at: leads.updatedAt,
     // What the lead is a request for, and its owning team (WF-02/WF-04)
     requested_product_id: leads.requestedProductId,
     requested_service_id: leads.requestedServiceId,
@@ -160,6 +165,8 @@ export default async function LeadDetailPage({ params }: PageProps) {
 
   return (
     <>
+    <RecordVisit type="lead" id={id} label={`${lead.first_name ?? ''} ${lead.last_name ?? ''}`.trim() || lead.company_name} />
+    <BreadcrumbLabel label={`${lead.first_name ?? ''} ${lead.last_name ?? ''}`.trim() || lead.company_name} />
     <RecordNextAction entityType="lead" entityId={id} contactId={lead.contact_id ?? null} contactEmail={lead.email ?? null} />
     <LeadDetailClient key={id}
       lead={stripNulls(leadWithCreator) as unknown as Lead}

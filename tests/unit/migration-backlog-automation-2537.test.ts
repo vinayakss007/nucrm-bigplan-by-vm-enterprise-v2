@@ -11,7 +11,7 @@
  * exists on PostgreSQL 16, so the apply aborted midway. This file pins the
  * corrected catalog accessors and the pure helpers the owner script uses.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -48,7 +48,14 @@ describe('journal', () => {
     const entries = readJournalEntries();
     expect(entries.length).toBeGreaterThan(126);
     expect(entries[0].tag).toBe('0000_init');
-    expect(entries[entries.length - 1].tag).toMatch(/^0162_/); // #5206 appended 0162_plan_display_names
+    // The newest up-file on disk is the last journal entry. Derived rather than
+    // pinned, so the next migration does not have to edit this test (#5401).
+    const newest = readdirSync(join(ROOT, 'drizzle', 'migrations'))
+      .filter((f) => /^\d{4}_.+\.sql$/.test(f) && !f.endsWith('.down.sql'))
+      .sort()
+      .at(-1)!
+      .replace(/\.sql$/, '');
+    expect(entries[entries.length - 1].tag).toBe(newest);
   });
 });
 

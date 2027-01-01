@@ -17,6 +17,7 @@ import { hashPassword } from '@/lib/auth/session';
 import { logSuperAdminAction } from '@/lib/audit/super-admin';
 import { invalidateTenantCache } from '@/lib/cache';
 import { addJob } from '@/lib/queue';
+import { jobIdFor } from '@/lib/queue/job-id';
 import { concurrencyGuard, updatedAtMs } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
@@ -408,7 +409,9 @@ export const DELETE = withApiRoute(async (request: NextRequest) => {
       //   - Third-party integrations (WhatsApp, Twilio, SendGrid contacts)
       //   - Calendar sync OAuth tokens (Google, Outlook)
       //   - Queued webhook deliveries that reference this tenant
-      await addJob('tenant-cleanup', { tenantId: id });
+      // One hard-deleted tenant needs one cleanup: a repeated delete request
+      // for the same id must not queue a second sweep of its resources.
+      await addJob('tenant-cleanup', { tenantId: id }, { jobId: jobIdFor('tenant-cleanup', id) });
     } else {
       // #2393: this is an UPDATE, so backup_schedules' `ON DELETE cascade`
       // cannot fire and the tenant's schedule would stay enabled=true —

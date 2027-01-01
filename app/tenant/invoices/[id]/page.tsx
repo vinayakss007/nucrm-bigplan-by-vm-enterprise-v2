@@ -16,6 +16,8 @@ import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { RecurringPanel } from '@/components/tenant/invoices/recurring-panel';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Invoice {
   id: string;
@@ -39,6 +41,7 @@ interface Invoice {
   footer: string | null;
   contactId: string | null;
   companyId: string | null;
+  dealId?: string | null;
   quoteId: string | null;
   orderId: string | null;
   paymentMethod: string | null;
@@ -79,6 +82,7 @@ export default function InvoiceDetailPage() {
     { enabled: !!id },
   );
   const invoice = data?.data;
+  const workspaceCurrency = useWorkspaceCurrency();
   // A refused read is not "this invoice does not exist": 404 is the only
   // answer that means that (the route scopes by tenant and 404s on no match).
   const failed = Boolean(error) && !data;
@@ -218,7 +222,7 @@ export default function InvoiceDetailPage() {
     );
   }
 
-  const fmt = (v: string | null | undefined) => v ? `$${parseFloat(v).toFixed(2)}` : '$0.00';
+  const fmt = (v: string | null | undefined) => formatMoney(v ?? 0, invoice?.currency ?? workspaceCurrency);
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
@@ -443,26 +447,17 @@ export default function InvoiceDetailPage() {
             </div>
           </div>
 
-          {/* Contact/Company */}
-          {(invoice.contactId || invoice.companyId) && (
+          {/* Contact/Company/Deal (flow review: the deal was not linked) */}
+          {(invoice.contactId || invoice.companyId || invoice.dealId) && (
             <div className="admin-card p-4 sm:p-6">
               <div className="flex gap-6">
-                {invoice.contactId && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Contact</p>
-                    <Link href={`/tenant/contacts/${invoice.contactId}`} className="text-sm text-violet-600 hover:underline">
-                      View Contact
-                    </Link>
+                {([['Contact', 'contacts', invoice.contactId], ['Company', 'companies', invoice.companyId], ['Deal', 'deals', invoice.dealId]] as const)
+                  .filter(([, , ref]) => ref).map(([label, path, ref]) => (
+                  <div key={path}>
+                    <p className="text-xs text-muted-foreground mb-1">{label}</p>
+                    <Link href={`/tenant/${path}/${ref}`} className="text-sm text-violet-600 hover:underline">View {label}</Link>
                   </div>
-                )}
-                {invoice.companyId && (
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-1">Company</p>
-                    <Link href={`/tenant/companies/${invoice.companyId}`} className="text-sm text-violet-600 hover:underline">
-                      View Company
-                    </Link>
-                  </div>
-                )}
+                ))}
               </div>
             </div>
           )}

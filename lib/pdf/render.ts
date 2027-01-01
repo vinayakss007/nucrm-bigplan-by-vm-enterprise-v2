@@ -29,6 +29,7 @@ import type {
   QuotePdfData,
   ReportPdfData,
 } from '@/lib/pdf/types';
+import { DEFAULT_CURRENCY, formatMoney, normalizeCurrencyCode } from '@/lib/currency';
 
 /** Default accent color used for headings (no brand-color column exists yet). */
 const ACCENT = '#7c3aed';
@@ -37,13 +38,33 @@ const BORDER = '#e5e7eb';
 const PAGE_MARGIN = 50;
 
 /**
- * Currency formatter mirroring the existing routes' Intl.NumberFormat 'en-US'
- * USD formatting. Null/undefined/unparseable amounts render as $0.00.
+ * Characters the built-in Helvetica (WinAnsi) font can draw: printable ASCII,
+ * Latin-1 and the cp1252 extras (which include the euro sign).
  */
-function formatCurrency(amount: Money | undefined): string {
-  const num = typeof amount === 'string' ? parseFloat(amount) : amount ?? 0;
-  const safe = Number.isFinite(num as number) ? (num as number) : 0;
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(safe);
+const WIN_ANSI_EXTRAS = new Set(Array.from('\u20AC\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u017D\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u017E\u0178'));
+
+function isWinAnsi(text: string): boolean {
+  for (const ch of text) {
+    const code = ch.codePointAt(0)!;
+    if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) continue;
+    if (WIN_ANSI_EXTRAS.has(ch)) continue;
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Formats an amount in the document's own currency (finder2 #9: this was
+ * hard-coded to USD). Null/undefined/unparseable amounts render as 0. When the
+ * symbol is one Helvetica cannot draw (for example the rupee sign), the ISO
+ * code is shown instead ("INR 1,234.50") so the PDF never prints a blank box.
+ */
+function formatCurrency(amount: Money | undefined, currency: string | null | undefined): string {
+  const formatted = formatMoney(amount, currency);
+  if (isWinAnsi(formatted)) return formatted;
+  const num = toNumber(amount);
+  const code = normalizeCurrencyCode(currency) ?? DEFAULT_CURRENCY;
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, currencyDisplay: 'code' }).format(num);
 }
 
 /** Coerce a Money value to a finite number (0 fallback). */
@@ -206,7 +227,7 @@ function drawTable(
 }
 
 /** Line-items table shared by invoice/quote. */
-function drawLineItems(doc: PDFKit.PDFDocument, items: PdfLineItem[]): void {
+function drawLineItems(doc: PDFKit.PDFDocument, items: PdfLineItem[], currency: string | null | undefined): void {
   doc.moveDown(1);
   if (!items || items.length === 0) {
     doc.fontSize(10).fillColor(MUTED).font('Helvetica-Oblique').text('No line items.');
@@ -216,9 +237,9 @@ function drawLineItems(doc: PDFKit.PDFDocument, items: PdfLineItem[]): void {
   const rows = items.map((item) => [
     item.description?.trim() || 'Item',
     formatQuantity(item.quantity),
-    formatCurrency(item.unitPrice),
+    formatCurrency(item.unitPrice, currency),
     // total is authoritative (already includes per-line discount/tax); do not recompute.
-    formatCurrency(item.total),
+    formatCurrency(item.total, currency),
   ]);
   drawTable(
     doc,
@@ -233,7 +254,7 @@ function drawLineItems(doc: PDFKit.PDFDocument, items: PdfLineItem[]): void {
 }
 
 /** Totals block. Zero/absent rows are omitted, matching current HTML behavior. */
-function drawTotals(doc: PDFKit.PDFDocument, totals: PdfTotals | undefined): void {
+function drawTotals(doc: PDFKit.PDFDocument, totals: PdfTotals | undefined, currency: string | null | undefined): void {
   if (!totals) return;
   const rows: Array<{ label: string; value: string; emphasize?: boolean; danger?: boolean }> = [];
   const push = (label: string, amount: Money | undefined, opts?: { always?: boolean; sign?: string; emphasize?: boolean; danger?: boolean }): void => {
@@ -241,7 +262,7 @@ function drawTotals(doc: PDFKit.PDFDocument, totals: PdfTotals | undefined): voi
     if (!opts?.always && n === 0) return;
     rows.push({
       label,
-      value: `${opts?.sign ?? ''}${formatCurrency(amount)}`,
+      value: `${opts?.sign ?? ''}${formatCurrency(amount, currency)}`,
       emphasize: opts?.emphasize,
       danger: opts?.danger,
     });
@@ -309,8 +330,8 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
   if (due) drawMetaLine(doc, 'Due', due);
 
   drawParty(doc, 'Bill To', data.billTo);
-  drawLineItems(doc, data.lineItems ?? []);
-  drawTotals(doc, data.totals);
+  drawLineItems(doc, data.lineItems ?? [], data.currency);
+  drawTotals(doc, data.totals, data.currency);
   drawTextSection(doc, 'Notes', data.notes);
   drawTextSection(doc, 'Terms & Conditions', data.terms);
   drawFooter(doc, data.brandName, data.footer);
@@ -331,8 +352,8 @@ export async function renderQuotePdf(data: QuotePdfData): Promise<Buffer> {
   if (validUntil) drawMetaLine(doc, 'Valid Until', validUntil);
 
   drawParty(doc, 'Prepared For', data.preparedFor);
-  drawLineItems(doc, data.lineItems ?? []);
-  drawTotals(doc, data.totals);
+  drawLineItems(doc, data.lineItems ?? [], data.currency);
+  drawTotals(doc, data.totals, data.currency);
   drawTextSection(doc, 'Notes', data.notes);
   drawTextSection(doc, 'Terms & Conditions', data.terms);
   drawFooter(doc, data.brandName, data.footer);
@@ -357,7 +378,7 @@ export async function renderContractPdf(data: ContractPdfData): Promise<Buffer> 
 
   if (toNumber(data.totalValue) !== 0 || data.totalValue != null) {
     doc.moveDown(1);
-    drawTotals(doc, { total: data.totalValue });
+    drawTotals(doc, { total: data.totalValue }, data.currency);
   }
 
   drawTextSection(doc, 'Terms & Conditions', data.terms);

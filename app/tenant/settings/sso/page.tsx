@@ -13,6 +13,7 @@ import InlineErrorState from '@/components/shared/inline-error-state';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import { ShieldX } from 'lucide-react';
 import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
+import SsoDomainVerificationPanel from '@/components/tenant/settings/sso-domain-verification';
 
 interface SSOProvider {
   id: string;
@@ -318,6 +319,8 @@ export default function SSOSettingsPage() {
           </div>
         </div>
       )}
+
+      <SsoDomainVerificationPanel enabled={!failed} />
 
       {creating && (
         <div className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-xs">

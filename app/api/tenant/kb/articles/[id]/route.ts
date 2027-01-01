@@ -10,7 +10,9 @@ import { db } from '@/drizzle/db';
 import { kbArticles, kbCategories } from '@/drizzle/schema';
 import { eq, and, sql, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { kbArticleUpdateBodySchema } from '@/lib/api/schemas/api-b-2';
+import { kbArticleFeedbackBodySchema } from '@/lib/api/schemas/api-a-1';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -70,7 +72,9 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
     if (deny) return deny;
 
     const { id } = await params;
-    const body = await readJsonBody(request);
+    const parsed = validateBody(kbArticleUpdateBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;
     const guard = await concurrencyGuard(db, kbArticles, id, ctx.tenantId, expectedUpdatedAt);
@@ -127,7 +131,9 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
     if (deny) return deny;
 
     const { id } = await params;
-    const body = await readJsonBody(request);
+    const parsed = validateBody(kbArticleFeedbackBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     if (body.action === 'helpful') {
       await db.update(kbArticles)

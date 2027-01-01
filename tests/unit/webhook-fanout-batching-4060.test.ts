@@ -21,7 +21,7 @@ describe('webhook fan-out batching (#4060)', () => {
     expect(fire).toContain("addJob('webhooks'");
     expect(fire).toContain('webhookQueueId: delivery.id');
     expect(fire).toContain('serializedPayload: targets[index]?.serialized ?? payload');
-    expect(fire).toContain('{ attempts: 1 }');
+    expect(fire).toContain("{ attempts: 1, jobId: jobIdFor('webhooks', delivery.id) }");
     expect(fire).not.toContain('safeFetch');
     expect(fire).not.toContain('db.transaction');
     expect(fire).not.toContain('Promise.allSettled(batch.map');
@@ -29,7 +29,9 @@ describe('webhook fan-out batching (#4060)', () => {
 
   it('moves delivery, retry status, SSRF terminalization and lastUsedAt to bounded BullMQ concurrency', () => {
     expect(worker).toContain("'webhooks'");
-    expect(worker).toContain('concurrency: 5');
+    // Bounded: at most 5, fitted to the pool share by fitWorkerConcurrency (finding 5).
+    expect(worker).toContain('concurrency: JOB_CONCURRENCY.webhook');
+    expect(worker).toMatch(/whatsappWebhook: 2, webhook: 5,/);
     expect(worker).toContain('processQueuedWebhookDelivery(webhookQueueId, tenantId, serializedPayload)');
     expect(queued).toContain('SsrfBlockedError');
     expect(queued).toContain("status: isDeadLetter ? 'dead_letter' : 'failed'");

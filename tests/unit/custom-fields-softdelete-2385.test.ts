@@ -78,6 +78,9 @@ vi.mock('@/drizzle/db', () => {
 });
 
 vi.mock('@/lib/api/with-api-route', () => ({ withApiRoute: <T>(fn: T) => fn }));
+// lib/custom-fields/values.ts reads through lib/db (#3405); scope is pinned in custom-field-values-scope.
+vi.mock('@/lib/db/rls', async () => ({ withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn((await import('@/drizzle/db')).db) }));
+vi.mock('@/lib/api/record-access', () => ({ ownedRecordVisibility: async () => 'ok' }));
 vi.mock('@/lib/auth/middleware', () => ({
   requireAuth: () => Promise.resolve({
     userId: '22222222-2222-4222-8222-222222222222',
@@ -88,6 +91,7 @@ vi.mock('@/lib/auth/middleware', () => ({
   // #3001 added a settings.manage gate to the definition mutators; this suite pins
   // tombstone behaviour, not authorization, so the caller is treated as permitted.
   requirePerm: () => null,
+  can: () => true,
 }));
 vi.mock('@/lib/api/mutating-rate-limit', () => ({ rateLimitMutating: () => Promise.resolve(null) }));
 vi.mock('@/lib/api/concurrency', () => ({

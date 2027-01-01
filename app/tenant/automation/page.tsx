@@ -5,6 +5,8 @@
  */
 'use client';
 import Link from 'next/link';
+import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -245,15 +247,9 @@ export default function AutomationPage() {
 
   return (
     <div className="max-w-[1600px] mx-auto space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-xl font-bold flex items-center gap-2"><Zap className="w-5 h-5 text-violet-500"/>Automation</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            <span className="text-violet-600 font-semibold">{countersFailed ? '—' : totalEnabled}</span> active automation{!countersFailed && totalEnabled === 1 ? '' : 's'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader icon={Zap} title="Automation"
+        description={<><span className="font-semibold text-foreground">{countersFailed ? '—' : totalEnabled}</span> active automation{!countersFailed && totalEnabled === 1 ? '' : 's'}</>}
+        actions={<>
           <Link href="/tenant/automation/builder"
             className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border hover:bg-accent text-sm font-semibold transition-colors">
             <Workflow className="w-4 h-4"/>Open Builder
@@ -262,8 +258,8 @@ export default function AutomationPage() {
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold">
             <Plus className="w-4 h-4"/>New Automation
           </button>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Tabs */}
       <div className="flex gap-1 p-1 bg-muted rounded-xl w-fit max-w-full overflow-x-auto">
@@ -427,14 +423,7 @@ export default function AutomationPage() {
           automationsFailed ? (
             <InlineErrorState message={`Failed to load your automations: ${automationsReason}`} onRetry={refetchAutomations} />
           ) : customs.length === 0 ? (
-            <div className="text-center py-16 border border-dashed border-border rounded-2xl">
-              <Zap className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
-              <p className="font-medium">No custom automations yet</p>
-              <p className="text-sm text-muted-foreground mt-1">Create automations that run when CRM events happen</p>
-              <button onClick={() => setShowCreate(true)} className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold mx-auto hover:bg-violet-700">
-                <Plus className="w-4 h-4" />Create First Automation
-              </button>
-            </div>
+            <EmptyState compact icon={Zap} title="No custom automations yet" description="Create automations that run when CRM events happen." actionLabel="Create your first automation" onAction={() => setShowCreate(true)} className="border border-dashed border-border rounded-2xl" />
           ) : customs.map(a => {
             const Icon = TRIGGER_ICONS[a.trigger_type ?? ''] ?? Zap;
             return (

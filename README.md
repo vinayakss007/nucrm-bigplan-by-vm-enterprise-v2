@@ -22,9 +22,8 @@ marketing website, and 224 database tables.
 ## Quick Start
 
 ```bash
-git clone <repo-url>
+git clone <repo-url> nucrm-enterprise
 cd nucrm-enterprise
-cp .env.example .env.local   # Edit with your DB credentials
 npm install
 cp .env.example .env.local   # Edit with your DB credentials
 npm run db:migrate           # Apply migrations (NOT db:sync — see below)
@@ -91,12 +90,12 @@ curl -X POST http://localhost:3000/api/setup/create-admin \
 ```
 src/
 ├── app/                          # Next.js App Router
-│   ├── api/                      # 507 API endpoints
+│   ├── api/                      # API route handlers
 │   │   ├── auth/                 # JWT, OAuth, SSO, 2FA, password reset
 │   │   ├── tenant/               # All CRM operations (tenant-scoped)
 │   │   ├── superadmin/           # Platform management
 │   │   ├── public/               # Customer portal API
-│   │   ├── cron/                 # Scheduled jobs (22 cron endpoints)
+│   │   ├── cron/                 # Scheduled jobs (cron endpoints)
 │   │   ├── webhooks/             # Inbound webhooks (Stripe, WhatsApp, Resend)
 │   │   ├── admin/                # Admin operations
 │   │   ├── v2/                   # API v2 routes
@@ -104,15 +103,15 @@ src/
 │   │   ├── track/                # Email tracking (click/open)
 │   │   ├── embed/                # Embeddable form JS
 │   │   └── setup/                # Initial setup
-│   ├── (marketing)/              # 17 public marketing pages (landing, pricing, etc.)
-│   ├── tenant/                   # 149 tenant-facing pages
-│   ├── superadmin/               # 31 admin pages
-│   ├── portal/                   # 9 customer portal pages
-│   └── auth/                     # 8 auth pages (login, signup, 2FA, etc.)
+│   ├── (marketing)/              # Public marketing pages (landing, pricing, etc.)
+│   ├── tenant/                   # Tenant-facing pages
+│   ├── superadmin/               # Super-admin pages
+│   ├── portal/                   # Customer portal pages
+│   └── auth/                     # Auth pages (login, signup, 2FA, etc.)
 ├── components/
-│   ├── ui/                       # 24 shared UI components (Radix-based)
-│   ├── tenant/                   # 82 tenant-specific components
-│   ├── shared/                   # 26 cross-cutting components
+│   ├── ui/                       # Shared UI components (Radix-based)
+│   ├── tenant/                   # Tenant-specific components
+│   ├── shared/                   # Cross-cutting components
 │   ├── marketing/                # Public marketing site components (hero, mocks, tour)
 │   ├── superadmin/               # Super admin components
 │   ├── branding/                 # Branding components
@@ -154,17 +153,17 @@ src/
 │   ├── marketing/                # Public marketing site content (features, pricing, etc.)
 │   └── export/                   # Data export
 ├── drizzle/
-│   ├── schema/                   # 46 schema files, 224 tables
+│   ├── schema/                   # Drizzle table definitions
 │   └── migrations/               # DDL + indexes + RLS policies
 ├── hooks/                        # Custom React hooks
 ├── types/                        # TypeScript type definitions
-├── scripts/                      # 60 dev/prod/utility scripts
+├── scripts/                      # Dev/prod/utility scripts and CI guards
 ├── deploy/                       # Docker, nginx, pgbouncer, postgres configs
 ├── monitoring/                   # Grafana, Prometheus configs
 ├── tests/
-│   ├── unit/                     # 425 unit test files
-│   ├── integration/              # 25 integration test files
-│   ├── e2e/                      # 6 Playwright E2E specs
+│   ├── unit/                     # Unit tests
+│   ├── integration/              # Integration tests (real PostgreSQL + Redis)
+│   ├── e2e/                      # Playwright E2E specs
 │   └── dashboard/                # dashboard widget tests
 └── docs/                         # Architecture, changelog, production readiness
 ```
@@ -482,12 +481,13 @@ All API endpoints except auth/public require either:
 | Password reset | 3 req/hour  | 1 hour   |
 | AI endpoints   | 30 req/hour | 1 hour   |
 
-### API Endpoints Overview (507 routes)
+### API Endpoints Overview
 
 > The list below is a curated tour of the main endpoints. The full route surface is larger
-> (507 `route.ts` handlers); browse the interactive docs at `/tenant/docs` for the complete set.
+> (count it with `find app/api -name route.ts | wc -l`); browse the interactive docs at
+> `/tenant/docs` for the complete set.
 
-#### Auth (21 endpoints)
+#### Auth
 
 - `POST /api/auth/signup` — Create workspace + owner
 - `POST /api/auth/login` — Sign in with email/password
@@ -503,7 +503,7 @@ All API endpoints except auth/public require either:
 - `GET /api/auth/sso/[provider]` — SSO login
 - `POST /api/auth/accept-invite` — Accept workspace invite
 
-#### Tenant API (321 endpoints)
+#### Tenant API
 
 **Core CRM:**
 
@@ -582,7 +582,7 @@ All API endpoints except auth/public require either:
 - `GET/POST /api/tenant/integrations` — Integrations configuration
 - `GET/POST /api/tenant/plugins` — Plugin management
 
-#### Super Admin (52 endpoints)
+#### Super Admin
 
 - `GET /api/superadmin/tenants` — List all tenants
 - `GET /api/superadmin/tenants/[id]` — Tenant details
@@ -603,7 +603,7 @@ All API endpoints except auth/public require either:
 - `GET/POST /api/superadmin/templates` — Industry templates
 - `GET /api/superadmin/tickets` — All tenant tickets
 
-#### Cron Jobs (22 endpoints)
+#### Cron Jobs
 
 - `GET /api/cron/auto-backup` — Automated database backup
 - `GET /api/cron/cleanup` — Data cleanup (expired sessions, trash)
@@ -620,7 +620,7 @@ All API endpoints except auth/public require either:
 - `GET /api/cron/detect-missed-followups` — Missed follow-up detection
 - `GET /api/cron/backup-health` — Backup health status check
 
-#### Webhooks (7 endpoints)
+#### Webhooks
 
 - `POST /api/webhooks/stripe` — Stripe events
 - `POST /api/webhooks/whatsapp` — WhatsApp incoming messages
@@ -629,7 +629,7 @@ All API endpoints except auth/public require either:
 - `POST /api/webhooks/inbound/tenant/[id]` — Tenant-scoped inbound
 - `POST /api/webhooks/telegram/bot` — Telegram bot webhook
 
-#### Public/Portal (10 endpoints)
+#### Public/Portal
 
 - `GET /api/health` — Health check
 - `GET /api/public/kb/articles` — Public KB articles
@@ -643,9 +643,9 @@ All API endpoints except auth/public require either:
 
 ---
 
-## Pages (227 page.tsx files)
+## Pages
 
-### Tenant Pages (149)
+### Tenant Pages
 
 | Area               | Pages                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -662,7 +662,7 @@ All API endpoints except auth/public require either:
 | **Settings**       | General, Profile, Preferences, Security, Team, Roles, Permissions, Pipelines, Custom fields, Tags, Picklists, Email, SMS, Webhooks, Integrations, Plugins, API keys, Branding, Billing, Backup, Audit, Compliance, SSO, Tax, Currency, Localization, Login policy, User defaults, Notifications, Out of office, Portal, SLA, Territories, Hierarchy, Import/Export, Sessions, Telegram, AI providers, AI templates, AI activity, At-risk rules, Lead scoring, Assignment rules, Bulk transfer, Industry templates |
 | **Other**          | Search, Calendar, Trash, Notifications, Onboarding, Trial expired, Visitors                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-### Super Admin Pages (31)
+### Super Admin Pages
 
 | Area           | Pages                                                                                                          |
 | -------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -670,15 +670,15 @@ All API endpoints except auth/public require either:
 | **Monitoring** | Health, Monitoring, Errors, Logs, Rate limits, Usage, Analytics, Adoption, Revenue, Billing                    |
 | **Operations** | Backups, Selective restore, Data explorer, Token control, Settings, Templates (list + detail), Docs            |
 
-### Customer Portal Pages (9)
+### Customer Portal Pages
 
 - Home/Dashboard, Tickets, Knowledge Base (list + article), Invoices, and account/self-service pages
 
-### Auth Pages (8)
+### Auth Pages
 
 - Login, Login (simple), Signup, Forgot password, Reset password, Verify email, Invite accept, No workspace
 
-### Marketing Pages (17)
+### Marketing Pages
 
 - Landing, Features (+ detail), Modules, Solutions (+ detail), Pricing, Compare (+ detail),
   Integrations, Security, Contact, abetworks (+ detail), Legal (privacy / terms / DPA)
@@ -688,7 +688,7 @@ All API endpoints except auth/public require either:
 
 ## Components
 
-### UI Components (24, Radix-based)
+### UI Components (Radix-based)
 
 **Catalog: [`docs/COMPONENTS.md`](docs/COMPONENTS.md)** — adoption counts, which component to use
 for which job, and what is already dead. Read it before adding a UI component: destructive confirms
@@ -696,11 +696,11 @@ go through `confirmThen()` (80 files do), not a hand-rolled `<Dialog>`.
 
 `badge`, `bottom-sheet`, `bulk-action-bar`, `button`, `card`, `checkbox`, `confirm-dialog`, `data-table`, `data-table-optimized`, `delete-confirm`, `dialog`, `dropdown-menu`, `error-boundary`, `inline-edit`, `input`, `language-switcher`, `mobile-card`, `optimized-image`, `pull-to-refresh`, `skeleton`, `skip-link`, `swipeable`, `table`, `index`
 
-### Tenant Components (82)
+### Tenant Components
 
 `advanced-search`, `call-logger`, `contacts-client`, `contacts-data-table`, `companies-client`, `companies-data-table`, `deals-client`, `deals-data-table`, `deals-kanban`, `leads-client`, `leads-client-new`, `tasks-client`, `tasks-data-table`, `contact-detail-client`, `deal-detail-client`, `lead-detail-client`, `task-detail-client`, `project-detail-client`, `contact-merge-modal`, `contact-timeline`, `lead-import-modal`, `import-modal`, `dashboard-client`, `pagination`, `saved-views`, `report-builder`, `sequence-builder`, `sequences-client`, `workflow-builder`, `whatsapp-chat`, `onboarding-checklist`, `email-verify-banner`, `plan-limit-banner`, `product-entry-client`, `projects-data-table` + subdirectories: `ai/`, `analytics/`, `automation/`, `dashboard/`, `follow-ups/`, `forms/`, `integrations/`, `layout/`, `sequences/`, `settings/`
 
-### Shared Components (26)
+### Shared Components
 
 `animated-number`, `branded-header`, `breadcrumb`, `command-palette`, `confirm-polyfill`, `csrf-provider`, `empty-state`, `error-boundary`, `error-wrapper`, `impersonation-banner`, `lead-capture-form`, `offline-detector`, `pwa-install-prompt`, `route-error`, `save-shortcut`, `service-worker-registration`, `shortcuts-modal`, `simple-lead-form`, `theme-provider`, `user-preferences-applier`
 
@@ -710,17 +710,18 @@ go through `confirmThen()` (80 files do), not a hand-rolled `<Dialog>`.
 
 ---
 
-## Tests (462 test files)
+## Tests
 
-| Type                  | Files | Description                                                                     |
-| --------------------- | ----- | ------------------------------------------------------------------------------- |
-| **Unit Tests**        | 425   | Component, utility, service, and model tests (`tests/unit/`)                    |
-| **Integration Tests** | 25    | API validation, backup integrity, tenant isolation, security, calculated fields |
-| **E2E Tests**         | 6     | Auth, contacts, deals, multi-tenant, notifications, smoke (`tests/e2e/`)        |
-| **Dashboard Tests**   | 11    | Widget rendering, data fetching, caching (`tests/dashboard/`)                   |
+| Type                  | Directory            | Description                                                                     |
+| --------------------- | -------------------- | ------------------------------------------------------------------------------- |
+| **Unit Tests**        | `tests/unit/`        | Component, utility, service, and model tests                                    |
+| **Integration Tests** | `tests/integration/` | API validation, backup integrity, tenant isolation, security, calculated fields |
+| **E2E Tests**         | `tests/e2e/`         | Auth, contacts, deals, multi-tenant, notifications, smoke                       |
+| **Dashboard Tests**   | `tests/dashboard/`   | Widget rendering, data fetching, caching                                        |
 
-Counts re-derive with `find tests -name '*.test.*' | wc -l` (462) plus `find tests/e2e -name
-'*.spec.ts' | wc -l` (6). The 425/25/11 split is by directory; one more lives in `tests/api/`.
+File counts are not listed here because they change with almost every PR. Count them with
+`find tests/<dir> -name '*.test.*' | wc -l` (all test files: `find tests -name '*.test.*' | wc -l`;
+E2E specs: `find tests/e2e -name '*.spec.ts' | wc -l`).
 
 **Test commands:**
 
@@ -739,8 +740,9 @@ route/DB exercise → full suite: 5610 passed / 0 failed) is documented in
 
 ---
 
-## Scripts (96 npm scripts)
+## Scripts
 
+> `npm run` lists every script in `package.json`; the tables below cover the ones you need day to day.
 > Every command named in this README was checked against `package.json`. The non-runnable
 > Storybook scripts and inert `.storybook/` config were removed in #4136 —
 > see [docs/COMPONENTS.md](docs/COMPONENTS.md).
@@ -886,33 +888,18 @@ Copyright (c) 2026 abetworks.in. All Rights Reserved.
 
 ## Quick Stats
 
-| Metric             | Value     |
-| ------------------ | --------- |
-| Database Tables    | 224       |
-| Schema Files       | 46        |
-| API Routes         | 507       |
-| Total Pages        | 227       |
-| Tenant Pages       | 149       |
-| Super Admin Pages  | 31        |
-| Portal Pages       | 9         |
-| Auth Pages         | 8         |
-| Marketing Pages    | 17        |
-| UI Components      | 24        |
-| Tenant Components  | 82        |
-| Unit Tests         | 425 files |
-| Integration Tests  | 25 files  |
-| E2E Tests          | 6 specs   |
-| Total Test Files   | 462       |
-| npm Scripts        | 96        |
-| Node Version       | >=22      |
-| Next.js Version    | 16.3.6    |
-| React Version      | 19.3.0    |
-| TypeScript Version | 5.9.3     |
+These figures change with most PRs, so the README gives the command instead of a number that goes
+stale (the hard-coded table it replaces had drifted on almost every row). Run from the repo root:
 
-> Measured 2026-10-04, not estimated. Re-derive with: `grep -rho "pgTable(" drizzle --include='*.ts' | wc -l`
-> (tables) · `ls drizzle/schema/*.ts | wc -l` (schema files) · `find app/api -name route.ts | wc -l`
-> (routes) · `find app -name page.tsx | wc -l` (pages) · `ls components/ui/*.tsx | grep -vc stories`
-> (UI components) · `find components/tenant -name '*.tsx' | wc -l` · `find tests -name '*.test.*' | wc -l`
-> (all test files) · `node -e "console.log(Object.keys(require('./package.json').scripts).length)"`
-> (npm scripts). Note this table and the sections above it were both stale when measured (schema files
-> said 60+, actual 46; API routes said ~490, actual 507; unit tests said ~350, actual 425).
+| Metric                              | Command                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| Database tables                     | `grep -rho "pgTable(" drizzle --include='*.ts' \| wc -l`                                   |
+| Schema files                        | `ls drizzle/schema/*.ts \| wc -l`                                                          |
+| API routes                          | `find app/api -name route.ts \| wc -l`                                                     |
+| Pages                               | `find app -name page.tsx \| wc -l`                                                         |
+| UI components                       | `ls components/ui/*.tsx \| wc -l`                                                          |
+| Tenant components                   | `find components/tenant -name '*.tsx' \| wc -l`                                            |
+| Test files                          | `find tests -name '*.test.*' \| wc -l`                                                     |
+| E2E specs                           | `find tests/e2e -name '*.spec.ts' \| wc -l`                                                |
+| npm scripts                         | `node -p "Object.keys(require('./package.json').scripts).length"`                          |
+| Node / Next.js / React / TypeScript | `npm pkg get engines.node dependencies.next dependencies.react devDependencies.typescript` |

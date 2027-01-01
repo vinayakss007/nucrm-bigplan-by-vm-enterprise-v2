@@ -81,6 +81,14 @@ vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: vi.fn().mockResolvedValue(null),
 }));
 
+// The svix-id delivery ledger has its own suite (resend-webhook-dedupe-audit);
+// here every signed delivery is a first delivery.
+vi.mock('@/lib/webhooks/idempotency', () => ({
+  claimWebhookEvent: vi.fn().mockResolvedValue(true),
+  completeWebhookEvent: vi.fn().mockResolvedValue(undefined),
+  releaseWebhookEvent: vi.fn().mockResolvedValue(undefined),
+}));
+
 // #2406 moved tenant attribution into lib/email/webhook-scope, which reads
 // email_tracking — a table this suite's schema mock does not have. The policy
 // has its own suite (resend-webhook-scope-2406.test.ts) and the write scoping

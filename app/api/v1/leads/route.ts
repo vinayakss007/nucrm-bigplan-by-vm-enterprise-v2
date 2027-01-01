@@ -15,13 +15,18 @@ import { leads, contacts, companies } from '@/drizzle/schema';
 import { eq, and, sql, desc, count } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownerListScope, resolveRecordActor } from '@/lib/api/record-access';
 import { limiters } from '@/lib/rate-limit';
-import { handleError, ValidationError } from '@/lib/errors';
+import { handleError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { syncCalculatedFields } from '@/lib/formula/sync';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { checkLimit } from '@/lib/usage/middleware';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1CreateLeadSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -32,6 +37,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // this, no v1 data route consulted the key's scopes at all.
     const scopeDenied = requireApiKeyScope(ctx, 'leads:read');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: the role and owner rules of GET /api/tenant/leads.
+    // Like that route, no `leads.view` gate: everyone lists their own rows.
+    const actor = await resolveRecordActor(ctx);
+    const scope = await ownerListScope(actor, 'leads', leads);
 
     const rateCheck = await limiters.contacts.check(`leads:${ctx.tenantId}`);
     if (!rateCheck.allowed) {
@@ -49,6 +58,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       eq(leads.tenantId, ctx.tenantId),
       sql`${leads.deletedAt} IS NULL`
     ];
+    if (scope) whereClauses.push(scope);
 
     if (status) {
       whereClauses.push(eq(leads.leadStatus, status));
@@ -84,14 +94,14 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
       db.select({ total: count() })
         .from(leads)
-        .where(and(eq(leads.tenantId, ctx.tenantId), sql`${leads.deletedAt} IS NULL`))
+        .where(and(eq(leads.tenantId, ctx.tenantId), sql`${leads.deletedAt} IS NULL`, scope))
         .then(rows => rows?.[0]?.total ?? 0)
     ]);
 
     devLogger.request('GET', '/api/v1/leads', 200, 0, undefined, ctx.userId);
 
     return NextResponse.json({
-      data: results,
+      data: await enforceFieldRead(actor, 'leads', results),
       pagination: {
         total: totalCount,
         limit,
@@ -113,6 +123,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // #2215: writes through an `ak_` key require the leads:write scope.
     const scopeDenied = requireApiKeyScope(ctx, 'leads:write');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: the role and owner rules of POST /api/tenant/leads.
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'leads.create');
+    if (denied) return denied;
 
     const rateCheck = await limiters.contacts.check(`leads:${ctx.tenantId}`);
     if (!rateCheck.allowed) {
@@ -131,11 +145,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const overLimit = await checkLimit(ctx, 'leads');
     if (overLimit) return overLimit;
 
-    const body = await readJsonBody(request);
-
-    if (!body.first_name || !body.last_name) {
-      throw new ValidationError('first_name and last_name are required');
-    }
+    // H1: Zod plus field-level write permissions, as POST /api/tenant/leads.
+    const parsed = await parseV1Write(actor, 'leads', await readJsonBody(request), v1CreateLeadSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
 
     const [result] = await db.insert(leads)
       .values({
@@ -146,10 +159,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         email: body.email || null,
         phone: body.phone || null,
         companyName: body.company_name || null,
-        companyId: body.company_id || null,
-        convertedContactId: body.contact_id || null,
-        source: body.lead_source || body.source || 'manual',
-        leadStatus: body.lead_status || body.status || 'new',
+        companyId: refOrNull(body.company_id),
+        convertedContactId: refOrNull(body.contact_id),
+        source: body.source || 'manual',
+        leadStatus: body.status || 'new',
         score: body.score || 0,
         assignedTo: body.assigned_to || ctx.userId,
         notes: body.notes || null,
@@ -180,7 +193,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
     devLogger.request('POST', '/api/v1/leads', 201, 0, undefined, ctx.userId);
 
-    return NextResponse.json({ data: responseData }, { status: 201 });
+    const [projected] = await enforceFieldRead(actor, 'leads', [responseData]);
+    return attachStrippedFields(NextResponse.json({ data: projected }, { status: 201 }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/leads');
     return handleError(error);

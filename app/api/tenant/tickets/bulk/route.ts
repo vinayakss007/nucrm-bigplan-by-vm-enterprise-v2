@@ -21,7 +21,8 @@ import { eq, and, inArray, or, ilike, isNull } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { canTransitionTicket } from '@/lib/tickets';
 import { transitionStatusMany } from '@/lib/state/transition';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { ticketsBulkBodySchema } from '@/lib/api/schemas/rest-4';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { setIncludeDeleted } from '@/lib/db/rls';
@@ -46,12 +47,14 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const modErr = await requirePerm(ctx, 'tickets.manage');
     if (modErr) return modErr;
 
-    const body = await readJsonBody(req);
-    const { action, payload = {} } = body;
+    const parsed = validateBody(ticketsBulkBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+    const { action, payload } = body;
     const selectAll = body.selectAll === true;
-    const filters = body.filters as { q?: string; status?: string } | undefined;
+    const filters = body.filters;
 
-    let ticket_ids: string[] = body.ticket_ids ?? [];
+    let ticket_ids: string[] = body.ticket_ids;
 
     if (selectAll) {
       const whereConditions = [

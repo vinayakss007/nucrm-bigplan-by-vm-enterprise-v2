@@ -10,6 +10,7 @@ import { isEntityId } from '@/lib/id';
 import { withFormLookupContext } from '@/lib/db/form-capture-context';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { isTenantServingPublicForms } from '@/lib/forms/public-tenant-status';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { z } from 'zod';
 import { logError } from '@/lib/errors-server';
@@ -58,6 +59,8 @@ export const POST = async (req: NextRequest, { params }: { params: Promise<{ id:
         tenantId: forms.tenantId,
         isActive: forms.isActive,
         tenantStatus: tenants.status,
+        trialEndsAt: tenants.trialEndsAt,
+        tenantDeletedAt: tenants.deletedAt,
       })
       .from(forms)
       .innerJoin(tenants, eq(tenants.id, forms.tenantId))
@@ -69,7 +72,11 @@ export const POST = async (req: NextRequest, { params }: { params: Promise<{ id:
     if (!form || !form.isActive) {
       return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
     }
-    if (form.tenantStatus !== 'active') {
+    // Trialing workspaces serve their forms; suspended, cancelled, deleted and
+    // expired-trial ones do not (lib/forms/public-tenant-status.ts).
+    if (!isTenantServingPublicForms({
+      status: form.tenantStatus, trialEndsAt: form.trialEndsAt, deletedAt: form.tenantDeletedAt,
+    })) {
       return NextResponse.json(
         apiFail('TENANT_NOT_ACTIVE', 'This form is temporarily unavailable'),
         { status: 403 },

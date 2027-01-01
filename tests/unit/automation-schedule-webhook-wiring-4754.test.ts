@@ -21,7 +21,8 @@ describe('#4754 schedule and webhook triggers are executed', () => {
   it('the scheduled-workflow runner is a registered, guarded cron job', () => {
     const job = CRON_JOBS.find((j) => j.name === 'run-scheduled-workflows');
     expect(job).toBeTruthy();
-    expect(job!.cron).toBe('*/5 * * * *');
+    // Every five minutes (the runner's window is SCHEDULED_WORKFLOW_WINDOW_MS); the start minute is staggered (#5384-#5390).
+    expect(job!.expectedEveryMs).toBe(5 * 60_000);
     expect(job!.sources.crontab || job!.sources.vercel || job!.sources.scheduler).toBe(true);
 
     const route = read('app/api/cron/run-scheduled-workflows/route.ts');

@@ -8,6 +8,10 @@ import { contacts, companies, deals } from '@/drizzle/schema/crm';
 import { tenants, users } from '@/drizzle/schema/core';
 import { eq, and, isNull } from 'drizzle-orm';
 import { chat } from './gateway';
+import type { AuthContext } from '@/lib/auth/middleware';
+import { enforceFieldRead } from '@/lib/rbac/enforce';
+
+const FIELD_ENTITY: Record<SummarizeEntityType, string> = { contact: 'contacts', deal: 'deals', company: 'companies' };
 
 export type SummarizeEntityType = 'contact' | 'deal' | 'company';
 
@@ -230,10 +234,17 @@ export async function summarizeEntity(
   entityType: SummarizeEntityType,
   entityId: string,
   customInstructions?: string,
+  viewer?: AuthContext,
 ): Promise<SummarizeResult> {
   const entity = await fetchEntityContext(tenantId, entityType, entityId);
   if (!entity) {
     throw new Error(`${entityType} not found`);
+  }
+  // finder4 #2: what the model sees goes through the viewer's field-read rules,
+  // the same projection GET /api/tenant/<entity>/[id] applies.
+  if (viewer) {
+    const [details] = await enforceFieldRead(viewer, FIELD_ENTITY[entityType], [entity.details]);
+    entity.details = details ?? {};
   }
 
   const tenant = await getTenant(tenantId);

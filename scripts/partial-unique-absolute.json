@@ -23,5 +23,8 @@
   "uniq_tenant_ai_credential_active": "key already carries status, so the live/deleted question is entangled with the active/inactive one; needs the credential delete path audited first (follow-up to #3406)",
   "idx_login_blocks_identifier_type": "security counter: one blocking row per identifier must hold across tombstones, or a blocked principal gets a fresh counter from a deleted block row",
   "idx_token_budgets_service_period": "one budget row per (service, billing_period): an aggregate, upserted not trashed — partiality lets a deleted period and a live one both describe the same spend",
-  "idx_user_usage_unique": "one aggregate row per (tenant, user): partiality lets a retired usage row and a live one coexist for the same user"
+  "idx_user_usage_unique": "one aggregate row per (tenant, user): partiality lets a retired usage row and a live one coexist for the same user",
+  "contacts_tenant_id_id_key": "composite FK target (#5476): (tenant_id, id) is the referent of the tenant-scoped link FKs; id is the primary key so this adds no uniqueness, and it must cover tombstones or a link to a soft-deleted contact loses its referent",
+  "companies_tenant_id_id_key": "composite FK target (#5476): (tenant_id, id) is the referent of the tenant-scoped link FKs; id is the primary key so this adds no uniqueness, and it must cover tombstones or a link to a soft-deleted company loses its referent",
+  "deals_tenant_id_id_key": "composite FK target (#5476): (tenant_id, id) is the referent of the tenant-scoped link FKs; id is the primary key so this adds no uniqueness, and it must cover tombstones or a link to a soft-deleted deal loses its referent"
 }

@@ -7,9 +7,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
+import { assertReadableFields, RestrictedReportFieldError } from '@/lib/reports/report-access';
+import { BUILDER_OWNED_ENTITIES, GROUP_COLUMN_ALIAS, builderDimensionField, builderVisibilityConditions } from '@/lib/reports/builder-scope';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { reportBuilderSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 /**
@@ -48,16 +51,17 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const limited = await checkRateLimit(request, { action: 'report-builder', max: 20, windowMinutes: 1 });
     if (limited) return limited;
 
-    const body = await readJsonBody(request);
+    const validated = validateBody(reportBuilderSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
     const {
       entity,
-      metric = 'count',
+      metric,
       metricField,
       groupBy,
       dateRange,
-      filters = {},
-      limit: maxGroups = 20,
-    } = body;
+      filters,
+      limit: maxGroups,
+    } = validated.data;
 
     // Validate inputs
     const validEntities = ['contacts', 'deals', 'tasks', 'companies', 'activities', 'quotes', 'invoices', 'tickets', 'leads'];
@@ -81,8 +85,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const tid = ctx.tenantId;
     const safeLimit = Math.min(50, Math.max(1, maxGroups));
 
+    // Finder2 #3: a group-by, metric or filter on an unreadable field is refused.
+    if (BUILDER_OWNED_ENTITIES.has(entity)) {
+      await assertReadableFields(ctx, entity, [groupBy, metricField ?? '', ...Object.keys(filters ?? {})].map(builderDimensionField));
+    }
+
     // Build and execute the report query
     const result = await executeReport({
+      visibility: builderVisibilityConditions(ctx, entity),
       entity,
       metric,
       metricField,
@@ -111,7 +121,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // A dimension the schema cannot answer is bad input. It used to surface as
     // a 500 with a Postgres "column does not exist" behind it, which is both
     // the wrong status and a free error-log flood from a dropdown choice.
-    if (err instanceof UnresolvableDimensionError || err instanceof InvalidReportInputError) {
+    if (err instanceof UnresolvableDimensionError || err instanceof InvalidReportInputError
+      || err instanceof RestrictedReportFieldError) {
       return NextResponse.json({ error: err.message }, { status: 400 });
     }
     return apiError(err);
@@ -125,13 +136,15 @@ interface ReportParams {
   metric: string;
   metricField?: string;
   groupBy: string;
-  dateRange?: { from: string; to: string };
+  dateRange?: { from?: string; to?: string };
  
  
-  filters: Record<string, string | string[]>;
+  filters: Record<string, unknown>;
   tenantId: string;
   limit: number;
+  visibility: SQL[]; // finder2 #3: owner scope and archive filters
 }
+
 
 interface ReportResult {
   data: Array<{ label: string; value: number; percentage: number }>;
@@ -174,12 +187,6 @@ const ALLOWED_METRIC_FIELDS: Record<string, string[]> = {
   invoices: ['total_amount'],
   tickets: [],
   leads: ['score', 'value'],
-};
-
-/** Public dimension id → the column it actually lives in, where they differ. */
-const GROUP_COLUMN_ALIAS: Record<string, string> = {
-  size: 'company_size',
-  type: 'event_type',
 };
 
 /** Thrown for a dimension the schema cannot answer, so POST can 400 it. */
@@ -249,7 +256,7 @@ export function resolveGroupExpression(entity: string, groupBy: string): import(
 }
 
 async function executeReport(params: ReportParams): Promise<ReportResult> {
-  const { entity, metric, metricField, groupBy, dateRange, filters, tenantId, limit } = params;
+  const { entity, metric, metricField, groupBy, dateRange, filters, tenantId, limit, visibility } = params;
 
   // Validate groupBy field
   const allowedFields = ALLOWED_GROUP_FIELDS[entity] || [];
@@ -300,6 +307,7 @@ async function executeReport(params: ReportParams): Promise<ReportResult> {
   // caller narrowing a report got the unfiltered numbers with no indication the
   // narrowing had been dropped.
   conditions.push(...buildFilterConditions(entity, filters));
+  conditions.push(...visibility);
 
   if (['contacts', 'deals', 'tasks', 'companies', 'activities', 'quotes', 'invoices', 'tickets', 'leads'].includes(entity)) {
     conditions.push(sql`${sql.identifier(tableName)}.deleted_at IS NULL`);

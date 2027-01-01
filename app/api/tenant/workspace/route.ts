@@ -9,12 +9,16 @@ import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { setTenantContext } from '@/lib/db/rls';
 import { tenants, users, plans, subscriptions, roles, tenantMembers } from '@/drizzle/schema';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { dbCache, invalidateCache } from '@/lib/db/cache';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { apiFail } from '@/lib/api/api-envelope';
+import { brandingUrlProblem, customDomainProblem, subdomainProblem, tenantHostConflict } from '@/lib/security/workspace-domains';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { normalizeCurrencyCode } from '@/lib/currency';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -160,6 +164,71 @@ export const POST = withApiRoute(async (request: NextRequest) => {
   }
 });
 
+/**
+ * H3 (API audit): the settings keys this route may write. Everything else in
+ * `tenants.settings` has an owner route with its own validation and
+ * permission check (login_policy → tenant/admin/login-policy, ai_providers →
+ * tenant/admin/ai-providers, limitOverrides → superadmin limits, allowedOrigins
+ * read by lib/api/gateway.ts, picklists, localization, user_defaults, ...).
+ * Unknown keys are refused with 400 rather than dropped, so a caller learns
+ * that the write did not happen.
+ */
+const currencyCode = z
+  .string()
+  .regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code')
+  .refine((c) => normalizeCurrencyCode(c) !== null, 'Unsupported currency');
+
+const workspaceSettingsSchema = z
+  .object({
+    timezone: z
+      .string()
+      .max(64)
+      .refine((tz) => {
+        try {
+          new Intl.DateTimeFormat('en-US', { timeZone: tz });
+          return true;
+        } catch {
+          return false;
+        }
+      }, 'Unknown time zone'),
+    // #5402: the workspace currency is settings.default_currency (read by
+    // workspaceCurrencyFromSettings). `currency` is the pre-#5402 name; it is
+    // still accepted and stored as default_currency.
+    default_currency: currencyCode,
+    currency: currencyCode,
+    autoInvoiceOnWon: z.boolean(),
+  })
+  .partial()
+  .strict();
+
+/** '' and null both clear an optional text column. */
+const clearable = (max: number) => z.string().trim().max(max).nullable().optional();
+
+const updateWorkspaceSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(200).optional(),
+  primary_color: z
+    .string()
+    .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, 'Colour must be a hex value like #7c3aed')
+    .nullable()
+    .optional(),
+  industry: clearable(100),
+  company_size: clearable(50),
+  country: clearable(100),
+  settings: workspaceSettingsSchema.nullable().optional(),
+  logo_url: clearable(2048),
+  favicon_url: clearable(2048),
+  subdomain: clearable(63).transform((v) => (v ? v.toLowerCase() : v)),
+  custom_domain: clearable(253).transform((v) => (v ? v.toLowerCase().replace(/\.$/, '') : v)),
+  expectedUpdatedAt: z.string().optional(),
+  _updated_at: z.string().optional(),
+});
+
+const invalid = (field: string, message: string) =>
+  NextResponse.json(apiFail('VALIDATION_ERROR', message, [{ field, message }]), { status: 400 });
+const subdomainTaken = () => NextResponse.json(apiFail('CONFLICT', 'Subdomain is already taken'), { status: 409 });
+const customDomainTaken = () =>
+  NextResponse.json(apiFail('CONFLICT', 'Domain is already used by another workspace'), { status: 409 });
+
 export const PATCH = withApiRoute(async (request: NextRequest) => {
   try {
     const ctx = await requireAuth(request);
@@ -169,11 +238,65 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     const limited = await checkRateLimit(request, { action: 'settings_update', max: 30, windowMinutes: 1 });
     if (limited) return limited;
 
-    const body = await readJsonBody(request);
+    const parsed = validateBody(updateWorkspaceSchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const expectedUpdatedAt = body.expectedUpdatedAt ?? body._updated_at;
 
+    const [current] = await db
+      .select({
+        settings: tenants.settings,
+        subdomain: tenants.subdomain,
+        customDomain: tenants.customDomain,
+        logoUrl: tenants.logoUrl,
+        faviconUrl: tenants.faviconUrl,
+      })
+      .from(tenants)
+      .where(eq(tenants.id, ctx.tenantId))
+      .limit(1);
+
+    // Format checks run only on a changed value, so a workspace that already
+    // holds a value from before these rules can still save its other fields.
+    const subdomain = body.subdomain === undefined ? undefined : body.subdomain || null;
+    if (subdomain && subdomain !== current?.subdomain) {
+      const problem = subdomainProblem(subdomain);
+      if (problem) return invalid('subdomain', problem);
+      // tenants_read_all (0054) lets this see every workspace. This read gives
+      // the friendly answer; uq_tenants_subdomain_lower_live (0164, #5306)
+      // refuses a racing duplicate and the catch below maps it to this 409.
+      const [taken] = await db
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(and(sql`lower(${tenants.subdomain}) = ${subdomain}`, ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
+        .limit(1);
+      if (taken) return subdomainTaken();
+    }
+
+    const customDomain = body.custom_domain === undefined ? undefined : body.custom_domain || null;
+    if (customDomain && customDomain !== current?.customDomain) {
+      const problem = customDomainProblem(customDomain);
+      if (problem) return invalid('custom_domain', problem);
+      // uq_tenants_custom_domain_lower_live (0164) refuses a racing duplicate; the catch maps it to this 409.
+      const [taken] = await db
+        .select({ id: tenants.id })
+        .from(tenants)
+        .where(and(sql`lower(${tenants.customDomain}) = ${customDomain}`, ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
+        .limit(1);
+      if (taken) return customDomainTaken();
+    }
+
+    for (const [field, value, stored] of [
+      ['logo_url', body.logo_url, current?.logoUrl],
+      ['favicon_url', body.favicon_url, current?.faviconUrl],
+    ] as const) {
+      if (value && value !== stored) {
+        const problem = brandingUrlProblem(value, ctx.tenantId);
+        if (problem) return invalid(field, problem);
+      }
+    }
+
     const updateData: Partial<typeof tenants.$inferInsert> = {};
-    
+
     // Map allowed fields to camelCase
     if (body.name !== undefined) updateData.name = body.name;
     if (body.primary_color !== undefined) updateData.primaryColor = body.primary_color;
@@ -184,21 +307,26 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     // it wholesale, so a partial payload (e.g. only { autoInvoiceOnWon }) can
     // never clobber other keys like timezone/currency.
     if (body.settings !== undefined && body.settings !== null) {
-      const [current] = await db
-        .select({ settings: tenants.settings })
-        .from(tenants)
-        .where(eq(tenants.id, ctx.tenantId))
-        .limit(1);
       const existingSettings = (current?.settings as Record<string, unknown> | null) ?? {};
-      updateData.settings = { ...existingSettings, ...(body.settings as Record<string, unknown>) };
+      const { currency: legacyCurrency, ...incoming } = body.settings;
+      const merged: Record<string, unknown> = { ...existingSettings, ...incoming };
+      // #5402: one stored workspace currency. A legacy `currency` lands in
+      // default_currency. The old top-level key is dropped only when a currency
+      // is written, since until then it is the read fallback.
+      const nextCurrency = incoming.default_currency ?? legacyCurrency;
+      if (nextCurrency !== undefined) {
+        merged['default_currency'] = nextCurrency;
+        delete merged['currency'];
+      }
+      updateData.settings = merged;
     }
-    if (body.logo_url !== undefined) updateData.logoUrl = body.logo_url;
-    if (body.favicon_url !== undefined) updateData.faviconUrl = body.favicon_url;
-    if (body.subdomain !== undefined) updateData.subdomain = body.subdomain;
-    if (body.custom_domain !== undefined) updateData.customDomain = body.custom_domain;
+    if (body.logo_url !== undefined) updateData.logoUrl = body.logo_url || null;
+    if (body.favicon_url !== undefined) updateData.faviconUrl = body.favicon_url || null;
+    if (subdomain !== undefined) updateData.subdomain = subdomain;
+    if (customDomain !== undefined) updateData.customDomain = customDomain;
 
     if (Object.keys(updateData).length === 0) {
-      return NextResponse.json({ error: 'No valid fields' }, { status: 400 });
+      return NextResponse.json(apiFail('VALIDATION_ERROR', 'No valid fields'), { status: 400 });
     }
 
     updateData.updatedAt = new Date();
@@ -237,6 +365,10 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
  
  
   } catch (err) {
+    // #5306: lost the race the read check above cannot close.
+    const host = tenantHostConflict(err);
+    if (host === 'subdomain') return subdomainTaken();
+    if (host === 'custom_domain') return customDomainTaken();
     return apiError(err);
   }
 });

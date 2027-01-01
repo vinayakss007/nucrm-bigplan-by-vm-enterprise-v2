@@ -127,5 +127,10 @@ export const localizationSchema = z.object({
   currency: z.string().max(10).optional(),
 });
 
+// ── SSO sign-in TOTP step (POST /api/auth/sso/2fa) ──
+export const ssoTotpStepSchema = z.object({
+  totp_token: z.string().trim().min(1).max(64),
+});
+
 // ── Type exports ──
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

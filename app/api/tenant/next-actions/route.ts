@@ -40,11 +40,16 @@ async function source(
     return await fn();
   } catch (err) {
     void logError({ error: err, context: `next-actions ${kind}` });
-    failed.push({ kind, message: err instanceof Error ? err.message : 'source failed' });
+    // M1: the raw message is a DB/driver error; the UI shows this text verbatim.
+    failed.push({ kind, message: `${kind.replace(/_/g, ' ')} is temporarily unavailable` });
     return [];
   }
 }
 
+// A source the caller's role can't read is left out silently, as approvals already
+// were for non-admins: "not granted" is not an outage, and the page showed every
+// sales rep a "could not be read" warning (flow review). `failed` is for real
+// read errors only.
 export const GET = withApiRoute(async (request: NextRequest) => {
   const ctx = await requireAuth(request);
   if (ctx instanceof NextResponse) return ctx;
@@ -54,9 +59,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   const actions: NextAction[] = [];
 
   // ── Follow-ups due in the next week ────────────────────────────────
-  if (!can(ctx, 'tasks.view')) {
-    failed.push({ kind: 'follow_up', message: 'tasks.view not granted' });
-  } else {
+  if (can(ctx, 'tasks.view')) {
     actions.push(...await source('follow_up', failed, async () => {
       const rows = await db.select({ id: followUps.id, title: followUps.title, dueDate: followUps.dueDate })
         .from(followUps)
@@ -77,9 +80,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   }
 
   // ── Tasks due within a day (or overdue) ────────────────────────────
-  if (!can(ctx, 'tasks.view')) {
-    failed.push({ kind: 'task', message: 'tasks.view not granted' });
-  } else {
+  if (can(ctx, 'tasks.view')) {
     actions.push(...await source('task', failed, async () => {
       const rows = await db.select({ id: tasks.id, title: tasks.title, dueDate: tasks.dueDate, priority: tasks.priority })
         .from(tasks)
@@ -94,15 +95,13 @@ export const GET = withApiRoute(async (request: NextRequest) => {
         .limit(PER_KIND_LIMIT);
       return rows.map((r) => ({
         id: r.id, kind: 'task' as const, title: r.title, subtitle: `${r.priority ?? 'medium'} priority`,
-        href: '/tenant/tasks', dueAt: r.dueDate?.toISOString() ?? null, priority: priorityFor(r.dueDate, now),
+        href: `/tenant/tasks/${r.id}`, dueAt: r.dueDate?.toISOString() ?? null, priority: priorityFor(r.dueDate, now),
       }));
     }));
   }
 
   // ── Warming replies that need an answer ────────────────────────────
-  if (!can(ctx, 'automations.view')) {
-    failed.push({ kind: 'reply', message: 'automations.view not granted' });
-  } else {
+  if (can(ctx, 'automations.view')) {
     actions.push(...await source('reply', failed, async () => {
       const rows = await db.select({
         id: leadWarmingReplies.id, intent: leadWarmingReplies.intent,
@@ -148,9 +147,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   }
 
   // ── Tickets with an unresolved SLA breach ──────────────────────────
-  if (!can(ctx, 'tickets.view')) {
-    failed.push({ kind: 'sla', message: 'tickets.view not granted' });
-  } else {
+  if (can(ctx, 'tickets.view')) {
     actions.push(...await source('sla', failed, async () => {
       const rows = await db.select({
         id: slaBreaches.id, ticketId: supportTickets.id, subject: supportTickets.subject,
@@ -174,9 +171,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
   }
 
   // ── At-risk open deals (rule-based engine, no AI call) ─────────────
-  if (!can(ctx, 'deals.view')) {
-    failed.push({ kind: 'at_risk', message: 'deals.view not granted' });
-  } else {
+  if (can(ctx, 'deals.view')) {
     actions.push(...await source('at_risk', failed, async () => {
       const risky = await getAtRiskDeals(ctx.tenantId);
       const scoped = can(ctx, 'deals.view_all') ? risky : risky.filter((d) => d.assignedTo === ctx.userId);

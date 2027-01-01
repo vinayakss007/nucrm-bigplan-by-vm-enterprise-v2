@@ -25,13 +25,17 @@ import { readJsonBody } from '@/lib/api/validate';
 import { users, sessions } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { verifyPassword, createToken, hashToken, setSessionCookie, getCurrentUser } from '@/lib/auth/session';
-import { verifyTOTP } from '@/lib/auth/totp';
+import { verifyLoginSecondFactor } from '@/lib/auth/totp-login';
 import { limiters } from '@/lib/rate-limit';
 import { handleError, ValidationError, AuthError, ErrorCode } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { getClientIp } from '@/lib/client-ip';
-import { createHash } from 'crypto';
 import { withAuthLookupContext, withUserContext } from '@/lib/db/rls';
+import { findLoginBlocks, recordFailedAttempt, recordSuccessfulLogin } from '@/lib/security/brute-force';
+import { checkLoginIpAllowed } from '@/lib/ip-whitelist';
+import { apiFail } from '@/lib/api/api-envelope';
+import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
+import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 
 // Mirrors the private SESSION_EXPIRES_DAYS in lib/auth/session.ts (the default
 // createToken() lifetime); the sessions row must expire with the JWT it hashes
@@ -64,8 +68,33 @@ export async function POST(request: NextRequest) {
 
     const body = await readJsonBody(request);
 
-    if (!body.email || !body.password) {
+    if (!body.email || !body.password || typeof body.email !== 'string' || typeof body.password !== 'string') {
       throw new ValidationError('email and password are required');
+    }
+    // Normalise once so the lockout keys match the canonical login, which
+    // lowercases through loginSchema; "Admin@x.com" must share its lockout.
+    const email = body.email.trim().toLowerCase();
+    const userAgent = request.headers.get('user-agent') ?? undefined;
+
+    // Per-IP and per-account brute-force lockout, same order as POST_login in
+    // lib/auth/api-handlers.ts (IP first, then email). Before this, the only
+    // throttle here was the 200/min per-IP limiter, so any signed-up user could
+    // guess another account's password with no lockout.
+    const blocks = await findLoginBlocks(ip, email);
+    const block = blocks.ip.blocked ? blocks.ip : blocks.email.blocked ? blocks.email : null;
+    if (block) {
+      const retryAfter = Math.max(0, Math.ceil(((block.blockedUntil?.getTime() ?? Date.now()) - Date.now()) / 1000));
+      return NextResponse.json(
+        {
+          error: blocks.ip.blocked
+            ? 'Too many login attempts. Please try again later.'
+            : 'Too many login attempts for this account. Please try again later.',
+          code: 'RATE_LIMIT_EXCEEDED',
+          blocked_until: block.blockedUntil?.toISOString(),
+          retry_after: retryAfter,
+        },
+        { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+      );
     }
 
     // Find user by email
@@ -91,25 +120,44 @@ export async function POST(request: NextRequest) {
         totpEnabled: users.totpEnabled,
         totpSecret: users.totpSecret,
         totpBackupCodes: users.totpBackupCodes,
+        lastTenantId: users.lastTenantId,
       })
       .from(users)
       .where(and(
-        eq(sql`lower(${users.email})`, body.email.toLowerCase()),
+        eq(sql`lower(${users.email})`, email),
         sql`${users.deletedAt} IS NULL`
       ))
       .limit(1)
     );
 
     if (!user) {
-      devLogger.auth('Login', false, body.email);
+      await recordFailedAttempt(email, ip, userAgent, 'Invalid credentials');
+      devLogger.auth('Login', false, email);
       throw new AuthError('Invalid credentials', ErrorCode.AUTH_INVALID_CREDENTIALS);
     }
 
     // Verify password
     const valid = await verifyPassword(body.password, user.passwordHash || '');
     if (!valid) {
-      devLogger.auth('Login', false, body.email);
+      await recordFailedAttempt(email, ip, userAgent, 'Invalid credentials');
+      devLogger.auth('Login', false, email);
       throw new AuthError('Invalid credentials', ErrorCode.AUTH_INVALID_CREDENTIALS);
+    }
+
+    // #15: the tenant's sign-in IP allow-list, checked before a session exists,
+    // exactly as the canonical login does. This route used to skip it, so a
+    // known password worked from any address.
+    if (user.lastTenantId) {
+      const gate = await checkLoginIpAllowed(user.lastTenantId, user.id, ip);
+      if (!gate.allowed) {
+        await recordFailedAttempt(email, ip, userAgent, 'IP not in tenant allow list');
+        devLogger.auth('Login', false, email);
+        // New error bodies use the {ok:false, error:{code,message}} envelope (#3408).
+        return NextResponse.json(
+          apiFail('ERR_IP_NOT_ALLOWED', "Your IP address isn't on this workspace's allow list. Contact your administrator."),
+          { status: 403 }
+        );
+      }
     }
 
     // Check email verification
@@ -125,27 +173,27 @@ export async function POST(request: NextRequest) {
       if (!totpToken) {
         return NextResponse.json({ requires_2fa: true, email: user.email });
       }
-      let valid = verifyTOTP(user.totpSecret ?? '', String(totpToken));
-      if (!valid && user.totpBackupCodes) {
-        const incoming = createHash('sha256').update(String(totpToken).toUpperCase()).digest('hex');
-        const codes: string[] = typeof user.totpBackupCodes === 'string' ? JSON.parse(user.totpBackupCodes) : (user.totpBackupCodes as string[]);
-        if (codes.includes(incoming)) {
-          valid = true;
-          await withUserContext(user.id, async (tx) =>
-            await tx.update(users)
-              .set({ totpBackupCodes: codes.filter((x: string) => x !== incoming) })
-              .where(eq(users.id, user.id))
-          ).catch((e) => devLogger.warn('[v1 auth] Failed to update backup codes', e));
-        }
-      }
-      if (!valid) {
-        devLogger.auth('Login', false, body.email);
+      // Finding 4: a wrong, replayed or unconsumable code is a failed attempt
+      // (per-email and per-IP lockout, applied by findLoginBlocks above), and the
+      // backup-code consume is the atomic one POST_login uses (#3075).
+      const second = await verifyLoginSecondFactor(user, totpToken);
+      if (!second.ok) {
+        await recordFailedAttempt(email, ip, userAgent, second.reason === 'replayed' ? 'Replayed 2FA code' : 'Invalid 2FA code');
+        devLogger.auth('Login', false, email);
         return NextResponse.json({ error: 'Invalid 2FA code', requires_2fa: true }, { status: 401 });
       }
     }
 
+    // Recorded only once both factors are proven, as in POST_login.
+    await recordSuccessfulLogin(email, ip, userAgent);
+
+    // #5303: the tenant "2FA required" policy, same decision as POST_login. A
+    // user without TOTP past the grace period gets an enrollment-only session.
+    const enroll = await loginRequiresTwoFactorEnrollment(user);
+    const sessionDays = enroll ? TWO_FACTOR_ENROLLMENT_SESSION_DAYS : V1_SESSION_EXPIRES_DAYS;
+
     // Create JWT token
-    const token = await createToken(user.id);
+    const token = await createToken(user.id, sessionDays, enroll ? TWO_FACTOR_ENROLLMENT_SCOPE : undefined);
 
     // #2215: persist the session row (token hash + expiry), which the old v1
     // handler never did. A JWT with no public.sessions row is invisible to
@@ -158,19 +206,20 @@ export async function POST(request: NextRequest) {
       await tx.insert(sessions).values({
         userId: user.id,
         tokenHash,
-        expiresAt: new Date(Date.now() + V1_SESSION_EXPIRES_DAYS * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + sessionDays * 24 * 60 * 60 * 1000),
         ipAddress: ip,
-        userAgent: request.headers.get('user-agent')?.slice(0, 255),
+        userAgent: userAgent?.slice(0, 255),
       });
     });
 
     // Set session cookie
-    await setSessionCookie(token);
+    await setSessionCookie(token, sessionDays);
 
     // Log successful login
-    devLogger.auth('Login', true, body.email, user.id);
+    devLogger.auth('Login', true, email, user.id);
 
     return NextResponse.json({
+      ...(enroll ? { requires_2fa_enrollment: true, redirect: TWO_FACTOR_SETUP_PATH } : {}),
       data: {
         user: {
           id: user.id,

@@ -22,6 +22,8 @@ import { contacts, deals, dealStages } from '@/drizzle/schema';
 import { requirePerm, type AuthContext } from '@/lib/auth/middleware';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
 import { withTenantContext } from '@/lib/db/rls';
+import { ownedRecordAccessible, resolveRecordActor } from '@/lib/api/record-access';
+import { enforceFieldRead } from '@/lib/rbac/enforce';
 import { chat, GatewayError } from '@/lib/ai/gateway';
 import { uuidIdSchema } from '@/lib/validation/uuid';
 
@@ -35,8 +37,8 @@ const toolError = (message: string): ToolResult => ({
   isError: true,
 });
 
-function authorize(ctx: AuthContext): string | null {
-  const denied = requirePerm(ctx, 'ai.use');
+function authorize(ctx: AuthContext, actor: AuthContext): string | null {
+  const denied = requirePerm(actor, 'ai.use');
   if (denied) return "Forbidden: missing permission 'ai.use'.";
   const scopeDenied = requireApiKeyScope(ctx, 'ai:use');
   if (scopeDenied) return "Forbidden: API key missing scope 'ai:use'.";
@@ -53,8 +55,25 @@ interface ContactRow {
   lifecycleStage: string | null;
 }
 
-async function readContact(ctx: AuthContext, id: string): Promise<ContactRow | undefined> {
-  return withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
+/**
+ * finder4 #2: a record the caller may not open through GET /api/tenant/<entity>/[id]
+ * (no `.view`, or not owner / `view_all` / grant) reads as not found, and the row
+ * goes to the model and the caller through the role's field-read rules.
+ */
+async function visible<T extends Record<string, unknown>>(
+  actor: AuthContext,
+  entity: 'contacts' | 'deals',
+  id: string,
+  read: () => Promise<T | undefined>,
+): Promise<T | undefined> {
+  if (requirePerm(actor, `${entity}.view`)) return undefined;
+  if (!(await ownedRecordAccessible(actor, entity, entity === 'contacts' ? contacts : deals, id, 'read'))) return undefined;
+  const row = await read();
+  return row ? (await enforceFieldRead(actor, entity, [row]))[0] : undefined;
+}
+
+async function readContact(ctx: AuthContext, actor: AuthContext, id: string): Promise<ContactRow | undefined> {
+  return visible(actor, 'contacts', id, () => withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
     const [row] = await tx
       .select({
         id: contacts.id,
@@ -69,7 +88,7 @@ async function readContact(ctx: AuthContext, id: string): Promise<ContactRow | u
       .where(and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
       .limit(1);
     return row;
-  });
+  }));
 }
 
 interface DealRow {
@@ -81,8 +100,8 @@ interface DealRow {
   createdAt: Date;
 }
 
-async function readDeal(ctx: AuthContext, id: string): Promise<DealRow | undefined> {
-  return withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
+async function readDeal(ctx: AuthContext, actor: AuthContext, id: string): Promise<DealRow | undefined> {
+  return visible(actor, 'deals', id, () => withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
     const [row] = await tx
       .select({
         id: deals.id,
@@ -97,7 +116,7 @@ async function readDeal(ctx: AuthContext, id: string): Promise<DealRow | undefin
       .where(and(eq(deals.id, id), eq(deals.tenantId, ctx.tenantId), isNull(deals.deletedAt)))
       .limit(1);
     return row;
-  });
+  }));
 }
 
 /** Deterministic summary of a contact, used when AI is unavailable. */
@@ -113,8 +132,9 @@ export function fallbackContactSummary(c: ContactRow): string {
 /** Deterministic summary of a deal, used when AI is unavailable. */
 export function fallbackDealSummary(d: DealRow): string {
   return [
-    `Deal "${d.title}" worth ${Number(d.amount ?? 0)}${d.stage ? ` at stage ${d.stage}` : ''}.`,
-    `Close date: ${d.closeDate ? d.closeDate.toISOString().slice(0, 10) : 'not set'}; created ${d.createdAt.toISOString().slice(0, 10)}.`,
+    // A field the role may not read is absent (enforceFieldRead), not zero.
+    `Deal "${d.title}"${d.amount !== undefined ? ` worth ${Number(d.amount ?? 0)}` : ''}${d.stage ? ` at stage ${d.stage}` : ''}.`,
+    `Close date: ${d.closeDate ? d.closeDate.toISOString().slice(0, 10) : 'not set'}${d.createdAt ? `; created ${d.createdAt.toISOString().slice(0, 10)}` : ''}.`,
   ].join(' ');
 }
 
@@ -126,6 +146,8 @@ export function fallbackDraft(purpose: string, contact: ContactRow | undefined):
 }
 
 export function registerAiTools(server: McpServer, ctx: AuthContext): void {
+  let actorP: Promise<AuthContext> | undefined;
+  const actor = () => (actorP ??= resolveRecordActor(ctx));
   server.registerTool(
     'crm_ai_summarize',
     {
@@ -139,12 +161,13 @@ export function registerAiTools(server: McpServer, ctx: AuthContext): void {
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
-      const denied = authorize(ctx);
+      const a = await actor();
+      const denied = authorize(ctx, a);
       if (denied) return toolError(denied);
       try {
         const record = args.entity_type === 'contact'
-          ? await readContact(ctx, args.entity_id)
-          : await readDeal(ctx, args.entity_id);
+          ? await readContact(ctx, a, args.entity_id)
+          : await readDeal(ctx, a, args.entity_id);
         if (!record) return toolError(`${args.entity_type} not found in this workspace.`);
 
         const fallback = args.entity_type === 'contact'
@@ -189,10 +212,11 @@ export function registerAiTools(server: McpServer, ctx: AuthContext): void {
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
-      const denied = authorize(ctx);
+      const a = await actor();
+      const denied = authorize(ctx, a);
       if (denied) return toolError(denied);
       try {
-        const contact = args.contact_id ? await readContact(ctx, args.contact_id) : undefined;
+        const contact = args.contact_id ? await readContact(ctx, a, args.contact_id) : undefined;
         if (args.contact_id && !contact) return toolError('contact not found in this workspace.');
 
         try {

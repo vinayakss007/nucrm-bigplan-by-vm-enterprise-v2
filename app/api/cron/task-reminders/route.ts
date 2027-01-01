@@ -210,7 +210,7 @@ async function cronRouteHandler(request: NextRequest) {
           if (daysOverdue === 1 && task.email) {
             const dueStr = new Date(task.dueDate).toISOString().split('T')[0];
             const emailResult = await sendEmail({
-              to: task.email,
+              to: task.email, tenantId: task.tenantId,
               subject: `Overdue task: ${task.title}`,
               html: renderEmailLayout({ bodyHtml: `<div style="max-width:520px;margin:0 auto;padding:32px"><h3 style="color:#dc2626">Task overdue: ${escapeHtml(String(task.title))}</h3><p style="color:#6b7280">This task was due ${dueStr} and is now overdue.</p><a href="${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks" style="display:inline-block;background:#7c3aed;color:#fff;padding:10px 24px;border-radius:8px;text-decoration:none;font-weight:600;margin-top:16px">View Tasks →</a></div>`, title: `Task overdue: ${escapeHtml(String(task.title))}` }),
               text: `Task overdue: ${task.title} (due ${dueStr}). View: ${process.env.NEXT_PUBLIC_APP_URL}/tenant/tasks`,

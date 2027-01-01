@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ApiQueryError } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import { apiFetch } from '@/lib/utils';
+import { formatMoney } from '@/lib/currency';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface OfferData {
@@ -34,6 +35,7 @@ interface OfferData {
     accepted_at: string | null;
     declined_at: string | null;
     buyer_name: string;
+    currency?: string;
   };
   line_items: Array<{
     id: string;
@@ -49,11 +51,9 @@ interface OfferData {
   };
 }
 
-function fmtCurrency(amt: string | number | null | undefined): string {
-  if (amt == null) return '$0.00';
-  const n = typeof amt === 'string' ? parseFloat(amt) : amt;
-  if (!isFinite(n)) return '$0.00';
-  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+// #5402: the buyer sees the offer in its own currency, sent by the public offer API.
+function fmtCurrency(amt: string | number | null | undefined, currency: string | null | undefined): string {
+  return formatMoney(amt, currency);
 }
 
 export default function PublicOfferPage({ params }: { params: Promise<{ publicToken: string }> }) {
@@ -282,17 +282,17 @@ export default function PublicOfferPage({ params }: { params: Promise<{ publicTo
               <div key={it.id} className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3 py-3 border-b border-border/40 last:border-0">
                 <div className="flex-1 min-w-0">
                   <p className="font-medium break-words">{it.description}</p>
-                  <p className="text-xs text-muted-foreground tabular-nums">{it.quantity} × {fmtCurrency(it.unit_price)}</p>
+                  <p className="text-xs text-muted-foreground tabular-nums">{it.quantity} × {fmtCurrency(it.unit_price, offer.currency)}</p>
                 </div>
-                <p className="text-base font-semibold tabular-nums shrink-0">{fmtCurrency(it.total)}</p>
+                <p className="text-base font-semibold tabular-nums shrink-0">{fmtCurrency(it.total, offer.currency)}</p>
               </div>
             ))}
           </div>
           <div className="border-t border-border pt-4 mt-4 space-y-1.5 text-sm">
-            <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span className="tabular-nums">{fmtCurrency(offer.subtotal)}</span></div>
-            <div className="flex justify-between text-muted-foreground"><span>Discount</span><span className="tabular-nums">−{fmtCurrency(offer.discount)}</span></div>
-            <div className="flex justify-between text-muted-foreground"><span>Tax</span><span className="tabular-nums">{fmtCurrency(offer.tax)}</span></div>
-            <div className="flex justify-between pt-2 text-lg font-bold border-t border-border/50 mt-2"><span>Total</span><span className="tabular-nums">{fmtCurrency(offer.total_amount)}</span></div>
+            <div className="flex justify-between text-muted-foreground"><span>Subtotal</span><span className="tabular-nums">{fmtCurrency(offer.subtotal, offer.currency)}</span></div>
+            <div className="flex justify-between text-muted-foreground"><span>Discount</span><span className="tabular-nums">−{fmtCurrency(offer.discount, offer.currency)}</span></div>
+            <div className="flex justify-between text-muted-foreground"><span>Tax</span><span className="tabular-nums">{fmtCurrency(offer.tax, offer.currency)}</span></div>
+            <div className="flex justify-between pt-2 text-lg font-bold border-t border-border/50 mt-2"><span>Total</span><span className="tabular-nums">{fmtCurrency(offer.total_amount, offer.currency)}</span></div>
           </div>
         </div>
 

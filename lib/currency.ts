@@ -182,6 +182,69 @@ export function formatCurrency(
   }
 }
 
+/** Currency used when neither the document nor the workspace names one. */
+export const DEFAULT_CURRENCY = 'USD';
+
+/**
+ * Upper-cases a stored or submitted currency code and returns it only when it
+ * is one of SUPPORTED_CURRENCIES; anything else (null, '', 'usd ', 'XYZ')
+ * gives null so callers fall back instead of rendering a bad code.
+ */
+export function normalizeCurrencyCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const code = raw.trim().toUpperCase();
+  return SUPPORTED_CURRENCIES.some(c => c.code === code) ? code : null;
+}
+
+/**
+ * The workspace currency: `tenants.settings.default_currency`, the single
+ * stored key (#5402). POST /api/tenant/currency, the general settings page
+ * (PATCH /api/tenant/workspace) and the localization page
+ * (PATCH /api/tenant/admin/localization) all write it. New invoices and quotes
+ * are denominated in it (finder2 #9).
+ *
+ * Before #5402 the general page wrote `settings.currency` and the localization
+ * page wrote `settings.localization.currency`, which nothing priced in. There
+ * is no data migration: while `default_currency` is unset, this reads the old
+ * keys instead (localization first, as that page labelled its field "Used for
+ * new deals and invoices", then the general one). The next save from any of
+ * the three writers sets `default_currency`, after which the old keys are
+ * ignored. Falls back to USD when nothing valid is stored.
+ */
+export function workspaceCurrencyFromSettings(settings: unknown): string {
+  if (!settings || typeof settings !== 'object') return DEFAULT_CURRENCY;
+  const s = settings as Record<string, unknown>;
+  const current = normalizeCurrencyCode(s['default_currency']);
+  if (current) return current;
+  if (s['default_currency'] !== undefined && s['default_currency'] !== null) return DEFAULT_CURRENCY;
+  const loc = s['localization'];
+  const legacyLoc = loc && typeof loc === 'object' ? (loc as Record<string, unknown>)['currency'] : undefined;
+  return normalizeCurrencyCode(legacyLoc) ?? normalizeCurrencyCode(s['currency']) ?? DEFAULT_CURRENCY;
+}
+
+/**
+ * A quote's currency. The quotes table has no currency column, so a quote
+ * records it in `metadata.currency` when it is created. Older quotes without
+ * one use the workspace currency (`fallback`).
+ */
+export function quoteCurrencyFromMetadata(metadata: unknown, fallback: string): string {
+  const stored = metadata && typeof metadata === 'object'
+    ? (metadata as Record<string, unknown>)['currency']
+    : undefined;
+  return normalizeCurrencyCode(stored) ?? normalizeCurrencyCode(fallback) ?? DEFAULT_CURRENCY;
+}
+
+/**
+ * Formats a document amount in the document's own currency. Accepts the
+ * string form Postgres decimals arrive in; null or unparseable amounts render
+ * as 0. An unknown code falls back to USD rather than throwing.
+ */
+export function formatMoney(amount: unknown, currency: string | null | undefined, locale = 'en-US'): string {
+  const num = typeof amount === 'number' ? amount : parseFloat(String(amount ?? '0'));
+  const safe = Number.isFinite(num) ? num : 0;
+  return formatCurrency(safe, normalizeCurrencyCode(currency) ?? DEFAULT_CURRENCY, locale);
+}
+
 /**
  * Clear the rate cache (useful for testing)
  */

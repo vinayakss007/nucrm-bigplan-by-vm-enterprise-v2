@@ -9,6 +9,10 @@
  *   PATCH /api/tenant/admin/localization
  *
  * Storage: tenants.settings.localization  (jsonb_set merge — never clobbers other keys)
+ * except `currency`, which is the workspace currency and is stored in
+ * tenants.settings.default_currency (#5402), the one key invoices and quotes
+ * read. GET reports it through workspaceCurrencyFromSettings, which still
+ * reads an old localization.currency while default_currency is unset.
  * Shape:
  *   {
  *     timezone:        IANA tz id,
@@ -30,10 +34,13 @@ import { eq, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { localizationBodySchema } from '@/lib/api/schemas/rest-1';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
+import { normalizeCurrencyCode, workspaceCurrencyFromSettings } from '@/lib/currency';
+import { invalidateCache } from '@/lib/db/cache';
 
 const VALID = {
   week_start:    ['sunday', 'monday', 'saturday'],
@@ -69,7 +76,9 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       .limit(1);
 
     const stored = (((t?.settings as Record<string, unknown>) ?? {}).localization ?? {}) as Record<string, unknown>;
-    return NextResponse.json({ localization: { ...DEFAULTS, ...stored } });
+    return NextResponse.json({
+      localization: { ...DEFAULTS, ...stored, currency: workspaceCurrencyFromSettings(t?.settings) },
+    });
  
  
   } catch (err) {
@@ -86,11 +95,12 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required'), { status: 403 });
 
-    let body;
-    try { body = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    let raw: unknown;
+    try { raw = await readJsonBody(req); } catch { return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid JSON'), { status: 400 }); }
+    const parsed = validateBody(localizationBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const incoming = body.localization;
-    if (!incoming || typeof incoming !== 'object')
-      return NextResponse.json(apiFail('BAD_REQUEST', 'localization object required'), { status: 400 });
 
     // Validate
     if (incoming.fiscal_year_start_month !== undefined) {
@@ -109,6 +119,8 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       return NextResponse.json(apiFail('BAD_REQUEST', 'timezone must be a string'), { status: 400 });
     if (incoming.currency && !/^[A-Z]{3}$/.test(incoming.currency))
       return NextResponse.json(apiFail('BAD_REQUEST', 'currency must be a 3-letter ISO code'), { status: 400 });
+    if (incoming.currency && !normalizeCurrencyCode(incoming.currency))
+      return NextResponse.json(apiFail('BAD_REQUEST', `Unsupported currency: ${incoming.currency}`), { status: 400 });
 
     const bh = incoming.business_hours;
     if (bh) {
@@ -141,7 +153,8 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
 
     const safe: Record<string, unknown> = {};
     if (incoming.timezone !== undefined) safe.timezone = String(incoming.timezone).slice(0, 100);
-    if (incoming.currency !== undefined) safe.currency = String(incoming.currency).toUpperCase();
+    // #5402: the currency goes to settings.default_currency, not into localization.
+    const currency = incoming.currency ? normalizeCurrencyCode(incoming.currency) : null;
     if (incoming.fiscal_year_start_month !== undefined) safe.fiscal_year_start_month = Number(incoming.fiscal_year_start_month);
     if (incoming.week_start !== undefined) safe.week_start = incoming.week_start;
     if (incoming.weekend_days !== undefined) safe.weekend_days = incoming.weekend_days;
@@ -158,32 +171,39 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
       safe.holidays = (holidays as { date: string; name: string }[]).map(h => ({ date: h.date, name: String(h.name).trim().slice(0, 200) }));
     }
 
-    const guardResult = await concurrencyGuard(db, tenants, ctx.tenantId, ctx.tenantId, (body as Record<string, unknown>).expectedUpdatedAt as string | Date | null | undefined);
+    const guardResult = await concurrencyGuard(db, tenants, ctx.tenantId, ctx.tenantId, body.expectedUpdatedAt);
     if (guardResult) return guardResult;
 
+    // With a currency, the old localization.currency key is dropped so only
+    // default_currency holds it; without one, it stays as the read fallback.
+    const localization = currency
+      ? sql`(COALESCE(${tenants.settings}->'localization', '{}'::jsonb) - 'currency') || ${JSON.stringify(safe)}::jsonb`
+      : sql`COALESCE(${tenants.settings}->'localization', '{}'::jsonb) || ${JSON.stringify(safe)}::jsonb`;
+    const withLocalization = sql`jsonb_set(COALESCE(${tenants.settings}, '{}'::jsonb), '{localization}', ${localization})`;
     const [updated] = await db
       .update(tenants)
       .set({
-        settings: sql`
-          jsonb_set(
-            COALESCE(${tenants.settings}, '{}'::jsonb),
-            '{localization}',
-            COALESCE(${tenants.settings}->'localization', '{}'::jsonb) || ${JSON.stringify(safe)}::jsonb
-          )
-        `,
+        settings: currency
+          ? sql`jsonb_set(${withLocalization}, '{default_currency}', to_jsonb(${currency}::text))`
+          : withLocalization,
       })
       .where(eq(tenants.id, ctx.tenantId))
       .returning({ id: tenants.id });
 
     if (!updated) return NextResponse.json(apiFail('NOT_FOUND', 'Not found'), { status: 404 });
+    // GET /api/tenant/workspace caches settings; it reports the currency too.
+    if (currency) invalidateCache(`workspace:${ctx.tenantId}`);
 
     await logAudit({
       tenantId: ctx.tenantId, userId: ctx.userId,
       action: 'update_localization', entityType: 'tenant',
-      newData: safe,
+      newData: currency ? { ...safe, default_currency: currency } : safe,
     });
 
-    return NextResponse.json({ ok: true, localization: { ...DEFAULTS, ...safe } });
+    const response: Record<string, unknown> = { ...DEFAULTS, ...safe };
+    if (currency) response.currency = currency;
+    else delete response.currency;
+    return NextResponse.json({ ok: true, localization: response });
  
  
   } catch (err) {

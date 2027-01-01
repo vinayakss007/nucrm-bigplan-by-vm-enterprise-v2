@@ -162,7 +162,8 @@ vi.mock('@/lib/esignature', () => ({
     documentId: args.documentId,
     provider: 'internal',
     status: 'pending',
-    signers: args.signers.map((s) => ({ ...s, token: 'tok-abc-123' })),
+    signers: args.signers.map((s) => ({ ...s, tokenHash: 'hash-of-tok-abc-123' })),
+    signerTokens: args.signers.map((s) => ({ email: s.email, name: s.name, token: 'tok-abc-123' })),
     createdAt: new Date(),
   })),
 }));
@@ -221,7 +222,7 @@ describe('#3402 (PR-2E) E-Signature & KB Permission Gates', () => {
 
     it('POST 403s without contracts.sign', async () => {
       const req = makeRequest('POST', '/api/tenant/esignature', {
-        documentId: 'doc-123',
+        documentId: 'd0c00000-0000-4000-8000-000000000123',
         signers: [{ name: 'Alice', email: 'alice@example.com' }],
         provider: 'internal',
       });
@@ -232,7 +233,7 @@ describe('#3402 (PR-2E) E-Signature & KB Permission Gates', () => {
     it('POST 201s with contracts.sign', async () => {
       mockAuthCtx.permissions = { 'contracts.sign': true };
       const req = makeRequest('POST', '/api/tenant/esignature', {
-        documentId: 'doc-123',
+        documentId: 'd0c00000-0000-4000-8000-000000000123',
         signers: [{ name: 'Alice', email: 'alice@example.com' }],
         provider: 'internal',
       });

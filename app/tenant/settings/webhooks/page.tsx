@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { AdminOnlyNotice } from '@/components/tenant/settings/admin-only-notice';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
@@ -52,7 +53,7 @@ const WEBHOOKS_QUERY = ['tenant', 'webhooks'] as const;
 
 export default function WebhooksPage() {
   const queryClient = useQueryClient();
-  // #5021: create/edit/pause/test/delete are admin-only (the list read is not); hide them, don't 403 after the click.
+  // #5021: create/edit/pause/test/delete are admin-only; hide them, don't 403 after the click. The list read is admin-only too (finder4 #7).
   const { isAdmin, ready: identityReady } = useSettingsIdentity();
   const canManage = !identityReady || isAdmin;
   const [showCreate, setShowCreate] = useState(false);
@@ -69,7 +70,7 @@ export default function WebhooksPage() {
   // #1328: list read via TanStack Query (was fetch + useEffect + AbortController).
   const { data: webhooksData, isLoading: loading, error: webhooksError, refetch: refetchWebhooks } = useApiQuery<{ data?: Webhook[] }>(
     WEBHOOKS_QUERY,
-    '/api/tenant/webhooks',
+    '/api/tenant/webhooks', { enabled: canManage },
   );
   const webhooks = webhooksData?.data ?? [];
   // #2872: this branched on `webhooksError` alone, and create / edit / the
@@ -218,6 +219,7 @@ export default function WebhooksPage() {
 
   const testWebhook = (id: string) => testMutation.mutate(id);
 
+  if (identityReady && !isAdmin) return <AdminOnlyNotice what="webhooks" />; // finder4 #7: reads are admin-only
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

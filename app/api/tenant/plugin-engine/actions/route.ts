@@ -11,7 +11,8 @@ import { db } from '@/drizzle/db';
 import { integrations } from '@/drizzle/schema';
 import { eq, and } from 'drizzle-orm';
 import { executeAction } from '@/lib/integrations/registry';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { pluginEngineActionBodySchema } from '@/lib/api/schemas/rest-3';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const POST = withApiRoute(async (request: NextRequest) => {
@@ -28,10 +29,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const forbidden = requirePerm(ctx, 'settings.manage');
     if (forbidden) return forbidden;
 
-    const body = await readJsonBody(request);
-    if (!body.instance_id || !body.action) {
-      return NextResponse.json({ error: 'instance_id and action are required' }, { status: 400 });
-    }
+    const parsed = validateBody(pluginEngineActionBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Fetch the integration instance
     const [instance] = await db.select()

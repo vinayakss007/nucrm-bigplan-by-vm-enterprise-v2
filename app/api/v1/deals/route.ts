@@ -15,6 +15,8 @@ import { deals, dealStages, contacts, companies, tenants } from '@/drizzle/schem
 import { eq, and, sql, desc, count } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownerListScope, resolveRecordActor } from '@/lib/api/record-access';
 import { limiters } from '@/lib/rate-limit';
 import { handleError, ValidationError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
@@ -23,6 +25,9 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { parseLimitOffset } from '@/lib/api/query-params';
 import { checkLimit } from '@/lib/usage/middleware';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
+import { v1CreateDealSchema } from '@/lib/api/schemas/v1';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -32,6 +37,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // #2215: an `ak_` key must actually carry the deals:read scope.
     const scopeDenied = requireApiKeyScope(ctx, 'deals:read');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: the role and owner rules of GET /api/tenant/deals.
+    // Like that route, no `deals.view` gate: everyone lists their own rows.
+    const actor = await resolveRecordActor(ctx);
+    const scope = await ownerListScope(actor, 'deals', deals);
 
     const rateCheck = await limiters.deals.check(`deals:${ctx.tenantId}`);
     if (!rateCheck.allowed) {
@@ -47,7 +56,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     let whereClause = and(
       eq(deals.tenantId, ctx.tenantId),
-      sql`${deals.deletedAt} IS NULL`
+      sql`${deals.deletedAt} IS NULL`,
+      scope,
     );
 
     if (stageId && stageId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
@@ -85,7 +95,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     .from(deals)
     .where(and(
       eq(deals.tenantId, ctx.tenantId),
-      sql`deleted_at IS NULL`
+      sql`deleted_at IS NULL`,
+      scope,
     ));
 
     const total = countRes?.total || 0;
@@ -93,7 +104,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     devLogger.request('GET', '/api/v1/deals', 200, 0, undefined, ctx.userId);
 
     return NextResponse.json({
-      data: results,
+      data: await enforceFieldRead(actor, 'deals', results),
       pagination: {
         total,
         limit,
@@ -115,6 +126,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // #2215: writes through an `ak_` key require the deals:write scope.
     const scopeDenied = requireApiKeyScope(ctx, 'deals:write');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: the role and owner rules of POST /api/tenant/deals.
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'deals.create');
+    if (denied) return denied;
 
     const rateCheck = await limiters.deals.check(`deals:${ctx.tenantId}`);
     if (!rateCheck.allowed) {
@@ -128,14 +143,13 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const overLimit = await checkLimit(ctx, 'deals');
     if (overLimit) return overLimit;
 
-    const body = await readJsonBody(request);
-
-    if (!body.title) {
-      throw new ValidationError('title is required');
-    }
+    // H1: Zod plus field-level write permissions, as POST /api/tenant/deals.
+    const parsed = await parseV1Write(actor, 'deals', await readJsonBody(request), v1CreateDealSchema);
+    if (parsed instanceof NextResponse) return parsed;
+    const { data: body, stripped } = parsed;
 
     // Default stage resolution
-    let stageId = body.stage_id || body.stage;
+    let stageId: string | undefined = body.stage_id || body.stage || undefined;
     if (!stageId || !stageId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
       // If no valid UUID stage provided, find the first stage of the default pipeline
       const [firstStage] = await db.select({ id: dealStages.id })
@@ -157,8 +171,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         amount: String(body.value || body.amount || 0),
         stageId: stageId,
         closeDate: body.close_date ? new Date(body.close_date) : null,
-        contactId: body.contact_id || null,
-        companyId: body.company_id || null,
+        contactId: refOrNull(body.contact_id),
+        companyId: refOrNull(body.company_id),
         assignedTo: body.assigned_to || ctx.userId,
       }).returning();
 
@@ -197,7 +211,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       value: result.amount,
     };
 
-    return NextResponse.json({ data: responseData }, { status: 201 });
+    const [projected] = await enforceFieldRead(actor, 'deals', [responseData]);
+    return attachStrippedFields(NextResponse.json({ data: projected }, { status: 201 }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/deals');
     return handleError(error);

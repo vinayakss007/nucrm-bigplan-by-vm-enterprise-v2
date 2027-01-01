@@ -16,12 +16,12 @@
 # A crontab line must be re-installed on the host with every deploy
 # (crontab deploy/cron/crontab — verify with crontab -l afterwards).
 
-*/5 * * * *	/usr/local/bin/run-cron.sh process-sequences
-*/15 * * * *	/usr/local/bin/run-cron.sh email-sync
-*/5 * * * *	/usr/local/bin/run-cron.sh resume-workflow-waits
-*/5 * * * *	/usr/local/bin/run-cron.sh run-scheduled-workflows
-*/10 * * * *	/usr/local/bin/run-cron.sh retry-webhooks
-0 * * * *	/usr/local/bin/run-cron.sh task-reminders
+1,6,11,16,21,26,31,36,41,46,51,56 * * * *	/usr/local/bin/run-cron.sh process-sequences
+4,19,34,49 * * * *	/usr/local/bin/run-cron.sh email-sync
+2,7,12,17,22,27,32,37,42,47,52,57 * * * *	/usr/local/bin/run-cron.sh resume-workflow-waits
+3,8,13,18,23,28,33,38,43,48,53,58 * * * *	/usr/local/bin/run-cron.sh run-scheduled-workflows
+9,19,29,39,49,59 * * * *	/usr/local/bin/run-cron.sh retry-webhooks
+20 * * * *	/usr/local/bin/run-cron.sh task-reminders
 0 0 * * *	/usr/local/bin/run-cron.sh trial-check
 0 0 * * 0	/usr/local/bin/run-cron.sh usage-snapshot
 0 2 * * *	/usr/local/bin/run-cron.sh auto-backup
@@ -31,8 +31,8 @@
 0 4 * * 0	/usr/local/bin/run-cron.sh cleanup
 0 9,13,17 * * *	/usr/local/bin/run-cron.sh warmup-emails
 0 5 * * *	/usr/local/bin/run-cron.sh subscription-check
-*/30 * * * *	/usr/local/bin/run-cron.sh detect-missed-followups
-0 * * * *	/usr/local/bin/run-cron.sh ai-auto-followup
+10,40 * * * *	/usr/local/bin/run-cron.sh detect-missed-followups
+50 * * * *	/usr/local/bin/run-cron.sh ai-auto-followup
 0 9 * * 1	/usr/local/bin/run-cron.sh ai-weekly-digest
 0 8 * * *	/usr/local/bin/run-cron.sh notification-digest
 0 7 * * *	/usr/local/bin/run-cron.sh contract-renewal-check
@@ -42,4 +42,4 @@
 0 6 * * *	/usr/local/bin/run-cron.sh recurring-invoice-generator
 0 9 * * *	/usr/local/bin/run-cron.sh lead-warming
 0 2 * * *	/usr/local/bin/run-cron.sh process-lead-scoring
-*/10 * * * *	/usr/local/bin/run-cron.sh sla-check
+5,15,25,35,45,55 * * * *	/usr/local/bin/run-cron.sh sla-check

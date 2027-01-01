@@ -83,7 +83,7 @@ async function cronRouteHandler(request: NextRequest) {
         // of throwing — and the digest was still counted as sent.
         try {
           const result = await sendEmail({
-          to: email,
+          to: email, tenantId: tenantId,
           subject: `⚠️ Daily Digest: ${deals.length} At-Risk Deals in your Pipeline`,
           html: renderEmailLayout({ title: `At-Risk Deals: ${deals.length}`, bodyHtml: `
             <div style="max-width: 600px; margin: 0 auto; padding: 20px; color: #374151;">

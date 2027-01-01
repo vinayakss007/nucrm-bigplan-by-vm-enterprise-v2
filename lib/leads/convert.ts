@@ -22,6 +22,7 @@ import { fireWebhooks } from '@/lib/webhooks';
 import { createNotification } from '@/lib/notifications';
 import { logError } from '@/lib/errors-server';
 import { moveLeadHistoryToContact } from '@/lib/leads/conversion-history';
+import { claimLeadForConversion, claimRefusal, findConversionDeal } from '@/lib/leads/convert-claim';
 
 export interface ConvertLeadParams {
   tenantId: string;
@@ -64,7 +65,7 @@ export type ConvertLeadResult =
       leadName: string;
     }
   | { ok: false; reason: 'not_found' }
-  | { ok: false; reason: 'already_converted'; contactId: string }
+  | { ok: false; reason: 'already_converted'; contactId: string; dealId: string | null }
   | { ok: false; reason: 'contact_limit_reached'; limit: number; actual: number }
   | { ok: false; reason: 'deal_limit_reached'; limit: number; actual: number };
 
@@ -114,7 +115,8 @@ export async function convertLeadCore(
     return { ok: false, reason: 'not_found' };
   }
   if (lead.leadStatus === 'converted' && lead.convertedContactId) {
-    return { ok: false, reason: 'already_converted', contactId: lead.convertedContactId };
+    const dealId = await withTenantDb(tenantId, actorId, (db) => findConversionDeal(db, tenantId, id));
+    return { ok: false, reason: 'already_converted', contactId: lead.convertedContactId, dealId };
   }
 
   const assignee = assignedTo || lead.assignedTo || actorId;
@@ -148,6 +150,9 @@ export async function convertLeadCore(
     : '';
 
   const result = await withTenantDb(tenantId, actorId, async (tx) => {
+    // finder3 #11: lock the lead first and re-check it, so a concurrent conversion stops here.
+    const claim = await claimLeadForConversion(tx, { tenantId, leadId: id, leadScope });
+    if (claim.state !== 'claimed') return { admitted: false as const, reason: 'claim' as const, claim };
     // #3409 — lock the tenant row FOR UPDATE and fetch plan limits
     let lockedTenant: {
       currentContacts: number | null;
@@ -453,12 +458,8 @@ export async function convertLeadCore(
   });
 
   if (!result.admitted) {
-    return {
-      ok: false,
-      reason: result.reason,
-      limit: result.limit,
-      actual: result.actual,
-    };
+    if (result.reason === 'claim') return claimRefusal(result.claim);
+    return { ok: false, reason: result.reason, limit: result.limit, actual: result.actual };
   }
 
   // ── 5. Side-effects (outside transaction) ──────────────────────────

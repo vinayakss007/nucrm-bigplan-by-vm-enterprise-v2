@@ -186,7 +186,8 @@ describe('a key is only as live as its owner’s membership (#3291 ask 1)', () =
   it('authenticates when the membership is active, with the same context shape', async () => {
     const ctx = await auth();
     expect(ctx).toMatchObject({ userId: 'u1', tenantId: 't1', roleSlug: 'api', isSuperAdmin: false });
-    expect(ctx!.permissions).toEqual({ 'contacts:read': true });
+    // The scope also carries the role permission tenant routes check (contacts.view).
+    expect(ctx!.permissions).toEqual({ 'contacts:read': true, 'contacts.view': true });
   });
 
   it('asks for status = active and a live membership row, not merely for a row', async () => {

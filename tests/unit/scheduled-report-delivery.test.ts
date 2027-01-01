@@ -90,6 +90,31 @@ vi.mock('@/lib/errors-server', () => ({
   logError: vi.fn(),
 }));
 
+vi.mock('@/lib/audit', () => ({
+  logAudit: vi.fn().mockResolvedValue(undefined),
+}));
+
+// Finder2 #1: the report runs as its creator. The DB half of the access rules
+// is mocked; the pure recipient filter (scheduled-report-recipients) is real.
+const CREATOR = {
+  userId: 'u-creator', tenantId: 't1', roleSlug: 'manager',
+  permissions: { 'contacts.export': true, 'deals.export': true } as Record<string, boolean>,
+  isAdmin: false, isSuperAdmin: false,
+};
+const mockLoadMemberContext = vi.fn();
+const mockActiveMemberEmails = vi.fn();
+const mockProject = vi.fn(async (rows: Record<string, unknown>[]) => rows);
+vi.mock('@/lib/reports/scheduled-report-access', () => ({
+  loadMemberContext: mockLoadMemberContext,
+  activeMemberEmails: mockActiveMemberEmails,
+  canExportReportType: (ctx: { permissions: Record<string, boolean> }, type: string) =>
+    ctx.permissions[`${type}.export`] === true,
+  exportAccessFor: (ctx: { userId: string }, type: string) => ({
+    scope: `SCOPE(${ctx.userId},${type})`,
+    project: mockProject,
+  }),
+}));
+
 vi.mock('@/lib/export', () => ({
   generateExportData: vi.fn().mockResolvedValue('name,email\nAcme,acme@example.com'),
 }));
@@ -121,6 +146,8 @@ describe('scheduled report delivery cron', () => {
     // clearAllMocks wipes implementations; restore the fixed-tenant sweep so
     // individual tests can still override it (e.g. reject the due query).
     mockSweepTenants.mockImplementation(sweepOnce);
+    mockLoadMemberContext.mockResolvedValue(CREATOR);
+    mockActiveMemberEmails.mockResolvedValue(new Set(['ops@acme.com', 'boss@acme.com', 'owner@example.com']));
     // clearAllMocks wipes the spy implementation; restore the real renderer so
     // PDF-format tests produce genuine '%PDF-' bytes unless a test overrides it.
     const actual = await vi.importActual<typeof import('@/lib/pdf/render')>('@/lib/pdf/render');
@@ -458,5 +485,82 @@ describe('scheduled report delivery cron', () => {
 
     expect(body.delivered).toBe(500); // 10 pages x 50
     expect(body.capped_tenants).toBe(1);
+  });
+
+  // ── Finder2 #1: run as the creator, members-only recipients ──────────────
+  const dueContactsReport = (overrides: Record<string, unknown> = {}) => ({
+    id: 'r-scope', tenantId: 't1', name: 'Scoped', type: 'contacts', frequency: 'daily',
+    recipients: ['ops@acme.com'], format: 'csv', config: {}, createdBy: 'u-creator',
+    ...overrides,
+  });
+
+  it('runs the export as the creator, with their owner scope and field projection', async () => {
+    mockSelectResult.mockResolvedValue([dueContactsReport()]);
+    const { POST } = await import('@/app/api/cron/scheduled-report-delivery/route');
+    const res = await POST(makeRequest());
+    expect((await res.json()).delivered).toBe(1);
+
+    expect(mockLoadMemberContext).toHaveBeenCalledWith('t1', 'u-creator');
+    const { generateExportData } = await import('@/lib/export');
+    const opts = vi.mocked(generateExportData).mock.calls[0]![0];
+    expect(opts.userId).toBe('u-creator');
+    expect(opts.userId).not.toBe('system:cron');
+    expect(opts.scope).toBe('SCOPE(u-creator,contacts)');
+    expect(opts.project).toBe(mockProject);
+
+    const { logAudit } = await import('@/lib/audit');
+    expect(logAudit).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'export', entityType: 'contacts', entityId: 'r-scope', userId: 'u-creator',
+    }));
+  });
+
+  it('pauses and does not send when the creator is no longer an active member', async () => {
+    mockLoadMemberContext.mockResolvedValue(null);
+    mockSelectResult.mockResolvedValue([dueContactsReport({ config: { _failureCount: 0 } })]);
+    const { POST } = await import('@/app/api/cron/scheduled-report-delivery/route');
+    const res = await POST(makeRequest());
+    expect((await res.json()).delivered).toBe(0);
+
+    const { generateExportData } = await import('@/lib/export');
+    expect(generateExportData).not.toHaveBeenCalled();
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'paused',
+      config: expect.objectContaining({ _disabledReason: expect.stringContaining('no longer an active member') }),
+    }));
+    const { logError } = await import('@/lib/errors-server');
+    expect(logError).toHaveBeenCalledWith(expect.objectContaining({ context: 'cron/scheduled-report-delivery creator access' }));
+  });
+
+  it('pauses and does not send when the creator lost the export permission', async () => {
+    mockLoadMemberContext.mockResolvedValue({ ...CREATOR, permissions: { 'reports.create': true } });
+    mockSelectResult.mockResolvedValue([dueContactsReport()]);
+    const { POST } = await import('@/app/api/cron/scheduled-report-delivery/route');
+    await POST(makeRequest());
+
+    const { generateExportData } = await import('@/lib/export');
+    expect(generateExportData).not.toHaveBeenCalled();
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockUpdateSet).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'paused',
+      config: expect.objectContaining({ _disabledReason: expect.stringContaining('contacts.export') }),
+    }));
+  });
+
+  it('sends only to active members and drops outside addresses', async () => {
+    mockSelectResult.mockResolvedValue([dueContactsReport({ recipients: ['OPS@acme.com', 'me@gmail.com'] })]);
+    const { POST } = await import('@/app/api/cron/scheduled-report-delivery/route');
+    await POST(makeRequest());
+    expect(mockSendEmail).toHaveBeenCalledTimes(1);
+    expect((mockSendEmail.mock.calls[0]![0] as { to: string[] }).to).toEqual(['ops@acme.com']);
+  });
+
+  it('sends nothing (and exports nothing) when no recipient is a member', async () => {
+    mockSelectResult.mockResolvedValue([dueContactsReport({ recipients: ['me@gmail.com'] })]);
+    const { POST } = await import('@/app/api/cron/scheduled-report-delivery/route');
+    await POST(makeRequest());
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    const { generateExportData } = await import('@/lib/export');
+    expect(generateExportData).not.toHaveBeenCalled();
   });
 });

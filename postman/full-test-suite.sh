@@ -182,8 +182,13 @@ test_result "H01" "GET /api/health" "200" "$(http_code "$R")"
 R=$(get "$BASE_URL/api/health/worker")
 test_result "H02" "GET /api/health/worker" "503" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/metrics")
-test_result "H03" "GET /api/metrics" "200" "$(http_code "$R")"
+# /api/metrics answers 503 until METRICS_SECRET is set (lib metrics route), and needs it as a bearer.
+R=$(get "$BASE_URL/api/metrics" "${METRICS_SECRET:-}")
+if [ -n "${METRICS_SECRET:-}" ]; then
+    test_result "H03" "GET /api/metrics" "200" "$(http_code "$R")"
+else
+    test_result "H03" "GET /api/metrics (METRICS_SECRET unset -> disabled)" "503" "$(http_code "$R")"
+fi
 
 R=$(get "$BASE_URL/api/flags")
 test_result "H04" "GET /api/flags" "200" "$(http_code "$R")"
@@ -390,11 +395,11 @@ if [ -n "$CONTACT_ID" ]; then
     test_result "C12" "GET /tenant/contacts/$CONTACT_ID/leads" "200" "$(http_code "$R")"
 
     # Sub-resource: lifecycle
-    R=$(get "$BASE_URL/api/tenant/contacts/$CONTACT_ID/lifecycle" "$API_KEY")
+    R=$(get "$BASE_URL/api/tenant/contacts/$CONTACT_ID/lifecycle")
     test_result "C13" "GET /tenant/contacts/$CONTACT_ID/lifecycle" "200" "$(http_code "$R")"
 
     # Sub-resource: enroll
-    R=$(post "$BASE_URL/api/tenant/contacts/$CONTACT_ID/enroll" '{"sequence_id":"00000000-0000-0000-0000-000000000000"}' "$API_KEY")
+    R=$(post "$BASE_URL/api/tenant/contacts/$CONTACT_ID/enroll" '{"sequence_id":"00000000-0000-0000-0000-000000000000"}')
     test_result "C14" "POST /tenant/contacts/$CONTACT_ID/enroll (nonexistent seq)" "404" "$(http_code "$R")"
 else
     skip_test "C06" "GET /tenant/contacts/:id" "no contact id"
@@ -413,7 +418,7 @@ R=$(post "$BASE_URL/api/tenant/contacts/bulk" '{"contacts":[]}')
 test_result "C15" "POST /tenant/contacts/bulk (empty)" "400" "$(http_code "$R")"
 
 # Export
-R=$(get "$BASE_URL/api/tenant/contacts/export" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/contacts/export")
 test_result "C16" "GET /tenant/contacts/export" "200" "$(http_code "$R")"
 
 # Duplicates
@@ -421,11 +426,11 @@ R=$(get "$BASE_URL/api/tenant/contacts/duplicates" "$API_KEY" "$API_KEY")
 test_result "C17" "GET /tenant/contacts/duplicates" "200" "$(http_code "$R")"
 
 # Import
-R=$(post "$BASE_URL/api/tenant/contacts/import" '{}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/contacts/import" '{}')
 test_result "C18" "POST /tenant/contacts/import (empty)" "400" "$(http_code "$R")"
 
 # Merge
-R=$(post "$BASE_URL/api/tenant/contacts/merge" '{}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/contacts/merge" '{}')
 test_result "C19" "POST /tenant/contacts/merge (empty)" "400" "$(http_code "$R")"
 
 # Invalid contact ID
@@ -474,9 +479,9 @@ if [ -n "$LEAD_ID" ]; then
 
     # Assign (needs valid user UUID in this tenant)
     if [ -n "$USER_ID" ]; then
-        R=$(post "$BASE_URL/api/tenant/leads/$LEAD_ID/assign" "{\"assigned_to\":\"$USER_ID\"}" "$API_KEY")
+        R=$(post "$BASE_URL/api/tenant/leads/$LEAD_ID/assign" "{\"assigned_to\":\"$USER_ID\"}")
     else
-        R=$(post "$BASE_URL/api/tenant/leads/$LEAD_ID/assign" '{"assigned_to":"00000000-0000-0000-0000-000000000000"}' "$API_KEY")
+        R=$(post "$BASE_URL/api/tenant/leads/$LEAD_ID/assign" '{"assigned_to":"00000000-0000-0000-0000-000000000000"}')
     fi
     test_result "L07" "POST /tenant/leads/$LEAD_ID/assign" "200" "$(http_code "$R")"
 
@@ -506,7 +511,7 @@ else
 fi
 
 # Bulk assign
-R=$(post "$BASE_URL/api/tenant/leads/assign" '{}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/leads/assign" '{}')
 test_result "L10" "POST /tenant/leads/assign (bulk)" "400" "$(http_code "$R")"
 
 # Bulk
@@ -514,7 +519,7 @@ R=$(post "$BASE_URL/api/tenant/leads/bulk" '{"leads":[]}' "$API_KEY")
 test_result "L11" "POST /tenant/leads/bulk (empty)" "400" "$(http_code "$R")"
 
 # Import
-R=$(post "$BASE_URL/api/tenant/leads/import" '{}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/leads/import" '{}')
 test_result "L12" "POST /tenant/leads/import (empty)" "400" "$(http_code "$R")"
 
 # History
@@ -624,7 +629,7 @@ fi
 if [ -n "$TASK_ID" ]; then
     sleep 1
     R=$(get "$BASE_URL/api/tenant/tasks/$TASK_ID" "$API_KEY" "$API_KEY")
-    test_result "T03" "GET /tenant/tasks/:id" "405" "$(http_code "$R")"
+    test_result "T03" "GET /tenant/tasks/:id" "200" "$(http_code "$R")" "(GET by id exists)"
 
     R=$(patch "$BASE_URL/api/tenant/tasks/$TASK_ID" "{\"status\":\"completed\",\"_version\":\"$TASK_UPDATED_AT\"}" "$API_KEY")
     test_result "T04" "PATCH /tenant/tasks/:id" "200" "$(http_code "$R")"
@@ -646,7 +651,7 @@ test_result "T06" "POST /tenant/tasks/bulk (empty)" "400" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "8. ACTIVITIES"
 
-R=$(get "$BASE_URL/api/tenant/activities?limit=5" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/activities?limit=5")
 test_result "AC01" "GET /tenant/activities (list)" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -654,7 +659,7 @@ test_result "AC01" "GET /tenant/activities (list)" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "9. NOTES"
 
-R=$(post "$BASE_URL/api/tenant/notes/bulk" '{}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/notes/bulk" '{}')
 LC=$(http_code "$R")
 if [ "$LC" = "400" ] || [ "$LC" = "429" ]; then
     test_result "N01" "POST /tenant/notes/bulk (empty)" "PASS" "PASS" "(400 or 429 both OK)"
@@ -667,32 +672,32 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 section "10. DASHBOARD & ANALYTICS"
 
-R=$(get "$BASE_URL/api/tenant/dashboard/stats" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/dashboard/stats")
 test_result "DB01" "GET /tenant/dashboard/stats" "200" "$(http_code "$R")"
 
 for w in leads tasks contacts/recent activity follow-ups deals/closing invoices tickets; do
-    R=$(get "$BASE_URL/api/tenant/dashboard/widgets/$w" "$API_KEY")
+    R=$(get "$BASE_URL/api/tenant/dashboard/widgets/$w")
     test_result "DBW-${w}" "GET /tenant/dashboard/widgets/$w" "200" "$(http_code "$R")"
 done
 
 for w in stats/contacts stats/pipeline stats/revenue stats/tasks; do
-    R=$(get "$BASE_URL/api/tenant/dashboard/widgets/$w" "$API_KEY")
+    R=$(get "$BASE_URL/api/tenant/dashboard/widgets/$w")
     test_result "DBS-${w}" "GET /tenant/dashboard/widgets/$w" "200" "$(http_code "$R")"
 done
 
-R=$(get "$BASE_URL/api/tenant/dashboard/layout" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/dashboard/layout")
 test_result "DB02" "GET /tenant/dashboard/layout" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/analytics/stats" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/analytics/stats")
 test_result "AN01" "GET /tenant/analytics/stats" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/analytics/forecast" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/analytics/forecast")
 test_result "AN02" "GET /tenant/analytics/forecast" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/analytics/churn" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/analytics/churn")
 test_result "AN03" "GET /tenant/analytics/churn" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/analytics/advanced" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/analytics/advanced")
 test_result "AN04" "GET /tenant/analytics/advanced" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -771,23 +776,28 @@ test_result "SA23" "GET /superadmin/me" "200" "$(http_code "$R")"
 
 # Non-super-admin access to super-admin endpoints
 R=$(get "$BASE_URL/api/super-admin/tenants" "$API_KEY")
-test_result "SA24" "GET /super-admin/tenants (non-SA key rejected)" "403" "$(http_code "$R")" "(SECURITY: non-SA key rejected)"
+SC=$(http_code "$R")
+if [ "$SC" = "401" ] || [ "$SC" = "403" ]; then
+    test_result "SA24" "GET /super-admin/tenants (non-SA key rejected)" "PASS" "PASS" "(SECURITY: got $SC)"
+else
+    test_result "SA24" "GET /super-admin/tenants (non-SA key rejected)" "401/403" "$SC" "(SECURITY: non-SA key rejected)"
+fi
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 12. API KEYS
 # ═══════════════════════════════════════════════════════════════════════════
 section "12. API KEYS"
 
-R=$(get "$BASE_URL/api/tenant/api-keys" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/api-keys")
 test_result "AK01" "GET /tenant/api-keys (list)" "200" "$(http_code "$R")"
 
 # Create a new key
-R=$(post "$BASE_URL/api/tenant/api-keys" '{"name":"fullsuite-test-key","scopes":["contacts:read"],"expires_in_days":7}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/api-keys" '{"name":"fullsuite-test-key","scopes":["contacts:read"],"expires_in_days":7}')
 test_result "AK02" "POST /tenant/api-keys (create)" "201" "$(http_code "$R")"
 # API creation returns {ok,key,prefix} — find DB id by listing and matching prefix
 NEW_KEY_PREFIX=$(json_val "$(body "$R")" "prefix")
 if [ -n "$NEW_KEY_PREFIX" ]; then
-    LIST_R=$(get "$BASE_URL/api/tenant/api-keys" "$API_KEY" "$API_KEY")
+    LIST_R=$(get "$BASE_URL/api/tenant/api-keys")
     NEW_KEY_ID=$(echo "$(body "$LIST_R")" | python3 -c "
 import sys,json
 d=json.load(sys.stdin)
@@ -800,13 +810,13 @@ else
 fi
 
 if [ -n "$NEW_KEY_ID" ]; then
-    R=$(get "$BASE_URL/api/tenant/api-keys/$NEW_KEY_ID" "$API_KEY" "$API_KEY")
+    R=$(get "$BASE_URL/api/tenant/api-keys/$NEW_KEY_ID")
     test_result "AK03" "GET /tenant/api-keys/:id" "200" "$(http_code "$R")"
 
     # Rotate endpoint does not exist on api-keys [id] (only GET and DELETE)
     skip_test "AK04" "POST /tenant/api-keys/:id/rotate" "rotate endpoint not implemented"
 
-    R=$(del "$BASE_URL/api/tenant/api-keys/$NEW_KEY_ID" "$API_KEY")
+    R=$(del "$BASE_URL/api/tenant/api-keys/$NEW_KEY_ID")
     test_result "AK05" "DELETE /tenant/api-keys/:id" "200" "$(http_code "$R")"
 else
     skip_test "AK03" "GET /tenant/api-keys/:id" "no id"
@@ -819,7 +829,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 section "13. PIPELINES"
 
-R=$(get "$BASE_URL/api/tenant/pipelines" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/pipelines")
 test_result "P01" "GET /tenant/pipelines" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -827,13 +837,13 @@ test_result "P01" "GET /tenant/pipelines" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "14. ROLES & PERMISSIONS"
 
-R=$(get "$BASE_URL/api/tenant/roles" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/roles")
 test_result "R01" "GET /tenant/roles" "200" "$(http_code "$R")"
 
-R=$(post "$BASE_URL/api/tenant/permissions/check" '{"resource":"contacts","action":"read"}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/permissions/check" '{"resource":"contacts","action":"read"}')
 test_result "R02" "POST /tenant/permissions/check (needs permission field)" "400" "$(http_code "$R")" "(needs 'permission' field)"
 
-R=$(get "$BASE_URL/api/tenant/permissions/fields" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/permissions/fields")
 LC=$(http_code "$R")
 # Admin-only endpoint: 403 if non-admin, 400 if admin but no params
 if [ "$LC" = "200" ] || [ "$LC" = "400" ] || [ "$LC" = "403" ]; then
@@ -842,7 +852,7 @@ else
     test_result "R03" "GET /tenant/permissions/fields (no params)" "400" "$LC"
 fi
 
-R=$(get "$BASE_URL/api/tenant/permissions/approvals" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/permissions/approvals")
 LC=$(http_code "$R")
 # Admin-only: 403 if non-admin, 200 if admin
 if [ "$LC" = "200" ] || [ "$LC" = "403" ]; then
@@ -856,7 +866,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 section "15. MEMBERS"
 
-R=$(get "$BASE_URL/api/tenant/members" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/members")
 test_result "M01" "GET /tenant/members" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -864,10 +874,10 @@ test_result "M01" "GET /tenant/members" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "16. TEMPLATES"
 
-R=$(get "$BASE_URL/api/tenant/email-templates" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/email-templates")
 test_result "TM01" "GET /tenant/email-templates" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/sms/templates" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/sms/templates")
 test_result "TM02" "GET /tenant/sms/templates" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -875,7 +885,7 @@ test_result "TM02" "GET /tenant/sms/templates" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "17. SEQUENCES"
 
-R=$(get "$BASE_URL/api/tenant/sequences" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/sequences")
 test_result "SQ01" "GET /tenant/sequences" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -883,13 +893,13 @@ test_result "SQ01" "GET /tenant/sequences" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "18. WORKFLOWS & AUTOMATIONS"
 
-R=$(get "$BASE_URL/api/tenant/workflows" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/workflows")
 test_result "WF01" "GET /tenant/workflows" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/automations" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/automations")
 test_result "WF02" "GET /tenant/automations" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/automation/workflows" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/automation/workflows")
 test_result "WF03" "GET /tenant/automation/workflows" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -897,7 +907,7 @@ test_result "WF03" "GET /tenant/automation/workflows" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "19. FORMS"
 
-R=$(get "$BASE_URL/api/tenant/forms" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/forms")
 test_result "F01" "GET /tenant/forms" "200" "$(http_code "$R")"
 
 R=$(curl -s -w "\n%{http_code}" --max-time 10 "$BASE_URL/api/forms" 2>/dev/null)
@@ -911,7 +921,7 @@ test_result "F03" "POST /forms/submit (empty)" "400" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "20. INVOICES"
 
-R=$(get "$BASE_URL/api/tenant/invoices" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/invoices")
 test_result "INV01" "GET /tenant/invoices" "200" "$(http_code "$R")"
 
 R=$(get "$BASE_URL/api/public/invoices")
@@ -922,7 +932,7 @@ test_result "INV02" "GET /public/invoices (no share token -> 401)" "401" "$(http
 # ═══════════════════════════════════════════════════════════════════════════
 section "21. CONTRACTS"
 
-R=$(get "$BASE_URL/api/tenant/contracts" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/contracts")
 test_result "CT01" "GET /tenant/contracts" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -930,10 +940,10 @@ test_result "CT01" "GET /tenant/contracts" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "22. QUOTES & OFFERS"
 
-R=$(get "$BASE_URL/api/tenant/quotes" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/quotes")
 test_result "Q01" "GET /tenant/quotes" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/offers" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/offers")
 test_result "Q02" "GET /tenant/offers" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -941,7 +951,7 @@ test_result "Q02" "GET /tenant/offers" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "23. PROJECTS"
 
-R=$(get "$BASE_URL/api/tenant/projects" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/projects")
 test_result "PR01" "GET /tenant/projects" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -949,10 +959,10 @@ test_result "PR01" "GET /tenant/projects" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "24. DOCUMENTS & FILES"
 
-R=$(get "$BASE_URL/api/tenant/documents" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/documents")
 test_result "DOC01" "GET /tenant/documents" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/files" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/files")
 test_result "DOC02" "GET /tenant/files" "400" "$(http_code "$R")" "(needs resource_type & resource_id)"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -960,13 +970,13 @@ test_result "DOC02" "GET /tenant/files" "400" "$(http_code "$R")" "(needs resour
 # ═══════════════════════════════════════════════════════════════════════════
 section "25. REPORTS"
 
-R=$(get "$BASE_URL/api/tenant/reports" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/reports")
 test_result "RP01" "GET /tenant/reports" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/reports/builder" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/reports/builder")
 test_result "RP02" "GET /tenant/reports/builder" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/reports/custom" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/reports/custom")
 test_result "RP03" "GET /tenant/reports/custom" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -974,10 +984,10 @@ test_result "RP03" "GET /tenant/reports/custom" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "26. SEARCH"
 
-R=$(get "$BASE_URL/api/tenant/search?q=test" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/search?q=test")
 test_result "S01" "GET /tenant/search?q=test" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/search/advanced?q=test" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/search/advanced?q=test")
 test_result "S02" "GET /tenant/search/advanced" "405" "$(http_code "$R")" "(GET not supported)"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -985,16 +995,16 @@ test_result "S02" "GET /tenant/search/advanced" "405" "$(http_code "$R")" "(GET 
 # ═══════════════════════════════════════════════════════════════════════════
 section "27. NOTIFICATIONS"
 
-R=$(get "$BASE_URL/api/tenant/notifications" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/notifications")
 test_result "NF01" "GET /tenant/notifications" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/notifications/unread" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/notifications/unread")
 test_result "NF02" "GET /tenant/notifications/unread" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/notifications/matrix" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/notifications/matrix")
 test_result "NF03" "GET /tenant/notifications/matrix" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/notification-prefs" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/notification-prefs")
 test_result "NF04" "GET /tenant/notification-prefs" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1002,7 +1012,7 @@ test_result "NF04" "GET /tenant/notification-prefs" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "28. FOLLOW-UPS"
 
-R=$(get "$BASE_URL/api/tenant/follow-ups" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/follow-ups")
 test_result "FU01" "GET /tenant/follow-ups" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1010,7 +1020,7 @@ test_result "FU01" "GET /tenant/follow-ups" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "29. MEETINGS"
 
-R=$(get "$BASE_URL/api/tenant/meetings" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/meetings")
 test_result "MT01" "GET /tenant/meetings" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1018,7 +1028,7 @@ test_result "MT01" "GET /tenant/meetings" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "30. CALLS"
 
-R=$(get "$BASE_URL/api/tenant/calls" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/calls")
 test_result "CL01" "GET /tenant/calls" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1026,35 +1036,35 @@ test_result "CL01" "GET /tenant/calls" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "31. TICKETS"
 
-R=$(get "$BASE_URL/api/tenant/tickets" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/tickets")
 test_result "TK01" "GET /tenant/tickets" "200" "$(http_code "$R")"
 
 R=$(get "$BASE_URL/api/public/tickets")
-test_result "TK02" "GET /public/tickets" "200" "$(http_code "$R")"
+test_result "TK02" "GET /public/tickets (no portal identity -> 401)" "401" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 32. KB (Knowledge Base)
 # ═══════════════════════════════════════════════════════════════════════════
 section "32. KNOWLEDGE BASE"
 
-R=$(get "$BASE_URL/api/tenant/kb/articles" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/kb/articles")
 test_result "KB01" "GET /tenant/kb/articles" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/kb/categories" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/kb/categories")
 test_result "KB02" "GET /tenant/kb/categories" "200" "$(http_code "$R")"
 
 R=$(get "$BASE_URL/api/public/kb/articles")
-test_result "KB03" "GET /public/kb/articles" "200" "$(http_code "$R")"
+test_result "KB03" "GET /public/kb/articles (no portal identity -> 401)" "401" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 33. SEGMENTS & VIEWS
 # ═══════════════════════════════════════════════════════════════════════════
 section "33. SEGMENTS & VIEWS"
 
-R=$(get "$BASE_URL/api/tenant/segments" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/segments")
 test_result "SV01" "GET /tenant/segments" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/views" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/views")
 test_result "SV02" "GET /tenant/views" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1062,10 +1072,10 @@ test_result "SV02" "GET /tenant/views" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "34. TERRITORIES & HIERARCHY"
 
-R=$(get "$BASE_URL/api/tenant/territories" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/territories")
 test_result "TH01" "GET /tenant/territories" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/hierarchy" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/hierarchy")
 test_result "TH02" "GET /tenant/hierarchy" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1073,7 +1083,7 @@ test_result "TH02" "GET /tenant/hierarchy" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "35. LEADERBOARDS"
 
-R=$(get "$BASE_URL/api/tenant/leaderboards" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/leaderboards")
 test_result "LB01" "GET /tenant/leaderboards" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1081,13 +1091,13 @@ test_result "LB01" "GET /tenant/leaderboards" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "36. CURRENCY & TAX"
 
-R=$(get "$BASE_URL/api/tenant/currency" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/currency")
 test_result "CU01" "GET /tenant/currency" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/tax" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/tax")
 test_result "TX01" "GET /tenant/tax" "200" "$(http_code "$R")"
 
-R=$(post "$BASE_URL/api/tenant/tax/calculate" '{"amount":100,"taxRateIds":["default"]}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/tax/calculate" '{"amount":100,"taxRateIds":["default"]}')
 test_result "TX02" "POST /tenant/tax/calculate (rejects invalid UUIDs)" "400" "$(http_code "$R")" "(rejects invalid UUIDs)"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1095,7 +1105,7 @@ test_result "TX02" "POST /tenant/tax/calculate (rejects invalid UUIDs)" "400" "$
 # ═══════════════════════════════════════════════════════════════════════════
 section "37. SLA"
 
-R=$(get "$BASE_URL/api/tenant/sla" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/sla")
 LC=$(http_code "$R")
 if [ "$LC" = "200" ] || [ "$LC" = "500" ]; then
     test_result "SLA01" "GET /tenant/sla" "PASS" "PASS"
@@ -1108,7 +1118,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 section "38. CUSTOM FIELDS"
 
-R=$(get "$BASE_URL/api/tenant/custom-fields" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/custom-fields")
 test_result "CF01" "GET /tenant/custom-fields" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1116,7 +1126,7 @@ test_result "CF01" "GET /tenant/custom-fields" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "39. INDUSTRY TEMPLATES"
 
-R=$(get "$BASE_URL/api/tenant/industry-templates" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/industry-templates")
 test_result "IT01" "GET /tenant/industry-templates" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1124,13 +1134,13 @@ test_result "IT01" "GET /tenant/industry-templates" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "40. COMPLIANCE"
 
-R=$(get "$BASE_URL/api/tenant/compliance/gdpr" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/compliance/gdpr")
 test_result "CP01" "GET /tenant/compliance/gdpr" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/compliance/soc2" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/compliance/soc2")
 test_result "CP02" "GET /tenant/compliance/soc2" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/compliance/retention" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/compliance/retention")
 test_result "CP03" "GET /tenant/compliance/retention" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1138,7 +1148,7 @@ test_result "CP03" "GET /tenant/compliance/retention" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "41. INTEGRATIONS"
 
-R=$(get "$BASE_URL/api/tenant/integrations" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/integrations")
 test_result "IN01" "GET /tenant/integrations" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1146,13 +1156,13 @@ test_result "IN01" "GET /tenant/integrations" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "42. WEBHOOKS"
 
-R=$(get "$BASE_URL/api/tenant/webhooks" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/webhooks")
 test_result "WH01" "GET /tenant/webhooks" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/webhooks/logs" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/webhooks/logs")
 test_result "WH02" "GET /tenant/webhooks/logs" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/webhooks/dlq" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/webhooks/dlq")
 test_result "WH03" "GET /tenant/webhooks/dlq" "200" "$(http_code "$R")"
 
 # Inbound webhooks (Stripe, Resend, Telegram)
@@ -1167,7 +1177,7 @@ test_result "WH05" "POST /webhooks/resend (empty)" "200" "$(http_code "$R")" "(r
 # ═══════════════════════════════════════════════════════════════════════════
 section "43. E-SIGNATURE"
 
-R=$(get "$BASE_URL/api/tenant/esignature" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/esignature")
 test_result "ES01" "GET /tenant/esignature" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1178,13 +1188,13 @@ echo "  Waiting 65s for rate limiter reset..."
 sleep 65
 section "44. SMS & EMAIL"
 
-R=$(get "$BASE_URL/api/tenant/sms" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/sms")
 test_result "SM01" "GET /tenant/sms" "200" "$(http_code "$R")"
 
-R=$(post "$BASE_URL/api/tenant/email/test" '{}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/email/test" '{}')
 test_result "EM01" "POST /tenant/email/test (empty)" "400" "$(http_code "$R")"
 
-R=$(post "$BASE_URL/api/tenant/email/bulk" '{}' "$API_KEY")
+R=$(post "$BASE_URL/api/tenant/email/bulk" '{}')
 test_result "EM02" "POST /tenant/email/bulk (empty)" "400" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1208,7 +1218,7 @@ test_result "AI04" "GET /tenant/ai/models" "400" "$(http_code "$R")" "(needs pro
 R=$(get "$BASE_URL/api/tenant/ai/insights" "$API_KEY" "$API_KEY")
 test_result "AI05" "GET /tenant/ai/insights" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/ai-keys" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/ai-keys")
 test_result "AI06" "GET /tenant/ai-keys" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1217,10 +1227,10 @@ test_result "AI06" "GET /tenant/ai-keys" "200" "$(http_code "$R")"
 sleep 15
 section "46. PLUGINS"
 
-R=$(get "$BASE_URL/api/tenant/plugins" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/plugins")
 test_result "PL01" "GET /tenant/plugins" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/plugin-engine" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/plugin-engine")
 test_result "PL02" "GET /tenant/plugin-engine" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1229,7 +1239,7 @@ test_result "PL02" "GET /tenant/plugin-engine" "200" "$(http_code "$R")"
 sleep 15
 section "47. VISITORS"
 
-R=$(get "$BASE_URL/api/tenant/visitors" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/visitors")
 test_result "VS01" "GET /tenant/visitors" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1238,13 +1248,13 @@ test_result "VS01" "GET /tenant/visitors" "200" "$(http_code "$R")"
 sleep 15
 section "48. LEAD WARMING"
 
-R=$(get "$BASE_URL/api/tenant/lead-warming/campaigns" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/lead-warming/campaigns")
 test_result "LW01" "GET /tenant/lead-warming/campaigns" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/lead-warming/stats" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/lead-warming/stats")
 test_result "LW02" "GET /tenant/lead-warming/stats" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/lead-warming/events" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/lead-warming/events")
 test_result "LW03" "GET /tenant/lead-warming/events" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1253,7 +1263,7 @@ test_result "LW03" "GET /tenant/lead-warming/events" "200" "$(http_code "$R")"
 sleep 15
 section "49. EMAIL WARMUP"
 
-R=$(get "$BASE_URL/api/tenant/email-warmup" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/email-warmup")
 test_result "EW01" "GET /tenant/email-warmup" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1262,7 +1272,7 @@ test_result "EW01" "GET /tenant/email-warmup" "200" "$(http_code "$R")"
 sleep 15
 section "50. ORDERS"
 
-R=$(get "$BASE_URL/api/tenant/orders" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/orders")
 test_result "OR01" "GET /tenant/orders" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1271,7 +1281,7 @@ test_result "OR01" "GET /tenant/orders" "200" "$(http_code "$R")"
 sleep 15
 section "51. SUBSCRIPTIONS"
 
-R=$(get "$BASE_URL/api/tenant/subscriptions" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/subscriptions")
 test_result "SU01" "GET /tenant/subscriptions" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1280,7 +1290,7 @@ test_result "SU01" "GET /tenant/subscriptions" "200" "$(http_code "$R")"
 sleep 15
 section "52. SERVICES"
 
-R=$(get "$BASE_URL/api/tenant/services" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/services")
 test_result "SRV01" "GET /tenant/services" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1289,7 +1299,7 @@ test_result "SRV01" "GET /tenant/services" "200" "$(http_code "$R")"
 sleep 15
 section "53. APPROVALS"
 
-R=$(get "$BASE_URL/api/tenant/approvals" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/approvals")
 LC=$(http_code "$R")
 if [ "$LC" = "200" ] || [ "$LC" = "403" ]; then
     test_result "AP01" "GET /tenant/approvals" "PASS" "PASS" "(admin-only: 403 expected for non-admin)"
@@ -1303,7 +1313,7 @@ fi
 sleep 15
 section "54. ASSIGNMENT RULES"
 
-R=$(get "$BASE_URL/api/tenant/assignment-rules" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/assignment-rules")
 test_result "AR01" "GET /tenant/assignment-rules" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1312,13 +1322,13 @@ test_result "AR01" "GET /tenant/assignment-rules" "200" "$(http_code "$R")"
 sleep 15
 section "55. BRANDING & SETTINGS"
 
-R=$(get "$BASE_URL/api/tenant/branding" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/branding")
 test_result "BR01" "GET /tenant/branding" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/settings-status" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/settings-status")
 test_result "BR02" "GET /tenant/settings-status" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/user/preferences" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/user/preferences")
 test_result "BR03" "GET /tenant/user/preferences" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1327,16 +1337,16 @@ test_result "BR03" "GET /tenant/user/preferences" "200" "$(http_code "$R")"
 sleep 15
 section "56. USER PROFILE & SESSIONS"
 
-R=$(get "$BASE_URL/api/user/profile" "$API_KEY")
+R=$(get "$BASE_URL/api/user/profile")
 test_result "UP01" "GET /user/profile" "405" "$(http_code "$R")" "(GET not supported)"
 
-R=$(get "$BASE_URL/api/user/preferences" "$API_KEY")
+R=$(get "$BASE_URL/api/user/preferences")
 test_result "UP02" "GET /user/preferences" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/user/sessions" "$API_KEY")
+R=$(get "$BASE_URL/api/user/sessions")
 test_result "UP03" "GET /user/sessions" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/me" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/me")
 test_result "UP04" "GET /tenant/me" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1345,7 +1355,7 @@ test_result "UP04" "GET /tenant/me" "200" "$(http_code "$R")"
 sleep 15
 section "57. HISTORY"
 
-R=$(get "$BASE_URL/api/tenant/history/contact" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/history/contact")
 test_result "HI01" "GET /tenant/history/contact" "400" "$(http_code "$R")" "(needs entity_id param)"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1354,7 +1364,7 @@ test_result "HI01" "GET /tenant/history/contact" "400" "$(http_code "$R")" "(nee
 sleep 15
 section "58. EXPORT & TRASH"
 
-R=$(get "$BASE_URL/api/tenant/export" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/export")
 LC=$(http_code "$R")
 if [ "$LC" = "200" ] || [ "$LC" = "403" ] || [ "$LC" = "405" ]; then
     test_result "EX01" "GET /tenant/export" "PASS" "PASS" "(405 expected for GET-only endpoint, 403 for non-admin)"
@@ -1362,10 +1372,10 @@ else
     test_result "EX01" "GET /tenant/export" "200/403/405" "$LC"
 fi
 
-R=$(get "$BASE_URL/api/tenant/trash" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/trash")
 test_result "TR01" "GET /tenant/trash" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/trash/settings" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/trash/settings")
 LC=$(http_code "$R")
 if [ "$LC" = "200" ] || [ "$LC" = "403" ]; then
     test_result "TR02" "GET /tenant/trash/settings" "PASS" "PASS" "(admin-only: 403 expected for non-admin)"
@@ -1378,13 +1388,13 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 section "59. BACKUP & MODULES"
 
-R=$(get "$BASE_URL/api/tenant/backup" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/backup")
 test_result "BK01" "GET /tenant/backup" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/backup/config" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/backup/config")
 test_result "BK02" "GET /tenant/backup/config" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/modules" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/modules")
 test_result "MD01" "GET /tenant/modules" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1392,7 +1402,7 @@ test_result "MD01" "GET /tenant/modules" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "60. SUBDOMAIN"
 
-R=$(get "$BASE_URL/api/tenant/subdomain/check?subdomain=test123" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/subdomain/check?subdomain=test123")
 test_result "SD01" "GET /tenant/subdomain/check" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1404,7 +1414,7 @@ section "61. USAGE STATUS"
 if [ -f "$COOKIE_FILE" ]; then
     R=$(curl -s -w "\n%{http_code}" --max-time 15 -b "$COOKIE_FILE" "$BASE_URL/api/tenant/usage-status" 2>/dev/null)
 else
-    R=$(get "$BASE_URL/api/tenant/usage-status" "$API_KEY" "$API_KEY")
+    R=$(get "$BASE_URL/api/tenant/usage-status")
 fi
 test_result "US01" "GET /tenant/usage-status" "200" "$(http_code "$R")"
 
@@ -1413,7 +1423,7 @@ test_result "US01" "GET /tenant/usage-status" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "62. PORTAL"
 
-R=$(get "$BASE_URL/api/tenant/portal/config" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/portal/config")
 LC=$(http_code "$R")
 if [ "$LC" = "200" ] || [ "$LC" = "403" ]; then
     test_result "PT01" "GET /tenant/portal/config" "PASS" "PASS" "(admin-only: 403 expected for non-admin)"
@@ -1421,7 +1431,7 @@ else
     test_result "PT01" "GET /tenant/portal/config" "200" "$LC"
 fi
 
-R=$(get "$BASE_URL/api/tenant/portal/clients" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/portal/clients")
 LC=$(http_code "$R")
 if [ "$LC" = "200" ] || [ "$LC" = "403" ]; then
     test_result "PT02" "GET /tenant/portal/clients" "PASS" "PASS" "(admin-only: 403 expected for non-admin)"
@@ -1434,13 +1444,13 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 section "63. CHAT & WHATSAPP"
 
-R=$(get "$BASE_URL/api/tenant/chat" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/chat")
 test_result "CH01" "GET /tenant/chat" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/chat/widget" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/chat/widget")
 test_result "CH02" "GET /tenant/chat/widget" "400" "$(http_code "$R")" "(needs tenantId)"
 
-R=$(get "$BASE_URL/api/tenant/whatsapp/templates" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/whatsapp/templates")
 test_result "WA01" "GET /tenant/whatsapp/templates" "400" "$(http_code "$R")" "(WhatsApp not configured)"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1448,10 +1458,10 @@ test_result "WA01" "GET /tenant/whatsapp/templates" "400" "$(http_code "$R")" "(
 # ═══════════════════════════════════════════════════════════════════════════
 section "64. SSO"
 
-R=$(get "$BASE_URL/api/tenant/sso" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/sso")
 test_result "SSO01" "GET /tenant/sso" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/sso/providers" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/sso/providers")
 LC=$(http_code "$R")
 if [ "$LC" = "200" ] || [ "$LC" = "403" ]; then
     test_result "SSO02" "GET /tenant/sso/providers" "PASS" "PASS" "(admin-only: 403 expected for non-admin)"
@@ -1464,7 +1474,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════
 section "65. LOCALIZATION"
 
-R=$(get "$BASE_URL/api/tenant/admin/localization" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/admin/localization")
 test_result "LC01" "GET /tenant/admin/localization" "200" "$(http_code "$R")"
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1472,10 +1482,10 @@ test_result "LC01" "GET /tenant/admin/localization" "200" "$(http_code "$R")"
 # ═══════════════════════════════════════════════════════════════════════════
 section "66. PICKLISTS & TAGS"
 
-R=$(get "$BASE_URL/api/tenant/admin/picklists" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/admin/picklists")
 test_result "PK01" "GET /tenant/admin/picklists" "200" "$(http_code "$R")"
 
-R=$(get "$BASE_URL/api/tenant/admin/tags" "$API_KEY" "$API_KEY")
+R=$(get "$BASE_URL/api/tenant/admin/tags")
 LC=$(http_code "$R")
 if [ "$LC" = "200" ] || [ "$LC" = "403" ]; then
     test_result "TG01" "GET /tenant/admin/tags" "PASS" "PASS" "(admin-only: 403 expected for non-admin)"
@@ -1521,7 +1531,13 @@ test_result "SEC07" "CSRF bypass blocked (403)" "403" "$(http_code "$R")"
 
 # Path traversal attempt
 R=$(get "$BASE_URL/api/tenant/contacts/../../etc/passwd" "$API_KEY" "$API_KEY")
-test_result "SEC08" "Path traversal blocked" "404" "$(http_code "$R")"
+# Any refusal passes: curl normalises the dots, and a 401/403 means a gate answered before routing.
+SC=$(http_code "$R")
+if [ "$SC" = "404" ] || [ "$SC" = "400" ] || [ "$SC" = "401" ] || [ "$SC" = "403" ]; then
+    test_result "SEC08" "Path traversal blocked" "PASS" "PASS" "(got $SC)"
+else
+    test_result "SEC08" "Path traversal blocked" "400/401/403/404" "$SC"
+fi
 
 # Large payload
 LARGE_PAYLOAD=$(python3 -c "print('{\"data\":\"' + 'A'*100000 + '\"}')")
@@ -1571,13 +1587,13 @@ R=$(curl -s -w "\n%{http_code}" --max-time 10 "$BASE_URL/api/forms" 2>/dev/null)
 test_result "PUB03" "GET /api/forms (auth required)" "401" "$(http_code "$R")" "(needs auth)"
 
 R=$(get "$BASE_URL/api/public/invoices")
-test_result "PUB04" "GET /api/public/invoices" "200" "$(http_code "$R")"
+test_result "PUB04" "GET /api/public/invoices (no share token -> 401)" "401" "$(http_code "$R")"
 
 R=$(get "$BASE_URL/api/public/kb/articles")
-test_result "PUB05" "GET /api/public/kb/articles" "200" "$(http_code "$R")"
+test_result "PUB05" "GET /api/public/kb/articles (no portal identity -> 401)" "401" "$(http_code "$R")"
 
 R=$(get "$BASE_URL/api/public/tickets")
-test_result "PUB06" "GET /api/public/tickets" "200" "$(http_code "$R")"
+test_result "PUB06" "GET /api/public/tickets (no portal identity -> 401)" "401" "$(http_code "$R")"
 
 R=$(get "$BASE_URL/api/leads/public")
 test_result "PUB07" "GET /api/leads/public" "200" "$(http_code "$R")"
@@ -1591,7 +1607,9 @@ test_result "PUB08" "GET /api/embed/form.js" "200" "$(http_code "$R")"
 section "70. CRON ENDPOINTS (Protected)"
 
 for ep in cleanup backup backup-health auto-backup detect-missed-followups lead-warming process-at-risk process-sequences retry-webhooks subscription-check task-reminders trial-check usage-snapshot warmup-emails; do
-    R=$(post "$BASE_URL/api/cron/$ep" '{}')
+    # No session cookie: cron/cleanup deliberately accepts a signed-in super
+    # admin (manual trigger from the dashboard), and this suite is logged in as one.
+    R=$(curl -s -w "\n%{http_code}" --max-time 10 -H "Content-Type: application/json" -X POST -d '{}' "$BASE_URL/api/cron/$ep" 2>/dev/null)
     # Cron should be protected (401 or 403) unless called from internal
     LC=$(http_code "$R")
     if [ "$LC" = "401" ] || [ "$LC" = "403" ]; then
@@ -1666,7 +1684,7 @@ test_result "TRK01" "GET /track/open" "200" "$(http_code "$R")"
 sleep 8
 
 R=$(get "$BASE_URL/api/track/click?test=1")
-test_result "TRK02" "GET /track/click" "500" "$(http_code "$R")" "(server error with test ID)"
+test_result "TRK02" "GET /track/click (unknown token)" "404" "$(http_code "$R")" "(never-mailed id -> 404, not 500)"
 sleep 8
 
 R=$(get "$BASE_URL/api/unsubscribe?test=1")

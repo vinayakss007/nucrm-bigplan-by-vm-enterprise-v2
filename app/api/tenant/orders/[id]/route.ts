@@ -12,7 +12,8 @@ import { orders } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { orderUpdateBodySchema } from '@/lib/api/schemas/rest-3';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
@@ -83,7 +84,9 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     if (deny) return deny;
 
     const orderId = (await params).id;
-    const body = await readJsonBody(req);
+    const parsed = validateBody(orderUpdateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Validate numeric fields.
     // #2256: money fields must be >= 0, mirroring chk_orders_subtotal_nonneg /
@@ -91,7 +94,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     const numericFields = ['totalAmount', 'subtotal', 'discount'] as const;
     for (const field of numericFields) {
       if (body[field] !== undefined) {
-        const v = parseFloat(body[field]);
+        const v = parseFloat(String(body[field]));
         if (isNaN(v)) {
           return NextResponse.json(apiFail('BAD_REQUEST', `${field} must be a valid number`), { status: 400 });
         }
@@ -107,7 +110,7 @@ export const PUT = withApiRoute(async (req: NextRequest, { params }: { params: P
     const allowedFields: Partial<typeof orders.$inferInsert> = {};
     const mutable = ['title', 'status', 'expectedDeliveryDate', 'shippingAddress', 'shippingCity', 'shippingState', 'shippingCountry', 'shippingPostalCode', 'trackingNumber', 'shippingCarrier', 'notes', 'customerNotes'] as const;
     for (const key of mutable) {
-      if (body[key] !== undefined) allowedFields[key] = body[key];
+      if (body[key] !== undefined) (allowedFields as Record<string, unknown>)[key] = body[key];
     }
 
     // If status is being changed, validate the transition

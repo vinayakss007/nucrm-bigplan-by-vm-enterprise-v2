@@ -484,7 +484,7 @@ export default function ReportBuilder() {
         <div className="text-center py-16">
           <BarChart3 className="w-12 h-12 text-muted-foreground/20 mx-auto mb-4" />
           <p className="text-base font-semibold text-muted-foreground">No data for this report</p>
-          <p className="text-sm text-muted-foreground/60 mt-1">Try a different date range or grouping dimension</p>
+          <p className="text-sm text-muted-foreground mt-1">Try a different date range or grouping dimension</p>
         </div>
       )}
 
@@ -493,7 +493,7 @@ export default function ReportBuilder() {
         <div className="text-center py-16">
           <BarChart3 className="w-12 h-12 text-muted-foreground/20 mx-auto mb-4" />
           <p className="text-base font-semibold text-muted-foreground">Configure and generate your report</p>
-          <p className="text-sm text-muted-foreground/60 mt-1">Select a data source, metric, and grouping above, then click Generate</p>
+          <p className="text-sm text-muted-foreground mt-1">Select a data source, metric, and grouping above, then click Generate</p>
         </div>
       )}
     </div>

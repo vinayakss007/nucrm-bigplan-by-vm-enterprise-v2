@@ -10,7 +10,8 @@ import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { platformSettings } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { trashSettingsBodySchema } from '@/lib/api/schemas/rest-4';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -64,11 +65,9 @@ export const PUT = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    const { retention_days } = await readJsonBody(request);
-    
-    if (!retention_days || retention_days < 1) {
-      return NextResponse.json({ error: 'Invalid retention_days' }, { status: 400 });
-    }
+    const parsed = validateBody(trashSettingsBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const { retention_days } = parsed.data;
 
     await db
       .insert(platformSettings)

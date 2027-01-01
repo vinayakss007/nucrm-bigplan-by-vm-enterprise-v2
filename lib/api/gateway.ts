@@ -34,7 +34,8 @@ async function getAuthenticatedUserId(request: NextRequest): Promise<string | nu
   const sessionCookie = request.cookies.get('nucrm_session')?.value;
   if (sessionCookie) {
     const payload = await verifyToken(sessionCookie);
-    if (payload) {
+    // A 2FA-enrollment session (scope set) is not an API identity.
+    if (payload && payload.scope === undefined) {
       const tokenHash = await hashToken(sessionCookie);
       const results = await db.select({ userId: sessions.userId })
         .from(sessions)
@@ -52,7 +53,7 @@ async function getAuthenticatedUserId(request: NextRequest): Promise<string | nu
   if (authHeader?.startsWith('Bearer ')) {
     const token = authHeader.slice(7);
     const payload = await verifyToken(token);
-    if (payload) {
+    if (payload && payload.scope === undefined) {
       // Validate against sessions table to ensure token hasn't been revoked
       const tokenHash = await hashToken(token);
       const results = await db.select({ userId: sessions.userId })

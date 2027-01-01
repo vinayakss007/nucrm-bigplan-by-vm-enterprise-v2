@@ -6,6 +6,8 @@
 'use client';
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { formatDateTimeShort } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -87,10 +89,9 @@ export default function EmailsPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Emails</h1>
-        <Button onClick={() => setShowCompose(true)}><Plus className="w-4 h-4 mr-2" />Compose</Button>
-      </div>
+      <PageHeader icon={Mail} title="Emails"
+        actions={<Button onClick={() => setShowCompose(true)}><Plus className="w-4 h-4 mr-2" />Compose</Button>}
+      />
 
       {showCompose && (
         <div className="border rounded-lg p-4 space-y-3 bg-card">
@@ -125,10 +126,7 @@ export default function EmailsPage() {
         failed ? (
           <InlineErrorState message={`Failed to load your sent mail: ${reason}`} onRetry={refetchEmails} />
         ) : (
-          <div className="text-center py-12 text-muted-foreground">
-            <Mail className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>No emails sent yet. Compose your first email above.</p>
-          </div>
+          <EmptyState icon={Mail} title="No emails sent yet" description="Emails you send to contacts are logged here." actionLabel="Compose your first email" onAction={() => setShowCompose(true)} />
         )
       ) : (
         <div className="border rounded-lg overflow-x-auto">

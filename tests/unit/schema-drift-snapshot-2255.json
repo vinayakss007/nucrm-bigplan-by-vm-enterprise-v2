@@ -435,7 +435,10 @@
       "tenant_id",
       "updated_at"
     ],
-    "contact_tags": ["contact_id", "tag_id"],
+    "contact_tags": [
+      "contact_id",
+      "tag_id"
+    ],
     "conversation_keywords": [
       "category",
       "count",
@@ -1852,7 +1855,10 @@
       "updated_at",
       "updated_by"
     ],
-    "lead_tags": ["lead_id", "tag_id"],
+    "lead_tags": [
+      "lead_id",
+      "tag_id"
+    ],
     "meetings": [
       "contact_id",
       "created_at",
@@ -3733,6 +3739,29 @@
       "updated_at",
       "updated_by"
     ],
+    "scheduled_workflow_occurrences": [
+      "claimed_at",
+      "id",
+      "scheduled_for",
+      "tenant_id",
+      "workflow_id"
+    ],
+    "workflow_action_outbox": [
+      "action_type",
+      "automation_run_id",
+      "claimed_at",
+      "claimed_by",
+      "completed_at",
+      "created_at",
+      "data",
+      "error",
+      "execution_id",
+      "id",
+      "payload",
+      "status",
+      "tenant_id",
+      "undo"
+    ],
     "email_threads": [
       "contact_id",
       "created_at",
@@ -3793,9 +3822,11 @@
     "comm_email_drafts_deleted_by_fk_idx",
     "comm_email_drafts_updated_by_fk_idx",
     "companies_deleted_by_fk_idx",
+    "companies_tenant_id_id_key",
     "companies_updated_by_fk_idx",
     "contact_scores_contact_id_unique",
     "contacts_deleted_by_fk_idx",
+    "contacts_tenant_id_id_key",
     "contacts_updated_by_fk_idx",
     "contracts_deleted_by_fk_idx",
     "contracts_updated_by_fk_idx",
@@ -3808,6 +3839,7 @@
     "dashboards_deleted_by_fk_idx",
     "dashboards_updated_by_fk_idx",
     "deals_deleted_by_fk_idx",
+    "deals_tenant_id_id_key",
     "deals_updated_by_fk_idx",
     "dunning_settings_deleted_by_fk_idx",
     "dunning_settings_updated_by_fk_idx",
@@ -4431,6 +4463,7 @@
     "idx_scheduled_reports_next_run",
     "idx_scheduled_reports_status",
     "idx_scheduled_reports_tenant",
+    "idx_scheduled_workflow_occurrences_tenant",
     "idx_security_events_tenant",
     "idx_security_events_time",
     "idx_security_events_type",
@@ -4668,6 +4701,10 @@
     "idx_workflow_action_logs_action_id",
     "idx_workflow_action_logs_execution",
     "idx_workflow_action_logs_tenant",
+    "idx_workflow_action_outbox_automation_run",
+    "idx_workflow_action_outbox_execution",
+    "idx_workflow_action_outbox_status_created",
+    "idx_workflow_action_outbox_tenant",
     "idx_workflow_actions_tenant",
     "idx_workflow_actions_workflow",
     "idx_workflow_execution_logs_execution",
@@ -4766,7 +4803,10 @@
     "uniq_tenant_ai_credential_active",
     "uq_invoice_payments_tenant_reference",
     "uq_invoices_quote_id",
+    "uq_scheduled_workflow_occurrences",
     "uq_segment_members_segment_entity",
+    "uq_tenants_custom_domain_lower_live",
+    "uq_tenants_subdomain_lower_live",
     "uq_webhook_events_provider_event",
     "uq_whatsapp_msg_tenant_external",
     "user_departures_deleted_by_fk_idx",
@@ -4780,6 +4820,19 @@
     "idx_email_threads_contact",
     "idx_email_messages_tenant",
     "uq_email_messages_tenant_provider",
-    "idx_email_messages_thread"
+    "idx_email_messages_thread",
+    "approval_rules_created_by_fk_idx",
+    "field_snapshots_created_by_fk_idx",
+    "idx_companies_industry_trgm",
+    "idx_companies_phone_trgm",
+    "idx_companies_website_trgm",
+    "idx_contacts_full_name_trgm",
+    "idx_cron_runs_job_started",
+    "idx_cron_runs_started",
+    "idx_leads_company_name_trgm",
+    "idx_leads_full_name_trgm",
+    "idx_tasks_description_trgm",
+    "idx_tasks_title_trgm",
+    "uq_audit_logs_chain"
   ]
 }

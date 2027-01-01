@@ -372,7 +372,7 @@ async function sendWarmingMessage(
       // Queue email via worker. contactId adds RFC 8058 List-Unsubscribe
       // headers, and the body gets a signed unsubscribe link (never the old
       // literal {{UNSUBSCRIBE_URL}} placeholder); the id lets the worker mark
-      // this row sent/failed.
+      // this row sent/failed, and as the jobId it makes one row one email.
       const unsubscribeLink = unsubscribeUrl(contact.id);
       await addJob('send-email', {
         to: contact.email,
@@ -382,7 +382,7 @@ async function sendWarmingMessage(
         tenantId: campaign.tenantId,
         contactId: unsubscribeLink ? contact.id : undefined,
         warmingMessageId: recorded?.id,
-      });
+      }, recorded ? { jobId: `send-email-lead-warming-${recorded.id}` } : undefined);
     } catch (queueErr) {
       if (recorded) {
         await withTenantContext(campaign.tenantId, NO_USER_SENTINEL, (tx) =>

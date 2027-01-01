@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Button } from '@/components/ui/button';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import toast from 'react-hot-toast';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 type AtRiskDeal = {
   id: string;
@@ -35,6 +36,7 @@ type AtRiskDeal = {
 };
 
 export default function AIAtRiskPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [q, setQ] = useState('');
   const [noteDeal, setNoteDeal] = useState<AtRiskDeal | null>(null);
   const [noteText, setNoteText] = useState('');
@@ -155,7 +157,7 @@ export default function AIAtRiskPage() {
             <div className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Risk Value</div>
           </div>
           <div className="text-3xl font-bold">
-            {loading ? '...' : failed ? '—' : formatCurrency(deals.reduce((sum, d) => sum + parseFloat(d.amount || '0'), 0))}
+            {loading ? '...' : failed ? '—' : formatCurrency(deals.reduce((sum, d) => sum + parseFloat(d.amount || '0'), 0), workspaceCurrency)}
           </div>
           <div className="text-xs text-muted-foreground mt-2">
             Total amount in stalled deals
@@ -314,7 +316,7 @@ export default function AIAtRiskPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-bold">{formatCurrency(deal.amount)}</div>
+                      <div className="font-bold">{formatCurrency(deal.amount, workspaceCurrency)}</div>
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">

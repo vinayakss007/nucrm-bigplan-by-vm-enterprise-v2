@@ -58,6 +58,8 @@ vi.mock('drizzle-orm', () => ({
   desc: vi.fn((col: unknown) => col),
   sql: Object.assign(vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => ({ strings, values })), {
     identifier: vi.fn((name: string) => name),
+    join: vi.fn((parts: unknown[]) => parts),
+    raw: vi.fn((text: string) => text),
   }),
 }));
 
@@ -157,25 +159,19 @@ describe('Compliance - GDPR Anonymization', () => {
 
   it('anonymizes tenant data and returns counts', async () => {
     const { db } = await import('@/drizzle/db');
-    
-    (db.execute as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ rows: [], rowCount: 5 })  // contacts
-      .mockResolvedValueOnce({ rows: [], rowCount: 3 })  // companies
-      .mockResolvedValueOnce({ rows: [], rowCount: 2 })  // notes
-      .mockResolvedValueOnce({ rows: [], rowCount: 4 })  // activities
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // emails
+    // One UPDATE per ERASURE_STEPS entry (finder3 #4); each reports 2 rows.
+    (db.execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rows: [], rowCount: 2 });
 
-    const { anonymizeTenantData } = await import('@/lib/compliance/gdpr');
+    const { anonymizeTenantData, ERASURE_STEPS } = await import('@/lib/compliance/gdpr');
     const result = await anonymizeTenantData('tenant-1');
 
     expect(result.tenantId).toBe('tenant-1');
     expect(result.processedAt).toBeDefined();
-    expect(result.anonymizedRecords).toBe(15);
-    expect(result.categories['contacts']).toBe(5);
-    expect(result.categories['companies']).toBe(3);
-    expect(result.categories['notes']).toBe(2);
-    expect(result.categories['activities']).toBe(4);
-    expect(result.categories['emails']).toBe(1);
+    expect(result.anonymizedRecords).toBe(2 * ERASURE_STEPS.length);
+    for (const step of ['contacts', 'companies', 'notes', 'activities', 'emails']) {
+      expect(result.categories[step]).toBe(2);
+    }
+    expect(result.failedSteps).toEqual([]);
   });
 
   it('handles zero records gracefully', async () => {
@@ -219,36 +215,37 @@ describe('Compliance - SOC 2 Report Generation', () => {
     expect(categoryNames).toContain('Privacy');
   });
 
-  it('reports compliant status when all controls pass', async () => {
+  it('never reports compliant while manual controls are not evaluated', async () => {
+    // Marketing-claims audit: the old version hard-coded `pass` for controls it
+    // never checked, so an all-green data set produced "compliant".
     const { db } = await import('@/drizzle/db');
-    
-    // Return data that satisfies all controls
-    (db.execute as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ rows: [{ count: 3 }], rowCount: 1 }) // roles configured
-      .mockResolvedValueOnce({ rows: [{ count: 1 }], rowCount: 1 }) // SSO configured
-      .mockResolvedValueOnce({ rows: [{ count: 100 }], rowCount: 1 }) // audit logs
-      .mockResolvedValueOnce({ rows: [{ count: 50 }], rowCount: 1 }) // changes tracked
-      .mockResolvedValueOnce({ rows: [{ count: 1 }], rowCount: 1 }); // retention policies
+    (db.execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rows: [{ count: 5 }], rowCount: 1 });
 
     const { generateSOC2Report } = await import('@/lib/compliance/soc2');
     const report = await generateSOC2Report('tenant-1', 90);
 
-    expect(report.overallStatus).toBe('compliant');
-    expect(report.summary.failures).toBe(0);
-    expect(report.summary.passing).toBeGreaterThan(0);
+    expect(report.overallStatus).not.toBe('compliant');
+    expect(report.summary.notEvaluated).toBeGreaterThan(0);
+    expect(report.assessmentType).toBe('self_assessment');
   });
 
   it('reports partial status when some controls have warnings', async () => {
     const { db } = await import('@/drizzle/db');
     
-    // No roles, no SSO, no audit logs, no retention - triggers warnings
-    (db.execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rows: [{ count: 0 }], rowCount: 1 });
+    // No roles, no SSO, no audit logs, no retention - triggers warnings.
+    // Keys and an HTTPS URL are configured so no control fails outright.
+    vi.stubEnv('ENCRYPTION_KEY', 'k'.repeat(64));
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://crm.example.com');
+    (db.execute as ReturnType<typeof vi.fn>).mockResolvedValue({
+      rows: [{ count: 0, blocks_update: 1, blocks_delete: 1 }], rowCount: 1,
+    });
 
     const { generateSOC2Report } = await import('@/lib/compliance/soc2');
     const report = await generateSOC2Report('tenant-1', 30);
 
     expect(report.overallStatus).toBe('partial');
     expect(report.summary.warnings).toBeGreaterThan(0);
+    vi.unstubAllEnvs();
   });
 
   it('calculates correct summary totals', async () => {
@@ -261,6 +258,7 @@ describe('Compliance - SOC 2 Report Generation', () => {
 
     const totalFromSections = report.sections.reduce((sum, s) => sum + s.controls.length, 0);
     expect(report.summary.totalControls).toBe(totalFromSections);
-    expect(report.summary.passing + report.summary.warnings + report.summary.failures).toBe(report.summary.totalControls);
+    expect(report.summary.passing + report.summary.warnings + report.summary.failures + report.summary.notEvaluated)
+      .toBe(report.summary.totalControls);
   });
 });

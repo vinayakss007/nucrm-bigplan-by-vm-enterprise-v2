@@ -11,7 +11,8 @@ import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import { ticketReplies, supportTickets, contacts } from '@/drizzle/schema';
 import { eq, and, isNull } from 'drizzle-orm';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { ticketReplyBodySchema } from '@/lib/api/schemas/rest-4';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { interpolateTemplate } from '@/lib/sms';
 import { sendEmail } from '@/lib/email/service';
@@ -29,8 +30,9 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
     const permErr = requirePerm(ctx, 'tickets.manage');
     if (permErr) return permErr;
 
-    const body = await readJsonBody(request);
-    if (!body.body?.trim()) return NextResponse.json({ error: 'Body is required' }, { status: 400 });
+    const parsed = validateBody(ticketReplyBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
 
     // Load the ticket (+ its contact) for SLA tracking AND merge-field
     // interpolation. Reply bodies (including those inserted from a canned
@@ -104,7 +106,7 @@ export const POST = withApiRoute(async (request: NextRequest, { params }: { para
         emailError = 'the ticket has no linked contact email';
       } else {
         const result = await sendEmail({
-          to: ticket.contactEmail,
+          to: ticket.contactEmail, tenantId: ctx.tenantId,
           subject: `Re: ${ticket.subject ?? 'your support ticket'}`,
           html: renderEmailLayout({
             bodyHtml: escapeHtml(renderedBody).replace(/\n/g, '<br>'),

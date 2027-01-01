@@ -10,7 +10,8 @@ import { db } from '@/drizzle/db';
 import { savedReports, reportExecutions, users } from '@/drizzle/schema';
 import { eq, and, desc, isNull } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { updateSavedReportSchema, runSavedReportSchema } from '@/lib/api/schemas/api-c-1';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { logError } from '@/lib/errors-server';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -120,7 +121,9 @@ export const PATCH = withApiRoute(async (request: NextRequest,
     // look like an outage.
     const badId = invalidReportId(id);
     if (badId) return badId;
-    const body = await readJsonBody(request);
+    const validated = validateBody(updateSavedReportSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
 
     const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;
     const guard = await concurrencyGuard(db, savedReports, id, ctx.tenantId, expectedUpdatedAt);
@@ -231,7 +234,9 @@ export const POST = withApiRoute(async (request: NextRequest,
     // look like an outage.
     const badId = invalidReportId(id);
     if (badId) return badId;
-    const body = await readJsonBody(request);
+    const validated = validateBody(runSavedReportSchema, await readJsonBody(request));
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
 
     const [report] = await db
       .select({ reportType: savedReports.reportType, config: savedReports.config })
@@ -247,7 +252,7 @@ export const POST = withApiRoute(async (request: NextRequest,
     // saved report looked like a tenant with nothing in it. The stored config
     // supplies the filters and a request may override them.
     const storedFilters = (report.config as { filters?: Record<string, unknown> } | null)?.filters;
-    const result = await runReportForTenant(ctx.tenantId, {
+    const result = await runReportForTenant(ctx, {
       report_type: report.reportType,
       filters: body.filters ?? storedFilters ?? {},
       limit: body.limit,

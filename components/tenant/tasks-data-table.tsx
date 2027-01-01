@@ -5,9 +5,10 @@
  */
 "use client"
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useOpenCreateParam } from '@/hooks/use-open-create-param'
+import { taskPrefillFromSearch } from '@/components/tenant/next-step-prompts'; import { useCompanyFilter, CompanyFilterChip } from '@/components/tenant/company-filter'
 import { useEntityBulkOptions } from '@/hooks/use-entity-bulk-options'
 import { Plus, MoreHorizontal, Edit, Trash2, CheckCircle, AlertTriangle, Columns, UserPlus, Flag, Calendar as CalendarIcon, RotateCcw, Archive } from 'lucide-react'
 import { cn, formatDate, formatRelativeTime } from '@/lib/utils'
@@ -68,19 +69,15 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [showAdd, setShowAdd] = useState(false)
-  // Open the create form when arriving via ⌘K "New Task" (?action=create).
+  // ?action=create (⌘K, "+ New", next-step prompts) opens the form; the form state below reads ?deal_id=&contact_id=.
   useOpenCreateParam(() => setShowAdd(true))
   const [globalFilter, setGlobalFilter] = useState('')
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 })
-  const [form, setForm] = useState({
-    title: '',
-    description: '',
-    priority: 'medium',
-    due_date: '',
-    contact_id: '',
-    deal_id: '',
-    assigned_to: '',
-  })
+  const [form, setForm] = useState(() => ({
+    title: '', description: '', priority: 'medium', due_date: '', contact_id: '', deal_id: '', assigned_to: '',
+    ...taskPrefillFromSearch(typeof window === 'undefined' ? '' : window.location.search, { contactIds: contacts.map(c => c.id), dealIds: deals.map(d => d.id) }),
+  }))
+  const companyFilter = useCompanyFilter() // ?company_id= from the company page's "View all"
   const [saving, setSaving] = useState(false)
   const [selectAllMatching, setSelectAllMatching] = useState(false)
 
@@ -93,26 +90,29 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
       offset: String(page * size),
     })
     if (q) params.set('q', q)
+    if (companyFilter.companyId) params.set('company_id', companyFilter.companyId)
     // #3408: a failed refresh must not render "No tasks yet" over an outage.
     const result = await fetchJsonSafe<{ data?: typeof tasks; total?: number }>(`/api/tenant/tasks?${params}`)
     if (result.status === 'ok') { setTasks(result.data.data ?? []); setTotal(result.data.total ?? 0); setLoadError(null); }
     else if (result.status === 'error') setLoadError(result.message)
     setLoading(false)
-  }, [pagination.pageSize, globalFilter])
+  }, [pagination.pageSize, globalFilter, companyFilter.companyId])
+
+  // The server render is unfiltered: re-read once the filter is known, and again when the chip clears it.
+  const lastCompany = useRef<string | null>(null)
+  useEffect(() => {
+    if (!companyFilter.ready || lastCompany.current === companyFilter.companyId) return
+    lastCompany.current = companyFilter.companyId
+    setPagination(prev => ({ ...prev, pageIndex: 0 })); loadData(0)
+  }, [companyFilter.ready, companyFilter.companyId, loadData])
 
   const { deleteEntity } = useDeleteWithUndo('task', loadData)
 
-  const handlePaginationChange = useCallback((page: number) => {
-    setPagination(prev => ({ ...prev, pageIndex: page }))
-    loadData(page)
-  }, [loadData])
+  const handlePaginationChange = useCallback((page: number) => { setPagination(prev => ({ ...prev, pageIndex: page })); loadData(page) }, [loadData])
 
   const handlePageSizeChange = useCallback((size: number) => { setPagination(prev => ({ ...prev, pageSize: size, pageIndex: 0 })); loadData(0, undefined, size) }, [loadData])
 
-  const handleGlobalFilterChange = useCallback((filter: string) => {
-    setGlobalFilter(filter)
-    loadData(0, filter)
-  }, [loadData])
+  const handleGlobalFilterChange = useCallback((filter: string) => { setGlobalFilter(filter); loadData(0, filter) }, [loadData])
 
   const toggleTaskComplete = async (taskId: string, completed: boolean) => {
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, completed } : t))
@@ -537,12 +537,12 @@ export default function TasksDataTable({ initialTasks, contacts, deals, teamMemb
         </div>
       )}
 
-      {/* DataTable */}
-      {loadError&&<div role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Could not load tasks — an empty list here would be a lie.</div>}
+      <CompanyFilterChip filter={companyFilter} />
+      {loadError&&<div role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">Could not load tasks, so this list may be missing some. Reload the page to try again.</div>}
       {Object.keys(optionErrors).length > 0 && (
         <div className="mb-3">
           <InlineErrorState
-            message={`Bulk action options could not be loaded (${Object.keys(optionErrors).join(', ')}). An empty picker here would be a lie.`}
+            message={`Bulk action options could not be loaded (${Object.keys(optionErrors).join(', ')}), so those pickers are unavailable.`}
             onRetry={retryOptions}
           />
         </div>

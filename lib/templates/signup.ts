@@ -10,7 +10,7 @@
  * workspace with the default Sales Pipeline.
  */
 import { resolveTemplate, type ResolvedTemplate } from '@/lib/templates/resolve';
-import { applyTemplate } from '@/lib/templates/apply-template';
+import { applyTemplate, makeTemplatePipelineDefault } from '@/lib/templates/apply-template';
 import type { RlsTransaction } from '@/lib/db/rls';
 import { devLogger } from '@/lib/dev-logger';
 
@@ -30,7 +30,16 @@ export async function applySignupTemplate(
 ): Promise<string | null> {
   if (!template) return null;
   try {
-    await tx.transaction((sp) => applyTemplate({ tenantId, actorUserId: userId, blueprint: template, tx: sp as RlsTransaction }));
+    await tx.transaction(async (sp) => {
+      const rtx = sp as RlsTransaction;
+      await applyTemplate({ tenantId, actorUserId: userId, blueprint: template, tx: rtx });
+      // The industry pipeline is the point of picking a template. Signup goes
+      // straight to the dashboard now (no onboarding step to switch it), so a
+      // real-estate workspace opened on the generic "Sales Pipeline". This is a
+      // brand-new workspace with no deals, so flipping the default moves nothing.
+      const primary = template.pipelines?.[0]?.name;
+      if (primary) await makeTemplatePipelineDefault(rtx, tenantId, primary);
+    });
     return template.slug;
   } catch (err) {
     devLogger.error(err as Error, '[auth/signup] Template apply failed; continuing with general workspace');

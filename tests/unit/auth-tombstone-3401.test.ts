@@ -49,12 +49,14 @@ const H = vi.hoisted(() => ({
   hash: '$2b$10$stored',
   live: { id: '11111111-1111-1111-1111-111111111111', email: 'live@acme.test' },
   dead: { id: '22222222-2222-2222-2222-222222222222', email: 'dead@acme.test' },
+  totp: { id: '55555555-5555-5555-5555-555555555555', email: 'totp@acme.test' },
   provider: '33333333-3333-3333-3333-333333333333',
   tenant: '44444444-4444-4444-4444-444444444444',
 }));
 
 const rows = () => [
   { ...H.live, fullName: 'Live Person', passwordHash: H.hash, isSuperAdmin: false, emailVerified: true, totpEnabled: false, totpSecret: null, totpBackupCodes: null, lastTenantId: null, deletedAt: null },
+  { ...H.totp, fullName: 'Totp Person', passwordHash: H.hash, isSuperAdmin: false, emailVerified: true, totpEnabled: true, totpSecret: 'secret', totpBackupCodes: null, lastTenantId: null, deletedAt: null },
   { ...H.dead, fullName: 'Dead Person', passwordHash: H.hash, isSuperAdmin: false, emailVerified: true, totpEnabled: false, totpSecret: null, totpBackupCodes: null, lastTenantId: null, deletedAt: new Date('2026-01-01T00:00:00.000Z') },
 ];
 
@@ -115,6 +117,8 @@ function selector(conn: Conn) {
       : table === 'users' ? readUsers(conn, sqlText, params) : []);
     b.from = (t: object) => { table = getTableName(t as never); return b; };
     b.where = (f: unknown) => { const c = render(f); H.calls.push(c); sqlText = c.sql; params = c.params; return b; };
+    // Login's 2FA-policy lookup joins tenant_members to tenants; no membership here.
+    b.innerJoin = () => b;
     b.orderBy = () => b;
     b.limit = (n: number) => Promise.resolve(resolve().slice(0, Number(n)));
     b.then = (res: (v: unknown[]) => unknown, rej: (e: unknown) => unknown) =>
@@ -308,6 +312,24 @@ describe('a deleted account cannot redeem a token issued while it was live', () 
     expect(H.ops).toContain('insert:sessions');
   });
 
+  it('#5302: resets a TOTP account but mints no session, so 2FA is not bypassed', async () => {
+    H.owner = H.totp.id;
+    const res = await reset(H.totp.email);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, requires_login: true });
+    expect(H.ops).toContain('update:users');
+    expect(H.ops, 'old sessions are still revoked').toContain('delete:sessions');
+    expect(H.ops.filter((o) => o === 'insert:sessions')).toEqual([]);
+    expect(H.cookies).toEqual([]);
+  });
+
+  it('#5302: a non-TOTP account is still signed in after the reset', async () => {
+    H.owner = H.live.id;
+    const res = await reset(H.live.email);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(H.cookies).toEqual([`jwt.${H.live.id}`]);
+  });
+
   it('leaves an expired token on the answer it already gave', async () => {
     H.owner = H.live.id;
     H.expired = true;
@@ -347,18 +369,19 @@ describe('a deleted account cannot walk out of an SSO assertion', () => {
     expect(H.ops.filter((o) => o.startsWith('insert:sessions'))).toEqual([]);
   });
 
-  it('still resolves a live account to its session', async () => {
+  // finder3 #1: the legacy provider has no domain proof, so a live account that is
+  // not a member of the provider's tenant, and an address that never signed up,
+  // are both refused (they used to get a session / a new account).
+  it('refuses a live account that is not a member of the provider tenant', async () => {
     H.ssoEmail = H.live.email;
-    const result = await sso();
-    expect(result.userId).toBe(H.live.id);
-    expect(H.ops).toContain('insert:sessions');
+    await expect(sso()).rejects.toThrow(/only sign in existing members/);
+    expect(H.ops.filter((o) => o.startsWith('insert:sessions'))).toEqual([]);
   });
 
-  it('still creates the account that has never signed up', async () => {
+  it('no longer creates the account that has never signed up', async () => {
     H.ssoEmail = 'brand-new@acme.test';
-    const result = await sso();
-    expect(H.ops).toContain('insert:users');
-    expect(result.userId).not.toBe(H.live.id);
+    await expect(sso()).rejects.toThrow(/only sign in existing members/);
+    expect(H.ops).not.toContain('insert:users');
   });
 });
 

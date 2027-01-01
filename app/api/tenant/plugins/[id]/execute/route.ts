@@ -12,7 +12,8 @@ import { customPlugins } from '@/drizzle/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { executePluginAction } from '@/lib/plugins/engine';
 import type { PluginDefinition, PluginAction, PluginAuthConfig } from '@/lib/plugins/types';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { pluginExecuteBodySchema } from '@/lib/api/schemas/rest-3';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 interface RouteContext {
@@ -30,14 +31,10 @@ export const POST = withApiRoute(async (request: NextRequest, context: RouteCont
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
 
     const { id } = await context.params;
-    const body = await readJsonBody(request) as Record<string, unknown>;
-
-    const actionName = body['action'] as string | undefined;
-    if (!actionName) {
-      return badRequest('action is required');
-    }
-
-    const params = (body['params'] as Record<string, unknown>) ?? {};
+    const parsed = validateBody(pluginExecuteBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const actionName = parsed.data.action;
+    const params = parsed.data.params ?? {};
 
     const [plugin] = await db.select()
       .from(customPlugins)

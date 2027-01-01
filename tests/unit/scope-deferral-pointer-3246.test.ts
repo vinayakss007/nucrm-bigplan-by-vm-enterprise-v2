@@ -52,7 +52,7 @@ describe('#3246 the deferral ledger points at live work', () => {
     expect(SCOPE_DEFERRALS.map((d) => d.dir)).toEqual([
       'app/api/cron',
     ]);
-    expect(SCOPE_DEFERRALS.map((d) => d.maxFindings)).toEqual([57]); // re-measured 2026-12-29 (was 56; the recurring-invoice generator's locked schedule re-read, #5210)
+    expect(SCOPE_DEFERRALS.map((d) => d.maxFindings)).toEqual([49]); // re-measured 2026-12-30 (was 57; #5338 moved backup-verify and auto-backup into the backup worker). Earlier: re-measured 2026-12-29 (was 56; the recurring-invoice generator's locked schedule re-read, #5210)
     for (const entry of SCOPE_DEFERRALS) {
       expect(verifyDeferral(entry), `${entry.dir} — ${verifyDeferral(entry) ?? ''}`).toBeNull();
     }

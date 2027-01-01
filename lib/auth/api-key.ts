@@ -17,12 +17,17 @@ import { AuthContext } from '@/lib/auth/middleware';
 import { createHash } from 'crypto';
 import { withAuthLookupContext, setTenantContext } from '@/lib/db/rls';
 import { keyOwnerIsLive } from '@/lib/auth/api-key-membership';
+import { permissionsFor } from '@/lib/auth/api-key-scopes';
 import type { DbClient } from '@/drizzle/db';
 
 /**
  * Try to authenticate via API key
  * Returns null if not an API key request
  */
+
+/** Permission marker for a full-access (`all` / `*`) API key. hasScope() honours it; can() does not. */
+export const FULL_ACCESS_MARKER = 'scope:all';
+
 export async function tryApiKeyAuth(request: NextRequest): Promise<AuthContext | null> {
   const auth = request.headers.get('authorization');
   if (!auth?.startsWith('Bearer ak_')) {
@@ -105,16 +110,23 @@ export async function tryApiKeyAuth(request: NextRequest): Promise<AuthContext |
     await logError({ error: err, context: 'api-key: logUsage' });
   }
 
-  // Map scopes to permissions
+  // Map scopes to permissions. A full-access key gets the `scope:all` marker,
+  // which hasScope() honours for API scopes. It is deliberately NOT
+  // `permissions.all`, because can() treats that as every role permission
+  // (audit 2026-12-30, finding 1).
   const scopes = (row.apiKey.scopes as string[]) || [];
   const permissions: Record<string, boolean> = {};
-  
+
   for (const scope of scopes) {
     if (scope === 'all' || scope === '*') {
-      permissions['all'] = true;
+      permissions[FULL_ACCESS_MARKER] = true;
     } else {
       permissions[scope] = true;
     }
+    // Tenant routes check role permissions (requirePerm('companies.view')) after
+    // the route-scope gate, so a key also carries the resource permissions its
+    // scope names. Never `all`: admin-only routes stay out of reach.
+    for (const perm of permissionsFor(scope)) permissions[perm] = true;
   }
 
   return {
@@ -123,7 +135,9 @@ export async function tryApiKeyAuth(request: NextRequest): Promise<AuthContext |
     roleSlug: 'api',
     authMethod: 'api_key' as const,
     permissions,
-    isAdmin: scopes.includes('all') || scopes.includes('*') || scopes.some((s: string) => s.endsWith(':all')),
+    // A key never authenticates as a workspace admin, whatever its scopes:
+    // admin actions (members, roles, billing, keys) need a signed-in admin.
+    isAdmin: false,
     // #1918: API keys NEVER inherit the owner's isSuperAdmin. A key is
     // tenant-scoped by construction (apiKeys.tenantId); letting a
     // super-admin-owned key authenticate as super-admin would bypass every
@@ -138,8 +152,10 @@ export async function tryApiKeyAuth(request: NextRequest): Promise<AuthContext |
  */
 export function hasScope(ctx: AuthContext, requiredScope: string): boolean {
   if (ctx.isSuperAdmin) return true;
-  if (ctx.permissions['all']) return true;
-  
+  if (ctx.permissions[FULL_ACCESS_MARKER]) return true;
+  // Session contexts with the role-level `all` grant keep their full access.
+  if (ctx.authMethod !== 'api_key' && ctx.permissions['all']) return true;
+
   // Check exact scope
   if (ctx.permissions[requiredScope]) return true;
   

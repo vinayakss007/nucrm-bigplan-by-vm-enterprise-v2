@@ -13,6 +13,7 @@
  * dropped into the project detail page with a single line.
  */
 import { useEffect, useState, useCallback } from 'react';
+import InlineErrorState from '@/components/shared/inline-error-state';
 import Link from 'next/link';
 import { Link2, Plus, X, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -125,9 +126,7 @@ export default function ProjectRelatedPanel({ projectId }: { projectId: string }
       </div>
 
       {loadError && (
-        <div role="alert" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-          Could not load related records — an empty list here would be a lie.
-        </div>
+        <InlineErrorState className="mb-3" message="Could not load related records, so links may be missing below." onRetry={() => void load()} />
       )}
 
       {adding && (

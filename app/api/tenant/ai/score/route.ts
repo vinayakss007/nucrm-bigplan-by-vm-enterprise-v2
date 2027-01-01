@@ -13,7 +13,8 @@ import { eq, and, desc, gte } from 'drizzle-orm';
 import { can } from '@/lib/auth/middleware';
 import { scoreLead, bulkScoreLeads } from '@/lib/ai/scoring';
 import { requireAiFeature } from '@/lib/ai/plan-gate';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { aiScoreBodySchema } from '@/lib/api/schemas/rest-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { parseLimitOffset } from '@/lib/api/query-params';
@@ -39,9 +40,11 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const limited = await checkRateLimit(request, { action: 'ai_score', max: 30, windowMinutes: 60 });
     if (limited) return limited;
 
-    let body;
-    try { body = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
-    const { contact_id, bulk, limit } = body;
+    let raw: unknown;
+    try { raw = await readJsonBody(request); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
+    const parsed = validateBody(aiScoreBodySchema, raw);
+    if (parsed instanceof NextResponse) return parsed;
+    const { contact_id, bulk, limit } = parsed.data;
 
     if (bulk) {
       const results = await bulkScoreLeads(ctx.tenantId, ctx.userId, limit || 10);

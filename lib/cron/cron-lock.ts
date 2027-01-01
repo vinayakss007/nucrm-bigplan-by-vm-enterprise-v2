@@ -55,10 +55,12 @@
  * since ask 2 of the same issue: `lock-held` when a peer owns the key,
  * `lock-unavailable` when the store could not be consulted.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { NextResponse } from 'next/server';
 import { acquireLock } from '@/lib/cache';
 import { registerCronRun } from './health';
 import { cronBodyOkFlag } from './body-ok';
+import { jobByName } from './jobs';
 
 /** Machine-readable reason carried by every refused cron lock (#2539). */
 export const CRON_LOCK_REFUSED_REASON = 'lock-held';
@@ -112,19 +114,24 @@ function refusalMessage(key: string, reason: CronLockRefusalReason): string {
  * Take the route's dedup lock. Returns the 423 refusal the caller should hand
  * straight back, or `null` when the lock is ours and the job body may run.
  *
- * The lock is deliberately NOT released here: `ttlSeconds` is also the minimum
- * spacing between two accepted runs (that is what 20 of the 22 routes already
- * relied on, and what keeps a scheduler that double-fires from double-sending
- * email). Jobs that must be able to re-run the moment their body finishes hold
- * the value and call `releaseLock` themselves — see `cron:process-sequences` and
- * `cron:scheduled-report-delivery`.
+ * The lock is not released here but by `instrumentCronRun` when the route's
+ * body has finished (database audit M3): before, nothing released it, and with
+ * a TTL at or above the job's interval about half the 5-minute ticks of
+ * run-scheduled-workflows / resume-workflow-waits answered 423, and sla-check
+ * (every 10 minutes, TTL 30 min) really ran every 30 minutes. See `settleCronLocks` for
+ * the release rule; `ttlSeconds` stays as the crash safety net, so a process
+ * that dies mid-run still frees the job once the TTL lapses. Called outside
+ * `instrumentCronRun` the lock simply expires with its TTL, as before.
  */
 export async function refuseIfCronLockHeld(
   key: string,
   ttlSeconds: number,
 ): Promise<NextResponse | null> {
   const lock = await acquireLock(key, ttlSeconds);
-  if (lock.acquired) return null;
+  if (lock.acquired) {
+    heldCronLocks.getStore()?.push({ key, value: lock.value, ttlSeconds, acquiredAt: Date.now() });
+    return null;
+  }
   const reason: CronLockRefusalReason =
     lock.reason === 'unavailable' ? CRON_LOCK_UNAVAILABLE_REASON : CRON_LOCK_REFUSED_REASON;
   recordCronSkip(key, reason);
@@ -158,6 +165,59 @@ function recordCronSkip(key: string, reason: CronLockRefusalReason): void {
   })();
 }
 
+// ── lock release on completion (database audit M3) ──────────────────────────
+
+interface HeldCronLock {
+  key: string;
+  value: string;
+  ttlSeconds: number;
+  acquiredAt: number;
+}
+
+/** Locks taken by `refuseIfCronLockHeld` during one `instrumentCronRun` call. */
+const heldCronLocks = new AsyncLocalStorage<HeldCronLock[]>();
+
+/**
+ * How long after the START of a run its lock must still be held: half the
+ * job's scheduled interval, never more than the lock's own TTL. That keeps
+ * the old guarantee the TTL gave (a scheduler that double-fires, or two
+ * schedulers enabled at once, cannot run the job twice for one slot, so a
+ * daily digest still cannot send twice) without eating the next tick of a
+ * frequent job. Unknown jobs keep the full TTL, i.e. the old behaviour.
+ */
+export function cronLockSpacingMs(jobName: string, ttlSeconds: number): number {
+  const ttlMs = ttlSeconds * 1000;
+  const everyMs = jobByName(jobName)?.expectedEveryMs;
+  if (!everyMs) return ttlMs;
+  return Math.min(ttlMs, Math.floor(everyMs / 2));
+}
+
+/**
+ * Settle every lock this run took. Ownership-checked through the
+ * compare-and-delete / compare-and-expire scripts in `lib/cache`, so a lock
+ * that already expired and was taken by another run is left alone. Past the
+ * spacing window the lock is deleted; inside it, its TTL is cut to the end of
+ * the window. Best effort, like the ledger write: a Redis error (or a test
+ * that mocks `lib/cache` without these exports) leaves the TTL to expire.
+ */
+async function settleCronLocks(jobName: string, locks: HeldCronLock[]): Promise<void> {
+  if (locks.length === 0) return;
+  try {
+    const { releaseLock, refreshLock } = await import('@/lib/cache');
+    for (const lock of locks) {
+      if (!lock.value) continue; // LOCK_FAIL_OPEN: nothing was set
+      const remainingMs = lock.acquiredAt + cronLockSpacingMs(jobName, lock.ttlSeconds) - Date.now();
+      if (remainingMs <= 0) {
+        await releaseLock(lock.key, lock.value);
+      } else if (remainingMs < lock.ttlSeconds * 1000) {
+        await refreshLock(lock.key, lock.value, Math.ceil(remainingMs / 1000));
+      }
+    }
+  } catch {
+    /* the TTL is the safety net */
+  }
+}
+
 // ── run ledger (#3410) ───────────────────────────────────────────────────────
 
 /**
@@ -185,12 +245,15 @@ export function instrumentCronRun<R extends Request, C>(
   return async (request: R, context: C): Promise<Response | void | undefined> => {
     const startedAt = Date.now();
     let response: Response | void | undefined;
+    const locks: HeldCronLock[] = [];
     try {
-      response = await handler(request, context);
+      response = await heldCronLocks.run(locks, () => handler(request, context));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       persistCronRun(jobName, startedAt, false, `threw: ${message.slice(0, 200)}`);
       throw err;
+    } finally {
+      await settleCronLocks(jobName, locks);
     }
     if (!response) {
       // Type-level only: withApiRoute always answers a Response. If a future
@@ -199,6 +262,10 @@ export function instrumentCronRun<R extends Request, C>(
       return response;
     }
     const status = response.status;
+    // #5431: a refused caller (wrong or missing cron secret) is not a job attempt.
+    // Ledgering it let anonymous requests write failed-run rows; a scheduler that
+    // is really misconfigured still shows up, as a stale / never_run job.
+    if (status === 401 || status === 403) return response;
     const httpOk = status >= 200 && status < 400;
     if (!httpOk) {
       const detail = await describeFailure(response, status);

@@ -14,6 +14,7 @@ import { formatCurrency } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { isWonStageName, isLostStageName } from '@/lib/deals/won-stage';
 import { cn } from '@/lib/utils';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 // #3121: keys are lower-cased because they are looked up by the normalised stage
 // name, never by the display label the tenant wrote. This is a preference map, not
@@ -53,6 +54,7 @@ const TICK_STYLE  = { fontSize:10, fill:'hsl(var(--muted-foreground))' };
 const TIP_STYLE   = { background:'hsl(var(--card))', border:'1px solid hsl(var(--border))', borderRadius:8, fontSize:12 };
 
 export default function TenantAnalyticsPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [range, setRange] = useState(30);
 
   const { data: overviewRes, error: overviewErr, mutate } = useSWR('/api/tenant/analytics/overview');
@@ -219,9 +221,9 @@ export default function TenantAnalyticsPage() {
       )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label:'Open Pipeline',    value:formatCurrency(pipeline),      sub:`${openCount} deals`,    icon:TrendingUp,  color:'text-amber-600', bg:'bg-amber-50 dark:bg-amber-950/20' },
-          { label:'Won Revenue',      value:formatCurrency(wonRevenue),     sub:`${wonCount} deals won`, icon:DollarSign,  color:'text-emerald-600', bg:'bg-emerald-50 dark:bg-emerald-950/20' },
-          { label:'Win Rate',         value:`${winRate}%`,                  sub:`Avg deal $${Math.round(avgDealSize).toLocaleString()}`, icon:Target, color:'text-violet-600', bg:'bg-violet-50 dark:bg-violet-950/20' },
+          { label:'Open Pipeline',    value:formatCurrency(pipeline, workspaceCurrency),      sub:`${openCount} deals`,    icon:TrendingUp,  color:'text-amber-600', bg:'bg-amber-50 dark:bg-amber-950/20' },
+          { label:'Won Revenue',      value:formatCurrency(wonRevenue, workspaceCurrency),     sub:`${wonCount} deals won`, icon:DollarSign,  color:'text-emerald-600', bg:'bg-emerald-50 dark:bg-emerald-950/20' },
+          { label:'Win Rate',         value:`${winRate}%`,                  sub:`Avg deal ${formatCurrency(Math.round(avgDealSize), workspaceCurrency)}`, icon:Target, color:'text-violet-600', bg:'bg-violet-50 dark:bg-violet-950/20' },
           { label:'Task Completion',  value:`${taskRate}%`,                 sub:`${overdueCount} overdue`, icon:CheckSquare, color:'text-blue-600', bg:'bg-blue-50 dark:bg-blue-950/20' },
         ].map(m => (
           <div key={m.label} className="admin-card p-5">
@@ -262,7 +264,7 @@ export default function TenantAnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false}/>
                 <XAxis type="number" tick={TICK_STYLE} tickLine={false} axisLine={false}/>
                 <YAxis type="category" dataKey="stage" tick={TICK_STYLE} tickLine={false} axisLine={false} width={90} tickFormatter={truncateStageLabel}/>
-                <Tooltip contentStyle={TIP_STYLE} formatter={(v: unknown, n: number | string | undefined)=>[n==='value'?formatCurrency(v as number):String(v),n==='value'?'Value':'Count']}/>
+                <Tooltip contentStyle={TIP_STYLE} formatter={(v: unknown, n: number | string | undefined)=>[n==='value'?formatCurrency(v as number, workspaceCurrency):String(v),n==='value'?'Value':'Count']}/>
                 <Bar dataKey="count" name="Count" radius={[0,3,3,0]}>
                   {byStage.map((s,i) => <Cell key={i} fill={s.color}/>)}
                 </Bar>

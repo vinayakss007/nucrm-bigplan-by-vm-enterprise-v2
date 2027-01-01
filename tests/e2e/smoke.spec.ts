@@ -20,7 +20,7 @@ test.describe('NuCRM Smoke Tests', () => {
     await page.goto('/auth/login');
     
     // Login → Signup
-    await page.click('a:has-text("Sign up free")');
+    await page.click('a:has-text("Start a free trial")');
     await expect(page).toHaveURL(/\/auth\/signup/);
     
     // Signup → Login

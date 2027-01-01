@@ -18,6 +18,8 @@ import { ownerScope } from '@/lib/api/owner-scope';
 import { isEntityId } from '@/lib/id';
 import type { AuthContext } from '@/lib/auth/middleware';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
+import { updatedAtMs } from '@/lib/api/concurrency';
+import { readExpectedUpdatedAt } from '@/lib/api/record-conflict';
 
 /**
  * The trail of a record is read with the record's own rule: `contacts/[id]:82-87`
@@ -102,19 +104,27 @@ export const POST = withApiRoute(async (request: NextRequest,
 
     // #2698 — the activity insert below lands on a row the caller may not be
     // allowed to touch. Pre-read the owners as contacts/[id]:304-316 does.
-    if (!can(ctx, 'contacts.view_all')) {
-      const [row] = await db
-        .select({ assignedTo: contacts.assignedTo, createdBy: contacts.createdBy })
-        .from(contacts)
-        .where(and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
-        .limit(1);
+    // #5475: the existence check runs for everyone. It used to sit inside the
+    // view_all branch, so an admin could POST a note onto any id, including a
+    // contact in another workspace.
+    const [target] = await db
+      .select({ assignedTo: contacts.assignedTo, createdBy: contacts.createdBy })
+      .from(contacts)
+      .where(and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
+      .limit(1);
 
-      if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-      if (row.assignedTo !== ctx.userId && row.createdBy !== ctx.userId) {
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-      }
+    if (!target) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    if (!can(ctx, 'contacts.view_all') && target.assignedTo !== ctx.userId && target.createdBy !== ctx.userId) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     const rawBody = await readJsonBody(request);
+    // H3 audit: the contact page sends the version its edit form holds. A note
+    // never fails on it, but when nothing else changed the contact we hand the
+    // new version back, so this user's own note does not turn their next edit
+    // into a false "changed by someone else" conflict.
+    const precondition = readExpectedUpdatedAt(rawBody);
+    if (!precondition.ok) return precondition.response;
+    const expectedUpdatedAt = precondition.value;
     const validated = validateBody(createNoteSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
@@ -131,6 +141,7 @@ export const POST = withApiRoute(async (request: NextRequest,
       return NextResponse.json({ error: `type must be one of: ${VALID.join(', ')}` }, { status: 400 });
     }
 
+    let contactUpdatedAt: Date | null = null;
     const [row] = await db.transaction(async (tx) => {
       const [r] = await tx.insert(activities)
         .values({
@@ -145,9 +156,19 @@ export const POST = withApiRoute(async (request: NextRequest,
         })
         .returning();
 
-      await tx.update(contacts)
-        .set({ updatedAt: new Date() })
-        .where(and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)));
+      const contactScope = and(eq(contacts.id, id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt));
+      if (expectedUpdatedAt) {
+        const [touched] = await tx.update(contacts)
+          .set({ updatedAt: new Date() })
+          .where(and(contactScope, updatedAtMs(contacts, expectedUpdatedAt)))
+          .returning({ updatedAt: contacts.updatedAt });
+        contactUpdatedAt = touched?.updatedAt ?? null;
+      }
+      if (!contactUpdatedAt) {
+        await tx.update(contacts)
+          .set({ updatedAt: new Date() })
+          .where(contactScope);
+      }
 
       return [r];
     });
@@ -155,7 +176,10 @@ export const POST = withApiRoute(async (request: NextRequest,
     // Process mentions for notifications
     await processMentions(description.trim(), ctx.tenantId, ctx.userId, `/tenant/contacts/${id}`);
 
-    return NextResponse.json({ data: stripTenantId(row) }, { status: 201 });
+    return NextResponse.json(
+      { data: stripTenantId(row), ...(contactUpdatedAt ? { contact_updated_at: contactUpdatedAt } : {}) },
+      { status: 201 },
+    );
  
  
   } catch (err) { 

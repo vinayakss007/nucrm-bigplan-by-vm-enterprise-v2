@@ -8,12 +8,19 @@
 # drifting. `.github/dependabot.yml` enables the `docker` ecosystem, so the pin
 # is refreshed by a PR rather than by memory — bump it on every Node security
 # release. See docs/runbooks/dependency-upgrades.md.
+#
+# The major must match `.nvmrc`, which every GitHub workflow reads through
+# `actions/setup-node` `node-version-file`, so CI tests the runtime that ships.
 
 # Stage 1: Dependencies
+# `npm ci`, not `npm install`: it installs exactly the tree in package-lock.json
+# (the one CI tested) and fails if the lockfile is missing or out of sync with
+# package.json. The lockfile is copied without a `*` glob so a build context
+# without it errors here instead of silently resolving a fresh tree.
 FROM node:26.15.1-alpine AS deps
 WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN npm install --no-audit --no-fund
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 
 # Stage 2: Builder
 FROM node:26.15.1-alpine AS builder

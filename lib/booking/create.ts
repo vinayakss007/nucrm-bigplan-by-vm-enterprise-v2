@@ -17,7 +17,7 @@
  * Calendar push and confirmation email happen after commit and never undo the
  * booking: a failed sync is logged, a rejected email is logged.
  */
-import { bookingLinks, bookings, meetings, contacts, activities, tasks, tenants } from '@/drizzle/schema';
+import { bookingLinks, bookings, meetings, contacts, activities, tasks, tenants, plans } from '@/drizzle/schema';
 import { and, eq, isNull, lt, gt, sql } from 'drizzle-orm';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { syncMeetingToCalendar } from '@/lib/calendar-sync/service';
@@ -57,7 +57,7 @@ export type CreateBookingResult =
       tenantName: string;
       hostName: string | null;
     }
-  | { ok: false; reason: 'not_found' | 'invalid_slot' | 'slot_taken' };
+  | { ok: false; reason: 'not_found' | 'invalid_slot' | 'slot_taken' | 'contact_limit' };
 
 /** How far ahead a public booking may claim a slot. */
 const MAX_HORIZON_DAYS = 62;
@@ -107,6 +107,9 @@ interface BookingCommitted {
   hostName: string | null;
 }
 
+/** The transaction's answer when the plan's contact limit stops a new guest. */
+const CONTACT_LIMIT = 'contact_limit' as const;
+
 export async function createBooking(
   slug: string,
   input: CreateBookingInput,
@@ -119,7 +122,7 @@ export async function createBooking(
   const email = input.guestEmail.trim().toLowerCase();
   const guestName = input.guestName.trim();
 
-  let committed: BookingCommitted | null = null;
+  let committed: BookingCommitted | typeof CONTACT_LIMIT | null = null;
   try {
     committed = await withTenantContext(link.tenantId, NO_USER_SENTINEL, async (tx) => {
       await lockTenantRow(tx, link.tenantId);
@@ -196,6 +199,22 @@ export async function createBooking(
         .limit(1);
 
       let contactId = existingContact?.id;
+      // finder4 #6: a new guest is a new contact, so the plan's contact limit
+      // applies, decided here under the tenant row lock taken above.
+      // Same switch as limitsEnforce() in lib/usage/middleware.ts, read directly so
+      // this public path does not import the usage tracker and its notifications.
+      if (!contactId && process.env['USAGE_LIMITS'] === 'on') {
+        const [usage] = await tx
+          .select({ current: tenants.currentContacts, max: plans.maxContacts })
+          .from(tenants)
+          .innerJoin(plans, eq(plans.id, tenants.planId))
+          .where(eq(tenants.id, link.tenantId))
+          .limit(1);
+        const max = usage?.max == null ? null : Number(usage.max);
+        if (max != null && Number.isFinite(max) && max >= 0 && Number(usage?.current ?? 0) + 1 > max) {
+          return CONTACT_LIMIT;
+        }
+      }
       if (!contactId) {
         const [nameFirst, ...nameRest] = guestName.split(/\s+/);
         const [created] = await tx
@@ -298,6 +317,7 @@ export async function createBooking(
 
   // A null from the transaction is either a vanished link or a losing race on
   // the pre-check; the unique index is the final word, so answer "taken".
+  if (committed === CONTACT_LIMIT) return { ok: false, reason: 'contact_limit' };
   if (!committed) return { ok: false, reason: 'slot_taken' };
 
   try {
@@ -329,7 +349,7 @@ async function sendConfirmation(committed: BookingCommitted, input: CreateBookin
     const safeTenant = sanitizeHTMLServer(committed.tenantName);
     const safeWhen = sanitizeHTMLServer(when);
     const result = await sendEmail({
-      to: input.guestEmail.trim().toLowerCase(),
+      to: input.guestEmail.trim().toLowerCase(), tenantId: tenantId,
       subject: `Booking confirmed: ${committed.title}`,
       html: renderEmailLayout({ title: `Booking confirmed: ${committed.title}`, bodyHtml: `
         <p>Hi ${safeName},</p>

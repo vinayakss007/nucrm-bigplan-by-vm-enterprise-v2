@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { inspect } from 'util';
+import { createHash } from 'crypto';
 import { getTableName } from 'drizzle-orm';
 
 // #2380: deleting a document must kill its public signing link. The tenant
@@ -56,6 +57,9 @@ const DOC_ID = '22222222-2222-4222-8222-222222222222';
 const REQ_ID = '33333333-3333-4333-8333-333333333333';
 const TENANT_ID = '11111111-1111-4111-8111-111111111111';
 const TOKEN = 'abcdef0123456789abcdef0123456789';
+// 0168: signers store the SHA-256 digest of the token, and the lookup compares it.
+const TOKEN_HASH = createHash('sha256').update(TOKEN).digest('hex');
+const hashOf = (t: string) => createHash('sha256').update(t).digest('hex');
 
 function internalRow(signers: unknown[]) {
   return {
@@ -126,7 +130,7 @@ beforeEach(() => {
 
 describe('getInternalSigningByToken — soft-deleted document kills the link (#2380)', () => {
   it('requires documents.deleted_at IS NULL on the matched request', async () => {
-    mockState.rows = [internalRow([{ token: TOKEN, name: 'A', email: 'a@b.com' }])];
+    mockState.rows = [internalRow([{ tokenHash: TOKEN_HASH, name: 'A', email: 'a@b.com' }])];
     const { getInternalSigningByToken } = await import('@/lib/esignature');
     const view = await getInternalSigningByToken(TOKEN);
     expect(view).not.toBeNull();
@@ -137,21 +141,21 @@ describe('getInternalSigningByToken — soft-deleted document kills the link (#2
   });
 
   it('returns null when the document is soft-deleted', async () => {
-    mockState.rows = [internalRow([{ token: TOKEN, name: 'A', email: 'a@b.com' }])];
+    mockState.rows = [internalRow([{ tokenHash: TOKEN_HASH, name: 'A', email: 'a@b.com' }])];
     mockState.documentRows = [];
     const { getInternalSigningByToken } = await import('@/lib/esignature');
     expect(await getInternalSigningByToken(TOKEN)).toBeNull();
   });
 
   it('does not read documents for a token that matches no signer', async () => {
-    mockState.rows = [internalRow([{ token: 'other-token-value-1234', name: 'A', email: 'a@b.com' }])];
+    mockState.rows = [internalRow([{ tokenHash: hashOf('other-token-value-1234'), name: 'A', email: 'a@b.com' }])];
     const { getInternalSigningByToken } = await import('@/lib/esignature');
     expect(await getInternalSigningByToken(TOKEN)).toBeNull();
     expect(mockState.selectCall).toBe(0);
   });
 
   it('returns the live document name with the view (#2468: one read, no second gate)', async () => {
-    mockState.rows = [internalRow([{ token: TOKEN, name: 'A', email: 'a@b.com' }])];
+    mockState.rows = [internalRow([{ tokenHash: TOKEN_HASH, name: 'A', email: 'a@b.com' }])];
     const { getInternalSigningByToken } = await import('@/lib/esignature');
     const view = await getInternalSigningByToken(TOKEN);
     expect(view!.documentName).toBe('Proposal.pdf');
@@ -162,14 +166,15 @@ describe('getInternalSigningByToken — soft-deleted document kills the link (#2
   });
 
   it('carries the credential into the lookup, and the row\'s tenant into the gate (#2468)', async () => {
-    mockState.rows = [internalRow([{ token: TOKEN, name: 'A', email: 'a@b.com' }])];
+    mockState.rows = [internalRow([{ tokenHash: TOKEN_HASH, name: 'A', email: 'a@b.com' }])];
     const { getInternalSigningByToken } = await import('@/lib/esignature');
     expect(await getInternalSigningByToken(TOKEN)).not.toBeNull();
 
     const text = mockState.executes.map((s) => inspect(s, { depth: 12 }));
     // 0123's arm reads app.portal_lookup_token, and it is set BEFORE the read
     expect(text[0]).toContain('app.portal_lookup_token');
-    expect(text[0]).toContain(TOKEN);
+    expect(text[0]).toContain(TOKEN_HASH);
+    expect(text[0]).not.toContain(TOKEN);
     // …then the documents gate runs in the workspace that row named, so it can
     // actually see the document it is checking. Both transaction-local.
     expect(text[1]).toContain('app.current_tenant');
@@ -179,20 +184,22 @@ describe('getInternalSigningByToken — soft-deleted document kills the link (#2
   });
 
   it('keys the lookup on the credential in SQL, not on a JS scan of requests (#2468)', async () => {
-    mockState.rows = [internalRow([{ token: TOKEN, name: 'A', email: 'a@b.com' }])];
+    mockState.rows = [internalRow([{ tokenHash: TOKEN_HASH, name: 'A', email: 'a@b.com' }])];
     const { getInternalSigningByToken } = await import('@/lib/esignature');
     await getInternalSigningByToken(TOKEN);
     const text = inspect(mockState.capturedLookupWhere[0], { depth: 14 });
     expect(text).toContain('@>');
     expect(text).toContain('jsonb_build_object');
-    expect(text).toContain(TOKEN);
+    expect(text).toContain('tokenHash');
+    expect(text).toContain(TOKEN_HASH);
+    expect(text).not.toContain(TOKEN);
     expect(text).toContain('internal');
   });
 });
 
 describe('POST /api/public/sign/[token] against a deleted document (#2380)', () => {
   it('reports not_found and never opens its transaction', async () => {
-    mockState.rows = [internalRow([{ token: TOKEN, name: 'A', email: 'a@b.com' }])];
+    mockState.rows = [internalRow([{ tokenHash: TOKEN_HASH, name: 'A', email: 'a@b.com' }])];
     mockState.documentRows = [];
     const { recordInternalSignerEvent } = await import('@/lib/esignature');
     const res = await recordInternalSignerEvent(TOKEN, 'signed');
@@ -204,7 +211,7 @@ describe('POST /api/public/sign/[token] against a deleted document (#2380)', () 
   });
 
   it('still records the event for a live document', async () => {
-    mockState.rows = [internalRow([{ token: TOKEN, name: 'A', email: 'a@b.com' }])];
+    mockState.rows = [internalRow([{ tokenHash: TOKEN_HASH, name: 'A', email: 'a@b.com' }])];
     const { recordInternalSignerEvent } = await import('@/lib/esignature');
     const res = await recordInternalSignerEvent(TOKEN, 'signed');
     expect(res.ok).toBe(true);

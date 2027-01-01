@@ -5,6 +5,8 @@
  */
 'use client';
 import { useState } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
+import { EmptyState } from '@/components/shared/empty-state';
 import { formatDate } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -144,18 +146,16 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold">Products</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">Manage your product catalog</p>
-        </div>
-        <button
-          onClick={() => { resetForm(); setShowModal(true); }}
-          className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0"
-        >
-          <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Product</span><span className="sm:hidden">Add</span>
-        </button>
-      </div>
+      <PageHeader icon={Package} title="Products" description="Manage your product catalog"
+        actions={<>
+          <button
+            onClick={() => { resetForm(); setShowModal(true); }}
+            className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0"
+          >
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Product</span><span className="sm:hidden">Add</span>
+          </button>
+        </>}
+      />
 
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -181,12 +181,9 @@ export default function ProductsPage() {
       ) : filtered.length === 0 ? (
         productsFailed
           ? <InlineErrorState message={`Failed to load products: ${productsReason}`} onRetry={refetchProducts} />
-          : <div className="text-center py-12 text-muted-foreground">
-          <Package className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          <p className="text-sm font-medium">
-            {search ? 'No products match your search' : 'No products yet. Add your first product!'}
-          </p>
-        </div>
+          : search
+            ? <EmptyState type="search" title="No products match your search" description="Try a different name, SKU or description." actionLabel="Clear search" onAction={() => setSearch('')} />
+            : <EmptyState icon={Package} title="No products yet. Add your first product!" description="Products you add can be used on quotes, orders and invoices." actionLabel="Add product" onAction={() => { resetForm(); setShowModal(true); }} />
       ) : (
         <div className="admin-card overflow-hidden">
           <div className="overflow-x-auto -mx-4 px-4 sm:-mx-0 sm:px-0">

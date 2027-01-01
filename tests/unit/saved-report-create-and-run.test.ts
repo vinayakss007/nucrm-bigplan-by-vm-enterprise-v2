@@ -173,7 +173,7 @@ describe('POST /api/tenant/reports/[id] — running a saved report', () => {
     const res = await post(`/api/tenant/reports/${ID}`, {});
     expect(res.status).toBe(200);
 
-    expect(mockRunReport).toHaveBeenCalledWith('tenant-1', {
+    expect(mockRunReport).toHaveBeenCalledWith(ctx, { // finder2 #3: runs as the caller
       report_type: 'contacts',
       filters: { lead_source: 'web' },
       limit: undefined,

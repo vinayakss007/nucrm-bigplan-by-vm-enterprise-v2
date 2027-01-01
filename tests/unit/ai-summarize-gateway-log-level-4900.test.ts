@@ -34,7 +34,11 @@ vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => null) }))
 vi.mock('@/lib/errors-server', () => ({ logError: state.logError }));
 vi.mock('@/lib/ai/summarize', () => ({ summarizeEntity: state.summarize }));
 vi.mock('@/drizzle/db', () => ({
-  db: { query: { tenantModules: { findFirst: vi.fn(async () => ({ id: 'mod-1' })) } } },
+  db: {
+    query: { tenantModules: { findFirst: vi.fn(async () => ({ id: 'mod-1' })) } },
+    // finder4 #2: the route now checks the record exists and the caller may open it.
+    select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ assignedTo: '22222222-2222-4222-8222-222222222222', createdBy: null }] }) }) }),
+  },
 }));
 
 const { requireAuth } = await import('@/lib/auth/middleware');
@@ -49,7 +53,7 @@ function request() {
   return new NextRequest('http://localhost/api/tenant/ai/summarize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ entity_type: 'contact', entity_id: 'contact-1' }),
+    body: JSON.stringify({ entity_type: 'contact', entity_id: '33333333-3333-4333-8333-333333333333' }),
   });
 }
 

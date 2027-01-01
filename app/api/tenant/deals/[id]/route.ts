@@ -16,11 +16,12 @@ import { eq, and, isNull, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { fireWebhooks } from '@/lib/webhooks';
 import { notifyTenantMembers } from '@/lib/notifications';
+import { notifyDealReassigned } from '@/lib/deals/notify-reassigned';
 import { logError } from '@/lib/errors-server';
 import { cache } from '@/lib/cache';
 import { withConcurrencyGuard } from '@/lib/concurrency';
 import { updatedAtMs } from '@/lib/api/concurrency';
-import { checkConcurrency } from '@/lib/api/optimistic-lock';
+import { readExpectedUpdatedAt, isSameUpdatedAt, recordConflictResponse, unlessStale } from '@/lib/api/record-conflict';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldRead, enforceFieldWrite, attachStrippedFields } from '@/lib/rbac/enforce';
@@ -50,7 +51,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
         contactId: deals.contactId,
         assignedTo: deals.assignedTo,
         createdBy: deals.createdBy,
-        metadata: deals.metadata,
+        metadata: deals.metadata, customFields: deals.customFields,
         createdAt: deals.createdAt,
         updatedAt: deals.updatedAt,
         deletedAt: deals.deletedAt,
@@ -107,6 +108,10 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
 
     const dealId = (await params).id;
     const rawBody = await readJsonBody(req);
+    // H3 audit: client's loaded version (legacy keys `_version`/`updated_at` still accepted). Absent = old behaviour.
+    const precondition = readExpectedUpdatedAt(rawBody, ['expectedUpdatedAt', '_version', 'updated_at']);
+    if (!precondition.ok) return precondition.response;
+    const expectedUpdatedAt = precondition.value;
     // #2597 A1: drop keys the role may not write (STRIP, not 403) before they
     // reach the column map. A `value` alias for amount is stripped by the
     // amount restriction too, since normalize + alias both resolve to amount.
@@ -170,22 +175,17 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }
     }
 
-    // Optimistic concurrency check: reject early if the client version is stale
-    const clientVersion = rawBody?._version ?? rawBody?.updated_at;
-    const conflict = checkConcurrency(prev.updatedAt!, clientVersion);
-    if (conflict) return conflict;
+    // Optimistic concurrency: reject a stale client version early; the UPDATE re-checks it (lockBase).
+    if (expectedUpdatedAt && !isSameUpdatedAt(expectedUpdatedAt, prev.updatedAt)) return recordConflictResponse(ctx, 'deals', deals, dealId);
+    const lockBase = expectedUpdatedAt ?? prev.updatedAt!;
 
     // #2597 A3 producer: a rule-matched edit is staged on an approval request
     // and the deal stays untouched until the final step approves it. Without
     // this the approval inbox had no producer at all.
-    const staged = await stageDealPatchResponse(
-      ctx, dealId, { ...prev, ...v, amount: normalizedAmount }, v, prev.updatedAt!,
-    );
+    const staged = await stageDealPatchResponse(ctx, dealId, { ...prev, ...v, amount: normalizedAmount }, v, prev.updatedAt!);
     if (staged) return staged;
 
-    const updateData: Partial<typeof deals.$inferInsert> = {
-      updatedAt: new Date(),
-    };
+    const updateData: Partial<typeof deals.$inferInsert> = { updatedAt: new Date() };
 
     // Map request fields to columns explicitly. Spreading the validated body
     // would put snake_case keys (`stage_id`, `contact_id`, …) and request-only
@@ -198,8 +198,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (v.company_id !== undefined) updateData.companyId = v.company_id;
     if (v.pipeline_id !== undefined) updateData.pipelineId = v.pipeline_id;
     if (v.assigned_to !== undefined) updateData.assignedTo = v.assigned_to;
-    // deals has no description column; this dead write would emit invalid SQL
     if (v.metadata !== undefined) updateData.metadata = v.metadata;
+    if (v.custom_fields !== undefined) updateData.customFields = sql`COALESCE(${deals.customFields}, '{}'::jsonb) || ${JSON.stringify(v.custom_fields)}::jsonb`;
 
     if (resolvedStageId) {
       updateData.stageId = resolvedStageId;
@@ -209,16 +209,16 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       updateData.stageEnteredAt = new Date();
     }
 
-    const [row] = await db.transaction(async (tx) => {
+    const written = await unlessStale(expectedUpdatedAt, () => db.transaction(async (tx) => {
       const whereConditions = [eq(deals.id, dealId), eq(deals.tenantId, ctx.tenantId), sql`${deals.deletedAt} IS NULL`];
       const [r] = await withConcurrencyGuard(
         () => tx
           .update(deals)
           .set(updateData)
-          .where(and(...whereConditions, updatedAtMs(deals, prev.updatedAt!)))
+          .where(and(...whereConditions, updatedAtMs(deals, lockBase)))
           .returning(),
         'Deal',
-        prev.updatedAt!,
+        lockBase,
       );
 
       if (updateData.stageId && prev.stageId !== updateData.stageId) {
@@ -234,14 +234,16 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }
 
       return [r];
-    });
+    }));
+    if (!written) return recordConflictResponse(ctx, 'deals', deals, dealId);
+    const [row] = written;
+    notifyDealReassigned({ tenantId: ctx.tenantId, actorId: ctx.userId, dealId, title: row?.title ?? null, before: prev.assignedTo, after: row?.assignedTo });
 
     if (updateData.stageId && prev.stageId !== updateData.stageId) {
       // The resolver always returns the destination stage NAME whenever a stage
       // was supplied (by id or by name), so it is guaranteed set here.
       const stageLabel = resolvedStageName ?? 'a new stage';
 
-      // Logic for stage change
       await notifyTenantMembers({
         tenantId: ctx.tenantId,
         excludeUserId: ctx.userId,
@@ -296,8 +298,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }
     }
 
-    // Awaited: a dropped invalidation serves stale deal data until TTL.
-    // Failures are logged (not thrown) so a Redis blip never 500s the write.
+    // Awaited (a dropped invalidation serves stale data); failures logged, never 500.
     // #4760: recompute calculated custom fields from the updated row.
     if (row) await syncCalculatedFields(ctx.tenantId, 'deal', dealId, row);
     await cache.delByPattern(`tenant:${ctx.tenantId}:deals:*`).catch((e: unknown) =>
@@ -434,7 +435,7 @@ async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals
         // the .catch() could never fire, so deal-won emails failing silently
         // was invisible.
         const emailResult = await sendEmail({
-          to: contactData.email,
+          to: contactData.email, tenantId: ctx.tenantId,
           subject: `Great news from ${contactData.tenantName}!`,
           html: renderEmailLayout({ title: `Great news from ${contactData.tenantName}!`, bodyHtml: `<div>
             <p>Hi ${escapeHtml(String(contactData.firstName || 'there'))},</p>

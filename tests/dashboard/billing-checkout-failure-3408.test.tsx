@@ -58,6 +58,14 @@ describe('#3408: billing actions surface failures', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Stripe is not configured yet. Contact support to upgrade.'));
   });
 
+  it('a plan change on an existing subscription confirms instead of redirecting (finder3 #2)', async () => {
+    mount(resp({ url: null, changed: true, plan: 'pro', interval: 'month', status: 'active' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Upgrade to Pro' })).toBeTruthy());
+    screen.getByRole('button', { name: 'Upgrade to Pro' }).click();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Plan changed to')));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('a refused billing-portal open shows the server message', async () => {
     mount(resp({ error: 'portal unavailable' }, false, 500));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Manage Billing' })).toBeTruthy());

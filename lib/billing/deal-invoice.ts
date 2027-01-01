@@ -35,6 +35,7 @@ import {
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { logError } from '@/lib/errors-server';
 import { logAudit } from '@/lib/audit';
+import { quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 
 const MAX_RETRIES = 3;
 
@@ -140,6 +141,14 @@ export async function createInvoiceFromWonDeal(
           const seq = ((maxRow?.maxNum as number) ?? 0) + 1;
           const invoiceNumber = `INV-${String(seq).padStart(5, '0')}`;
 
+          // finder2 #9: the accepted quote's currency, else the workspace currency.
+          const [tenantRow] = await tx.select({ settings: tenants.settings })
+            .from(tenants).where(eq(tenants.id, ctx.tenantId)); // primary key: one row
+          const workspaceCurrency = workspaceCurrencyFromSettings(tenantRow?.settings);
+          const currency = acceptedQuote
+            ? quoteCurrencyFromMetadata(acceptedQuote.metadata, workspaceCurrency)
+            : workspaceCurrency;
+
           const [inv] = await tx
             .insert(invoices)
             .values([
@@ -151,6 +160,7 @@ export async function createInvoiceFromWonDeal(
                 dealId,
                 quoteId: acceptedQuote?.id ?? undefined,
                 invoiceNumber,
+                currency,
                 title: row.title ?? `Invoice for deal`,
                 status: 'draft',
                 issueDate: new Date().toISOString().slice(0, 10),

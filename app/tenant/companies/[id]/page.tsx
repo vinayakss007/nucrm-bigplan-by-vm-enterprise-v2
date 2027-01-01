@@ -4,23 +4,33 @@
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
 import { notFound } from 'next/navigation';
+import { isUuid } from '@/lib/id';
 import Link from 'next/link';
 import { requireTenantCtx } from '@/lib/tenant/context';
 import { db } from '@/drizzle/db';
 import { companies, contacts as contactsTable, leads as leadsTable, deals as dealsTable, dealStages } from '@/drizzle/schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { formatDate, formatCurrency } from '@/lib/utils';
+import { workspaceCurrencyFromSettings } from '@/lib/currency';
 import { ArrowLeft, Globe, Phone, Building2, Users, TrendingUp } from 'lucide-react';
 import { withTenantScope } from '@/lib/api/with-api-route';
 import { runParallelReads } from '@/lib/db/request-connection';
 import CompanyDetailActions from '@/components/tenant/company-detail-actions';
+import { CompanyQuickAddPerson, CompanyQuickAddDeal } from '@/components/tenant/company-quick-add';
+import RecordVisit from '@/components/shared/record-visit';
+import { BreadcrumbLabel } from '@/components/shared/breadcrumb';
 import { can } from '@/lib/auth/middleware';
+import { ModuleRegistry } from '@/lib/modules/registry';
+import CompanyRelatedRecords from '@/components/tenant/company-related-records';
 
 export default async function CompanyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   return withTenantScope(async () => {
   const { id: companyId } = await params;
+  if (!isUuid(companyId)) notFound(); // #5361: a non-UUID id (e.g. /import, /new) is a 404, not a failed DB cast
   const ctx = await requireTenantCtx();
   const tid = ctx.tenantId;
+  // CRM amounts in the workspace currency (settings.default_currency), not USD.
+  const workspaceCurrency = workspaceCurrencyFromSettings(ctx.tenant.settings);
 
   // Fetch company with subquery counts using Drizzle
   // Since Drizzle doesn't support correlated subqueries in select as easily as raw SQL,
@@ -36,6 +46,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
     address: companies.address,
     notes: companies.notes,
     createdAt: companies.createdAt,
+    updatedAt: companies.updatedAt,
     tenantId: companies.tenantId,
   })
   .from(companies)
@@ -111,6 +122,19 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
     .orderBy(desc(dealsTable.createdAt))
   ]);
 
+  // Related tasks / tickets / quotes: shown only when the list page itself
+  // would be usable — the same module and view permission its API requires.
+  // A failed module read hides the section (fail closed).
+  const [helpdeskOn, quotesOn] = await runParallelReads([
+    async () => can(ctx, 'tickets.view') && await ModuleRegistry.hasModule(tid, 'service-helpdesk').catch(() => false),
+    async () => can(ctx, 'quotes.view') && await ModuleRegistry.hasModule(tid, 'sales-quotes').catch(() => false),
+  ]);
+  const relatedSections = {
+    tasks: { canAdd: can(ctx, 'tasks.create') },
+    ...(helpdeskOn ? { tickets: { canAdd: can(ctx, 'tickets.manage') } } : {}),
+    ...(quotesOn ? { quotes: { canAdd: can(ctx, 'quotes.manage') } } : {}),
+  };
+
   const STAGE_COLOR: Record<string, string> = {
     lead: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
     qualified: 'bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400',
@@ -127,6 +151,8 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
 
   return (
     <div className="max-w-5xl space-y-5 animate-fade-in">
+      <RecordVisit type="company" id={company.id} label={company.name} />
+      <BreadcrumbLabel label={company.name} />
       {/* Header */}
       <div className="flex items-center gap-4">
         <Link href="/tenant/companies" aria-label="Back to companies" className="p-2 rounded-lg hover:bg-accent transition-colors text-muted-foreground">
@@ -149,6 +175,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
             phone: company.phone,
             address: company.address,
             notes: company.notes,
+            updated_at: company.updatedAt?.toISOString() ?? null,
           }}
           canEdit={can(ctx, 'companies.edit')}
           canDelete={can(ctx, 'companies.delete')}
@@ -161,7 +188,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           { icon: Users, label: 'Contacts', value: counts?.contact_count || 0 },
           { icon: Users, label: 'Leads', value: counts?.lead_count || 0 },
           { icon: TrendingUp, label: 'Deals', value: counts?.deal_count || 0 },
-          { icon: Building2, label: 'Pipeline', value: formatCurrency(counts?.pipeline_value || 0) },
+          { icon: Building2, label: 'Pipeline', value: formatCurrency(counts?.pipeline_value || 0, workspaceCurrency) },
         ].map(s => (
           <div key={s.label} className="admin-card p-4 text-center">
             <s.icon className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
@@ -203,6 +230,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">{company.notes}</p>
             </div>
           )}
+          <CompanyRelatedRecords companyId={company.id} sections={relatedSections} />
         </div>
 
         {/* Leads, Contacts & Deals */}
@@ -211,9 +239,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           <div className="admin-card overflow-hidden">
             <div className="px-5 py-3 border-b border-border flex items-center justify-between">
               <h2 className="text-sm font-semibold">Leads ({leads.length})</h2>
-              <Link href={`/tenant/leads`} className="text-xs text-violet-600 hover:underline">
-                Add lead
-              </Link>
+              {can(ctx, 'leads.create') && <CompanyQuickAddPerson kind="lead" companyId={company.id} companyName={company.name ?? ''} />}
             </div>
             {!leads.length ? (
               <p className="px-5 py-6 text-sm text-muted-foreground text-center">No leads for this company</p>
@@ -247,9 +273,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           <div className="admin-card overflow-hidden">
             <div className="px-5 py-3 border-b border-border flex items-center justify-between">
               <h2 className="text-sm font-semibold">Contacts ({contacts.length})</h2>
-              <Link href={`/tenant/contacts?company=${company.id}`} className="text-xs text-violet-600 hover:underline">
-                Add contact
-              </Link>
+              {can(ctx, 'contacts.create') && <CompanyQuickAddPerson kind="contact" companyId={company.id} companyName={company.name ?? ''} />}
             </div>
             {!contacts.length ? (
               <p className="px-5 py-6 text-sm text-muted-foreground text-center">No contacts yet</p>
@@ -275,11 +299,14 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
           </div>
 
           {/* Deals */}
-          {deals.length > 0 && (
-            <div className="admin-card overflow-hidden">
-              <div className="px-5 py-3 border-b border-border">
-                <h2 className="text-sm font-semibold">Deals ({deals.length})</h2>
-              </div>
+          <div className="admin-card overflow-hidden">
+            <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Deals ({deals.length})</h2>
+              {can(ctx, 'deals.create') && <CompanyQuickAddDeal companyId={company.id} />}
+            </div>
+            {!deals.length ? (
+              <p className="px-5 py-6 text-sm text-muted-foreground text-center">No deals for this company</p>
+            ) : (
               <div className="divide-y divide-border">
                 {deals.map(d => (
                   <Link key={d.id} href={`/tenant/deals/${d.id}`}
@@ -289,7 +316,7 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
                       {d.close_date && <p className="text-xs text-muted-foreground">Close: {formatDate(d.close_date)}</p>}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <p className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value))}</p>
+                      <p className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value), workspaceCurrency)}</p>
                       <span className={`text-[11px] font-semibold px-1.5 py-0.5 rounded-full capitalize ${STAGE_COLOR[(d.stage ?? "lead").toLowerCase()] ?? STAGE_COLOR["lead"]}`}>
                         {d.stage}
                       </span>
@@ -297,8 +324,8 @@ export default async function CompanyDetailPage({ params }: { params: Promise<{ 
                   </Link>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>

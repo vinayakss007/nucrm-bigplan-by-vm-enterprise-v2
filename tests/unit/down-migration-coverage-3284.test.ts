@@ -130,6 +130,20 @@ describe('#3284 — the real tree', () => {
   });
 });
 
+describe('#3284 — the down parser reads aligned SQL', () => {
+  it('counts a DROP CONSTRAINT written with extra whitespace (0076 aligns its table names)', () => {
+    const mig = fixture({
+      'meta/_journal.json': journal(['0000_a']),
+      '0000_a.sql': 'SELECT 1;\n',
+      '0000_a.down.sql': 'ALTER TABLE "invoice_payments"     DROP CONSTRAINT IF EXISTS "invoice_payments_recorded_by_users_id_fk";\n'
+        + 'ALTER  TABLE  t\n  DROP  COLUMN  IF  EXISTS  c;\n',
+    });
+    const parsed = parseDown('0000_a', mig)!;
+    expect(parsed.alterConstraint).toEqual([{ table: 'invoice_payments', name: 'invoice_payments_recorded_by_users_id_fk', ifExists: true }]);
+    expect(parsed.dropColumn).toEqual([{ table: 't', column: 'c' }]);
+  });
+});
+
 describe('#3284 — the ratchet', () => {
   it('is exactly the file, so a fix must shrink it and an addition must be declared', () => {
     expect(baselineMap(tree.owned)).toEqual(
@@ -138,10 +152,10 @@ describe('#3284 — the ratchet', () => {
     expect(Object.keys(readBaseline(BASELINE_PATH))).toContain('_comment');
     const total = Object.values(readBaseline(BASELINE_PATH) as Record<string, number>)
       .filter((v) => typeof v === 'number').reduce((a, b) => a + b, 0);
-    expect(total).toBe(242);
+    expect(total).toBe(203); // 242 -> 236 (0056 names, 0076 aligned DROPs) -> 203 (0003 drops its own tables, 0030 its own keys)
   });
 
-  it('excuses the 242 known gaps and fails the 243rd', () => {
+  it('excuses the 203 known gaps and fails the 204th', () => {
     const known = readBaseline(BASELINE_PATH) as Record<string, number>;
     const mig = fixture({
       'meta/_journal.json': journal(['0000_a']),

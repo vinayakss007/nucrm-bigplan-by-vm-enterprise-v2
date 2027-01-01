@@ -221,6 +221,15 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
     }
     if (v.priority) updates['priority'] = v.priority;
     if (v.assigned_to) updates['assignedTo'] = v.assigned_to;
+    // Flow review: an unlinked ticket (public form, unknown sender) can be linked
+    // to its customer. The schema always accepted contact_id; it was dropped here.
+    if (v.contact_id) {
+      const [contact] = await db.select({ id: contacts.id }).from(contacts)
+        .where(and(eq(contacts.id, v.contact_id), eq(contacts.tenantId, ctx.tenantId), isNull(contacts.deletedAt)))
+        .limit(1);
+      if (!contact) return NextResponse.json(apiFail('BAD_REQUEST', 'contact_id does not match a contact in this workspace'), { status: 400 });
+      updates['contactId'] = v.contact_id;
+    }
 
     // The schema no longer supplies create defaults on PATCH (#3407), so a body
     // with nothing writable is now possible. Say so instead of handing Drizzle
@@ -343,7 +352,7 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
       // #3045: sendEmail never throws — the .catch() was dead code and a
       // rejected CSAT survey was invisible. Check the resolved result instead.
       void sendEmail({
-        to: surveyContactEmail,
+        to: surveyContactEmail, tenantId: ctx.tenantId,
         subject: `How was your support experience? — ${ticketSubject}`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 32px;">

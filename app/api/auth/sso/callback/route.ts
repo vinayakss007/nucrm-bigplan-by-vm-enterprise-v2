@@ -12,27 +12,35 @@
  * to the provider's tenant, and create a session cookie.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { withSecurityContext, withTenantContext } from '@/lib/db/rls';
+import { withSecurityContext } from '@/lib/db/rls';
 import { withSsoProviderLookupContext } from '@/lib/db/sso-lookup-context';
 import {
   ssoProviders,
-  ssoSessions,
   users,
   tenantMembers,
   roles,
-  sessions,
 } from '@/drizzle/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { transitionStatus } from '@/lib/state/transition';
 import { ConcurrencyError } from '@/lib/concurrency';
 import { exchangeAndVerify, loadProviderConfig } from '@/lib/auth/sso/oidc';
 import { readSsoState, clearSsoState, sanitizeRedirectTo } from '@/lib/auth/sso/state';
-import { createToken, hashToken, setSessionCookie } from '@/lib/auth/session';
+import { setSessionCookie } from '@/lib/auth/session';
+import { cookieSecureForRequest } from '@/lib/auth/cookie-security';
+import { getClientIp } from '@/lib/client-ip';
+import { logger } from '@/lib/logger';
+import { TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
+import {
+  issueSsoSession, resolveSsoLoginStep, setSsoTotpChallengeCookie, signSsoTotpChallenge,
+  SSO_IP_NOT_ALLOWED_MESSAGE, SSO_TOTP_LOGIN_PATH,
+} from '@/lib/auth/sso/login-security';
 import { selectLeastPrivilegeRole } from '@/lib/auth/default-role';
 import { decrypt } from '@/lib/crypto';
+import { isDomainVerified } from '@/lib/auth/sso/domain-verification';
+import { decideSsoLogin, SsoLoginRefused } from '@/lib/auth/sso/login-policy';
+import { readSsoMembershipFacts } from '@/lib/auth/sso/membership-facts';
+import { isUnverifiedPasswordAccount, UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE } from '@/lib/auth/sso/account-link';
 import { logError } from '@/lib/errors-server';
-
-const SESSION_TTL_DAYS = 30;
 
 export function redactRequestUrl(requestUrl: string): string {
   try {
@@ -124,52 +132,63 @@ export async function GET(request: NextRequest) {
     return redirectToLogin('Your email domain is not authorised for this workspace');
   }
 
-  // Upsert user + ensure they're a member of the provider's tenant.
-  const userId = await upsertUserAndMembership({
-    email,
-    fullName: claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ') || null,
-    tenantId: provider.tenantId,
-    providerId: provider.id,
-  });
-
-  // Mint our normal session cookie (same flow as password login), plus
-  // record an sso_sessions row so admins can audit / revoke.
-  const sessionToken = await createToken(userId);
-  const tokenHash = await hashToken(sessionToken);
-  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
-
-  // Identity was just proven by the IdP assertion; scope the session writes to it.
-  // `sessions_user_own` validates the `sessions` row with its USING clause, and
-  // `sso_sessions` has only `tenant_isolation`, which keys on `app.current_tenant` —
-  // so the block needs both names, not just the user's. Measured on the dev database:
-  // a user-only context raises `new row violates row-level security policy` on the
-  // `sso_sessions` insert, and the same insert lands once the tenant is named.
-  await withTenantContext(provider.tenantId, userId, async (tx) => {
-    await tx.insert(sessions).values({
-      userId,
-      tokenHash,
-      expiresAt,
-      ipAddress: request.headers.get('x-forwarded-for')?.split(',')[0] ?? 'unknown',
-      userAgent: request.headers.get('user-agent')?.slice(0, 255),
-    });
-
-    await tx.insert(ssoSessions).values({
-      userId,
+  // finder3 #1: the IdP speaks for this tenant only. Which account it may sign in
+  // depends on whether the domain is DNS-verified (lib/auth/sso/login-policy.ts).
+  const emailDomain = email.split('@')[1] || '';
+  let userId: string;
+  try {
+    userId = await upsertUserAndMembership({
+      email,
+      fullName: claims.name || [claims.given_name, claims.family_name].filter(Boolean).join(' ') || null,
       tenantId: provider.tenantId,
       providerId: provider.id,
-      sessionId: tokenHash,
-      idToken: null,
-      samlAssertion: null,
-      expiresAt,
+      domainVerified: isDomainVerified(provider.config, emailDomain),
+      emailVerifiedClaim: emailVerifiedClaim(claims.email_verified),
     });
-  });
+  } catch (err) {
+    if (err instanceof SsoLoginRefused) {
+      await clearSsoState();
+      return redirectToLogin(err.reason);
+    }
+    throw err;
+  }
 
-  await setSessionCookie(sessionToken);
+  // Password sign-in parity (lib/auth/sso/login-security.ts): the tenant IP
+  // allow-list, the TOTP step and the "2FA required" policy run before any
+  // session exists. The trusted client IP, as POST_login reads it.
+  const ip = getClientIp(request);
+  const step = await resolveSsoLoginStep({ tenantId: provider.tenantId, userId, ip });
   await clearSsoState();
-
   // #1213 (CWE-601): only same-origin relative paths — protocol-relative
   // URLs ("//evil.com") must not become the redirect target.
   const dest = sanitizeRedirectTo(stateCookie.redirectTo, '/tenant');
+
+  if (step.step === 'ip_denied') {
+    logger.warn('SSO login denied by IP allow list', { userId, ip, tenantId: provider.tenantId });
+    return redirectToLogin(SSO_IP_NOT_ALLOWED_MESSAGE);
+  }
+  if (step.step === 'totp') {
+    // No session yet: the login page asks for the code (POST /api/auth/sso/2fa).
+    const challenge = await signSsoTotpChallenge({ userId, tenantId: provider.tenantId, providerId: provider.id, redirectTo: dest });
+    const res = NextResponse.redirect(new URL(SSO_TOTP_LOGIN_PATH, request.url), 302);
+    setSsoTotpChallengeCookie(res, challenge, cookieSecureForRequest(request));
+    return res;
+  }
+
+  // Mint our normal session cookie (same flow as password login), plus
+  // record an sso_sessions row so admins can audit / revoke.
+  const session = await issueSsoSession({
+    userId,
+    tenantId: provider.tenantId,
+    providerId: provider.id,
+    ip,
+    userAgent: request.headers.get('user-agent'),
+    enroll: step.enroll,
+  });
+  await setSessionCookie(session.token, session.days);
+
+  // Tenant policy "2FA required" + no TOTP yet: the session only reaches the setup page.
+  if (step.enroll) return NextResponse.redirect(new URL(TWO_FACTOR_SETUP_PATH, request.url), 302);
   return NextResponse.redirect(new URL(dest, request.url), 302);
 }
 
@@ -182,6 +201,8 @@ async function upsertUserAndMembership(args: {
   fullName: string | null;
   tenantId: string;
   providerId: string;
+  domainVerified: boolean;
+  emailVerifiedClaim: boolean | undefined;
 }): Promise<string> {
   // The user upsert and the tenant-membership upsert must succeed or fail
   // together: a created/updated user with no membership row (or vice versa)
@@ -190,12 +211,42 @@ async function upsertUserAndMembership(args: {
   // a bare connection cannot satisfy the fail-closed `users` policies and
   // every first-time SSO login would 500.
   return withSecurityContext(async (tx) => {
-    // 1. user
+    // 1. user — matched case-insensitively: emails are stored as typed.
     const [existingUser] = await tx
-      .select({ id: users.id })
+      .select({
+        id: users.id,
+        isSuperAdmin: users.isSuperAdmin,
+        deletedAt: users.deletedAt,
+        passwordHash: users.passwordHash,
+        emailVerified: users.emailVerified,
+      })
       .from(users)
-      .where(eq(users.email, args.email))
+      .where(sql`lower(${users.email}) = ${args.email}`)
       .limit(1);
+
+    const facts = existingUser
+      ? await readSsoMembershipFacts(tx, existingUser.id, args.tenantId)
+      : { member: null, otherActiveMemberships: 0 };
+    const membership = facts.member;
+
+    // Decide before any write, so a refusal leaves the account untouched.
+    const decision = decideSsoLogin({
+      domainVerified: args.domainVerified,
+      emailVerifiedClaim: args.emailVerifiedClaim,
+      user: existingUser
+        ? { isSuperAdmin: existingUser.isSuperAdmin, deletedAt: existingUser.deletedAt }
+        : null,
+      membershipStatus: membership?.status ?? null,
+      otherActiveMemberships: facts.otherActiveMemberships,
+    });
+    if (!decision.allow) throw new SsoLoginRefused(decision.reason);
+
+    // finder3 #7: whoever registered this address first may not be the person the
+    // IdP just authenticated. Refuse before any write, so the squatter's account is
+    // neither marked verified nor given a membership in this tenant.
+    if (existingUser && isUnverifiedPasswordAccount(existingUser)) {
+      throw new SsoLoginRefused(UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE);
+    }
 
     let userId: string;
     if (existingUser) {
@@ -223,12 +274,8 @@ async function upsertUserAndMembership(args: {
       userId = created.id;
     }
 
-    // 2. membership — pick a default role for the tenant (sales_rep if it exists, else admin)
-    const [existingMember] = await tx
-      .select({ id: tenantMembers.id, status: tenantMembers.status })
-      .from(tenantMembers)
-      .where(and(eq(tenantMembers.tenantId, args.tenantId), eq(tenantMembers.userId, userId)))
-      .limit(1);
+    // 2. membership — pick a least-privilege default role for the tenant
+    const existingMember = membership;
 
     if (!existingMember) {
       // SECURITY: pick a LEAST-PRIVILEGE default role for auto-provisioned SSO
@@ -253,12 +300,15 @@ async function upsertUserAndMembership(args: {
           joinedAt: new Date(),
         });
       } else {
-        // Only an admin role exists — do NOT auto-grant admin via SSO.
+        // Only an admin role exists — do NOT auto-grant admin via SSO. Refuse the
+        // whole login (rolling back a just-created user): a session without a
+        // membership here would land the user in some other workspace.
         void logError({
           error: new Error(`[sso/callback] no non-admin role in tenant ${args.tenantId}; refusing to auto-provision ${userId} as admin`),
           context: 'auth/sso/callback no non-admin role',
           level: 'warning',
         });
+        throw new SsoLoginRefused('This workspace has no role to give new SSO users. Ask an admin to invite you.');
       }
     } else if (existingMember.status !== 'active' && existingMember.status !== 'removed') {
       // Reactivate members whose access simply lapsed (e.g. 'invited'/'pending'/
@@ -286,6 +336,13 @@ async function upsertUserAndMembership(args: {
 
     return userId;
   });
+}
+
+/** IdPs send `email_verified` as a boolean or the string "true"/"false"; absent stays undefined. */
+export function emailVerifiedClaim(raw: unknown): boolean | undefined {
+  if (raw === true || raw === 'true') return true;
+  if (raw === false || raw === 'false') return false;
+  return undefined;
 }
 
 function absoluteCallbackUrl(request: NextRequest): string {
