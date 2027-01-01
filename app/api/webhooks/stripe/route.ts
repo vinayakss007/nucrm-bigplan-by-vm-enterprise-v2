@@ -33,14 +33,13 @@ import { fireWebhooks } from '@/lib/webhooks';
 import { logError } from '@/lib/errors-server';
 import { resolveCheckoutPlan, type CheckoutSessionLike } from '@/lib/stripe-plan-resolution';
 import { apiFail } from '@/lib/api/api-envelope';
+import { addonModuleFromMetadata, handleAddonInvoice, applyAddonSubscriptionEvent, recordAddonCheckout, type AddonInvoiceLike } from '@/lib/billing/addon-subscriptions';
 
 const IDEMPOTENCY_TTL = 3600 * 24; // 24 hours
 
 // Structural shapes for Stripe objects read out of the verified webhook JSON.
 // Only the fields these handlers actually consume are declared (Issue #1341).
-interface StripeMetadata {
-  tenant_id?: string;
-}
+interface StripeMetadata { tenant_id?: string; type?: string; module_id?: string }
 
 interface StripeSessionLike {
   id?: string;
@@ -51,7 +50,7 @@ interface StripeSessionLike {
   line_items?: { data?: Array<{ price?: { id?: string } } | null> } | null;
 }
 
-interface StripeInvoiceLike {
+interface StripeInvoiceLike extends AddonInvoiceLike {
   id?: string;
   customer?: string | null;
   subscription?: string | { id?: string } | null;
@@ -73,7 +72,7 @@ interface StripeInvoiceLike {
  * - customer.subscription.updated → Sync plan changes (current subscription only)
  * - customer.subscription.deleted → Downgrade to free (current subscription only)
  * - invoice.payment_succeeded → Record payment
- * - invoice.payment_failed → Flag tenant as past_due
+ * - invoice.payment_failed → Flag tenant as past_due (plan invoices only; add-on invoices leave the status)
  * No event changes the status of an operator-suspended workspace.
  */
 export async function POST(request: NextRequest) {
@@ -173,8 +172,6 @@ export async function POST(request: NextRequest) {
 
     await completeWebhookEvent('stripe', eventId);
     return NextResponse.json({ received: true });
-
-
   } catch (err) {
     void logError({ error: err, context: 'webhooks/stripe event processing', metadata: { eventType } });
     // Release both the Redis lock and the DB claim so Stripe's retry of THIS
@@ -237,6 +234,12 @@ async function handleSubscription(kind: SubscriptionEvent, subscription: StripeS
     });
     return;
   }
+  // #5305: an add-on subscription's lifecycle moves only its module entitlement and the
+  // billing_events ledger; skip plan status/downgrade handling for it.
+  if (kind === 'updated' || kind === 'deleted') {
+    if (await applyAddonSubscriptionEvent(tenantId, subscription, kind === 'deleted')) return;
+  }
+
   await handleSubscriptionEvent(kind, tenantId, await loadTenantBillingState(tenantId), subscription, eventCreated, billing);
 }
 
@@ -290,6 +293,9 @@ async function applyCheckout(
 async function handleCheckoutCompleted(session: StripeSessionLike, eventCreated: number | undefined) {
   const tenantId = billing.eventTenant(session.metadata?.tenant_id, 'Checkout completed');
   if (!tenantId) return;
+  // #5305: an add-on checkout records the purchase in the billing_events ledger and never
+  // enters plan price resolution (which would fail closed and mark the tenant past_due).
+  if (addonModuleFromMetadata(session.metadata)) return recordAddonCheckout(tenantId, session); // add-on, not a plan
   const state = await loadTenantBillingState(tenantId);
   if (!state) {
     billing.report(tenantId, 'checkout.session.completed', 'unknown_tenant');
@@ -388,11 +394,15 @@ async function handlePaymentSucceeded(invoice: StripeInvoiceLike) {
 
   if (found) {
     const { tenant } = found;
-    // A paid invoice clears past_due, but must not lift an operator's suspension.
-    if (found.mayChangeStatus) {
-      await billing.patchTenant(tenant.id, { status: 'active', updatedAt: new Date() }, 'invoice.payment_succeeded');
-    } else {
-      logger.info(`[Stripe] invoice.payment_succeeded for tenant ${tenant.id}: status '${tenant.status}' left unchanged`);
+    // #5305: an add-on invoice records no plan payment and never moves the tenant status.
+    const addonInvoice = await handleAddonInvoice(tenant.id, invoice, 'payment_succeeded');
+    if (!addonInvoice) {
+      // A paid plan invoice clears past_due, but must not lift an operator's suspension.
+      if (found.mayChangeStatus) {
+        await billing.patchTenant(tenant.id, { status: 'active', updatedAt: new Date() }, 'invoice.payment_succeeded');
+      } else {
+        logger.info(`[Stripe] invoice.payment_succeeded for tenant ${tenant.id}: status '${tenant.status}' left unchanged`);
+      }
     }
 
     // #1909: normalize Stripe's smallest-unit amount to decimal before
@@ -432,7 +442,9 @@ async function handlePaymentFailed(invoice: StripeInvoiceLike) {
 
   if (found) {
     const { tenant } = found;
-    // past_due over a suspension would let the next renewal lift it.
+    // #5305: an add-on failure alerts but never marks the tenant past_due.
+    if (await handleAddonInvoice(tenant.id, invoice, 'payment_failed')) return;
+    // past_due over a suspension (or a superseded subscription) must not change status.
     if (!found.mayChangeStatus) return;
     await billing.patchTenant(tenant.id, { status: 'past_due', updatedAt: new Date() }, 'invoice.payment_failed');
 

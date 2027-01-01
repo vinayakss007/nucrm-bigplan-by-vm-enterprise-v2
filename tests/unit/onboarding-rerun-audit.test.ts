@@ -69,7 +69,7 @@ vi.mock('@/drizzle/db', async () => {
   return { db: { transaction: async (cb: (t: unknown) => unknown) => cb(tx) } };
 });
 vi.mock('@/lib/modules/auto-install', () => ({
-  installTemplateModules: async () => { h.installs++; return { installed: 2, failed: [] }; },
+  installTemplateModules: async () => { h.installs++; return { installed: 2, failed: [], skipped: [] }; },
 }));
 vi.mock('@/lib/templates/resolve', () => ({ resolveTemplate: async () => null }));
 vi.mock('@/lib/templates/apply-template', () => ({ applyTemplate: async () => { h.ops.push('applyTemplate'); } }));

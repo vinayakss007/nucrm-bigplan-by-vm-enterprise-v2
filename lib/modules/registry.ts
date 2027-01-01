@@ -11,9 +11,11 @@
 import { db } from '@/drizzle/db';
 import { tenantModules, modules } from '@/drizzle/schema/modules';
 import { tenants } from '@/drizzle/schema';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { ModuleManifest } from '@/types';
 import { logger } from '@/lib/logger';
+import { ADDON_NOT_PURCHASED, hasAddonEntitlement, isPaidAddon } from '@/lib/modules/addon-entitlement';
+import type { RlsTransaction } from '@/lib/db/rls';
 
 export const BUILTIN_MODULES: ModuleManifest[] = [
   {
@@ -240,6 +242,60 @@ export const BUILTIN_MODULES: ModuleManifest[] = [
   },
 ];
 
+/**
+ * Whether `moduleId` costs extra on the tenant's current plan (see isPaidAddon). Reads the
+ * super-admin pricing in `modules.manifest` before the built-in manifest, as checkPlanGate does.
+ */
+export async function paidAddonOnPlan(planTx: RlsTransaction, tenantId: string, moduleId: string): Promise<{ paid: boolean; plan: string }> {
+  const manifest = BUILTIN_MODULES.find(m => m.id === moduleId);
+  const plan = await ModuleRegistry.getTenantPlan(tenantId);
+  if (!manifest) return { paid: false, plan };
+  const dbModule = await planTx.query.modules.findFirst({
+    where: eq(modules.id, moduleId),
+    columns: { manifest: true }
+  });
+  const savedPricing = (dbModule?.manifest as { pricing?: Record<string, { enabled?: boolean; price?: number }> } | undefined)?.pricing;
+  // Dynamic: auto-install imports BUILTIN_MODULES from this file at load time.
+  const { getDefaultModulesForPlan } = await import('@/lib/modules/auto-install');
+  return { paid: isPaidAddon(savedPricing || manifest.pricing, plan, moduleId, getDefaultModulesForPlan(plan)), plan };
+}
+
+/** Log line the owner greps for (and `scripts/backfill-addon-purchases.ts` reports in bulk). */
+export const GRANDFATHERED_ADDON_LOG = '[modules] grandfathered paid add-on: active without a purchase record';
+
+/**
+ * Allowed without a purchase: a super-admin override (forceEnabled), a row that is already
+ * active (re-saving settings changes nothing), a module that is free on the plan or one of the
+ * plan's default modules, or a live `module_addon.purchased` ledger entry.
+ *
+ * Grandfathering: add-ons installed before the purchase ledger existed are active with no
+ * record. They keep working; the active-row case logs them so they can be found and backfilled.
+ */
+async function readAddonGate(gateTx: RlsTransaction, tenantId: string, moduleId: string): Promise<{ok:boolean; error?:string; code?:string}> {
+  const manifest = BUILTIN_MODULES.find(m => m.id === moduleId);
+  if (!manifest) return { ok: false, error: 'Module not found' };
+
+  const existing = await gateTx.query.tenantModules.findFirst({
+    where: and(eq(tenantModules.tenantId, tenantId), eq(tenantModules.moduleId, moduleId), isNull(tenantModules.deletedAt)),
+    columns: { forceEnabled: true, status: true }
+  });
+  if (existing?.forceEnabled) return { ok: true };
+
+  const { paid, plan } = await paidAddonOnPlan(gateTx, tenantId, moduleId);
+  if (!paid) return { ok: true };
+  const entitled = await hasAddonEntitlement(gateTx, tenantId, moduleId);
+  if (existing?.status === 'active') {
+    if (!entitled) logger.warn(GRANDFATHERED_ADDON_LOG, { tenantId, moduleId, plan });
+    return { ok: true };
+  }
+  if (entitled) return { ok: true };
+  return {
+    ok: false,
+    code: ADDON_NOT_PURCHASED,
+    error: `${manifest.name} is a paid add-on on your ${plan} plan. Purchase it from Billing before enabling it.`,
+  };
+}
+
 export class ModuleRegistry {
   static getAll() { return BUILTIN_MODULES; }
 
@@ -333,7 +389,18 @@ export class ModuleRegistry {
 
  
  
-  static async install(tenantId: string, moduleId: string, installedBy: string, settings: Record<string, unknown> = {}): Promise<{ok:boolean;error?:string}> {
+  /**
+   * Paid add-on gate for a tenant-initiated install or re-enable. `checkPlanGate` answers
+   * "may this plan have it at all"; this answers "has it been paid for". It is separate because
+   * checkPlanGate also gates runtime access, and add-ons already installed without payment are
+   * left working — only new installs and disabled→active flips are refused. It reads on the
+   * caller's transaction so install checks and writes in one.
+   */
+  static async checkAddonEntitlement(tenantId: string, moduleId: string, tx: RlsTransaction): Promise<{ok:boolean; error?:string; code?:string}> {
+    return readAddonGate(tx, tenantId, moduleId);
+  }
+
+  static async install(tenantId: string, moduleId: string, installedBy: string, settings: Record<string, unknown> = {}): Promise<{ok:boolean;error?:string;code?:string}> {
     const manifest = ModuleRegistry.get(moduleId);
     if (!manifest) return { ok: false, error: 'Module not found' };
 
@@ -342,7 +409,10 @@ export class ModuleRegistry {
     if (!gate.ok) return gate;
     
     try {
-      await db.transaction(async (tx) => {
+      const refused = await db.transaction(async (tx) => {
+        const paid = await ModuleRegistry.checkAddonEntitlement(tenantId, moduleId, tx);
+        if (!paid.ok) return paid;
+
         // `modules` is the global catalogue and only super-admins may write it (RLS INSERT policy,
         // evaluated even for ON CONFLICT DO NOTHING). Tenants may only read it, so verify the row
         // exists instead of inserting; otherwise every tenant-initiated install fails.
@@ -365,7 +435,9 @@ export class ModuleRegistry {
             updatedAt: new Date(),
           }
         });
+        return null;
       });
+      if (refused) return refused;
       return { ok: true };
  
  

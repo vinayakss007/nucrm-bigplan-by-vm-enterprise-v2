@@ -305,10 +305,10 @@ export async function createCheckoutSession(params: CheckoutParams): Promise<{ i
     body['customer_email'] = params.customerEmail;
   }
 
-  if (params.mode === 'subscription' && params.trialDays) {
+  if (params.mode === 'subscription') { // the subscription carries the session metadata too, so its events can tell an add-on from a plan
     body['subscription_data'] = {
-      trial_period_days: params.trialDays,
-      metadata: { tenant_id: params.tenantId },
+      ...(params.trialDays ? { trial_period_days: params.trialDays } : {}),
+      metadata: { tenant_id: params.tenantId, ...params.metadata },
     };
   }
 
