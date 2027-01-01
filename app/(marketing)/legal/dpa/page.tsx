@@ -109,7 +109,8 @@ export default function DpaPage() {
               <td>
                 Not required by the service. If your use case involves them, you are
                 responsible for the lawful basis and for restricting access with
-                field-level permissions and encryption
+                field-level permissions. The service does not separately encrypt
+                individual fields of the data you record
               </td>
             </tr>
           </tbody>
@@ -122,21 +123,22 @@ export default function DpaPage() {
         <li>We do not use it for our own purposes, do not sell it, and do not train models on it</li>
         <li>If we believe an instruction breaches data protection law, we will tell you rather than silently comply</li>
         <li>
-          Support access to your workspace requires an explicit, time-bound session that is recorded in your audit log and
-          visible to your administrators
+          Support access to your workspace requires an explicit, time-bound session started by a platform administrator.
+          Each session is recorded in our platform audit log, and we will give you the record of sessions on your workspace
+          on request
         </li>
       </ul>
 
       <h2 id="security">Technical and organisational measures</h2>
       <ul>
-        <li>Encryption in transit, encryption at rest, and field-level encryption for sensitive attributes</li>
+        <li>Encryption in transit and at rest, and application-level encryption of stored integration credentials, single sign-on secrets and AI provider keys</li>
         <li>Workspace isolation enforced beneath the application rather than by interface filtering</li>
         <li>Role-based access control with record-level and field-level permission rules</li>
         <li>Two-factor authentication, configurable login policies, IP allow-listing and brute-force protection</li>
         <li>Session listing and remote revocation</li>
         <li>Immutable audit logging plus field-level change history</li>
-        <li>Data-loss-prevention policies, input sanitisation and tiered rate limiting</li>
-        <li>Automated backups with point-in-time and selective restore, and tested restore procedures</li>
+        <li>Input sanitisation and tiered rate limiting</li>
+        <li>Automated scheduled backups, with restores carried out by our team</li>
         <li>Continuous health, error and security-event monitoring with alerting</li>
       </ul>
       <p>
@@ -178,7 +180,7 @@ export default function DpaPage() {
         <li>Subject access request workflow with structured export</li>
         <li>Right-to-erasure handling that resolves dependent records</li>
         <li>Portable data export in a machine-readable format</li>
-        <li>Retention policies that expire data automatically on your schedule</li>
+        <li>Retention policies that record how long each kind of data should be kept; data is not yet deleted automatically under them</li>
       </ul>
       <p>
         If a data subject contacts us directly, we will not respond on your behalf. We will refer them to you and let you
