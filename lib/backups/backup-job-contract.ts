@@ -24,6 +24,8 @@ export type BackupJobPayload =
   | { kind: 'restore'; backupId: string; adminId: string; adminEmail: string }
   // The nightly dump from POST /api/cron/backup (scheduled-backup.ts).
   | { kind: 'scheduled'; backupType: 'full' | 'schema' | 'selective' }
+  // Full-database pg_restore from POST /api/superadmin/restore (database-restore.ts).
+  | { kind: 'database-restore'; backupId: string; adminId: string; adminEmail: string }
   // Restore verification of the latest backup from POST /api/cron/backup-verify
   // (backup-verify-job.ts, #5307).
   | { kind: 'verify' }
@@ -31,10 +33,20 @@ export type BackupJobPayload =
   // (auto-backup-job.ts, #5307).
   | { kind: 'auto-backup' };
 
+/** Result of a full-database restore job (lib/backups/database-restore.ts). */
+export interface DatabaseRestoreResult {
+  kind: 'database-restore';
+  backupId: string;
+  durationMs: number;
+  /** The pre-restore dump of the data that was replaced. */
+  safetyBackup: { id: string; filename: string; storagePath: string; storageType: string };
+}
+
 export type BackupJobResult =
   | { kind: 'create'; backupId: string; filename: string; sizeBytes: number }
   | { kind: 'restore'; success: boolean; message: string }
   | ({ kind: 'scheduled' } & Record<string, unknown>)
+  | DatabaseRestoreResult
   | ({ kind: 'verify' } & Record<string, unknown>)
   | ({ kind: 'auto-backup' } & Record<string, unknown>);
 

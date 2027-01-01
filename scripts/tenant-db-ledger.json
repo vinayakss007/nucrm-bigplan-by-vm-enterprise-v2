@@ -632,6 +632,7 @@
         "lib/backups/backup-job.ts",
         "lib/backups/backup-service.ts",
         "lib/backups/backup-verify-job.ts",
+        "lib/backups/database-restore.ts",
         "lib/backups/script-backup-record.ts",
         "lib/backups/verify-alerts.ts"
       ]
