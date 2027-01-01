@@ -282,7 +282,7 @@ export default function AIProvidersPage() {
                     </p>
                     {preset?.site && (
                       <a href={`https://${preset.site}`} target="_blank" rel="noreferrer"
-                         className="text-[11px] text-muted-foreground/70 hover:text-violet-600 inline-flex items-center gap-0.5 mt-0.5">
+                         className="text-[11px] text-muted-foreground hover:text-violet-600 inline-flex items-center gap-0.5 mt-0.5">
                         <ExternalLink className="w-2.5 h-2.5" /> {preset.site}
                       </a>
                     )}
@@ -489,7 +489,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div>
       <label htmlFor={id} className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground mb-1">{label}</label>
       {labelFieldControl(id, label, children)}
-      {hint && <p className="text-[11px] text-muted-foreground/70 mt-0.5">{hint}</p>}
+      {hint && <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p>}
     </div>
   );
 }

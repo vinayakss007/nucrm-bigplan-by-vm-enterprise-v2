@@ -11,13 +11,14 @@ import { contacts, emailTemplates } from '@/drizzle/schema';
 import { eq, and, inArray, isNull } from 'drizzle-orm';
 import { addJob } from '@/lib/queue';
 import { logAudit } from '@/lib/audit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { emailBulkBodySchema, EMAIL_BULK_MAX } from '@/lib/api/schemas/api-b-1';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { logger } from '@/lib/logger';
 
-const MAX_EMAILS = 50;
+const MAX_EMAILS = EMAIL_BULK_MAX;
 
 export const POST = withApiRoute(async (req: NextRequest) => {
   const limited = await rateLimitMutating(req, 'bulk', 'post');
@@ -30,7 +31,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const permErr = requirePerm(ctx, 'contacts.edit');
     if (permErr) return permErr;
 
-    const { entity_type, entity_ids, template_id } = await readJsonBody(req);
+    const parsed = validateBody(emailBulkBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { entity_type, entity_ids, template_id } = parsed.data;
 
     if (!entity_ids?.length || entity_ids.length > MAX_EMAILS) {
       return NextResponse.json({ error: `Max ${MAX_EMAILS} emails per batch` }, { status: 400 });

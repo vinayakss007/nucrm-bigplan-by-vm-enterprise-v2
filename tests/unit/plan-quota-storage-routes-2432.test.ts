@@ -54,6 +54,11 @@ vi.mock('@/lib/auth/middleware', () => ({
   // #3402 documents.manage gate: this fixture is an admin, so it passes.
   requirePerm: () => null,
 }));
+// #5403 parent edit check on /api/tenant/files: this fixture is an admin, so it passes.
+vi.mock('@/app/api/tenant/files/parent-access', () => ({
+  canSeeAttachmentParent: async () => true,
+  canEditAttachmentParent: async () => true,
+}));
 vi.mock('@/lib/usage/middleware', () => ({ checkLimit: (...a: unknown[]) => mockCheckLimit(...a) }));
 vi.mock('@/lib/modules/gate', () => ({
   requireModule: async () => null,

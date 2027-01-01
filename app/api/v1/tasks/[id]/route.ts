@@ -16,6 +16,8 @@ import { tasks, contacts, users } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownedRecordAccessible, resolveRecordActor } from '@/lib/api/record-access';
 import { handleError, NotFoundError, ValidationError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -23,7 +25,7 @@ import { updatedAtMs } from '@/lib/api/concurrency';
 import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concurrency';
 import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
 import { v1UpdateTaskSchema } from '@/lib/api/schemas/v1';
-import { attachStrippedFields } from '@/lib/rbac/enforce';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
 
 export const GET = withApiRoute(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   try {
@@ -35,6 +37,13 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
+    // finder4 #1: the role and owner rules of GET /api/tenant/tasks/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'tasks.view');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'tasks', tasks, id, 'read'))) {
+      throw new NotFoundError('Task');
+    }
 
     const [task] = await db.select({
       id: tasks.id,
@@ -69,7 +78,8 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
       throw new NotFoundError('Task not found');
     }
 
-    return NextResponse.json({ data: task });
+    const [projected] = await enforceFieldRead(actor, 'tasks', [task]);
+    return NextResponse.json({ data: projected });
   } catch (error) {
     devLogger.error(error as Error, 'GET /api/v1/tasks/[id]');
     return handleError(error);
@@ -86,9 +96,16 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
+    // finder4 #1: the role and owner rules of PATCH /api/tenant/tasks/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'tasks.edit');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'tasks', tasks, id, 'write'))) {
+      throw new NotFoundError('Task');
+    }
     const rawBody = await readJsonBody(request);
     // H1: Zod plus field-level write permissions, as PATCH /api/tenant/tasks/[id].
-    const parsed = await parseV1Write(ctx, 'tasks', rawBody, v1UpdateTaskSchema);
+    const parsed = await parseV1Write(actor, 'tasks', rawBody, v1UpdateTaskSchema);
     if (parsed instanceof NextResponse) return parsed;
     const { data: body, stripped } = parsed;
     const updateFields: Partial<typeof tasks.$inferInsert> = {};
@@ -167,7 +184,8 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
 
     devLogger.request('PUT', '/api/v1/tasks/[id]', 200, 0, undefined, ctx.userId);
 
-    return attachStrippedFields(NextResponse.json({ data: responseData }), stripped);
+    const [projected] = await enforceFieldRead(actor, 'tasks', [responseData]);
+    return attachStrippedFields(NextResponse.json({ data: projected }), stripped);
   } catch (error) {
     devLogger.error(error as Error, 'PUT /api/v1/tasks/[id]');
     return handleError(error);
@@ -184,6 +202,13 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     if (scopeDenied) return scopeDenied;
 
     const { id } = await params;
+    // finder4 #1: the role and owner rules of DELETE /api/tenant/tasks/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'tasks.delete');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'tasks', tasks, id, 'admin'))) {
+      throw new NotFoundError('Task');
+    }
 
     const [deleted] = await db.update(tasks)
       .set({ 

@@ -36,6 +36,7 @@ const m = vi.hoisted(() => {
   chain.offset = vi.fn(() => Promise.resolve(shift()));
   chain.then = (onOk?: (v: unknown) => unknown, onErr?: (reason: unknown) => unknown) =>
     Promise.resolve(shift()).then(onOk, onErr);
+  chain.transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(chain));
   chain.query = {
     sessions: { findFirst: vi.fn() },
     users: { findFirst: vi.fn() },
@@ -125,6 +126,7 @@ vi.mock('@/lib/db/rls', () => ({
   setSuperAdminContext: m.setSuperAdminContext,
   withUserContext: async (_userId: string, fn: (tx: unknown) => unknown) => fn(m.db),
   withAuthLookupContext: async (fn: (tx: unknown) => unknown) => fn(m.db),
+  withTenantContext: async (_t: string, _u: string, fn: (tx: unknown) => unknown) => fn(m.db),
   NO_TENANT_SENTINEL: '00000000-0000-0000-0000-000000000000',
 }));
 
@@ -172,6 +174,20 @@ vi.mock('@/lib/rate-limit', () => ({
   limiters: { contacts: { check: (...args: unknown[]) => m.limitCheck(...args) } },
 }));
 vi.mock('@/lib/formula/sync', () => ({ syncCalculatedFields: vi.fn() }));
+// finder4 #1: v1 also applies the caller's role. This file is about key scopes, so
+// the key's creator is an admin, there are no record grants and no field rules
+// (role and owner rules are covered by tests/unit/v1-session-rbac-owner-scope-audit.test.ts).
+vi.mock('@/lib/auth/invite-role-ceiling', () => ({
+  readInviterAuthority: vi.fn(async () => ({ roleSlug: 'admin', isAdmin: true, permissions: {} })),
+}));
+vi.mock('@/lib/rbac/record-scope', () => ({
+  getRecordGrantCondition: vi.fn(async () => null),
+  hasRecordGrant: vi.fn(async () => false),
+}));
+vi.mock('@/lib/rbac/enforce', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/rbac/enforce')>()),
+  enforceFieldRead: async (_ctx: unknown, _entity: string, rows: unknown) => rows,
+}));
 vi.mock('@/lib/dev-logger', () => ({
   devLogger: { auth: vi.fn(), error: vi.fn(), request: vi.fn(), warn: vi.fn() },
 }));
@@ -201,6 +217,11 @@ function makeRequest(headers: Record<string, string> = {}, path = '/api/v1/leads
 
 function queueSelects(...results: unknown[][]): void {
   m.selectResults.push(...results);
+}
+
+/** requireAuth reads the key owner's membership and workspace state (audit 2026-12-30, findings 3 and 9). */
+function queueLiveKeyOwner(): void {
+  queueSelects([{ status: 'active', roleSlug: 'member', roleId: null, tenantStatus: 'active', tenantDeletedAt: null, trialEndsAt: null, twoFactor: null, totpEnabled: false }]);
 }
 
 beforeEach(() => {
@@ -238,6 +259,7 @@ describe('requireAuth — X-Tenant-ID guard on API-key requests (#2215)', () => 
 
   it('accepts the key when X-Tenant-ID equals the key tenant (no false positives)', async () => {
     m.tryApiKeyAuth.mockResolvedValue(apiKeyCtx());
+    queueLiveKeyOwner();
 
     const result = await requireAuth(
       makeRequest({ authorization: 'Bearer ak_live_deadbeef', 'x-tenant-id': 'tenant-A' })
@@ -251,6 +273,7 @@ describe('requireAuth — X-Tenant-ID guard on API-key requests (#2215)', () => 
 
   it('keeps the original behaviour when no X-Tenant-ID is sent', async () => {
     m.tryApiKeyAuth.mockResolvedValue(apiKeyCtx());
+    queueLiveKeyOwner();
 
     const result = await requireAuth(makeRequest({ authorization: 'Bearer ak_live_deadbeef' }));
 
@@ -283,7 +306,9 @@ describe('requireApiKeyScope (#2215)', () => {
   it('allows a key carrying the exact scope, a resource wildcard, or all', () => {
     expect(requireApiKeyScope(apiKeyCtx({ permissions: { 'leads:read': true } }), 'leads:read')).toBeNull();
     expect(requireApiKeyScope(apiKeyCtx({ permissions: { 'leads:all': true } }), 'leads:write')).toBeNull();
-    expect(requireApiKeyScope(apiKeyCtx({ permissions: { all: true } }), 'tasks:write')).toBeNull();
+    // A full-access key now carries the 'scope:all' marker, not the role-level
+    // `all` grant (audit 2026-12-30, finding 1).
+    expect(requireApiKeyScope(apiKeyCtx({ permissions: { 'scope:all': true } }), 'tasks:write')).toBeNull();
   });
 
   it('leaves JWT consumers completely untouched', () => {
@@ -296,6 +321,7 @@ describe('requireApiKeyScope (#2215)', () => {
 describe('GET /api/v1/leads — scope enforcement end to end (#2215)', () => {
   it('403s a scopeless ak_ key BEFORE running any query', async () => {
     m.tryApiKeyAuth.mockResolvedValue(apiKeyCtx({ permissions: {} }));
+    queueLiveKeyOwner();
 
     const { GET } = await import('@/app/api/v1/leads/route');
     const res = await GET(makeRequest({ authorization: 'Bearer ak_live_deadbeef' }), undefined as never);
@@ -303,11 +329,13 @@ describe('GET /api/v1/leads — scope enforcement end to end (#2215)', () => {
     expect(res.status).toBe(403);
     const body = (await res.json()) as { code: string };
     expect(body.code).toBe('API_KEY_SCOPE_DENIED');
-    expect(m.db.select).not.toHaveBeenCalled();
+    // Only the auth layer's membership/workspace read ran, no leads query.
+    expect(m.db.select).toHaveBeenCalledTimes(1);
   });
 
   it('403s a read-only ak_ key on the write scope check (POST)', async () => {
     m.tryApiKeyAuth.mockResolvedValue(apiKeyCtx({ permissions: { 'leads:read': true } }));
+    queueLiveKeyOwner();
 
     const { POST } = await import('@/app/api/v1/leads/route');
     const req = new NextRequest('http://localhost:3000/api/v1/leads', {
@@ -323,7 +351,8 @@ describe('GET /api/v1/leads — scope enforcement end to end (#2215)', () => {
     expect(res.status).toBe(403);
     const body = (await res.json()) as { code: string };
     expect(body.code).toBe('API_KEY_SCOPE_DENIED');
-    expect(m.db.select).not.toHaveBeenCalled();
+    // Only the auth layer's membership/workspace read ran, no leads query.
+    expect(m.db.select).toHaveBeenCalledTimes(1);
   });
 
   it('lets a leads:read ak_ key through and returns the list', async () => {

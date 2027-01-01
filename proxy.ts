@@ -343,7 +343,7 @@ function setCORS(response: NextResponse, origin: string | null, pathname: string
 function applyRateLimitHeaders(response: NextResponse, result: { allowed: boolean; remaining: number; reset: number; limit: number }): void {
   const headers = getRateLimitHeaders(result);
   for (const [k, v] of Object.entries(headers)) {
-    response.headers.set(k, v);
+    if (!(k === 'Retry-After' && result.allowed)) response.headers.set(k, v); // #5334: a route's own 429 Retry-After must survive
   }
 }
 

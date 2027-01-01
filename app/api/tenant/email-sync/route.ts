@@ -22,6 +22,7 @@ import {
   getMailboxIntegration,
   type MailboxConfig,
 } from '@/lib/email-sync/service';
+import { MAILBOX_OWNED_BY_OTHER, canManageMailbox, mailboxOwnerId } from '@/lib/email-sync/access';
 
 /**
  * GET /api/tenant/email-sync?provider=gmail|outlook
@@ -29,6 +30,10 @@ import {
  * #4762: starts a mailbox connection. The signed state is also stored in an
  * httpOnly cookie, which the provider's callback compares (same contract as
  * calendar-sync).
+ *
+ * finder4 #5: an active mailbox connected by another member can be replaced
+ * or disconnected only by that member or a workspace admin (403 otherwise).
+ * The callback repeats the check before saving.
  */
 const PROVIDERS = {
   gmail: { type: GMAIL_INTEGRATION_TYPE, configured: isGmailConfigured, authUrl: getGmailAuthUrl },
@@ -54,6 +59,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     if (!config.configured()) {
       return NextResponse.json(apiFail('SERVICE_UNAVAILABLE', 'Email sync is not configured on this deployment'), { status: 503 });
+    }
+
+    const existing = await getMailboxIntegration(ctx.tenantId, config.type);
+    if (!canManageMailbox(ctx, existing)) {
+      return NextResponse.json(apiFail('FORBIDDEN', MAILBOX_OWNED_BY_OTHER), { status: 403 });
     }
 
     const state = signOAuthState(`${ctx.tenantId}:${ctx.userId}:${Date.now()}`);
@@ -91,8 +101,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     if (parsed instanceof NextResponse) return parsed;
     const { action, provider = 'gmail' } = parsed.data;
 
+    const integration = await getMailboxIntegration(ctx.tenantId, PROVIDERS[provider].type);
+
     if (action === 'status') {
-      const integration = await getMailboxIntegration(ctx.tenantId, PROVIDERS[provider].type);
       const config = (integration?.config ?? {}) as MailboxConfig;
       return NextResponse.json({
         connected: Boolean(integration),
@@ -100,10 +111,15 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         emailAddress: config.emailAddress ?? null,
         syncEnabled: config.syncEnabled ?? false,
         lastSyncAt: config.lastSyncAt ?? null,
+        connectedByYou: Boolean(integration) && mailboxOwnerId(config) === ctx.userId,
+        canManage: canManageMailbox(ctx, integration),
       });
     }
 
     if (action === 'disconnect') {
+      if (!canManageMailbox(ctx, integration)) {
+        return NextResponse.json(apiFail('FORBIDDEN', MAILBOX_OWNED_BY_OTHER), { status: 403 });
+      }
       await disconnectMailbox(ctx.tenantId, PROVIDERS[provider].type);
       return NextResponse.json({ ok: true });
     }

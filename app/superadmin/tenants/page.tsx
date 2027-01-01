@@ -500,7 +500,7 @@ export default function SuperAdminTenantsPage() {
                           {t.name}
                           {isOwnOrg && <Crown className="w-3 h-3 text-amber-500"/>}
                         </p>
-                        <p className="text-[10px] text-muted-foreground/50 font-mono">{t.slug}</p>
+                        <p className="text-[10px] text-muted-foreground font-mono">{t.slug}</p>
                         {t.admin_notes && <p className="text-[10px] text-amber-600/70 dark:text-amber-400/60 mt-0.5 max-w-[160px] truncate" title={t.admin_notes}>📝 {t.admin_notes}</p>}
                       </div>
                     </div>
@@ -518,13 +518,13 @@ export default function SuperAdminTenantsPage() {
                         <DollarSign className="w-3 h-3"/>{t.billing_email}
                       </button>
                     )}
-                    <p className="text-[10px] text-muted-foreground/40 mt-0.5">{t.member_count} member{t.member_count!==1?'s':''}</p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">{t.member_count} member{t.member_count!==1?'s':''}</p>
                   </td>
                   {/* Plan + billing */}
                   <td className="px-4 py-3">
                     <span className="text-xs font-semibold text-foreground capitalize">{t.plan_name||planLabel(t.plan_id)}</span>
-                    <p className={cn('text-[10px] capitalize mt-0.5', BILLING_TYPE_COLORS[t.billing_type||'trial']||'text-muted-foreground/50')}>{t.billing_type||'trial'}</p>
-                    {t.stripe_customer_id&&<p className="text-[10px] text-muted-foreground/40 font-mono mt-0.5">Stripe ✓</p>}
+                    <p className={cn('text-[10px] capitalize mt-0.5', BILLING_TYPE_COLORS[t.billing_type||'trial']||'text-muted-foreground')}>{t.billing_type||'trial'}</p>
+                    {t.stripe_customer_id&&<p className="text-[10px] text-muted-foreground font-mono mt-0.5">Stripe ✓</p>}
                   </td>
                   {/* Status */}
                   <td className="px-4 py-3">
@@ -534,7 +534,7 @@ export default function SuperAdminTenantsPage() {
                   <td className="px-4 py-3">
                     <p className="text-xs text-muted-foreground">{formatDate(t.created_at)}</p>
                     {t.status==='trialing'&&trialLeft!==null&&(
-                      <p className={cn('text-[10px] font-bold mt-0.5', trialLeft<=0?'text-red-500':trialLeft<=3?'text-red-500':trialLeft<=7?'text-amber-500':'text-muted-foreground/60')}>
+                      <p className={cn('text-[10px] font-bold mt-0.5', trialLeft<=0?'text-red-500':trialLeft<=3?'text-red-500':trialLeft<=7?'text-amber-500':'text-muted-foreground')}>
                         {trialLeft===0?'Expired!':trialLeft===1?'1 day left':`${trialLeft}d left`}
                       </p>
                     )}

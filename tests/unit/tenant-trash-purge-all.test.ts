@@ -151,7 +151,7 @@ describe('DELETE /api/tenant/trash — purge_all', () => {
 
   it('leaves the single-row delete path untouched by the purge-all branch', async () => {
     const json = await (
-      await DELETE(purgeRequest({ id: 'row-9', resource_type: 'deal' }))
+      await DELETE(purgeRequest({ id: '99999999-9999-4999-8999-999999999999', resource_type: 'deal' }))
     ).json();
     expect(json).toEqual({ ok: true });
     // The single-row delete now sets and clears the `app.include_deleted` GUC

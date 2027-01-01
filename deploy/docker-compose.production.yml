@@ -181,6 +181,14 @@ services:
       - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-production}
       - SENTRY_RELEASE=${SENTRY_RELEASE:-}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
+      # #5351: SMTP fallback (used only when RESEND_API_KEY is empty), e.g. Mailjet:
+      # SMTP_HOST=in-v3.mailjet.com SMTP_PORT=587 SMTP_USER=<api key> SMTP_PASS=<secret key>
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - GROQ_API_KEY=${GROQ_API_KEY:-}
@@ -266,6 +274,14 @@ services:
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required - run deploy/generate-secrets.sh}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:?ENCRYPTION_KEY is required - run deploy/generate-secrets.sh}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
+      # #5351: SMTP fallback (used only when RESEND_API_KEY is empty), e.g. Mailjet:
+      # SMTP_HOST=in-v3.mailjet.com SMTP_PORT=587 SMTP_USER=<api key> SMTP_PASS=<secret key>
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_FROM_NAME=${SMTP_FROM_NAME:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-}
       - S3_ENDPOINT=${S3_ENDPOINT:-http://minio:9000}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required - also the MinIO root user - run deploy/generate-secrets.sh}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required - also the MinIO root password - run deploy/generate-secrets.sh}
@@ -355,12 +371,13 @@ services:
     image: alpine:3.20
     container_name: nucrm-cron
     volumes:
-      - ./cron/crontab:/etc/crontabs/root:ro
-      - ./cron/run-cron.sh:/usr/local/bin/run-cron.sh:ro
+      # The directory, not single files (#5465): a single-file bind mount keeps
+      # the old inode after `git pull`, so schedule changes never went live.
+      - ./cron:/etc/nucrm-cron:ro
     environment:
       - CRON_SECRET=${CRON_SECRET:?CRON_SECRET is required - run deploy/generate-secrets.sh}
       - APP_URL=http://app:3000
-    command: ["crond", "-f", "-l", "2"]
+    command: ["sh", "/etc/nucrm-cron/entrypoint.sh"]
     deploy:
       resources:
         limits:

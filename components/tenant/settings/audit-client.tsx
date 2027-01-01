@@ -228,7 +228,7 @@ export default function AuditLogClient() {
       <div className="admin-card overflow-hidden">
         {loadError && (
           <div role="alert" className="m-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
-            Could not load audit events — an empty list here would be a lie.
+            Could not load audit events, so recent changes may be missing. Reload the page to try again.
           </div>
         )}
         {loading ? (
@@ -262,20 +262,20 @@ export default function AuditLogClient() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-medium capitalize">{log.resource_type ?? '—'}</p>
                         {log.resource_id && (
-                          <span className="text-[11px] font-mono text-muted-foreground/60">{log.resource_id?.slice(0,8)}…</span>
+                          <span className="text-[11px] font-mono text-muted-foreground">{log.resource_id?.slice(0,8)}…</span>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
                         <User className="w-3 h-3 shrink-0" />
                         {log.full_name || log.email || 'System'}
-                        {log.ip_address && <span className="text-muted-foreground/50">· {log.ip_address}</span>}
+                        {log.ip_address && <span className="text-muted-foreground">· {log.ip_address}</span>}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-xs text-muted-foreground" title={new Date(log.created_at).toLocaleString()}>
                         {formatRelativeTime(log.created_at)}
                       </p>
-                      <p className="text-[11px] text-muted-foreground/40">{formatDateTimeShort(log.created_at)}</p>
+                      <p className="text-[11px] text-muted-foreground">{formatDateTimeShort(log.created_at)}</p>
                     </div>
                     {hasDetail && (
                       <ChevronDown className={cn('w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform', isOpen && 'rotate-180')} />

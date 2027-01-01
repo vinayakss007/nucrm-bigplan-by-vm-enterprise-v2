@@ -74,6 +74,11 @@ export async function POST(
       if (result.reason === 'slot_taken') {
         return NextResponse.json(apiFail('SLOT_TAKEN', 'That time was just booked. Please pick another slot.'), { status: 409 });
       }
+      if (result.reason === 'contact_limit') {
+        // finder4 #6: the workspace is at its plan's contact limit. The guest gets a
+        // plain answer; the plan detail is the workspace's business, not theirs.
+        return NextResponse.json(apiFail('BOOKING_UNAVAILABLE', 'This booking page cannot take new bookings right now.'), { status: 409 });
+      }
       return NextResponse.json(apiFail('INVALID_SLOT', 'That time is not available.'), { status: 400 });
     }
 

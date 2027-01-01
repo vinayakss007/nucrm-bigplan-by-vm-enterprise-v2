@@ -73,7 +73,8 @@ describe('Lead Warming routes', () => {
       }));
       expect(res.status).toBe(400);
       const data = await res.json();
-      expect(data.error).toMatch(/name/i);
+      // Zod validation answers { error: 'Validation failed', details: [{ field, message }] } (#5308).
+      expect(JSON.stringify(data)).toMatch(/name/i);
     });
 
     it('rejects blank name', async () => {
@@ -276,7 +277,7 @@ describe('Lead Warming routes', () => {
       }));
       expect(res.status).toBe(400);
       const data = await res.json();
-      expect(data.error).toMatch(/event_month|event_day/i);
+      expect(JSON.stringify(data)).toMatch(/event_month|event_day/i);
     });
   });
 

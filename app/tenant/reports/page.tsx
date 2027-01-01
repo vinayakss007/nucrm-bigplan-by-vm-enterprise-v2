@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useEffect, useRef } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import Link from 'next/link';
 import {
   BarChart3, Download, RefreshCw, FileText, TrendingUp, Users, CheckSquare,
@@ -15,6 +16,7 @@ import { csvRow } from '@/lib/csv';
 import { useApiQuery } from '@/lib/query/client';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const REPORT_TYPES = [
   { id: 'contacts', label: 'Contacts Report', icon: Users, desc: 'All contacts with status, score, source', category: 'CRM' },
@@ -56,6 +58,7 @@ function downloadCSV(data: Record<string, unknown>[], filename: string) {
 }
 
 export default function ReportsPage() {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [selectedType, setSelectedType] = useState('contacts');
   const [dateRange, setDateRange] = useState(30);
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -111,12 +114,8 @@ export default function ReportsPage() {
 
   return (
     <div className="max-w-[1600px] mx-auto space-y-5 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-bold flex items-center gap-2"><BarChart3 className="w-5 h-5" />Reports & Export</h1>
-          <p className="text-sm text-muted-foreground">Generate reports, analyze data, and export your CRM</p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader icon={BarChart3} title="Reports & Export" description="Generate reports, analyze data, and export your CRM"
+        actions={<>
           <Link href="/tenant/reports/saved"
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border hover:bg-accent text-xs font-medium transition-colors">
             <FileText className="w-3.5 h-3.5" />Saved
@@ -137,8 +136,8 @@ export default function ReportsPage() {
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition-colors">
             <FilePlus className="w-3.5 h-3.5" />Custom Builder
           </Link>
-        </div>
-      </div>
+        </>}
+      />
 
       {/* Category tabs */}
       <div className="flex gap-1 overflow-x-auto pb-1">
@@ -261,7 +260,7 @@ export default function ReportsPage() {
                           {Object.values(row).map((v: unknown, j) => (
                             <td key={j} className="px-4 py-2 text-xs text-muted-foreground max-w-[200px] truncate">
                               {v === null || v === undefined ? '—' :
-                                typeof v === 'number' && v > 1000 ? formatCurrency(v) :
+                                typeof v === 'number' && v > 1000 ? formatCurrency(v, workspaceCurrency) :
                                 String(v).includes('T') ? formatDate(String(v)) :
                                 String(v)}
                             </td>

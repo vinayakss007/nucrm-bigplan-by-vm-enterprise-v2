@@ -24,7 +24,9 @@ import {
   reapStaleProcessing,
 } from '@/lib/compliance/request-lifecycle';
 import { reapStaleProcessingRequests } from '@/lib/compliance/stale-requests';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { gdprRequestBodySchema } from '@/lib/api/schemas/api-b-1';
+import { stripTenantIdMany } from '@/lib/api/strip-tenant-id';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const GET = withApiRoute(async (req: NextRequest) => {
@@ -80,8 +82,9 @@ export const GET = withApiRoute(async (req: NextRequest) => {
 
     return NextResponse.json({
       data: {
-        exports,
-        deletions,
+        // #5061: full rows; the tenant key never leaves the API.
+        exports: stripTenantIdMany(exports),
+        deletions: stripTenantIdMany(deletions),
       },
     });
  
@@ -100,15 +103,10 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'compliance', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const body = await readJsonBody(req);
-    const requestType = body.type as string;
-
-    if (!requestType || !['export', 'delete'].includes(requestType)) {
-      return NextResponse.json(
-        { error: 'Invalid type. Must be "export" or "delete".' },
-        { status: 400 }
-      );
-    }
+    const parsed = validateBody(gdprRequestBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+    const requestType = body.type;
 
     if (requestType === 'delete') {
       // Irreversible, workspace-wide: enforced here, never only in the UI (see lib/compliance/erasure-guard.ts).
@@ -161,6 +159,30 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       await markRequestFailed(request!.id, ctx.tenantId, msg);
 
       return NextResponse.json({ error: 'Request processing failed' }, { status: 500 });
+    }
+
+    // A partial export or erasure is a failed request, not a completed one: the
+    // compliance log is what an Article 15/17 request is judged by.
+    const incomplete: string[] = requestType === 'export'
+      ? (result as Partial<GDPRExportData>).metadata?.failedCategories ?? []
+      : (result as Partial<GDPRDeletionResult>).failedSteps ?? [];
+    if (incomplete.length > 0) {
+      const what = requestType === 'export' ? 'export' : 'erasure';
+      const msg = `GDPR ${what} incomplete: failed ${requestType === 'export' ? 'categories' : 'steps'}: ${incomplete.join(', ')}`;
+      if (requestType === 'delete') {
+        await logAudit({ tenantId: ctx.tenantId, userId: ctx.userId, action: 'gdpr_erasure_incomplete', entityType: 'tenant', entityId: ctx.tenantId, metadata: { failedSteps: incomplete } });
+      }
+      const recordedFailure = await markRequestFailed(request!.id, ctx.tenantId, msg);
+      return NextResponse.json({
+        error: msg,
+        data: {
+          requestId: request!.id,
+          type: complianceType,
+          status: 'failed',
+          failed: incomplete,
+          recordUpdateFailed: !recordedFailure,
+        },
+      }, { status: 500 });
     }
 
     const recorded = await markRequestCompleted(request!.id, ctx.tenantId, {

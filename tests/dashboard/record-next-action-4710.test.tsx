@@ -71,4 +71,20 @@ describe('RecordNextAction (#4710)', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     expect(screen.queryByText(/Nothing needs you on this record right now/)).toBeNull();
   });
+
+  it('a source the role may not read (403) is not reported as a failure (flow review)', async () => {
+    mockSources({ replies: () => json({ ok: false, error: { code: 'FORBIDDEN', message: 'Forbidden' } }, 403) });
+    render(<RecordNextAction entityType="contact" entityId="c1" contactId="c1" />);
+
+    await waitFor(() => expect(screen.getByText(/Nothing needs you on this record right now/)).toBeTruthy());
+    expect(screen.queryByText(/could not load/i)).toBeNull();
+  });
+
+  it("opens the next task itself, not the task list", async () => {
+    mockSources({ tasks: () => json({ data: [{ id: 't9', title: 'Call back', due_date: '2026-01-02T10:00:00Z', completed: false }] }) });
+    render(<RecordNextAction entityType="contact" entityId="c1" contactId="c1" />);
+
+    await waitFor(() => expect(screen.getByText('Call back')).toBeTruthy());
+    expect(screen.getByText('Open').closest('a')?.getAttribute('href')).toBe('/tenant/tasks/t9');
+  });
 });

@@ -94,6 +94,7 @@ const EXEMPT_PREFIXES = [
 ];
 const EXEMPT_EXACT = new Set([
   '/api/auth/login',
+  '/api/auth/sso/2fa', // pre-auth like login: no session yet, only the SSO challenge cookie + a TOTP code
   '/api/auth/signup',
   '/api/auth/resend-verification',
   '/api/auth/verify-email', '/api/tenant/portal/logout',

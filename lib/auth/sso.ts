@@ -5,12 +5,16 @@
  */
 import { db } from '@/drizzle/db';
 import { ssoProviders, ssoSessions } from '@/drizzle/schema/infra';
-import { users, sessions } from '@/drizzle/schema/core';
+import { users } from '@/drizzle/schema/core';
 import { eq, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
-import { createToken, hashToken } from '@/lib/auth/session';
 import { logger } from '@/lib/logger';
-import { withSecurityContext, withTenantContext, withAuthLookupContext } from '@/lib/db/rls';
+import { isUnverifiedPasswordAccount, SsoAccountLinkRefused, UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE } from '@/lib/auth/sso/account-link';
+import { withSecurityContext, withAuthLookupContext } from '@/lib/db/rls';
+import { isDomainVerified } from '@/lib/auth/sso/domain-verification';
+import { decideSsoLogin, SsoLoginRefused, SSO_DENY } from '@/lib/auth/sso/login-policy';
+import { readSsoMembershipFacts } from '@/lib/auth/sso/membership-facts';
+import { completeLegacySsoLogin, type SSOCallbackResult } from '@/lib/auth/sso/login-security';
 
 export interface SSOProviderConfig {
   id: string;
@@ -125,8 +129,8 @@ export async function handleSSOCallback(
   tenantId: string,
   providerId: string,
   params: { code?: string; SAMLResponse?: string; state?: string },
-  options?: { expectedState?: string }
-): Promise<{ userId: string; sessionId: string; email: string; token: string }> {
+  options?: { expectedState?: string; ip?: string }
+): Promise<SSOCallbackResult> {
   // Validate state parameter to prevent CSRF attacks
   if (options?.expectedState && params.state !== options.expectedState) {
     throw new Error('Invalid SSO state parameter. Possible CSRF attack.');
@@ -238,59 +242,41 @@ export async function handleSSOCallback(
   }
   email = normalizedEmail;
 
-  // Find or create user by email
+  // Find the account by email.
   // RLS admits no unauthenticated SELECT on `users` (see 0088), so without the
-  // lookup context SSO would never match an existing account and would mint a
-  // duplicate user on every assertion.
+  // lookup context SSO would never match an existing account.
   const existingUsers = await withAuthLookupContext(async (tx) =>
     await tx.select().from(users).where(eq(users.email, email))
   );
-
-  let userId: string;
-  if (existingUsers[0]) {
-    // #3401: refuse, do not filter. A filtered read would route a deleted account's
-    // email into the INSERT below, and `users.email` is UNIQUE across a soft delete,
-    // so the sign-in would surface as a 23505 rather than a denial.
-    if (existingUsers[0].deletedAt) throw new Error('This account is no longer active');
-    userId = existingUsers[0].id;
-  } else {
-    const [newUser] = await withSecurityContext(async (tx) =>
-      await tx.insert(users).values({
-        email,
-        emailVerified: true,
-      }).returning()
-    );
-    userId = newUser!.id;
-  }
-
-  // Create SSO session + JWT token atomically
-  const sessionId = randomUUID();
-  const token = await createToken(userId);
-  const tokenHash = await hashToken(token);
-
-  // sso_sessions is tenant-scoped and sessions is user-scoped; both need the
-  // context on the connection that writes them.
-  await withTenantContext(tenantId, userId, async (tx) => {
-    const [session] = await tx.insert(ssoSessions).values({
-      userId,
-      tenantId,
-      providerId,
-      sessionId,
-      idToken: idToken || null,
-      samlAssertion: samlAssertion || null,
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    }).returning();
-
-    if (!session) throw new Error('Failed to create SSO session');
-
-    await tx.insert(sessions).values({
-      userId,
-      tokenHash,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    });
+  const existing = existingUsers[0];
+  // #3401: refuse, do not filter. A filtered read would hide a deleted account
+  // and the sign-in would be judged as a brand-new address.
+  if (existing?.deletedAt) throw new Error('This account is no longer active');
+  // finder3 #1: the same account rules as the OIDC callback (lib/auth/sso/login-policy.ts).
+  // This legacy path has no domain proof (the settings form cannot store one), so it
+  // signs in only an existing, active, single-workspace member of this tenant, never a
+  // super admin, and never creates or links an account. Memberships are read under
+  // the security context: nothing is authenticated yet.
+  const domainVerified = isDomainVerified(config, email.split('@')[1] || '');
+  const facts = existing
+    ? await withSecurityContext((tx) => readSsoMembershipFacts(tx, existing.id, tenantId))
+    : { member: null, otherActiveMemberships: 0 };
+  const decision = decideSsoLogin({
+    domainVerified,
+    user: existing ? { isSuperAdmin: existing.isSuperAdmin, deletedAt: existing.deletedAt } : null,
+    membershipStatus: facts.member?.status ?? null,
+    otherActiveMemberships: facts.otherActiveMemberships,
   });
+  if (!decision.allow) throw new SsoLoginRefused(decision.reason);
+  // This path never provisions: only a plain active member gets through, and never
+  // an unverified password account (finder3 #7, lib/auth/sso/account-link.ts).
+  if (decision.action !== 'member' || !existing) throw new SsoLoginRefused(SSO_DENY.notMember);
+  if (isUnverifiedPasswordAccount(existing)) throw new SsoAccountLinkRefused(UNVERIFIED_PASSWORD_ACCOUNT_MESSAGE);
+  const userId = existing.id;
 
-  return { userId, sessionId, email, token };
+  // Password sign-in parity: the tenant IP allow-list, the TOTP step and the
+  // "2FA required" policy run before any session (lib/auth/sso/login-security.ts).
+  return completeLegacySsoLogin({ userId, tenantId, providerId, email, ip: options?.ip, idToken, samlAssertion });
 }
 
 /**

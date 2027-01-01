@@ -16,6 +16,7 @@
  *  - an inline wait sleeps with no transaction open, between two segments.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 
 interface Harness {
   events: string[];
@@ -109,6 +110,9 @@ function tables() {
   };
 }
 
+// #5304: outbox rows live in memory; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 vi.mock('@/drizzle/db', () => ({
   get db() {
     return {
@@ -148,6 +152,7 @@ async function run(nodes: Node[], edges: ReturnType<typeof chain>) {
 const finalStatus = () => [...h.updates].reverse().find((u) => typeof u.set.status === 'string');
 
 beforeEach(() => {
+  fakeOutbox.reset();
   vi.clearAllMocks();
   h = { events: [], inTx: false, failInsertInto: null, txAborted: false, selectQueue: [], updates: [], inserts: [] };
 });

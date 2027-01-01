@@ -196,8 +196,14 @@ describe('the vocabulary on this tree', () => {
     expect(result.counts.catalog).toBe(94); // #3402: +6 catalog/document ids + ai.use, all enforced below
     expect(result.counts.checked).toBeGreaterThanOrEqual(73);
     expect(result.filesScanned).toBeGreaterThan(1000);
-    expect(result.counts.dynamic).toBe(2);
-    expect(result.counts.suffixes).toEqual(['.edit', '.delete']);
+    // 4: data-explorer's `${table}.edit` / `${table}.delete`, plus the reports owner
+    // scope's two `${entity}.view_all` checks (ownerScope is a CHECK_FN); 6 with the
+    // import update gate's `${entity}.edit` / `${entity}.view_all` (finder4 #3);
+    // 11 with lib/api/record-access.ts and the MCP/summarize gates, whose
+    // `${entity}.view_all` / `${entity}.view` checks follow the tenant routes (finder4 #1, #2).
+    expect(result.counts.dynamic).toBe(11);
+    // '.view' is new with the summarize and MCP gates (finder4 #2).
+    expect([...result.counts.suffixes].sort()).toEqual(['.delete', '.edit', '.view', '.view_all']);
   });
 
   it('declares every id the handlers already required before #3402 — the 21 ungrantable checks', () => {
@@ -252,11 +258,14 @@ describe('the vocabulary on this tree', () => {
     }
   });
 
-  it('cannot change a live grant by accident: DEFAULT_ROLE_PERMISSIONS has no production importer', () => {
+  it('cannot change a live grant by accident: DEFAULT_ROLE_PERMISSIONS reaches production only through the role seeder', () => {
+    // The seeder writes new workspaces' roles; existing roles only change through
+    // a data migration (0171), so editing the catalog defaults never rewrites a
+    // live role on its own.
     const hits = execFileSync('sh', ['-c', "grep -rl 'DEFAULT_ROLE_PERMISSIONS' app lib scripts || true"], { cwd: ROOT, encoding: 'utf8' })
       .trim().split('\n').filter(Boolean)
       .filter((f) => f !== 'lib/permissions/definitions.ts');
-    expect(hits).toEqual([]);
+    expect(hits).toEqual(['lib/tenants/default-roles.ts']);
   });
 });
 

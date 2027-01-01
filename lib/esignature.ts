@@ -14,6 +14,7 @@ import { db } from '@/drizzle/db';
 import { signingRequests, signingEvents } from '@/drizzle/schema/esignature';
 import { eq, and } from 'drizzle-orm';
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { generateSignerToken, hashSignerToken, type SignerTokenGrant } from './esignature-token';
 
 // ── Types ─────────────────────────────────────────────
 
@@ -29,11 +30,13 @@ export interface Signer {
   order?: number;
   role?: string;
   /**
-   * Per-signer opaque token for the built-in (internal) signing flow. It is the
-   * credential for the public signer page at /p/sign/[token]. Only set for the
+   * SHA-256 hex digest of the per-signer token for the built-in (internal)
+   * signing flow. The raw token is the credential for the public signer page at
+   * /p/sign/[token]; it is never stored, only mailed in the link (migration
+   * 0168, same convention as lib/auth/token-hash.ts). Only set for the
    * `internal` provider; external providers host their own signer UI. (#1613)
    */
-  token?: string;
+  tokenHash?: string;
   /** Per-signer terminal state for the internal flow. */
   signedAt?: string | null;
   declinedAt?: string | null;
@@ -268,11 +271,6 @@ export class InternalAdapter implements SigningProviderAdapter {
   }
 }
 
-/** Generate an unguessable per-signer signing token. */
-function generateSignerToken(): string {
-  return randomBytes(32).toString('base64url');
-}
-
 // ── Provider Factory ──────────────────────────────────
 
 export function getProviderAdapter(provider: SigningProvider): SigningProviderAdapter {
@@ -293,7 +291,9 @@ export function getProviderAdapter(provider: SigningProvider): SigningProviderAd
 /**
  * Create a signing request with the specified provider
  */
-export async function createSigningRequest(input: CreateSigningRequestInput): Promise<SigningRequest> {
+export async function createSigningRequest(
+  input: CreateSigningRequestInput,
+): Promise<SigningRequest & { signerTokens: SignerTokenGrant[] }> {
   const adapter = getProviderAdapter(input.provider);
 
   // Create request with provider
@@ -302,8 +302,18 @@ export async function createSigningRequest(input: CreateSigningRequestInput): Pr
   // For the built-in provider, mint a per-signer token so each recipient has a
   // real link to the public signer page. External providers host signing
   // themselves, so no token is stored. (#1613)
+  // Only the digest is stored; the raw token goes back to the caller once, for
+  // the signer's email, and is not recoverable afterwards (migration 0168).
+  const signerTokens: SignerTokenGrant[] = [];
   const signers: Signer[] = input.provider === 'internal'
-    ? input.signers.map((s) => ({ ...s, token: generateSignerToken(), signedAt: null, declinedAt: null }))
+    ? input.signers.map(({ email, name, order, role }) => {
+        const token = generateSignerToken();
+        signerTokens.push({ email, name, token });
+        const s: Signer = { email, name, tokenHash: hashSignerToken(token), signedAt: null, declinedAt: null };
+        if (order !== undefined) s.order = order;
+        if (role !== undefined) s.role = role;
+        return s;
+      })
     : input.signers;
 
   // Store in database (both tables in a single transaction)
@@ -344,6 +354,7 @@ export async function createSigningRequest(input: CreateSigningRequestInput): Pr
     externalId: result.externalId,
     signers,
     metadata: (result.metadata as Record<string, unknown>) || {},
+    signerTokens,
   };
 }
 

@@ -15,7 +15,9 @@ import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { cn, formatDate } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import toast from 'react-hot-toast';
-import { fetchJsonOrThrow } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, fetchJsonSafe } from '@/lib/fetch-json';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Quote {
   id: string;
@@ -48,7 +50,7 @@ const statusColors: Record<string, string> = {
   cancelled: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400',
 };
 
-interface QuoteResponse { data: Quote }
+interface QuoteResponse { data: Quote; /** The quote's currency (metadata, else workspace), sent by GET /api/tenant/quotes/[id]. */ currency?: string }
 
 const QUOTE_QUERY = (id: string) => ['tenant', 'quotes', id] as const;
 
@@ -69,6 +71,9 @@ export default function QuoteDetailPage() {
     { enabled: !!id },
   );
   const quote = data?.data;
+  // The quote's own currency, else the workspace's (was a literal `$`).
+  const workspaceCurrency = useWorkspaceCurrency();
+  const money = (v: string | number | null | undefined) => formatMoney(v ?? 0, data?.currency ?? workspaceCurrency);
 
   // #2872: four of this page's own writes — saving the edit form, Send Quote / Accept /
   // Decline, and the Send-via-Email dialog's onConfirm — end in `invalidate()`, which targets
@@ -284,14 +289,13 @@ export default function QuoteDetailPage() {
             </Link>
             <button
               onClick={() => confirmThen('Convert this quote to an invoice?', async () => {
-                try {
-                  // #3408: a refused conversion can no longer navigate as if it landed.
-                  const data = await fetchJsonOrThrow<{ invoiceNumber: string; invoiceId: string }>(`/api/tenant/quotes/${id}/convert-to-invoice`, { method: 'POST' });
-                  toast.success(`Invoice ${data.invoiceNumber} created`);
-                  router.push(`/tenant/invoices/${data.invoiceId}`);
-                } catch (err) {
-                  toast.error(err instanceof Error ? err.message : 'Failed to convert quote');
-                }
+                // #3408: a refused conversion never navigates as if it landed. An already
+                // converted quote opens its invoice (flow review: the id was dropped).
+                const res = await fetchJsonSafe<{ invoiceNumber: string; invoiceId: string }>(`/api/tenant/quotes/${id}/convert-to-invoice`, { method: 'POST' });
+                const existing = res.status === 'error' && res.code === 'ALREADY_CONVERTED' ? (res.details as { invoiceId?: string } | undefined)?.invoiceId : undefined;
+                if (res.status === 'ok') { toast.success(`Invoice ${res.data.invoiceNumber} created`); router.push(`/tenant/invoices/${res.data.invoiceId}`); }
+                else if (existing) { toast('This quote is already invoiced'); router.push(`/tenant/invoices/${existing}`); }
+                else toast.error(res.status === 'error' ? res.message : 'Failed to convert quote');
               }, 'always', 'Convert')}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors"
             >
@@ -394,23 +398,23 @@ export default function QuoteDetailPage() {
               <div className="space-y-2 max-w-xs ml-auto">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span>${parseFloat(quote.subtotal || '0').toFixed(2)}</span>
+                  <span>{money(quote.subtotal || '0')}</span>
                 </div>
                 {quote.discount && parseFloat(quote.discount) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Discount</span>
-                    <span className="text-red-600">-${parseFloat(quote.discount).toFixed(2)}</span>
+                    <span className="text-red-600">-{money(quote.discount)}</span>
                   </div>
                 )}
                 {quote.tax && parseFloat(quote.tax) > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Tax</span>
-                    <span>${parseFloat(quote.tax).toFixed(2)}</span>
+                    <span>{money(quote.tax)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm font-bold border-t border-border pt-2">
                   <span>Total</span>
-                  <span className="text-violet-600">${parseFloat(quote.totalAmount).toFixed(2)}</span>
+                  <span className="text-violet-600">{money(quote.totalAmount)}</span>
                 </div>
               </div>
             </div>

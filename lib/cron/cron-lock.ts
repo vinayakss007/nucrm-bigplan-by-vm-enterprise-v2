@@ -262,6 +262,10 @@ export function instrumentCronRun<R extends Request, C>(
       return response;
     }
     const status = response.status;
+    // #5431: a refused caller (wrong or missing cron secret) is not a job attempt.
+    // Ledgering it let anonymous requests write failed-run rows; a scheduler that
+    // is really misconfigured still shows up, as a stale / never_run job.
+    if (status === 401 || status === 403) return response;
     const httpOk = status >= 200 && status < 400;
     if (!httpOk) {
       const detail = await describeFailure(response, status);

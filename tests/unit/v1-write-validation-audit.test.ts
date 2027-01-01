@@ -26,7 +26,11 @@ const ctx = {
   isAdmin: false,
   isSuperAdmin: false,
   roleSlug: 'sales_rep',
-  permissions: [],
+  // finder4 #1: v1 now runs the tenant routes' role check, so the rep holds the
+  // create/edit permissions these writes need (and no view_all).
+  permissions: Object.fromEntries(['contacts', 'deals', 'leads', 'tasks']
+    .flatMap((e) => [`${e}.view`, `${e}.create`, `${e}.edit`])
+    .map((p) => [p, true])),
   email: 'rep@example.test',
   sessionId: 'session-1',
 };
@@ -39,7 +43,7 @@ vi.mock('@/lib/rate-limit', () => ({
     deals: { check: vi.fn(async () => ({ allowed: true, reset: 0 })) },
   },
 }));
-vi.mock('@/lib/usage/middleware', () => ({ checkLimit: vi.fn(async () => null) }));
+vi.mock('@/lib/usage/middleware', () => ({ checkLimit: vi.fn(async () => null), limitsEnforce: () => false, planLimitReachedResponse: vi.fn() }));
 vi.mock('@/lib/api/validate', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/validate')>();
   return { ...actual, readJsonBody: async (req: Request) => req.json() };
@@ -55,6 +59,8 @@ vi.mock('@/lib/rbac/enforce', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rbac/enforce')>();
   return {
     ...actual,
+    // finder4 #1: v1 responses now go through the read projection; no read rules here.
+    enforceFieldRead: vi.fn(async (_ctx: unknown, _entity: string, rows: unknown) => rows),
     enforceFieldWrite: vi.fn(async (_ctx: unknown, _entity: string, body: Record<string, unknown>) => {
       const out: Record<string, unknown> = {};
       const stripped: string[] = [];
@@ -100,6 +106,15 @@ vi.mock('@/drizzle/db', () => ({
     },
   },
 }));
+// finder4 #1: the v1 owner pre-read runs under withTenantContext; route it to the
+// same fake (it finds no row, so the handler's own query decides).
+vi.mock('@/lib/db/rls', async (importOriginal) => {
+  const { db } = await import('@/drizzle/db');
+  return {
+    ...(await importOriginal<typeof import('@/lib/db/rls')>()),
+    withTenantContext: async (_t: string, _u: string, fn: (t: unknown) => unknown) => fn(db),
+  };
+});
 
 const req = (method: string, url: string, body: unknown) =>
   new NextRequest(`http://localhost${url}`, {

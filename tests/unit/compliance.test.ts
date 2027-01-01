@@ -58,6 +58,8 @@ vi.mock('drizzle-orm', () => ({
   desc: vi.fn((col: unknown) => col),
   sql: Object.assign(vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => ({ strings, values })), {
     identifier: vi.fn((name: string) => name),
+    join: vi.fn((parts: unknown[]) => parts),
+    raw: vi.fn((text: string) => text),
   }),
 }));
 
@@ -157,25 +159,19 @@ describe('Compliance - GDPR Anonymization', () => {
 
   it('anonymizes tenant data and returns counts', async () => {
     const { db } = await import('@/drizzle/db');
-    
-    (db.execute as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ rows: [], rowCount: 5 })  // contacts
-      .mockResolvedValueOnce({ rows: [], rowCount: 3 })  // companies
-      .mockResolvedValueOnce({ rows: [], rowCount: 2 })  // notes
-      .mockResolvedValueOnce({ rows: [], rowCount: 4 })  // activities
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // emails
+    // One UPDATE per ERASURE_STEPS entry (finder3 #4); each reports 2 rows.
+    (db.execute as ReturnType<typeof vi.fn>).mockResolvedValue({ rows: [], rowCount: 2 });
 
-    const { anonymizeTenantData } = await import('@/lib/compliance/gdpr');
+    const { anonymizeTenantData, ERASURE_STEPS } = await import('@/lib/compliance/gdpr');
     const result = await anonymizeTenantData('tenant-1');
 
     expect(result.tenantId).toBe('tenant-1');
     expect(result.processedAt).toBeDefined();
-    expect(result.anonymizedRecords).toBe(15);
-    expect(result.categories['contacts']).toBe(5);
-    expect(result.categories['companies']).toBe(3);
-    expect(result.categories['notes']).toBe(2);
-    expect(result.categories['activities']).toBe(4);
-    expect(result.categories['emails']).toBe(1);
+    expect(result.anonymizedRecords).toBe(2 * ERASURE_STEPS.length);
+    for (const step of ['contacts', 'companies', 'notes', 'activities', 'emails']) {
+      expect(result.categories[step]).toBe(2);
+    }
+    expect(result.failedSteps).toEqual([]);
   });
 
   it('handles zero records gracefully', async () => {

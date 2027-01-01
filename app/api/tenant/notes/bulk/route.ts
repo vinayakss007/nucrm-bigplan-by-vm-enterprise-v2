@@ -12,12 +12,12 @@ import { eq, and, inArray, sql } from 'drizzle-orm';
 import type { AnyPgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { logAudit, bulkIdsAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { notesBulkBodySchema } from '@/lib/api/schemas/rest-3';
 import { ownerScope } from '@/lib/api/owner-scope';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 const MAX_BULK = 500;
-const VALID_ENTITY_TYPES = ['contact', 'deal', 'lead', 'company', 'task'] as const;
 
 const entityTables: Record<string, {
   table: AnyPgTable;
@@ -48,26 +48,12 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (auth instanceof NextResponse) return auth;
     ctx = auth;
 
-    const body = await readJsonBody(req);
-    const { entity_type, entity_ids, content } = body;
-
-    if (!entity_type || !VALID_ENTITY_TYPES.includes(entity_type)) {
-      return NextResponse.json(
-        { error: `entity_type must be one of: ${VALID_ENTITY_TYPES.join(', ')}` },
-        { status: 400 }
-      );
-    }
-
-    if (!Array.isArray(entity_ids) || !entity_ids.length) {
-      return NextResponse.json({ error: 'entity_ids array required' }, { status: 400 });
-    }
+    const parsed = validateBody(notesBulkBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { entity_type, entity_ids, content } = parsed.data;
 
     if (entity_ids.length > MAX_BULK) {
       return NextResponse.json({ error: `Max ${MAX_BULK} entities per bulk operation` }, { status: 400 });
-    }
-
-    if (!content?.trim()) {
-      return NextResponse.json({ error: 'content required' }, { status: 400 });
     }
 
     const limited = await rateLimitMutating(req, 'bulk', 'post');

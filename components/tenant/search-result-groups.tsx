@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { Users, TrendingUp, Building2, CheckSquare, Target } from 'lucide-react';
 import { cn, formatCurrency, formatDate } from '@/lib/utils';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 /**
  * The row markup behind a search answer (#2838).
@@ -81,6 +82,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 export function SearchResultGroups({ query, activeType, groups }: { query: string; activeType: string; groups: SearchResults }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   return (
     <div className="space-y-5">
       {/* Contacts */}
@@ -171,7 +173,7 @@ export function SearchResultGroups({ query, activeType, groups }: { query: strin
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value))}</span>
+                  <span className="text-sm font-bold text-violet-600">{formatCurrency(Number(d.value), workspaceCurrency)}</span>
                   <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full capitalize', STAGE_COLORS[d.stage] ?? STAGE_COLORS["lead"])}>{d.stage}</span>
                 </div>
               </Link>

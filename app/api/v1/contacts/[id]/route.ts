@@ -16,6 +16,8 @@ import { contacts, contactEmails, companies } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownedRecordAccessible, resolveRecordActor } from '@/lib/api/record-access';
 import { handleError, NotFoundError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
 import { syncCalculatedFields } from '@/lib/formula/sync';
@@ -26,7 +28,7 @@ import { InvalidExpectedUpdatedAtError, withConcurrencyGuard } from '@/lib/concu
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
 import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
 import { v1UpdateContactSchema } from '@/lib/api/schemas/v1';
-import { attachStrippedFields } from '@/lib/rbac/enforce';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
 
 /**
  * GET /api/v1/contacts/[id]
@@ -40,6 +42,13 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
     const scopeDenied = requireApiKeyScope(ctx, 'contacts:read');
     if (scopeDenied) return scopeDenied;
     const { id } = await params;
+    // finder4 #1: the role and owner rules of GET /api/tenant/contacts/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'contacts.view');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'contacts', contacts, id, 'read'))) {
+      throw new NotFoundError('Contact');
+    }
 
     // Use Drizzle to fetch contact with joined fields
     const [contact] = await db.select({
@@ -80,7 +89,8 @@ export const GET = withApiRoute(async (request: NextRequest, { params }: { param
 
     devLogger.request('GET', `/api/v1/contacts/${id}`, 200, 0, undefined, ctx.userId);
 
-    return NextResponse.json({ data: contact });
+    const [projected] = await enforceFieldRead(actor, 'contacts', [contact]);
+    return NextResponse.json({ data: projected });
   } catch (error) {
     const { id } = await params;
     devLogger.error(error as Error, `GET /api/v1/contacts/${id}`);
@@ -100,9 +110,16 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
     const scopeDenied = requireApiKeyScope(ctx, 'contacts:write');
     if (scopeDenied) return scopeDenied;
     const { id } = await params;
+    // finder4 #1: the role and owner rules of PATCH /api/tenant/contacts/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'contacts.edit');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'contacts', contacts, id, 'write'))) {
+      throw new NotFoundError('Contact');
+    }
     const rawBody = await readJsonBody(request);
     // H1: Zod plus field-level write permissions, as PATCH /api/tenant/contacts/[id].
-    const parsed = await parseV1Write(ctx, 'contacts', rawBody, v1UpdateContactSchema);
+    const parsed = await parseV1Write(actor, 'contacts', rawBody, v1UpdateContactSchema);
     if (parsed instanceof NextResponse) return parsed;
     const { data: body, stripped } = parsed;
 
@@ -170,7 +187,8 @@ export const PUT = withApiRoute(async (request: NextRequest, { params }: { param
       updated_at: result.updatedAt,
     };
 
-    return attachStrippedFields(NextResponse.json({ data: responseData }), stripped);
+    const [projected] = await enforceFieldRead(actor, 'contacts', [responseData]);
+    return attachStrippedFields(NextResponse.json({ data: projected }), stripped);
   } catch (error) {
     const { id } = await params;
     devLogger.error(error as Error, `PUT /api/v1/contacts/${id}`);
@@ -191,6 +209,13 @@ export const DELETE = withApiRoute(async (request: NextRequest, { params }: { pa
     const scopeDenied = requireApiKeyScope(ctx, 'contacts:write');
     if (scopeDenied) return scopeDenied;
     const { id } = await params;
+    // finder4 #1: the role and owner rules of DELETE /api/tenant/contacts/[id].
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'contacts.delete');
+    if (denied) return denied;
+    if (!(await ownedRecordAccessible(actor, 'contacts', contacts, id, null))) {
+      throw new NotFoundError('Contact');
+    }
 
     // Soft delete - set deleted_at using Drizzle.
     // #2392: the API-key path deleted the contact and left the drip running, so

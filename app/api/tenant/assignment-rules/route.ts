@@ -12,7 +12,8 @@ import { assignmentRules } from '@/drizzle/schema/assignment';
 import { eq, and, desc } from 'drizzle-orm';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { assignmentRuleCreateBodySchema, assignmentRuleUpdateBodySchema } from '@/lib/api/schemas/rest-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -55,19 +56,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'automation-pro', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const body = await readJsonBody(req);
-    const { name, type, config, priority, entityType } = body;
-
-    if (!name || !type) {
-      return NextResponse.json(apiFail('BAD_REQUEST', 'name and type are required'), { status: 400 });
-    }
-
-    if (!['round_robin', 'territory', 'skill_based', 'weighted'].includes(type)) {
-      return NextResponse.json(
-        { error: 'type must be round_robin, territory, skill_based, or weighted' },
-        { status: 400 }
-      );
-    }
+    const parsed = validateBody(assignmentRuleCreateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { name, type, config, priority, entityType } = parsed.data;
 
     const [rule] = await db.insert(assignmentRules).values({
       tenantId: ctx.tenantId,
@@ -97,20 +88,18 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'automation-pro', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const body = await readJsonBody(req);
+    const parsed = validateBody(assignmentRuleUpdateBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const { id } = body;
-
-    if (!id) {
-      return NextResponse.json(apiFail('BAD_REQUEST', 'id is required'), { status: 400 });
-    }
 
     // Allowlist mutable fields to prevent overwriting tenantId, createdAt, etc.
     const updates: Record<string, unknown> = {};
-    if (body['name'] !== undefined) updates['name'] = body['name'];
-    if (body['type'] !== undefined) updates['type'] = body['type'];
-    if (body['config'] !== undefined) updates['config'] = body['config'];
-    if (body['isActive'] !== undefined) updates['isActive'] = body['isActive'];
-    if (body['priority'] !== undefined) updates['priority'] = body['priority'];
+    if (body.name !== undefined) updates['name'] = body.name;
+    if (body.type !== undefined) updates['type'] = body.type;
+    if (body.config !== undefined) updates['config'] = body.config;
+    if (body.isActive !== undefined) updates['isActive'] = body.isActive;
+    if (body.priority !== undefined) updates['priority'] = body.priority;
 
     const expectedUpdatedAt = body.expectedUpdatedAt ? new Date(body.expectedUpdatedAt) : null;
     const guard = await concurrencyGuard(db, assignmentRules, id, ctx.tenantId, expectedUpdatedAt);

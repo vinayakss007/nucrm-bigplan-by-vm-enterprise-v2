@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState, useMemo } from 'react';
+import { EmptyState } from '@/components/shared/empty-state';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
@@ -296,15 +297,7 @@ export default function PipelinesPage() {
         failed ? (
           <InlineErrorState message={`Failed to load pipelines: ${reason}`} onRetry={refetch} />
         ) : (
-          <div className="text-center py-16 border border-dashed border-border rounded-2xl">
-            <GitBranch className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
-            <p className="font-medium">No pipelines yet</p>
-            <p className="text-sm text-muted-foreground mt-1">Create a pipeline to organize your deals into stages</p>
-            <button onClick={() => setShowCreate(true)} className="mt-4 flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold mx-auto hover:bg-violet-700">
-              <Plus className="w-4 h-4" />
-              Create First Pipeline
-            </button>
-          </div>
+          <EmptyState compact icon={GitBranch} title="No pipelines yet" description="Create a pipeline to organize your deals into stages." actionLabel="Create your first pipeline" onAction={() => setShowCreate(true)} className="border border-dashed border-border rounded-2xl" />
         )
       ) : (
         <div className="space-y-3">

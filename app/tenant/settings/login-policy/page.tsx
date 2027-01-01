@@ -238,7 +238,7 @@ export default function LoginPolicyPage() {
       {/* Password */}
       <Section icon={KeyRound} title="Password policy" extra={
         <div className="flex items-center gap-2">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground/60">Strength</span>
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Strength</span>
           <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
             <div className={cn('h-full rounded-full transition-all', passwordStrength.bar)} style={{ width: `${passwordStrength.pct}%` }} />
           </div>
@@ -428,7 +428,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div>
       <label htmlFor={id} className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
       {labelFieldControl(id, label, children)}
-      {hint && <p className="text-[11px] text-muted-foreground/70 mt-1">{hint}</p>}
+      {hint && <p className="text-[11px] text-muted-foreground mt-1">{hint}</p>}
     </div>
   );
 }
@@ -472,7 +472,7 @@ function DomainList({ label, hint, domains, newValue, setNewValue, onAdd, onRemo
           <Plus className="w-3.5 h-3.5" /> Add
         </button>
       </div>
-      {hint && <p className="text-[11px] text-muted-foreground/70 mt-1">{hint}</p>}
+      {hint && <p className="text-[11px] text-muted-foreground mt-1">{hint}</p>}
       {domains.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">
           {domains.map(d => (

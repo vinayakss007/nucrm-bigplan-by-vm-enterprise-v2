@@ -15,9 +15,10 @@ import { dbCache, invalidateCache } from '@/lib/db/cache';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { apiFail } from '@/lib/api/api-envelope';
-import { brandingUrlProblem, customDomainProblem, subdomainProblem } from '@/lib/security/workspace-domains';
+import { brandingUrlProblem, customDomainProblem, subdomainProblem, tenantHostConflict } from '@/lib/security/workspace-domains';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { normalizeCurrencyCode } from '@/lib/currency';
 
 export const GET = withApiRoute(async (request: NextRequest) => {
   try {
@@ -172,6 +173,11 @@ export const POST = withApiRoute(async (request: NextRequest) => {
  * Unknown keys are refused with 400 rather than dropped, so a caller learns
  * that the write did not happen.
  */
+const currencyCode = z
+  .string()
+  .regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code')
+  .refine((c) => normalizeCurrencyCode(c) !== null, 'Unsupported currency');
+
 const workspaceSettingsSchema = z
   .object({
     timezone: z
@@ -185,7 +191,11 @@ const workspaceSettingsSchema = z
           return false;
         }
       }, 'Unknown time zone'),
-    currency: z.string().regex(/^[A-Z]{3}$/, 'Currency must be a 3-letter ISO code'),
+    // #5402: the workspace currency is settings.default_currency (read by
+    // workspaceCurrencyFromSettings). `currency` is the pre-#5402 name; it is
+    // still accepted and stored as default_currency.
+    default_currency: currencyCode,
+    currency: currencyCode,
     autoInvoiceOnWon: z.boolean(),
   })
   .partial()
@@ -215,6 +225,9 @@ const updateWorkspaceSchema = z.object({
 
 const invalid = (field: string, message: string) =>
   NextResponse.json(apiFail('VALIDATION_ERROR', message, [{ field, message }]), { status: 400 });
+const subdomainTaken = () => NextResponse.json(apiFail('CONFLICT', 'Subdomain is already taken'), { status: 409 });
+const customDomainTaken = () =>
+  NextResponse.json(apiFail('CONFLICT', 'Domain is already used by another workspace'), { status: 409 });
 
 export const PATCH = withApiRoute(async (request: NextRequest) => {
   try {
@@ -248,27 +261,28 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     if (subdomain && subdomain !== current?.subdomain) {
       const problem = subdomainProblem(subdomain);
       if (problem) return invalid('subdomain', problem);
-      // tenants_read_all (0054) lets this see every workspace. There is no
-      // unique index on subdomain, so this check is the uniqueness rule.
+      // tenants_read_all (0054) lets this see every workspace. This read gives
+      // the friendly answer; uq_tenants_subdomain_lower_live (0164, #5306)
+      // refuses a racing duplicate and the catch below maps it to this 409.
       const [taken] = await db
         .select({ id: tenants.id })
         .from(tenants)
-        .where(and(eq(tenants.subdomain, subdomain), ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
+        .where(and(sql`lower(${tenants.subdomain}) = ${subdomain}`, ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
         .limit(1);
-      if (taken) return NextResponse.json(apiFail('CONFLICT', 'Subdomain is already taken'), { status: 409 });
+      if (taken) return subdomainTaken();
     }
 
     const customDomain = body.custom_domain === undefined ? undefined : body.custom_domain || null;
     if (customDomain && customDomain !== current?.customDomain) {
       const problem = customDomainProblem(customDomain);
       if (problem) return invalid('custom_domain', problem);
-      // tenants_custom_domain_unique_live also refuses a racing duplicate (23505 → 409 in apiError).
+      // uq_tenants_custom_domain_lower_live (0164) refuses a racing duplicate; the catch maps it to this 409.
       const [taken] = await db
         .select({ id: tenants.id })
         .from(tenants)
-        .where(and(eq(tenants.customDomain, customDomain), ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
+        .where(and(sql`lower(${tenants.customDomain}) = ${customDomain}`, ne(tenants.id, ctx.tenantId), isNull(tenants.deletedAt)))
         .limit(1);
-      if (taken) return NextResponse.json(apiFail('CONFLICT', 'Domain is already used by another workspace'), { status: 409 });
+      if (taken) return customDomainTaken();
     }
 
     for (const [field, value, stored] of [
@@ -294,7 +308,17 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
     // never clobber other keys like timezone/currency.
     if (body.settings !== undefined && body.settings !== null) {
       const existingSettings = (current?.settings as Record<string, unknown> | null) ?? {};
-      updateData.settings = { ...existingSettings, ...body.settings };
+      const { currency: legacyCurrency, ...incoming } = body.settings;
+      const merged: Record<string, unknown> = { ...existingSettings, ...incoming };
+      // #5402: one stored workspace currency. A legacy `currency` lands in
+      // default_currency. The old top-level key is dropped only when a currency
+      // is written, since until then it is the read fallback.
+      const nextCurrency = incoming.default_currency ?? legacyCurrency;
+      if (nextCurrency !== undefined) {
+        merged['default_currency'] = nextCurrency;
+        delete merged['currency'];
+      }
+      updateData.settings = merged;
     }
     if (body.logo_url !== undefined) updateData.logoUrl = body.logo_url || null;
     if (body.favicon_url !== undefined) updateData.faviconUrl = body.favicon_url || null;
@@ -341,6 +365,10 @@ export const PATCH = withApiRoute(async (request: NextRequest) => {
  
  
   } catch (err) {
+    // #5306: lost the race the read check above cannot close.
+    const host = tenantHostConflict(err);
+    if (host === 'subdomain') return subdomainTaken();
+    if (host === 'custom_domain') return customDomainTaken();
     return apiError(err);
   }
 });

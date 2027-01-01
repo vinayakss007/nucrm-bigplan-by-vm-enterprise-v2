@@ -242,6 +242,20 @@ describe('deploy-vm.sh --dry-run proves the sequence without touching the host',
     expect(r.out).toMatch(/DATABASE_URL='<owner>'/);
   });
 
+  // #5307: the script pinned Node 22 while .nvmrc (the production major CI runs,
+  // #5276) said 26. The major now comes from .nvmrc, the floor from engines.
+  it.skipIf(!HAS_PKG)('installs the Node major named in .nvmrc', () => {
+    const major = readFileSync(join(ROOT, '.nvmrc'), 'utf8').trim().replace(/^v/, '').split('.')[0];
+    expect(major).toMatch(/^\d+$/);
+    const r = deploy(['--dry-run'], { APP_DIR: join(dir, 'sandbox-node') });
+    expect(r.status).toBe(0);
+    const install = r.out.split('\n').filter((l) => /nodesource\.com\/setup_|dnf module enable/.test(l));
+    expect(install.length).toBeGreaterThan(0);
+    for (const line of install) expect(line).toMatch(new RegExp(`setup_${major}\\.x|nodejs:${major}\\b`));
+    const src = readFileSync(SCRIPT, 'utf8');
+    expect(src).not.toMatch(/setup_22\.x|nodejs:22|REQUIRED_NODE_MAJOR=22/);
+  });
+
   it.skipIf(!HAS_PKG)('orders the install so the env file follows the checkout', () => {
     const r = deploy(['--dry-run'], { APP_DIR: join(dir, 'sandbox3') });
     const step = (re: RegExp) => r.out.split('\n').findIndex((l) => re.test(l));

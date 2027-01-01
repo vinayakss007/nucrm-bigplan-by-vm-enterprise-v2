@@ -11,24 +11,27 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft, DollarSign, Calendar, User, Building2, TrendingUp,
   Edit, Trash2, Activity, Phone, StickyNote,
-  FileText, Plus, MoreHorizontal, CheckCircle, Target
+  FileText, MoreHorizontal, CheckCircle, Target
 } from 'lucide-react';
 import { cn, formatDate, formatCurrency, formatRelativeTime } from '@/lib/utils';
 import { clientLogError } from '@/lib/client-logger';
-import { fetchJsonSafe } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import DocumentsPanel from '@/components/documents/documents-panel';
 import DealRelatedPanel from '@/components/tenant/deal-related-panel';
+import CustomFieldsPanel from '@/components/tenant/records/custom-fields-panel';
 import DealTimeline from '@/components/tenant/deal-timeline';
 import DealForecast from '@/components/tenant/deal-forecast';
+import { QuickAddTask } from '@/components/tenant/quick-add-task';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
-import { fetchJsonOrThrow, expectedVersion } from '@/lib/fetch-json';
+import { fetchJsonOrThrow, fetchJsonSafe, expectedVersion } from '@/lib/fetch-json';
+import { useDealClosePrompt } from '@/components/tenant/use-deal-close-prompt';
 import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { orderRecordTabs } from '@/components/tenant/records/record-tab-order';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const DEFAULT_STAGES = [
   { id: 'lead', label: 'Lead', color: 'bg-slate-100 text-slate-700', dot: 'bg-slate-400' },
@@ -120,7 +123,9 @@ interface Props {
 }
 
 export default function DealDetailClient({ deal, tasks, activities, followUps = [], followUpsLoadFailed = false, sourceLead = null, permissions, _tenantId, _userId }: Props) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const router = useRouter();
+  const { promptStageMove, dialog: closePromptDialog } = useDealClosePrompt((href) => router.push(href));
   const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'activities' | 'documents' | 'related' | 'timeline' | 'forecast'>('overview');
   const [showEdit, setShowEdit] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
@@ -210,7 +215,8 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
           ...expectedVersion(deal.updatedAt),
         }),
       });
-      toast.success('Deal updated');
+      const toName = stages.find(s => s.id === stageValue)?.label ?? stageValue;
+      if (!promptStageMove({ id: deal.id, title: deal.title, contactId: deal.contact_id }, stageLabel, toName)) toast.success('Deal updated');
       setShowEdit(false);
       router.refresh();
     } catch (err) { showSaveError(err, 'Failed to update deal'); } finally {
@@ -269,10 +275,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
   };
 
   const handleLogCall = async () => {
-    if (!deal.contact_id) {
-      toast.error('No contact linked to this deal');
-      return;
-    }
+    if (!deal.contact_id) { toast.error('No contact linked to this deal'); return; }
     setCallSaving(true);
     try {
       // #3408: a refused call write can no longer clear the form as success.
@@ -303,6 +306,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
 
   return (
     <div className="max-w-[1600px] mx-auto space-y-5 animate-fade-in">
+      {closePromptDialog}
       {stagesError && (
         <InlineErrorState
           message={`Pipeline stages could not be loaded — ${stagesError}. The stage picker may be showing built-in defaults, not your pipeline.`}
@@ -326,7 +330,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                 {stageLabel}
               </Badge>
               {permissions.canViewValue && (
-                <span className="text-sm font-bold text-violet-600">{formatCurrency(Number(deal.value))}</span>
+                <span className="text-sm font-bold text-violet-600">{formatCurrency(Number(deal.value), workspaceCurrency)}</span>
               )}
               {sourceLead && (
                 <Link
@@ -384,7 +388,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="admin-card p-4 text-center">
           <DollarSign className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
-          <p className="text-xl font-bold">{permissions.canViewValue ? formatCurrency(Number(deal.value)) : '—'}</p>
+          <p className="text-xl font-bold">{permissions.canViewValue ? formatCurrency(Number(deal.value), workspaceCurrency) : '—'}</p>
           <p className="text-xs text-muted-foreground">Value</p>
         </div>
         <div className="admin-card p-4 text-center">
@@ -450,10 +454,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                 </div>
               )}
               <div className="pt-2 border-t border-border text-xs text-muted-foreground space-y-1.5">
-                <div className="flex justify-between">
-                  <span>Created</span>
-                  <span className="font-medium text-foreground">{formatRelativeTime(deal.created_at)}</span>
-                </div>
+                <div className="flex justify-between"><span>Created</span><span className="font-medium text-foreground">{formatRelativeTime(deal.created_at)}</span></div>
               </div>
             </div>
             {(deal.description || deal.notes) && (
@@ -462,6 +463,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
                 <p className="text-sm text-muted-foreground whitespace-pre-wrap">{deal.description || deal.notes}</p>
               </div>
             )}
+            <CustomFieldsPanel entityType="deal" entityId={deal.id} />
           </div>
 
           {/* Related Tasks */}
@@ -469,9 +471,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
                 <h2 className="text-sm font-semibold">Tasks</h2>
-                <Link href={`/tenant/tasks?deal=${deal.id}`} className="text-xs text-violet-600 hover:underline">
-                  <Plus className="w-3 h-3 inline mr-1" /> Add task
-                </Link>
+                <QuickAddTask label="Add task" relation={{ deal_id: deal.id, contact_id: deal.contact_id }} onAdded={() => router.refresh()} />
               </div>
               {!tasks.length ? (
                 <p className="px-5 py-6 text-sm text-muted-foreground text-center">No tasks yet</p>
@@ -554,9 +554,7 @@ export default function DealDetailClient({ deal, tasks, activities, followUps = 
         <div className="admin-card overflow-hidden">
           <div className="px-5 py-3 border-b border-border flex items-center justify-between">
             <h2 className="text-sm font-semibold">All Tasks ({tasks.length})</h2>
-            <Link href={`/tenant/tasks?deal=${deal.id}`} className="text-xs text-violet-600 hover:underline">
-              <Plus className="w-3 h-3 inline mr-1" /> Add task
-            </Link>
+            <QuickAddTask label="Add task" relation={{ deal_id: deal.id, contact_id: deal.contact_id }} onAdded={() => router.refresh()} />
           </div>
           {!tasks.length ? (
             <p className="px-5 py-6 text-sm text-muted-foreground text-center">No tasks</p>

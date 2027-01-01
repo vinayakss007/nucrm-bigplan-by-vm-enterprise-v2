@@ -35,6 +35,7 @@ const TAB_SLOT: Readonly<Record<string, RecordTabSlot>> = {
   activity: 'conversation',
   activities: 'conversation',
   conversation: 'conversation',
+  emails: 'conversation',
   tasks: 'tasks',
   followups: 'followups',
   'follow-ups': 'followups',

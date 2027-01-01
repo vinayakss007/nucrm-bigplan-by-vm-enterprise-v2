@@ -21,6 +21,10 @@ import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/lim
 import { apiFail } from '@/lib/api/api-envelope';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
 import { parseCsv as parseCSV } from '@/lib/import/csv';
+import { presentOnly, memoAssigneeCheck } from '@/lib/import/update-existing';
+import { importUpdateDenial } from '@/lib/import/update-existing-auth';
+import { hasActiveMembership } from '@/lib/auth/api-key-membership';
+import { withTenantContext } from '@/lib/db/rls';
 
 
 // Map CSV headers to leads table columns
@@ -133,10 +137,14 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       return NextResponse.json({ error: planLimitExceeded }, { status: 403 });
     }
 
+    // finder4 #3: `assigned_to` must name an active member of this workspace.
+    const isAssignable = memoAssigneeCheck((userId) =>
+      withTenantContext(ctx.tenantId, ctx.userId, (tx) => hasActiveMembership(tx, ctx.tenantId, userId)));
+
     for (const [index, row] of rows.entries()) {
       try {
- 
- 
+        // Empty cells are dropped here, so on an update an empty cell means
+        // "leave unchanged" (finder4 #3).
         const mappedRaw: Record<string, string> = {};
         for (const [key, val] of Object.entries(row)) {
           const dbCol = LEAD_COLUMN_MAP[key.toLowerCase().trim()];
@@ -175,6 +183,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           continue;
         }
 
+        if (mapped.assignedTo && !(await isAssignable(mapped.assignedTo.trim()))) {
+          results.errors.push(`Row ${index + 2}: assigned_to "${mapped.assignedTo}" is not an active member of this workspace`);
+          results.skipped++;
+          continue;
+        }
+
         const leadStatus = VALID_STATUSES.includes(mapped.leadStatus ?? "") ? mapped.leadStatus : 'new';
         const lifecycle = VALID_LIFECYCLES.includes(mapped.lifecycleStage ?? "") ? mapped.lifecycleStage : 'lead';
         const authority = VALID_AUTHORITY.includes(mapped.authorityLevel ?? "") ? mapped.authorityLevel : 'unknown';
@@ -195,7 +209,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         // ── Existing-lead handling: dedupe / update / skip ────────────────
         if (email) {
           const [existing] = await db
-            .select({ id: leads.id })
+            .select({ id: leads.id, assignedTo: leads.assignedTo, createdBy: leads.createdBy })
             .from(leads)
             .where(and(
               eq(leads.tenantId, ctx.tenantId),
@@ -210,37 +224,52 @@ export const POST = withApiRoute(async (request: NextRequest) => {
               continue;
             }
             if (updateExisting) {
+              // finder4 #3: a match the caller could not PATCH is skipped.
+              const denial = await importUpdateDenial(ctx, 'leads', existing);
+              if (denial) {
+                results.errors.push(`Row ${index + 2}: ${denial}`);
+                results.skipped++;
+                continue;
+              }
+              // finder4 #3: set only the columns this row fills. An absent,
+              // empty or role-stripped field, or a present value that fails
+              // validation, leaves the stored value alone; no defaults here.
+              const has = (k: string) => mapped[k] !== undefined;
+              const text = (k: string, max?: number) => (has(k) ? (max ? mapped[k]!.slice(0, max) : mapped[k]) : undefined);
+              const scoreNum = has('score') ? parseInt(mapped.score!) : NaN;
               await db
                 .update(leads)
                 .set({
-                  firstName,
-                  lastName: mapped.lastName || '',
-                  phone: mapped.phone || null,
-                  mobile: mapped.mobile || null,
-                  title: mapped.title || null,
-                  companyName: mapped.companyName || null,
-                  companySize: mapped.companySize || null,
-                  companyIndustry: mapped.companyIndustry || null,
-                  leadStatus,
-                  lifecycleStage: lifecycle,
-                  score: scoreVal,
-                  budget: budgetVal,
-                  budgetCurrency: mapped.budgetCurrency || 'USD',
-                  authorityLevel: authority,
-                  needDescription: mapped.needDescription?.slice(0, 5000) || null,
-                  timeline: mapped.timeline || null,
-                  productId: mapped.productId || null,
-                  country: mapped.country || null,
-                  city: mapped.city || null,
-                  state: mapped.state || null,
-                  postalCode: mapped.postalCode || null,
-                  addressLine1: mapped.addressLine1 || null,
-                  website: mapped.website || null,
-                  linkedinUrl: mapped.linkedinUrl || null,
-                  twitterHandle: mapped.twitterHandle || null,
-                  tags,
-                  internalNotes: mapped.internalNotes?.slice(0, 5000) || null,
-                  value: valueVal,
+                  ...presentOnly({
+                    firstName,
+                    lastName: text('lastName'),
+                    phone: text('phone'),
+                    mobile: text('mobile'),
+                    title: text('title'),
+                    companyName: text('companyName'),
+                    companySize: text('companySize'),
+                    companyIndustry: text('companyIndustry'),
+                    leadStatus: VALID_STATUSES.includes(mapped.leadStatus ?? '') ? mapped.leadStatus : undefined,
+                    lifecycleStage: VALID_LIFECYCLES.includes(mapped.lifecycleStage ?? '') ? mapped.lifecycleStage : undefined,
+                    score: Number.isFinite(scoreNum) ? Math.min(100, Math.max(0, scoreNum)) : undefined,
+                    budget: budgetVal ?? undefined,
+                    budgetCurrency: text('budgetCurrency'),
+                    authorityLevel: VALID_AUTHORITY.includes(mapped.authorityLevel ?? '') ? mapped.authorityLevel : undefined,
+                    needDescription: text('needDescription', 5000),
+                    timeline: text('timeline'),
+                    productId: text('productId'),
+                    country: text('country'),
+                    city: text('city'),
+                    state: text('state'),
+                    postalCode: text('postalCode'),
+                    addressLine1: text('addressLine1'),
+                    website: text('website'),
+                    linkedinUrl: text('linkedinUrl'),
+                    twitterHandle: text('twitterHandle'),
+                    tags: tags.length > 0 ? tags : undefined,
+                    internalNotes: text('internalNotes', 5000),
+                    value: valueVal ?? undefined,
+                  }),
                   updatedAt: new Date(),
                 })
                 .where(eq(leads.id, existing.id));

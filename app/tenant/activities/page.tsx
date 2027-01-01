@@ -6,10 +6,11 @@
 'use client';
 
 import { useState } from 'react';
+import { PageHeader } from '@/components/shared/page-header';
 import { useApiQuery } from '@/lib/query/client';
 import { Button } from '@/components/ui/button';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Activity, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { formatDateTimeShort } from '@/lib/utils';
 
@@ -154,9 +155,8 @@ export default function ActivitiesPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Activities</h1>
-        <div className="flex items-center gap-2">
+      <PageHeader icon={Activity} title="Activities"
+        actions={<>
           <Button variant="outline" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
             <ChevronLeft className="w-4 h-4" />Prev
           </Button>
@@ -164,8 +164,8 @@ export default function ActivitiesPage() {
           <Button variant="outline" size="sm" disabled={!hasMore} onClick={() => setOffset(offset + limit)}>
             Next<ChevronRight className="w-4 h-4" />
           </Button>
-        </div>
-      </div>
+        </>}
+      />
 
       {stale && (
         <InlineErrorState

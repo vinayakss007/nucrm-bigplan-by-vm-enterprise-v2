@@ -24,7 +24,7 @@ services:
   # Tiny buffers for dev: shared_buffers=32MB, 20 conns max.
   # Logging trimmed to errors/slow queries only.
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: nucrm-db-slim
     command:
       - "postgres"
@@ -66,7 +66,10 @@ services:
       - POSTGRES_HOST_AUTH_METHOD=scram-sha-256
       - POSTGRES_INITDB_ARGS=--auth-local=scram-sha-256 --auth-host=scram-sha-256
     volumes:
-      - pgdata-slim:/var/lib/postgresql/data
+      # postgres:18+ keeps its cluster under /var/lib/postgresql/<major>/docker and refuses
+      # to start with a mount at /var/lib/postgresql/data. A 16 volume cannot be opened by 18
+      # (dump it with pg_dumpall first); the new name keeps the two from mixing (#5454).
+      - pgdata18-slim:/var/lib/postgresql
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     mem_limit: 256m
@@ -105,5 +108,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  pgdata-slim:
+  pgdata18-slim:
     driver: local

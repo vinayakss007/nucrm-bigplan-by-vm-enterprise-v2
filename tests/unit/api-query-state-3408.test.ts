@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /*!
  * NuCRM Enterprise — Property of abetworks.in
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
@@ -13,6 +14,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReactNode } from 'react';
+import { renderHook } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({ useQuery: vi.fn() }));
 vi.mock('@tanstack/react-query', () => ({
@@ -56,7 +58,8 @@ describe('#3408 useApiQuery exposes the state', () => {
   it('attaches state to the TanStack result without replacing it', () => {
     const query = { data: [], error: null, isPending: false, isFetching: false };
     mocks.useQuery.mockReturnValue(query);
-    const result = useApiQuery(['deals'], '/api/tenant/deals');
+    // Rendered as a hook: useApiQuery is a real React hook (#5364 added useSyncExternalStore).
+    const { result: { current: result } } = renderHook(() => useApiQuery(['deals'], '/api/tenant/deals'));
     expect(result.state).toBe('ok');
     expect(result.data).toBe(query.data);
     expect(result.isPending).toBe(false);
@@ -64,11 +67,11 @@ describe('#3408 useApiQuery exposes the state', () => {
 
   it('a refused read with no cached data is failed', () => {
     mocks.useQuery.mockReturnValue({ data: undefined, error: new Error('boom'), isPending: false });
-    expect(useApiQuery(['x'], '/api/x').state).toBe('failed');
+    expect(renderHook(() => useApiQuery(['x'], '/api/x')).result.current.state).toBe('failed');
   });
 
   it('a refused refetch with cached data is stale', () => {
     mocks.useQuery.mockReturnValue({ data: [{ id: '1' }], error: new Error('boom'), isPending: false });
-    expect(useApiQuery(['x'], '/api/x').state).toBe('stale');
+    expect(renderHook(() => useApiQuery(['x'], '/api/x')).result.current.state).toBe('stale');
   });
 });

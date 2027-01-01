@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import InlineErrorState from '@/components/shared/inline-error-state';
+import { useSettingsIdentity } from '@/components/tenant/settings/settings-identity';
 import { SCOPES, visibleForRole,
   type SettingsScope, type SettingsGroup, type SettingsItem,
 } from '@/components/tenant/settings/settings-config';
@@ -53,13 +54,17 @@ export default function SettingsIndex() {
     '/api/tenant/me',
     { retry: false },
   );
+  // settings-status requires settings.view; a role without it got a red "could not load" banner.
+  // Wait for /me before reading: the optimistic "allowed until known" default fired the 403.
+  const { can, ready: identityReady } = useSettingsIdentity();
+  const canSeeStatus = identityReady && can('settings.view');
   const { data: statusData, error: statusError, refetch: refetchStatus } = useApiQuery<{
     statuses?: Record<string, StatusEntry>;
     summary?: { configured: number; default: number; attention: number; unknown: number };
   }>(
     ['tenant', 'settings-status'],
     '/api/tenant/settings-status',
-    { retry: false },
+    { retry: false, enabled: canSeeStatus },
   );
   const meFailed = Boolean(meError) && !meData;
   const meStale = Boolean(meError) && Boolean(meData);
@@ -136,11 +141,11 @@ export default function SettingsIndex() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        {canSeeStatus && <div className="flex flex-wrap items-center gap-1.5">
           <HealthChip n={summary.attention}  label="Need attention" tone="amber"   unread={statusFailed} />
           <HealthChip n={summary.configured} label="Configured"     tone="emerald" unread={statusFailed} />
           <HealthChip n={summary.default}    label="Default"        tone="slate"   unread={statusFailed} />
-        </div>
+        </div>}
       </div>
 
       {/* Search */}
@@ -245,7 +250,7 @@ function ItemRow({ item, status }: { item: SettingsItem; status?: StatusEntry })
         <div className="flex items-center gap-1.5">
           <p className="text-sm font-medium truncate group-hover:text-foreground">{item.label}</p>
           {item.badge === 'new' && (
-            <span className="text-[10px] px-1 py-0.5 rounded bg-violet-500 text-white font-bold uppercase tracking-wider">New</span>
+            <span className="text-[10px] px-1 py-0.5 rounded bg-violet-600 text-white font-bold uppercase tracking-wider">New</span>
           )}
           {item.badge === 'beta' && (
             <span className="text-[10px] px-1 py-0.5 rounded bg-amber-500 text-white font-bold uppercase tracking-wider">Beta</span>
@@ -256,7 +261,7 @@ function ItemRow({ item, status }: { item: SettingsItem; status?: StatusEntry })
             'text-[11px] truncate',
             sv === 'attention' ? 'text-amber-700 dark:text-amber-400 font-medium' :
             sv === 'configured' ? 'text-muted-foreground' :
-            'text-muted-foreground/80',
+            'text-muted-foreground',
           )}>
             {status?.hint ?? item.desc}
           </p>

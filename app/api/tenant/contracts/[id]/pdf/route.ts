@@ -12,6 +12,9 @@
  * is a summary document only (header, parties, type, term dates, total value,
  * billing frequency, terms, notes). Line items are intentionally out of scope
  * because no contract line-item entity exists.
+ *
+ * Contracts have no currency column either (#5402): the PDF shows the total
+ * in the workspace currency (tenants.settings.default_currency).
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/api-error';
@@ -21,6 +24,7 @@ import { db } from '@/drizzle/db';
 import { contracts, contacts, companies, tenants } from '@/drizzle/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
+import { workspaceCurrencyFromSettings } from '@/lib/currency';
 import { renderContractPdf } from '@/lib/pdf/render';
 import {
   mapContractToPdfData,
@@ -73,7 +77,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
 
     // Branding = tenant name (only branding source in the schema today).
     const [tenant] = await db
-      .select({ name: tenants.name })
+      .select({ name: tenants.name, settings: tenants.settings })
       .from(tenants)
       .where(eq(tenants.id, ctx.tenantId))
       .limit(1);
@@ -90,6 +94,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
       billingFrequency: row.billingFrequency,
       terms: row.terms,
       notes: row.notes,
+      currency: workspaceCurrencyFromSettings(tenant?.settings),
     };
     const party: ContractPartyRow = {
       contactFirstName: row.contactFirstName,

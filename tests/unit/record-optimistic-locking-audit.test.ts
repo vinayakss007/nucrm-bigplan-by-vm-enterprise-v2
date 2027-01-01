@@ -34,6 +34,7 @@ const dialect = new PgDialect({} as never);
 let row: Record<string, unknown> | null;
 let updatedAtSeenByUpdate: Date | null;
 let writes: { sql: string; params: unknown[] }[];
+let lastSet: Record<string, unknown> = {};
 
 function selectBuilder() {
   const b: Record<string, unknown> = {};
@@ -48,7 +49,7 @@ function selectBuilder() {
 function updateBuilder() {
   let values: Record<string, unknown> = {};
   const b: Record<string, unknown> = {};
-  b['set'] = (v: Record<string, unknown>) => { values = v; return b; };
+  b['set'] = (v: Record<string, unknown>) => { values = v; lastSet = v; return b; };
   b['where'] = (predicate: unknown) => {
     const q = dialect.sqlToQuery(predicate as never);
     const run = () => {
@@ -60,7 +61,8 @@ function updateBuilder() {
         if (!stamps.some((p) => new Date(p).getTime() === dbUpdatedAt.getTime())) return [];
       }
       writes.push({ sql: q.sql, params: q.params });
-      row = { ...row, ...values };
+      // an SQL expression (e.g. a jsonb merge) is computed by Postgres, not copied into the row
+      row = { ...row, ...Object.fromEntries(Object.entries(values).filter(([, v]) => !(v && typeof v === 'object' && 'queryChunks' in v))) };
       return [{ ...row }];
     };
     return {
@@ -117,7 +119,9 @@ vi.mock('@/lib/formula/sync', () => ({ syncCalculatedFields: vi.fn().mockResolve
 vi.mock('@/lib/history', () => ({ trackFieldChange: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/lib/dashboard/widget-cache', () => ({ invalidateWidgetCache: vi.fn() }));
 vi.mock('@/lib/cache', () => ({ cache: { delByPattern: vi.fn().mockResolvedValue(undefined) } }));
+const mockCreateNotification = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('@/lib/notifications', () => ({
+  createNotification: mockCreateNotification,
   notifyTenantMembers: vi.fn().mockResolvedValue(undefined),
   processMentions: vi.fn().mockResolvedValue(undefined),
 }));
@@ -309,5 +313,54 @@ describe('POST /api/tenant/contacts/[id]/notes hands back the version it bumped 
     expect(json.data.id).toBe('note-1');
     expect(json).not.toHaveProperty('contact_updated_at');
     expect(writes).toHaveLength(1); // the unconditional touch
+  });
+});
+
+// Live multi-user sim 2026-12-31: a rep handed a deal to a colleague and the
+// colleague was never told. Create sent deal_assigned; reassignment did not.
+describe('PATCH /api/tenant/deals/[id] reassignment notifies the new owner', () => {
+  const OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const deal = ENTITIES.find((e) => e.name === 'deals')!;
+  beforeEach(() => {
+    mockCreateNotification.mockClear();
+    row = { id: RECORD, tenantId: TENANT, assignedTo: USER, createdBy: USER, deletedAt: null, updatedAt: T0, ...deal.row };
+  });
+
+  it('sends deal_assigned to the colleague the deal moved to', async () => {
+    const res = await patch(deal, { assigned_to: OTHER });
+    expect(res.status).toBe(200);
+    expect(mockCreateNotification).toHaveBeenCalledTimes(1);
+    expect(mockCreateNotification).toHaveBeenCalledWith(expect.objectContaining({
+      userId: OTHER, tenantId: TENANT, type: 'deal_assigned', entity_id: RECORD,
+    }));
+  });
+
+  it('stays quiet when the owner does not change or the caller takes it themselves', async () => {
+    expect((await patch(deal, { title: 'Renamed' })).status).toBe(200);
+    expect((await patch(deal, { assigned_to: USER })).status).toBe(200);
+    expect(mockCreateNotification).not.toHaveBeenCalled();
+  });
+});
+
+// Live sim 2026-12-31: industry template deal fields (listing_url, premium_amount,
+// ...) sent on the deal API were dropped; contacts/leads/companies kept theirs.
+describe('PATCH /api/tenant/deals/[id] custom_fields', () => {
+  const deal = ENTITIES.find((e) => e.name === 'deals')!;
+  beforeEach(() => {
+    lastSet = {};
+    row = { id: RECORD, tenantId: TENANT, assignedTo: USER, createdBy: USER, deletedAt: null, updatedAt: T0, ...deal.row };
+  });
+
+  it('merges the given keys into custom_fields instead of dropping them', async () => {
+    const res = await patch(deal, { custom_fields: { listing_url: 'https://x.example' } });
+    expect(res.status).toBe(200);
+    const q = dialect.sqlToQuery(lastSet['customFields'] as never);
+    expect(q.sql).toMatch(/COALESCE\("deals"\."custom_fields", '\{\}'::jsonb\) \|\| \$\d+::jsonb/);
+    expect(q.params).toContain(JSON.stringify({ listing_url: 'https://x.example' }));
+  });
+
+  it('leaves custom_fields alone when the body does not carry them', async () => {
+    await patch(deal, { title: 'Renamed' });
+    expect(lastSet).not.toHaveProperty('customFields');
   });
 });

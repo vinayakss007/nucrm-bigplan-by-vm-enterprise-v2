@@ -5,6 +5,7 @@
  */
 'use client';
 import { randomUUID } from '@/lib/uuid';
+import { PageHeader } from '@/components/shared/page-header';
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import { contactOptionsFromEnvelope } from '@/lib/contacts/list-options';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,12 +14,16 @@ import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Plus, Search, Eye, Download, FileText, X } from 'lucide-react';
+import { EmptyState } from '@/components/shared/empty-state';
+import Link from 'next/link';
 import { cn, apiFetch, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import { ListSkeleton } from '@/components/shared/page-skeleton';
 import { invoicePayload } from '@/lib/billing/create-payloads';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
+import { formatMoney } from '@/lib/currency';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
 interface Invoice {
@@ -48,6 +53,7 @@ const INVOICES_QUERY = ['tenant', 'invoices'] as const;
 const INVOICE_CONTACTS_QUERY = ['tenant', 'contacts', 'for-invoices'] as const;
 
 function InvoicesPageInner() {
+  const workspaceCurrency = useWorkspaceCurrency(); // summary amounts in the workspace currency, not a literal $
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -75,9 +81,11 @@ function InvoicesPageInner() {
   });
 
   // #1328: reads via TanStack Query (were raw fetch + useEffect).
+  // Flow review: a contact filter (e.g. the contact page's Invoices link) is asked
+  // of the server; filtering the 50 newest in the browser missed older invoices.
   const { data: invoicesData, isLoading: loading, error: invoicesError, refetch: refetchInvoices } = useApiQuery<{ data?: Invoice[] }>(
-    INVOICES_QUERY,
-    '/api/tenant/invoices',
+    contactFilter ? [...INVOICES_QUERY, { contactId: contactFilter }] : INVOICES_QUERY,
+    contactFilter ? `/api/tenant/invoices?limit=200&contactId=${encodeURIComponent(contactFilter)}` : '/api/tenant/invoices',
   );
   const invoices: Invoice[] = useMemo(() => invoicesData?.data ?? [], [invoicesData]);
   useEffect(() => { if (invoicesError) toast.error('Failed to load invoices'); }, [invoicesError]);
@@ -179,16 +187,13 @@ function InvoicesPageInner() {
 
   return (
     <div className="space-y-4 sm:space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold">Invoices</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">Manage invoices and payments</p>
-        </div>
-        <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
-          <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Create Invoice</span><span className="sm:hidden">New</span>
-        </button>
-      </div>
+      <PageHeader icon={FileText} title="Invoices" description="Manage invoices and payments"
+        actions={<>
+          <button onClick={() => setShowModal(true)} className="flex items-center gap-2 px-3 py-2 bg-violet-600 text-white rounded-lg hover:bg-violet-700 text-xs sm:text-sm shrink-0">
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Create Invoice</span><span className="sm:hidden">New</span>
+          </button>
+        </>}
+      />
 
       {/* Stats — every number here is computed from the list, so a failed read would report
           this tenant's money as zero (#2829). Unread renders unavailable, not 0.
@@ -197,7 +202,7 @@ function InvoicesPageInner() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: 'Total', value: failed ? '—' : invoices.length, color: '' },
-          { label: 'Outstanding', value: failed ? '—' : `$${totalOutstanding.toFixed(2)}`, color: 'text-amber-600' },
+          { label: 'Outstanding', value: failed ? '—' : formatMoney(totalOutstanding, workspaceCurrency), color: 'text-amber-600' },
           { label: 'Paid', value: failed ? '—' : invoices.filter(i => i.status === 'paid').length, color: 'text-green-600' },
           { label: 'Overdue', value: failed ? '—' : invoices.filter(i => i.status === 'overdue').length, color: 'text-red-600' },
         ].map(s => (
@@ -264,16 +269,12 @@ function InvoicesPageInner() {
       ) : failed ? (
         <InlineErrorState message={`Failed to load invoices: ${reason}`} onRetry={refetchInvoices} />
       ) : filtered.length === 0 ? (
-        <div className="text-center py-12 text-muted-foreground">
-          <FileText className="w-10 h-10 mx-auto mb-3 text-muted-foreground/30" />
-          {invoices.length > 0 ? (
-            // #2872: the read returned rows and the search or filters dropped them. "No invoices
-            // found" describes a tenant with no invoices, which the read just disproved.
-            <p className="text-sm font-medium">No invoice matches this search — the read returned {invoices.length}</p>
-          ) : (
-            <p className="text-sm font-medium">No invoices found</p>
-          )}
-        </div>
+        // #2872: rows exist but the search or filters hide them, so this is not the "none yet" state.
+        invoices.length > 0 ? (
+          <EmptyState type="search" title="No invoice matches this search" description={`${invoices.length} ${invoices.length === 1 ? 'invoice is' : 'invoices are'} hidden by your search or filters.`} actionLabel="Clear search" onAction={() => { setSearch(''); setStatusFilter(''); setContactFilter(''); }} />
+        ) : (
+          <EmptyState icon={FileText} title="No invoices found" description="Create your first invoice to start billing clients." actionLabel="Create invoice" onAction={() => setShowModal(true)} />
+        )
       ) : (
         <div className="admin-card overflow-hidden">
           <div className="overflow-x-auto -mx-4 px-4 sm:-mx-0 sm:px-0">
@@ -375,7 +376,7 @@ function InvoicesPageInner() {
                       ))}
                     </select>
                     {contacts.length === 0 && (
-                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet — the list read back empty.</p>
+                      <p className="text-xs text-muted-foreground mt-1">No contacts saved yet. <Link href="/tenant/contacts?action=create" className="text-primary hover:underline">Add your first contact</Link> to link it here.</p>
                     )}
                   </>
                 )}

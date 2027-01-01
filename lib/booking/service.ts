@@ -23,6 +23,7 @@ import { and, eq, isNull, lt, gt, ne, inArray, sql } from 'drizzle-orm';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { withBookingLookupContext } from '@/lib/db/booking-lookup-context';
 import { BOOKING_SLUG_RE } from './slug';
+import { isTenantServingPublicForms } from '@/lib/forms/public-tenant-status';
 import { getProvider, saveIntegrationConfig } from '@/lib/calendar-sync/service';
 import { logError } from '@/lib/errors-server';
 import {
@@ -95,7 +96,20 @@ export async function findBookingLinkBySlug(slug: string): Promise<BookingLinkRo
       .where(and(eq(bookingLinks.slug, value), eq(bookingLinks.isActive, true), isNull(bookingLinks.deletedAt)))
       .limit(1),
   );
-  return (row[0] as BookingLinkRowLike | undefined) ?? null;
+  const link = (row[0] as BookingLinkRowLike | undefined) ?? null;
+  if (!link) return null;
+  // finder4 #6: a suspended, cancelled, deleted or trial-expired workspace takes
+  // no bookings, under the same rule as its public forms (#5357, #5374). Answered
+  // as "not found", so a probe cannot tell a paused workspace from no link.
+  const [tenant] = await withTenantContext(link.tenantId, NO_USER_SENTINEL, (tx) =>
+    tx
+      .select({ status: tenants.status, trialEndsAt: tenants.trialEndsAt, deletedAt: tenants.deletedAt })
+      .from(tenants)
+      .where(eq(tenants.id, link.tenantId))
+      .limit(1),
+  );
+  if (!tenant || !isTenantServingPublicForms(tenant)) return null;
+  return link;
 }
 
 /** Public projection of a link: no ids, no tenant, no host user id. */

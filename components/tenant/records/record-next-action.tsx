@@ -43,6 +43,10 @@ type Outcome<T> =
 
 function toOutcome<T>(res: FetchJsonResult<{ data?: T[] }>): Outcome<T> {
   if (res.status === 'ok') return { status: 'ok', rows: res.data.data ?? [] };
+  // A 403/404 means this role or plan doesn't have the source (e.g. a sales rep
+  // without automations, so no lead-warming replies). That is "nothing to show",
+  // not a failure; only real outages get the warning.
+  if (res.status === 'error' && (res.statusCode === 403 || res.statusCode === 404)) return { status: 'skipped' };
   if (res.status === 'error') return { status: 'error', message: res.message };
   return { status: 'skipped' };
 }
@@ -156,7 +160,7 @@ export default function RecordNextAction({ entityType, entityId, contactId, cont
                   {nextDue ? `Due ${new Date(nextDue).toLocaleString()}` : 'No due date'}
                 </p>
               </div>
-              <Link href={nextFollowUp ? FOLLOW_UP_HREF : TASK_HREF} className="inline-flex items-center gap-1 px-3 min-h-11 rounded-lg text-xs font-semibold text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors">
+              <Link href={nextItem === nextTask && nextTask ? `${TASK_HREF}/${nextTask.id}` : FOLLOW_UP_HREF} className="inline-flex items-center gap-1 px-3 min-h-11 rounded-lg text-xs font-semibold text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors">
                 Open <ArrowRight className="w-3 h-3" />
               </Link>
             </div>

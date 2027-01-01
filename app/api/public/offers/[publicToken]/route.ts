@@ -25,6 +25,7 @@ import { apiError } from '@/lib/api-error';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { withTenantContext, NO_USER_SENTINEL } from '@/lib/db/rls';
 import { canTransition, findOfferByToken, incrementOfferViewedCount, patchOfferMetadata } from '@/lib/offers';
+import { quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 
 /**
  * Statuses this page renders. The buyer's own link stays readable after they
@@ -181,7 +182,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ publ
       // Show the seller's workspace branding (name only)
       const tenant = await tx.query.tenants.findFirst({
         where: and(eq(tenants.id, offer.tenantId), isNull(tenants.deletedAt)),
-        columns: { name: true, logoUrl: true, primaryColor: true },
+        columns: { name: true, logoUrl: true, primaryColor: true, settings: true },
       });
 
       return {
@@ -204,6 +205,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ publ
           accepted_at: offer.acceptedAt,
           declined_at: offer.declinedAt,
           buyer_name: buyerName,
+          // #5402: the buyer sees the amounts in the quote's currency, not USD.
+          currency: quoteCurrencyFromMetadata(offer.metadata, workspaceCurrencyFromSettings(tenant?.settings)),
         },
         lineItems: items as Record<string, unknown>[],
         seller: {

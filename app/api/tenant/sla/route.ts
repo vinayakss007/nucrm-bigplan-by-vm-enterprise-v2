@@ -11,7 +11,9 @@ import { db } from '@/drizzle/db';
 import { slaPolicies, slaBreaches } from '@/drizzle/schema/sla';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { concurrencyGuard, checkStaleUpdate } from '@/lib/api/concurrency';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { createSlaPolicySchema, updateSlaPolicySchema } from '@/lib/api/schemas/api-c-1';
+import { stripTenantId } from '@/lib/api/strip-tenant-id';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
@@ -61,16 +63,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'service-helpdesk', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const body = await readJsonBody(req);
-    const { name, priority, responseTimeMinutes, resolutionTimeMinutes, escalationRules } = body;
-
-    if (!name || !priority) {
-      return NextResponse.json({ error: 'name and priority are required' }, { status: 400 });
-    }
-
-    if (!['critical', 'high', 'medium', 'low'].includes(priority)) {
-      return NextResponse.json({ error: 'priority must be critical, high, medium, or low' }, { status: 400 });
-    }
+    const validated = validateBody(createSlaPolicySchema, await readJsonBody(req));
+    if (validated instanceof NextResponse) return validated;
+    const { name, priority, responseTimeMinutes, resolutionTimeMinutes, escalationRules } = validated.data;
 
     const [policy] = await db.insert(slaPolicies).values({
       tenantId: ctx.tenantId,
@@ -82,8 +77,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       isActive: true,
     }).returning();
 
-    const { tenantId: _tenantId, ...safePolicy } = (policy ?? {}) as Record<string, unknown>;
-    return NextResponse.json({ data: safePolicy }, { status: 201 });
+    return NextResponse.json({ data: stripTenantId(policy) ?? {} }, { status: 201 });
  
  
   } catch (err) { return apiError(err); }
@@ -100,12 +94,10 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const moduleGate = await requireModule(ctx.tenantId, 'service-helpdesk', ctx.isSuperAdmin);
     if (moduleGate) return moduleGate;
 
-    const body = await readJsonBody(req);
+    const validated = validateBody(updateSlaPolicySchema, await readJsonBody(req));
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
     const { id } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: 'id is required' }, { status: 400 });
-    }
 
     // Allowlist mutable fields to prevent overwriting tenantId, createdAt, etc.
     const updates: Record<string, unknown> = {};
@@ -128,8 +120,7 @@ export const PUT = withApiRoute(async (req: NextRequest) => {
     const stale = checkStaleUpdate(updated);
     if (stale) return stale;
 
-    const { tenantId: _tenantId, ...safeUpdated } = (updated ?? {}) as Record<string, unknown>;
-    return NextResponse.json({ data: safeUpdated });
+    return NextResponse.json({ data: stripTenantId(updated) ?? {} });
  
  
   } catch (err) { return apiError(err); }

@@ -8,7 +8,8 @@ import { apiError } from '@/lib/api-error';
 import { requireAuth } from '@/lib/auth/middleware';
 import { ModuleRegistry } from '@/lib/modules/registry';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { moduleInstallBodySchema, moduleActionBodySchema } from '@/lib/api/schemas/rest-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 import { ADDON_NOT_PURCHASED } from '@/lib/modules/addon-entitlement';
@@ -45,8 +46,9 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
-    const { module_id, settings = {} } = await readJsonBody(req);
-    if (!module_id) return NextResponse.json({ error: 'module_id required' }, { status: 400 });
+    const parsed = validateBody(moduleInstallBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { module_id, settings } = parsed.data;
     const result = await ModuleRegistry.install(ctx.tenantId, module_id, ctx.userId, settings);
     if (!result.ok) return installFailure(result);
     return NextResponse.json({ ok: true });
@@ -62,8 +64,9 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
-    const { module_id, action, settings } = await readJsonBody(req);
-    if (!module_id) return NextResponse.json({ error: 'module_id required' }, { status: 400 });
+    const parsed = validateBody(moduleActionBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { module_id, action, settings } = parsed.data;
     if (action === 'disable') await ModuleRegistry.disable(ctx.tenantId, module_id);
     else if (action === 'update_settings' && settings) await ModuleRegistry.updateSettings(ctx.tenantId, module_id, settings);
     else if (action === 'enable') {

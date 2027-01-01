@@ -17,14 +17,21 @@ const m = vi.hoisted(() => {
   const tenantTable = { id: 'tenants.id', stripeCustomerId: 'tenants.stripe_customer_id', status: 'tenants.status' };
   const webhookEventsTable = { id: 'we.id', provider: 'we.provider', eventId: 'we.event_id', status: 'we.status', createdAt: 'we.created_at', processedAt: 'we.processed_at' };
   const billingEventsTable = { id: 'be.id', tenantId: 'be.tenant_id', eventType: 'be.event_type', stripeSubscriptionId: 'be.sub', metadata: 'be.metadata', createdAt: 'be.created_at' };
-  const subscriptionsTable = { stripeSubscriptionId: 'subs.sub' };
+  const subscriptionsTable = {
+    id: 'subs.id',
+    tenantId: 'subs.tenant_id',
+    stripeSubscriptionId: 'subs.sub',
+    status: 'subs.status',
+    metadata: 'subs.metadata',
+    createdAt: 'subs.created_at',
+  };
   const tenantUpdates: Array<Record<string, unknown>> = [];
   const moduleUpdates: Array<Record<string, unknown>> = [];
   const ledgerInserts: Array<Record<string, unknown>> = [];
   const state = { ledger: [] as Array<Record<string, unknown>>, planId: 'pro', moduleRowsMoved: 1 };
   const chain = () => {
     const c: Record<string, unknown> = {};
-    for (const k of ['from', 'where', 'orderBy']) c[k] = () => c;
+    for (const k of ['from', 'where', 'orderBy', 'for']) c[k] = () => c;
     c['limit'] = async () => state.ledger;
     // liveAddonSubscriptions awaits the query without .limit()
     c['then'] = (r: (x: unknown) => unknown) => Promise.resolve(state.ledger).then(r);
@@ -72,6 +79,7 @@ vi.mock('drizzle-orm', async (importOriginal) => ({
   lt: vi.fn((a: unknown, b: unknown) => ({ lt: [a, b] })),
   inArray: vi.fn((a: unknown, b: unknown) => ({ inArray: [a, b] })),
   desc: vi.fn((a: unknown) => ({ desc: a })),
+  asc: vi.fn((a: unknown) => ({ asc: a })),
 }));
 vi.mock('@/lib/stripe', () => ({
   isStripeConfigured: () => true,

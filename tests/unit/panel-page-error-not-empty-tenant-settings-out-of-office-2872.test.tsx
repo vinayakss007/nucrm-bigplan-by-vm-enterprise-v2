@@ -54,7 +54,7 @@ vi.mock('react-hot-toast', () => ({
 import OutOfOfficePage from '@/app/tenant/settings/out-of-office/page';
 
 const CONFIG = '/api/user/out-of-office';
-const MEMBERS = '/api/tenant/members';
+const MEMBERS = '/api/tenant/members?view=assignees';
 const ME = '/api/tenant/me';
 
 // RFC 2606 hostnames + TEST-NET-style ids: the repo is public, so no real data.

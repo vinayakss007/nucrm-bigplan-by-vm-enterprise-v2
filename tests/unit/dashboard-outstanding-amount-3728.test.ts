@@ -25,7 +25,8 @@ describe('#3728 dashboard outstanding amount', () => {
 
   it('the widget formats the outstanding figure as currency', () => {
     expect(widgetSrc).toContain("import { formatCurrency } from '@/lib/utils'");
-    expect(widgetSrc).toMatch(/formatCurrency\(Number\(d\.totalOutstanding \?\? 0\)\)/);
+    // The workspace currency rides along as a second argument (CRM amounts are not USD-only).
+    expect(widgetSrc).toMatch(/formatCurrency\(Number\(d\.totalOutstanding \?\? 0\)(, workspaceCurrency)?\)/);
   });
 
   it('the currency helper renders the same shape as the invoices page', async () => {

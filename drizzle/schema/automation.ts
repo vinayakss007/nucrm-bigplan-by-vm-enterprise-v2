@@ -3,7 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
-import { uniqueIndex, pgTable, uuid, text, timestamp, jsonb, boolean, integer, numeric, decimal, index, bigint } from 'drizzle-orm/pg-core';
+import { uniqueIndex, pgTable, uuid, text, timestamp, jsonb, boolean, integer, numeric, decimal, index, bigint, check } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { users } from './core';
 import { contacts, leads, deals } from './crm';
@@ -150,6 +150,40 @@ export const scheduledWorkflowOccurrences = pgTable('scheduled_workflow_occurren
   tenantIdx: index('idx_scheduled_workflow_occurrences_tenant').on(table.tenantId),
 }));
 
+/**
+ * Durable outbox for a run's external sends (0165, #5304). Each send queued by
+ * the graph walk is inserted on the transaction that queues it and delivered
+ * after commit; a delivery claims the row (pending -> sending) first, so the
+ * in-process path and the resume-workflow-waits sweep never both send it.
+ * `payload` is the resolved send. No soft delete: a row is a delivery record.
+ */
+export const workflowActionOutbox = pgTable('workflow_action_outbox', {
+  id: utils.pk(),
+  tenantId: utils.tenantId(),
+  // #5377 (0167): a row belongs to a workflow run OR a rules-engine run;
+  // chk_workflow_action_outbox_one_run requires exactly one of the two.
+  executionId: uuid('execution_id').references(() => workflowExecutions.id, { onDelete: 'cascade' }),
+  automationRunId: uuid('automation_run_id').references(() => automationRuns.id, { onDelete: 'cascade' }),
+  actionType: text('action_type').notNull(),
+  payload: jsonb('payload').notNull(),
+  data: jsonb('data').notNull().default({}),
+  undo: jsonb('undo'),
+  status: text('status').notNull().default('pending'), // 'pending', 'sending', 'sent', 'failed'
+  claimedBy: text('claimed_by'), // 'inline' | 'sweep'
+  error: text('error'),
+  // clock_timestamp(): rows queued by one transaction keep the graph's order.
+  createdAt: timestamp('created_at', { withTimezone: true }).default(sql`clock_timestamp()`).notNull(),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+}, (table) => ({
+  executionIdx: index('idx_workflow_action_outbox_execution').on(table.executionId),
+  automationRunIdx: index('idx_workflow_action_outbox_automation_run').on(table.automationRunId).where(sql`${table.automationRunId} IS NOT NULL`),
+  statusCreatedIdx: index('idx_workflow_action_outbox_status_created').on(table.status, table.createdAt),
+  tenantIdx: index('idx_workflow_action_outbox_tenant').on(table.tenantId),
+  // Declared here too so schema-pushed test databases carry it (0167 adds it in production).
+  oneRun: check('chk_workflow_action_outbox_one_run', sql`num_nonnulls(${table.executionId}, ${table.automationRunId}) = 1`),
+}));
+
 export const workflowActionLogs = pgTable('workflow_action_logs', {
   id: utils.pk(),
   executionId: uuid('execution_id').notNull().references(() => workflowExecutions.id, { onDelete: 'cascade' }),
@@ -259,7 +293,10 @@ export const aiUsage = aiUsageLogs;
 export const aiEmailDrafts = pgTable('ai_email_drafts', {
   id: utils.pk(),
   tenantId: utils.tenantId(),
-  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'set null' }),
+  // CASCADE, as the database has had since 0000_init: a draft is written for
+  // one contact and holds their details, so it goes when the contact is purged
+  // (a merge relinks drafts to the survivor first). The schema said SET NULL.
+  contactId: uuid('contact_id').references(() => contacts.id, { onDelete: 'cascade' }),
   dealId: uuid('deal_id').references(() => deals.id, { onDelete: 'set null' }),
   purpose: text('purpose').notNull().default('follow_up'),
   subject: text('subject').notNull(),

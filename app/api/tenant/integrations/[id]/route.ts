@@ -10,7 +10,8 @@ import { db } from '@/drizzle/db';
 import { integrations } from '@/drizzle/schema';
 import { eq, and } from 'drizzle-orm';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { integrationToggleBodySchema } from '@/lib/api/schemas/api-b-2';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { withSoftDelete } from '@/lib/db/soft-delete';
@@ -25,7 +26,9 @@ export const PATCH = withApiRoute(async (request: NextRequest, { params }: { par
     if (csrf) return csrf;
     if (!ctx.isAdmin) return NextResponse.json({ error: 'Admin required' }, { status: 403 });
     
-    const body = await readJsonBody(request);
+    const parsed = validateBody(integrationToggleBodySchema, await readJsonBody(request));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
     const { is_active } = body;
     const { id } = await params;
 

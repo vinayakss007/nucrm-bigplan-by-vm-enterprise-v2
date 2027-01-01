@@ -58,6 +58,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import IndustryTemplatesPage from '@/app/tenant/settings/industry-templates/page';
+import { SettingsIdentityProvider } from '@/components/tenant/settings/settings-identity';
 
 const TEMPLATES = '/api/tenant/industry-templates';
 const ME = '/api/tenant/me';
@@ -104,7 +105,8 @@ const messageless = (data?: unknown): QueryResult => ({
 function mount(result: QueryResult) {
   registry.byUrl = { [TEMPLATES]: result, [ME]: ok({ is_admin: true }) };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><IndustryTemplatesPage /></QueryClientProvider>);
+  // #5364: the page reads identity from the settings shell's provider, as it does under app/tenant/settings/layout.tsx.
+  return render(<QueryClientProvider client={client}><SettingsIdentityProvider><IndustryTemplatesPage /></SettingsIdentityProvider></QueryClientProvider>);
 }
 
 const alerts = (): HTMLElement[] => screen.queryAllByRole('alert');

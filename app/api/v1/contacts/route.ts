@@ -12,10 +12,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { readJsonBody } from '@/lib/api/validate';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { db } from '@/drizzle/db';
-import { contacts, companies, tenants } from '@/drizzle/schema';
+import { contacts, companies, tenants, plans } from '@/drizzle/schema';
 import { eq, and, or, ilike, sql, desc, count } from 'drizzle-orm';
 import { requireAuth } from '@/lib/auth/require-auth';
 import { requireApiKeyScope } from '@/lib/auth/api-key';
+import { requirePerm } from '@/lib/auth/middleware';
+import { ownerListScope, resolveRecordActor } from '@/lib/api/record-access';
 import { limiters } from '@/lib/rate-limit';
 import { handleError } from '@/lib/errors';
 import { devLogger } from '@/lib/dev-logger';
@@ -27,7 +29,8 @@ import { lockTenantRow } from '@/lib/db/tenant-lock';
 import { stripTenantId } from '@/lib/api/strip-tenant-id';
 import { parseV1Write, refOrNull } from '@/lib/api/v1-write';
 import { v1CreateContactSchema } from '@/lib/api/schemas/v1';
-import { attachStrippedFields } from '@/lib/rbac/enforce';
+import { attachStrippedFields, enforceFieldRead } from '@/lib/rbac/enforce';
+import { checkLimit, limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
 
 function addDeprecationHeaders(response: NextResponse) {
   response.headers.set('Deprecation', 'true');
@@ -51,6 +54,10 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // #2215: an `ak_` key must actually carry the contacts:read scope.
     const scopeDenied = requireApiKeyScope(ctx, 'contacts:read');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: the role and owner rules of GET /api/tenant/contacts.
+    // Like that route, no `contacts.view` gate: everyone lists their own rows.
+    const actor = await resolveRecordActor(ctx);
+    const scope = await ownerListScope(actor, 'contacts', contacts);
     
     // Rate limiting
     const rateCheck = await limiters.contacts.check(`contacts:${ctx.tenantId}`);
@@ -69,7 +76,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     // Build where clause
     let whereClause = and(
       eq(contacts.tenantId, ctx.tenantId),
-      sql`${contacts.deletedAt} IS NULL`
+      sql`${contacts.deletedAt} IS NULL`,
+      scope,
     );
 
     if (search) {
@@ -112,7 +120,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     .from(contacts)
     .where(and(
       eq(contacts.tenantId, ctx.tenantId),
-      sql`deleted_at IS NULL`
+      sql`deleted_at IS NULL`,
+      scope,
     ));
 
     const total = countResult?.total || 0;
@@ -120,7 +129,7 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     devLogger.request('GET', '/api/v1/contacts', 200, 0, undefined, ctx.userId);
 
     const response = NextResponse.json({
-      data: results,
+      data: await enforceFieldRead(actor, 'contacts', results),
       pagination: {
         total,
         limit,
@@ -147,6 +156,10 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // #2215: writes through an `ak_` key require the contacts:write scope.
     const scopeDenied = requireApiKeyScope(ctx, 'contacts:write');
     if (scopeDenied) return scopeDenied;
+    // finder4 #1: same role check as POST /api/tenant/contacts.
+    const actor = await resolveRecordActor(ctx);
+    const denied = requirePerm(actor, 'contacts.create');
+    if (denied) return denied;
     
     // Rate limiting
     const rateCheck = await limiters.contacts.check(`contacts:${ctx.tenantId}`);
@@ -158,9 +171,18 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     }
 
     // H1: Zod plus field-level write permissions, as POST /api/tenant/contacts.
-    const parsed = await parseV1Write(ctx, 'contacts', await readJsonBody(request), v1CreateContactSchema);
+    const parsed = await parseV1Write(actor, 'contacts', await readJsonBody(request), v1CreateContactSchema);
     if (parsed instanceof NextResponse) return parsed;
     const { data: body, stripped } = parsed;
+
+    // finder3 #9: this door never read maxContacts, so an API key could create
+    // contacts past the plan limit. Same two halves as POST /api/tenant/contacts:
+    // the pre-flight records the violation and alerts the owner, and the ceiling
+    // is re-read under the tenant row lock so two concurrent creates can't both
+    // take the last slot.
+    const overLimit = await checkLimit(ctx, 'contacts');
+    if (overLimit) return overLimit;
+    const enforceLimits = limitsEnforce(ctx);
 
     // Insert contact using Drizzle.
     //
@@ -169,8 +191,21 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // count that had already fallen behind reality. The bump is now in the same
     // transaction as the insert (#1837's rule on the tenant door): if the bump
     // fails, the contact does not commit.
-    const result = await db.transaction(async (tx) => {
+    const admission = await db.transaction(async (tx) => {
       await lockTenantRow(tx, ctx.tenantId);
+      if (enforceLimits) {
+        const [locked] = await tx
+          .select({ currentContacts: tenants.currentContacts, maxContacts: plans.maxContacts })
+          .from(tenants)
+          .innerJoin(plans, eq(plans.id, tenants.planId))
+          .where(eq(tenants.id, ctx.tenantId))
+          .limit(1)
+          .for('update');
+        const projected = (locked?.currentContacts ?? 0) + 1;
+        if (locked?.maxContacts != null && projected > locked.maxContacts) {
+          return { admitted: false as const, limit: locked.maxContacts, actual: projected };
+        }
+      }
       const [created] = await tx.insert(contacts).values({
         tenantId: ctx.tenantId,
         createdBy: ctx.userId,
@@ -193,8 +228,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
         .set({ currentContacts: sql`COALESCE(${tenants.currentContacts}, 0) + 1` })
         .where(eq(tenants.id, ctx.tenantId));
 
-      return created;
+      return { admitted: true as const, contact: created };
     });
+    if (!admission.admitted) {
+      return planLimitReachedResponse('contacts', admission.limit, admission.actual);
+    }
+    const result = admission.contact;
 
     // Trigger calculation of formula fields
     await syncCalculatedFields(ctx.tenantId, 'contact', result.id, result);
@@ -214,7 +253,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       updated_at: result.updatedAt,
     };
 
-    const response = NextResponse.json({ data: responseData }, { status: 201 });
+    const [projected] = await enforceFieldRead(actor, 'contacts', [responseData]);
+    const response = NextResponse.json({ data: projected }, { status: 201 });
     return addDeprecationHeaders(attachStrippedFields(response, stripped));
   } catch (error) {
     devLogger.error(error as Error, 'POST /api/v1/contacts');

@@ -10,7 +10,8 @@ import { getPlanDefaultLayout } from '@/lib/dashboard/layout-defaults';
 import { fetchJsonSafe } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import type { DashboardLayout } from '@/types/dashboard';
-import { Users, Handshake, FileText, Zap, ArrowRight } from 'lucide-react';
+import { Users, Handshake, FileText, Zap, ArrowRight, LayoutDashboard } from 'lucide-react';
+import { PageHeader } from '@/components/shared/page-header';
 import Link from 'next/link';
 
 function DashboardEmptyState() {
@@ -28,7 +29,7 @@ function DashboardEmptyState() {
       </div>
       <div>
         <h2 className="text-lg font-bold">Welcome to your CRM</h2>
-        <p className="text-sm text-muted-foreground/70 mt-1 max-w-md">
+        <p className="text-sm text-muted-foreground mt-1 max-w-md">
           Your dashboard is empty. Get started by adding contacts, creating deals, or setting up automations.
         </p>
       </div>
@@ -105,13 +106,12 @@ export default function DashboardClient({ tenantId, userId, planName, isAdmin }:
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, [fetchLayout, fetchStats]);
 
+  const header = <PageHeader icon={LayoutDashboard} title="Dashboard" description={<span className="capitalize">{planName} plan</span>} />;
+
   if (loadingLayout) {
     return (
       <div className="space-y-4 animate-fade-in w-full">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Dashboard</h1>
-          <p className="text-sm font-semibold text-foreground/70 capitalize">{planName} plan</p>
-        </div>
+        {header}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-32 rounded-lg bg-muted/30 animate-pulse" />
@@ -123,10 +123,7 @@ export default function DashboardClient({ tenantId, userId, planName, isAdmin }:
 
   return (
     <div className="space-y-4 animate-fade-in w-full">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight">Dashboard</h1>
-        <p className="text-sm font-semibold text-foreground/70 capitalize">{planName} plan</p>
-      </div>
+      {header}
       {/* #5252: no first-run onboarding UI; new users land on a clean dashboard. */}
       {loadError ? (
         <InlineErrorState

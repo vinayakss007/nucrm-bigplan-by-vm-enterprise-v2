@@ -16,6 +16,7 @@
  * and asserted.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 
 // ── Captured side effects ────────────────────────────────────────────────────
 const sendEmail = vi.fn().mockResolvedValue({ success: true, provider: 'resend', messageId: 'msg-1' });
@@ -118,6 +119,9 @@ function makeHarness(): DbHarness {
 }
 
 let harness: DbHarness;
+// #5304: outbox rows live in memory; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 vi.mock('@/drizzle/db', () => ({
   get db() {
     return harness.db;
@@ -149,6 +153,7 @@ async function run(opts: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  fakeOutbox.reset();
   vi.clearAllMocks();
   harness = makeHarness();
   sendSMS.mockResolvedValue({ success: true, messageId: 'sms-1', twilioSid: 'SM1' });

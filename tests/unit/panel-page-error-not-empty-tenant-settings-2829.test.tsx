@@ -60,6 +60,12 @@ type QueryResult = {
 /** url → the result the page should see for that read. */
 const registry = vi.hoisted(() => ({ byUrl: {} as Record<string, QueryResult> }));
 
+// The settings layout supplies this identity; the Org Admin page gates on it.
+vi.mock('@/components/tenant/settings/settings-identity', async (orig) => ({
+  ...(await orig<typeof import('@/components/tenant/settings/settings-identity')>()),
+  useSettingsIdentity: () => ({ isAdmin: true, failed: false, ready: true, can: () => true }),
+  useSettingsPermission: () => true,
+}));
 vi.mock('@/lib/query/client', () => ({
   useApiQuery: (_key: unknown, url: string) =>
     registry.byUrl[url] ?? (url === '/api/tenant/me'

@@ -209,7 +209,7 @@ jobs:
       LAUNCH_GATE_STRICT: "1"
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_release
           POSTGRES_USER: postgres

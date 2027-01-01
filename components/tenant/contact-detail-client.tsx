@@ -12,7 +12,7 @@ import {
   MessageSquare, PhoneCall, AtSign, Calendar, Briefcase, X, Trash2,
   CheckCircle, Plus, ChevronDown, Star,
   Clock, User, History, Ticket, ListChecks,
-  FileText, ShoppingCart, FileSignature, RefreshCw, DollarSign,
+  FileText, ShoppingCart, FileSignature, RefreshCw, DollarSign, type LucideIcon,
 } from 'lucide-react';
 import { loadPanelList } from './contact-detail-panel-loader';
 import { cn, formatCurrency, formatDateTimeShort, formatDate, formatRelativeTime, localInputToIso, goBackOr } from '@/lib/utils';
@@ -24,13 +24,16 @@ import { fetchJsonOrThrow, expectedVersion } from '@/lib/fetch-json';
 import { showSaveError } from '@/components/shared/record-conflict-toast';
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import type { Company } from '@/types';
-import type { LucideIcon } from 'lucide-react';
+import ContactEmailThreads from './contact-email-threads';
 import type {
   ActivityRow, BillingDoc, CallLogRow, ContactDeal, ContactDetailData,
   ContactLeadRow, ContactTask, FollowUpRow, HistoryEntry, TicketRow,
 } from './contact-detail-types';
 import { QuickAddDeal } from './quick-add-deal';
+import { QuickAddTask, type TeamMemberOption } from './quick-add-task';
 import { orderRecordTabs } from './records/record-tab-order';
+import CustomFieldsPanel from './records/custom-fields-panel';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 // ── Types ─────────────────────────────────────────────────────
 interface ContactFormState {
   [key: string]: unknown;
@@ -61,11 +64,6 @@ interface ContactFormState {
   company_name?: string | null;
   assigned_name?: string | null;
   created_by_name?: string | null;
-}
-
-interface TeamMemberOption {
-  user_id: string;
-  full_name: string | null;
 }
 
 // ── Constants ─────────────────────────────────────────────────
@@ -102,55 +100,6 @@ const ACTIVITY_ICONS: Record<string, LucideIcon> = {
   note:MessageSquare, call:PhoneCall, email:AtSign, meeting:Calendar,
   task:CheckCircle, deal_update:Briefcase, contact_created:Star,
 };
-
-// ── QuickAdd: Task inline ──────────────────────────────────────
-function QuickAddTask({ contactId, _contactName, teamMembers, onAdded }: {
-  contactId: string;
-  _contactName: string;
-  teamMembers: TeamMemberOption[];
-  onAdded: (task: ContactTask) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ title:'', priority:'medium', due_date:'', assigned_to:'' });
-  const [saving, setSaving] = useState(false);
-  const inp = "w-full px-3 py-2 rounded-lg border border-border bg-transparent text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault(); setSaving(true);
-    try {
-      const data = await fetchJsonOrThrow<{ data: ContactTask }>('/api/tenant/tasks', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ ...form, contact_id: contactId }),
-      });
-      toast.success('Task created'); setOpen(false); setForm({ title:'', priority:'medium', due_date:'', assigned_to:'' }); onAdded(data.data);
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed to create task'); }
-    setSaving(false);
-  };
-  return (
-    <div>
-      <button onClick={() => setOpen(o => !o)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-violet-600 transition-colors py-1">
-        <Plus className="w-3.5 h-3.5" />Add Task
-      </button>
-      {open && (
-        <form onSubmit={save} className="mt-2 p-3 rounded-xl border border-border bg-card space-y-2.5">
-          <input value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} required placeholder="Task title..." className={inp} autoFocus />
-          <div className="grid grid-cols-2 gap-2">
-            <select value={form.priority} onChange={e=>setForm(f=>({...f,priority:e.target.value}))} className={inp}>
-              <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
-            </select>
-            <input type="date" value={form.due_date} onChange={e=>setForm(f=>({...f,due_date:e.target.value}))} className={inp} />
-          </div>
-          <select value={form.assigned_to} onChange={e=>setForm(f=>({...f,assigned_to:e.target.value}))} className={inp}>
-            <option value="">Assign to...</option>
-                  {teamMembers.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
-          </select>
-          <div className="flex gap-2">
-            <button type="submit" disabled={saving} className="flex-1 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold disabled:opacity-50 transition-colors">{saving?'Saving...':'Create Task'}</button>
-            <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 rounded-lg border border-border hover:bg-accent text-xs transition-colors">Cancel</button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
 
 // ── QuickAdd: Meeting inline ───────────────────────────────────
 function QuickAddMeeting({ contactId, onAdded }: {
@@ -210,6 +159,7 @@ export default function ContactDetailClient({
   tickets?: TicketRow[]; ticketsLoadFailed?: boolean; followUps?: FollowUpRow[]; followUpsLoadFailed?: boolean;
   sourceLead?: { id: string; name: string } | null;
 }) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const [contact, setContact]       = useState(initialContact);
   const [activities, setActivities] = useState(initialActivities);
   const [deals, setDeals]           = useState(initialDeals);
@@ -535,10 +485,7 @@ export default function ContactDetailClient({
                   const cfg = getScoreTierConfig(tier);
                   return (
                     <div className={cn('mt-2 p-2 rounded-lg', cfg.bg)}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={cn('text-[11px] font-bold uppercase', cfg.color)}>{cfg.label}</span>
-                        <span className={cn('text-xs font-bold', cfg.color)}>{score}/100</span>
-                      </div>
+                      <div className="flex items-center justify-between mb-1"><span className={cn('text-[11px] font-bold uppercase', cfg.color)}>{cfg.label}</span><span className={cn('text-xs font-bold', cfg.color)}>{score}/100</span></div>
                       <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
                         <div className={cn('h-full rounded-full transition-all', cfg.bar)} style={{ width: `${Math.min(100, score)}%` }} />
                       </div>
@@ -557,12 +504,12 @@ export default function ContactDetailClient({
               {contact.notes && <p className="text-xs text-muted-foreground pt-2 border-t border-border whitespace-pre-wrap">{contact.notes}</p>}
             </div>
           )}
-
+          <CustomFieldsPanel entityType="contact" entityId={contact.id} />
           {/* Quick actions */}
           <div className="admin-card p-4 space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Quick Add</p>
-            <QuickAddTask contactId={contact.id} _contactName={`${contact.first_name} ${contact.last_name}`} teamMembers={teamMembers} onAdded={(t) => setTasks((prev) => [t, ...prev])} />
-            <QuickAddDeal contactId={contact.id} _companies={companies} onAdded={(d) => setDeals((prev) => [d, ...prev])} />
+            <QuickAddTask relation={{ contact_id: contact.id }} teamMembers={teamMembers} onAdded={(t) => setTasks((prev) => [t, ...prev])} />
+            <QuickAddDeal contactId={contact.id} companyId={contact.company_id} _companies={companies} onAdded={(d) => setDeals((prev) => [d, ...prev])} />
             <QuickAddMeeting contactId={contact.id} onAdded={(m) => {
               setActivities((prev) => [{ id:`tmp_${Date.now()}`, type:'meeting', description:`Meeting scheduled: ${m.title}`, created_at:new Date().toISOString(), full_name:'You' }, ...prev]);
             }} />
@@ -575,6 +522,7 @@ export default function ContactDetailClient({
           <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 w-full max-w-full overflow-x-auto scrollbar-thin">
             {orderRecordTabs([
               { id:'activity', label:`Conversation (${activities.length})` },
+              { id:'emails',   label:'Emails', icon: Mail },
               { id:'tasks',    label:`Tasks (${tasks.filter(t=>!t.completed).length} open)` },
               { id:'followups',label:followUpsLoadFailed?'Follow-ups':`Follow-ups (${followUps.filter(f=>f.status!=='completed'&&f.status!=='done').length} open)`, icon: ListChecks },
               { id:'leads',    label:`Leads${contactLeads.length ? ` (${contactLeads.length})` : ''}` },
@@ -592,7 +540,6 @@ export default function ContactDetailClient({
               </button>
             ))}
           </div>
-
           {/* ── ACTIVITY TAB ── */}
           {activeTab === 'activity' && (
             <div className="space-y-3">
@@ -706,7 +653,7 @@ export default function ContactDetailClient({
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
                 <p className="text-sm font-semibold">Tasks</p>
-                <QuickAddTask contactId={contact.id} _contactName={`${contact.first_name} ${contact.last_name}`} teamMembers={teamMembers} onAdded={(t) => {  setTasks((prev) => [t, ...prev])}} />
+                <QuickAddTask relation={{ contact_id: contact.id }} teamMembers={teamMembers} onAdded={(t) => setTasks((prev) => [t, ...prev])} />
               </div>
               {!tasks.length ? (
                 <div className="px-5 py-10 text-center text-sm text-muted-foreground">No tasks yet — create one above</div>
@@ -762,7 +709,7 @@ export default function ContactDetailClient({
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
                 <p className="text-sm font-semibold">Deals</p>
-                <QuickAddDeal contactId={contact.id} _companies={companies} onAdded={(d) => {  setDeals((prev) => [d, ...prev])}} />
+                <QuickAddDeal contactId={contact.id} companyId={contact.company_id} _companies={companies} onAdded={(d) => {  setDeals((prev) => [d, ...prev])}} />
               </div>
               {!deals.length ? (
                 <div className="px-5 py-10 text-center text-sm text-muted-foreground">No deals yet — create one above</div>
@@ -778,14 +725,14 @@ export default function ContactDetailClient({
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-base font-bold text-violet-600">{formatCurrency(Number(d.value))}</p>
+                        <p className="text-base font-bold text-violet-600">{formatCurrency(Number(d.value), workspaceCurrency)}</p>
                         <p className="text-xs text-muted-foreground">{formatRelativeTime(d.created_at)}</p>
                       </div>
                     </Link>
                   ))}
                   <div className="px-5 py-3 bg-muted/20 flex items-center justify-between">
                     <span className="text-xs font-semibold text-muted-foreground">Total pipeline</span>
-                    <span className="text-sm font-bold">{formatCurrency(deals.filter((d)=>!['lost'].includes(d.stage ?? '')).reduce((s, d)=>s+Number(d.value),0))}</span>
+                    <span className="text-sm font-bold">{formatCurrency(deals.filter((d)=>!['lost'].includes(d.stage ?? '')).reduce((s, d)=>s+Number(d.value),0), workspaceCurrency)}</span>
                   </div>
                 </div>
               )}
@@ -840,13 +787,13 @@ export default function ContactDetailClient({
               )}
             </div>
           )}
-
+          {activeTab === 'emails' && <ContactEmailThreads contactId={contact.id} />}
           {/* ── TICKETS TAB (#1814) ── */}
           {activeTab === 'tickets' && (
             <div className="admin-card overflow-hidden">
               <div className="px-5 py-3 border-b border-border flex items-center justify-between">
                 <p className="text-sm font-semibold">Support Tickets</p>
-                <span className="text-xs text-muted-foreground">This customer&apos;s support history</span>
+                <Link href={`/tenant/tickets?action=create&contact_id=${contact.id}`} className="text-xs font-semibold text-violet-600 hover:underline">+ New ticket</Link>
               </div>
               {ticketsLoadFailed ? (
                 <div role="alert" className="px-5 py-10 text-center text-sm text-amber-700 dark:text-amber-300">Support tickets could not be loaded — an empty list here would be a lie.</div>
@@ -1157,7 +1104,7 @@ export default function ContactDetailClient({
                               <p className="text-sm font-medium mt-0.5">{entry.label}</p>
                               <div className="flex items-center gap-3 mt-1">
                                 <span className="text-xs text-muted-foreground flex items-center gap-1"><Calendar className="w-3 h-3" />{formatDate(entry.date)}</span>
-                                <span className="text-sm font-bold text-violet-600">{formatCurrency(entry.amount)}</span>
+                                <span className="text-sm font-bold text-violet-600">{formatCurrency(entry.amount, workspaceCurrency)}</span>
                               </div>
                             </div>
                             <div className="flex gap-1 max-md:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity shrink-0">

@@ -38,7 +38,7 @@ function WidgetEmpty({ message }: { message: string }) {
   return (
     <div className="admin-card p-4 flex flex-col items-center justify-center gap-2 text-center min-h-[120px]">
       <Inbox className="w-5 h-5 text-muted-foreground/40" />
-      <p className="text-xs font-medium text-muted-foreground/70">{message}</p>
+      <p className="text-xs font-medium text-muted-foreground">{message}</p>
     </div>
   );
 }

@@ -17,6 +17,9 @@ import { withTenantContext, withUserContext } from '@/lib/db/rls';
 import { loginRequiresTwoFactorEnrollment } from '@/lib/auth/two-factor-policy';
 import { TWO_FACTOR_ENROLLMENT_SCOPE, TWO_FACTOR_ENROLLMENT_SESSION_DAYS, TWO_FACTOR_SETUP_PATH } from '@/lib/auth/two-factor-enrollment';
 import { withPortalLookupContext } from '@/lib/db/portal-lookup-context';
+import { inviteRoleCeilingDenial, readInviterAuthority } from '@/lib/auth/invite-role-ceiling';
+import { limitsEnforce, planLimitReachedResponse } from '@/lib/usage/middleware';
+import { admitSeat } from '@/lib/usage/seats';
 
 const schema = z.object({ token: z.string().min(1) });
 
@@ -80,7 +83,11 @@ export async function POST(request: NextRequest) {
     // `NO_USER_SENTINEL`. The email check returns as data and is answered outside,
     // the #2446 rule that no branch may reply while the transaction still holds a
     // half-done join.
-    type Outcome = 'email_mismatch' | { totpEnabled: boolean | null; isSuperAdmin: boolean | null };
+    type Outcome =
+      | 'email_mismatch'
+      | { refused: string }
+      | { seatLimit: number; seatActual: number }
+      | { totpEnabled: boolean | null; isSuperAdmin: boolean | null };
     const outcome = await withTenantContext(inv.tenantId, userId, async (tx): Promise<Outcome> => {
       const user = await tx.query.users.findFirst({
         where: eq(users.id, userId),
@@ -95,8 +102,40 @@ export async function POST(request: NextRequest) {
           eq(roles.tenantId, inv.tenantId),
           eq(roles.slug, inv.roleSlug)
         ),
-        columns: { id: true }
+        columns: { id: true, permissions: true }
       });
+
+      // finder3 #5: re-check the role ceiling against the inviter's role NOW. A
+      // manager's admin invitation from before this fix, or one sent by someone
+      // since demoted or removed, does not grant more than they could today.
+      const inviter = await readInviterAuthority(tx, inv.tenantId, inv.invitedBy);
+      if (!inviter) {
+        return { refused: 'The person who invited you no longer has access to this workspace. Ask an admin to invite you again.' };
+      }
+      const ceiling = inviteRoleCeilingDenial(inviter, { slug: inv.roleSlug, permissions: role?.permissions });
+      if (ceiling) {
+        return { refused: 'This invitation grants a role its sender can no longer give. Ask an admin to invite you again.' };
+      }
+      // An admin removed this member: only an admin's invitation brings them back.
+      const [prior] = await tx
+        .select({ status: tenantMembers.status })
+        .from(tenantMembers)
+        .where(and(
+          eq(tenantMembers.tenantId, inv.tenantId),
+          eq(tenantMembers.userId, userId),
+          isNull(tenantMembers.deletedAt),
+        ))
+        .limit(1);
+      if (prior?.status === 'removed' && !inviter.isAdmin) {
+        return { refused: 'Your access to this workspace was removed. Only an admin can invite you back.' };
+      }
+      // finder3 #9: accepting takes a seat, so check it here (after the role
+      // ceiling), under the tenant row lock and in the transaction that writes the
+      // membership. An already-active member re-accepting takes no new seat.
+      if (prior?.status !== 'active' && limitsEnforce({ isSuperAdmin: user.isSuperAdmin === true, tenantId: inv.tenantId })) {
+        const seat = await admitSeat(tx, inv.tenantId, { countPendingInvites: false });
+        if (!seat.admitted) return { seatLimit: seat.limit, seatActual: seat.actual };
+      }
 
       // Upsert tenant member
       await tx.insert(tenantMembers)
@@ -150,6 +189,12 @@ export async function POST(request: NextRequest) {
 
     if (outcome === 'email_mismatch') {
       return NextResponse.json({ error: 'This invitation is for a different email address' }, { status: 403 });
+    }
+    if ('refused' in outcome) {
+      return NextResponse.json({ error: outcome.refused }, { status: 403 });
+    }
+    if ('seatLimit' in outcome) {
+      return planLimitReachedResponse('users', outcome.seatLimit, outcome.seatActual);
     }
 
     // #5303: accepting moved users.last_tenant_id to this workspace, so the

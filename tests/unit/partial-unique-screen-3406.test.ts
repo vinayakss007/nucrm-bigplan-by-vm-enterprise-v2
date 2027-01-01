@@ -319,13 +319,24 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // (email_messages.metadata) makes it 163; #5184's 0161 (audit_logs chain
     // unique index, partial on deleted_at) makes it 164, uniqueOnSoft 65, partial 40;
     // #5206's 0162 (plan display names, data only, no index) makes it 165;
-    // 0163 (scheduled_workflow_occurrences, no soft delete, absolute unique) makes it 166.
+    // 0163 (scheduled_workflow_occurrences, no soft delete, absolute unique) makes it 166;
+    // #5306's 0164 (lower() host indexes on tenants, a table already counted
+    // as unique-on-soft and partial) makes it 167;
+    // #5304's 0165 (workflow_action_outbox, no soft delete, no unique) makes it 168;
+    // #5401's 0166 (foreign-key delete rules only, no index) makes it 169;
+    // #5377's 0167 (outbox automation_run_id, a non-unique index) makes it 170;
+    // 0168 (e-signature signer token hashes, data and policy only) makes it 171;
+    // #5476's 0169 ((tenant_id, id) composite-FK targets on contacts, companies and
+    // deals, absolute by design) makes it 172, uniqueOnSoft 68, absolute 28;
+    // 0170 (sweep + VALIDATE of 0169's FKs, no index) makes it 173;
+    // 0171 (default role permissions, data only, no index) makes it 174;
+    // #5476's 0172 (same-workspace link triggers, no index) makes it 175.
     expect(report.totals).toEqual({
-      migrations: 166,
+      migrations: 175,
       softTables: 209,
-      uniqueOnSoft: 65,
+      uniqueOnSoft: 68,
       partial: 40,
-      absolute: 25,
+      absolute: 28,
       conflictSites: expect.any(Number),
     });
   });

@@ -32,7 +32,8 @@ import { logAudit } from '@/lib/audit';
 import { sendEmail } from '@/lib/email/service';
 import { renderEmailLayout } from '@/lib/email/layout';
 import { sanitizeHTMLServer } from '@/lib/sanitize';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { invoiceSendBodySchema } from '@/lib/api/schemas/api-b-2';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 export const POST = withApiRoute(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
@@ -50,17 +51,21 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     const { id } = await params;
     if (!id) return NextResponse.json({ error: 'Invoice ID required' }, { status: 400 });
 
+    // The body is optional: a missing or unparseable one is treated as `{}`.
+    let rawBody: unknown = {};
+    try {
+      rawBody = await readJsonBody(req);
+    } catch (err) {
+      void logError({ error: err, context: 'invoices/[id]/send POST body parse' });
+    }
+    const parsed = validateBody(invoiceSendBodySchema, rawBody ?? {});
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+
     const invoice = await db.query.invoices.findFirst({
       where: and(eq(invoices.id, id), eq(invoices.tenantId, ctx.tenantId), isNull(invoices.deletedAt)),
     });
     if (!invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
-
-    let body: { to_email?: string; message?: string } = {};
-    try {
-      body = await readJsonBody(req) as { to_email?: string; message?: string };
-    } catch (err) {
-      void logError({ error: err, context: 'invoices/[id]/send POST body parse' });
-    }
 
     // Resolve email
     let toEmail = body.to_email?.trim() || null;
@@ -95,7 +100,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
     let emailResult: { success: boolean; provider?: string; error?: string } | null = null;
     try {
       emailResult = await sendEmail({
-        to: toEmail,
+        to: toEmail, tenantId: ctx.tenantId,
         subject: `Invoice: ${invoice.title || invoice.invoiceNumber}`,
         html: renderEmailLayout({
           title: `Invoice: ${invoice.title || invoice.invoiceNumber}`,

@@ -14,7 +14,8 @@ import { setIncludeDeleted, clearIncludeDeleted } from '@/lib/db/rls';
 import { logError } from '@/lib/errors-server';
 import { logAudit } from '@/lib/audit';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { trashRestoreBodySchema, trashDeleteBodySchema } from '@/lib/api/schemas/rest-4';
 import { validateBulkSize } from '@/lib/api/bulk-operations';
 import { MAX_BULK_RESTORE, TRASH_TABLES, restoreTrashRow, trashScope } from '@/lib/trash/restore';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -192,7 +193,9 @@ export const PATCH = withApiRoute(async (req: NextRequest) => {
     const ctx = await requireAuth(req);
     if (ctx instanceof NextResponse) return ctx;
 
-    const rawBody = await readJsonBody(req);
+    const parsed = validateBody(trashRestoreBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const rawBody = parsed.data;
 
     if (rawBody.items !== undefined) {
       if (!Array.isArray(rawBody.items)) {
@@ -299,7 +302,9 @@ export const DELETE = withApiRoute(async (req: NextRequest) => {
     if (ctx instanceof NextResponse) return ctx;
     if (!ctx.isAdmin) return NextResponse.json(apiFail('FORBIDDEN', 'Admin required to permanently delete'), { status: 403 });
 
-    const { id, resource_type, purge_all } = await readJsonBody(req);
+    const parsed = validateBody(trashDeleteBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const { id, resource_type, purge_all } = parsed.data;
     if (!ctx.isAdmin && purge_all) {
       // purge_all needs the tombstone-read GUC; if the caller somehow bypassed
       // the isAdmin gate above (it cannot, but the GUC is session-scoped and a

@@ -16,6 +16,7 @@ import {
 import { confirmThen } from '@/components/ui/confirm-dialog';
 import InlineErrorState from '@/components/shared/inline-error-state';
 import { cn, formatDateTimeShort } from '@/lib/utils';
+import { formatMoney } from '@/lib/currency';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Quote {
@@ -51,11 +52,9 @@ interface LineItem {
   sort_order?: number;
 }
 
-function fmtCurrency(amt: string | number | null | undefined): string {
-  if (amt == null) return '$0.00';
-  const n = typeof amt === 'string' ? parseFloat(amt) : amt;
-  if (!isFinite(n)) return '$0.00';
-  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+// #5402: the offer's own currency, sent by GET /api/tenant/quotes/[id].
+function fmtCurrency(amt: string | number | null | undefined, currency: string | null | undefined): string {
+  return formatMoney(amt, currency);
 }
 
 interface OfferResponse {
@@ -63,6 +62,7 @@ interface OfferResponse {
   line_items?: LineItem[];
   lineItems?: LineItem[];
   data?: Quote;
+  currency?: string;
 }
 
 export default function OfferDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -86,6 +86,7 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
   const quote: Quote | undefined =
     resp && 'quote' in resp ? resp.quote : resp?.data ?? (data as Quote | undefined);
   const items: LineItem[] = resp?.line_items ?? resp?.lineItems ?? [];
+  const money = (amt: string | number | null | undefined) => fmtCurrency(amt, resp?.currency);
 
   // #2872: the read and the writes used to share one displayed-error variable, the action's
   // message falling back to a generic outage sentence. A refresh refused right after a send
@@ -369,16 +370,16 @@ export default function OfferDetailPage({ params }: { params: Promise<{ id: stri
                   <tr key={it.id} className="border-b border-border/30 last:border-0">
                     <td className="py-2 font-medium">{it.description}</td>
                     <td className="py-2 text-right tabular-nums">{it.quantity}</td>
-                    <td className="py-2 text-right tabular-nums">{fmtCurrency(it.unit_price ?? it.unitPrice ?? null)}</td>
-                    <td className="py-2 text-right tabular-nums font-semibold">{fmtCurrency(it.total)}</td>
+                    <td className="py-2 text-right tabular-nums">{money(it.unit_price ?? it.unitPrice ?? null)}</td>
+                    <td className="py-2 text-right tabular-nums font-semibold">{money(it.total)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot className="border-t border-border/70">
-                <tr><td colSpan={3} className="pt-2 text-right text-xs text-muted-foreground">Subtotal</td><td className="pt-2 text-right tabular-nums">{fmtCurrency(quote.subtotal)}</td></tr>
-                <tr><td colSpan={3} className="text-right text-xs text-muted-foreground">Discount</td><td className="text-right tabular-nums">−{fmtCurrency(quote.discount)}</td></tr>
-                <tr><td colSpan={3} className="text-right text-xs text-muted-foreground">Tax</td><td className="text-right tabular-nums">{fmtCurrency(quote.tax)}</td></tr>
-                <tr><td colSpan={3} className="pt-2 text-right text-sm font-bold">Total</td><td className="pt-2 text-right tabular-nums font-bold">{fmtCurrency(quote.totalAmount)}</td></tr>
+                <tr><td colSpan={3} className="pt-2 text-right text-xs text-muted-foreground">Subtotal</td><td className="pt-2 text-right tabular-nums">{money(quote.subtotal)}</td></tr>
+                <tr><td colSpan={3} className="text-right text-xs text-muted-foreground">Discount</td><td className="text-right tabular-nums">−{money(quote.discount)}</td></tr>
+                <tr><td colSpan={3} className="text-right text-xs text-muted-foreground">Tax</td><td className="text-right tabular-nums">{money(quote.tax)}</td></tr>
+                <tr><td colSpan={3} className="pt-2 text-right text-sm font-bold">Total</td><td className="pt-2 text-right tabular-nums font-bold">{money(quote.totalAmount)}</td></tr>
               </tfoot>
             </table>
             </div>

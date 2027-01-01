@@ -20,7 +20,8 @@ import { deals, dealStages, pipelines, tenantMembers, segments, segmentMembers, 
 import { eq, and, inArray, sql, or, ilike, isNull } from 'drizzle-orm';
 import { logAudit, bulkIdsAudit } from '@/lib/audit';
 import { logError } from '@/lib/errors-server';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { dealsBulkBodySchema } from '@/lib/api/schemas/api-b-1';
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
@@ -40,10 +41,12 @@ export const POST = withApiRoute(async (req: NextRequest) => {
     if (auth instanceof NextResponse) return auth;
     ctx = auth;
 
-    const body = await readJsonBody(req);
-    const { action, payload = {} } = body;
+    const parsed = validateBody(dealsBulkBodySchema, await readJsonBody(req));
+    if (parsed instanceof NextResponse) return parsed;
+    const body = parsed.data;
+    const { action, payload } = body;
     const selectAll = body.selectAll === true;
-    const filters = body.filters as { q?: string; pipeline_id?: string; stage_id?: string; assigned_to?: string } | undefined;
+    const filters = body.filters;
 
     let deal_ids: string[] = body.deal_ids ?? [];
 
@@ -108,7 +111,7 @@ export const POST = withApiRoute(async (req: NextRequest) => {
       stage: ['stage_id'],
       close: ['stage_id'],
     };
-    const watched = BULK_WATCHED_FIELDS[action as string];
+    const watched = BULK_WATCHED_FIELDS[action];
     if (watched) {
       const { stripped } = await enforceFieldWrite(
         ctx, 'deals', Object.fromEntries(watched.map((f) => [f, true])),

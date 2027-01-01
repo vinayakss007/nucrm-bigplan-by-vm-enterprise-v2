@@ -31,7 +31,7 @@ interface RelatedDef {
 
 export const RELATED_DEFS: Record<RelatedKind, RelatedDef> = {
   tasks: { title: 'Tasks', api: '/api/tenant/tasks', listHref: '/tenant/tasks', addHref: '/tenant/tasks?action=create', addLabel: 'Add task', empty: 'No tasks for this company' },
-  tickets: { title: 'Tickets', api: '/api/tenant/tickets', listHref: '/tenant/tickets', addHref: '/tenant/tickets', addLabel: 'Add ticket', empty: 'No tickets for this company' },
+  tickets: { title: 'Tickets', api: '/api/tenant/tickets', listHref: '/tenant/tickets', addHref: '/tenant/tickets?action=create', addLabel: 'Add ticket', empty: 'No tickets for this company' },
   quotes: { title: 'Quotes', api: '/api/tenant/quotes', listHref: '/tenant/quotes', addHref: '/tenant/quotes?new=1', addLabel: 'Add quote', empty: 'No quotes for this company' },
 };
 
@@ -104,7 +104,7 @@ function RelatedSection({ kind, companyId, canAdd }: { kind: RelatedKind; compan
               <Plus className="w-3 h-3" />{def.addLabel}
             </Link>
           )}
-          <Link href={def.listHref} className="text-xs text-muted-foreground hover:text-violet-600 hover:underline">View all</Link>
+          <Link href={`${def.listHref}?company_id=${encodeURIComponent(companyId)}`} className="text-xs text-muted-foreground hover:text-violet-600 hover:underline">View all</Link>
         </div>
       </div>
       {state.status === 'loading' ? (

@@ -12,12 +12,14 @@ import { requireAuth } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
 import {
   sessions, invitations, passwordResets, errorLogs,
-  contacts, deals, companies, tasks, leads,
+  contacts, deals, companies, tasks, leads, supportTickets,
 } from '@/drizzle/schema';
 import { lt, and, isNull, eq, sql } from 'drizzle-orm';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { reconcileStaleImpersonations } from '@/lib/auth/impersonation-reconcile';
-import { withSecurityContext } from '@/lib/db/rls';
+import { setIncludeDeleted, withSecurityContext } from '@/lib/db/rls';
+import { logger } from '@/lib/logger';
+import { ticketConfirmationTtlDays, unconfirmedTicketSql } from '@/lib/tickets/unconfirmed';
 import { sweepTenants } from '@/lib/cron/tenant-scope';
 import { apiFail } from '@/lib/api/api-envelope';
 
@@ -190,6 +192,9 @@ const cronRouteHandler = withApiRoute(async (request: NextRequest) => {
     let trashRows = 0;
     let trashPurgeRuns = 0;
     let leadsPurged = 0;
+    const ticketTtlDays = ticketConfirmationTtlDays();
+    const ticketCutoff = new Date(Date.now() - ticketTtlDays * 24 * 60 * 60 * 1000);
+    let unconfirmedTickets = 0;
 
     const sweep = await sweepTenants('cron/cleanup', async (tenantId) => {
       // Invitations older than 7 days and never accepted.
@@ -216,6 +221,32 @@ const cronRouteHandler = withApiRoute(async (request: NextRequest) => {
         leadsPurged += purgedLeads.rowCount ?? 0;
       } catch (err) {
         void logError({ error: err, context: `cron/cleanup purge-leads tenant=${tenantId}`, level: 'warning' });
+      }
+
+      // #5446: anonymous public tickets never confirmed by email within
+      // TICKET_CONFIRMATION_TTL_DAYS are soft-deleted (into trash, so the 30-day
+      // retention above applies to them later). Only tickets that are still
+      // unconfirmed: a confirmation in the gap flips `verified` and is kept.
+      try {
+        const expired = await db.transaction(async (tx) => {
+          // 0146's WITH CHECK refuses a new tombstone unless the transaction opts in.
+          await setIncludeDeleted(tx);
+          return tx.update(supportTickets)
+            .set({ deletedAt: new Date(), updatedAt: new Date() })
+            .where(and(
+              eq(supportTickets.tenantId, tenantId),
+              isNull(supportTickets.deletedAt),
+              unconfirmedTicketSql(supportTickets.metadata),
+              lt(supportTickets.createdAt, ticketCutoff),
+            ))
+            .returning({ id: supportTickets.id });
+        });
+        if (expired.length > 0) {
+          logger.info('[cron/cleanup] soft-deleted unconfirmed public tickets', { tenantId, count: expired.length, ttlDays: ticketTtlDays });
+        }
+        unconfirmedTickets += expired.length;
+      } catch (err) {
+        void logError({ error: err, context: `cron/cleanup unconfirmed-tickets tenant=${tenantId}`, level: 'warning' });
       }
 
       // Rows purge_trash() would permanently delete for THIS tenant. The
@@ -248,10 +279,10 @@ const cronRouteHandler = withApiRoute(async (request: NextRequest) => {
         trashRows += n;
         trashPurgeRuns++;
       } catch (err) {
-        // A NO ACTION FK from a non-tenant-scoped referrer (contact_merge_history,
-        // ai_email_drafts) aborts the statement. Keep it non-fatal for the rest
-        // of the fleet, but say so: the rows are still in trash, unrecoverable
-        // only by fixing the referrer.
+        // A NO ACTION FK onto a purged row aborts the statement; 0166 (#5401)
+        // made the last known ones (contact_merge_history, ai_email_drafts)
+        // SET NULL. Keep a new one non-fatal for the rest of the fleet, but say
+        // so: the rows stay in trash until that referrer is fixed.
         void logError({ error: err, context: `cron/cleanup purge-trash tenant=${tenantId}`, level: 'warning' });
       }
     });
@@ -259,6 +290,7 @@ const cronRouteHandler = withApiRoute(async (request: NextRequest) => {
     r['trash_rows_deleted'] = trashRows;
     r['trash_purge_runs'] = trashPurgeRuns;
     r['leads_purged'] = leadsPurged;
+    r['unconfirmed_tickets_deleted'] = unconfirmedTickets;
 
     // 4. Reconcile stale impersonation memberships (#1911): impersonation
     // sessions past the 24h token TTL whose stop never ran get their

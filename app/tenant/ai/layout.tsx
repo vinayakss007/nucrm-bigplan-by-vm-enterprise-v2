@@ -110,7 +110,7 @@ export default function AILayout({ children }: { children: React.ReactNode }) {
                     {item.desc && (
                       <p className={cn(
                         'text-[11px] mt-0.5 truncate',
-                        active ? 'text-violet-600/70 dark:text-violet-400/70' : 'text-muted-foreground/70',
+                        active ? 'text-violet-600/70 dark:text-violet-400/70' : 'text-muted-foreground',
                       )}>{item.desc}</p>
                     )}
                   </div>

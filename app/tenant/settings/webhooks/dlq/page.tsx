@@ -5,6 +5,7 @@
  */
 'use client';
 import { useState } from 'react';
+import { AdminOnlyNotice } from '@/components/tenant/settings/admin-only-notice';
 import { formatDateTimeShort } from '@/lib/utils';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
@@ -32,7 +33,7 @@ import { useSettingsIdentity } from '@/components/tenant/settings/settings-ident
 const limit = 20;
 
 export default function WebhookDLQPage() {
-  // #5021: retry/purge answer 403 unless the caller is an admin (reads are open); hide them, don't 403 after the click.
+  // #5021: retry/purge answer 403 unless the caller is an admin; hide them, don't 403 after the click. The reads are admin-only too (finder4 #7).
   const { isAdmin, ready: identityReady } = useSettingsIdentity();
   const canManage = !identityReady || isAdmin;
   const queryClient = useQueryClient();
@@ -43,6 +44,7 @@ export default function WebhookDLQPage() {
   const { data, isLoading: loading, error: dlqError, refetch } = useApiQuery<{ data?: DLQEntry[]; total?: number }>(
     ['tenant', 'webhooks', 'dlq', { page }],
     `/api/tenant/webhooks/dlq?${new URLSearchParams({ page: String(page), limit: String(limit) })}`,
+    { enabled: canManage },
   );
   const entries: DLQEntry[] = data?.data ?? [];
   const total = data?.total ?? 0;
@@ -95,6 +97,9 @@ export default function WebhookDLQPage() {
       purgeMutation.mutate(id);
     });
   };
+
+  // finder4 #7: the reads are admin-only too; say so instead of showing a 403.
+  if (identityReady && !isAdmin) return <AdminOnlyNotice what="failed webhook deliveries" />;
 
   return (
     <div className="space-y-6 animate-fade-in">

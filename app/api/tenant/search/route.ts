@@ -7,11 +7,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { escapeLike } from '@/lib/api/sanitize-like';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
-import { requireAuth } from '@/lib/auth/middleware';
+import { requireAuth, requireModule, can } from '@/lib/auth/middleware';
+import { isUuid } from '@/lib/id';
 import { db } from '@/drizzle/db';
-import { contacts, leads, deals, dealStages, companies } from '@/drizzle/schema';
+import { contacts, leads, deals, dealStages, companies, supportTickets, invoices, quotes } from '@/drizzle/schema';
 import { tasks } from '@/drizzle/schema';
-import { eq, and, or, ilike, desc, sql, asc } from 'drizzle-orm';
+import { eq, and, or, ilike, desc, sql, asc, isNull } from 'drizzle-orm';
 import { notArchived } from '@/lib/api/deals-archive-filter';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
@@ -30,11 +31,11 @@ export const GET = withApiRoute(async (request: NextRequest) => {
 
     const { searchParams } = new URL(request.url);
     const q = searchParams.get('q')?.trim();
-    const type = searchParams.get('type') ?? 'all'; // all | contacts | deals | companies | tasks
+    const type = searchParams.get('type') ?? 'all'; // all | contacts | leads | deals | companies | tasks | tickets | invoices | quotes
     const { limit } = parseLimitOffset(searchParams, { defaultLimit: 20, maxLimit: 50 });
 
     if (!q || q.length < 1) {
-      return NextResponse.json({ contacts: [], leads: [], deals: [], companies: [], tasks: [], total: 0 });
+      return NextResponse.json({ contacts: [], leads: [], deals: [], companies: [], tasks: [], tickets: [], invoices: [], quotes: [], total: 0 });
     }
 
     const pattern = `%${escapeLike(q)}%`;
@@ -51,7 +52,26 @@ export const GET = withApiRoute(async (request: NextRequest) => {
     const dealScope = ownerScope(ctx, 'deals.view_all', deals);
     const taskScope = ownerScope(ctx, 'tasks.view_all', tasks);
 
-    const [contactResults, leadResults, dealResults, companyResults, taskResults] = await Promise.all([
+    // Flow review finding 8: a customer cites "INV-0042" or a ticket subject, and
+    // search had no branch for documents. Each branch runs only when the caller
+    // could open that list: the same `.view` permission and module gate as
+    // tickets/route.ts, invoices/route.ts and quotes/route.ts. Without it the
+    // branch is skipped (empty array), never a 403 for the whole search. Those
+    // list routes have no owner scope, only the tenant and tombstone filters,
+    // so these branches carry exactly those.
+    const wants = (t: string) => type === 'all' || type === t;
+    const [ticketsOn, invoicesOn, quotesOn] = await Promise.all([
+      wants('tickets') && can(ctx, 'tickets.view')
+        ? requireModule(ctx, 'service-helpdesk').then((deny) => deny === null) : false,
+      wants('invoices') && can(ctx, 'invoices.view'),
+      wants('quotes') && can(ctx, 'quotes.view')
+        ? requireModule(ctx, 'sales-quotes').then((deny) => deny === null) : false,
+    ]);
+    // Tickets have no number column; the id in the ticket URL is the number a
+    // customer can quote, so an exact UUID matches by id as well as by subject.
+    const ticketIdMatch = isUuid(q) ? eq(supportTickets.id, q) : undefined;
+
+    const [contactResults, leadResults, dealResults, companyResults, taskResults, ticketResults, invoiceResults, quoteResults] = await Promise.all([
       (type === 'all' || type === 'contacts')
         ? db.select({
             id: contacts.id,
@@ -197,6 +217,65 @@ export const GET = withApiRoute(async (request: NextRequest) => {
           .orderBy(asc(tasks.dueDate))
           .limit(limit)
         : Promise.resolve([] as unknown as Awaited<ReturnType<typeof db.select>>),
+
+      ticketsOn
+        ? db.select({
+            id: supportTickets.id,
+            subject: supportTickets.subject,
+            status: supportTickets.status,
+            first_name: contacts.firstName,
+            last_name: contacts.lastName,
+          })
+          .from(supportTickets)
+          .leftJoin(contacts, eq(contacts.id, supportTickets.contactId))
+          .where(and(
+            eq(supportTickets.tenantId, tid),
+            isNull(supportTickets.deletedAt),
+            or(ilike(supportTickets.subject, pattern), ticketIdMatch),
+          ))
+          .orderBy(desc(supportTickets.createdAt))
+          .limit(limit)
+        : Promise.resolve([]),
+
+      invoicesOn
+        ? db.select({
+            id: invoices.id,
+            invoice_number: invoices.invoiceNumber,
+            title: invoices.title,
+            status: invoices.status,
+            first_name: contacts.firstName,
+            last_name: contacts.lastName,
+          })
+          .from(invoices)
+          .leftJoin(contacts, eq(contacts.id, invoices.contactId))
+          .where(and(
+            eq(invoices.tenantId, tid),
+            isNull(invoices.deletedAt),
+            or(ilike(invoices.invoiceNumber, pattern), ilike(invoices.title, pattern)),
+          ))
+          .orderBy(desc(invoices.createdAt))
+          .limit(limit)
+        : Promise.resolve([]),
+
+      quotesOn
+        ? db.select({
+            id: quotes.id,
+            quote_number: quotes.quoteNumber,
+            title: quotes.title,
+            status: quotes.status,
+            first_name: contacts.firstName,
+            last_name: contacts.lastName,
+          })
+          .from(quotes)
+          .leftJoin(contacts, eq(contacts.id, quotes.contactId))
+          .where(and(
+            eq(quotes.tenantId, tid),
+            isNull(quotes.deletedAt),
+            or(ilike(quotes.quoteNumber, pattern), ilike(quotes.title, pattern)),
+          ))
+          .orderBy(desc(quotes.createdAt))
+          .limit(limit)
+        : Promise.resolve([]),
     ]);
 
  
@@ -216,7 +295,8 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       enforceFieldRead(ctx, 'tasks', (taskResults || []) as Record<string, unknown>[]),
     ]);
 
-    const total = [projectedContacts, projectedLeads, projectedDeals, projectedCompanies, projectedTasks]
+    const total = [projectedContacts, projectedLeads, projectedDeals, projectedCompanies, projectedTasks,
+      ticketResults, invoiceResults, quoteResults]
       .reduce((acc, r) => acc + (Array.isArray(r) ? r.length : 0), 0);
     return NextResponse.json({ 
       contacts: projectedContacts, 
@@ -224,6 +304,9 @@ export const GET = withApiRoute(async (request: NextRequest) => {
       deals: projectedDeals, 
       companies: projectedCompanies, 
       tasks: projectedTasks, 
+      tickets: ticketResults,
+      invoices: invoiceResults,
+      quotes: quoteResults,
       total, 
       query: q 
     });

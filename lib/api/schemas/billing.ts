@@ -3,6 +3,7 @@
  * Copyright (c) 2026 abetworks.in. All Rights Reserved.
  * Proprietary & confidential. Unauthorized copying or distribution is prohibited.
  */
+import { API_KEY_SCOPES } from '@/lib/auth/api-key-scopes';
 import { z } from 'zod';
 import { uuidIdSchema } from '@/lib/validation/uuid';
 import { uuid, requiredString } from './common';
@@ -55,6 +56,8 @@ export const INVOICE_STATUSES = [
 export const createInvoiceSchema = z.object({
   contact_id: uuid,
   company_id: uuid,
+  // Flow review: the deal the invoice bills, so it shows on that deal.
+  deal_id: uuid,
   issue_date: z.string().date().default(() => new Date().toISOString().split('T')[0]!),
   due_date: z.string().date().optional().nullable(),
   status: z.enum(INVOICE_STATUSES).optional().default('draft'),
@@ -77,6 +80,8 @@ export const invoiceQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   status: z.string().optional(),
   contact_id: uuidIdSchema.optional(),
+  deal_id: uuidIdSchema.optional(),
+  dealId: uuidIdSchema.optional(),
 });
 
 /**
@@ -298,7 +303,8 @@ export const updateProductSchema = createProductSchema.partial();
 // number of days. The route prefers `expires_at` when both are supplied.
 export const createApiKeySchema = z.object({
   name: requiredString.max(100),
-  scopes: z.array(z.string()).min(1, 'At least one scope required'),
+  // Audit 2026-12-30 finding 1: a fixed vocabulary, not any string.
+  scopes: z.array(z.enum(API_KEY_SCOPES as [string, ...string[]])).min(1, 'At least one scope required').max(32),
   expires_at: z.string().datetime().optional().nullable(),
   expires_in_days: z.number().int().positive().max(3650).optional().nullable(),
 });

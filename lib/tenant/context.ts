@@ -12,6 +12,9 @@ import { eq, and, or, sql, desc } from 'drizzle-orm';
 import { setTenantContext, withUserContext } from '@/lib/db/rls';
 import { withPinnedConnection } from '@/lib/db/request-connection';
 import type { TenantContext, TenantStatus, TenantSettings } from '@/types';
+import { isTrialLapsed } from '@/lib/auth/tenant-access';
+import { WORKSPACE_UNAVAILABLE_PATH, workspaceLock } from '@/lib/tenant/workspace-lock';
+import { TWO_FACTOR_SETUP_PATH, twoFactorPolicyStatus } from '@/lib/auth/two-factor-enrollment';
 
 /**
  * #1615: pin ONE PoolClient for the whole server-component context resolution
@@ -109,6 +112,7 @@ async function requireTenantCtxInner(): Promise<TenantContext> {
     .select({
       user_id: users.id,
       is_super_admin: users.isSuperAdmin,
+      totp_enabled: users.totpEnabled,
       tenant_id: tenantMembers.tenantId,
       role_slug: tenantMembers.roleSlug,
       permissions: roles.permissions,
@@ -118,6 +122,7 @@ async function requireTenantCtxInner(): Promise<TenantContext> {
       tenant_settings: tenants.settings,
       tenant_status: tenants.status,
       trial_ends_at: tenants.trialEndsAt,
+      tenant_deleted_at: tenants.deletedAt,
       current_users: tenants.currentUsers,
       current_contacts: tenants.currentContacts,
       current_deals: tenants.currentDeals,
@@ -158,8 +163,24 @@ async function requireTenantCtxInner(): Promise<TenantContext> {
   const perms: Record<string, boolean> = (row.permissions as Record<string, boolean>) ?? {};
   const isAdmin = row.role_slug === 'admin' || row.is_super_admin === true;
 
-  if (row.tenant_status === 'trial_expired' ||
-      (row.tenant_status === 'trialing' && row.trial_ends_at && new Date(row.trial_ends_at).getTime() < Date.now())) {
+  // A suspended, cancelled or soft-deleted workspace: requireAuth refuses its
+  // APIs with TENANT_INACTIVE (lib/auth/tenant-access.ts), so rendering its
+  // pages only showed a broken app. Send the user to the page that explains it
+  // and offers another workspace or sign-out. Super admins are outside tenant
+  // state, as in requireAuth.
+  if (row.is_super_admin !== true) {
+    const lock = workspaceLock({ status: row.tenant_status, deletedAt: row.tenant_deleted_at, trialEndsAt: row.trial_ends_at });
+    if (lock === 'suspended' || lock === 'closed') redirect(WORKSPACE_UNAVAILABLE_PATH);
+  }
+
+  // Audit 2026-12-30 finding 9: past the "2FA required" deadline a user without
+  // TOTP only reaches the setup page; requireAuth refuses the APIs the same way.
+  if (twoFactorPolicyStatus({ tenantSettings: row.tenant_settings, totpEnabled: row.totp_enabled, isSuperAdmin: row.is_super_admin }).enroll) {
+    redirect(TWO_FACTOR_SETUP_PATH);
+  }
+
+  // The same rule requireAuth applies to the API (lib/auth/tenant-access.ts).
+  if (isTrialLapsed(row.tenant_status, row.trial_ends_at)) {
     const { headers } = await import('next/headers');
     try {
       const headersList = await headers();

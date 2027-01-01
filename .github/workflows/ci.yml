@@ -95,7 +95,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_test
           POSTGRES_USER: postgres
@@ -140,7 +140,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_test
           POSTGRES_USER: postgres
@@ -356,7 +356,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_test
           POSTGRES_USER: postgres
@@ -935,7 +935,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_sim
           POSTGRES_USER: postgres
@@ -976,7 +976,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_chain_verify
           POSTGRES_USER: postgres
@@ -1115,7 +1115,7 @@ jobs:
       SEED_PASSWORD: ${{ format('e2e-{0}A1!', github.run_id) }}
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_test
           POSTGRES_USER: postgres
@@ -1210,7 +1210,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: nucrm_vocab
           POSTGRES_USER: postgres

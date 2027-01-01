@@ -12,6 +12,7 @@ import { count, eq, sql } from 'drizzle-orm';
 import { hashPassword, createToken, hashToken, setSessionCookie } from '@/lib/auth/session';
 import { newPasswordSchema } from '@/lib/api/schemas/auth';
 import { installDefaultModules } from '@/lib/modules/auto-install';
+import { ensureDefaultTenantRoles } from '@/lib/tenants/default-roles';
 import { logError } from '@/lib/errors-server';
 import { readJsonBody, validateBody } from '@/lib/api/validate';
 import { valueIsUnfilledTemplateToken } from '@/lib/env';
@@ -220,17 +221,8 @@ export async function POST(request: NextRequest) {
         }))
       );
 
-      // 3. Create Default Roles (beyond admin)
-      await tx.insert(roles).values({
-        tenantId: t.id,
-        slug: 'sales_rep',
-        name: 'Sales Representative',
-        permissions: {
-          'contacts.view': true, 'contacts.create': true, 'contacts.edit': true,
-          'deals.view': true, 'deals.create': true, 'deals.edit': true,
-          'tasks.view': true, 'tasks.create': true, 'tasks.manage': true,
-        },
-      }).onConflictDoNothing();
+      // 3. Create Default Roles (beyond admin), from lib/permissions/definitions.ts
+      await ensureDefaultTenantRoles(tx, t.id);
 
       // 4. Install plan-based default modules (covers core-crm, automation-basic, etc.)
       await installDefaultModules(t.id, planId, undefined, tx);

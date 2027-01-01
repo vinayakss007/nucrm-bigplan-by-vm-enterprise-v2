@@ -334,7 +334,7 @@ export default function TenantCustomFields() {
       )}
 
       {/* Active Features */}
-      {featuresError ? <div className="p-3"><InlineErrorState message="Active Features could not be loaded — an empty list here would be a lie." onRetry={() => void refetchFeatures()} /></div> : features.length > 0 && (
+      {featuresError ? <div className="p-3"><InlineErrorState message="Active Features could not be loaded, so this section is hidden until they do." onRetry={() => void refetchFeatures()} /></div> : features.length > 0 && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
           <h3 className="text-sm font-medium text-gray-400 mb-3 flex items-center gap-2">
             <Database className="w-4 h-4" />

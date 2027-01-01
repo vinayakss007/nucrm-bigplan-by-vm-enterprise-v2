@@ -19,6 +19,8 @@ import { dataTransferRowLimit, dataTransferLimitMessage } from '@/lib/import/lim
 import { enforceFieldWrite } from '@/lib/rbac/enforce';
 import { apiFail } from '@/lib/api/api-envelope';
 import { parseCsv as parseCSV } from '@/lib/import/csv';
+import { presentOnly, assigneeChecker } from '@/lib/import/update-existing';
+import { importUpdateDenial } from '@/lib/import/update-existing-auth';
 
 
 const TASK_COLUMN_MAP: Record<string, string> = {
@@ -57,6 +59,8 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     // client has no tenant GUC and would silently return zero rows (#3405).
     const results = await withTenantContext(ctx.tenantId, ctx.userId, async (tx) => {
     const results = { imported: 0, updated: 0, skipped: 0, errors: [] as string[] };
+    // finder4 #3: `assigned_to` must name an active member of this workspace.
+    const isAssignable = assigneeChecker(tx, ctx.tenantId);
 
     for (const [index, row] of rows.entries()) {
       try {
@@ -84,6 +88,12 @@ export const POST = withApiRoute(async (request: NextRequest) => {
           continue;
         }
 
+        if (mapped.assignedTo && !(await isAssignable(mapped.assignedTo.trim()))) {
+          results.errors.push(`Row ${index + 2}: assigned_to "${mapped.assignedTo}" is not an active member of this workspace`);
+          results.skipped++;
+          continue;
+        }
+
         const priority = VALID_PRIORITY.includes((mapped.priority ?? '').toLowerCase())
           ? mapped.priority!.toLowerCase()
           : 'medium';
@@ -99,7 +109,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
 
         if (skipDuplicates || updateExisting) {
           const [existing] = await tx
-            .select({ id: tasks.id })
+            .select({ id: tasks.id, assignedTo: tasks.assignedTo, createdBy: tasks.createdBy })
             .from(tasks)
             .where(and(
               eq(tasks.tenantId, ctx.tenantId),
@@ -110,11 +120,22 @@ export const POST = withApiRoute(async (request: NextRequest) => {
             .limit(1);
           if (existing) {
             if (updateExisting) {
+              // finder4 #3: skip a match this caller could not PATCH, and set
+              // only the columns this row fills (title and due date are the
+              // match key). An absent, empty or role-stripped cell, or an
+              // unknown priority, leaves the stored value alone.
+              const denial = await importUpdateDenial(ctx, 'tasks', existing);
+              if (denial) {
+                results.errors.push(`Row ${index + 2}: ${denial}`);
+                results.skipped++;
+                continue;
+              }
               await tx.update(tasks).set({
-                description: mapped.description ?? null,
-                priority,
-                dueDate,
-                completed,
+                ...presentOnly({
+                  description: mapped.description,
+                  priority: VALID_PRIORITY.includes((mapped.priority ?? '').toLowerCase()) ? priority : undefined,
+                  completed: mapped.completed !== undefined ? completed : undefined,
+                }),
                 updatedAt: new Date(),
               }).where(eq(tasks.id, existing.id));
               results.updated++;

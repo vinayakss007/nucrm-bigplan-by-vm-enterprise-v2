@@ -33,8 +33,19 @@ const m = vi.hoisted(() => {
     createdAt: 'webhookEvents.created_at',
     processedAt: 'webhookEvents.processed_at',
   };
+  const subscriptionsTable = {
+    id: 'subscriptions.id',
+    tenantId: 'subscriptions.tenant_id',
+    stripeSubscriptionId: 'subscriptions.stripe_subscription_id',
+    metadata: 'subscriptions.metadata',
+    createdAt: 'subscriptions.created_at',
+  };
   const updateSet = vi.fn();
   const whereAfterUpdate = vi.fn();
+  // finder3 #2: the handlers lock the tenant row and read its subscriptions row (none yet).
+  const selectChain: Record<string, unknown> = {};
+  for (const k of ['from', 'where', 'for', 'orderBy', 'limit']) selectChain[k] = () => selectChain;
+  selectChain['then'] = (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve);
   // Tenant returned by db.query.tenants.findFirst for the *customer-id* lookup.
   let customerLookupTenant: { id: string } | null = null;
   // Tenant returned for the terminal-status guard lookup in updated().
@@ -42,6 +53,7 @@ const m = vi.hoisted(() => {
 
   const db: Record<string, unknown> = {
     execute: vi.fn().mockResolvedValue({ rows: [] }),
+    select: vi.fn(() => selectChain),
     transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(db)),
     // The claim wins: a returned row means this delivery is the one that processes.
     insert: vi.fn(() => ({
@@ -80,6 +92,7 @@ const m = vi.hoisted(() => {
     db,
     tenantTable,
     webhookEventsTable,
+    subscriptionsTable,
     updateSet,
     whereAfterUpdate,
     setCustomerLookupTenant: (t: { id: string } | null) => { customerLookupTenant = t; },
@@ -94,6 +107,8 @@ vi.mock('@/drizzle/db', () => ({ db: m.db }));
 vi.mock('@/drizzle/schema', () => ({
   tenants: m.tenantTable,
   webhookEvents: m.webhookEventsTable,
+  subscriptions: m.subscriptionsTable,
+  plans: { id: 'plans.id' },
 }));
 vi.mock('drizzle-orm', async (importOriginal) => ({
   ...await importOriginal<typeof import('drizzle-orm')>(),
@@ -140,7 +155,7 @@ function updatedEvent(over: Record<string, unknown> = {}) {
   return {
     id: `evt_${Math.random().toString(36).slice(2)}`,
     type: 'customer.subscription.updated',
-    data: { object: { status: 'active', items: { data: [] }, ...over } },
+    data: { object: { id: 'sub_1640', status: 'active', items: { data: [] }, ...over } },
   };
 }
 
@@ -148,7 +163,7 @@ function deletedEvent(over: Record<string, unknown> = {}) {
   return {
     id: `evt_${Math.random().toString(36).slice(2)}`,
     type: 'customer.subscription.deleted',
-    data: { object: { status: 'canceled', items: { data: [] }, ...over } },
+    data: { object: { id: 'sub_1640', status: 'canceled', items: { data: [] }, ...over } },
   };
 }
 
@@ -161,7 +176,8 @@ function lastUpdateTargetId(): unknown {
 beforeEach(() => {
   vi.clearAllMocks();
   m.setCustomerLookupTenant(null);
-  m.setStatusLookupTenant(null);
+  // The resolved tenant exists and has no subscription on record (finder3 #2 reads it).
+  m.setStatusLookupTenant({ status: 'active' });
 });
 
 describe('#1640 subscription.updated tenant resolution', () => {

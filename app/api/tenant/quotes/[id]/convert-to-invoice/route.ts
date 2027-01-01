@@ -12,9 +12,11 @@
  */
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
+import { apiFail } from '@/lib/api/api-envelope';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { quotes, quoteLineItems, invoices, invoiceLineItems, activities } from '@/drizzle/schema';
+import { quotes, quoteLineItems, invoices, invoiceLineItems, activities, tenants } from '@/drizzle/schema';
+import { quoteCurrencyFromMetadata, workspaceCurrencyFromSettings } from '@/lib/currency';
 import { eq, and, isNull, sql } from 'drizzle-orm';
 import { apiError } from '@/lib/api-error';
 import { logError } from '@/lib/errors-server';
@@ -24,7 +26,8 @@ import { canTransition } from '@/lib/offers';
 import { transitionStatus } from '@/lib/state/transition';
 import { allowedFromStatus as transitionFrom } from '@/lib/state/transitions';
 import { money, round2 } from '@/lib/money';
-import { readJsonBody } from '@/lib/api/validate';
+import { readJsonBody, validateBody } from '@/lib/api/validate';
+import { convertQuoteToInvoiceSchema } from '@/lib/api/schemas/api-c-1';
 import { withApiRoute } from '@/lib/api/with-api-route';
 
 /**
@@ -82,15 +85,20 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
       where: and(eq(invoices.quoteId, id), isNull(invoices.deletedAt)),
     });
     if (existing) {
-      return NextResponse.json({ error: 'Quote already converted to invoice', invoiceId: existing.id }, { status: 409 });
+      return NextResponse.json(apiFail('ALREADY_CONVERTED', 'Quote already converted to invoice', { invoiceId: existing.id }), { status: 409 });
     }
 
-    let body: { due_date?: string } = {};
+    // The body is optional (the quote page posts none), so an unreadable one
+    // still means "no options"; a readable one must match the schema.
+    let rawBody: unknown = {};
     try {
-      body = await readJsonBody(req) as { due_date?: string };
+      rawBody = await readJsonBody(req);
     } catch (err) {
       void logError({ error: err, context: 'quotes/[id]/convert-to-invoice POST body parse' });
     }
+    const validated = validateBody(convertQuoteToInvoiceSchema, rawBody ?? {});
+    if (validated instanceof NextResponse) return validated;
+    const body = validated.data;
 
     const dueDate = body.due_date ? body.due_date : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
@@ -122,6 +130,11 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
           const seq = ((maxRow?.maxNum as number) ?? 0) + 1;
           const invoiceNumber = `INV-${String(seq).padStart(5, '0')}`;
 
+          // finder2 #9: the invoice keeps the quote's currency (metadata.currency),
+          // or the workspace currency for a quote created before it was recorded.
+          const [tenantRow] = await tx.select({ settings: tenants.settings })
+            .from(tenants).where(eq(tenants.id, ctx.tenantId)); // primary key: one row
+
           const invoiceValues = {
             tenantId: ctx.tenantId,
             createdBy: ctx.userId,
@@ -133,6 +146,7 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
             companyId: quote.companyId ?? undefined,
             dealId: quote.dealId ?? undefined,
             invoiceNumber,
+            currency: quoteCurrencyFromMetadata(quote.metadata, workspaceCurrencyFromSettings(tenantRow?.settings)),
             title: quote.title,
             status: 'draft',
             issueDate: new Date().toISOString().slice(0, 10),
@@ -232,11 +246,11 @@ export const POST = withApiRoute(async (req: NextRequest, { params }: { params: 
             where: and(eq(invoices.quoteId, id), isNull(invoices.deletedAt)),
           });
           if (raced) {
-            return NextResponse.json({ error: 'Quote already converted to invoice', invoiceId: raced.id }, { status: 409 });
+            return NextResponse.json(apiFail('ALREADY_CONVERTED', 'Quote already converted to invoice', { invoiceId: raced.id }), { status: 409 });
           }
           // Index violated but no live row visible (e.g. winner was
           // soft-deleted concurrently): still cleaner than a 500.
-          return NextResponse.json({ error: 'Quote already converted to invoice' }, { status: 409 });
+          return NextResponse.json(apiFail('ALREADY_CONVERTED', 'Quote already converted to invoice'), { status: 409 });
         }
         const isUniqueViolation = err instanceof Error && ((err as { code?: string }).code === '23505' || err.message.includes('unique'));
         if (isUniqueViolation && attempt < MAX_RETRIES - 1) continue;

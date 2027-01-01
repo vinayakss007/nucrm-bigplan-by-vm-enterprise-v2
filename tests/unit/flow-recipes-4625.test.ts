@@ -17,6 +17,7 @@
  *     performs a side effect).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fakeOutbox } from '../helpers/workflow-outbox-fake';
 import { NextRequest } from 'next/server';
 import {
   FLOW_RECIPES,
@@ -37,6 +38,9 @@ const h = vi.hoisted(() => ({
   updates: [] as Record<string, unknown>[],
 }));
 
+// #5304: outbox rows live in memory; this harness models no outbox table.
+vi.mock('@/lib/automation/workflow-outbox', async (orig) =>
+  (await import('../helpers/workflow-outbox-fake')).workflowOutboxFake(await orig()));
 vi.mock('@/drizzle/db', () => {
   const makeInsert = () => ({
     values: (rows: Record<string, unknown> | Record<string, unknown>[]) => {
@@ -102,6 +106,7 @@ const request = (body: unknown) =>
   });
 
 beforeEach(() => {
+  fakeOutbox.reset();
   h.selectQueue.length = 0;
   h.inserts.length = 0;
   h.updates.length = 0;

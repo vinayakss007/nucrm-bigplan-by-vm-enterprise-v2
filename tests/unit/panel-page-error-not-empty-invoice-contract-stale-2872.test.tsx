@@ -144,7 +144,7 @@ describe('invoices: a refused refresh does not hide the ledger it is totalling (
     registry.byUrl = { [INVOICES]: staleRead(invoiceRows), [CONTACTS]: ok(contactRows) };
     wrapped(<InvoicesPage />);
     expect(screen.queryByText('—')).toBeNull();
-    expect(cardFor('Outstanding')).toContain('$5100.00');
+    expect(cardFor('Outstanding')).toContain('$5,100.00');
   });
 
   it('binds the last-read banner to the invoices query, so Try again re-runs the read that failed', () => {
@@ -177,7 +177,8 @@ describe('invoices: a refused refresh does not hide the ledger it is totalling (
     registry.byUrl = { [INVOICES]: ok(invoiceRows), [CONTACTS]: ok(contactRows) };
     wrapped(<InvoicesPage />);
     fireEvent.change(screen.getByPlaceholderText(/search invoices/i), { target: { value: 'zzz-no-such-row' } });
-    expect(screen.getByText(/No invoice matches this search — the read returned 2/)).toBeTruthy();
+    expect(screen.getByText(/No invoice matches this search/)).toBeTruthy();
+    expect(screen.getByText(/2 invoices are hidden by your search or filters/)).toBeTruthy();
     expect(screen.queryByText('No invoices found')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -229,7 +230,7 @@ describe('contracts: the agreement list survives a refused refresh (#2872)', () 
     expect(alerts()).toContain('Could not refresh the contracts');
     expect(alerts()).toContain('Request failed (504)');
     expect(screen.queryByText('—')).toBeNull();
-    expect(cardFor('Total Value')).toContain('$60000.00');
+    expect(cardFor('Total Value')).toContain('$60,000.00');
     // The amber strip is derived from the same array as the rows, so the last read still warns.
     expect(screen.getByText(/expiring within 30 days/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /try again/i }));
@@ -257,7 +258,8 @@ describe('contracts: the agreement list survives a refused refresh (#2872)', () 
     registry.byUrl = { [CONTRACTS]: ok(contractRows), [CONTACTS]: ok(contactRows) };
     wrapped(<ContractsPage />);
     fireEvent.change(screen.getByPlaceholderText(/search contracts/i), { target: { value: 'zzz-no-such-row' } });
-    expect(screen.getByText(/No contract matches this search — the read returned 1/)).toBeTruthy();
+    expect(screen.getByText(/No contract matches this search/)).toBeTruthy();
+    expect(screen.getByText(/1 contract is hidden by your search or filters/)).toBeTruthy();
     expect(screen.queryByText('No contracts found')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });

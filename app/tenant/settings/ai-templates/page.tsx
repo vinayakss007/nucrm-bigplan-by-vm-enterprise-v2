@@ -274,7 +274,7 @@ function Card({ t, busy, onEdit, onDelete }: { t: Template; busy: string | null;
               {t.kind}
             </span>
             {!t.active && <span className="text-[11px] uppercase tracking-wider text-muted-foreground">disabled</span>}
-            <code className="text-[11px] font-mono text-muted-foreground/60 truncate">{t.slug}</code>
+            <code className="text-[11px] font-mono text-muted-foreground truncate">{t.slug}</code>
           </div>
           <p className="text-sm font-bold mt-1 truncate">{t.name}</p>
           {t.description && <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{t.description}</p>}

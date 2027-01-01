@@ -22,6 +22,13 @@ import { withApiRoute } from '@/lib/api/with-api-route';
 import { logError } from '@/lib/errors-server';
 import { apiFail } from '@/lib/api/api-envelope';
 import { buildGettingStartedState } from '@/lib/onboarding/getting-started';
+import {
+  defaultPipelineHasDeals,
+  lockOnboardingProvision,
+  OnboardingPipelineInUseError,
+  ONBOARDING_PIPELINE_IN_USE,
+  ONBOARDING_PIPELINE_IN_USE_MESSAGE,
+} from '@/lib/onboarding/provision-guard';
 
 /** Integration types that count as "a mailbox is connected" for the checklist. */
 const MAILBOX_INTEGRATION_TYPES = ['google', 'outlook', 'smtp', 'email', 'brevo', 'resend', 'sendgrid', 'mailgun'];
@@ -96,6 +103,13 @@ const provisionSchema = z.object({
   pipelineName: z.string().min(1).max(100),
 });
 
+function pipelineInUse() {
+  return NextResponse.json(
+    apiFail(ONBOARDING_PIPELINE_IN_USE, ONBOARDING_PIPELINE_IN_USE_MESSAGE),
+    { status: 409 },
+  );
+}
+
 export const POST = withApiRoute(async (request: NextRequest) => {
   try {
     const limited = await rateLimitMutating(request, 'settings', 'post');
@@ -111,6 +125,13 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     const validated = validateBody(provisionSchema, rawBody);
     if (validated instanceof NextResponse) return validated;
     const v = validated.data;
+
+    // finder4 #4: refuse a re-run on a workspace whose default pipeline holds
+    // deals, before any module is installed. The same check runs again under
+    // a per-tenant lock inside the transaction below.
+    if (await defaultPipelineHasDeals(db, ctx.tenantId)) {
+      return pipelineInUse();
+    }
 
     // #2633: templates resolve from product_templates (DB), not the old
     // hardcoded map — superadmin-authored/edited templates work here too.
@@ -129,6 +150,9 @@ export const POST = withApiRoute(async (request: NextRequest) => {
     ];
 
     const [newPipeline] = await db.transaction(async (tx) => {
+      await lockOnboardingProvision(tx, ctx.tenantId);
+      if (await defaultPipelineHasDeals(tx, ctx.tenantId)) throw new OnboardingPipelineInUseError();
+
       // Find existing default pipelines for this tenant
       const existingDefaults = await tx.select({ id: pipelines.id })
         .from(pipelines)
@@ -281,6 +305,7 @@ export const POST = withApiRoute(async (request: NextRequest) => {
       ...(modulesSkipped.length > 0 ? { modulesSkipped } : {}),
     }, { status: 201 });
   } catch (err: unknown) {
+    if (err instanceof OnboardingPipelineInUseError) return pipelineInUse();
     await logError({ error: err, context: 'onboarding POST', requestMethod: 'POST' });
     return apiError(err);
   }

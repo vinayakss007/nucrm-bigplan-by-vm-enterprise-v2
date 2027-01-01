@@ -66,6 +66,8 @@ const H = vi.hoisted(() => ({
   rowCount: 1,
   /** `db.query.tenants.findFirst` — the context-free read 0054's tenants_read_all allows. */
   tenantRow: undefined as unknown,
+  /** The tenant's `subscriptions` row (finder3 #2); undefined means none yet. */
+  subscriptionRow: undefined as unknown,
   status: 'active',
 }));
 
@@ -100,12 +102,15 @@ function recordExecute(f: unknown) {
 }
 
 function selectChainFor(name: string) {
+  const row = name === 'subscriptions' ? H.subscriptionRow : H.tenantRow;
   const chain: AnyObj = {
     where() { return chain; },
     limit() { return chain; },
+    for() { return chain; },
+    orderBy() { return chain; },
     then(onFulfilled: (rows: unknown[]) => unknown) {
       (H.ops as string[]).push(`select:${name}`);
-      return Promise.resolve(H.tenantRow ? [H.tenantRow] : []).then(onFulfilled);
+      return Promise.resolve(row ? [row] : []).then(onFulfilled);
     },
   };
   return chain;
@@ -241,6 +246,7 @@ beforeEach(() => {
   H.calls = [];
   H.rowCount = 1;
   H.tenantRow = { id: TENANT_A };
+  H.subscriptionRow = { id: 'subrow-1', stripeSubscriptionId: SUB_ID, metadata: {} };
   H.status = 'active';
   idem.released = 0;
   idem.completed = 0;
@@ -352,7 +358,11 @@ describe('Stripe events land in the workspace the payload names', () => {
     })));
 
     expect(res.status).toBe(200);
-    expect(updates()).toEqual(['update:tenants:billingType,planId,status,stripeCustomerId,stripeSubscriptionId,updatedAt']);
+    // finder3 #2: the row is pointed at the new subscription in the same context.
+    expect(updates()).toEqual([
+      'update:subscriptions:cancelAtPeriodEnd,currentPeriodEnd,currentPeriodStart,metadata,planId,status,stripeCustomerId,stripeSubscriptionId,updatedAt',
+      'update:tenants:billingType,planId,status,stripeCustomerId,stripeSubscriptionId,updatedAt',
+    ]);
     assertContextBeforeWrites();
   });
 
@@ -364,6 +374,7 @@ describe('Stripe events land in the workspace the payload names', () => {
     })));
 
     expect(res.status).toBe(200);
+    // No subscription id in this payload, so there is no row to record.
     expect(updates()).toEqual(['update:tenants:billingType,status,stripeCustomerId,stripeSubscriptionId,updatedAt']);
     assertContextBeforeWrites();
   });
@@ -377,9 +388,10 @@ describe('Stripe events land in the workspace the payload names', () => {
     expect(res.status).toBe(200);
     expect(ops().filter((o) => o === 'BEGIN')).toHaveLength(1);
     expect(ops().indexOf('ctx:billing')).toBeLessThan(ops().indexOf('update:tenants:planId,status,updatedAt'));
+    // finder3 #2: the row is written first, because it decides whether the event applies.
     expect(updates()).toEqual([
+      'update:subscriptions:metadata,planId,status,stripeSubscriptionId,updatedAt',
       'update:tenants:planId,status,updatedAt',
-      'update:subscriptions:planId,status,updatedAt',
     ]);
     assertContextBeforeWrites();
   });
@@ -393,7 +405,7 @@ describe('Stripe events land in the workspace the payload names', () => {
 
     expect(res.status).toBe(200);
     expect(ops().filter((o) => o === 'BEGIN')).toHaveLength(1);
-    expect(updates()).toEqual(['update:tenants:planId,updatedAt', 'update:subscriptions:planId,status,updatedAt']);
+    expect(updates()).toEqual(['update:subscriptions:metadata,planId,status,stripeSubscriptionId,updatedAt', 'update:tenants:planId,updatedAt']);
     assertContextBeforeWrites();
   });
 
@@ -406,8 +418,8 @@ describe('Stripe events land in the workspace the payload names', () => {
     expect(res.status).toBe(200);
     expect(ops().filter((o) => o === 'BEGIN')).toHaveLength(1);
     expect(updates()).toEqual([
+      'update:subscriptions:cancelAtPeriodEnd,metadata,status,stripeSubscriptionId,updatedAt',
       'update:tenants:billingType,planId,status,stripeSubscriptionId,updatedAt',
-      'update:subscriptions:cancelAtPeriodEnd,status,updatedAt',
     ]);
     assertContextBeforeWrites();
   });
@@ -422,12 +434,9 @@ describe('Stripe events land in the workspace the payload names', () => {
 
     expect(res.status).toBe(200);
     expect(logged.length).toBeGreaterThan(0);
-    // The billing row is still reconciled inside the same transaction (#2228), and the
-    // whole thing commits or rolls back together — never half of it.
-    expect(updates()).toEqual([
-      'update:tenants:planId,status,updatedAt',
-      'update:subscriptions:planId,status,updatedAt',
-    ]);
+    // finder3 #2: the handler reads the tenant first, so a tenant that is not there is
+    // reported and acked before any transaction opens: nothing is written for it.
+    expect(updates()).toEqual([]);
   });
 
   it('a tenants write that moves nothing while the row is visible takes the transaction down with it', async () => {
@@ -439,9 +448,13 @@ describe('Stripe events land in the workspace the payload names', () => {
 
     expect(res.status).toBe(500);
     expect(idem.released).toBe(1);
-    // #2530's property, now inside #3403's context: the billing row never got to move on
-    // its own, so nothing half-committed.
-    expect(updates()).toEqual(['update:tenants:planId,status,updatedAt']);
+    // #2530's property, now inside #3403's context: the billing row was written in the same
+    // transaction the throw takes down, so nothing half-committed.
+    expect(updates()).toEqual([
+      'update:subscriptions:metadata,planId,status,stripeSubscriptionId,updatedAt',
+      'update:tenants:planId,status,updatedAt',
+    ]);
+    expect(ops().at(-1)).not.toBe('COMMIT');
   });
 
   it('invoice.payment_succeeded resolves the tenant context-free and writes under it', async () => {

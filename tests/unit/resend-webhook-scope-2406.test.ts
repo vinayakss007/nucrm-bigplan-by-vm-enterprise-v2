@@ -8,7 +8,8 @@
  *
  * The Resend webhook is signed with one platform-wide secret and its payload
  * names a recipient, not a workspace. This suite pins the decision (exact send
- * → unique mailer → refuse) and asserts against the *rendered* SQL of the real
+ * → refuse; finder3 #10 removed the "unique mailer" guess, which applied a
+ * bounce to a workspace that never sent that message) and asserts against the *rendered* SQL of the real
  * schema (the #2391 technique), so a lookup that stops using an indexed column
  * — or a policy that quietly reverts to "apply everywhere" — fails here.
  */
@@ -74,43 +75,28 @@ beforeEach(() => {
 });
 
 describe('chooseScope — the attribution decision (#2406)', () => {
-  it('prefers the exact send the provider named, over every other candidate', async () => {
+  it('takes the workspace and contact of the exact send the provider named', async () => {
     const { chooseScope } = await import('@/lib/email/webhook-scope');
-    expect(chooseScope({ tenantId: TENANT_A, contactId: CONTACT }, [TENANT_A, TENANT_B]))
+    expect(chooseScope({ tenantId: TENANT_A, contactId: CONTACT }))
       .toEqual({ kind: 'exact', tenantId: TENANT_A, contactId: CONTACT });
   });
 
   it('falls back to the workspace when the send has no contact row', async () => {
     const { chooseScope } = await import('@/lib/email/webhook-scope');
-    expect(chooseScope({ tenantId: TENANT_A, contactId: null }, []))
+    expect(chooseScope({ tenantId: TENANT_A, contactId: null }))
       .toEqual({ kind: 'tenant', tenantId: TENANT_A });
   });
 
-  it('accepts a recipient only one workspace has ever mailed', async () => {
+  it('refuses to write when no send carries the message id (finder3 #10: no unique-mailer guess)', async () => {
     const { chooseScope } = await import('@/lib/email/webhook-scope');
-    expect(chooseScope(null, [TENANT_B])).toEqual({ kind: 'tenant', tenantId: TENANT_B });
-  });
-
-  it('dedupes repeated sends to the same workspace', async () => {
-    const { chooseScope } = await import('@/lib/email/webhook-scope');
-    expect(chooseScope(null, [TENANT_B, TENANT_B, TENANT_B])).toEqual({ kind: 'tenant', tenantId: TENANT_B });
-  });
-
-  it('refuses to guess between two workspaces that both mailed the address', async () => {
-    const { chooseScope } = await import('@/lib/email/webhook-scope');
-    expect(chooseScope(null, [TENANT_B, TENANT_A]))
-      .toEqual({ kind: 'unattributed', reason: 'ambiguous', candidates: [TENANT_A, TENANT_B] });
-  });
-
-  it('refuses to write when no workspace mailed the address', async () => {
-    const { chooseScope } = await import('@/lib/email/webhook-scope');
-    expect(chooseScope(null, []))
+    expect(chooseScope(null))
       .toEqual({ kind: 'unattributed', reason: 'no-send-record', candidates: [] });
   });
 
-  it('ignores a blank tenant id instead of treating it as a workspace', async () => {
+  it('refuses to write when the event has no message id', async () => {
     const { chooseScope } = await import('@/lib/email/webhook-scope');
-    expect(chooseScope(null, ['', TENANT_A])).toEqual({ kind: 'tenant', tenantId: TENANT_A });
+    expect(chooseScope(null, false))
+      .toEqual({ kind: 'unattributed', reason: 'no-message-id', candidates: [] });
   });
 });
 
@@ -134,26 +120,29 @@ describe('the attribution queries use the indexed columns (#2406)', () => {
       .toBe(false);
   });
 
-  it('matches the recipient case-insensitively and collapses to distinct tenants', async () => {
+  it('an unmatched message id is dropped, even if one other workspace mailed the address (finder3 #10)', async () => {
     const { resolveRecipientScope } = await import('@/lib/email/webhook-scope');
-    h.selectRows = [{ tenantId: TENANT_A }, { tenantId: TENANT_B }];
-    const scope = await resolveRecipientScope({ emailId: null, recipient: ADDRESS.toUpperCase() });
+    // Before: the recipient fallback found TENANT_B (it once sequenced this
+    // address) and the bounce for tenant A's bulk send set B's contact DNC.
+    h.selectRows = [];
+    const scope = await resolveRecipientScope({ emailId: EMAIL_ID, recipient: ADDRESS });
+    expect(scope).toEqual({ kind: 'unattributed', reason: 'no-send-record', candidates: [] });
+    expect(h.nodes.filter((n) => n.kind === 'select')).toHaveLength(1);
+    expect(h.nodes.some((n) => n.where !== undefined && render(n.where).includes('recipient'))).toBe(false);
+  });
 
-    expect(scope).toEqual({ kind: 'unattributed', reason: 'ambiguous', candidates: [TENANT_A, TENANT_B] });
-    const select = h.nodes.filter((n) => n.kind === 'select' && n.where !== undefined).at(-1)!;
-    // drizzle renders the function name exactly as the SQL fragment writes it,
-    // so the assertion carries the same uppercase LOWER the library emits.
-    expect(render(select.where)).toContain('LOWER("email_tracking"."recipient")');
-    // The address arrives lower-cased by the caller and is compared as such;
-    // the SQL side lowercases the stored value, so mixed-case sends still hit.
-    expect(paramsOf(select.where)).toContain(ADDRESS);
-    expect(render(select.where)).toContain('email_tracking');
+  it('an event without a message id reads nothing and is dropped', async () => {
+    const { resolveRecipientScope } = await import('@/lib/email/webhook-scope');
+    h.selectRows = [{ tenantId: TENANT_B }];
+    const scope = await resolveRecipientScope({ emailId: null, recipient: ADDRESS });
+    expect(scope).toEqual({ kind: 'unattributed', reason: 'no-message-id', candidates: [] });
+    expect(h.nodes).toHaveLength(0);
   });
 
   it('reads the tenant and contact from email_tracking, the table that has both', async () => {
     const { resolveRecipientScope } = await import('@/lib/email/webhook-scope');
     h.selectRows = [];
-    await resolveRecipientScope({ emailId: null, recipient: ADDRESS });
+    await resolveRecipientScope({ emailId: EMAIL_ID, recipient: ADDRESS });
     const select = h.nodes.find((n) => n.kind === 'select')!;
     expect(select.table).toBe(emailTracking);
   });

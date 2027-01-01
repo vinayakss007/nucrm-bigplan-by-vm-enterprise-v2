@@ -15,6 +15,7 @@ runbooks live in [`docs/runbooks/`](../runbooks/) and are linked below.
 | **Disaster recovery** | The database or environment is lost | [`disaster-recovery.md`](../runbooks/disaster-recovery.md) · [`DISASTER-RECOVERY.md`](../DISASTER-RECOVERY.md) |
 | **Restore one organization** | A single tenant's data must be recovered | [`restore-one-organization.md`](../runbooks/restore-one-organization.md) |
 | **Migration drift recovery** | A migration failed or schema drifted | [`migration-drift-recovery.md`](../runbooks/migration-drift-recovery.md) |
+| **Orphaned document objects** | Removing files of documents deleted before #5398 | [`storage-orphan-document-objects.md`](../runbooks/storage-orphan-document-objects.md) |
 | **Branch protection** | Configuring repo safeguards | [`branch-protection.md`](../runbooks/branch-protection.md) |
 | **Troubleshooting** | Diagnosing common issues | [`TROUBLESHOOTING.md`](../TROUBLESHOOTING.md) |
 
@@ -61,6 +62,7 @@ Before go-live, work through the [go-live runbook](../runbooks/go-live.md) and t
 | Verify tenant isolation | `npm run db:verify-isolation` |
 | Verify a backup | `npm run backup:verify` |
 | Restore a backup | `npm run backup:restore` / `npm run dr` |
+| Delete files of old deleted documents | `npx tsx scripts/sweep-orphan-document-objects.ts` (dry-run), then `--apply` ([runbook](../runbooks/storage-orphan-document-objects.md)) |
 | Production diagnostics | `npm run prod:preflight` |
 
 ---

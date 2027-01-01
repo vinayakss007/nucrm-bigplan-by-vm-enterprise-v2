@@ -1163,6 +1163,69 @@
       "when": 1798004063736,
       "tag": "0163_scheduled_workflow_occurrences",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798005063736,
+      "tag": "0164_unique_tenant_domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798006063736,
+      "tag": "0165_workflow_action_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798092463736,
+      "tag": "0166_purge_trash_fk_blockers",
+      "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1798178863736,
+      "tag": "0167_rule_sends_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1798265263736,
+      "tag": "0168_esignature_signer_token_hash",
+      "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1798351663736,
+      "tag": "0169_tenant_scoped_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1798438063736,
+      "tag": "0170_validate_tenant_scoped_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1798524463736,
+      "tag": "0171_default_role_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1798610863736,
+      "tag": "0172_same_tenant_links",
+      "breakpoints": true
     }
   ]
 }

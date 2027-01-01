@@ -176,7 +176,7 @@ export default function AIInsightsPage() {
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-2">{insight.content}</p>
-                  <p className="text-[11px] text-muted-foreground/70 mt-2">{insight.type} · score {String(insight.score)}</p>
+                  <p className="text-[11px] text-muted-foreground mt-2">{insight.type} · score {String(insight.score)}</p>
                 </div>
               ))}
             </div>

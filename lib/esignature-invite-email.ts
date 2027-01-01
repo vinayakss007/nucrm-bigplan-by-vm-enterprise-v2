@@ -39,7 +39,7 @@ export async function emailSignerLinks(tenantId: string, documentId: string, lin
   const sent: string[] = [];
   for (const link of links) {
     const result = await sendEmail({
-      to: link.email,
+      to: link.email, tenantId: tenantId,
       subject: `${workspace} asks you to sign ${docName}`,
       html: renderEmailLayout({
         title: `${workspace} asks you to sign ${docName}`,

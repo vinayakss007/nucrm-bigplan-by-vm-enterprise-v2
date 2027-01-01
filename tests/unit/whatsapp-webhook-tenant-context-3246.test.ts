@@ -405,7 +405,7 @@ describe('the guard knows the helper and counts the file', async () => {
     // 120 once #3312 pinned the ten lib/ files an anonymous route calls; 121 once
     // #3246 moved the inbound route's stage lookups into `lib/webhooks/inbound-stages.ts`;
     // 124 once #3409 added the reconcile-counters cron route.
-    expect(guard.MIN_SCANNED_FILES).toBe(151); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route; 134 once #4766 added the two SCIM Groups route files; 146 once #4628 added the public booking page, its two API routes and the booking library they reach (re-measured 2026-12-17); 149 once #5022 added the public branding route
+    expect(guard.MIN_SCANNED_FILES).toBe(154); // 130 once #4497 put `/api/scim` in PUBLIC_PATHS (two SCIM route files); 131 once #4496 added app/auth/layout.tsx; 132 once #4598 added the public form analytics route; 134 once #4766 added the two SCIM Groups route files; 146 once #4628 added the public booking page, its two API routes and the booking library they reach (re-measured 2026-12-17); 149 once #5022 added the public branding route; 153 (+2) when #5446 added the public ticket confirm route, walked under app/api/public and app/api/public/tickets (re-measured 2026-12-31); 154 with POST /api/auth/sso/2fa
   });
 
   it('counts the processor and finds nothing unbound in it', async () => {

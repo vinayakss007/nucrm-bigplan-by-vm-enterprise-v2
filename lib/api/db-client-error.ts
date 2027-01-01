@@ -15,21 +15,46 @@ import { logger } from '@/lib/logger';
  * never fired for any route that ran a real query, including every [id] route in
  * the malformed-uuid class. Walks the cause chain instead of guessing a shape.
  */
-function pgErrorOf(err: unknown): { code: string; message: string; constraint?: string } | null {
+function pgErrorOf(err: unknown): { code: string; message: string; constraint?: string; column?: string } | null {
   let current: unknown = err;
   for (let depth = 0; depth < 4 && current; depth += 1) {
-    const e = current as { code?: unknown; message?: unknown; constraint?: unknown; cause?: unknown };
+    const e = current as { code?: unknown; message?: unknown; constraint?: unknown; column?: unknown; cause?: unknown };
     if (typeof e.code === 'string') {
       return {
         code: e.code,
         message: String(e.message ?? ''),
         ...(typeof e.constraint === 'string' ? { constraint: e.constraint } : {}),
+        ...(typeof e.column === 'string' ? { column: e.column } : {}),
       };
     }
     current = e.cause;
   }
   return null;
 }
+
+/** The CONSTRAINT name enforce_same_tenant_links() (migration 0172, #5476) raises with. */
+export const SAME_TENANT_LINK_CONSTRAINT = 'same_tenant_link';
+/**
+ * #5481's composite (tenant_id, <link>) FKs (migration 0169, #5476) and the link
+ * column each one guards. A violation carries the constraint name but no COLUMN
+ * field, so the column comes from this fixed map, never from driver text.
+ * tests/unit/cross-tenant-link-guard-5476.test.ts pins it to 0169's constraints.
+ */
+export const TENANT_SCOPED_LINK_FKS: Readonly<Record<string, string>> = {
+  deals_tenant_contact_id_fk: 'contact_id',
+  deals_tenant_company_id_fk: 'company_id',
+  leads_tenant_contact_id_fk: 'contact_id',
+  leads_tenant_company_id_fk: 'company_id',
+  contacts_tenant_company_id_fk: 'company_id',
+  tasks_tenant_contact_id_fk: 'contact_id',
+  tasks_tenant_deal_id_fk: 'deal_id',
+  tasks_tenant_company_id_fk: 'company_id',
+  activities_tenant_contact_id_fk: 'contact_id',
+  activities_tenant_deal_id_fk: 'deal_id',
+  activities_tenant_company_id_fk: 'company_id',
+};
+/** A link column name that is safe to echo back: lower snake_case ending in `_id`. */
+const LINK_COLUMN = /^[a-z][a-z_]{0,62}_id$/;
 
 /** Every SQLSTATE is exactly five characters of [0-9A-Z]; anything else is not a Postgres code. */
 const SQLSTATE = /^[0-9A-Z]{5}$/;
@@ -77,7 +102,9 @@ export function dbQueryFailureDiagnostics(err: unknown, errMsg: string): { code?
  * - 23505 unique_violation — the roles route already answers 409 for a
  *   duplicate name; unhandled escapes elsewhere get the same status.
  * - 23503 foreign_key_violation — create/update referencing a nonexistent
- *   id is bad client input -> 400.
+ *   id, or (#5476) another workspace's record, is bad client input -> 400.
+ *   A refusal by 0169's composite FKs or by 0172's trigger names the link
+ *   column; other FK violations say only "Invalid reference".
  * - 23514 check_violation — a CHECK constraint only ever refuses a *value*, and
  *   the value came from the request. Six write surfaces offer vocabulary their
  *   zod schema accepts but the table rejects (invoices.status 'void',
@@ -101,7 +128,23 @@ export function clientErrorFromDbCode(
       : { status: 404, message: 'Not found' };
   }
   if (e.code === '23505') return { status: 409, message: 'Conflict: value already exists' };
-  if (e.code === '23503') return { status: 400, message: 'Invalid reference' };
+  if (e.code === '23503') {
+    // A link to another workspace's record (or to no record) is refused by one
+    // of two sources (#5476): 0172's trigger raises constraint same_tenant_link
+    // with the column in the error's COLUMN field, and 0169's composite FKs
+    // raise their own constraint name, which TENANT_SCOPED_LINK_FKS maps to the
+    // column. The column is the request's own link field (contact_id, deal_id,
+    // …), so naming it tells the caller which field to fix without restating
+    // any driver text. Only a plain snake_case `*_id` is echoed.
+    if (e.constraint === SAME_TENANT_LINK_CONSTRAINT && e.column && LINK_COLUMN.test(e.column)) {
+      return { status: 400, message: `Invalid reference: ${e.column}` };
+    }
+    const fkColumn = e.constraint && Object.hasOwn(TENANT_SCOPED_LINK_FKS, e.constraint)
+      ? TENANT_SCOPED_LINK_FKS[e.constraint]
+      : undefined;
+    if (fkColumn) return { status: 400, message: `Invalid reference: ${fkColumn}` };
+    return { status: 400, message: 'Invalid reference' };
+  }
   if (e.code === '23514') {
     return {
       status: 400,

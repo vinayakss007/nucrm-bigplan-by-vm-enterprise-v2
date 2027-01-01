@@ -224,7 +224,7 @@ export default function ModulesPage() {
         <div className="py-20 text-center">
           <Puzzle className="w-12 h-12 text-muted-foreground/20 mx-auto mb-4" />
           <p className="text-sm font-medium text-muted-foreground">No modules in this category</p>
-          <p className="text-xs text-muted-foreground/60 mt-1">Try selecting a different category</p>
+          <p className="text-xs text-muted-foreground mt-1">Try selecting a different category</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

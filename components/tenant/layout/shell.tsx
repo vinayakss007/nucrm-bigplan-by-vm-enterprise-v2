@@ -5,7 +5,7 @@
  */
 'use client';
 import dynamic from 'next/dynamic';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import TenantSidebar from './sidebar';
 import TenantHeader from './header';
@@ -17,6 +17,7 @@ import { useHotkeys } from '@/components/shared/use-hotkeys';
 import { setupCmdSSave } from '@/components/shared/save-shortcut';
 import UserPreferencesApplier from '@/components/shared/user-preferences-applier';
 import { Breadcrumb } from '@/components/shared/breadcrumb';
+import { RecentRecordsScope } from '@/hooks/use-record-visit';
 import type { TenantInfo, ProfileInfo } from './types';
 
 // Keep infrequently opened overlays out of the initial sidebar/page bundle.
@@ -44,6 +45,9 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
   const [openShortcutsModal, setOpenShortcutsModal] = useState(false);
   const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const tenantId = String(tenant.id ?? '');
+  const userId = String(profile.id ?? '');
+  const recentScope = useMemo(() => ({ tenantId, userId }), [tenantId, userId]);
 
   // Escape key to close mobile drawer
   useEffect(() => {
@@ -212,14 +216,14 @@ export default function TenantShell({ tenant, profile, roleSlug, permissions, is
                 nothing on the dashboard root, so every tenant page gets a
                 consistent path-back to Dashboard without per-page wiring. */}
             <Breadcrumb />
-            {children}
+            <RecentRecordsScope.Provider value={recentScope}>{children}</RecentRecordsScope.Provider>
           </main>
         </div>
       </div>
 
       {/* Command Palette (⌘K) — loaded on first use, not on every page. */}
       {openCommandPalette && (
-        <CommandPalette open onOpenChange={setOpenCommandPalette} isSuperAdmin={isSuperAdmin} tenantId={String(tenant.id ?? '')} />
+        <CommandPalette open onOpenChange={setOpenCommandPalette} isSuperAdmin={isSuperAdmin} tenantId={String(tenant.id ?? '')} userId={userId} />
       )}
       
       {/* Keyboard Shortcuts Modal (?) */}

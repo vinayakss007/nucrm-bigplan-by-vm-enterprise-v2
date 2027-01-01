@@ -9,17 +9,16 @@ import { validateBody, readJsonBody } from '@/lib/api/validate';
 import { createCustomFieldSchema, updateCustomFieldSchema } from '@/lib/api/schemas';
 import { requireAuth, requirePerm } from '@/lib/auth/middleware';
 import { db } from '@/drizzle/db';
-import { customFieldDefs, contacts, companies, deals, leads } from '@/drizzle/schema';
+import { customFieldDefs } from '@/drizzle/schema';
 import { featureRegistry } from '@/drizzle/schema';
-import { tasks } from '@/drizzle/schema';
-import { eq, and, asc, desc, sql, isNull } from 'drizzle-orm';
-import type { AnyPgTable } from 'drizzle-orm/pg-core';
+import { eq, and, asc, desc, isNull } from 'drizzle-orm';
 import { concurrencyGuard } from '@/lib/api/concurrency';
 
 import { rateLimitMutating } from '@/lib/api/mutating-rate-limit';
 import { withApiRoute } from '@/lib/api/with-api-route';
 import { apiFail } from '@/lib/api/api-envelope';
 import { stripTenantId, stripTenantIdMany } from '@/lib/api/strip-tenant-id';
+import { isValueEntityType, sanitizeFieldKey, readCustomFieldValues, writeCustomFieldValues } from '@/lib/custom-fields/values';
 
 /**
  * Everything a tenant may DEFINE a custom field for. A definition is a row in
@@ -36,26 +35,6 @@ const VALID_ENTITY_TYPES = ['contact', 'company', 'deal', 'lead', 'task', 'user'
  * those three endpoints failed on them with Postgres 42703 (column does not
  * exist) → a 500 for a documented entity type.
  */
-const VALUE_ENTITY_TYPES = ['contact', 'company', 'deal', 'lead', 'task'] as const;
-type ValueEntityType = typeof VALUE_ENTITY_TYPES[number];
-const valueTableMap: Record<ValueEntityType, AnyPgTable> = {
-  contact: contacts,
-  company: companies,
-  deal: deals,
-  lead: leads,
-  task: tasks,
-};
-
-function getValueTable(entityType: string): AnyPgTable | null {
-  // Allowlist membership, not a bare map lookup: `tableMap['constructor']`
-  // resolves off Object.prototype and would then be interpolated as a table.
-  if (!(VALUE_ENTITY_TYPES as readonly string[]).includes(entityType)) return null;
-  return valueTableMap[entityType as ValueEntityType];
-}
-
-function sanitizeFieldKey(key: string): string {
-  return key.replace(/[^a-z0-9_]/gi, '_').toLowerCase();
-}
 
 /**
  * Dynamic Custom Fields API
@@ -88,55 +67,10 @@ export const GET = withApiRoute(async (req: NextRequest) => {
       if (!entityId || !entityType) {
         return NextResponse.json(apiFail('BAD_REQUEST', 'entityType and entityId required'), { status: 400 });
       }
-
-      const table = getValueTable(entityType);
-      if (!table) {
+      if (!isValueEntityType(entityType)) {
         return NextResponse.json(apiFail('BAD_REQUEST', `Custom field values are not supported for entity type: ${entityType}`), { status: 400 });
       }
-
-      // Raw SQL because the table is dynamic; getValueTable() is what makes
-      // ${table} safe. deleted_at IS NULL: a deleted record has no readable
-      // custom-field values (#2385).
-      const results = await db.execute(
-        sql`SELECT id, metadata FROM ${table} WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`
-      );      const result = results.rows[0] as { id: string; metadata: Record<string, unknown> | null } | undefined;
-
-      if (!result) {
-        return NextResponse.json(apiFail('NOT_FOUND', 'Entity not found'), { status: 404 });
-      }
-
-      // Get field definitions to provide labels/types
-      const fieldDefinitions = await db.query.customFieldDefs.findMany({
-        limit: 200,
-        where: and(
-          eq(customFieldDefs.tenantId, ctx.tenantId),
-          eq(customFieldDefs.entityType, entityType),
-          isNull(customFieldDefs.deletedAt)
-        ),
-        orderBy: [asc(customFieldDefs.displayOrder)]
-      });      const fieldMap: Record<string, { label: string; type: string; options?: unknown; value: unknown }> = {};
-      for (const def of fieldDefinitions) {
-        fieldMap[def.fieldKey] = {
-          label: def.fieldLabel,
-          type: def.fieldType,
-          options: def.fieldOptions,
-          value: (result.metadata || {})[def.fieldKey] ?? null,
-        };
-      }
-
-      // Also include any metadata keys that don't have field definitions
-      const metadata = result.metadata || {};
-      for (const [key, value] of Object.entries(metadata)) {
-        if (!fieldMap[key]) {
-          fieldMap[key] = {
-            label: key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-            type: typeof value,
-            value,
-          };
-        }
-      }
-
-      return NextResponse.json({ entityId, entityType, fields: fieldMap });
+      return readCustomFieldValues(ctx, entityType, entityId);
     }
 
     // List custom field definitions
@@ -229,97 +163,20 @@ export const POST = withApiRoute(async (req: NextRequest) => {
   }
 
   // Set a custom field value on an entity
-  if (action === 'set-value') {
+  // set-value / set-bulk: lib/custom-fields/values.ts checks <entity>.edit and record scope.
+  if (action === 'set-value' || action === 'set-bulk') {
     const body = await readJsonBody(req);
-    const { entityType, entityId, fieldKey, value } = body;
-
-    if (!entityType || !entityId || !fieldKey) {
-      return NextResponse.json(apiFail('BAD_REQUEST', 'entityType, entityId, and fieldKey are required'), { status: 400 });
+    const { entityType, entityId } = body;
+    const fields = action === 'set-value'
+      ? (typeof body.fieldKey === 'string' && body.fieldKey ? { [body.fieldKey]: body.value } : null)
+      : (body.fields && typeof body.fields === 'object' && !Array.isArray(body.fields) ? body.fields as Record<string, unknown> : null);
+    if (!entityType || !entityId || !fields) {
+      return NextResponse.json(apiFail('BAD_REQUEST', action === 'set-value' ? 'entityType, entityId, and fieldKey are required' : 'entityType, entityId, and fields object are required'), { status: 400 });
     }
-
-    const table = getValueTable(entityType);
-    if (!table) {
+    if (!isValueEntityType(entityType) || typeof entityId !== 'string') {
       return NextResponse.json(apiFail('BAD_REQUEST', `Custom field values are not supported for entity type: ${entityType}`), { status: 400 });
     }
-
-    const safeFieldKey = typeof fieldKey === 'string' ? sanitizeFieldKey(fieldKey) : '';
-    if (!safeFieldKey) {
-      return NextResponse.json(apiFail('BAD_REQUEST', 'Invalid fieldKey'), { status: 400 });
-    }
-
-    // Verify ownership — and that the record is alive: a soft-deleted record is
-    // inert, not merely hidden (#2385).
-    const entityResult = await db.execute(
-      sql`SELECT id FROM ${table} WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`
-    );
-    if (entityResult.rows.length === 0) {
-      return NextResponse.json(apiFail('NOT_FOUND', 'Entity not found or not owned'), { status: 404 });
-    }
-
-    // Update metadata JSONB column (fieldKey is sanitized to alphanumeric + underscore).
-    // The predicate repeats tenant + lifecycle scoping so the write is not
-    // guarded only by the read above it (#2385).
-    await db.execute(
-      sql`UPDATE ${table} 
-       SET metadata = jsonb_set(
-         COALESCE(metadata, '{}'::jsonb),
-         ARRAY[${safeFieldKey}],
-         to_jsonb(${value}),
-         true
-       )
-       WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`
-    );
-
-    return NextResponse.json({
-      message: `Custom field '${safeFieldKey}' set on ${entityType}`,
-      entityType,
-      entityId,
-      fieldKey: safeFieldKey,
-      value,
-    });
-  }
-
-  // Bulk set multiple custom fields at once
-  if (action === 'set-bulk') {
-    const body = await readJsonBody(req);
-    const { entityType, entityId, fields } = body;
-
-    if (!entityType || !entityId || !fields || typeof fields !== 'object') {
-      return NextResponse.json(apiFail('BAD_REQUEST', 'entityType, entityId, and fields object are required'), { status: 400 });
-    }
-
-    const table = getValueTable(entityType);
-    if (!table) {
-      return NextResponse.json(apiFail('BAD_REQUEST', `Custom field values are not supported for entity type: ${entityType}`), { status: 400 });
-    }
-
-    const entityResult = await db.execute(
-      sql`SELECT id FROM ${table} WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`
-    );    const entity = entityResult.rows[0] as { id: string } | undefined;
-    if (!entity) {
-      return NextResponse.json(apiFail('NOT_FOUND', 'Entity not found or not owned'), { status: 404 });
-    }
-
-    // Sanitize all field keys to prevent SQL injection via key names
-    const sanitizedFields: Record<string, unknown> = {};
-    for (const [key, val] of Object.entries(fields)) {
-      const safeKey = sanitizeFieldKey(key);
-      if (safeKey) sanitizedFields[safeKey] = val;
-    }
-
-    // #3078: merge only the new keys in SQL. The old shape read `metadata`,
-    // spread it in JS and wrote the whole column back — any concurrent
-    // set-value/set-bulk between read and write was silently lost.
-    await db.execute(
-      sql`UPDATE ${table} SET metadata = COALESCE(metadata, '{}'::jsonb) || ${sanitizedFields}::jsonb WHERE id = ${entityId} AND tenant_id = ${ctx.tenantId} AND deleted_at IS NULL`
-    );
-
-    return NextResponse.json({
-      message: `${Object.keys(sanitizedFields).length} custom fields set on ${entityType}`,
-      entityType,
-      entityId,
-      fields: sanitizedFields,
-    });
+    return writeCustomFieldValues(ctx, entityType, entityId, fields);
   }
 
   // Create a custom field definition

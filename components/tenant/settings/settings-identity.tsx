@@ -38,13 +38,17 @@ export function SettingsIdentityProvider({ children }: { children: ReactNode }) 
     '/api/tenant/me',
     { retry: false },
   );
-  const isAdmin = data?.is_admin ?? false;
-  const permissions = data?.permissions ?? {};
-  const isSuperAdmin = data?.is_super_admin ?? false;
+  // #5364: useApiQuery answers as the server rendered while hydrating, so a /me
+  // already in the browser cache cannot make the first client render differ.
+  const known = data;
+  const knownError = error;
+  const isAdmin = known?.is_admin ?? false;
+  const permissions = known?.permissions ?? {};
+  const isSuperAdmin = known?.is_super_admin ?? false;
   const value: SettingsIdentity = {
     isAdmin,
-    failed: Boolean(error) && !data,
-    ready: Boolean(data) || Boolean(error),
+    failed: Boolean(knownError) && !known,
+    ready: Boolean(known) || Boolean(knownError),
     can: (permission) => isAdmin || isSuperAdmin || permissions['all'] === true || permissions[permission] === true,
   };
   return <SettingsIdentityContext.Provider value={value}>{children}</SettingsIdentityContext.Provider>;

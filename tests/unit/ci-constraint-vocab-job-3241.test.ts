@@ -76,7 +76,7 @@ describe('#3241 the constraint-vocab job exists and is appended', () => {
 
 describe('#3241 it measures the database the migration chain produced', () => {
   it('starts its own Postgres and bootstraps the chain into it', () => {
-    expect(job).toContain('image: postgres:16-alpine');
+    expect(job).toContain('image: postgres:18-alpine');
     expect(job).toContain('POSTGRES_DB: nucrm_vocab');
     expect(stepBody('Build the schema from the migration chain')).toContain('npm run db:bootstrap -- --yes');
     // The pushed schema would make the comparison tautological. Comments may name

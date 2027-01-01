@@ -13,8 +13,17 @@ import {
   billingWebhookTenant,
   createBillingWebhookReporter,
   withBillingWebhookContext,
+  type TenantBillingPatch,
 } from '@/lib/db/billing-webhook-context';
-import { syncSubscriptionRow, markSubscriptionCanceled } from '@/lib/stripe-subscription-sync';
+import { recordStripeSubscription } from '@/lib/billing/stripe-subscription-record';
+import { isOperatorHeld } from '@/lib/billing/tenant-status-guard';
+import {
+  handleSubscriptionEvent,
+  isCurrentSubscription,
+  type StripeSubscriptionLike,
+  type SubscriptionEvent,
+  type TenantBillingState,
+} from '@/lib/billing/stripe-subscription-webhook';
 import { apiError } from '@/lib/api-error';
 import { sendAdminTelegram } from '@/lib/telegram-admin';
 import { logger } from '@/lib/logger';
@@ -22,12 +31,7 @@ import { acquireLock, releaseLock } from '@/lib/cache/index';
 import { claimWebhookEvent, completeWebhookEvent, releaseWebhookEvent } from '@/lib/webhooks/idempotency';
 import { fireWebhooks } from '@/lib/webhooks';
 import { logError } from '@/lib/errors-server';
-import {
-  resolveCheckoutPlan,
-  planFromPriceId,
-  priceIdFromSubscription,
-  type CheckoutSessionLike,
-} from '@/lib/stripe-plan-resolution';
+import { resolveCheckoutPlan, type CheckoutSessionLike } from '@/lib/stripe-plan-resolution';
 import { apiFail } from '@/lib/api/api-envelope';
 import { addonModuleFromMetadata, handleAddonInvoice, applyAddonSubscriptionEvent, recordAddonCheckout, type AddonInvoiceLike } from '@/lib/billing/addon-subscriptions';
 
@@ -36,17 +40,6 @@ const IDEMPOTENCY_TTL = 3600 * 24; // 24 hours
 // Structural shapes for Stripe objects read out of the verified webhook JSON.
 // Only the fields these handlers actually consume are declared (Issue #1341).
 interface StripeMetadata { tenant_id?: string; type?: string; module_id?: string }
-
-interface StripeSubscriptionLike {
-  id?: string;
-  status?: string;
-  customer?: string | { id?: string } | null;
-  metadata?: StripeMetadata;
-  items?: { data?: Array<{ price?: { id?: string } } | null> } | null;
-  cancel_at_period_end?: boolean;
-  current_period_start?: number | null;
-  current_period_end?: number | null;
-}
 
 interface StripeSessionLike {
   id?: string;
@@ -60,6 +53,9 @@ interface StripeSessionLike {
 interface StripeInvoiceLike extends AddonInvoiceLike {
   id?: string;
   customer?: string | null;
+  subscription?: string | { id?: string } | null;
+  // API 2025+: the subscription moved under parent.subscription_details.
+  parent?: { subscription_details?: { subscription?: string | { id?: string } | null } | null } | null;
   amount_paid?: number | null;
   currency?: string | null;
 }
@@ -71,11 +67,13 @@ interface StripeInvoiceLike extends AddonInvoiceLike {
  * Endpoint: POST /api/webhooks/stripe
  *
  * Events handled:
- * - checkout.session.completed → Activate subscription
- * - customer.subscription.updated → Sync plan changes
- * - customer.subscription.deleted → Downgrade to free
+ * - checkout.session.completed → Activate subscription (it becomes the tenant's current one)
+ * - customer.subscription.created → Record the subscriptions row
+ * - customer.subscription.updated → Sync plan changes (current subscription only)
+ * - customer.subscription.deleted → Downgrade to free (current subscription only)
  * - invoice.payment_succeeded → Record payment
  * - invoice.payment_failed → Flag tenant as past_due (plan invoices only; add-on invoices leave the status)
+ * No event changes the status of an operator-suspended workspace.
  */
 export async function POST(request: NextRequest) {
   if (!isStripeConfigured()) {
@@ -105,6 +103,9 @@ export async function POST(request: NextRequest) {
   const eventType = event.type;
   const data = event.data?.object;
   const eventId = event.id;
+  // Stripe's `created` (unix seconds) orders deliveries per subscription; see stripe-subscription-record.
+  const rawCreated = (event as { created?: unknown }).created;
+  const eventCreated = typeof rawCreated === 'number' ? rawCreated : undefined;
 
   // ── Idempotency check ──────────────────────────────────────────────────────
   // Stripe guarantees at-least-once delivery; prevent duplicate processing.
@@ -136,17 +137,22 @@ export async function POST(request: NextRequest) {
   try {
     switch (eventType) {
       case 'checkout.session.completed': {
-        await handleCheckoutCompleted(data as unknown as StripeSessionLike);
+        await handleCheckoutCompleted(data as unknown as StripeSessionLike, eventCreated);
+        break;
+      }
+
+      case 'customer.subscription.created': {
+        await handleSubscription('created', data as unknown as StripeSubscriptionLike, eventCreated);
         break;
       }
 
       case 'customer.subscription.updated': {
-        await handleSubscriptionUpdated(data as unknown as StripeSubscriptionLike);
+        await handleSubscription('updated', data as unknown as StripeSubscriptionLike, eventCreated);
         break;
       }
 
       case 'customer.subscription.deleted': {
-        await handleSubscriptionDeleted(data as unknown as StripeSubscriptionLike);
+        await handleSubscription('deleted', data as unknown as StripeSubscriptionLike, eventCreated);
         break;
       }
 
@@ -190,10 +196,111 @@ export async function POST(request: NextRequest) {
  */
 const billing = createBillingWebhookReporter({ provider: '[Stripe]', source: 'webhooks/stripe' });
 
-async function handleCheckoutCompleted(session: StripeSessionLike) {
+/** The context-free tenant read (`tenants_read_all` is USING (true)) every handler decides on. */
+async function loadTenantBillingState(tenantId: string): Promise<TenantBillingState | null> {
+  const row = await db.query.tenants.findFirst({
+    where: eq(tenants.id, tenantId),
+    columns: { id: true, status: true, deletedAt: true, stripeSubscriptionId: true },
+  });
+  return (row as TenantBillingState | undefined) ?? null;
+}
+
+
+/**
+ * #1640: Stripe does not echo `metadata.tenant_id` onto every subscription event, so fall
+ * back to the Stripe customer id. #3403: the metadata value counts only as a uuid.
+ */
+async function resolveSubscriptionTenant(subscription: StripeSubscriptionLike): Promise<string | null> {
+  const fromMetadata = billingWebhookTenant(subscription.metadata?.tenant_id);
+  if (fromMetadata) return fromMetadata;
+  const rawCustomer = subscription.customer;
+  const customerId = typeof rawCustomer === 'string' ? rawCustomer : rawCustomer?.id;
+  if (!customerId) return null;
+  const tenant = await db.query.tenants.findFirst({
+    where: eq(tenants.stripeCustomerId, customerId),
+    columns: { id: true },
+  });
+  return billingWebhookTenant(tenant?.id);
+}
+
+/** customer.subscription.*: resolve the tenant here, apply in lib/billing/stripe-subscription-webhook.ts. */
+async function handleSubscription(kind: SubscriptionEvent, subscription: StripeSubscriptionLike, eventCreated: number | undefined) {
+  const tenantId = await resolveSubscriptionTenant(subscription);
+  if (!tenantId) {
+    void logError({
+      error: new Error(`[Stripe] subscription.${kind}: could not resolve tenant from metadata or customer — skipping`),
+      context: `webhooks/stripe subscription.${kind} tenant resolution`,
+      level: 'warning',
+    });
+    return;
+  }
+  // #5305: an add-on subscription's lifecycle moves only its module entitlement and the
+  // billing_events ledger; skip plan status/downgrade handling for it.
+  if (kind === 'updated' || kind === 'deleted') {
+    if (await applyAddonSubscriptionEvent(tenantId, subscription, kind === 'deleted')) return;
+  }
+
+  await handleSubscriptionEvent(kind, tenantId, await loadTenantBillingState(tenantId), subscription, eventCreated, billing);
+}
+
+/**
+ * checkout.session.completed: the new subscription becomes the tenant's current one, in the
+ * tenant row and its `subscriptions` row together (lib/billing/stripe-subscription-record.ts).
+ * An operator suspension keeps its status (lib/billing/tenant-status-guard.ts).
+ */
+async function applyCheckout(
+  tenantId: string,
+  state: TenantBillingState,
+  session: StripeSessionLike,
+  patch: TenantBillingPatch & { status: string },
+  eventCreated: number | undefined,
+  label: string,
+): Promise<void> {
+  const expanded = typeof session.subscription === 'object' && session.subscription ? session.subscription : {};
+  const subscription = { ...expanded, id: patch.stripeSubscriptionId ?? undefined, customer: patch.stripeCustomerId ?? undefined };
+  const { status, ...rest } = patch;
+  await withBillingWebhookContext(tenantId, async (tx) => {
+    await recordStripeSubscription(tx, tenantId, {
+      subscription,
+      planId: typeof patch.planId === 'string' ? patch.planId : null,
+      status,
+      eventCreated,
+      makeCurrent: true,
+    });
+    // An operator's suspension keeps its status; the billing identifiers are still recorded.
+    billing.report(tenantId, label, await applyTenantBillingPatch(tx, tenantId, isOperatorHeld(state) ? rest : patch));
+  });
+
+  // The old checkout opened a second subscription per upgrade, and two checkouts can still
+  // race. Say so: both are being charged until an operator cancels one
+  // (scripts/report-duplicate-stripe-subscriptions.ts lists them).
+  const previous = state.stripeSubscriptionId;
+  if (previous && patch.stripeSubscriptionId && previous !== patch.stripeSubscriptionId) {
+    void logError({
+      error: new Error(`[Stripe] tenant ${tenantId} replaced subscription ${previous} with ${patch.stripeSubscriptionId}; the old one may still be billing`),
+      context: 'webhooks/stripe duplicate subscription',
+      level: 'error',
+      metadata: { tenantId, previous, current: patch.stripeSubscriptionId },
+    });
+    sendAdminTelegram({
+      icon: '⚠',
+      title: 'Stripe: tenant has a second subscription',
+      message: `Tenant: \`${tenantId}\`\nOld: \`${previous}\`\nNew: \`${patch.stripeSubscriptionId}\`\nCancel the old one in Stripe if it is still active.`,
+    }).catch((e) => void logError({ error: e, context: 'webhooks/stripe duplicate subscription telegram', level: 'warning' }));
+  }
+}
+
+async function handleCheckoutCompleted(session: StripeSessionLike, eventCreated: number | undefined) {
   const tenantId = billing.eventTenant(session.metadata?.tenant_id, 'Checkout completed');
   if (!tenantId) return;
+  // #5305: an add-on checkout records the purchase in the billing_events ledger and never
+  // enters plan price resolution (which would fail closed and mark the tenant past_due).
   if (addonModuleFromMetadata(session.metadata)) return recordAddonCheckout(tenantId, session); // add-on, not a plan
+  const state = await loadTenantBillingState(tenantId);
+  if (!state) {
+    billing.report(tenantId, 'checkout.session.completed', 'unknown_tenant');
+    return;
+  }
 
   const customerId = session.customer;
   const subscriptionId = typeof session.subscription === 'string'
@@ -212,13 +319,13 @@ async function handleCheckoutCompleted(session: StripeSessionLike) {
   if (!resolution.ok) {
     // Record the billing identifiers so ops can reconcile, but keep the tenant
     // in the non-entitled 'past_due' state (never 'active', planId untouched).
-    await billing.patchTenant(tenantId, {
+    await applyCheckout(tenantId, state, session, {
       stripeCustomerId: customerId,
       stripeSubscriptionId: subscriptionId,
       status: 'past_due',
       billingType: 'stripe',
       updatedAt: new Date(),
-    }, 'checkout.session.completed (fail closed)');
+    }, eventCreated, 'checkout.session.completed (fail closed)');
 
     const detail = resolution.error.priceId
       ? `price '${resolution.error.priceId}' is not in the STRIPE_PRICE_* catalog`
@@ -243,151 +350,16 @@ async function handleCheckoutCompleted(session: StripeSessionLike) {
     return;
   }
 
-  await billing.patchTenant(tenantId, {
+  await applyCheckout(tenantId, state, session, {
     stripeCustomerId: customerId,
     stripeSubscriptionId: subscriptionId,
     planId: resolution.data.planId,
     status: 'active',
     billingType: 'stripe',
     updatedAt: new Date(),
-  }, 'checkout.session.completed');
+  }, eventCreated, 'checkout.session.completed');
 
   logger.info(`[Stripe] Tenant ${tenantId} activated with plan ${resolution.data.planId} (price ${resolution.data.priceId}, source ${resolution.data.source})`);
-}
-
-async function handleSubscriptionUpdated(subscription: StripeSubscriptionLike) {
-  // #1640: Stripe does not guarantee metadata.tenant_id on every
-  // customer.subscription.* event. Prefer the fast metadata path, but fall
-  // back to resolving the tenant by Stripe customer id (as the invoice
-  // handlers do) so genuine status transitions are never silently dropped.
-  const tenantId = await resolveTenantId(subscription);
-  if (!tenantId) {
-    void logError({ error: new Error(`[Stripe] subscription.updated: could not resolve tenant from metadata or customer — skipping`), context: 'webhooks/stripe subscription.updated tenant resolution', level: 'warning' });
-    return;
-  }
-  if (await applyAddonSubscriptionEvent(tenantId, subscription, false)) return;
-
-  const status = subscription.status;
-  const cancelAtPeriodEnd = subscription.cancel_at_period_end;
-
-  // #1463: Map Stripe subscription statuses EXPLICITLY with a safe default.
-  // Previously the default was 'active', so any unhandled Stripe status —
-  // notably 'incomplete', 'incomplete_expired' (payment never completed) and
-  // 'paused' — silently granted the tenant full paid access. Only genuinely
-  // paying/trialing states may elevate a tenant to 'active'.
-  let nuCrmStatus: string;
-  switch (status) {
-    case 'active':
-    case 'trialing':
-      // 'cancel_at_period_end' subscriptions are still active until the period ends.
-      nuCrmStatus = 'active';
-      break;
-    case 'past_due':
-      nuCrmStatus = 'past_due';
-      break;
-    case 'canceled':
-    case 'unpaid':
-    case 'incomplete_expired':
-      nuCrmStatus = 'cancelled';
-      break;
-    case 'incomplete':
-    case 'paused':
-      // Not yet paying / temporarily halted — do NOT grant active access.
-      nuCrmStatus = 'past_due';
-      break;
-    default:
-      // Unknown future Stripe status: fail safe, never auto-activate.
-      nuCrmStatus = 'past_due';
-      break;
-  }
-  // cancelAtPeriodEnd only matters while the sub is otherwise active/trialing,
-  // which is already handled above; keep it referenced for clarity.
-  void cancelAtPeriodEnd;
-
-  // #2303: single price-id catalog (STRIPE_PRICE_* env) — an unmapped price
-  // yields null, which leaves planId untouched below (never coerced to a tier).
-  const planId = planFromPriceId(priceIdFromSubscription(subscription));
-
-  // Do not resurrect a tenant that an admin (or a prior terminal event) has
-  // already put into a terminal state. A routine metadata-only
-  // 'subscription.updated' must not silently undo a suspension/cancellation.
-  const existing = await db.query.tenants.findFirst({
-    where: eq(tenants.id, tenantId),
-    columns: { status: true },
-  });
-  const terminalStatuses = new Set(['suspended', 'deleted', 'cancelled']);
-  if (existing && terminalStatuses.has(existing.status) && nuCrmStatus === 'active') {
-    logger.info(`[Stripe] Tenant ${tenantId} is '${existing.status}'; not re-activating from subscription.updated`);
-    // #2530: these two writes are one statement about the world — "this
-    // tenant's plan moved, and the billing row reflects it". Committed
-    // separately, a throw below left the tenant moved with a stale
-    // `subscriptions` row, which is the permanent drift #2228 exists to remove.
-    // #3403: that one statement also has to name a workspace, because neither
-    // table moves on the bare pool.
-    await withBillingWebhookContext(tenantId, async (tx) => {
-      billing.report(tenantId, 'customer.subscription.updated (terminal)',
-        await applyTenantBillingPatch(tx, tenantId, { planId: planId || undefined, updatedAt: new Date() }));
-      // #2228: still reconcile the subscriptions ROW from Stripe truth (the
-      // tenant-level terminal guard above is about ACCESS, not about the
-      // billing record), otherwise the row stays on the pre-upgrade plan
-      // forever when the upgrade route's local tx failed after charging.
-      await syncSubscriptionRow(subscription, planId, nuCrmStatus, tx);
-    });
-    return;
-  }
-
-  // #2530: same pair, same reason — see the comment above.
-  await withBillingWebhookContext(tenantId, async (tx) => {
-    billing.report(tenantId, 'customer.subscription.updated',
-      await applyTenantBillingPatch(tx, tenantId, {
-        planId: planId || undefined,
-        status: nuCrmStatus,
-        updatedAt: new Date(),
-      }));
-
-    // #2228: the subscriptions row used to be touched ONLY by app routes — the
-    // webhook synced tenants.status/planId but never subscriptions, so any
-    // Stripe-first/DB-second drift in the upgrade flow was permanent. Re-sync
-    // it from the event payload (Stripe is the source of truth here).
-    await syncSubscriptionRow(subscription, planId, nuCrmStatus, tx);
-  });
-
-  logger.info(`[Stripe] Tenant ${tenantId} subscription updated: stripeStatus=${status} -> status=${nuCrmStatus}, plan=${planId}`);
-}
-
-async function handleSubscriptionDeleted(subscription: StripeSubscriptionLike) {
-  // #1640: mirror handleSubscriptionUpdated — resolve the tenant by metadata
-  // first, then fall back to the Stripe customer id so genuine cancellations
-  // without metadata are not silently dropped.
-  const tenantId = await resolveTenantId(subscription);
-  if (!tenantId) {
-    void logError({ error: new Error(`[Stripe] subscription.deleted: could not resolve tenant from metadata or customer — skipping`), context: 'webhooks/stripe subscription.deleted tenant resolution', level: 'warning' });
-    return;
-  }
-  if (await applyAddonSubscriptionEvent(tenantId, subscription, true)) return;
-
-  // #2530: the downgrade and the row retirement commit together, or a throw
-  // between them leaves the tenant on 'free' with a `subscriptions` row still
-  // saying otherwise — which is what the upgrade/cancel routes then read.
-  // #3403: together, and inside the workspace the event names — on the bare
-  // pool both halves moved nothing and the route still acked 200.
-  await withBillingWebhookContext(tenantId, async (tx) => {
-    // Downgrade to free plan
-    billing.report(tenantId, 'customer.subscription.deleted',
-      await applyTenantBillingPatch(tx, tenantId, {
-        planId: 'free',
-        status: 'active', // Don't suspend — just downgrade
-        stripeSubscriptionId: null,
-        billingType: 'trial',
-        updatedAt: new Date(),
-      }));
-
-    // #2228: close the loop — the subscriptions row must reach 'canceled' too,
-    // otherwise the upgrade/cancel routes keep operating on a stale row.
-    await markSubscriptionCanceled(subscription.id, tx);
-  });
-
-  logger.info(`[Stripe] Tenant ${tenantId} subscription cancelled — downgraded to free`);
 }
 
 // #1909: Stripe reports amounts in the smallest currency unit (integer
@@ -398,20 +370,40 @@ function stripeCentsToDecimal(amount: unknown): number {
   return Number.isFinite(cents) ? Math.round(cents) / 100 : 0;
 }
 
-async function handlePaymentSucceeded(invoice: StripeInvoiceLike) {
-  const customerId = invoice.customer;
-  if (!customerId) return;
-
-  // Find tenant by Stripe customer ID
+/**
+ * The tenant an invoice event names (context-free read, `tenants_read_all` is USING(true)),
+ * and whether the event may change its status: never for an operator-suspended workspace,
+ * and never for an invoice of a subscription that is not the tenant's current one (a
+ * superseded subscription's renewal must not reactivate or lock the tenant).
+ */
+async function invoiceTenant(invoice: StripeInvoiceLike): Promise<{ tenant: TenantBillingState & { id: string }; mayChangeStatus: boolean } | null> {
+  if (!invoice.customer) return null;
   const tenant = await db.query.tenants.findFirst({
-    where: eq(tenants.stripeCustomerId, customerId),
-    columns: { id: true },
+    where: eq(tenants.stripeCustomerId, invoice.customer),
+    columns: { id: true, status: true, deletedAt: true, stripeSubscriptionId: true },
   });
+  if (!tenant?.id) return null;
+  const raw = invoice.subscription ?? invoice.parent?.subscription_details?.subscription;
+  const subscriptionId = typeof raw === 'string' ? raw : raw?.id;
+  const current = !subscriptionId || isCurrentSubscription(tenant, subscriptionId);
+  return { tenant: tenant as TenantBillingState & { id: string }, mayChangeStatus: current && !isOperatorHeld(tenant) };
+}
 
-  if (tenant) {
-    // Ensure status is active after successful payment (the lookup above is a context-free
-    // read; the write is not). #5305: an add-on invoice says nothing about the plan.
-    if (!(await handleAddonInvoice(tenant.id, invoice, 'payment_succeeded'))) await billing.patchTenant(tenant.id, { status: 'active', updatedAt: new Date() }, 'invoice.payment_succeeded');
+async function handlePaymentSucceeded(invoice: StripeInvoiceLike) {
+  const found = await invoiceTenant(invoice);
+
+  if (found) {
+    const { tenant } = found;
+    // #5305: an add-on invoice records no plan payment and never moves the tenant status.
+    const addonInvoice = await handleAddonInvoice(tenant.id, invoice, 'payment_succeeded');
+    if (!addonInvoice) {
+      // A paid plan invoice clears past_due, but must not lift an operator's suspension.
+      if (found.mayChangeStatus) {
+        await billing.patchTenant(tenant.id, { status: 'active', updatedAt: new Date() }, 'invoice.payment_succeeded');
+      } else {
+        logger.info(`[Stripe] invoice.payment_succeeded for tenant ${tenant.id}: status '${tenant.status}' left unchanged`);
+      }
+    }
 
     // #1909: normalize Stripe's smallest-unit amount to decimal before
     // emitting to webhooks/automations, and include the real currency.
@@ -446,16 +438,14 @@ async function handlePaymentSucceeded(invoice: StripeInvoiceLike) {
 }
 
 async function handlePaymentFailed(invoice: StripeInvoiceLike) {
-  const customerId = invoice.customer;
-  if (!customerId) return;
+  const found = await invoiceTenant(invoice);
 
-  const tenant = await db.query.tenants.findFirst({
-    where: eq(tenants.stripeCustomerId, customerId),
-    columns: { id: true },
-  });
-
-  if (tenant) {
-    if (await handleAddonInvoice(tenant.id, invoice, 'payment_failed')) return; // #5305: add-on, status unchanged
+  if (found) {
+    const { tenant } = found;
+    // #5305: an add-on failure alerts but never marks the tenant past_due.
+    if (await handleAddonInvoice(tenant.id, invoice, 'payment_failed')) return;
+    // past_due over a suspension (or a superseded subscription) must not change status.
+    if (!found.mayChangeStatus) return;
     await billing.patchTenant(tenant.id, { status: 'past_due', updatedAt: new Date() }, 'invoice.payment_failed');
 
     logger.warn(`[Stripe] Payment failed for tenant ${tenant.id} — marked as past_due`);
@@ -466,35 +456,4 @@ async function handlePaymentFailed(invoice: StripeInvoiceLike) {
       message: `Tenant: \`${tenant.id}\`\nAmount: ${invoice.amount_paid ? `$${(invoice.amount_paid / 100).toFixed(2)}` : 'N/A'}\nStatus: past_due`,
     }).catch((e) => void logError({ error: e, context: 'webhooks/stripe payment-failed admin telegram', level: 'warning' }));
   }
-}
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * #1640: Resolve the NuCRM tenant id for a subscription event.
- *
- * Stripe only populates `metadata.tenant_id` when we set it at creation time;
- * it is NOT echoed onto every `customer.subscription.*` event. When it is
- * missing we fall back to the Stripe customer id (mirroring the invoice
- * handlers) so that genuine updates/cancellations are not silently dropped.
- * Returns null only when NEITHER metadata NOR the customer lookup resolves.
- */
-async function resolveTenantId(subscription: StripeSubscriptionLike): Promise<string | null> {
-  // #3403: the metadata value is a claim until it is a uuid. Every policy downstream casts
-  // it, so a stray string here would either abort the statement (22P02) or, once it reaches
-  // `app.current_tenant`, name no workspace at all. Falling through to the customer lookup
-  // keeps a genuine event alive when Stripe echoes back something we did not put there.
-  const fromMetadata = billingWebhookTenant(subscription.metadata?.tenant_id);
-  if (fromMetadata) return fromMetadata;
-
-  // `subscription.customer` is a string id, or an expanded object with `.id`.
-  const rawCustomer = subscription.customer;
-  const customerId = typeof rawCustomer === 'string' ? rawCustomer : rawCustomer?.id;
-  if (!customerId) return null;
-
-  const tenant = await db.query.tenants.findFirst({
-    where: eq(tenants.stripeCustomerId, customerId),
-    columns: { id: true },
-  });
-  return billingWebhookTenant(tenant?.id);
 }

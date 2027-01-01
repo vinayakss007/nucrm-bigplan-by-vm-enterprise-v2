@@ -6,9 +6,9 @@
  */
 /**
  * #5021 — retrying a delivery and every dead-letter action (retry, retry all,
- * purge) need an admin; reading the logs and the queue does not.
+ * purge) need an admin. Since finder4 #7 reading the logs and the queue does too.
  *
- * Pins: a member sees the rows and no action button, an admin gets them, and
+ * Pins: a member sees an admin-only notice instead of the rows, an admin gets them, and
  * nothing is hidden before /api/tenant/me has answered.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -46,9 +46,11 @@ const wrap = (ui: React.ReactNode) => render(
 beforeEach(() => { Object.assign(identity, { isAdmin: false, ready: true }); });
 
 describe('#5021 webhook logs', () => {
-  it('a member sees the delivery and no Retry', () => {
+  it('a member sees the admin-only notice, not the deliveries (finder4 #7)', () => {
     wrap(<LogsPage />);
-    expect(screen.getByText('upstream 500')).toBeTruthy();
+    expect(screen.getByText('Admin access required')).toBeTruthy();
+    expect(screen.queryByText('upstream 500')).toBeNull();
+    expect(screen.queryByText('https://hooks.example.com/zap')).toBeNull();
     expect(screen.queryByTitle('Send this delivery again')).toBeNull();
   });
   it('an admin gets Retry', () => {
@@ -64,9 +66,10 @@ describe('#5021 webhook logs', () => {
 });
 
 describe('#5021 webhook DLQ', () => {
-  it('a member sees the entry and no retry, retry-all or purge', () => {
+  it('a member sees the admin-only notice, not the entries (finder4 #7)', () => {
     wrap(<DlqPage />);
-    expect(screen.getByText(/boom/)).toBeTruthy();
+    expect(screen.getByText('Admin access required')).toBeTruthy();
+    expect(screen.queryByText(/boom/)).toBeNull();
     expect(screen.queryByText('Retry All Pending')).toBeNull();
     expect(screen.queryByText('Retry')).toBeNull();
     expect(screen.queryByText('Purge')).toBeNull();

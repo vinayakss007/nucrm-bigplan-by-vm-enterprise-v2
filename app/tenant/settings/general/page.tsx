@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonSafe, fetchJsonOrThrow } from '@/lib/fetch-json';
+import { workspaceCurrencyFromSettings } from '@/lib/currency';
 import Image from 'next/image';
 import { Save, Globe, Palette, Download, Loader2,
   Link2, CheckCircle, AlertTriangle, Copy, Receipt } from 'lucide-react';
@@ -62,7 +63,9 @@ interface WorkspaceData {
   logoUrl?: string;
   faviconUrl?: string;
   planId?: string;
-  settings?: { timezone?: string; currency?: string; autoInvoiceOnWon?: boolean };
+  // #5402: default_currency is the workspace currency; `currency` and
+  // `localization.currency` are pre-#5402 keys read only as a fallback.
+  settings?: { timezone?: string; default_currency?: string; currency?: string; autoInvoiceOnWon?: boolean; localization?: { currency?: string } };
   [key: string]: unknown;
 }
 
@@ -73,7 +76,7 @@ export default function TenantGeneralSettings() {
   const readOnly = ready && !isAdmin;
   const canExport = !ready || can('settings.manage');
   const [tenantOverride, setTenantOverride] = useState<WorkspaceData | null>(null);
-  const [form, setForm]     = useState({ name:'', primary_color:'#7c3aed', industry:'', subdomain:'', custom_domain:'', logo_url:'', favicon_url:'', settings:{ timezone:'UTC', currency:'USD', autoInvoiceOnWon:false } });
+  const [form, setForm]     = useState({ name:'', primary_color:'#7c3aed', industry:'', subdomain:'', custom_domain:'', logo_url:'', favicon_url:'', settings:{ timezone:'UTC', default_currency:'USD', autoInvoiceOnWon:false } });
   const [exporting, setExporting] = useState(false);
   const [checkingSubdomain, setCheckingSubdomain] = useState(false);
   const [uploadingKind, setUploadingKind] = useState<'logo'|'favicon'|null>(null);
@@ -115,7 +118,7 @@ export default function TenantGeneralSettings() {
         logo_url: fetchedTenant.logoUrl || '', favicon_url: fetchedTenant.faviconUrl || '',
         settings: {
           timezone: fetchedTenant.settings?.timezone || 'UTC',
-          currency: fetchedTenant.settings?.currency || 'USD',
+          default_currency: workspaceCurrencyFromSettings(fetchedTenant.settings),
           autoInvoiceOnWon: fetchedTenant.settings?.autoInvoiceOnWon === true,
         },
       });
@@ -319,8 +322,9 @@ export default function TenantGeneralSettings() {
             </div>
             <div>
               <label htmlFor="gen-currency" className="block text-xs font-medium text-muted-foreground mb-1">Currency</label>
-              <select id="gen-currency" value={form.settings.currency} onChange={e=>setForm(f=>({...f,settings:{...f.settings,currency:e.target.value}}))} className={inp}>
-                {CURRENCIES.map(c=><option key={c}>{c}</option>)}
+              <select id="gen-currency" value={form.settings.default_currency} onChange={e=>setForm(f=>({...f,settings:{...f.settings,default_currency:e.target.value}}))} className={inp}>
+                {/* #5402: the localization and currency pages offer more codes; keep a stored one selectable. */}
+                {(CURRENCIES.includes(form.settings.default_currency) ? CURRENCIES : [...CURRENCIES, form.settings.default_currency]).map(c=><option key={c}>{c}</option>)}
               </select>
             </div>
             <div>
@@ -375,7 +379,7 @@ export default function TenantGeneralSettings() {
             {subdomainAvailable===false && <p className="text-xs text-red-500 mt-1">{subdomainReason || 'This subdomain is already taken. Try another.'}</p>}
           </div>
           <div>
-            <label htmlFor="gen-custom-domain-optional-enterprise-plan" className="block text-xs font-medium text-muted-foreground mb-1">Custom Domain <span className="text-muted-foreground/50">(optional — Enterprise plan)</span></label>
+            <label htmlFor="gen-custom-domain-optional-enterprise-plan" className="block text-xs font-medium text-muted-foreground mb-1">Custom Domain <span className="text-muted-foreground">(optional — Enterprise plan)</span></label>
             <input id="gen-custom-domain-optional-enterprise-plan"
               value={form.custom_domain}
               onChange={e=>setForm(f=>({...f,custom_domain:e.target.value}))}

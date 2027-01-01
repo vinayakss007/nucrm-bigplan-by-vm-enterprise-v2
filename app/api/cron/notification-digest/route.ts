@@ -88,7 +88,7 @@ async function cronRouteHandler(request: NextRequest) {
       for (const recipient of recipients) {
         try {
           const result = await sendEmail({
-            to: recipient.email,
+            to: recipient.email, tenantId: tenantId,
             subject: recipient.subject,
             html: renderEmailLayout({ bodyHtml: recipient.html, title: recipient.subject }),
             text: recipient.text,

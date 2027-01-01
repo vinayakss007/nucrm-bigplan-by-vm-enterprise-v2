@@ -215,10 +215,15 @@ describe('both routes read through a claim and write through a named tenant', ()
   });
 
   it('the session block names the tenant too, because sso_sessions has only tenant_isolation', () => {
-    expect(callback).toMatch(/withTenantContext\(provider\.tenantId, userId, async \(tx\) =>/);
+    // The writes moved to issueSsoSession (lib/auth/sso/login-security.ts), which
+    // the callback calls with the provider's tenant once the sign-in checks pass.
+    const issuer = read('lib/auth/sso/login-security.ts');
+    expect(callback).toMatch(/issueSsoSession\(\{\s*userId,\s*tenantId: provider\.tenantId,/);
+    expect(issuer).toMatch(/withTenantContext\(args\.tenantId, args\.userId, async \(tx\) =>/);
     expect(callback, 'a user-only context raises 42501 on the sso_sessions insert').not.toMatch(/withUserContext\(/);
-    expect(callback).toMatch(/tx\.insert\(ssoSessions\)/);
-    expect(callback).toMatch(/tx\.insert\(sessions\)/);
+    expect(issuer, 'a user-only context raises 42501 on the sso_sessions insert').not.toMatch(/withUserContext\(/);
+    expect(issuer).toMatch(/tx\.insert\(ssoSessions\)/);
+    expect(issuer).toMatch(/tx\.insert\(sessions\)/);
   });
 
   it('neither route imports the bare pool any more', () => {

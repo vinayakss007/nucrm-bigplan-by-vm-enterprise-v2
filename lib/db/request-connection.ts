@@ -20,12 +20,10 @@
  * FIX:
  * Pin exactly ONE PoolClient per request in an AsyncLocalStorage scope. The
  * tenant GUC is set on THAT client, and the global `db` proxy routes all
- * queries to it for the request's lifetime (see drizzle/db.ts). Because the
- * client stays checked out for the whole request, the SESSION GUC persists
- * across every subsequent query. On scope exit the GUCs are reset and the
- * client is released back to the pool. This pins only one connection per
- * request (no pool-wide serialization) and requires NO changes to the route
- * handlers that use `db` directly.
+ * queries to it for the request's lifetime (see drizzle/db.ts), so the SESSION GUC persists across
+ * every query (withConnectionReleased hands the client back during a wait and restores those GUCs
+ * on the next checkout). On scope exit the GUCs are reset and the client released. This pins one connection per
+ * request (no pool-wide serialization) and requires NO changes to the route handlers that use `db` directly.
  *
  * PgBouncer path (PGBOUNCER_ENABLED==='true'): pinning APPLIES here too.
  * Pre-prod runs PgBouncer in SESSION pooling (see
@@ -63,11 +61,13 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { Client, type PoolClient } from 'pg';
 import { getPool } from './pool';
-import { trackClient, releaseClient } from './leak-detector';
+import { trackClient, releaseClient } from './leak-detector'; import { releaseClean } from './release-clean';
 import { getTenantCarrier } from './tenant-carrier';
+import { PinnedSlot } from './pinned-slot';
 
 interface PinnedConnectionStore {
   client: PoolClient;
+  slot?: PinnedSlot; // withPinnedConnection scopes only; a parallel-read worker has none
 }
 
 const pinnedConnectionStorage = new AsyncLocalStorage<PinnedConnectionStore>();
@@ -255,99 +255,59 @@ export async function withPinnedConnection<T>(
     return fn();
   }
 
-  if (options?.lazy) {
-    let rawClient: PoolClient | undefined;
-    let leakId: number | undefined;
-    let serialized: PoolClient | undefined;
+  // The slot owns the checkout (pinned-slot.ts). Every query is serialized on
+  // its client, and withConnectionReleased can hand that client back mid-scope.
+  const slot = new PinnedSlot({
+    serialize: serializeClientQueries,
+    drain: drainClientQueries,
+    resetSql: RESET_TENANT_GUCS_SQL,
+  });
+  // Eager by default: a failed checkout propagates before any scope is entered.
+  // #674: the slot registers each checkout with the leak detector.
+  if (!options?.lazy) await slot.acquire();
 
-    const ensureConnected = async (): Promise<PoolClient> => {
-      if (!rawClient) {
-        rawClient = await getPool().connect();
-        leakId = trackClient(new Error('pinned-connection acquired'));
-        serialized = serializeClientQueries(rawClient);
+  const target = Object.create(Client.prototype) as PoolClient;
+  const client = new Proxy(target, {
+    get(target, prop, receiver) {
+      if (prop === 'query') {
+        return (...args: Parameters<PoolClient['query']>) => slot.query(...args);
       }
-      return rawClient;
-    };
-
-    const target = Object.create(Client.prototype) as PoolClient;
-    const lazyClient = new Proxy(target, {
-      get(target, prop, receiver) {
-        if (prop === 'query') {
-          type QueryArgs = Parameters<PoolClient['query']>;
-          return async (...args: QueryArgs) => {
-            await ensureConnected();
-            return (serialized!.query as (...a: QueryArgs) => Promise<unknown>)(...args);
-          };
-        }
-        if (prop === 'release') {
-          return () => {
-            if (rawClient) rawClient.release();
-          };
-        }
-        if (rawClient) {
-          const val = Reflect.get(rawClient, prop, receiver);
-          return typeof val === 'function' ? val.bind(rawClient) : val;
-        }
-        return Reflect.get(target, prop, receiver);
-      },
-    });
-
-    try {
-      return await pinnedConnectionStorage.run({ client: lazyClient }, fn);
-    } finally {
-      if (rawClient) {
-        try {
-          await drainClientQueries(rawClient);
-        } catch {
-        }
-        try {
-          await rawClient.query(RESET_TENANT_GUCS_SQL);
-        } catch {
-        }
-        rawClient.release();
-        if (leakId) releaseClient(leakId);
+      // The scope releases the client; a caller must not release it under us.
+      if (prop === 'release') return () => undefined;
+      const raw = slot.current;
+      if (raw) {
+        const val = Reflect.get(raw, prop, raw);
+        return typeof val === 'function' ? val.bind(raw) : val;
       }
-    }
-  }
-
-  const rawClient = await getPool().connect();
-  // #674: the pinned client is THE long-held per-request connection — if a
-  // handler path ever escapes the finally below, it is lost from the pool
-  // silently. Register it with the leak detector (30s default threshold,
-  // DB_LEAK_THRESHOLD_MS) so held-too-long checkouts get logged with the
-  // acquisition stack.
-  const leakId = trackClient(new Error('pinned-connection acquired'));
-  // Store the serialized wrapper as the pinned client so every db.* call in the
-  // request (including detached fire-and-forget queries) queues on one chain.
-  const client = serializeClientQueries(rawClient);
+      return Reflect.get(target, prop, receiver);
+    },
+  });
 
   try {
-    return await pinnedConnectionStorage.run({ client }, fn);
+    return await pinnedConnectionStorage.run({ client, slot }, fn);
   } finally {
-    // Wait for any still-in-flight serialized queries (e.g. fire-and-forget
-    // webhook/automation work launched by the handler) to finish before we
-    // touch the connection, so the reset/release below can never collide with
-    // a query on the same client.
-    try {
-      await drainClientQueries(rawClient);
-    } catch {
-      // Drain best-effort; the reset below and the pool's release handler are
-      // the safety net.
-    }
-    // Reset the tenant GUCs before returning the client to the pool so no stale
-    // context can leak to the next checkout. The pool's own 'release' handler
-    // also does this; doing it here too is cheap defense-in-depth and keeps the
-    // reset even if the pool handler wiring ever changes. Go through the raw
-    // client directly (queue is already drained).
-    try {
-      await rawClient.query(RESET_TENANT_GUCS_SQL);
-    } catch {
-      // Client may be tearing down; the next checkout re-resets. Swallow to
-      // avoid masking the original error / unhandled rejections.
-    }
-    rawClient.release();
-    releaseClient(leakId);
+    // Drain still-in-flight serialized queries (fire-and-forget webhook or
+    // automation work launched by the handler), reset the tenant GUCs as
+    // defense-in-depth on top of the pool's release handler, then release.
+    await slot.close();
   }
+}
+
+/**
+ * Run `fn` with the current pinned client handed back to the pool (finding 5).
+ *
+ * For waits that need no database: a workflow's inline-wait sleep, an AI
+ * provider call, an outbound send. The scope's `app.*` GUCs are saved and put
+ * back on the next checkout, so RLS sees the same tenant afterwards. Queries
+ * that `fn` itself runs take a client and give it back once idle. Inside an
+ * open transaction nothing is released and `fn` runs as before. Outside a
+ * pinned scope this is just `fn()`: the pool-bound db holds nothing between
+ * queries.
+ */
+export async function withConnectionReleased<T>(fn: () => Promise<T>): Promise<T> {
+  const slot = pinnedConnectionStorage.getStore()?.slot;
+  if (!slot) return fn();
+  return slot.whileReleased(fn);
 }
 
 /**
@@ -469,8 +429,7 @@ export async function runParallelReads<T extends readonly unknown[]>(
       });
     } finally {
       try { await drainClientQueries(raw); } catch { /* best-effort drain */ }
-      try { await raw.query(RESET_TENANT_GUCS_SQL); } catch { /* pool release re-resets */ }
-      raw.release();
+      await releaseClean(raw, RESET_TENANT_GUCS_SQL); // rolls back or destroys a dirty client
       releaseClient(leakId);
     }
   };

@@ -332,9 +332,9 @@ describe('the stats row is not a financial statement about unread data (#2829)',
     /** what the card says when the read succeeded and there are rows */
     trueSum: string;
   }[] = [
-    { name: 'Invoices', url: 'invoices', page: () => <InvoicesPage />, key: 'data', label: 'Outstanding', row: CASES[0].row, sum: '$0.00', trueSum: '$4200.00' },
-    { name: 'Orders', url: 'orders', page: () => <OrdersPage />, key: 'orders', label: 'Revenue', row: CASES[2].row, sum: '$0.00', trueSum: '$12500.00' },
-    { name: 'Contracts', url: 'contracts', page: () => <ContractsPage />, key: 'contracts', label: 'Total Value', row: CASES[3].row, sum: '$0.00', trueSum: '$60000.00' },
+    { name: 'Invoices', url: 'invoices', page: () => <InvoicesPage />, key: 'data', label: 'Outstanding', row: CASES[0].row, sum: '$0.00', trueSum: '$4,200.00' },
+    { name: 'Orders', url: 'orders', page: () => <OrdersPage />, key: 'orders', label: 'Revenue', row: CASES[2].row, sum: '$0.00', trueSum: '$12,500.00' },
+    { name: 'Contracts', url: 'contracts', page: () => <ContractsPage />, key: 'contracts', label: 'Total Value', row: CASES[3].row, sum: '$0.00', trueSum: '$60,000.00' },
     { name: 'Subscriptions', url: 'subscriptions', page: () => <SubscriptionsPage />, key: 'data', label: 'MRR', row: CASES[4].row, sum: '$0.00', trueSum: '$129.00' },
   ];
 

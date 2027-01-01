@@ -40,6 +40,9 @@ export default function LoginForm() {
   // Hold the challenge until a code has been verified; never navigate early.
   const [twoFactorEmail, setTwoFactorEmail] = useState<string | null>(null);
   const [totp, setTotp] = useState('');
+  // SSO sign-in of a TOTP user: the IdP step is done and the server holds the
+  // challenge in an httpOnly cookie; the code goes to /api/auth/sso/2fa.
+  const [ssoChallenge, setSsoChallenge] = useState(false);
   const searchParams = useSearchParams();
   const { errors, touched, validate, touch, validateAll } = useFormValidation(validationRules);
 
@@ -47,6 +50,10 @@ export default function LoginForm() {
     const errMsg = searchParams.get('error');
     if (errMsg) setError(errMsg);
     if (searchParams.get('notice') === '2fa_enrolled') toast.success('Two-factor authentication is on. Sign in with your password and a code.');
+    if (searchParams.get('sso_2fa') === '1') {
+      setSsoChallenge(true);
+      setTwoFactorEmail('your single sign-on account');
+    }
   }, [searchParams]);
 
   useEffect(() => {
@@ -130,22 +137,33 @@ export default function LoginForm() {
     setError('');
     // #4205: the same endpoint verifies a TOTP or backup code and only then
     // establishes the session. A 401 here keeps the challenge visible.
-    const result = await fetchJsonSafe<{ requires_2fa?: boolean; error?: string }>('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        email: twoFactorEmail,
-        password,
-        totp_token: code,
-        remember_me: rememberMe,
-      }),
-    });
+    const result = await fetchJsonSafe<{ requires_2fa?: boolean; redirect?: string; error?: string }>(
+      ssoChallenge ? '/api/auth/sso/2fa' : '/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(ssoChallenge
+          ? { totp_token: code }
+          : { email: twoFactorEmail, password, totp_token: code, remember_me: rememberMe }),
+      },
+    );
     if (result.status === 'ok' && !result.data?.requires_2fa) {
-      track('login', { method: 'totp' });
+      track('login', { method: ssoChallenge ? 'sso_totp' : 'totp' });
       toast.success('Welcome back!');
+      // The SSO endpoint answers a same-origin path it sanitised server-side.
+      const next = result.data?.redirect ?? '';
+      if (ssoChallenge && /^\/(?![/\\])/.test(next)) {
+        setTimeout(() => { window.location.href = next; }, 800);
+        return;
+      }
       setTimeout(() => { window.location.href = '/tenant/dashboard'; }, 800);
       return;
+    }
+    // The SSO step expired (5 minutes) or was cleared: back to the sign-in form.
+    if (ssoChallenge && result.status === 'error' && result.code === 'SSO_2FA_EXPIRED') {
+      setSsoChallenge(false);
+      setTwoFactorEmail(null);
     }
     setError(
       result.status === 'aborted' ? 'Connection error. Please try again.'
@@ -253,7 +271,7 @@ export default function LoginForm() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setTwoFactorEmail(null); setTotp(''); setError(''); }}
+                  onClick={() => { setTwoFactorEmail(null); setSsoChallenge(false); setTotp(''); setError(''); }}
                   className="w-full py-2 text-sm font-medium text-[#a94f32] hover:text-[#743e2b]"
                 >
                   Back to sign in

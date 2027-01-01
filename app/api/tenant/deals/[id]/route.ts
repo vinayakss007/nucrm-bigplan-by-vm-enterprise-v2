@@ -16,6 +16,7 @@ import { eq, and, isNull, sql } from 'drizzle-orm';
 import { logAudit } from '@/lib/audit';
 import { fireWebhooks } from '@/lib/webhooks';
 import { notifyTenantMembers } from '@/lib/notifications';
+import { notifyDealReassigned } from '@/lib/deals/notify-reassigned';
 import { logError } from '@/lib/errors-server';
 import { cache } from '@/lib/cache';
 import { withConcurrencyGuard } from '@/lib/concurrency';
@@ -50,7 +51,7 @@ export const GET = withApiRoute(async (req: NextRequest, { params }: { params: P
         contactId: deals.contactId,
         assignedTo: deals.assignedTo,
         createdBy: deals.createdBy,
-        metadata: deals.metadata,
+        metadata: deals.metadata, customFields: deals.customFields,
         createdAt: deals.createdAt,
         updatedAt: deals.updatedAt,
         deletedAt: deals.deletedAt,
@@ -197,8 +198,8 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     if (v.company_id !== undefined) updateData.companyId = v.company_id;
     if (v.pipeline_id !== undefined) updateData.pipelineId = v.pipeline_id;
     if (v.assigned_to !== undefined) updateData.assignedTo = v.assigned_to;
-    // deals has no description column; this dead write would emit invalid SQL
     if (v.metadata !== undefined) updateData.metadata = v.metadata;
+    if (v.custom_fields !== undefined) updateData.customFields = sql`COALESCE(${deals.customFields}, '{}'::jsonb) || ${JSON.stringify(v.custom_fields)}::jsonb`;
 
     if (resolvedStageId) {
       updateData.stageId = resolvedStageId;
@@ -236,13 +237,13 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
     }));
     if (!written) return recordConflictResponse(ctx, 'deals', deals, dealId);
     const [row] = written;
+    notifyDealReassigned({ tenantId: ctx.tenantId, actorId: ctx.userId, dealId, title: row?.title ?? null, before: prev.assignedTo, after: row?.assignedTo });
 
     if (updateData.stageId && prev.stageId !== updateData.stageId) {
       // The resolver always returns the destination stage NAME whenever a stage
       // was supplied (by id or by name), so it is guaranteed set here.
       const stageLabel = resolvedStageName ?? 'a new stage';
 
-      // Logic for stage change
       await notifyTenantMembers({
         tenantId: ctx.tenantId,
         excludeUserId: ctx.userId,
@@ -297,8 +298,7 @@ export const PATCH = withApiRoute(async (req: NextRequest, { params }: { params:
       }
     }
 
-    // Awaited: a dropped invalidation serves stale deal data until TTL.
-    // Failures are logged (not thrown) so a Redis blip never 500s the write.
+    // Awaited (a dropped invalidation serves stale data); failures logged, never 500.
     // #4760: recompute calculated custom fields from the updated row.
     if (row) await syncCalculatedFields(ctx.tenantId, 'deal', dealId, row);
     await cache.delByPattern(`tenant:${ctx.tenantId}:deals:*`).catch((e: unknown) =>
@@ -435,7 +435,7 @@ async function handleDealWon(ctx: AuthContext, dealId: string, row: typeof deals
         // the .catch() could never fire, so deal-won emails failing silently
         // was invisible.
         const emailResult = await sendEmail({
-          to: contactData.email,
+          to: contactData.email, tenantId: ctx.tenantId,
           subject: `Great news from ${contactData.tenantName}!`,
           html: renderEmailLayout({ title: `Great news from ${contactData.tenantName}!`, bodyHtml: `<div>
             <p>Hi ${escapeHtml(String(contactData.firstName || 'there'))},</p>

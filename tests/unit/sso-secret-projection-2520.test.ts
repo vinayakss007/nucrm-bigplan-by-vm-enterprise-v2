@@ -245,3 +245,54 @@ describe('the legacy SSO route keeps the IdP client secret out of its responses 
     expect(stored.clientSecret).toBe(rotated);
   });
 });
+
+describe('PUT replaces only the form\'s keys and keeps what /providers stored', () => {
+  const PROVIDERS_CONFIG = {
+    issuer: 'https://login.example.com',
+    client_id: 'providers-client-id',
+    client_secret_enc: 'enc:v1:ciphertext',
+    email_domains: ['example.com'],
+    domain_verification: { 'example.com': { token: 'tok', verified_at: '2026-12-31T00:00:00.000Z' } },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    harness.state.isAdmin = true;
+    harness.state.rows = [{ ...FULL_ROW, config: { ...(FULL_ROW.config as Record<string, unknown>), ...PROVIDERS_CONFIG } }];
+    harness.state.selectArgs = [];
+    harness.state.setArgs = [];
+  });
+
+  it('a form save keeps email domains, their verification and the encrypted secret', async () => {
+    const { PUT } = await routeMethods();
+    // The form shows the stored issuer and sends it back (`issuer` is a key of both shapes).
+    await PUT(jsonRequest('PUT', { id: PROVIDER_ID, name: 'Renamed', config: { clientId: 'rotated-client-id', issuer: 'https://login.example.com' } }));
+    const stored = harness.state.setArgs[0]!.config as Record<string, unknown>;
+    expect(stored).toMatchObject(PROVIDERS_CONFIG);
+    expect(stored.clientId).toBe('rotated-client-id');
+    expect(stored.clientSecret).toBe(CLIENT_SECRET);
+  });
+
+  it('a form field left blank is still cleared', async () => {
+    const { PUT } = await routeMethods();
+    await PUT(jsonRequest('PUT', { id: PROVIDER_ID, config: { clientId: 'x' } }));
+    const stored = harness.state.setArgs[0]!.config as Record<string, unknown>;
+    expect(stored).not.toHaveProperty('certificate');
+    expect(stored).not.toHaveProperty('issuer', 'https://idp.example.com');
+  });
+
+  it('the body cannot write the server-owned verification', async () => {
+    const { PUT } = await routeMethods();
+    await PUT(jsonRequest('PUT', { id: PROVIDER_ID, config: { domain_verification: {}, email_domains: ['evil.test'] } }));
+    const stored = harness.state.setArgs[0]!.config as Record<string, unknown>;
+    expect(stored.domain_verification).toEqual(PROVIDERS_CONFIG.domain_verification);
+    expect(stored.email_domains).toEqual(['example.com']);
+  });
+
+  it('responses carry neither secret', async () => {
+    const { GET } = await routeMethods();
+    const body = await (await GET(getRequest())).text();
+    expect(body).not.toContain('enc:v1:ciphertext');
+    expect(body).not.toContain(CLIENT_SECRET);
+  });
+});

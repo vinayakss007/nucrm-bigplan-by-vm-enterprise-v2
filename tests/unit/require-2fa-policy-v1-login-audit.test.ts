@@ -28,7 +28,8 @@ vi.mock('@/lib/db/rls', () => {
       return b;
     },
     insert: () => ({ values: async (row: Record<string, unknown>) => { H.sessionRows.push(row); return []; } }),
-    update: () => ({ set: () => ({ where: async () => [] }) }),
+    // The TOTP step claim (finding 4) is UPDATE ... RETURNING; it wins here.
+    update: () => ({ set: () => ({ where: () => ({ returning: async () => [{ id: H.user?.['id'] }] }) }) }),
   };
   return {
     isMockClient: (c: { execute?: unknown }) => typeof c?.execute !== 'function',
@@ -53,7 +54,8 @@ vi.mock('@/lib/rate-limit', () => ({ limiters: { auth: { check: async () => ({ a
 vi.mock('@/lib/errors-server', () => ({ logError: vi.fn(async () => undefined) }));
 vi.mock('@/lib/client-ip', () => ({ getClientIp: () => '203.0.113.9' }));
 vi.mock('@/lib/dev-logger', () => ({ devLogger: { auth: vi.fn(), warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-vi.mock('@/lib/auth/totp', () => ({ verifyTOTP: (_s: string, code: string) => code === '123456' }));
+// The login matches the code to its time step (replay guard, finding 4).
+vi.mock('@/lib/auth/totp', () => ({ TOTP_STEP_SECONDS: 30, matchTOTPStep: (_s: string, code: string) => (code === '123456' ? 59_000_000 : null) }));
 
 const policy = (two_factor: Record<string, unknown>) => ({ login_policy: { two_factor } });
 

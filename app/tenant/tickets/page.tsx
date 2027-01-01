@@ -11,12 +11,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useApiQuery } from '@/lib/query/client';
 import { fetchJsonOrThrow } from '@/lib/fetch-json';
 import InlineErrorState from '@/components/shared/inline-error-state';
-import {
-  LifeBuoy, Plus, Search,
-  Clock, CheckCircle2, AlertCircle,
-  User, MessageSquare, ChevronRight, Inbox, Columns,
-  Trash2, ArrowUpCircle,
-} from 'lucide-react';
+import { EmptyState } from '@/components/shared/empty-state';
+import { LifeBuoy, Plus, Search, Clock, CheckCircle2, AlertCircle, User, MessageSquare, ChevronRight, Inbox, Columns, Trash2, ArrowUpCircle } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
@@ -28,6 +24,8 @@ import { PromptDialog } from '@/components/ui/prompt-dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { RecordPicker } from '@/components/tenant/record-picker';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
+import { useCompanyFilter, CompanyFilterChip } from '@/components/tenant/company-filter';
+import { UnconfirmedTicketBadge } from '@/components/tenant/tickets/unconfirmed-badge';
 
 interface Ticket {
   id: string;
@@ -37,6 +35,7 @@ interface Ticket {
   priority: 'low' | 'medium' | 'high' | 'urgent';
   category: string;
   createdAt: string;
+  unconfirmed?: boolean; // anonymous public ticket awaiting email confirmation (#5446)
   firstName: string | null;
   lastName: string | null;
   assignedName: string | null;
@@ -52,6 +51,7 @@ export default function TicketsPage() {
   const [showCreate, setShowCreate] = useState(false);
   useOpenCreateParam(() => setShowCreate(true)); // header "+ New → Ticket" (?action=create)
   const [offset, setOffset] = useState(0);
+  const companyFilter = useCompanyFilter(); // ?company_id= from the company page; the API narrows by it
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showPriorityDialog, setShowPriorityDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -59,13 +59,17 @@ export default function TicketsPage() {
   // #1328: list via TanStack Query (was raw fetch + useEffect + AbortController).
   // filter/search/offset are part of the key so each view caches independently.
   const ticketsParams = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  if (filter !== 'all') ticketsParams.set('status', filter);
+  if (filter === 'unconfirmed') ticketsParams.set('confirmation', 'unconfirmed');
+  else if (filter !== 'all') ticketsParams.set('status', filter);
   if (debouncedSearch) ticketsParams.set('q', debouncedSearch);
-  const TICKETS_QUERY = ['tenant', 'tickets', { filter, search: debouncedSearch, offset }] as const;
-  const { data: ticketsResp, isLoading: loading, error: ticketsError, refetch: refetchTickets } = useApiQuery<{ data?: Ticket[]; total?: number }>(
+  if (companyFilter.companyId) ticketsParams.set('company_id', companyFilter.companyId);
+  const TICKETS_QUERY = ['tenant', 'tickets', { filter, search: debouncedSearch, offset, company: companyFilter.companyId }] as const;
+  const { data: ticketsResp, isLoading: queryLoading, error: ticketsError, refetch: refetchTickets } = useApiQuery<{ data?: Ticket[]; total?: number }>(
     TICKETS_QUERY,
     `/api/tenant/tickets?${ticketsParams}`,
+    { enabled: companyFilter.ready }, // no unfiltered read before the URL is known
   );
+  const loading = queryLoading || !companyFilter.ready;
   const tickets: Ticket[] = useMemo(() => ticketsResp?.data ?? [], [ticketsResp]);
   const total = ticketsResp?.total ?? 0;
 
@@ -87,6 +91,7 @@ export default function TicketsPage() {
   );
 
   useEffect(() => { setSelectedIds(new Set()); }, [filter, search, offset]);
+  useEffect(() => { setSelectedIds(new Set()); }, [companyFilter.companyId]); // the chip's remove changes the view too
 
   const toggleOne = useCallback((id: string) => {
     setSelectedIds(prev => {
@@ -170,10 +175,7 @@ export default function TicketsPage() {
           <p className="text-muted-foreground text-sm mt-0.5">Manage customer support requests and issues.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link
-            href="/tenant/tickets/kanban"
-            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent transition-all"
-          >
+          <Link href="/tenant/tickets/kanban" className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-accent transition-all">
             <Columns className="w-4 h-4" />
             <span className="hidden sm:inline">Kanban</span>
           </Link>
@@ -186,6 +188,8 @@ export default function TicketsPage() {
           </button>
         </div>
       </div>
+
+      <CompanyFilterChip filter={companyFilter} />
 
       {/* Stats summary — all four reduce the page's rows, so an unread list dashes them
           rather than reporting the tenant as having no open or no urgent tickets. */}
@@ -223,7 +227,7 @@ export default function TicketsPage() {
           />
         </div>
         <div className="flex flex-wrap gap-2">
-          {['all', 'open', 'in_progress', 'resolved'].map(f => (
+          {['all', 'open', 'in_progress', 'resolved', 'unconfirmed'].map(f => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -258,17 +262,11 @@ export default function TicketsPage() {
             <InlineErrorState message={`Failed to load tickets: ${reason}`} onRetry={refetchTickets} />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-16 text-center">
-            <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
-              <LifeBuoy className="w-8 h-8 text-muted-foreground" />
-            </div>
-            <h3 className="text-lg font-bold">No tickets found</h3>
-            <p className="text-muted-foreground max-w-xs mx-auto mt-1">
-              {search || filter !== 'all'
-                ? "Try adjusting your filters or search terms."
-                : "When customers have issues, they'll appear here as support tickets."}
-            </p>
-          </div>
+          search || filter !== 'all' ? (
+            <EmptyState type="search" title="No tickets found" description="No ticket matches this search or status." actionLabel="Clear filters" onAction={() => { setSearch(''); setFilter('all'); }} />
+          ) : (
+            <EmptyState icon={LifeBuoy} title="No tickets found" description="When a customer reports an issue, log it here so it gets an owner and a deadline." actionLabel="Create ticket" onAction={() => setShowCreate(true)} />
+          )
         ) : (
           <>
             {/* Select all bar */}
@@ -319,6 +317,7 @@ export default function TicketsPage() {
                         <span className={cn("text-[11px] font-bold uppercase tracking-wider", getPriorityColor(ticket.priority))}>
                           {ticket.priority}
                         </span>
+                        {ticket.unconfirmed && <UnconfirmedTicketBadge />}
                         <span className="text-xs text-muted-foreground">• {ticket.category}</span>
                       </div>
                       <h3 className="font-semibold text-sm truncate group-hover:text-violet-600 transition-colors">
@@ -418,7 +417,7 @@ export default function TicketsPage() {
 }
 
 function TicketCreateModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState({ subject: '', body: '', priority: 'medium', category: 'other', contact_id: '' });
+  const [form, setForm] = useState(() => ({ subject: '', body: '', priority: 'medium', category: 'other', contact_id: new URLSearchParams(window.location.search).get('contact_id') ?? '' })); // the contact page's "+ New ticket"
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();

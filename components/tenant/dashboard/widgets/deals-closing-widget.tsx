@@ -7,6 +7,7 @@
 import type { WidgetProps } from '@/types/dashboard';
 import { formatCurrency, cn } from '@/lib/utils';
 import Link from 'next/link';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 
 const STAGE_COLORS: Record<string, string> = {
   lead: 'text-slate-500 bg-slate-100 dark:bg-slate-800 dark:text-slate-400',
@@ -18,16 +19,17 @@ const STAGE_COLORS: Record<string, string> = {
 };
 
 export default function DealsClosingWidget({ data }: WidgetProps) {
+  const workspaceCurrency = useWorkspaceCurrency(); // CRM amounts in the workspace currency, not USD
   const items = data?.items ?? [];
 
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground/80">Closing Soon</p>
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Closing Soon</p>
         <Link href="/tenant/deals" className="text-xs font-semibold text-violet-600 hover:underline">All &rarr;</Link>
       </div>
       {items.length === 0 ? (
-        <p className="text-xs font-medium text-muted-foreground/70 text-center py-5">No deals closing soon</p>
+        <p className="text-xs font-medium text-muted-foreground text-center py-5">No deals closing soon</p>
       ) : (
         <div className="divide-y divide-border">
           {items.map((d: Record<string, unknown>) => {
@@ -40,7 +42,7 @@ export default function DealsClosingWidget({ data }: WidgetProps) {
                     {deal.stage}
                   </span>
                 </div>
-                <span className="text-sm font-extrabold text-violet-600 shrink-0">{formatCurrency(Number(deal.value))}</span>
+                <span className="text-sm font-extrabold text-violet-600 shrink-0">{formatCurrency(Number(deal.value), workspaceCurrency)}</span>
               </Link>
             );
           })}

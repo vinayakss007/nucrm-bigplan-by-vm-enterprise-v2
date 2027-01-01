@@ -333,21 +333,21 @@ export default function AuditLogClient() {
                           <span className="text-xs text-muted-foreground">{log.targetName}</span>
                         )}
                         {log.targetId && (
-                          <span className="text-[10px] font-mono text-muted-foreground/60">{log.targetId.slice(0, 8)}…</span>
+                          <span className="text-[10px] font-mono text-muted-foreground">{log.targetId.slice(0, 8)}…</span>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5">
                         <User className="w-3 h-3 shrink-0" />
                         {log.adminEmail}
-                        {log.tenantName && <span className="text-muted-foreground/50">· {log.tenantName}</span>}
-                        {log.ipAddress && <span className="text-muted-foreground/50">· {log.ipAddress}</span>}
+                        {log.tenantName && <span className="text-muted-foreground">· {log.tenantName}</span>}
+                        {log.ipAddress && <span className="text-muted-foreground">· {log.ipAddress}</span>}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-xs text-muted-foreground" title={new Date(log.createdAt).toLocaleString()}>
                         {formatRelativeTime(log.createdAt)}
                       </p>
-                      <p className="text-[10px] text-muted-foreground/40">{formatDateTimeShort(log.createdAt)}</p>
+                      <p className="text-[10px] text-muted-foreground">{formatDateTimeShort(log.createdAt)}</p>
                     </div>
                     {hasDetail && (
                       <ChevronDown className={cn('w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform', isOpen && 'rotate-180')} />
