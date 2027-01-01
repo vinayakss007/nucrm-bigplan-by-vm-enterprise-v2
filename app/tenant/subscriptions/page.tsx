@@ -169,7 +169,7 @@ export default function SubscriptionsPage() {
                 </div>
                 <span className={`px-2 py-1 text-[11px] rounded-full font-medium shrink-0 ml-2 ${statusColors[sub.status]}`}>{sub.status}</span>
               </div>
-              <p className="text-xl font-bold text-violet-600 mb-3">${parseFloat(sub.amount).toFixed(2)}<span className="text-xs text-muted-foreground font-normal">/{sub.billingFrequency}</span></p>
+              <p className="text-xl font-bold text-violet-600 mb-3">{formatMoney(sub.amount, workspaceCurrency)}<span className="text-xs text-muted-foreground font-normal">/{sub.billingFrequency}</span></p>
               <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {formatDate(sub.startDate)}</span>
                 {sub.autoRenew && <span className="flex items-center gap-1 text-green-600"><RefreshCw className="w-3 h-3 shrink-0" /> Auto-renew</span>}
