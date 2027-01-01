@@ -30,6 +30,8 @@ import { ADDON_ENDED_EVENT, ADDON_PURCHASED_EVENT } from '@/lib/modules/addon-en
 import { paidAddonOnPlan } from '@/lib/modules/registry';
 
 interface AddonMetadata {
+  // Stripe metadata on these events also carries the resolving workspace id.
+  tenant_id?: string;
   type?: string;
   module_id?: string;
 }
