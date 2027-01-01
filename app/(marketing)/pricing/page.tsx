@@ -23,9 +23,9 @@ import {
 } from '@/components/marketing/ui';
 
 export const metadata: Metadata = {
-  title: 'Pricing — per user, plus the modules you choose',
+  title: 'Pricing — per workspace, plus the modules you choose',
   description:
-    'NuCRM pricing: a free plan forever, Pro, Business and Enterprise. No per-contact charges, no marketing tier maths. See exactly which capabilities each plan includes.',
+    'NuCRM pricing: a 14-day free trial, then Pro, Business or Enterprise. No per-contact charges, no marketing tier maths. See exactly which capabilities each plan includes.',
   alternates: { canonical: '/pricing' },
 };
 
@@ -43,7 +43,7 @@ export default function PricingPage() {
             Priced so you can <span className="mk-grad-violet">predict next year</span>
           </>
         }
-        sub="Per user, plus the modules you switch on. No per-contact charges, no marketing-tier arithmetic, no discovering that the feature your team now depends on lives two tiers up."
+        sub="Per workspace, plus the modules you switch on. No per-contact charges, no marketing-tier arithmetic, no discovering that the feature your team now depends on lives two tiers up."
         breadcrumb={[
           { label: 'Home', href: '/' },
           { label: 'Pricing', href: '/pricing' },
@@ -225,9 +225,9 @@ export default function PricingPage() {
                   { t: 'Multiple isolated workspaces', i: 'Layers' },
                   { t: 'SSO with SAML and OIDC', i: 'KeyRound' },
                   { t: 'Field-level permissions', i: 'ShieldCheck' },
-                  { t: 'White label and custom domain', i: 'Globe' },
-                  { t: 'IP allow-listing and DLP', i: 'Lock' },
-                  { t: 'Backups with selective restore', i: 'DatabaseBackup' },
+                  { t: 'White label branding', i: 'Globe' },
+                  { t: 'IP allow-listing', i: 'Lock' },
+                  { t: 'Automated backups', i: 'DatabaseBackup' },
                   { t: 'Named contact and SLA', i: 'FileCheck' },
                   { t: 'Private deployment option', i: 'Database' },
                   { t: 'Onboarding and migration help', i: 'HeartHandshake' },
@@ -254,8 +254,8 @@ export default function PricingPage() {
       </Section>
 
       <CtaBand
-        title="Start on the free plan and decide later"
-        sub="No card, no trial countdown on the core CRM. Upgrade when a module you actually need sits above your plan."
+        title="Start with a free trial and decide later"
+        sub="No card for the 14-day trial. Choose the plan and the modules you need before it ends, and nothing you entered is lost."
       />
     </>
   );

@@ -20,7 +20,7 @@ export const SECURITY_PILLARS = [
     body: 'Every workspace is separated at the data layer, not merely filtered in the interface. A query that forgets a workspace filter returns nothing rather than someone else’s customers.',
     points: [
       'Workspace isolation enforced beneath the application',
-      'Separate users, roles, branding and domain per workspace',
+      'Separate users, roles and branding per workspace',
       'Administrator impersonation is explicit, time-bound and logged',
       'Usage and limits metered per workspace',
     ],
@@ -43,11 +43,10 @@ export const SECURITY_PILLARS = [
     title: 'Data protection',
     icon: 'Lock',
     accent: 'from-emerald-400 to-teal-500',
-    body: 'Sensitive values are encrypted at the field level on top of encryption at rest, and every input is sanitised before it is stored or rendered.',
+    body: 'Integration credentials, single sign-on secrets and AI provider keys are encrypted by the application before they are stored, and every input is sanitised before it is stored or rendered.',
     points: [
-      'Field-level encryption for sensitive attributes',
+      'Application-level encryption for stored credentials and keys',
       'Encryption at rest and in transit',
-      'Data-loss-prevention policies with monitoring',
       'Input sanitisation against injection and script attacks',
       'Anti-forgery protection on every state-changing request',
       'Tiered rate limiting across the API surface',
@@ -72,13 +71,13 @@ export const COMPLIANCE_ITEMS = [
   {
     title: 'GDPR',
     icon: 'Scale',
-    body: 'Data subject access requests, right to erasure and data portability are handled as product features, not support tickets. Retention policies expire data on a schedule you define.',
-    points: ['Subject access request workflow', 'Right to deletion with dependency handling', 'Structured data export for portability', 'Configurable retention and auto-cleanup', 'Processing records and audit evidence'],
+    body: 'Data subject access requests, right to erasure and data portability are handled as product features, not support tickets. Retention policies record how long each kind of data should be kept.',
+    points: ['Subject access request workflow', 'Right to deletion with dependency handling', 'Structured data export for portability', 'Configurable retention policies', 'Processing records and audit evidence'],
   },
   {
     title: 'SOC 2 aligned controls',
     icon: 'ClipboardCheck',
-    body: 'The control set the SOC 2 trust criteria expect is implemented in the product: access control, audit logging, change history, monitoring and backup. Ask us for the current status of external attestation.',
+    body: 'Many controls the SOC 2 trust criteria expect are built into the product: access control, audit logging, change history, monitoring and backup. The in-product SOC 2 report is a self-assessment, not an attestation. Ask us for the current status of external attestation.',
     points: ['Role-based access control', 'Comprehensive audit trails', 'Change and configuration history', 'Continuous monitoring and alerting', 'Tested backup and restore procedures'],
   },
   {
@@ -91,9 +90,9 @@ export const COMPLIANCE_ITEMS = [
 
 export const RELIABILITY_ITEMS = [
   {
-    title: 'Backups that have been restored',
+    title: 'Backups on a schedule',
     icon: 'DatabaseBackup',
-    body: 'Automated backups on a schedule, with point-in-time restore and selective restore when you only need one record set back — not the whole workspace.',
+    body: 'Automated backups on a schedule. When you need data back, our team runs the restore for you.',
   },
   {
     title: 'Nothing is deleted immediately',
@@ -111,9 +110,9 @@ export const RELIABILITY_ITEMS = [
     body: 'Health checks, error tracking, performance monitoring and rate-limit visibility, with alerting on the signals that matter.',
   },
   {
-    title: 'Works when the network does not',
+    title: 'Clear about the network',
     icon: 'WifiOff',
-    body: 'Installable on desktop and mobile, offline-capable for reading, with graceful reconnection and queued actions.',
+    body: 'Installable on desktop and mobile. When the connection drops, the app says so and shows an offline page. It does not store records or queue changes while offline.',
   },
   {
     title: 'Service commitments',
@@ -125,7 +124,7 @@ export const RELIABILITY_ITEMS = [
 export const SECURITY_FAQ = [
   {
     q: 'Who can see my workspace data?',
-    a: 'Only the users you invite. Support staff cannot browse your records; assisting with an issue requires an explicit, time-bound impersonation session that is written to the audit log and visible to your administrators.',
+    a: 'Only the users you invite. Support staff cannot browse your records without an explicit, time-bound impersonation session started by a platform administrator. Each session is recorded in our platform audit log, and we can give you the record for your workspace on request.',
   },
   {
     q: 'Can I get my data out?',

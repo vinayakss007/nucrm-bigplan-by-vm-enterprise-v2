@@ -43,14 +43,15 @@ export default function RefundsPage() {
         <li>Plans are billed in advance — monthly on the monthly cycle, annually on the annual cycle.</li>
         <li>Prices shown on the <a href="/pricing">pricing page</a> at checkout are the prices you are charged for that term.</li>
         <li>Each renewal invoice is due on the anniversary of your subscription unless you cancel first.</li>
-        <li>Changes in seat count or modules take effect according to the proration rules shown at the time of the change.</li>
+        <li>Changes of plan or modules take effect according to the proration rules shown at the time of the change.</li>
       </ul>
 
       <h2 id="trial">Free trials</h2>
       <p>
-        Where we offer a free trial, it converts to a paid subscription only if you add a payment method and let it run past
-        the trial window. If your workspace is cancelled or removed before the trial ends, you are not charged. We will
-        notify you before a trial converts whenever we have your email on file.
+        New workspaces start with a free trial, 14 days unless we tell you otherwise. A trial never turns into a paid
+        subscription by itself: when it ends, the workspace is locked to settings and billing until you choose a paid plan,
+        and you are not charged unless you do. Your data is not deleted when a trial ends. We will remind you before a trial
+        ends whenever we have your email on file.
       </p>
 
       <h2 id="cancel">Cancelling</h2>
@@ -102,8 +103,9 @@ export default function RefundsPage() {
       <h2 id="sla">Service credits</h2>
       <p>
         Sustained unavailability is compensated with service credits rather than cash refunds. To be eligible, report the
-        incident within 30 days and be current on payment; we assess it against our monitoring data and the uptime commitment
-        in your plan. Scheduled maintenance announced in advance does not count toward an outage.
+        incident within 30 days and be current on payment; we assess it against our monitoring data and, on Enterprise, the
+        targets in your service-level agreement. Plans below Enterprise carry no contractual uptime commitment, as our terms
+        explain. Scheduled maintenance announced in advance does not count toward an outage.
       </p>
 
       <h2 id="disputes">Disputes and contact</h2>

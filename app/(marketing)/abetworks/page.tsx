@@ -250,7 +250,7 @@ export default function AbetworksPage() {
 
       <CtaBand
         title="Try what we have built"
-        sub="Start on the free plan, or tell us what you are trying to fix and we will tell you honestly whether NuCRM is the right tool for it."
+        sub="Start a free trial, or tell us what you are trying to fix and we will tell you honestly whether NuCRM is the right tool for it."
         primary={{ label: 'Start free', href: '/auth/signup' }}
         secondary={{ label: 'Talk to us', href: '/contact' }}
       />

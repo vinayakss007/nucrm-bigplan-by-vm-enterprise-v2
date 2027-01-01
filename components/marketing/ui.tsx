@@ -314,7 +314,7 @@ export function CtaBand({
               {secondary.label}
             </Link>
           </div>
-          <p className="mk-tiny mt-6 text-white/60">Free plan forever · Import your data in an afternoon · Cancel any time</p>
+          <p className="mk-tiny mt-6 text-white/60">14-day free trial · Import your data in an afternoon · Cancel any time</p>
         </Reveal>
       </Container>
     </section>

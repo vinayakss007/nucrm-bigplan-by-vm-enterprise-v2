@@ -38,11 +38,11 @@ export const aiPillar: Pillar = {
     {
       heading: 'On your terms',
       items: [
-        'Bring your own provider key, or use the platform allowance',
+        'Bring your own provider key, or use a platform key if one is set up',
         'Per-workspace AI credit budgets with usage logs by user and feature',
         'Prompt templates managed by admins so output stays on-brand',
         'Nothing sends automatically unless you explicitly enable it',
-        'Every AI action written to the audit trail',
+        'Every AI action recorded in the AI activity log',
       ],
     },
     {

@@ -49,7 +49,7 @@ export const quoteToCashPillar: Pillar = {
         'Document library with folders and per-record attachments',
         'Branded, print-ready documents for quotes and invoices (print or save to PDF from the browser)',
         'Customer portal access to invoices and quotes',
-        'Retention policies applied to financial documents',
+        'Retention policies recorded for financial documents',
       ],
     },
   ],
