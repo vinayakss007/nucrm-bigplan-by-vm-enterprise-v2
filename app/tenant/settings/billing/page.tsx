@@ -165,11 +165,12 @@ export default function BillingPage() {
         currency: result.data.currency ?? 'INR',
         order_id: result.data.orderId,
         name: 'NuCRM',
-        description: `${plan.name ?? plan.id} plan · monthly`,
+        // finder3 #8: a one-time payment for one month, not a subscription; it does not renew.
+        description: `${plan.name ?? plan.id} plan · one month (does not renew)`,
         theme: { color: '#7c3aed' },
         handler: () => {
           // The webhook owns the plan change; just refresh what the page reads.
-          toast.success('Payment received. Your plan updates once Razorpay confirms it.');
+          toast.success('Payment received. Your plan updates once Razorpay confirms it, for one month.');
           void refetchWorkspace();
         },
       });
@@ -283,6 +284,21 @@ export default function BillingPage() {
         </div>
       </div>
 
+      {/* finder3 #8: a Razorpay payment covers one month and does not renew, so a paid plan
+          without a Stripe subscription can be paid for again before that month ends. */}
+      {currentPlan && currentPlan.id !== 'free' && !hasStripe && (
+        <div className="admin-card p-4 flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">Paying with Razorpay? Each payment covers one month of {currentPlan.name} and does not renew. Paying again before it ends adds another month.</p>
+          <button
+            onClick={() => startRazorpay(currentPlan)}
+            disabled={razorpaying===currentPlan.id}
+            className="shrink-0 px-3 py-1.5 rounded-xl border border-border hover:bg-accent text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50">
+            {razorpaying===currentPlan.id?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<CreditCard className="w-3.5 h-3.5"/>}
+            {razorpaying===currentPlan.id?'Opening Razorpay...':'Pay another month with Razorpay'}
+          </button>
+        </div>
+      )}
+
       {/* Trial warning */}
       {workspace.status==='trialing' && workspace.trial_ends_at && (
         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
@@ -325,13 +341,13 @@ export default function BillingPage() {
                   disabled={razorpaying===plan.id}
                   className="w-full mt-2 py-2 rounded-xl border border-border hover:bg-accent text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50">
                   {razorpaying===plan.id?<Loader2 className="w-3.5 h-3.5 animate-spin"/>:<CreditCard className="w-3.5 h-3.5"/>}
-                  {razorpaying===plan.id?'Opening Razorpay...':'Pay with Razorpay'}
+                  {razorpaying===plan.id?'Opening Razorpay...':'Pay with Razorpay · 1 month'}
                 </button>
               </div>
             ))}
           </div>
           <p className="text-xs text-muted-foreground mt-3 text-center">
-            Payments via Stripe (cards) or Razorpay (UPI, cards, netbanking) — secure, instant, cancel anytime.<br/>
+            Stripe (cards) is a monthly subscription you can cancel anytime. Razorpay (UPI, cards, netbanking) is a one-time payment for one month: it does not renew, and the plan ends after that month unless you pay again.<br/>
             Enterprise? <a href="mailto:sales@nucrm.io" className="text-violet-600 hover:underline">Contact sales</a>
           </p>
         </div>

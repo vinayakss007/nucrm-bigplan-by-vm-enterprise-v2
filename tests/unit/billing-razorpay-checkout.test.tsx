@@ -81,6 +81,8 @@ describe('billing → Razorpay', () => {
       order_id: 'order_1',
       amount: 149900,
       currency: 'INR',
+      // finder3 #8: the order is a one-time payment for one month, and the modal says so.
+      description: expect.stringContaining('one month (does not renew)'),
     }));
     expect(open).toHaveBeenCalledTimes(1);
   });

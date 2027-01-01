@@ -164,12 +164,20 @@ vi.mock('@/lib/db/request-connection', () => ({
   getPinnedClient: () => undefined,
 }));
 
-const razorpayState = vi.hoisted(() => ({ configured: true, plan: 'pro' }));
+const razorpayState = vi.hoisted(() => ({
+  configured: true,
+  plan: 'pro',
+  /** finder3 #8: payment.captured reads tenant, plan and interval from the order. */
+  orderNotes: {} as Record<string, string>,
+}));
 vi.mock('@/lib/razorpay', () => ({
   isRazorpayConfigured: () => razorpayState.configured,
   verifyWebhookSignature: vi.fn(async () => undefined),
   RazorpaySignatureError: class RazorpaySignatureError extends Error {},
+  RazorpayApiError: class RazorpayApiError extends Error {},
   normalizeRazorpayPlan: () => razorpayState.plan,
+  getPlanAmount: () => 299900,
+  getOrder: async (id: string) => ({ id, amount: 299900, currency: 'INR', notes: razorpayState.orderNotes }),
 }));
 
 vi.mock('@/lib/stripe', () => ({
@@ -251,6 +259,7 @@ beforeEach(() => {
   idem.released = 0;
   idem.completed = 0;
   logged.length = 0;
+  razorpayState.orderNotes = { tenant_id: TENANT_A, plan_id: 'growth', interval: 'month' };
   checkoutPlan.ok = true;
   checkoutPlan.planId = 'pro';
   checkoutPlan.priceId = 'price_pro_monthly';
@@ -264,7 +273,7 @@ afterEach(() => {
 
 describe('the billing callback names a workspace before it writes one', () => {
   for (const [event, entity] of [
-    ['payment.captured', { notes: { tenant_id: TENANT_A, plan_id: 'growth' } }],
+    ['payment.captured', { order_id: 'order_1', amount: 299900, currency: 'INR' }],
     ['subscription.activated', { id: 'sub_1', notes: { tenant_id: TENANT_A, plan_id: 'scale' } }],
     ['subscription.cancelled', { id: 'sub_1', notes: { tenant_id: TENANT_A } }],
     ['payment.failed', { notes: { tenant_id: TENANT_A } }],
@@ -284,7 +293,7 @@ describe('the billing callback names a workspace before it writes one', () => {
 
   it('the context is transaction-local, carries the payload tenant, and never a super-admin flag', async () => {
     const { POST } = await import('@/app/api/webhooks/razorpay/route');
-    await POST(razorpayPost(razorpayEvent('payment.captured', { notes: { tenant_id: TENANT_A } })));
+    await POST(razorpayPost(razorpayEvent('payment.captured', { order_id: 'order_1', amount: 299900, currency: 'INR' })));
 
     const [cfg] = configs();
     expect(cfg!.sql).toContain('app.current_tenant');
@@ -296,9 +305,10 @@ describe('the billing callback names a workspace before it writes one', () => {
   });
 
   it('a tenant_id that is not a uuid names no row, so nothing is attempted', async () => {
+    razorpayState.orderNotes = { tenant_id: 'tenant-not-a-uuid', plan_id: 'growth', interval: 'month' };
     const { POST } = await import('@/app/api/webhooks/razorpay/route');
     const res = await POST(
-      razorpayPost(razorpayEvent('payment.captured', { notes: { tenant_id: 'tenant-not-a-uuid' } })),
+      razorpayPost(razorpayEvent('payment.captured', { order_id: 'order_1', amount: 299900, currency: 'INR' })),
     );
 
     // Postgres would answer `22P02` for the cast, and the callback would 500 forever on
@@ -309,8 +319,9 @@ describe('the billing callback names a workspace before it writes one', () => {
   });
 
   it('missing notes are refused the same way they always were', async () => {
+    razorpayState.orderNotes = {};
     const { POST } = await import('@/app/api/webhooks/razorpay/route');
-    const res = await POST(razorpayPost(razorpayEvent('payment.captured', {})));
+    const res = await POST(razorpayPost(razorpayEvent('payment.captured', { order_id: 'order_1', amount: 299900, currency: 'INR' })));
     expect(res.status).toBe(200);
     expect(updates()).toEqual([]);
   });
@@ -321,8 +332,9 @@ describe('the same callback tells "no such tenant" from "the policy refused"', (
     H.tenantRow = undefined;
     H.rowCount = 0;
     const { POST } = await import('@/app/api/webhooks/razorpay/route');
+    razorpayState.orderNotes = { tenant_id: TENANT_B, plan_id: 'growth', interval: 'month' };
     const res = await POST(
-      razorpayPost(razorpayEvent('payment.captured', { notes: { tenant_id: TENANT_B } })),
+      razorpayPost(razorpayEvent('payment.captured', { order_id: 'order_1', amount: 299900, currency: 'INR' })),
     );
 
     // Retrying cannot conjure the row, so a 500 here only burns Razorpay's retries and
@@ -335,7 +347,7 @@ describe('the same callback tells "no such tenant" from "the policy refused"', (
     H.rowCount = 0;
     const { POST } = await import('@/app/api/webhooks/razorpay/route');
     const res = await POST(
-      razorpayPost(razorpayEvent('payment.captured', { notes: { tenant_id: TENANT_A } })),
+      razorpayPost(razorpayEvent('payment.captured', { order_id: 'order_1', amount: 299900, currency: 'INR' })),
     );
 
     expect(res.status).toBe(500);
@@ -344,7 +356,7 @@ describe('the same callback tells "no such tenant" from "the policy refused"', (
 
   it('a successful event closes the ledger claim', async () => {
     const { POST } = await import('@/app/api/webhooks/razorpay/route');
-    await POST(razorpayPost(razorpayEvent('payment.captured', { notes: { tenant_id: TENANT_A } })));
+    await POST(razorpayPost(razorpayEvent('payment.captured', { order_id: 'order_1', amount: 299900, currency: 'INR' })));
     expect(idem.completed).toBe(1);
   });
 });

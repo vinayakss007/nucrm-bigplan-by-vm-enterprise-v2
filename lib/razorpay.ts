@@ -302,6 +302,17 @@ export async function getPayment(
 }
 
 /**
+ * Fetch an order by ID. The webhook reads tenant, plan and interval from the
+ * order's own notes: Razorpay does not reliably copy order notes onto the
+ * payment, and the checkout modal is opened without notes (finder3 #8).
+ *
+ * @param orderId - The Razorpay order ID
+ */
+export async function getOrder(orderId: string): Promise<RazorpayOrder> {
+  return razorpayRequest<RazorpayOrder>(`/orders/${encodeURIComponent(orderId)}`);
+}
+
+/**
  * Create a Razorpay customer.
  *
  * @param name - Customer name
@@ -360,6 +371,16 @@ const RAZORPAY_TO_CANONICAL_PLAN: Record<string, string> = {
 export function normalizeRazorpayPlan(rawPlanId: string | undefined | null): string {
   if (!rawPlanId) return 'starter';
   return RAZORPAY_TO_CANONICAL_PLAN[rawPlanId] ?? rawPlanId;
+}
+
+/**
+ * The Razorpay pricing name for a plan id. The billing page sends the canonical
+ * ids (starter / pro / enterprise); RAZORPAY_PLAN_PRICING is keyed by the
+ * Razorpay names. Unknown ids map to themselves (and then price to null).
+ */
+export function razorpayPricingPlan(planId: string): string {
+  const entry = Object.entries(RAZORPAY_TO_CANONICAL_PLAN).find(([, canonical]) => canonical === planId);
+  return entry ? entry[0] : planId;
 }
 
 export const RAZORPAY_PLAN_PRICING: Record<string, Record<string, number>> = {

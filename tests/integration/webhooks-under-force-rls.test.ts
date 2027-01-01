@@ -357,9 +357,11 @@ d('#3403 a signed provider delivery leaves a row behind on a FORCE-RLS database'
     // Put the row somewhere the first case never put it, so "still there" means "not re-applied".
     await admin.query(`UPDATE tenants SET status = 'trial', plan_id = 'free' WHERE id = $1`, [TENANT_A]);
 
+    // finder3 #8: payment.captured now reads its tenant from the Razorpay order over the API,
+    // which this file does not reach; subscription.activated exercises the same ledger dedup.
     const body = {
-      event: 'payment.captured',
-      payload: { payment: { entity: { id: 'pay_dup_3403', notes: { tenant_id: TENANT_A, plan_id: 'scale' } } } },
+      event: 'subscription.activated',
+      payload: { subscription: { entity: { id: 'sub_dup_3403', notes: { tenant_id: TENANT_A, plan_id: 'scale' } } } },
     };
     const first = await razorpayPost(signedRazorpay(evt('dup'), body));
     expect(first.status).toBe(200);
