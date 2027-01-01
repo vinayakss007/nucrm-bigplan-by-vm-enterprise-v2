@@ -265,7 +265,7 @@ function ContractsPageInner() {
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground mb-2">
                 <span className="flex items-center gap-1"><Calendar className="w-3 h-3 shrink-0" /> {formatDate(contract.startDate)}</span>
-                {contract.totalValue && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3 shrink-0" /> ${parseFloat(contract.totalValue).toFixed(2)}</span>}
+                {contract.totalValue && <span className="flex items-center gap-1"><DollarSign className="w-3 h-3 shrink-0" /> {formatMoney(contract.totalValue, workspaceCurrency)}</span>}
               </div>
               {contract.endDate && <p className="text-xs text-muted-foreground">Expires: {formatDate(contract.endDate)}</p>}
             </Link>
