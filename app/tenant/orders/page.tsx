@@ -339,7 +339,8 @@ function OrdersPageInner() {
                     <td className="px-4 py-3 text-xs">{getContactName(order.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{order.title || '-'}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(order.orderDate)}</td>
-                    <td className="px-4 py-3 text-xs font-semibold">${parseFloat(order.totalAmount).toFixed(2)}</td>
+                    {/* Orders carry no currency column: amounts are in the workspace currency (detail page uses the same fallback). */}
+                    <td className="px-4 py-3 text-xs font-semibold">{formatMoney(order.totalAmount, workspaceCurrency)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`px-2 py-1 text-[11px] rounded-full font-medium ${statusColors[order.status] || 'bg-muted text-muted-foreground'}`}>
                         {order.status}

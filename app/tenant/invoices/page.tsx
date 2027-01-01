@@ -35,6 +35,7 @@ interface Invoice {
   dueDate: string | null;
   totalAmount: string;
   balanceDue: string;
+  currency?: string | null;
   contactId: string | null;
   contact?: { firstName: string | null; lastName: string | null };
 }
@@ -297,7 +298,7 @@ function InvoicesPageInner() {
                     <td className="px-4 py-3 text-xs">{getContactName(invoice.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{invoice.title || '-'}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{formatDate(invoice.issueDate)}</td>
-                    <td className="px-4 py-3 text-xs font-semibold">${parseFloat(invoice.totalAmount).toFixed(2)}</td>
+                    <td className="px-4 py-3 text-xs font-semibold">{formatMoney(invoice.totalAmount, invoice.currency ?? workspaceCurrency)}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`px-2 py-1 text-[11px] rounded-full font-medium ${statusColors[invoice.status] || 'bg-muted text-muted-foreground'}`}>
                         {invoice.status}

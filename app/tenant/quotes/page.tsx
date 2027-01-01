@@ -16,11 +16,13 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, Search, FileText, X, Send, Loader2 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
+import { formatMoney, quoteCurrencyFromMetadata } from '@/lib/currency';
 import { quotePayload } from '@/lib/billing/create-payloads';
 import toast from 'react-hot-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RecordPicker } from '@/components/tenant/record-picker';
 import { useOpenCreateParam } from '@/hooks/use-open-create-param';
+import { useWorkspaceCurrency } from '@/hooks/use-workspace-currency';
 import { useCompanyFilter, CompanyFilterChip } from '@/components/tenant/company-filter';
 
 interface Contact { id: string; firstName: string; lastName: string; email: string | null; }
@@ -31,6 +33,8 @@ interface Quote {
   status: string;
   subtotal: string | null;
   totalAmount: string;
+  /** quotes have no currency column; the creation-time workspace currency lives here (#5402). */
+  metadata?: unknown;
   contactId: string | null;
   expiresAt: string | null;
   createdAt: string;
@@ -61,6 +65,7 @@ function QuotesPageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const workspaceCurrency = useWorkspaceCurrency(); // the quote's own metadata currency, else this
   const initialContactId = searchParams.get('contactId') || '';
   const initialDealId = searchParams.get('deal_id') || '';
   const [search, setSearch] = useState('');
@@ -327,7 +332,7 @@ function QuotesPageInner() {
                     <td className="px-4 py-3 font-mono text-xs">{quote.quoteNumber || '-'}</td>
                     <td className="px-4 py-3 text-xs">{getContactName(quote.contactId)}</td>
                     <td className="px-4 py-3 text-xs hidden sm:table-cell">{quote.title}</td>
-                    <td className="px-4 py-3 text-xs font-semibold">${parseFloat(quote.totalAmount || '0').toFixed(2)}</td>
+                    <td className="px-4 py-3 text-xs font-semibold">{formatMoney(quote.totalAmount || '0', quoteCurrencyFromMetadata(quote.metadata, workspaceCurrency))}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground hidden md:table-cell">{quote.expiresAt ? formatDate(quote.expiresAt) : '-'}</td>
                     <td className="px-4 py-3 hidden sm:table-cell">
                       <span className={`px-2 py-1 text-[11px] rounded-full font-medium ${statusColors[quote.status] || 'bg-muted text-muted-foreground'}`}>{quote.status}</span>
