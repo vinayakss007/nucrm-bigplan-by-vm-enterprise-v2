@@ -330,9 +330,10 @@ describe('#3406 the live repo reads clean, and the census is the published one',
     // deals, absolute by design) makes it 172, uniqueOnSoft 68, absolute 28;
     // 0170 (sweep + VALIDATE of 0169's FKs, no index) makes it 173;
     // 0171 (default role permissions, data only, no index) makes it 174;
-    // #5476's 0172 (same-workspace link triggers, no index) makes it 175.
+    // #5476's 0172 (same-workspace link triggers, no index) makes it 175;
+    // #5624's 0173 (select-field options backfill, data only, no index) makes it 176.
     expect(report.totals).toEqual({
-      migrations: 175,
+      migrations: 176,
       softTables: 209,
       uniqueOnSoft: 68,
       partial: 40,
